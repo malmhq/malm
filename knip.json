@@ -27,7 +27,7 @@
         "src/execution/kubernetes/{capture,preparation,report,grading,analysis,linear-inspector}.ts",
         "src/execution/provider/main.ts",
         "src/preparation/main.ts",
-        "src/preparation/projects/snapshot-public-git.ts",
+        "src/preparation/projects/snapshot-public-git-main.ts",
         "src/results/html/report.ts",
         "src/results/html/report-app/report-views.ts",
         "src/agents/codex/mcp-readiness.ts",

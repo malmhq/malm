@@ -1,9 +1,8 @@
-import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { readCheckedOutCommit } from './checked-out-commit.ts';
-import { snapshotProject } from './snapshot-project.ts';
 import { claudeMarketplaceSchema, pluginVersionSchema } from './snapshot-public-git.schema.ts';
 
 /**
@@ -127,20 +126,3 @@ export const selectPublicGitProject = async (
     : selector;
   return verifyPublicGitCheckout(root, revision, directory);
 };
-
-const [, , mode, revision = '', ...rest] = process.argv;
-if (import.meta.main) {
-  // `marketplace <revision> <plugin> <version>` or `directory <revision> <directory> [include...]`.
-  const [selector = '', ...include] = rest;
-  const project = await selectPublicGitProject('/source', revision, {
-    marketplace: mode === 'marketplace',
-    selector,
-    version: include[0] ?? '',
-  });
-  const { sha256 } = await snapshotProject(
-    project,
-    mode === 'marketplace' || !include.length ? undefined : include,
-    '/selected',
-  );
-  await writeFile('/project-sha256', sha256 + '\n', { flag: 'wx' });
-}
