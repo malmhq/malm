@@ -31,9 +31,9 @@ const warningOf = (finding: SandboxWarningFinding): SandboxWarning => ({
 });
 
 /**
- * The org's sandbox choice checked against what one eval needs. Submission and
- * preview call it; the controller re-checks before it launches an attempt,
- * because the organization can change its sandbox after submission.
+ * The org's sandbox choice checked against what one eval needs. Preview and
+ * submission call it. The controller's attempt path must call it again before it
+ * launches, because the organization can change its sandbox after submission.
  */
 export const sandboxCapabilityReport = async (
   client: Transaction,

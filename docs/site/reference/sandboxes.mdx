@@ -25,24 +25,27 @@ malm sandboxes list
 ```
 
 This shows the selected sandbox and every provider this server offers. A
-provider is marked **verified** once it passes Malm's shared sandbox test suite.
-`docker` and `e2b` are the verified sandboxes. Any other provider can still be
-selected; Malm says plainly what it cannot guarantee there.
+provider is marked **verified** once it passes Malm's shared sandbox test suite;
+`malm sandboxes list` is the authority on which ones are. `docker` and `e2b` are
+the sandboxes Malm verifies, and Kubernetes, which was verified first, is retired
+once they pass every check. Any other provider can still be selected; Malm says
+plainly what it cannot guarantee there.
 
 ## What each sandbox can enforce
 
 Malm checks one eval against the selected sandbox before a run. When the sandbox
 cannot do something the eval needs, the run is refused with a stable code, or it
 warns when the trial can still run. `malm eval execute --dry-run` lists those
-warnings before you submit, and an execution that needs a capability the sandbox
-lacks fails with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` rather than starting.
+warnings before you submit, and submitting an execution that needs a capability
+the sandbox lacks is refused with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` before any
+work starts.
 
-| Sandbox                   | Verified | Model key hidden                             | Network limits                                                | Image builds                    | Lifetime cap                |
-| ------------------------- | -------- | -------------------------------------------- | ------------------------------------------------------------- | ------------------------------- | --------------------------- |
-| `docker`                  | Yes      | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, by the local Docker daemon | No: the controller stops it |
-| `e2b`                     | Yes      | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, by E2B                     | Yes, capped by Malm         |
-| `kubernetes`              | Yes      | Yes                                          | Yes                                                           | Yes                             | Yes                         |
-| any other Harbor provider | No       | Not checked                                  | Not checked                                                   | Not checked                     | Not checked                 |
+| Sandbox                   | Model key hidden                             | Network limits                                                | Image builds                    | Lifetime cap                |
+| ------------------------- | -------------------------------------------- | ------------------------------------------------------------- | ------------------------------- | --------------------------- |
+| `docker`                  | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, by the local Docker daemon | No: the controller stops it |
+| `e2b`                     | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, by E2B                     | Yes, capped by Malm         |
+| `kubernetes`              | Yes                                          | Yes                                                           | Yes                             | Yes                         |
+| any other Harbor provider | Not checked                                  | Not checked                                                   | Not checked                     | Not checked                 |
 
 - **Model key hidden.** Where the provider has a proxy, the sandbox holds a
   placeholder and the provider adds the real key to the model host. Where it does
@@ -56,10 +59,10 @@ lacks fails with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` rather than starting.
 - **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
   crash until the controller finds it, which can cost money until it is removed.
 
-An unverified provider is still selectable: Malm does not promise these four
-there, warns you before the run, and refuses an eval that needs a sealed network.
-Kubernetes is Malm's own cluster sandbox and is retired once local Docker and a
-hosted provider pass every check.
+A provider whose capabilities Malm has not checked is still selectable: Malm
+does not promise these four there, warns you before the run, and refuses an eval
+that needs a sealed network. Kubernetes is Malm's own cluster sandbox and is
+retired once local Docker and a hosted provider pass every check.
 
 Candidates for the next verified sandbox are Modal and Daytona on a paid tier;
 Daytona's free tier refuses per-sandbox network allowlists.
