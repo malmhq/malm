@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -120,5 +121,11 @@ export const writeServerState = async (state: ServerState): Promise<void> =>
 
 /** Remove only the CLI-owned server directory. */
 export const removeServerFiles = async (): Promise<void> => {
+  // Sealed capture directories are read-only; removing their entries needs write access first.
+  await new Promise<void>((done) => {
+    execFile('chmod', ['-R', 'u+w', serverDirectory()], () => {
+      done();
+    });
+  });
   await rm(serverDirectory(), { recursive: true, force: true });
 };

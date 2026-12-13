@@ -9,7 +9,6 @@
  * Keys come from the environment or the repo `.env`, in the only names the
  * suite reads, and are never printed.
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -132,8 +131,6 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
       writeOut('Stopping the local server...');
       const code = await stopServer(teardownLoop).catch(() => 1);
       if (code === 0 || !existsSync(join(home, 'server', 'state.json'))) {
-        // Sealed evidence directories are read-only, and removing their entries needs write access.
-        execFileSync('chmod', ['-R', 'u+w', home]);
         await rm(home, { recursive: true, force: true });
         return;
       }
