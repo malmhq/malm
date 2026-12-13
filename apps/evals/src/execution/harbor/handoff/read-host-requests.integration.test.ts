@@ -105,6 +105,7 @@ test('a provider reports its sandbox after its trial start and gets the grant de
       sandbox: { kind: 'e2b', id: 'e2b-sandbox-1', labels: { 'malm.io/trial': 'trial-1' } },
     }) + '\n',
   );
+  await new Promise<void>((resolve) => setImmediate(resolve));
   input.end();
   await consume;
   output.end();
@@ -112,7 +113,6 @@ test('a provider reports its sandbox after its trial start and gets the grant de
   expect(recorded).toStrictEqual([
     {
       ...identity,
-      request_id: startId,
       event: 'trial_started',
       scenario_id: 'scenario-1',
       coding_agent_index: 0,
@@ -121,7 +121,6 @@ test('a provider reports its sandbox after its trial start and gets the grant de
   expect(reported).toStrictEqual([
     {
       ...identity,
-      request_id: sandboxId,
       event: 'trial_sandbox',
       sandbox: { kind: 'e2b', id: 'e2b-sandbox-1', labels: { 'malm.io/trial': 'trial-1' } },
     },
