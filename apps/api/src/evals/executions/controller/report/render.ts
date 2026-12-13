@@ -9,7 +9,7 @@ import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import { controllerReportReplySchema } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { saveControllerFact } from '../state.ts';
-import { childHostProof } from '../runtime/child-pod.ts';
+import { localChildHostProof } from '../runtime/host-proof.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { openCaptureFile } from '../capture/files.ts';
@@ -98,7 +98,7 @@ export const renderReport = async (context: ReportContext, request: ReportReques
       unit,
       directory,
       entry: 'controller-report.js',
-      diskMiB: action.resources.disk_mib,
+      local: true as const,
       invocation: {
         directory,
         summary: request.summary,
@@ -108,7 +108,7 @@ export const renderReport = async (context: ReportContext, request: ReportReques
     signal,
   );
   await saveControllerFact(join(root, `render-exit-${randomUUID()}.json`), result);
-  await childHostProof(runtime, unit);
+  localChildHostProof(unit);
   if (result.code !== 0) {
     throw new Error('Offline parent report generation failed.');
   }

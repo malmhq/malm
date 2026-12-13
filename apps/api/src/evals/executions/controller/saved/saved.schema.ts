@@ -4,7 +4,6 @@ import {
   controllerSavedTrialHeadSchema,
   sha256Schema,
   trialRecordSchema,
-  controllerSavedReviewerSchema,
 } from '@malm/eval-contracts';
 
 export const controllerSavedIntentSchema = z
@@ -21,8 +20,3 @@ export const controllerSavedIntentSchema = z
 export const controllerSavedVerifiedSchema = controllerSavedIntentSchema
   .extend({ head: controllerSavedTrialHeadSchema })
   .strict();
-
-export const controllerReviewerPlanSchema = controllerSavedReviewerSchema.pick({
-  operation: true,
-  intent: true,
-});

@@ -1,5 +1,4 @@
 import { join, relative, dirname } from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   automaticJudgmentStateSchema,
@@ -15,61 +14,20 @@ import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { reader } from '../../supervision/capture/files.ts';
-import { localReviewScratch, localRuntimeScope, type RuntimeBounds } from './bounded-scope.ts';
-import { childPodGreeting, isCredentialFreeChild, isCredentialFreeLocal } from './child-profile.ts';
+import { localReviewScratch, localRuntimeScope } from './bounded-scope.ts';
+import { isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
 import { executeReview } from '../review/execute-review.ts';
-import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
-import { executeKubernetesReview } from '../review/kubernetes/execute.ts';
 import { executeProviderReview } from '../review/provider/execute.ts';
-import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime/runtime-images.ts';
+import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { addControllerObservationCopies } from './observation-copies.ts';
 
-const uid = process.getuid ? process.getuid() : undefined;
-const pod = process.env['MALM_CHILD_POD'] === '1';
 try {
-  if (
-    pod
-      ? !isCredentialFreeChild(uid, Object.keys(process.env))
-      : !isCredentialFreeLocal(Object.keys(process.env))
-  ) {
-    throw new Error('Saved grading requires its unprivileged credential-free profile.');
+  if (!isCredentialFreeLocal(Object.keys(process.env))) {
+    throw new Error('Saved grading requires its credential-free profile.');
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
-  let limits: { bounds: RuntimeBounds; memoryPeak: () => Promise<string> };
-  let podProfile: 'offline' | 'online' = 'offline';
-  /** The systemd child proves its private netns; a child pod's policy is the proof. */
-  let privateNamespace = true;
-  if (pod) {
-    const greeting = await childPodGreeting({
-      module: import.meta.url,
-      uid,
-      env: process.env,
-      profiles: reviewing ? ['offline', 'online'] : ['offline'],
-    });
-    podProfile = greeting.profile === 'online' ? 'online' : 'offline';
-    process.stdout.write(greeting.greeting + '\n');
-    limits = {
-      bounds: greeting.bounds,
-      memoryPeak: async () => (await readFile(join(greeting.cgroup, 'memory.peak'), 'utf8')).trim(),
-    };
-  } else {
-    // A controller-local child runs in the controller's container on the chosen Docker daemon.
-    limits = await localRuntimeScope();
-    if (reviewing) {
-      const interfaces = (await readFile('/proc/self/net/dev', 'utf8'))
-        .split('\n')
-        .filter((line) => line.includes(':'))
-        .map((line) => line.split(':')[0]?.trim());
-      privateNamespace = !interfaces.some((name) => name !== 'lo');
-    } else if (
-      (await readFile('/proc/self/net/dev', 'utf8'))
-        .split('\n')
-        .some((line) => line.includes(':') && line.split(':')[0]?.trim() !== 'lo')
-    ) {
-      throw new Error('Saved grading requires its private network namespace.');
-    }
-  }
+  const limits = await localRuntimeScope();
   const text = await readBoundedStdin(
     2 * savedCheckpointLimits.metadata,
     'Saved grading metadata exceeds its allowance.',
@@ -77,19 +35,6 @@ try {
   const input = controllerSavedRuntimeInvocationSchema.parse(parseJson(text));
   if (reviewing !== (input.protocol === 'controller_saved_judge_v1')) {
     throw new Error('Saved action requires its matching sealed entry and isolation profile.');
-  }
-  if (
-    reviewing &&
-    pod &&
-    (podProfile === 'online') !==
-      (input.protocol === 'controller_saved_judge_v1' && input.recovery === undefined)
-  ) {
-    // A fresh review attaches to its own granted reviewer pod; a recovering review reads
-    // the retained capture with the offline profile and no ServiceAccount token.
-    throw new Error('Saved reviewing profile differs from its recovery state.');
-  }
-  if (input.protocol === 'controller_saved_judge_v1' && input.recovery && !privateNamespace) {
-    throw new Error('Reviewer reconstruction requires its offline profile.');
   }
   const baseline = input.baseline ?? input.source;
   let attempt = input.baseline?.attempt ?? input.source.attempts[0];
@@ -161,8 +106,8 @@ try {
             },
           ],
           prepareRuntime: async (reviewer) => {
-            if (input.provider && !input.placement) {
-              // The provider builds the reviewer sandbox from the pinned review recipe.
+            if (input.provider) {
+              // A provider review builds its reviewer sandbox from the pinned review recipe.
               const pinned = await reviewRuntimeRecipe(reviewer);
               return {
                 image_id: pinned.image,
@@ -170,49 +115,22 @@ try {
                 rewardkit_version: '0.2.3',
               };
             }
-            if (!input.placement) {
-              // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
-              return prepareReviewRuntime(reviewer, stop.signal);
-            }
-            const recipe = await reviewRuntimeRecipe(reviewer);
-            const catalog = await readRuntimeImages();
-            const image = selectRuntimeImage(catalog.images, 'judge', [
-              `${reviewer.kind}@${recipe.clientVersion}`,
-            ]);
-            if (
-              image.reference !== recipe.image ||
-              !input.placement.intent.image.endsWith('@' + image.image_id)
-            ) {
-              throw new Error(
-                'Reviewer placement differs from its sealed CI recipe and release catalog.',
-              );
-            }
-            return {
-              image_id: image.image_id,
-              client_version: recipe.clientVersion,
-              rewardkit_version: '0.2.3',
-            };
+            // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
+            return prepareReviewRuntime(reviewer, stop.signal);
           },
           execute: async (job) => {
             let response;
             try {
-              response = input.placement
-                ? await executeKubernetesReview(job, {
+              response = input.provider
+                ? await executeProviderReview(job, {
                     directory: input.directory,
                     python: input.python,
-                    placement: input.placement,
-                    ...(input.recovery ? { recovery: input.recovery } : {}),
+                    provider: input.provider,
                   })
-                : input.provider
-                  ? await executeProviderReview(job, {
-                      directory: input.directory,
-                      python: input.python,
-                      provider: input.provider,
-                    })
-                  : await executeReview({
-                      ...job,
-                      scratchRoot: localReviewScratch(input.directory),
-                    });
+                : await executeReview({
+                    ...job,
+                    scratchRoot: localReviewScratch(input.directory),
+                  });
             } catch (error) {
               reviewerCapture.uncertain = true;
               throw error;

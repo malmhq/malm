@@ -18,7 +18,6 @@ try {
     environment: request.environment ?? {},
     options,
     protectedAddresses: request.protected_addresses ?? [],
-    imageExport: request.image_export,
   });
   process.stdout.write(JSON.stringify(candidate));
 } catch (error) {

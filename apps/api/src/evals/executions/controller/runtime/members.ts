@@ -8,23 +8,12 @@ import type {
   EvalAgent,
   ProviderControlRequest,
   SandboxIntent,
-  SandboxProof,
 } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { rehearsalModelFixture } from '../config.schema.ts';
-import { controllerTrialLeaseMs } from '../lease.ts';
-import { controllerModelCredential, groupedRehearsalNonce } from '../model.ts';
+import { controllerModelCredential } from '../model.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { readControllerWork } from '../work.ts';
-import type { placeControllerTrial } from './placement.ts';
 import type { grantProviderTrial } from './provider.ts';
-
-// Head start for requesting a stop. Kubernetes may take longer to confirm termination.
-const leaseStopLeadMs = 10_000;
-
-/** The local stop deadline for a lease the database wrote at or after `since`. */
-export const memberLeaseDeadline = (since: number) =>
-  since + controllerTrialLeaseMs - leaseStopLeadMs;
 
 type MemberWork = Awaited<ReturnType<typeof readControllerWork>>;
 
@@ -46,24 +35,19 @@ export type RuntimeMember = {
   harborTrialId?: string;
   /** The provider sandbox intent recorded before Harbor started it. */
   launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
-  granted?:
-    | Awaited<ReturnType<typeof placeControllerTrial>>
-    | Awaited<ReturnType<typeof grantProviderTrial>>;
-  stopping?: Promise<SandboxProof>;
-  leaseDeadline: number;
-  leaseTimer?: ReturnType<typeof setTimeout>;
+  granted?: Awaited<ReturnType<typeof grantProviderTrial>>;
+  stopping?: Promise<void>;
 };
 
 type MemberSetup = {
   config: ExecutionControllerConfig;
   pool: Database;
   shutdown: AbortSignal;
-  group: ControllerScope[] | undefined;
   launchSecretValues: string[];
 };
 
 /** A claimed attempt and its attempt directory. */
-type Claim = { scope: ControllerScope; claimedAt: number; root: string };
+type Claim = { scope: ControllerScope; root: string };
 
 const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: string) => {
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
@@ -88,7 +72,7 @@ const memberCredentials = async (
   owned: ControllerScope,
   { root, work, agent }: { root: string; work: MemberWork; agent: EvalAgent },
 ) => {
-  const { config, pool, group, launchSecretValues } = setup;
+  const { config, pool, launchSecretValues } = setup;
   const targets = await controllerTargetCredentials(config, {
     pool,
     scope: owned,
@@ -116,18 +100,11 @@ const memberCredentials = async (
     existingOnly: false,
     planAuth: work.plan_auth === true,
   });
-  if (group && rehearsalModelFixture(config)) {
-    model.nonce = groupedRehearsalNonce(model.nonce, owned);
-  }
   launchSecretValues.push(model.nonce);
   return { targets, model };
 };
 
-const initializeMember = async (
-  setup: MemberSetup,
-  { scope: owned, claimedAt, root }: Claim,
-  index: number,
-) => {
+const initializeMember = async (setup: MemberSetup, { scope: owned, root }: Claim) => {
   const { work, agent } = await readMemberWork(setup, owned, root);
   const { targets, model } = await memberCredentials(setup, owned, { root, work, agent });
   const member: RuntimeMember = {
@@ -138,11 +115,10 @@ const initializeMember = async (
     targets,
     model,
     modelName: evalAgentCredentialEnv(agent),
-    credential: setup.group ? 'TRIAL_MODEL_KEY_' + String(index + 1) : 'TRIAL_MODEL_KEY',
+    credential: 'TRIAL_MODEL_KEY',
     cancel: new AbortController(),
     requested: false,
     denied: false,
-    leaseDeadline: memberLeaseDeadline(claimedAt),
   };
   return [owned.trial_id, member] as const;
 };
@@ -150,7 +126,7 @@ const initializeMember = async (
 /** Resolve every claim's work and credentials; the first failure, in claim order, fails all. */
 export const initializeRuntimeMembers = async (setup: MemberSetup, claims: Claim[]) => {
   const initialized = await Promise.allSettled(
-    claims.map((claim, index) => initializeMember(setup, claim, index)),
+    claims.map((claim) => initializeMember(setup, claim)),
   );
   return new Map(
     initialized.map((result) => {

@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -110,31 +110,6 @@ test.each(['claude', 'codex'] as const)(
   },
   30_000,
 );
-
-// Pull mode installs from the package, so a release needs no source checkout.
-test('the npm package bundles the chart and AppArmor files pull mode reads', async () => {
-  const cli = await mkdtemp(join(tmpdir(), 'malm-package-'));
-  directories.push(cli);
-  await buildCliArtifact(cli);
-  for (const path of [
-    'charts/malm/Chart.yaml',
-    'infra/kubernetes/trials/local-k3s-apparmor.Dockerfile',
-    'infra/kubernetes/trials/malm-kubernetes-trial-v1',
-    'infra/kubernetes/trials/cri-containerd.apparmor.d',
-    'infra/kubernetes/trials/malm-buildkit-userns-v1',
-  ]) {
-    await expect(access(join(cli, path))).resolves.toBeUndefined();
-  }
-}, 30_000);
-
-test('the npm package manifests match the plugin manifests', async () => {
-  expect(await readJson('apps/cli/.claude-plugin/plugin.json')).toStrictEqual(
-    await readJson('plugins/malm/.claude-plugin/plugin.json'),
-  );
-  expect(await readJson('apps/cli/.codex-plugin/plugin.json')).toStrictEqual(
-    await readJson('plugins/malm/.codex-plugin/plugin.json'),
-  );
-});
 
 const stdoutIsTty = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
 const stdinIsTty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');

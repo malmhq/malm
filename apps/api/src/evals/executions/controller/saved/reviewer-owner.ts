@@ -3,7 +3,6 @@ import {
   pinControllerReviewer,
   requestControllerReviewerPlacement,
   recordControllerReviewerSandbox,
-  stopControllerReviewer,
   releaseControllerReviewer,
   markControllerReviewerUncertain,
 } from '../actions/reviewer.ts';
@@ -15,7 +14,6 @@ export const savedReviewerOwner = (pool: Database): ReviewerOwner => ({
   requestPlacement: (scope, trial) => requestControllerReviewerPlacement(pool, scope, trial),
   recordSandbox: (scope, trial, sandbox) =>
     recordControllerReviewerSandbox(pool, { scope, trial }, sandbox),
-  stop: (scope, trial, proof) => stopControllerReviewer(pool, { scope, trial }, proof),
   release: (scope, trial, release) => releaseControllerReviewer(pool, { scope, trial }, release),
   uncertain: (scope, trial) => markControllerReviewerUncertain(pool, scope, trial),
   read: async (scope, trial) =>

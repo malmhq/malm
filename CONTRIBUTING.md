@@ -111,11 +111,9 @@ variable is unset:
 Every database suite creates its own `malm_<suite>_*` database on that cluster
 and drops it when it finishes, so no per-suite database or variable is needed.
 Roles are cluster-wide and keep a test-only password, so run one suite at a time
-and use a throwaway cluster. The Kubernetes rehearsal suites in
-`tests/kubernetes/` also fail unless `MALM_KUBERNETES_REHEARSAL=1` is set.
-The core CLI journey and the saved review need Linux UID 0 inside their test
-container for capture and report filesystem custody.
-The download suite also needs `MALM_KUBERNETES_DOWNLOAD_INPUT`.
+and use a throwaway cluster.
+The saved review needs Linux UID 0 inside its test container for capture and
+report filesystem custody.
 [`integration.yml`](.github/workflows/integration.yml) shows the exact services and
 variables each integration group uses in CI.
 

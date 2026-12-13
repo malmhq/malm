@@ -20,7 +20,6 @@ export type NativeFilesInput = {
     | 'preparation_sha256'
     | 'redaction_checked'
     | 'status'
-    | 'owner_epoch'
   >;
   signal: AbortSignal;
 };

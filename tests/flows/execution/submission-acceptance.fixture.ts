@@ -167,7 +167,6 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
       status: 'queued',
       resources: executionResourcesSchema.parse(executionResourcesFor(config, selection.count)),
       worker_id: null,
-      owner_epoch: 0,
       cancel_requested_at: null,
     });
     expect(requested).toStrictEqual({

@@ -88,27 +88,24 @@ redacted from evidence either way. A missing model secret fails the run with
 
 ### Reviews and analysis
 
-Reviews and analysis use the same controller path. A review or an analysis
-needs a reviewer sandbox only on Kubernetes. With a Docker or provider sandbox,
-the controller runs the same `controller-judge.js` / `controller-analysis.js`
-entries as children of its own container and never plans, places, grants or
-releases a reviewer through the Kubernetes adapter.
+Reviews and analysis use the same controller path. The controller runs the
+`controller-judge.js` / `controller-analysis.js` entries as children of its own
+container, and the child runs the model work in the sandbox of the
+organization's choice.
 
 - **Docker** starts the reviewer or analyst in a hardened container on the
   controller's Docker daemon. This needs the daemon and `MALM_HOME` mounted at
   the same path, which the Compose controller has.
 - **A provider** builds the reviewer sandbox from the pinned reviewer base and
   the same agent CLI, then starts it through Harbor, like a trial. The model key
-  is pushed to the
-  provider's secret store and the proxy adds it at the model host, so the sandbox
-  only holds a placeholder. Provider reviews are refused for a provider that
-  cannot hide the key, and the controller touches the Docker daemon only for
-  Docker.
+  is pushed to the provider's secret store and the proxy adds it at the model
+  host, so the sandbox only holds a placeholder. Provider reviews are refused for
+  a provider that cannot hide the key, and the controller touches the Docker
+  daemon only for Docker.
 
-A saved action records a controller-local stop proof (`controller_local_child_v1`)
-instead of a pod proof: the child cannot outlive the controller's container, and
-a crashed review is closed failed rather than replayed. Preparation still runs on
-Kubernetes until it moves to the sandbox.
+A saved action records a controller-local stop proof (`controller_local_child_v1`):
+the child cannot outlive the controller's container, and a crashed review is
+closed failed rather than replayed.
 
 ## Cancellation and recovery
 

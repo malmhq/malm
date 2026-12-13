@@ -79,10 +79,6 @@ await build({
 await cp(resolve(root, 'apps/api/migrations-next'), resolve(output, 'migrations-next'), {
   recursive: true,
 });
-await copyFile(
-  resolve(root, 'apps/api/src/evals/executions/controller/preparation/registry.py'),
-  resolve(controllerOutput, 'dist/evals/executions/controller/registry.py'),
-);
 for (const file of ['package.json', 'package-lock.json']) {
   await copyFile(resolve(root, `apps/api/deployment/${file}`), resolve(output, file));
   await copyFile(resolve(root, `apps/api/deployment/${file}`), resolve(controllerOutput, file));

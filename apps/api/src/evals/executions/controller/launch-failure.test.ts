@@ -44,7 +44,6 @@ const scopeFor = (config: ReturnType<typeof configFor>) =>
     attempt: 1,
     request_id: config.CONTROLLER_ID,
     controller_id: config.CONTROLLER_ID,
-    controller_epoch: 1,
   });
 
 test('one launch failure keeps a bounded cause on the attempt and reports it once', async () => {

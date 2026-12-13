@@ -11,12 +11,11 @@ import { withControllerAttempt } from './ownership.ts';
 import { recoverControllerAttempt } from './recovery.ts';
 import { retainedControllerRuntime } from './release.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
-import { controllerHasHeadroom } from './runtime/capacity.ts';
 import { measureControllerPhase, observeControllerPhase } from './telemetry.ts';
 import { pendingControllerRecoveries } from './work.ts';
 
 const finalizeControllerAttempt = async (loop: ControllerLoop, scope: ControllerScope) => {
-  const { config, pool, store, shutdown, scopes, parentActions } = loop;
+  const { config, pool, store, shutdown } = loop;
   if (await resumeControllerRelease(config, { pool, store, scope }, shutdown.signal)) {
     return;
   }
@@ -28,18 +27,6 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
     return;
   }
   const directory = controllerAttemptDirectory(config, scope);
-  const others = [...scopes.entries()]
-    .filter(([key]) => key !== directory)
-    .map(([, value]) => value);
-  if (
-    !(await controllerHasHeadroom(config, pool, {
-      scopes: others,
-      admission: false,
-      actions: parentActions.values(),
-    }))
-  ) {
-    return;
-  }
   const retained = await retainedControllerRuntime(
     config,
     controllerAttemptDirectory(config, scope),

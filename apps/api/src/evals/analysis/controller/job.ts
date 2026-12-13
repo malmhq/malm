@@ -56,8 +56,9 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     directory: join(root, 'runtime'),
     unit: 'malm-analysis-' + hash,
     /** A non-Kubernetes organization runs every analysis child inside this controller. */
+    // Every analysis child runs inside this controller; a provider review runs in its sandbox.
     sandboxMode: sandboxRoute.mode,
-    /** The provider the analyst runs in; null for Kubernetes and local Docker. */
+    /** The provider the analyst runs in; null for local Docker. */
     sandboxProvider: sandboxRoute.provider,
     owner: analysisReviewerOwner(pool),
     lifetime,

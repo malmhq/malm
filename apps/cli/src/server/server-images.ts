@@ -41,15 +41,6 @@ export const readServerImages = async (packageRoot: string): Promise<ServerImage
   return manifest;
 };
 
-/** A release carries its chart and AppArmor files, so it needs a checkout only when --source asks for one. */
-export const releaseSource = async (
-  explicit: string | undefined,
-  packageRoot: string | undefined,
-): Promise<string | undefined> =>
-  explicit === undefined && packageRoot !== undefined && (await readServerImages(packageRoot))
-    ? packageRoot
-    : undefined;
-
 /** The image set for the Docker engine's own platform, which may differ from the host's. */
 export const enginePlatformImages = async (
   run: typeof runProcess,

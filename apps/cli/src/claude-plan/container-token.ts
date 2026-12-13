@@ -1,6 +1,4 @@
-import { constants } from 'node:fs';
-import type { Stats } from 'node:fs';
-import { chmod, mkdir, open } from 'node:fs/promises';
+import { chmod, mkdir } from 'node:fs/promises';
 import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
@@ -28,13 +26,6 @@ const writeFailed = () =>
     code: 'AI_PROVIDER_TOKEN_WRITE_FAILED',
     message: 'The Claude setup token could not be saved to the profile directory.',
     hint: 'Check that your MALM_HOME directory is writable by your user, then retry.',
-  });
-
-const tokenMissing = () =>
-  new CliError({
-    code: 'AI_PROVIDER_TOKEN_MISSING',
-    message: 'No Claude plan token is saved on this machine.',
-    hint: 'Ask the server operator to save the Claude plan token, then retry.',
   });
 
 /** The stdin surface the token reader needs. */
@@ -120,46 +111,6 @@ const readHidden = (stream: ContainerTokenStream): Promise<string> =>
 
 /** Read a pasted Claude setup token from a TTY without echoing it. */
 export const readClaudeContainerToken = readHidden;
-
-const checkTokenFile = (info: Stats, path: string) => {
-  if (!info.isFile() || info.size === 0) {
-    throw tokenMissing();
-  }
-  if (info.size > 4096) {
-    throw tokenInvalid();
-  }
-  if (
-    process.platform !== 'win32' &&
-    (info.uid !== process.getuid?.() || (info.mode & 0o777) !== 0o600)
-  ) {
-    throw new CliError({
-      code: 'AI_PROVIDER_TOKEN_PERMISSIONS',
-      message: 'The saved Claude plan token is not owned by this user with mode 0600.',
-      hint: `Run chmod 600 ${path}, then retry.`,
-    });
-  }
-};
-
-/** Read the saved setup token for a local server Secret, never logging it. */
-export const readClaudeContainerTokenForRun = async (profile: string): Promise<string> => {
-  const path = claudePlanContainerTokenPath(profile);
-  const handle = await open(
-    path,
-    process.platform === 'win32' ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW,
-  ).catch(() => {
-    throw tokenMissing();
-  });
-  try {
-    checkTokenFile(await handle.stat(), path);
-    const token = (await handle.readFile('utf8')).trim();
-    if (!claudeOauthTokenPattern.test(token)) {
-      throw tokenInvalid();
-    }
-    return token;
-  } finally {
-    await handle.close();
-  }
-};
 
 /** Write the profile's setup token atomically with owner-only permissions. */
 export const saveClaudeContainerToken = async (profile: string, raw: string) => {

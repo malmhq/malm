@@ -2,27 +2,21 @@ import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sha256 } from '@malm/contracts';
-import { controllerSavedStopSchema, controllerSavedIdentity } from '@malm/eval-contracts';
+import { controllerSavedIdentity } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import {
   readControllerSavedWork,
   finishControllerSavedAction,
-  releaseRetainedAutomaticReview,
   resumeControllerSavedAction,
 } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
-import { renewControllerAction } from '../actions/ownership.ts';
-import { renewAutomaticJudge } from '../actions/automatic-judge.ts';
+import { checkControllerAction } from '../actions/ownership.ts';
+import { checkAutomaticJudge } from '../actions/automatic-judge.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
-import { childRetained } from '../runtime/child-pod.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
-import {
-  readControllerSandboxMode,
-  readControllerSandboxRoute,
-  type ControllerSandboxMode,
-} from '../sandbox/selection.ts';
+import { readControllerSandboxRoute } from '../sandbox/selection.ts';
 import { runSavedReviewers } from './parallel.ts';
 import { discardExhaustedReviewer } from '../reviewers/runtime.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
@@ -43,36 +37,12 @@ const savedTrialUnit = (action: SavedAction) => (trial: string) => {
     : unit;
 };
 
-/** Prove the parent unit and every trial unit of `work` stopped. */
-const savedStopProof = async (request: {
-  host: { config: ExecutionControllerConfig; pool: Database };
-  action: SavedAction;
-  work: SavedWork;
-  mode?: ControllerSandboxMode;
-}) => {
-  const { host, action, work, mode } = request;
-  const trialUnit = savedTrialUnit(action);
-  return controllerSavedStopSchema.parse({
-    protocol: 'controller_saved_stop_v1',
-    scope: action.scope,
-    host: await controllerHostProof(host.config, {
-      mode: mode ?? (await readControllerSandboxMode(host.pool, action.scope.org_id)),
-      unit: controllerSavedIdentity(action).unit,
-      units: [...new Set(work.trials.map((trial) => trialUnit(trial.trial_id)))],
-    }),
-  });
-};
-
 /**
  * Without its sealed release nothing can start or release a reviewer, so end the action as
  * failed (or cancelled) instead of retrying forever. A trial that already placed a reviewer
  * stays held: its release needs the runtime.
  */
-const settleWithoutRuntime = async (
-  config: ExecutionControllerConfig,
-  pool: Database,
-  action: SavedAction,
-) => {
+const settleWithoutRuntime = async (pool: Database, action: SavedAction) => {
   const scope = action.scope;
   const work = await readControllerSavedWork(pool, scope, action.automatic_trial_id);
   if (
@@ -89,8 +59,7 @@ const settleWithoutRuntime = async (
       work.cancelled ? 'cancelled' : 'failed',
     );
   }
-  const stopped = await savedStopProof({ host: { config, pool }, action, work });
-  await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id }, stopped);
+  await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id });
   return true;
 };
 
@@ -127,26 +96,7 @@ export const closeExhaustedAutomaticReview = async (
       );
     }
   }
-  const unit = savedTrialUnit(action);
-  const retained = await Promise.all(
-    work.trials.map((trial) => childRetained(config, unit(trial.trial_id))),
-  );
-  if (retained.includes(true)) {
-    // Its child holds unproven output for the operator: close the grade, keep the pod.
-    for (const trial of work.trials) {
-      await closeControllerSavedGrade(
-        pool,
-        { scope: action.scope, trial: trial.trial_id },
-        work.cancelled ? 'cancelled' : 'failed',
-      );
-    }
-    await releaseRetainedAutomaticReview(pool, {
-      scope: action.scope,
-      trial: action.automatic_trial_id,
-    });
-    return true;
-  }
-  return settleWithoutRuntime(config, pool, action);
+  return settleWithoutRuntime(pool, action);
 };
 
 /** Pin the sealed release; a release that is gone for good settles the action first. */
@@ -155,7 +105,7 @@ const pinSavedRuntime = async (host: SavedHost, action: SavedAction) => {
     return await pinnedControllerRuntime(host.config, action.artifact_sha256);
   } catch (error) {
     if (isUnrecoverableControllerError(error)) {
-      await settleWithoutRuntime(host.config, host.pool, action);
+      await settleWithoutRuntime(host.pool, action);
     }
     throw error;
   }
@@ -168,8 +118,8 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
     while (!run.workSignal.aborted) {
       await delay(15000, undefined, { signal: run.workSignal });
       const renewed = action.automatic_trial_id
-        ? await renewAutomaticJudge(pool, scope, action.automatic_trial_id)
-        : await renewControllerAction(pool, scope);
+        ? await checkAutomaticJudge(pool, scope, action.automatic_trial_id)
+        : await checkControllerAction(pool, scope);
       if (!renewed) {
         lifetime.abort();
       }
@@ -182,17 +132,10 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
 const admitQueued = async (run: SavedActionContext, work: SavedWork, concurrency: number) => {
   const queued = work.trials.filter((trial) => trial.state === 'queued');
   if (queued.length && work.controller_action.state === 'unknown') {
-    const proof = await savedStopProof({
-      host: run,
-      action: run.action,
-      work,
-      mode: run.sandboxMode,
+    await resumeControllerSavedAction(run.pool, {
+      scope: run.scope,
+      trial: run.action.automatic_trial_id,
     });
-    await resumeControllerSavedAction(
-      run.pool,
-      { scope: run.scope, trial: run.action.automatic_trial_id },
-      proof,
-    );
   }
   if (!concurrency && queued.length && !work.cancelled && work.organization_live) {
     throw new Error('Saved reviewer admission is waiting for host headroom.');
@@ -218,20 +161,13 @@ const runSavedTrials = async (run: SavedActionContext, work: SavedWork, concurre
       await runTrial(trial);
     }
   }
-  const stopped = await savedStopProof({
-    host: run,
-    action: run.action,
-    work,
-    mode: run.sandboxMode,
-  });
   if (run.action.automatic_trial_id) {
     await rm(join(run.root, run.action.automatic_trial_id), { recursive: true, force: true });
   }
-  await finishControllerSavedAction(
-    run.pool,
-    { scope: run.scope, trial: run.action.automatic_trial_id },
-    stopped,
-  );
+  await finishControllerSavedAction(run.pool, {
+    scope: run.scope,
+    trial: run.action.automatic_trial_id,
+  });
 };
 
 /** Saved actions preserve task evidence; recovery observes the original output without replay. */
@@ -257,6 +193,7 @@ export const runControllerSaved = async (
     );
   }
   const lifetime = new AbortController();
+  // The mode is this controller's own container; a provider org adds the sandbox its trials use.
   const route = await readControllerSandboxRoute(host.pool, action.scope.org_id);
   const sandboxMode = route.mode;
   const run = {

@@ -175,89 +175,10 @@ test('result reads always identify their action and preserve an incomplete verdi
       evidence: 'unavailable',
       verdict: 'incomplete',
       trials: [],
-      process_stop: 'unverified',
     },
     exitCode: 3,
   });
 });
-
-test.each([
-  {
-    name: 'verified',
-    stop: { verified: 2, not_started: 0, unverified: 0 },
-    process_stop: 'verified',
-  },
-  {
-    name: 'verified with not-started trials',
-    stop: { verified: 2, not_started: 1, unverified: 0 },
-    process_stop: 'verified',
-  },
-  {
-    name: 'not started',
-    stop: { verified: 0, not_started: 2, unverified: 0 },
-    process_stop: 'not_started',
-  },
-  {
-    name: 'partial stop proof',
-    stop: { verified: 1, not_started: 0, unverified: 1 },
-    process_stop: 'unverified',
-  },
-  {
-    name: 'no recorded attempts',
-    stop: { verified: 0, not_started: 0, unverified: 0 },
-    process_stop: 'unverified',
-  },
-  {
-    name: 'no stop proof',
-    stop: { verified: 0, not_started: 0, unverified: 2 },
-    process_stop: 'unverified',
-  },
-  {
-    name: 'reviewer cleanup pending',
-    stop: { verified: 2, not_started: 0, unverified: 0 },
-    process_stop: 'unverified',
-    pending: 1,
-  },
-])(
-  'results derive process_stop from stop evidence: $name',
-  async ({ stop, process_stop, pending = 0 }) => {
-    boundary.evidence.mockResolvedValue({
-      execution: {
-        ...execution,
-        kubernetes_status: {
-          stop,
-          review_release: { verified: 0, pending, not_started: 0 },
-          trial_failures: [],
-        },
-      },
-      manifest: null,
-      hash: null,
-      current: false,
-      source: null,
-    });
-    expect(
-      await readResults(
-        account,
-        { evaluation: id, execution: id, check: true },
-        { expectedAction: execution.work_request },
-      ),
-    ).toStrictEqual({
-      data: {
-        evaluation_id: id,
-        execution_id: id,
-        current_request_id: id,
-        action_revision: 1,
-        status: 'completed',
-        checkpoint_sha256: null,
-        evidence: 'unavailable',
-        verdict: 'incomplete',
-        trials: [],
-        process_stop,
-      },
-      exitCode: 3,
-    });
-  },
-);
 
 test('result reads carry each recorded trial launch cause', async () => {
   const cause = {
@@ -271,7 +192,6 @@ test('result reads carry each recorded trial launch cause', async () => {
     execution: {
       ...execution,
       kubernetes_status: {
-        stop: { verified: 0, not_started: 1, unverified: 0 },
         review_release: { verified: 0, pending: 0, not_started: 0 },
         trial_failures: [cause],
       },
@@ -358,7 +278,6 @@ test('a terminal execution reporting a missing observation with no pending clean
     },
     verdicts: { passed: 0, failed: 0, incomplete: 1 },
     capture: { complete: 1, pending: 0, unavailable: 0 },
-    stop: { verified: 1, not_started: 0, unverified: 0 },
     release: {
       verified: 1,
       pending_receipt: 0,
@@ -371,7 +290,6 @@ test('a terminal execution reporting a missing observation with no pending clean
     timings: {
       requested_at: null,
       started_at: null,
-      stopped_at: null,
       captured_at: null,
       released_at: null,
       review_requested_at: null,

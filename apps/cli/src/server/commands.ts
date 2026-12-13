@@ -2,13 +2,10 @@ import type { Command } from 'commander';
 import { printProgress, printResult, type OutputMode } from '../presentation.ts';
 import { composeLogService, serverLogs } from './compose/logs.ts';
 import { composeReset } from './compose/reset.ts';
-import { serverStatus } from './compose/status.ts';
+import { composeStatus } from './compose/status.ts';
 import { composeStatusView } from './compose/status-output.ts';
 import { serverUp } from './compose/up.ts';
 import { serverDown } from './compose/down.ts';
-import { serverStatusView } from './status-output.ts';
-import { downloadRecordedRuntimeImages } from './runtime-images.ts';
-import { runProcess } from './process.ts';
 
 /** Server phases take minutes; a --json run still gets one plain line per phase on stderr. */
 export const serverProgress = (mode: OutputMode, message: string): void => {
@@ -103,22 +100,6 @@ const composeDownFields = (
 ];
 
 const composeDownView = (result: Awaited<ReturnType<typeof serverDown>>, mode: OutputMode) => {
-  if (result.runtime === 'k3d') {
-    printResult(result, mode, {
-      title: result.removed ? 'Local Malm server stopped' : 'No local Malm server to stop',
-      next: downNext({
-        ...result,
-        fallback: imagesKeptNote,
-        imagesKept: result.images === undefined,
-      }),
-      fields: [
-        ['Runtime', 'Kubernetes (k3d)'],
-        ['Profile', result.profile_removed ? 'removed' : 'not present'],
-      ],
-      ...(result.warnings.length ? { tone: 'warning' as const } : {}),
-    });
-    return;
-  }
   printResult(result, mode, {
     title: result.removed ? 'Local Malm server stopped' : 'No local Malm server to stop',
     next: downNext({
@@ -146,10 +127,8 @@ const registerStatus = (server: Command, mode: () => OutputMode): void => {
     .command('status')
     .description('Report the local server, its services and whether the API answers')
     .action(async () => {
-      const result = await serverStatus();
-      const view =
-        result.runtime === 'compose' ? composeStatusView(result) : serverStatusView(result);
-      printResult(result, mode(), view);
+      const result = await composeStatus();
+      printResult(result, mode(), composeStatusView(result));
       if (result.api.error) {
         process.exitCode = 1;
       }
@@ -167,18 +146,6 @@ const registerLogs = (server: Command): void => {
       await serverLogs(composeLogService(target), {
         tail: raw.tail ?? '200',
         follow: raw.follow === true,
-      });
-    });
-};
-
-/** The detached download `server up` starts; hidden because the next eval retries it anyway. */
-const registerRuntimeImages = (server: Command): void => {
-  server
-    .command('runtime-images', { hidden: true })
-    .description('Download the release runtime images the local server records')
-    .action(async () => {
-      await downloadRecordedRuntimeImages(runProcess, (message) => {
-        process.stdout.write(`${new Date().toISOString()} ${message}\n`);
       });
     });
 };
@@ -226,5 +193,4 @@ export const registerServerCommands = (
   registerStatus(server, mode);
   registerLogs(server);
   registerReset(server, mode, packageRoot);
-  registerRuntimeImages(server);
 };

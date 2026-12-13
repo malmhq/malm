@@ -3,7 +3,7 @@ import { pathExists } from '../../apps/cli/src/files.ts';
 import { serverDown } from '../../apps/cli/src/server/compose/down.ts';
 import { composeEnvFile, composeFile } from '../../apps/cli/src/server/compose/project.ts';
 import { serverUp } from '../../apps/cli/src/server/compose/up.ts';
-import { serverStatePath, writeServerState } from '../../apps/cli/src/server/state.ts';
+import { serverStatePath } from '../../apps/cli/src/server/state.ts';
 import {
   adminLine,
   dockerInfo,
@@ -93,31 +93,5 @@ describe('server down on Docker Compose', () => {
     const stopped = calls[0] ?? [];
     expect(stopped).toContain('down');
     expect(stopped).not.toContain('--env-file');
-  });
-
-  test('removes the Kubernetes install an older version left behind', async () => {
-    await writeServerState({
-      schema_version: 2,
-      runtime: 'k3d',
-      cluster: 'malm',
-      registry: 'malm-registry',
-      registry_created: false,
-      status: 'in_progress',
-      port: 3100,
-      origin: 'http://127.0.0.1:3100',
-      profile: 'local',
-    });
-    const { calls, run } = runner((argv) =>
-      argv.slice(0, 2).join(' ') === 'docker network'
-        ? { code: 1, stderr: 'Error response from daemon: network k3d-malm not found' }
-        : argv[0] === 'docker' && argv[1] === 'inspect'
-          ? { code: 1, stderr: `Error: No such container: ${argv.at(-1) ?? ''}` }
-          : {},
-    );
-    const result = await serverDown({}, { run });
-
-    expect(result.runtime).toBe('k3d');
-    expect(calls.some((argv) => argv.join(' ').includes('k3d-malm-server-0'))).toBe(true);
-    expect(await pathExists(serverStatePath())).toBe(false);
   });
 });

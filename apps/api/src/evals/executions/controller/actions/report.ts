@@ -158,7 +158,6 @@ const reportAction = (scope: Scope, artifact: string, before: number) =>
       operations: 0,
       inflight: null,
     },
-    lease_expires_at: new Date(Date.now() + 120000).toISOString(),
   });
 
 type WorkRow = z.infer<typeof controllerActionWorkRowSchema>;

@@ -181,7 +181,7 @@ const holdLocalAnalysis = async (
   observed: ObservedAnalysis,
   launched: z.infer<typeof analysisLaunchSchema> | null,
 ) => {
-  if (observed.reviewer || !launched || job.sandboxMode !== 'local') {
+  if (observed.reviewer || !launched) {
     return false;
   }
   await finishAnalysis(job.pool, job.scope, {
@@ -194,7 +194,7 @@ const holdLocalAnalysis = async (
 /** Settle a failed job: hold a launched analyst, release an unlaunched one. */
 export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) => {
   // The stop confirmation runs before the launch record is read (FOUND-208).
-  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const observed = await currentAnalysis(job);
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),

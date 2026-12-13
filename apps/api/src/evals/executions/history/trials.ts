@@ -98,28 +98,17 @@ export const classifyUnmaterialized = (
 };
 
 /**
- * Post-stop waits come only from durable attempt state: a stored runtime stop
- * awaiting capture, captured evidence awaiting committed release, or an attempt
- * with no stored stop or capture-stage observation. `finalizing` alone is not a
- * stop proof, so it is only classified here with the stored `stop_proof`.
+ * Post-trial waits come only from durable attempt state: a started trial awaiting capture,
+ * or captured evidence awaiting committed release.
  */
 export const captureWaitExplanation = (counts: {
-  missing: number;
   capture: number;
   release: number;
 }): z.infer<typeof executionWaitSchema> | undefined => {
-  if (counts.missing) {
-    return {
-      code: 'observation_missing',
-      message:
-        'Retained trials have no stored stop or capture-stage observation; their stop and release cannot be verified from retained state.',
-      trials: counts.missing,
-    };
-  }
   if (counts.capture) {
     return {
       code: 'awaiting_capture',
-      message: 'Runtime stop is recorded. Evidence capture is still pending.',
+      message: 'The trial has ended. Evidence capture is still pending.',
       trials: counts.capture,
     };
   }
@@ -162,14 +151,12 @@ export const readTrialProgress = async (
     'admitted_pending',count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.status='preparing'),
     'materialized',max(e.materialized_count)
   ) ELSE '{}'::jsonb END AS counts,
-    count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.status NOT IN ('preparing','running') AND jsonb_typeof(a.capture->'stop_proof') IS DISTINCT FROM 'object' AND COALESCE(a.capture->>'state','')<>'applied') AS wait_missing,
-    count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND jsonb_typeof(a.capture->'stop_proof')='object' AND COALESCE(a.capture->>'state','')<>'applied') AS wait_capture,
+    count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.may_have_started AND a.status NOT IN ('preparing','running') AND COALESCE(a.capture->>'state','')<>'applied') AS wait_capture,
     count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.capture->>'state'='applied') AS wait_release
   ${selection(org, evaluation, execution)}`);
   const row = result.rows[0];
   const wait = options.wait
     ? captureWaitExplanation({
-        missing: Number(row?.['wait_missing'] ?? 0),
         capture: Number(row?.['wait_capture'] ?? 0),
         release: Number(row?.['wait_release'] ?? 0),
       })
