@@ -49,9 +49,7 @@ export const loadAttemptEvidence = async (
     manifest.evaluation_id !== execution.evaluation_id ||
     manifest.execution_id !== execution.id ||
     manifest.action_revision > execution.work_request.action_revision ||
-    ('protocol' in manifest
-      ? execution.worker_id !== null
-      : manifest.owner_epoch > execution.owner_epoch) ||
+    !('protocol' in manifest) ||
     manifest.config_sha256 !== jsonHash(execution.config_snapshot) ||
     manifest.input_sha256 !== execution.input_manifest.sha256 ||
     ('kind' in manifest && manifest.kind === 'grade') ||

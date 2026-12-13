@@ -15,7 +15,7 @@ export const executionStatusSchema = z.enum([
   'cancelled',
   'unknown',
 ]);
-const executionWaitCodes = ['observation_missing', 'awaiting_capture', 'awaiting_release'] as const;
+const executionWaitCodes = ['awaiting_capture', 'awaiting_release'] as const;
 export const executionWaitSchema = z
   .object({
     code: z.enum(executionWaitCodes),
@@ -65,7 +65,7 @@ const countTotal = (counts: Record<string, number>) =>
 /** Every per-trial tally covers the selection; reviews never exceed it. */
 const statusCountsMatch = (status: z.infer<typeof kubernetesStatusCountsSchema>) => {
   const { total: reviews, ...reviewCounts } = status.automatic_reviews;
-  const exact = [status.trials, status.capture, status.stop, status.release, status.verdicts];
+  const exact = [status.trials, status.capture, status.release, status.verdicts];
   return (
     exact.every((counts) => countTotal(counts) === status.total) &&
     countTotal(status.review_release) <= status.total &&
@@ -136,13 +136,6 @@ const kubernetesStatusCountsSchema = z
         unavailable: executionCount,
       })
       .strict(),
-    stop: z
-      .object({
-        verified: executionCount,
-        not_started: executionCount,
-        unverified: executionCount,
-      })
-      .strict(),
     release: z
       .object({
         verified: executionCount,
@@ -170,7 +163,6 @@ const kubernetesStatusCountsSchema = z
       .object({
         requested_at: z.iso.datetime().nullable(),
         started_at: z.iso.datetime().nullable(),
-        stopped_at: z.iso.datetime().nullable(),
         captured_at: z.iso.datetime().nullable(),
         released_at: z.iso.datetime().nullable(),
         review_requested_at: z.iso.datetime().nullable().default(null),

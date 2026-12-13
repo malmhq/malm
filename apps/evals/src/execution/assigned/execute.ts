@@ -76,6 +76,7 @@ export const executeAssignedEvaluation = async (
     preallocatedDirectory?: z.input<typeof preallocatedDirectorySchema>;
     onAgentActivity?: (event: ControllerAgentActivity) => void;
     onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
+    onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>;
     onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
   } = {},
 ) => {

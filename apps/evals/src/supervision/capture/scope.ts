@@ -36,8 +36,8 @@ const controllerRuntimeDirectory = (request: TrialCollection, group: Group | und
   );
 
 const expectedDirectory = (request: Request, group: Group | undefined) => {
-  const { identity } = request;
   if (!('controller_directory' in request)) {
+    const { identity } = request;
     return `/var/lib/malm/work/orgs/${identity.org_id}/evaluations/${identity.evaluation_id}/executions/${identity.execution_id}/epochs/${String(identity.owner_epoch)}`;
   }
   return request.compute_workspace === true
@@ -84,7 +84,6 @@ const outsideGroup = (group: Group, identity: Request['identity']) =>
       scope.execution_id === identity.execution_id &&
       scope.request_id === identity.request_id &&
       scope.controller_id === identity.controller_id &&
-      scope.controller_epoch === identity.controller_epoch &&
       scope.trial_id === identity.trial_id &&
       scope.attempt === identity.attempt,
   );

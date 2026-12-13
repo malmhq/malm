@@ -57,7 +57,6 @@ export const controllerSavedReviewerSchema = z
     identity: sandboxSchema.nullable(),
     placement_requested: z.boolean(),
     launch_requested: z.boolean(),
-    stop_proof: sandboxProofSchema.nullable(),
     /** A release after capture, a release without one, or proof that it never existed. */
     release_proof: sandboxProofSchema.nullable(),
   })
@@ -198,7 +197,6 @@ const reviewerPlacementForeign = (
   placement.scope.execution_id !== scope.execution_id ||
   placement.scope.request_id !== scope.request_id ||
   placement.scope.controller_id !== scope.controller_id ||
-  placement.scope.controller_epoch !== scope.action_revision ||
   placement.scope.trial_id !== revision.trial_id ||
   placement.scope.attempt !== revision.attempt ||
   placement.context_id !== revision.grade_id;

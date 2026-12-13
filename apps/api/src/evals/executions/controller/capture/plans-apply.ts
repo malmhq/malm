@@ -24,7 +24,6 @@ type NativeAttempt = Manifest['attempts'][number];
 const appliedCaptureDiffers = (state: State, hash: string) =>
   state.sha256 !== hash ||
   !state.verified ||
-  !state.stop_proof ||
   (state.state !== 'verified' && state.state !== 'applied');
 
 const captureUnsettled = (row: AttemptRow, manifest: Manifest, native: NativeAttempt) =>
@@ -77,7 +76,6 @@ const writeSingleTrialResultHead = async (
       status: manifest.status,
       manifest_sha256: hash,
       checkpoint: state.verified,
-      stop_proof: state.stop_proof,
     });
     await ensureControllerExecutionState(client, scope);
     await client.execute(

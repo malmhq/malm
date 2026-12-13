@@ -84,7 +84,6 @@ const reportAction = controllerExecutionActionSchema.parse({
   state: 'finished',
   artifact_sha256: 'f'.repeat(64),
   resources,
-  lease_expires_at: requestAt,
   report: {
     before_ordinal: 0,
     head: null,

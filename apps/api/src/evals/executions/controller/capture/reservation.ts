@@ -11,6 +11,5 @@ export const initialTrialCapture = () =>
     completed: [],
     active: null,
     verified: null,
-    stop_proof: null,
     release_proof: null,
   });

@@ -48,7 +48,6 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
         state: 'finished',
         artifact_sha256: 'f'.repeat(64),
         resources: executionResources,
-        lease_expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
       })
     : null;
   // A ready source reads its live selection; only an unmaterialized execution keeps
@@ -139,19 +138,18 @@ export const insertAttempt = async (fixture: Seeded, input: AttemptFixture) => {
           completed: [],
           active: null,
           verified: { key: `fixture/${sha}`, bytes: 128, sha256: sha },
-          stop_proof: null,
           release_receipt_pending: false,
         };
   const released = value.released;
   await admin.execute(sql`INSERT INTO malm.attempts(
     org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,repetition,
-    status,may_have_started,controller_id,controller_epoch,lease_expires_at,
+    status,may_have_started,controller_id,
     retention_state,checkpoint,capture,released_at)
     VALUES(${fixture.org},${fixture.execution},${value.trial_id},${value.attempt},
       ${value.request_id},${'a'.repeat(64)},
       ${value.scenario_index},${value.agent_index},${value.repetition},
       ${value.status},${value.task_may_have_started},
-      ${fixture.controller},1,clock_timestamp()+interval '5 minutes',
+      ${fixture.controller},
       ${value.retention_state ?? (released ? 'released' : 'captured')},
       ${capture ? toJsonValue(capture.verified) : null}::jsonb,
       ${capture ? toJsonValue(capture) : null}::jsonb,

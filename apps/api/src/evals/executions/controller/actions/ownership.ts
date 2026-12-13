@@ -47,12 +47,9 @@ export const lockControllerActionWork = async (
   return row;
 };
 
-/** A held action may act only while its organization is live, it is not cancelled and its lease holds. */
+/** A held action may act only while its organization is live and it is not cancelled. */
 export const controllerActionEligible = (row: WorkRow, action: Action) =>
-  row.organization_live &&
-  !row.cancelled &&
-  action.state !== 'unknown' &&
-  Date.parse(action.lease_expires_at) > Date.now();
+  row.organization_live && !row.cancelled && action.state !== 'unknown';
 
 export const withControllerAction = <T>(
   pool: Database,
@@ -151,7 +148,7 @@ export const markControllerActionUncertain = (pool: Database, scope: Scope) =>
     );
   });
 
-export const renewControllerAction = (
+export const checkControllerAction = (
   pool: Database,
   scope: Scope,
   credentialPolicy: readonly ControllerPreparationCredentialPolicy[] = [],
@@ -170,9 +167,5 @@ export const renewControllerAction = (
     ) {
       return false;
     }
-    const next = { ...action, lease_expires_at: new Date(Date.now() + 120000).toISOString() };
-    await client.execute(
-      sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
     return true;
   });

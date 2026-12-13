@@ -138,7 +138,6 @@ test.each<[string, Case]>([
       tamper: withAttempt({ recovery: { status: 'complete', envelope: null, missing: [] } }),
     },
   ],
-  ['another owner epoch', { envelope: (e) => (e.owner_epoch = 2) }],
   ['another native status', { envelope: (e) => (e.native_status = 'failed') }],
   ['another harbor trial', { envelope: (e) => (e.harbor_trial_id = id(7)) }],
   ['another execution digest', { envelope: (e) => (e.execution_sha256 = other) }],

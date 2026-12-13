@@ -221,7 +221,6 @@ export const executionSchema = z
     work_request: workRequestSchema,
     resources: executionResourcesSchema,
     worker_id: resourceIdSchema.nullable(),
-    owner_epoch: z.number().int().nonnegative(),
     cancel_requested_at: z.iso.datetime().nullable(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),

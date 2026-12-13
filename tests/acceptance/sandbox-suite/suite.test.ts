@@ -15,6 +15,7 @@ import {
   modelKeyEnv,
   parseSuiteArguments,
   planLines,
+  providerSecretName,
   requiredKeyNames,
   sandboxes,
   selectSandbox,
@@ -92,11 +93,11 @@ describe('arguments', () => {
 });
 
 describe('sandbox selection', () => {
-  test('local Docker is the only supported sandbox', () => {
+  test('local Docker and E2B are the supported sandboxes', () => {
     const supported = sandboxes
       .filter((sandbox) => sandbox.supported)
       .map((sandbox) => sandbox.name);
-    expect(supported).toStrictEqual(['docker']);
+    expect(supported).toStrictEqual(['docker', 'e2b']);
   });
 
   test('local Docker cannot hide the model key, so the check proves delivery', () => {
@@ -105,18 +106,26 @@ describe('sandbox selection', () => {
     expect(sandbox.modelKeyReason).toContain('delivers the key into the trial container');
   });
 
-  test('a hosted provider fails with the probe it needs and its key name', () => {
+  test('E2B is selected with its provider key and expects the key to be absent', () => {
     const e2b = selectSandbox('e2b');
-    expect(e2b.ok).toBe(false);
-    if (!e2b.ok) {
-      expect(e2b.message).toContain('provider’s own probe');
-      expect(e2b.message).toContain('Supported now: docker');
+    expect(e2b.ok).toBe(true);
+    if (e2b.ok) {
+      expect(e2b.sandbox.providerKeyEnv).toBe('E2B_API_KEY');
+      expect(e2b.sandbox.modelKey).toBe('absent');
+      expect(requiredKeyNames(e2b.sandbox)).toStrictEqual(['ANTHROPIC_API_KEY_DUC', 'E2B_API_KEY']);
+      expect(providerSecretName(e2b.sandbox)).toBe('e2b');
+    }
+  });
+
+  test('a hosted provider without its probe is refused with its reason', () => {
+    const daytona = selectSandbox('daytona');
+    expect(daytona.ok).toBe(false);
+    if (!daytona.ok) {
+      expect(daytona.message).toContain('Sandbox "daytona" is not supported yet');
+      expect(daytona.message).toContain('Supported now: docker, e2b');
     }
     const providers = sandboxes.filter((sandbox) => !sandbox.supported);
-    expect(providers.map((sandbox) => sandbox.providerKeyEnv)).toStrictEqual([
-      'E2B_API_KEY',
-      'DAYTONA_API_KEY',
-    ]);
+    expect(providers.map((sandbox) => sandbox.providerKeyEnv)).toStrictEqual(['DAYTONA_API_KEY']);
   });
 
   test('Kubernetes is no longer a target', () => {
@@ -132,7 +141,8 @@ describe('sandbox selection', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.message).toContain('Unknown sandbox "modal"');
-      expect(result.message).toContain('Recognized providers: e2b, daytona');
+      expect(result.message).toContain('Supported now: docker, e2b');
+      expect(result.message).toContain('Recognized providers: daytona');
     }
   });
 });

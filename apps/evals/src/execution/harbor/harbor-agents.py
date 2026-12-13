@@ -223,14 +223,17 @@ class DirectModelCredential:
         # The Kubernetes sandbox runs the agent as an unprivileged user with no
         # root, so the file is made private from the host and its mode fixed as
         # that user. A sandbox whose agent user is root keeps Harbor's upload.
-        if getattr(environment, 'default_user', None) in (None, 'root'):
+        default_user = getattr(environment, 'default_user', None)
+        if default_user in (None, 'root'):
             return await super()._upload_config_text(environment, content=content, remote_path=remote_path, filename=filename)
         with tempfile.TemporaryDirectory(prefix='malm-agent-config-') as directory:
             source = Path(directory) / filename
             source.write_text(content)
             source.chmod(0o600)
             await environment.upload_file(source, remote_path)
-        result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user='1000')
+        # The upload lands owned by the sandbox's own user, which may be a name
+        # (E2B) or a numeric id (Kubernetes) rather than the agent's constant.
+        result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user=default_user)
         if result.return_code != 0:
             raise RuntimeError('Could not protect the prepared agent configuration.')
 

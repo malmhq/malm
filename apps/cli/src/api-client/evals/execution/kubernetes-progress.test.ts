@@ -56,7 +56,6 @@ const status = {
   },
   verdicts: { passed: 2, failed: 0, incomplete: 3 },
   capture: { complete: 2, pending: 2, unavailable: 1 },
-  stop: { verified: 2, not_started: 2, unverified: 1 },
   release: {
     verified: 2,
     pending_receipt: 0,
@@ -69,7 +68,6 @@ const status = {
   timings: {
     requested_at: '2026-11-24T09:59:00.000Z',
     started_at: '2026-11-24T09:59:10.000Z',
-    stopped_at: null,
     captured_at: null,
     released_at: null,
     review_requested_at: null,
@@ -143,14 +141,12 @@ test('a queued execution before the controller observes it renders without a wai
     },
     verdicts: { passed: 0, failed: 0, incomplete: 1 },
     capture: { complete: 0, pending: 0, unavailable: 1 },
-    stop: { verified: 0, not_started: 0, unverified: 1 },
     release: { verified: 0, pending_receipt: 0, not_started: 0, unreleased: 1, unverified: 0 },
     review_release: { verified: 0, pending: 0, not_started: 0 },
     report: { ready: false, status: null },
     timings: {
       requested_at: null,
       started_at: null,
-      stopped_at: null,
       captured_at: null,
       released_at: null,
       review_requested_at: null,

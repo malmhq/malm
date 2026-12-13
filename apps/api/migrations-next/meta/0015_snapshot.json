@@ -1,5 +1,5 @@
 {
-  "id": "ac6eca8d-fcc8-4c87-8cbe-de6168bb45df",
+  "id": "735e720a-149d-4a10-a36f-82b922a22ee2",
   "prevId": "c12d16ec-6eaf-441b-95ef-95dc2cee95ab",
   "version": "7",
   "dialect": "postgresql",
@@ -2231,11 +2231,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "plan": {
-          "name": "plan",
-          "type": "text",
+        "uses_plan_auth": {
+          "name": "uses_plan_auth",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         },
         "review_agents": {
           "name": "review_agents",
@@ -2471,10 +2472,6 @@
         "executions_materialized_count_check": {
           "name": "executions_materialized_count_check",
           "value": "\"malm\".\"executions\".\"materialized_count\" >= 0"
-        },
-        "executions_plan_check": {
-          "name": "executions_plan_check",
-          "value": "plan IS NULL OR plan IN ('claude-plan', 'chatgpt-plan')"
         }
       },
       "isRLSEnabled": true
@@ -2966,19 +2963,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "controller_epoch": {
-          "name": "controller_epoch",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "lease_expires_at": {
-          "name": "lease_expires_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "launch_intent": {
           "name": "launch_intent",
           "type": "jsonb",
@@ -3188,21 +3172,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "attempts_lease": {
-          "name": "attempts_lease",
-          "columns": [
-            {
-              "expression": "lease_expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -3272,14 +3241,6 @@
         "attempts_sha256_check": {
           "name": "attempts_sha256_check",
           "value": "\"malm\".\"attempts\".\"request_sha256\" ~ '^[a-f0-9]{64}$'"
-        },
-        "attempts_controller_epoch_check": {
-          "name": "attempts_controller_epoch_check",
-          "value": "\"malm\".\"attempts\".\"controller_epoch\" >= 0"
-        },
-        "attempts_controller_owner_check": {
-          "name": "attempts_controller_owner_check",
-          "value": "(\"malm\".\"attempts\".\"controller_id\" IS NULL AND \"malm\".\"attempts\".\"controller_epoch\" = 0 AND \"malm\".\"attempts\".\"lease_expires_at\" IS NULL) OR (\"malm\".\"attempts\".\"controller_id\" IS NOT NULL AND \"malm\".\"attempts\".\"controller_epoch\" > 0 AND \"malm\".\"attempts\".\"lease_expires_at\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": true
@@ -3692,12 +3653,6 @@
         },
         "released_at": {
           "name": "released_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_expires_at": {
-          "name": "lease_expires_at",
           "type": "timestamp (3) with time zone",
           "primaryKey": false,
           "notNull": false

@@ -30,8 +30,7 @@ export const cliErrorCodes = {
   ARTIFACT_REQUEST_INVALID: 'The artifact request origin or path is invalid.',
   ATTEMPT_OPTIONS_INVALID: 'The attempt-list options are invalid.',
   ATTEMPT_PAGE_INVALID: 'The attempt page does not match the requested scope or order.',
-  CANCELLATION_UNCERTAIN:
-    'The API may have recorded cancellation, but the process stop is unverified.',
+  CANCELLATION_UNCERTAIN: 'The API may have recorded cancellation; its result is unconfirmed.',
   CHATGPT_PLAN_LOGIN_MISSING: 'No ChatGPT login for Codex was found on this machine.',
   CHATGPT_PLAN_LOGIN_STALE: 'The ChatGPT login on this machine expires too soon for a plan run.',
   COMPOSE_API_UNREACHABLE: 'The local server API did not answer after Docker Compose started it.',

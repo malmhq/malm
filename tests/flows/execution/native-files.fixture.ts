@@ -244,7 +244,6 @@ const envelopeOf = (w: World, keep: Keep) => ({
   execution_id: id(3),
   trial_id: trialId,
   attempt: 1,
-  owner_epoch: 1,
   harbor_trial_id: w.trial.harbor_trial_id ?? null,
   execution_sha256: keep('execution.json', w.execution).sha256,
   record_sha256: keep(record, w.trial).sha256,

@@ -1,16 +1,23 @@
 /**
- * Docker probes for one run: which trial containers exist, whether a trial's
- * processes carry the real model key, and whether anything was left running.
+ * Docker and provider probes for one run: which sandboxes exist, whether a
+ * trial's processes carry the real model key, and whether anything was left
+ * running.
  *
  * Malm's trial containers carry the evaluation-run label, so only containers
- * from Malm runs are observed. The key probe sends only a SHA-256 digest into
- * the container and reads back one word, so the key value never enters the
+ * from Malm runs are observed. A provider sandbox carries `malm.io/execution`,
+ * recorded before the sandbox exists. The key probe sends only a SHA-256 digest
+ * into the sandbox and reads back one word, so the key value never enters the
  * sandbox and is never printed.
  */
 import { createHash } from 'node:crypto';
 
+import { Sandbox } from 'e2b';
+
 import { runProcess } from './malm.ts';
-import { sleep, trialContainerLabel } from './suite.ts';
+import { providerExecutionLabel, sleep, trialContainerLabel } from './suite.ts';
+
+const describeFailure = (error: unknown): string =>
+  error instanceof Error ? error.message : 'the provider refused the request';
 
 export const keyDigest = (key: string): string =>
   createHash('sha256').update(key, 'utf8').digest('hex');
@@ -173,4 +180,130 @@ export const waitForNoSandboxes = async (
     count = await remaining();
   }
   return count;
+};
+
+/**
+ * A hosted provider's sandboxes, by the one label Malm gives every trial and
+ * that the controller records before the sandbox exists: `malm.io/execution`.
+ */
+export const listProviderSandboxes = async (
+  apiKey: string,
+  executionId: string,
+): Promise<readonly string[]> => {
+  const paginator = Sandbox.list({
+    apiKey,
+    limit: 100,
+    query: { metadata: { [providerExecutionLabel]: executionId }, state: ['running'] },
+  });
+  const ids: string[] = [];
+  while (paginator.hasNext) {
+    const page = await paginator.nextItems({ apiKey });
+    ids.push(...page.map((info) => info.sandboxId));
+  }
+  return ids;
+};
+
+/**
+ * How the provider probe calls the script. E2B appends the command after every
+ * shell argument, so `malm-probe` takes the `$0` slot and the digest becomes
+ * `$1`, the argument the script reads.
+ */
+export const providerProbeShell = ['/bin/sh', '-c', keyProbeScript, 'malm-probe'] as const;
+
+/**
+ * Hash every process environment value inside one provider sandbox and report a
+ * match. The digest is the only value that travels; the key never does. The
+ * probe runs as root so it reads the agent's processes too.
+ */
+export const probeProviderKey = async (
+  apiKey: string,
+  sandboxId: string,
+  digest: string,
+): Promise<KeyProbe> => {
+  let answer: string;
+  let code: number;
+  try {
+    const sandbox = await Sandbox.connect(sandboxId, { apiKey });
+    const result = await sandbox.commands.run(digest, {
+      shell: providerProbeShell,
+      user: 'root',
+      timeoutMs: 60_000,
+    });
+    answer = result.stdout.trim();
+    code = result.exitCode;
+  } catch (error) {
+    return {
+      kind: 'error',
+      message: `Could not inspect sandbox ${sandboxId} (${describeFailure(error)}).`,
+    };
+  }
+  if (code === 0 && (answer === 'found' || answer === 'clear')) {
+    return { kind: 'measured', found: answer === 'found' };
+  }
+  const reason = answer === 'no-sha256' ? 'the sandbox has no sha256sum' : `exit ${String(code)}`;
+  return { kind: 'error', message: `Could not inspect sandbox ${sandboxId} (${reason}).` };
+};
+
+/** Wait until the provider holds none of the suite's sandboxes, then report the count. */
+export const waitForNoProviderSandboxes = async (
+  apiKey: string,
+  executionIds: readonly string[],
+  timeoutMs: number,
+): Promise<number> => {
+  const intervalMs = 5_000;
+  const deadline = Date.now() + timeoutMs;
+  const remaining = async () => {
+    const counts = await Promise.all(
+      executionIds.map(
+        async (executionId) => (await listProviderSandboxes(apiKey, executionId)).length,
+      ),
+    );
+    return counts.reduce((total, count) => total + count, 0);
+  };
+  let count = await remaining();
+  while (count > 0 && Date.now() < deadline) {
+    await sleep(intervalMs);
+    count = await remaining();
+  }
+  return count;
+};
+
+/** How one sandbox kind is listed, probed for the model key and waited out. */
+export type SandboxProbe = {
+  /** The sandboxes of one execution: container names, or provider sandbox ids. */
+  readonly list: (execution: string) => Promise<readonly string[]>;
+  /** The sandboxes of one execution as attempts: a stopped trial's sandbox still counts. */
+  readonly attempts: (execution: string) => Promise<readonly string[]>;
+  readonly key: (sandbox: string, digest: string) => Promise<KeyProbe>;
+  readonly waitForNone: (executions: readonly string[], timeoutMs: number) => Promise<number>;
+};
+
+/**
+ * The probe for a sandbox kind. Docker reads this machine's daemon; a provider
+ * reads its own API with the sandbox key, which stays in memory and never
+ * reaches an argument or a log.
+ */
+export const sandboxProbe = (
+  sandbox: { readonly name: string },
+  options: { readonly cwd: string; readonly providerKey: string | null },
+): SandboxProbe => {
+  const { cwd, providerKey } = options;
+  if (sandbox.name === 'docker') {
+    return {
+      list: (execution) => listSandboxes(cwd, execution),
+      attempts: (execution) => listAttemptProjects(cwd, execution),
+      key: (container, digest) => probeModelKey(cwd, container, digest),
+      waitForNone: (executions, timeoutMs) => waitForNoSandboxes(cwd, executions, timeoutMs),
+    };
+  }
+  if (providerKey === null) {
+    throw new Error(`The ${sandbox.name} sandbox needs its provider key to be probed.`);
+  }
+  return {
+    list: (execution) => listProviderSandboxes(providerKey, execution),
+    attempts: (execution) => listProviderSandboxes(providerKey, execution),
+    key: (sandboxId, digest) => probeProviderKey(providerKey, sandboxId, digest),
+    waitForNone: (executions, timeoutMs) =>
+      waitForNoProviderSandboxes(providerKey, executions, timeoutMs),
+  };
 };

@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import {
-  controllerClaimSchema,
   controllerScopeSchema,
   trialForId,
   trialOrdinal,
@@ -102,7 +101,7 @@ export const pendingControllerAttempts = async (
       });
     }),
   );
-  return controllerClaimSchema.array().parse(claims.flat());
+  return controllerScopeSchema.array().parse(claims.flat());
 };
 
 const controllerWork = async (client: Transaction, scope: ControllerScope) => {
@@ -193,7 +192,7 @@ export const pendingControllerRecoveries = async (
     const executionId = String(candidate['execution_id']);
     const rows = await pool.transaction(async (client) => {
       await scopeControllerConnections(client, orgId);
-      return client.execute(sql`SELECT org_id,execution_id,trial_id,attempt AS attempt,request_id,controller_id,controller_epoch
+      return client.execute(sql`SELECT org_id,execution_id,trial_id,attempt AS attempt,request_id,controller_id
         FROM malm.attempts WHERE org_id=${orgId}::uuid AND execution_id=${executionId}::uuid
           AND controller_id=${controllerId}::uuid
           AND (released_at IS NULL OR capture->>'release_receipt_pending'='true')

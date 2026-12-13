@@ -186,11 +186,6 @@ export const captureAttempt = async (context: CaptureContext, selected: Selectio
     grade: chosen?.path ?? null,
     ...(failure ? { failure } : {}),
     ...(gradeState ? { judge_state: gradeState } : {}),
-    recovery: await retainRecoveryMinimum(
-      files,
-      context.captured.execution,
-      trial,
-      identity.owner_epoch,
-    ),
+    recovery: await retainRecoveryMinimum(files, context.captured.execution, trial),
   };
 };

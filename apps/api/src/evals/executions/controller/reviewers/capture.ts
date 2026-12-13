@@ -14,7 +14,6 @@ type ReviewerCapture = z.infer<typeof controllerReviewerCaptureSchema>;
 
 const captureMatchesReviewer = (capture: ReviewerCapture, reviewer: Reviewer) =>
   reviewer.identity &&
-  sandbox.capturedFrom(capture, reviewer.identity) &&
   capture.directory === join(reviewer.operation.directory, 'reviewer-capture') &&
   capture.files.reduce((total, file) => total + file.bytes, 0) <= 32 * 1024 ** 2;
 
@@ -56,7 +55,7 @@ export const captureSavedReviewer = async (
   const path = join(directory, 'reviewer-captured.json');
   const capture =
     (await optionalControllerFact(path, controllerReviewerCaptureSchema)) ??
-    (await sandbox.captureReviewer(config, reviewer.operation, reviewer.identity));
+    (await sandbox.collect(config, reviewer.operation, reviewer.identity));
   if (!captureMatchesReviewer(capture, reviewer)) {
     throw new Error('Reviewer capture differs from its original stopped disk.');
   }

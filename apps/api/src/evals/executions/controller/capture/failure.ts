@@ -79,7 +79,7 @@ const failTrial = (
     await client.execute(
       sql`SELECT 1 FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
     );
-    const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND controller_epoch=${scope.controller_epoch} AND released_at IS NULL AND may_have_started=${started}`;
+    const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND released_at IS NULL AND may_have_started=${started}`;
     const held = (
       await client.execute(
         sql`SELECT COALESCE((capture->>'reserved_bytes')::bigint,0) AS bytes,COALESCE((capture->>'reserved_operations')::bigint,0) AS operations FROM malm.attempts WHERE ${key} FOR UPDATE`,

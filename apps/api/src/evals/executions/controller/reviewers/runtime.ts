@@ -16,15 +16,11 @@ const processStartedAt = Date.now();
 /** The latest place or observe attempt for each reviewer context in this process. */
 const placementAttempts = new Map<string, number>();
 
-export const stopSavedReviewer = async (
-  { config, owner, scope }: ReviewerCall,
-  { trial, reviewer }: ReviewerTarget,
-) => {
-  if (!reviewer.identity || !sandbox.startable(reviewer.identity)) {
-    throw new Error('Reviewer stop needs its original placed sandbox and workspace identity.');
+export const stopSavedReviewer = async ({ config }: ReviewerCall, { reviewer }: ReviewerTarget) => {
+  if (!reviewer.identity) {
+    throw new Error('Reviewer stop needs its original placed sandbox identity.');
   }
-  const stopped = await sandbox.stop(config, reviewer.operation, reviewer.identity);
-  await owner.stop(scope, trial, stopped);
+  await sandbox.stop(config, reviewer.operation, reviewer.identity);
 };
 
 /** Release only after the saved checkpoint acknowledgement is durable in PostgreSQL. */
@@ -38,7 +34,6 @@ export const releaseSavedReviewer = async (call: ReviewerCall, trial: string) =>
   if (!reviewer.identity || !reviewer.launch_requested || !current.checkpoint) {
     throw new Error('Retain reviewer storage until its original checkpoint is acknowledged.');
   }
-  await stopSavedReviewer(call, { trial, reviewer });
   const released = await sandbox.release(config, reviewer.operation, {
     sandbox: reviewer.identity,
     acknowledgementSha256: current.checkpoint.sha256,
@@ -55,7 +50,10 @@ const discardReviewerSandbox = async (
   { trial, reviewer }: ReviewerTarget,
   identity: Sandbox,
 ) => {
-  const proof = await sandbox.removeUnstarted(config, reviewer.operation, identity);
+  const proof = await sandbox.release(config, reviewer.operation, {
+    sandbox: identity,
+    acknowledgementSha256: null,
+  });
   await owner.release(scope, trial, { proof, acknowledgementSha256: null });
 };
 
@@ -63,13 +61,13 @@ const discardReviewerSandbox = async (
 const placementMayPersist = (reviewer: Reviewer) => {
   const attempt = placementAttempts.get(reviewer.operation.scope.trial_id);
   return (
-    (reviewer.identity !== null && sandbox.placed(reviewer.identity)) ||
+    reviewer.identity !== null ||
     Date.now() - processStartedAt < REVIEWER_PLACEMENT_WINDOW_MS ||
     (attempt !== undefined && Date.now() - attempt < REVIEWER_PLACEMENT_WINDOW_MS)
   );
 };
 
-/** Nothing was placed before the controller restarted, so prove the workspace absent instead. */
+/** Nothing was placed before the controller restarted, so release whatever carries its labels instead. */
 const releaseAbsentReviewer = async (
   { owner, scope }: ReviewerCall,
   { trial, reviewer }: ReviewerTarget,
@@ -79,8 +77,11 @@ const releaseAbsentReviewer = async (
     throw new Error('Uncertain reviewer creation requires inspection of its original workspace.');
   }
   // Only this read-only probe uses the installed release; pinned releases may predate it.
-  const proof = await sandbox.confirmAbsent(installed, reviewer.operation, reviewer.identity);
-  await owner.release(scope, trial, { proof, absent: true });
+  const proof = await sandbox.release(installed, reviewer.operation, {
+    sandbox: reviewer.identity,
+    acknowledgementSha256: null,
+  });
+  await owner.release(scope, trial, { proof, acknowledgementSha256: null });
   console.log(
     JSON.stringify({
       event: 'controller_reviewer_not_placed',
@@ -137,9 +138,6 @@ export const discardExhaustedReviewer = async (
   if (!reviewer.launch_requested || !reviewer.identity) {
     await recoverUnstartedReviewer(call, target, installed);
     return;
-  }
-  if (!reviewer.stop_proof) {
-    await stopSavedReviewer(call, target);
   }
   await discardReviewerSandbox(call, target, reviewer.identity);
 };
