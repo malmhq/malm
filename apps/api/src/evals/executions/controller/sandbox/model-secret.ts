@@ -38,30 +38,50 @@ export type ModelSecretRecord = { id: string; revision: number; value: string };
 /**
  * The provider-side name for one organization's model key. It is opaque and
  * stable per organization, sandbox provider and model provider, so two model
- * providers never overwrite each other's key in the same project.
+ * providers never overwrite each other's key in the same project. Harbor's
+ * `model_secret` setting caps the name at 64 characters; 51 stays inside it.
  */
 export const providerModelSecretName = (orgId: string, provider: string, modelSecret: string) =>
   'malm-model-' +
   createHash('sha256')
     .update(JSON.stringify([orgId, provider, modelSecret]))
-    .digest('hex');
+    .digest('hex')
+    .slice(0, 40);
 
 const rejectedKey = (message: string) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message);
 
-const missingModelSecret = () =>
+const missingModelSecret = (modelSecret: string) =>
   new ControllerOperationError(
     'SANDBOX_MODEL_SECRET_MISSING',
-    'A provider run needs the organization’s model secret so the provider’s proxy can add the key; add one with malm secrets add --use model.',
+    `A provider run needs the organization’s model secret so the provider’s proxy can add the key; add it with malm secrets add ${modelSecret} --use model --from-env <VAR>.`,
   );
 
 const unsupportedProvider = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `The ${provider} sandbox has no provider secret store to hold the model key in this Malm release.`,
+    `The ${provider} sandbox has no provider secret store to hold the model key in this Malm release; use e2b, or a sandbox that delivers the key with its warning.`,
   );
 
-const wrongAnswer = () => new Error('The provider secret helper answered the wrong request.');
+const unreadableAnswer = () =>
+  new ControllerOperationError(
+    'SANDBOX_PROVIDER_UNREACHABLE',
+    'The sandbox provider returned an unreadable answer; retry the execution.',
+  );
+
+const requireProvider = (provider: string) => {
+  if (provider !== 'e2b') {
+    throw unsupportedProvider(provider);
+  }
+};
+
+const requireProviderKey = (provider: string, providerKey: string) => {
+  if (!providerKey) {
+    throw rejectedKey(
+      `The ${provider} sandbox secret holds no key; replace it with malm secrets replace <name> --from-env <VAR> before retrying.`,
+    );
+  }
+};
 
 const metadataFor = (record: ModelSecretRecord) => ({
   [SECRET_ID_METADATA]: record.id,
@@ -70,14 +90,14 @@ const metadataFor = (record: ModelSecretRecord) => ({
 
 const requireRead = (answer: ProviderSecretAnswer) => {
   if (answer.action !== 'get') {
-    throw wrongAnswer();
+    throw unreadableAnswer();
   }
   return answer;
 };
 
 const requireWrite = (answer: ProviderSecretAnswer) => {
   if (answer.action !== 'write') {
-    throw wrongAnswer();
+    throw unreadableAnswer();
   }
   return answer;
 };
@@ -107,17 +127,12 @@ export const ensureProviderSecret = async ({
   orgId: string;
   modelSecret: string;
   record: ModelSecretRecord;
+  /** The organization's active `sandbox` secret value; the caller reads it from the selection. */
   providerKey: string;
   run: ProviderSecretRunner;
 }): Promise<string> => {
-  if (provider !== 'e2b') {
-    throw unsupportedProvider(provider);
-  }
-  if (!providerKey) {
-    throw rejectedKey(
-      `The ${provider} sandbox secret holds no key; replace it with malm secrets replace before retrying.`,
-    );
-  }
+  requireProvider(provider);
+  requireProviderKey(provider, providerKey);
   const name = providerModelSecretName(orgId, provider, modelSecret);
   const metadata = metadataFor(record);
   const current = requireRead(providerSecretAnswerSchema.parse(await run({ action: 'get', name })));
@@ -143,6 +158,12 @@ const helperFailure = (code: number | string | null, stderr: string) => {
       'The sandbox provider rejected the organization’s sandbox key; replace it before retrying.',
     );
   }
+  if (code === 4) {
+    return new ControllerOperationError(
+      'SANDBOX_FEATURE_UNSUPPORTED',
+      'This controller runtime cannot store the model key with the provider; reinstall the controller image before retrying.',
+    );
+  }
   return new ControllerOperationError(
     'SANDBOX_PROVIDER_UNREACHABLE',
     'The sandbox provider did not store the model key ' +
@@ -164,6 +185,7 @@ const runProviderSecret = ({
   signal?: AbortSignal;
 }) =>
   new Promise<unknown>((resolve, reject) => {
+    signal?.throwIfAborted();
     const child = execFile(
       config.CONTROLLER_PYTHON,
       [join(config.CONTROLLER_RUNTIME_DIRECTORY, HELPER)],
@@ -178,20 +200,21 @@ const runProviderSecret = ({
         ...(signal ? { signal } : {}),
       },
       (error, stdout, stderr) => {
+        if (error && error.name === 'AbortError') {
+          // A cancelled run is not a provider failure; the release keeps no cause.
+          const cancelled = new Error(error.message);
+          cancelled.name = 'AbortError';
+          reject(cancelled);
+          return;
+        }
         if (error) {
           reject(helperFailure(error.killed ? null : (error.code ?? null), stderr));
           return;
         }
         try {
           resolve(parseJson(stdout));
-        } catch (cause) {
-          reject(
-            new ControllerOperationError(
-              'SANDBOX_PROVIDER_UNREACHABLE',
-              'The sandbox provider returned an unreadable answer; retry the execution.',
-              { cause },
-            ),
-          );
+        } catch {
+          reject(unreadableAnswer());
         }
       },
     );
@@ -222,7 +245,7 @@ export const readProviderModelSecretValue = async ({
   });
   const [row] = rows;
   if (!row) {
-    throw missingModelSecret();
+    throw missingModelSecret(name);
   }
   const cipher = await loadSecretCipher(config.CONNECTION_KEYS_FILE);
   if (!cipher) {
@@ -230,7 +253,7 @@ export const readProviderModelSecretValue = async ({
   }
   const value = readCredentialsPayload(cipher, row).value;
   if (!value) {
-    throw missingModelSecret();
+    throw missingModelSecret(name);
   }
   return { id: row.id, revision: row.revision, value };
 };
@@ -259,6 +282,9 @@ export const ensureProviderModelSecret = async ({
   run?: ProviderSecretRunner;
   signal?: AbortSignal;
 }): Promise<string> => {
+  signal?.throwIfAborted();
+  requireProvider(provider);
+  requireProviderKey(provider, providerKey);
   const record = await readProviderModelSecretValue({ config, pool, orgId, name: modelSecret });
   return ensureProviderSecret({
     provider,

@@ -210,6 +210,20 @@ class MainTest(unittest.TestCase):
         )
         self.assertNotIn('sk-model', stdout)
 
+    def test_a_runtime_without_the_sdk_is_a_permanent_failure(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            patch.dict(sys.modules, {'e2b': None}),
+            patch.object(sys, 'stdin', io.StringIO('{}')),
+            patch.object(sys, 'stdout', stdout),
+            patch.object(sys, 'stderr', stderr),
+            self.assertRaises(SystemExit) as exit_code,
+        ):
+            module.main()
+        self.assertEqual(exit_code.exception.code, 4)
+        self.assertIn('e2b SDK is not installed', stderr.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()

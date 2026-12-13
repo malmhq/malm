@@ -96,8 +96,9 @@ def main():
             SecretNotFoundException,
         )
     except ImportError:
+        # Permanent: the controller runtime was built without the provider's SDK.
         print('The e2b SDK is not installed in this runtime.', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(4)
     namespace = type(
         'E2B',
         (),
