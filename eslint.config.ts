@@ -648,8 +648,9 @@ export default tseslint.config(
     },
   },
   {
-    // Lint debt allowed during #144: step 14 only removes the dead price-catalog, prepared-image
-    // and stop wording from these files (tracked in #359).
+    // Lint debt allowed during #144: these four files keep their pre-existing max-params and
+    // complexity debt; only the dead price-catalog, prepared-image and loader wording changes here
+    // (tracked in #359).
     files: [
       'apps/api/src/database/client.ts',
       'apps/api/src/evals/analysis/submit.ts',

@@ -66,7 +66,6 @@ export * from './platform/controller/results.schema.ts';
 export * from './platform/preparation/request.ts';
 export * from './platform/controller/action.schema.ts';
 export * from './platform/preparation/containers.schema.ts';
-export * from './platform/preparation/plugin-folder.schema.ts';
 export { judgeCheckpointFits, assignedReviewCount } from './platform/judging/capacity.ts';
 export * from './platform/publication/publication.schema.ts';
 export { modelRouteForAgent, modelOperationPath } from './platform/model/route.ts';
