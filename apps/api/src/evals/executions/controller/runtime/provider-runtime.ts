@@ -4,7 +4,7 @@ import { agentExecutionsOnPlan, planDisplayName } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { controllerModelSecret, modelProviderOrigin } from '../model-secret.ts';
+import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import {
@@ -44,12 +44,6 @@ const providerModelRule = async ({
     orgId: scope.org_id,
     agent: member.agent,
   });
-  if (secret.provider !== 'anthropic') {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or the local Docker sandbox.`,
-    );
-  }
   const name = await ensureProviderModelSecret({
     config,
     orgId: scope.org_id,
@@ -58,7 +52,7 @@ const providerModelRule = async ({
     providerKey,
     signal,
   });
-  return { name, host: new URL(modelProviderOrigin.anthropic).host, header: 'x-api-key' };
+  return { name, ...modelProxyRule(secret.provider) };
 };
 
 /**

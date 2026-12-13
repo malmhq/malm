@@ -14,6 +14,11 @@ export const providerModelSecretSchema = z
     name: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/u),
     host: z.string().regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/u),
     header: z.string().regex(/^[A-Za-z0-9-]{1,64}$/u),
+    /** Static text before the key in the header value, such as `Bearer `. */
+    prefix: z
+      .string()
+      .regex(/^[A-Za-z]{0,16} ?$/u)
+      .default(''),
   })
   .strict();
 export type ProviderModelSecret = z.infer<typeof providerModelSecretSchema>;

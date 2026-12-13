@@ -36,7 +36,9 @@ This shows which of the two this organization runs trials on.
 ## How the two differ
 
 - **Model key.** E2B has a proxy: the sandbox holds a placeholder and E2B adds the
-  real key to calls to the model host. Local Docker has no proxy, so the key is
+  real key to calls to the model host. The model in `eval.json` picks the
+  provider (Anthropic, OpenAI or DeepSeek) and its `model` secret, an API key.
+  Local Docker has no proxy, so the key is
   delivered into the sandbox, and Malm says so first. The key never enters
   evidence either way.
 - **Network.** Both sandboxes have an open network. `settings.network` in

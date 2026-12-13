@@ -23,6 +23,13 @@ export const modelProviderOrigin: Record<ModelProvider, string> = {
   deepseek: 'https://api.deepseek.com',
 };
 
+/** How each provider's API takes its key; the proxy adds it to requests for the provider's host. */
+export const modelProxyRule = (provider: ModelProvider) => ({
+  host: new URL(modelProviderOrigin[provider]).host,
+  header: provider === 'anthropic' ? 'x-api-key' : 'Authorization',
+  prefix: provider === 'anthropic' ? '' : 'Bearer ',
+});
+
 /** A model secret is named after the provider of the model the agent selects. */
 export const modelSecretProvider = (agent: EvalAgent): ModelProvider =>
   modelRouteForAgent(agent).provider;

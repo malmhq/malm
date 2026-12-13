@@ -2,8 +2,7 @@ import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
 import { providerReviewSandboxSchema } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
-import { controllerModelSecret, modelProviderOrigin } from '../model-secret.ts';
+import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import {
@@ -59,12 +58,6 @@ export const prepareProviderReview = async ({
     orgId: scope.org_id,
     agent,
   });
-  if (secret.provider !== 'anthropic') {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${secret.provider} model proxy is not wired for provider reviews yet; use a Claude reviewer or a Docker sandbox.`,
-    );
-  }
   const name = await ensureProviderModelSecret({
     config,
     orgId: scope.org_id,
@@ -83,7 +76,7 @@ export const prepareProviderReview = async ({
       'malm.io/execution': scope.execution_id,
       'malm.io/purpose': 'review',
     },
-    model_secret: { name, host: new URL(modelProviderOrigin.anthropic).host, header: 'x-api-key' },
+    model_secret: { name, ...modelProxyRule(secret.provider) },
     key_file: keyFile,
     session_id: sessionId,
   });
