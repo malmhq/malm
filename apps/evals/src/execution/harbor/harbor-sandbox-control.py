@@ -139,11 +139,19 @@ def docker_kill(request):
 async def provider_find(request, module):
     environment = module.MalmE2BEnvironment
     if request.get('sandbox_id'):
-        return await environment.find_by_id(request['sandbox_id'])
-    labels = request.get('labels')
-    if not isinstance(labels, dict) or not labels:
-        raise ValueError('A sandbox lookup needs its id or its Malm labels.')
-    return await environment.find_by_labels(labels)
+        found = await environment.find_by_id(request['sandbox_id'])
+    else:
+        labels = request.get('labels')
+        if not isinstance(labels, dict) or not labels:
+            raise ValueError('A sandbox lookup needs its id or its Malm labels.')
+        found = await environment.find_by_labels(labels)
+    if found is None:
+        return {'found': False}
+    return {
+        'found': True,
+        'sandbox_id': found['sandbox_id'],
+        'labels': found.get('labels') or {},
+    }
 
 
 async def run(request):

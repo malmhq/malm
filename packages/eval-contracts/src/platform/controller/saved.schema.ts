@@ -10,7 +10,7 @@ import {
   controllerReviewerPlacementSchema,
 } from './runtime.schema.ts';
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
-import { providerControlRequestSchema } from './provider.schema.ts';
+import { providerControlRequestSchema, providerReviewSandboxSchema } from './provider.schema.ts';
 import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -211,6 +211,8 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     reviewer: evalAgentSchema,
     /** Null when the reviewer runs as a controller-local child instead of a placed sandbox. */
     placement: controllerReviewerPlacementSchema.nullable(),
+    /** Set when the reviewer runs in a sandbox of the organization's provider. */
+    provider: providerReviewSandboxSchema.optional(),
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
@@ -223,6 +225,18 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
       .optional(),
   })
   .superRefine((input, context) => {
+    if (input.placement && input.provider) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A reviewer runs either in a placed sandbox or in a provider sandbox, not both.',
+      });
+    }
+    if (input.provider && input.recovery) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A provider review is never replayed from a captured reviewer sandbox.',
+      });
+    }
     if (input.placement && reviewerPlacementForeign(input.placement, input)) {
       context.addIssue({
         code: 'custom',
