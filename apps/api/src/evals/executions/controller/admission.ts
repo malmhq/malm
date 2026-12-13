@@ -3,6 +3,7 @@ import { kubernetesSandboxProvider } from '@malm/contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { countRowSchema } from '../records.schema.ts';
+import { scopeControllerConnections } from './credential-gates.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { controllerKubernetesWork } from './config.kubernetes.ts';
 import type { watchTrialPlacements } from './control.ts';
@@ -23,17 +24,20 @@ import { pendingControllerAttempts } from './work.ts';
 type PlacementWatch = ReturnType<typeof watchTrialPlacements>;
 type ClaimedTrial = { scope: ControllerScope; claimedAt: number };
 
-/** The sandboxes one organization holds on a provider, counted from their live records. */
+/**
+ * The sandboxes one organization holds on a provider, counted from their live records.
+ * The controller role is tenant-scoped, so this count sets `malm.org_id` first.
+ */
 export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =>
-  countRowSchema.parse(
-    (
-      await pool.execute(
-        sql`SELECT count(*) AS count FROM malm.attempts
-          WHERE org_id=${orgId}::uuid AND released_at IS NULL
-          AND COALESCE(sandbox->>'kind', launch_intent->>'kind') <> ${kubernetesSandboxProvider}`,
-      )
-    ).rows[0],
-  ).count;
+  pool.transaction(async (client) => {
+    await scopeControllerConnections(client, orgId);
+    const rows = await client.execute(
+      sql`SELECT count(*) AS count FROM malm.attempts
+        WHERE org_id=${orgId}::uuid AND released_at IS NULL
+        AND COALESCE(sandbox->>'kind', launch_intent->>'kind') <> ${kubernetesSandboxProvider}`,
+    );
+    return countRowSchema.parse(rows.rows[0]).count;
+  });
 
 type Selection = Awaited<ReturnType<typeof readControllerSandboxSelection>>;
 const selections = new Map<string, Selection>();

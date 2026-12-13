@@ -4,6 +4,7 @@ import {
   taskEnforcementSchema,
   kubernetesEnvironmentSchema,
   providerSandboxSettingsSchema,
+  sandboxLabelsSchema,
 } from '@malm/eval-contracts';
 
 const text = z.string().min(1);
@@ -48,6 +49,8 @@ export const harborEvaluationJobSchema = z
               malm_connection_check: z
                 .strictObject({ command: text, args: z.array(z.string()) })
                 .optional(),
+              // A controller-driven local Docker run reports Malm's labels with its start.
+              malm_provider: z.object({ labels: sandboxLabelsSchema }).strict().optional(),
             })
             .strict()
             .optional(),

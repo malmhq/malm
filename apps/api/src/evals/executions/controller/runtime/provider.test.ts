@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { providerControlRequestSchema, sandboxIntentLabel } from '@malm/eval-contracts';
+import type * as ProviderProfile from '../sandbox/provider-profile.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
 import { grantProviderTrial, prepareProviderLaunch } from './provider.ts';
@@ -31,7 +32,10 @@ vi.mock('../observation-lifecycle.ts', () => ({ observeBeforeLaunch: host.observ
 vi.mock('../sandbox/provider-control.ts', () => ({
   providerControl: { find: host.find, kill: host.kill },
 }));
-vi.mock('../sandbox/provider-profile.ts', () => ({ removeProviderKeyFile: host.removeKey }));
+vi.mock('../sandbox/provider-profile.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof ProviderProfile>()),
+  removeProviderKeyFile: host.removeKey,
+}));
 
 const config = providerControllerConfig();
 const scope = {
@@ -197,7 +201,7 @@ test('a crash with an unstarted sandbox removes it and proves the release', asyn
     keyFile,
   });
   expect(sandbox.released(proof, identity, null)).toBe(true);
-  expect(host.removeKey).toHaveBeenCalledWith(keyFile);
+  expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
 });
 
 test('a cancel mid-trial stops the sandbox the provider holds', async () => {

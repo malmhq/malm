@@ -87,10 +87,10 @@ const ownedOrAbsent = async (
 };
 
 const launchMatches = (held: HeldAttempt, fact: LaunchFact) =>
-  fact.operation.protocol === 'controller_kubernetes_v1' &&
   sameHash(fact.scope, held.scope) &&
   sameHash(fact.intent, held.launch_intent ?? fact.intent) &&
-  fact.operation.environment.namespace === launchOf(fact.intent).namespace;
+  (fact.operation.protocol === 'controller_provider_v1' ||
+    fact.operation.environment.namespace === launchOf(fact.intent).namespace);
 
 /** The attempt's launch record, only when it matches the attempt's SQL scope and intent. */
 const unownedLaunch = (fact: LaunchFact | null, matched: LaunchFact | null, held: HeldAttempt) =>
@@ -102,8 +102,7 @@ const launchRecord = async (config: ExecutionControllerConfig, held: HeldAttempt
     controllerLaunchFactSchema,
   );
   const matched = fact && launchMatches(held, fact) ? fact : null;
-  // A provider sandbox is not a Kubernetes resource this sweep owns.
-  if (fact?.operation.protocol !== 'controller_provider_v1' && unownedLaunch(fact, matched, held)) {
+  if (unownedLaunch(fact, matched, held)) {
     await keepResource(config, held.scope, 'A trial has no matching launch record; left in place.');
   }
   return matched;
@@ -125,11 +124,33 @@ const trialProven = async (
   );
 };
 
+/** Remove a provider sandbox by the identity it reported, or by the intent's own labels. */
+const removeProviderSandbox = async (
+  config: ExecutionControllerConfig,
+  held: HeldAttempt,
+  fact: LaunchFact,
+) => {
+  if (held.sandbox) {
+    await sandbox.removeUnstarted(config, fact.operation, held.sandbox);
+    return held.sandbox.id;
+  }
+  const observed = await sandbox.observe(config, fact.operation);
+  if (observed.state === 'absent') {
+    return null;
+  }
+  await sandbox.removeUnstarted(config, fact.operation, observed.sandbox);
+  return observed.sandbox.id;
+};
+
 /** Delete one attempt's trial pod and disk by their recorded UIDs with this release's helper. */
 export const removeTrialPod = async (config: ExecutionControllerConfig, held: HeldAttempt) => {
   const fact = await launchRecord(config, held);
   if (!fact) {
     return null;
+  }
+  if (fact.operation.protocol === 'controller_provider_v1') {
+    // A provider failure leaves the attempt unpinned and retries the sweep.
+    return removeProviderSandbox(config, held, fact);
   }
   if (!held.sandbox) {
     // Nothing was recorded, so only an absence proof by the launch labels is safe.

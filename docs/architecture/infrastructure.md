@@ -59,6 +59,21 @@ helper on stdin and the pod as an uploaded file. The environment publishes an
 output only after its byte count and declared SHA-256 match. The controller
 still checks the node's pid limit and the greeting, and stops the pod by UID.
 
+### Provider sandboxes
+
+When the organization selected a Harbor provider instead of Kubernetes, the
+controller runs one attempt per Harbor job in its own container (Compose, or
+the controller pod) and creates no pods. It records the attempt's sandbox name
+and labels before Harbor starts anything, then records the identity Harbor
+reports on the trial start. A crash finds that sandbox by its id or labels and
+adopts or removes it through `harbor-sandbox-control.py`, which calls the
+provider environment's own classmethods and confirms every kill. The provider
+key is read from the organization's `sandbox` secret, written root-only for the
+helper and never stored in a record or evidence. Harbor writes the trial
+evidence straight onto the controller's disk, and capture seals it there.
+A provider run's admission is the per-organization sandbox cap
+(`CONTROLLER_SANDBOXES_PER_ORG`) instead of the host memory check.
+
 ## Cancellation and recovery
 
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the

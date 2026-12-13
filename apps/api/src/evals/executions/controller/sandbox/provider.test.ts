@@ -5,6 +5,7 @@ import {
   type ProviderControlRequest,
   type Sandbox,
 } from '@malm/eval-contracts';
+import type * as ProviderProfile from './provider-profile.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
 import { providerSandbox } from './provider.ts';
 
@@ -17,7 +18,10 @@ const host = vi.hoisted(() => ({
 vi.mock('./provider-control.ts', () => ({
   providerControl: { find: host.find, kill: host.kill },
 }));
-vi.mock('./provider-profile.ts', () => ({ removeProviderKeyFile: host.removeKey }));
+vi.mock('./provider-profile.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof ProviderProfile>()),
+  removeProviderKeyFile: host.removeKey,
+}));
 
 const config = providerControllerConfig();
 const attempt = '1';
@@ -140,6 +144,12 @@ describe('observing a provider sandbox', () => {
     await expect(
       providerSandbox.observe(config, operation({ key_file: '/etc/shadow' })),
     ).rejects.toMatchObject({ code: 'SANDBOX_RECORD_INVALID' });
+    await expect(
+      providerSandbox.observe(
+        config,
+        operation({ key_file: '/var/lib/malm-controller/../etc/shadow' }),
+      ),
+    ).rejects.toMatchObject({ code: 'SANDBOX_RECORD_INVALID' });
     expect(host.find).not.toHaveBeenCalled();
   });
 });
@@ -155,7 +165,15 @@ describe('stopping and releasing a provider sandbox', () => {
     });
     expect(providerSandbox.stopped(stopped, recorded())).toBe(true);
     expect(providerSandbox.released(stopped, recorded(), null)).toBe(false);
-    expect(host.removeKey).toHaveBeenCalledWith(keyFile);
+    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
+  });
+
+  test('refuses to stop with a key file outside the controller state', async () => {
+    await expect(
+      providerSandbox.stop(config, operation({ key_file: '/etc/shadow' }), recorded()),
+    ).rejects.toMatchObject({ code: 'SANDBOX_RECORD_INVALID' });
+    expect(host.kill).not.toHaveBeenCalled();
+    expect(host.removeKey).not.toHaveBeenCalled();
   });
 
   test('does not record a stop the provider did not confirm', async () => {
@@ -196,7 +214,7 @@ describe('stopping and releasing a provider sandbox', () => {
     const proof = await providerSandbox.removeUnstarted(config, operation(), recorded());
     expect(proof.kind).toStrictEqual('e2b');
     expect(providerSandbox.released(proof, recorded(), null)).toBe(true);
-    expect(host.removeKey).toHaveBeenCalledWith(keyFile);
+    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
   });
 
   test('proves absence only when the provider holds nothing for the intent', async () => {

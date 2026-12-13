@@ -83,7 +83,7 @@ const noStartProof = (facts: RecoveryFacts, removed: boolean, cause: ControllerF
 
 const releaseProviderKey = async (facts: RecoveryFacts) => {
   if (facts.fact?.operation.protocol === 'controller_provider_v1') {
-    await removeProviderKeyFile(facts.fact.operation.key_file);
+    await removeProviderKeyFile(facts.config, facts.fact.operation.key_file);
   }
 };
 

@@ -201,7 +201,10 @@ const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: Child
 /** Journal every member's exit and outcome, then surface the runtime's first failure. */
 export const settleRuntime = async (session: RuntimeSession, child: ChildExit) => {
   const members = [...session.members.values()];
-  const secrets = members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]);
+  const secrets = [
+    ...members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]),
+    ...(session.provider?.key ? [session.provider.key] : []),
+  ];
   const redact = (output: string) =>
     secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), output);
   const { outcome, memberResults } = readRuntimeOutcome(session, child);

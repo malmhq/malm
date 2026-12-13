@@ -190,7 +190,14 @@ const openOwnedRuntime = async ({
   );
   const first = primaryRuntimeMember(members, scope);
   const provider = providerExecution
-    ? await prepareProviderRuntime({ config, pool, scope, shutdown, member: first })
+    ? await prepareProviderRuntime({
+        config,
+        pool,
+        scope,
+        shutdown,
+        member: first,
+        launchSecretValues,
+      })
     : undefined;
   const assignment = await prepareRuntimeAssignment({
     config,

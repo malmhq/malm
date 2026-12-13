@@ -65,14 +65,16 @@ kind's adapter (`apps/api/src/evals/executions/controller/sandbox/`) reads
 malformed or foreign record with `SANDBOX_RECORD_INVALID`, keeping the
 sandbox and its workspace. For Kubernetes, `id` is the pod UID and `detail`
 holds the namespace, pod name, and the disk, volume and node it is bound to.
+For a provider, `id` is the provider's own sandbox id, `labels` are the Malm
+labels set when it was created, and `detail` names the provider.
 
 Which kind a sandbox is comes from one setting per organization.
 `malm.sandbox_selections` holds at most one row per organization: `provider`
-(`kubernetes` or a Harbor provider name) and `secret_id`, the `sandbox` secret
-with the provider's API key, referencing `secrets (org_id, id)`. No row means
-`kubernetes`. `readSandboxSelection` in `apps/api/src/sandboxes/service.ts` is
-the one reader for the controller; the API checks the provider name and the
-secret's use on write.
+(`docker`, `kubernetes` or a Harbor provider name) and `secret_id`, the
+`sandbox` secret with the provider's API key, referencing `secrets (org_id, id)`.
+No row means `docker`, Harbor's local environment. `readSandboxSelection` in
+`apps/api/src/sandboxes/service.ts` is the one reader for the controller; the
+API checks the provider name and the secret's use on write.
 
 ## Migrations
 

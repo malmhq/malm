@@ -24,12 +24,14 @@ export const prepareProviderRuntime = async ({
   scope,
   shutdown,
   member,
+  launchSecretValues,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: ControllerScope;
   shutdown: AbortSignal;
   member: RuntimeMember;
+  launchSecretValues: string[];
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
@@ -41,6 +43,10 @@ export const prepareProviderRuntime = async ({
     profile.modelKey === 'secret'
       ? await readProviderModelSecret(pool, scope.org_id, [member.agent])
       : undefined;
+  if (key) {
+    // The provider key enters the runtime child's environment, so redact it from any exit.
+    launchSecretValues.push(key);
+  }
   const keyFile = await writeProviderKeyFile(member.root, key);
   const launch = await prepareProviderLaunch({
     config,

@@ -1,5 +1,5 @@
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
 import { modelRouteForAgent } from '@malm/eval-contracts';
@@ -158,6 +158,26 @@ export const readProviderModelSecret = async (
   return modelRouteSecret(agents, row.name);
 };
 
+/**
+ * A stored key path normalized against the controller's own state directory. A record
+ * that names anything else is malformed, so it is refused before any read or delete.
+ */
+export const controllerProviderKeyFile = (
+  config: ExecutionControllerConfig,
+  path: string,
+): string => {
+  const root = resolve(config.CONTROLLER_STATE_DIRECTORY);
+  const full = resolve(path);
+  const local = relative(root, full);
+  if (!isAbsolute(path) || isAbsolute(local) || local === '' || local.startsWith('..')) {
+    throw new ControllerOperationError(
+      'SANDBOX_RECORD_INVALID',
+      'A provider key file must live inside the controller state directory; retain the sandbox and inspect the record.',
+    );
+  }
+  return full;
+};
+
 /** The root-only key file the sealed helper reads; never a value in a stored record. */
 export const writeProviderKeyFile = async (root: string, value: string) => {
   if (!value) {
@@ -171,8 +191,11 @@ export const writeProviderKeyFile = async (root: string, value: string) => {
   return path;
 };
 
-export const removeProviderKeyFile = async (path: string | undefined) => {
+export const removeProviderKeyFile = async (
+  config: ExecutionControllerConfig,
+  path: string | undefined,
+) => {
   if (path) {
-    await rm(path, { force: true });
+    await rm(controllerProviderKeyFile(config, path), { force: true });
   }
 };

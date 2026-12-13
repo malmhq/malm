@@ -7,7 +7,7 @@ import {
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isJsonObject } from '@malm/contracts';
+import { dockerSandboxProvider, isJsonObject } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
 import {
@@ -157,6 +157,9 @@ const dockerJobEnvironment = (
     type: 'docker',
     delete: true,
     kwargs: {
+      // A local Docker run carries the same bounded profile as a direct run; its
+      // provider settings only add Malm's labels for the controller's identity.
+      ...(input.provider ? { malm_provider: { labels: input.provider.labels } } : {}),
       ...(shape.profile
         ? { malm_task_enforcement: shape.profile, malm_security_profile: shape.securityProfile }
         : {}),
@@ -198,7 +201,7 @@ const jobEnvironment = (
       kwargs: { malm_kubernetes: kubernetesEnvironment(input, shape.environment) },
     };
   }
-  if (input.provider) {
+  if (input.provider && input.provider.provider !== dockerSandboxProvider) {
     return providerJobEnvironment(input);
   }
   return dockerJobEnvironment(input, shape);

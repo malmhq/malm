@@ -9,7 +9,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import type { SandboxAdapter } from './adapter.ts';
 import { providerControl } from './provider-control.ts';
-import { removeProviderKeyFile } from './provider-profile.ts';
+import { controllerProviderKeyFile, removeProviderKeyFile } from './provider-profile.ts';
 import {
   foundSandbox,
   invalid,
@@ -27,10 +27,7 @@ const keyFileOf = (
   operation: ProviderControlRequest,
 ): string | undefined => {
   const keyFile = operation.key_file;
-  if (keyFile && !keyFile.startsWith(config.CONTROLLER_STATE_DIRECTORY + '/')) {
-    throw invalid();
-  }
-  return keyFile;
+  return keyFile ? controllerProviderKeyFile(config, keyFile) : undefined;
 };
 
 const kill = async (
@@ -121,7 +118,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
     const request = providerControlRequestSchema.parse(operation);
     const known = knownSandbox(request, sandbox);
     await kill(config, request, known.id);
-    await removeProviderKeyFile(request.key_file);
+    await removeProviderKeyFile(config, request.key_file);
     return proofOfState({
       state: 'stopped',
       provider: request.provider,
@@ -135,7 +132,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
     if (await remaining(config, request, known.id)) {
       await kill(config, request, known.id);
     }
-    await removeProviderKeyFile(request.key_file);
+    await removeProviderKeyFile(config, request.key_file);
     return proofOfState({
       state: 'released',
       provider: request.provider,
@@ -150,7 +147,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
     if (await remaining(config, request, known.id)) {
       await kill(config, request, known.id);
     }
-    await removeProviderKeyFile(request.key_file);
+    await removeProviderKeyFile(config, request.key_file);
     return proofOfState({
       state: 'released',
       provider: request.provider,
