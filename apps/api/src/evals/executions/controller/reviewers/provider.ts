@@ -20,14 +20,17 @@ import {
 } from '../sandbox/provider-profile.ts';
 
 const providerReviewRecord = 'provider-review.json';
+export const providerPreparationRecord = 'provider-preparation.json';
 
 /**
- * Rerun, never resume: stop every provider sandbox a review under `root` started, found by its
- * labels. A review whose record or key file is missing started nothing this host can stop.
+ * Rerun, never resume: stop every provider sandbox a review or preparation under `root` started,
+ * found by its labels. One whose record or key file is missing started nothing this host can stop.
  */
 export const stopProviderReviews = async (config: ExecutionControllerConfig, root: string) => {
   const files = await readdir(root, { recursive: true }).catch(() => []);
-  for (const file of files.filter((name) => basename(name) === providerReviewRecord)) {
+  for (const file of files.filter((name) =>
+    [providerReviewRecord, providerPreparationRecord].includes(basename(name)),
+  )) {
     const record = providerReviewRecordSchema.parse(
       parseJson(await readFile(join(root, file), 'utf8')),
     );
@@ -59,6 +62,14 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
         'The sandbox provider did not confirm the kill; retry the requeue.',
       );
     }
+    console.log(
+      JSON.stringify({
+        event: 'controller_sandboxes_stopped_by_label',
+        provider: record.provider,
+        labels: record.labels,
+        stopped: found !== null,
+      }),
+    );
     await removeProviderKeyFile(config, record.key_file);
   }
 };

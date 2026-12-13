@@ -20,3 +20,8 @@ export const providerSecretAnswerSchema = z.union([
   z.object({ action: z.literal('delete') }).strict(),
 ]);
 export type ProviderSecretAnswer = z.infer<typeof providerSecretAnswerSchema>;
+
+/** The names and organizations of the model keys a controller pushed, kept across restarts. */
+export const heldProviderSecretsSchema = z.array(
+  z.object({ name: z.string().min(1), orgId: z.string().min(1), secretId: z.string() }).strict(),
+);

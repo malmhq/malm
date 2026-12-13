@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { providerPreparationSandboxSchema } from '@malm/eval-contracts';
 import { dockerSandboxProvider } from '@malm/contracts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
@@ -8,6 +10,7 @@ import {
   removeProviderKeyFile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
+import { providerPreparationRecord } from '../reviewers/provider.ts';
 import type { PreparationContext } from './context.ts';
 
 /**
@@ -46,5 +49,11 @@ export const providerPreparation = async ({
     python: config.CONTROLLER_PYTHON,
   });
   await writeProviderKeyFile(directory, providerKey);
+  // A requeue after a controller crash finds and stops this sandbox by these labels.
+  await writeFile(
+    join(directory, providerPreparationRecord),
+    JSON.stringify({ provider: sandbox.provider, labels: sandbox.labels, key_file: keyFile }),
+    { mode: 0o600 },
+  );
   return { sandbox, cleanup: () => removeProviderKeyFile(config, keyFile) };
 };

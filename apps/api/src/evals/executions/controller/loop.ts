@@ -1,9 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole } from '../../../database/connection.ts';
-import type { DatabaseSession } from '../../../database/connection.ts';
+import type { Database, DatabaseSession } from '../../../database/connection.ts';
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
+import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import {
   materializeControllerExecution,
@@ -21,8 +22,20 @@ import {
   requeueStaleAttempts,
   requeueStaleJobs,
 } from './requeue.ts';
-import { deleteHeldProviderSecrets } from './sandbox/model-secret.ts';
+import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
+import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
+import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
+
+/** The organization's current provider key, for taking its model keys back from the provider. */
+const providerKeyReader =
+  (config: ExecutionControllerConfig, pool: Database) => async (orgId: string) =>
+    readSandboxProviderKey({
+      config,
+      pool,
+      orgId,
+      selection: await readControllerSandboxSelection(pool, orgId),
+    });
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
   for (const [key, time] of retryAfter) {
@@ -91,6 +104,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     retryAfter.set('provider-secrets', Date.now() + 60_000);
     await deleteHeldProviderSecrets({
       config,
+      providerKeyOf: providerKeyReader(config, pool),
       stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
     });
   }
@@ -128,6 +142,16 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
         controller_id: config.CONTROLLER_ID,
       }),
     );
+    // A restarted controller owns no running job, so every model key an earlier process pushed goes back.
+    await loadHeldProviderSecrets(config)
+      .then(() =>
+        deleteHeldProviderSecrets({
+          config,
+          providerKeyOf: providerKeyReader(config, pool),
+          orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
+        }),
+      )
+      .catch(report);
     while (running()) {
       try {
         await runControllerIteration(loop);
@@ -142,6 +166,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     // A stopped controller leaves no key in the provider project; the next run pushes it again.
     await deleteHeldProviderSecrets({
       config,
+      providerKeyOf: providerKeyReader(config, pool),
       orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
     }).catch(report);
     await connectionWatch;
