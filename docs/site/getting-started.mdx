@@ -11,8 +11,8 @@ You need:
 - macOS or glibc Linux
 - Node.js 22.14+
 - Git
-- Docker with 6 GiB of memory
-- Before your first run: an Anthropic, OpenAI or DeepSeek API key, or a Claude plan
+- Docker Desktop, OrbStack or Colima, with 6 GiB of memory
+- Before your first run: an Anthropic, OpenAI or DeepSeek API key
 
 <Note>
   **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org) or nvm, and run
@@ -50,9 +50,11 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
 
     It asks nothing. It prints the password for `admin@malm.local` once: save it for the web UI. The CLI is ready to use when `up` finishes.
 
+    Trials run in local Docker on this machine by default. To run them in a hosted sandbox instead, store its key as a `sandbox` secret and select it with [malm sandboxes use](/reference/sandboxes).
+
   </Step>
   <Step title="Create an eval">
-    This first eval runs as-is with an Anthropic key or a Claude plan: Claude Code calls the `semver` CLI. Save this as `eval.json` in a new folder:
+    This first eval runs as-is with an Anthropic key: Claude Code calls the `semver` CLI. Save this as `eval.json` in a new folder:
 
     ```json eval.json
     {
