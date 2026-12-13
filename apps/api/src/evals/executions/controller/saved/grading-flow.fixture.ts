@@ -57,6 +57,11 @@ export const automaticAction = controllerExecutionActionSchema.parse({
   ...serialAction,
   automatic_trial_id: queuedTrialId,
 });
+export const parallelAction = controllerExecutionActionSchema.parse({
+  ...serialAction,
+  resources: { ...serialAction.resources, concurrency: 4 },
+});
+
 export const siteOf = (own: SavedAction) => {
   const identity = controllerSavedIdentity(own);
   const root = `/controller/saved/${identity.id}`;
@@ -95,6 +100,8 @@ const invocationFor = (own: Scope, site: Site) =>
       created_at: queuedTrial.created_at,
     },
   });
+export const gradeFingerprint = (own: Scope, site: Site) =>
+  canonicalJson(toJsonValue(invocationFor(own, site))).hash;
 /** The persisted fingerprint of a reviewed launch: its recipe must never change. */
 export const reviewFingerprint = () =>
   canonicalJson(
@@ -159,6 +166,17 @@ export const sources = [
   `transfer ${String(sourceCheckpoint.bytes)} 1`,
   'read-metadata captures/source.json',
 ];
+export const published = (kind: 'grade' | 'judge', own = scope) => {
+  const body = canonicalJson(toJsonValue(manifestFor(own, kind)));
+  return [
+    'verify-observation {"staged":true} 3',
+    `upload <target> ${gradePath}`,
+    'verify-native 1 3',
+    `transfer ${String(body.bytes.length * 2)} 2`,
+    `put-checkpoint ${body.hash.slice(0, 8)}`,
+  ];
+};
+export const finished = [`confirm <unit> ["<unit>"]`, 'finish <unit>'];
 /** A private state tree for the trial, as an earlier attempt left it. */
 export const spool = () => {
   runtimeHost().seed(siteOf(serialAction).root, 'directory', { mode: 0o750 });
