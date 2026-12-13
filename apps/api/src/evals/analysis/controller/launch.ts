@@ -12,6 +12,7 @@ import { optionalControllerFact, saveControllerFact } from '../../executions/con
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
+import { prepareProviderReview } from '../../executions/controller/reviewers/provider.ts';
 
 /** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
 const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
@@ -61,6 +62,21 @@ const launchLocalAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) 
   });
 };
 
+/** A provider organization runs the analyst in its own sandbox; local Docker runs a container. */
+const analystProvider = (job: AnalysisJob) =>
+  job.sandboxProvider
+    ? prepareProviderReview({
+        config: job.runtime,
+        pool: job.pool,
+        scope: job.scope,
+        agent: job.row.reviewer_agent,
+        provider: job.sandboxProvider,
+        directory: job.root,
+        sessionId: job.row.id,
+        signal: job.workSignal,
+      })
+    : Promise.resolve(undefined);
+
 /**
  * Run the analyst as this controller's own child and record its output.
  */
@@ -71,24 +87,33 @@ const executeAnalyst = async (
 ) => {
   const planLogin = await localAnalystPlanLogin(job, plan);
   await launchLocalAnalyst(job, prepared);
-  const invocation = analysisExecutionSchema.parse({
-    ...prepared.frozen.invocation,
-    protocol: 'analysis_execute_v1',
-    input_sha256: prepared.inputSha256,
-    placement: null,
-    python: job.config.CONTROLLER_PYTHON,
-    model_base_url: model.base_url,
-    model_nonce: model.nonce,
-    ...(planLogin ? { plan_login_file: planLogin } : {}),
-  });
-  const result = await runBoundedChild(
-    job.runtime,
-    analystChildInput(job, { invocation }),
-    job.workSignal,
-  );
-  await saveControllerFact(join(job.root, 'runtime-exit.json'), result);
-  controllerHostProof(job.config, { mode: 'local', unit: job.unit });
-  return runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
+  const provider = await analystProvider(job);
+  try {
+    const invocation = analysisExecutionSchema.parse({
+      ...prepared.frozen.invocation,
+      protocol: 'analysis_execute_v1',
+      input_sha256: prepared.inputSha256,
+      placement: null,
+      ...(provider
+        ? { provider: provider.sandbox }
+        : planLogin
+          ? { plan_login_file: planLogin }
+          : {}),
+      python: job.config.CONTROLLER_PYTHON,
+      model_base_url: model.base_url,
+      model_nonce: model.nonce,
+    });
+    const result = await runBoundedChild(
+      job.runtime,
+      analystChildInput(job, { invocation }),
+      job.workSignal,
+    );
+    await saveControllerFact(join(job.root, 'runtime-exit.json'), result);
+    controllerHostProof(job.config, { mode: 'local', unit: job.unit });
+    return await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
+  } finally {
+    await provider?.cleanup();
+  }
 };
 
 /** Run the analyst once, or resume the output a previous controller already recorded. */

@@ -16,8 +16,9 @@ environment, which is the default, and the hosted provider `e2b`. Each is a
 Harbor environment; the choice is one setting per organization, stored on the
 server.
 
-The choice selects where trials run. Reviews and analysis run on the server's
-Docker daemon, whichever sandbox you choose. `eval.json` has no sandbox field.
+The choice selects where trials run, and reviews and analysis run in the same
+kind of sandbox: a local container on Docker, or a sandbox of the provider you
+chose. `eval.json` has no sandbox field.
 
 ## List the options
 
@@ -127,6 +128,9 @@ malm sandboxes use e2b --secret e2b
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
+- Reviews and analysis run in an E2B sandbox too, built the same way and stopped
+  as soon as the reviewer exits. The controller does not touch this machine's
+  Docker daemon for them.
 - The network is open by default, like a developer's own laptop.
 - Malm stores the organization's `model` secret in E2B's own secret store before
   the first run, under a name derived from the organization and provider. The

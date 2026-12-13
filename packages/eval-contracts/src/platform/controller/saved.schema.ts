@@ -10,7 +10,7 @@ import {
   controllerReviewerPlacementSchema,
 } from './runtime.schema.ts';
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
-import { providerControlRequestSchema } from './provider.schema.ts';
+import { providerControlRequestSchema, providerReviewSandboxSchema } from './provider.schema.ts';
 import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { planLoginFileSchema } from '../plan.schema.ts';
@@ -205,6 +205,13 @@ export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSch
   protocol: z.literal('controller_saved_grade_v1'),
 });
 
+/** A placed or provider reviewer reads no controller-local plan login. */
+const sandboxReviewerWithLogin = (input: {
+  placement: unknown;
+  provider: unknown;
+  plan_login_file: unknown;
+}) => Boolean((input.placement || input.provider) && input.plan_login_file);
+
 export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema
   .safeExtend({
     protocol: z.literal('controller_saved_judge_v1'),
@@ -212,6 +219,8 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     reviewer: evalAgentSchema,
     /** Null when the reviewer runs as a controller-local child instead of a placed sandbox. */
     placement: controllerReviewerPlacementSchema.nullable(),
+    /** Set when the reviewer runs in a sandbox of the organization's provider. */
+    provider: providerReviewSandboxSchema.optional(),
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
@@ -229,17 +238,29 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
       .optional(),
   })
   .superRefine((input, context) => {
+    if (input.placement && input.provider) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A reviewer runs either in a placed sandbox or in a provider sandbox, not both.',
+      });
+    }
+    if (input.provider && input.recovery) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A provider review is never replayed from a captured reviewer sandbox.',
+      });
+    }
     if (input.placement && reviewerPlacementForeign(input.placement, input)) {
       context.addIssue({
         code: 'custom',
         message: 'Reviewer placement must belong to the allocated saved action and grade.',
       });
     }
-    if (input.placement && input.plan_login_file) {
+    if (sandboxReviewerWithLogin(input)) {
       context.addIssue({
         code: 'custom',
         path: ['plan_login_file'],
-        message: 'A placed reviewer reads its own plan Secret, not a controller-local login file.',
+        message: 'Only a controller-local reviewer mounts a plan login file.',
       });
     }
   });

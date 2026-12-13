@@ -14,6 +14,7 @@ import {
 } from './controller/saved.schema.ts';
 import { controllerReviewerPlacementSchema } from './controller/runtime.schema.ts';
 import { planLoginFileSchema } from './plan.schema.ts';
+import { providerReviewSandboxSchema } from './controller/provider.schema.ts';
 import { evalAgentSchema } from '../config/eval-agent.schema.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
 import { trialSelectionSchema } from './execution.schema.ts';
@@ -229,16 +230,21 @@ export const analysisExecutionSchema = analysisPreparationSchema
     python: z.string().startsWith('/'),
     /** Null when the analyst runs as a controller-local child instead of a placed sandbox. */
     placement: controllerReviewerPlacementSchema.nullable(),
+    /** Set when the analyst runs in a sandbox of the organization's provider. */
+    provider: providerReviewSandboxSchema.optional(),
     model_base_url: z.url(),
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
-    /**
-     * The plan login a controller-local analyst mounts read-only; a placed
-     * analyst reads its own plan Secret instead.
-     */
+    /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
     plan_login_file: planLoginFileSchema.optional(),
     recovery: controllerSavedJudgeInvocationSchema.shape.recovery,
   })
   .strict()
+  .refine((input) => !input.placement || !input.provider, {
+    error: 'Analysis runs either in a placed sandbox or in a provider sandbox, not both.',
+  })
+  .refine((input) => !input.provider || !input.plan_login_file, {
+    error: 'A provider analyst reads no controller-local plan login.',
+  })
   .refine((input) => {
     const placement = input.placement;
     if (!placement) {
