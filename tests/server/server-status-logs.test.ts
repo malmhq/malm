@@ -54,9 +54,6 @@ describe('server status', () => {
       if (argv.includes(helmImage) && argv.includes('list')) {
         return { stdout: releaseList };
       }
-      if (argv.includes('malm-claude-plan')) {
-        return { stdout: '' };
-      }
       const reads: Record<string, string> = { pods, nodes: JSON.stringify({ items: [] }) };
       const read =
         argv.includes(kubectlEntrypoint) && argv.includes('get')
@@ -87,15 +84,6 @@ describe('server status', () => {
       [...helmBase(), 'list', '--namespace', 'malm', '--output', 'json', '--all'],
       [...kubectlBase(), 'get', 'pods', '--output', 'json'],
       [...kubectlBase(), 'get', 'nodes', '--output', 'json'],
-      [
-        ...kubectlBase(),
-        'get',
-        'secret',
-        'malm-claude-plan',
-        '--ignore-not-found',
-        '--output',
-        'name',
-      ],
     ]);
     expect(serverStatusResultSchema.parse(result)).toStrictEqual(result);
     expect(result).toStrictEqual({

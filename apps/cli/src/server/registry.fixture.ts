@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { onTestFinished } from 'vitest';
-import { k3dImage } from './images.ts';
+import { helmImage, k3dImage } from './images.ts';
 
 export const registryCreateBinds = (calls: string[][]): string[] => {
   const create = calls.findLast((argv) => {
@@ -150,6 +150,10 @@ const kubeconfigReply =
   (argv) =>
     argv.includes(k3dImage) && argv.includes('kubeconfig') ? { stdout: kubeconfig } : undefined;
 
+/** `planBootstrap` asks Helm for the release on every re-run; the fixture owns no release. */
+const helmListReply: Responder = (argv) =>
+  argv.includes(helmImage) && argv.includes('list') ? { stdout: '[]\n' } : undefined;
+
 /** What the Docker engine and the k3d tool answer in every server suite. */
 export const engineReply = (kubeconfig = k3dKubeconfig): Responder =>
   firstMatch([
@@ -159,6 +163,7 @@ export const engineReply = (kubeconfig = k3dKubeconfig): Responder =>
     nodeListingReply,
     createAdminReply,
     kubeconfigReply(kubeconfig),
+    helmListReply,
   ]);
 
 /** Only the controller build writes the artifact; the builder build reads it. */
