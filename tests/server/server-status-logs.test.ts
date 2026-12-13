@@ -54,9 +54,6 @@ describe('server status', () => {
       if (argv.includes(helmImage) && argv.includes('list')) {
         return { stdout: releaseList };
       }
-      if (argv.includes('malm-claude-plan')) {
-        return { stdout: '' };
-      }
       const reads: Record<string, string> = { pods, nodes: JSON.stringify({ items: [] }) };
       const read =
         argv.includes(kubectlEntrypoint) && argv.includes('get')

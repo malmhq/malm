@@ -36,7 +36,7 @@ const secretMigrationPaths = [
  * schema no longer generates them.
  */
 export const droppedTable =
-  /"malm"\."(?:controller_fleets|node_holds|model_grants|model_calls|model_prices|model_price_syncs)"|"[a-z_]+_model_allocation"|TO "malm_gateway"/u;
+  /"malm"\."(?:controller_fleets|node_holds|model_grants|model_calls|model_prices|model_price_syncs)"|"[a-z_]+_model_allocation"|^CREATE POLICY "[a-z_]+" ON "malm"\."[a-z_]+" [^\n]*TO "malm_gateway"/mu;
 export const withoutDroppedTables = (sqlText: string) =>
   sqlText
     .split('--> statement-breakpoint\n')

@@ -20,6 +20,7 @@ const executionId = '00000000-0000-4000-8000-000000000001';
 const orgId = '00000000-0000-4000-8000-000000000002';
 const evaluationId = '00000000-0000-4000-8000-000000000003';
 const kubeconfig = '/private/kubeconfig';
+const controllerId = '00000000-0000-4000-8000-000000000004';
 const target = { kubeconfig, context: 'fixture-cluster' };
 
 let home: string;
@@ -152,11 +153,12 @@ test('an execution without a recorded plan Secret touches no cluster', async () 
 
 test('server teardown sweeps labelled plan Secrets from the trial namespace', async () => {
   const { calls, run } = runner();
-  // A recorded trial install may own plan Secrets; teardown sweeps them all at once.
+  // A recorded trial install owns a controller id and its AppArmor mode; teardown
+  // treats that record as one that may own plan Secrets and sweeps them all at once.
   await deleteOwnedSecrets({
     run,
     target,
-    state: { ...serverState(), trial_apparmor: 'required' },
+    state: { ...serverState(), controller_id: controllerId, trial_apparmor: 'required' },
     warnings: [],
   });
   const planDelete = calls.find((call) => call.argv.includes('--selector'));

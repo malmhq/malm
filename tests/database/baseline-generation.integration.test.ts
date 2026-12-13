@@ -27,12 +27,18 @@ const generatedSection = (sqlText: string) => {
   return sqlText.slice(start + beginMarker.length, end).trimEnd();
 };
 
-/** Migration 0014 adds this table; its foreign keys and policies follow the table. */
-const withoutSandboxSelections = (sqlText: string) =>
-  sqlText
-    .split('--> statement-breakpoint\n')
-    .filter((statement) => !/"malm"\."sandbox_selections"/u.test(statement))
-    .join('--> statement-breakpoint\n');
+/**
+ * Migration 0014 adds the table, its row-level security, two foreign keys and two
+ * policies after the baseline. Count the statements so an unexpected one fails.
+ */
+const withoutSandboxSelections = (sqlText: string) => {
+  const statements = sqlText.split('--> statement-breakpoint\n');
+  const kept = statements.filter((statement) => !/"malm"\."sandbox_selections"/u.test(statement));
+  if (statements.length - kept.length !== 6) {
+    throw new Error('The sandbox_selections back-transform matched an unexpected statement count.');
+  }
+  return kept.join('--> statement-breakpoint\n');
+};
 
 describe('the baseline is generated from the next/ schemas', () => {
   test('drizzle-kit check accepts the committed migrations', async () => {
