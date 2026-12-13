@@ -18,7 +18,11 @@ import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
 import { childRetained } from '../runtime/child-pod.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
-import { readControllerSandboxMode, type ControllerSandboxMode } from '../sandbox/selection.ts';
+import {
+  readControllerSandboxMode,
+  readControllerSandboxRoute,
+  type ControllerSandboxMode,
+} from '../sandbox/selection.ts';
 import { runSavedReviewers } from './parallel.ts';
 import { discardExhaustedReviewer } from '../reviewers/runtime.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
@@ -253,7 +257,8 @@ export const runControllerSaved = async (
     );
   }
   const lifetime = new AbortController();
-  const sandboxMode = await readControllerSandboxMode(host.pool, action.scope.org_id);
+  const route = await readControllerSandboxRoute(host.pool, action.scope.org_id);
+  const sandboxMode = route.mode;
   const run = {
     ...host,
     action,
@@ -265,6 +270,7 @@ export const runControllerSaved = async (
     workSignal: AbortSignal.any([control.signal, lifetime.signal]),
     trialUnit: savedTrialUnit(action),
     sandboxMode,
+    sandboxProvider: route.provider,
     confirm: (unit: string) => controllerHostProof(host.config, { mode: sandboxMode, unit }),
   };
   const heartbeat = keepLease(run, lifetime);

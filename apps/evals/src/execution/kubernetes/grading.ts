@@ -21,6 +21,7 @@ import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { executeKubernetesReview } from '../review/kubernetes/execute.ts';
+import { executeProviderReview } from '../review/provider/execute.ts';
 import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime/runtime-images.ts';
 import { addControllerObservationCopies } from './observation-copies.ts';
 
@@ -160,6 +161,15 @@ try {
             },
           ],
           prepareRuntime: async (reviewer) => {
+            if (input.provider && !input.placement) {
+              // The provider builds the reviewer sandbox from the pinned review recipe.
+              const pinned = await reviewRuntimeRecipe(reviewer);
+              return {
+                image_id: pinned.image,
+                client_version: pinned.clientVersion,
+                rewardkit_version: '0.2.3',
+              };
+            }
             if (!input.placement) {
               // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
               return prepareReviewRuntime(reviewer, stop.signal);
@@ -193,10 +203,16 @@ try {
                     placement: input.placement,
                     ...(input.recovery ? { recovery: input.recovery } : {}),
                   })
-                : await executeReview({
-                    ...job,
-                    scratchRoot: localReviewScratch(input.directory),
-                  });
+                : input.provider
+                  ? await executeProviderReview(job, {
+                      directory: input.directory,
+                      python: input.python,
+                      provider: input.provider,
+                    })
+                  : await executeReview({
+                      ...job,
+                      scratchRoot: localReviewScratch(input.directory),
+                    });
             } catch (error) {
               reviewerCapture.uncertain = true;
               throw error;

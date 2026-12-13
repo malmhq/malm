@@ -23,7 +23,16 @@ export const state: {
   facts: Facts;
   lost: boolean;
   sandboxMode: 'kubernetes' | 'local';
-} = { trace: [], queue: [], work: undefined, facts: {}, lost: false, sandboxMode: 'kubernetes' };
+  sandboxProvider: string | null;
+} = {
+  trace: [],
+  queue: [],
+  work: undefined,
+  facts: {},
+  lost: false,
+  sandboxMode: 'kubernetes',
+  sandboxProvider: null,
+};
 
 const mock = () => vi.fn<Call>();
 export const host = {
@@ -64,6 +73,8 @@ export const host = {
   delay: mock(),
   openFile: mock(),
   sandboxMode: mock(),
+  sandboxRoute: mock(),
+  prepareProvider: mock(),
 };
 
 export const pool = openDatabase(config.CONTROLLER_DATABASE_URL);
@@ -241,6 +252,16 @@ wire(host.recoverUnstarted, 'recover-unstarted', {
   show: (args) => [field(args[1], 'trial')],
 });
 wire(host.grantLaunch, 'grant-launch', { show: at(2), answer: () => true });
+wire(host.prepareProvider, 'prepare-provider', {
+  show: (args) => [
+    field(field(args[0], 'agent'), 'kind'),
+    field(field(args[0], 'scope'), 'execution_id'),
+  ],
+  answer: () => ({
+    sandbox: { protocol: 'controller_provider_review_v1' },
+    cleanup: () => undefined,
+  }),
+});
 wire(host.markReviewer, 'mark-reviewer-uncertain', { show: at(2) });
 wire(host.markAction, 'mark-action-uncertain', { show: () => [] });
 wire(host.renew, 'renew', { show: () => [], answer: () => !state.lost });
@@ -270,7 +291,14 @@ const leaseDelay = (_ms: unknown, _value: unknown, options: unknown) =>
 export const resetHost = (work: unknown) => {
   vi.resetAllMocks();
   state.trace.length = 0;
-  Object.assign(state, { queue: [], work, facts: {}, lost: false, sandboxMode: 'kubernetes' });
+  Object.assign(state, {
+    queue: [],
+    work,
+    facts: {},
+    lost: false,
+    sandboxMode: 'kubernetes',
+    sandboxProvider: null,
+  });
   runtimeHost().reset();
   runtimeHost().seed('/controller', 'directory', { mode: 0o750 });
   runtimeHost().seed('/controller/saved', 'directory', { mode: 0o750 });
@@ -286,6 +314,9 @@ export const resetHost = (work: unknown) => {
   }
   host.delay.mockImplementation(leaseDelay);
   host.sandboxMode.mockImplementation(() => Promise.resolve(state.sandboxMode));
+  host.sandboxRoute.mockImplementation(() =>
+    Promise.resolve({ mode: state.sandboxMode, provider: state.sandboxProvider }),
+  );
   vi.spyOn(store, 'putJson').mockImplementation((reference, value) => {
     const encoded = canonicalJson(toJsonValue(value));
     state.trace.push(['put-checkpoint', eight(encoded.hash)]);

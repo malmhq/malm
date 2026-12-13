@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import './grading-mocks.fixture.ts';
 import { host, pool, resetHost, state, store, verifiedGrade } from './grading-host.fixture.ts';
 import {
@@ -145,6 +145,39 @@ test('a local review runs the reviewer in the controller with no reviewer sandbo
   // The local stop proof replaces the pod confirm; the action still finishes and commits.
   expect(seen().at(-1)).toBe('finish <unit>');
   expect(host.commit).toHaveBeenCalledTimes(1);
+});
+
+test('a provider review runs in the provider sandbox with no local Docker container', async () => {
+  state.sandboxMode = 'local';
+  state.sandboxProvider = 'e2b';
+  reviewed();
+  const cleanup = vi.fn(() => Promise.resolve());
+
+  host.prepareProvider.mockResolvedValue({
+    sandbox: { protocol: 'controller_provider_review_v1', provider: 'e2b' },
+    cleanup,
+  });
+
+  await run();
+
+  const [prepared] = host.prepareProvider.mock.calls.at(-1) ?? [];
+  expect(host.prepareProvider).toHaveBeenCalledTimes(1);
+  expect(prepared).toHaveProperty('agent.kind', expect.any(String));
+  expect(prepared).toHaveProperty('sessionId', gradeId);
+  const childArguments = host.child.mock.calls.at(-1) ?? [];
+  expect(childArguments[1]).toMatchObject({
+    local: true,
+    invocation: {
+      placement: null,
+      provider: {
+        protocol: 'controller_provider_review_v1',
+        provider: 'e2b',
+      },
+    },
+  });
+  expect(cleanup).toHaveBeenCalledTimes(1);
+  expect(host.place).not.toHaveBeenCalled();
+  expect(seen().at(-1)).toBe('finish <unit>');
 });
 
 test('a verified acknowledgement is committed, its reviewer released, and nothing is replayed', async () => {

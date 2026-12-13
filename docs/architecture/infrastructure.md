@@ -76,17 +76,25 @@ A provider run's admission is the per-organization sandbox cap
 
 ### Reviews and analysis without Kubernetes
 
-A review or an analysis needs a reviewer sandbox only on Kubernetes. When the
-organization selected a Docker or provider sandbox, the controller runs the same
-`controller-judge.js` / `controller-analysis.js` entries as children of its own
-container and starts the reviewer or analyst in a hardened container on that
-Docker daemon. Nothing is planned, placed, granted or released through the
-Kubernetes adapter. A saved action records a controller-local stop proof
-(`controller_local_child_v1`) instead of a pod proof: the child cannot outlive
-the controller's container, and a crashed review is closed failed rather than
-replayed. This needs the Docker daemon and `MALM_HOME` mounted at the same path,
-which the Compose controller has. Preparation still runs on Kubernetes until it
-moves to the sandbox.
+A review or an analysis needs a reviewer sandbox only on Kubernetes. With a
+Docker or provider sandbox, the controller runs the same `controller-judge.js` /
+`controller-analysis.js` entries as children of its own container and never
+plans, places, grants or releases a reviewer through the Kubernetes adapter.
+
+- **Docker** starts the reviewer or analyst in a hardened container on the
+  controller's Docker daemon. This needs the daemon and `MALM_HOME` mounted at
+  the same path, which the Compose controller has.
+- **A provider** builds the reviewer sandbox from the pinned review recipe and
+  starts it through Harbor, like a trial. The model key is pushed to the
+  provider's secret store and the proxy adds it at the model host, so the sandbox
+  only holds a placeholder. Provider reviews are refused for a provider that
+  cannot hide the key, and the controller touches the Docker daemon only for
+  Docker.
+
+A saved action records a controller-local stop proof (`controller_local_child_v1`)
+instead of a pod proof: the child cannot outlive the controller's container, and
+a crashed review is closed failed rather than replayed. Preparation still runs on
+Kubernetes until it moves to the sandbox.
 
 ## Cancellation and recovery
 

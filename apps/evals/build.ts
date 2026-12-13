@@ -103,6 +103,7 @@ const runtimeFiles = [
   'execution/review/runtime/review.Dockerfile',
   'execution/review/review-adapter.py',
   'execution/review/kubernetes/execute.py',
+  'execution/review/provider/execute.py',
   'execution/review/backends/opencode_backend.py',
   'execution/review/runtime/model-proxy.py',
   'execution/admission/file-lock.py',

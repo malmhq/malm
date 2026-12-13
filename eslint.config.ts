@@ -454,6 +454,17 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the provider review route is added to the existing saved
+    // launch and analysis launch without splitting them (tracked in #359). The saved grading
+    // host fixture grows past its file limit by the provider mock wiring.
+    files: [
+      'apps/api/src/evals/analysis/controller/launch.ts',
+      'apps/api/src/evals/executions/controller/saved/launch.ts',
+      'apps/api/src/evals/executions/controller/saved/grading-host.fixture.ts',
+    ],
+    rules: { 'max-lines': 'off' },
+  },
+  {
     // Lint debt allowed during #144: the size check is added without rewriting this reader.
     files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
     rules: { 'no-restricted-properties': 'off' },

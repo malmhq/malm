@@ -30,7 +30,11 @@ vi.mock('../reviewers/runtime.ts', () => ({
 vi.mock('./reviewer-owner.ts', () => ({ savedReviewerOwner: () => ({ read: host.ownerRead }) }));
 vi.mock('../runtime/child-pod.ts', () => ({ childHostProof: host.proof }));
 vi.mock('../runtime/child.ts', () => ({ runBoundedChild: host.child }));
-vi.mock('../sandbox/selection.ts', () => ({ readControllerSandboxMode: host.sandboxMode }));
+vi.mock('../sandbox/selection.ts', () => ({
+  readControllerSandboxMode: host.sandboxMode,
+  readControllerSandboxRoute: host.sandboxRoute,
+}));
+vi.mock('../reviewers/provider.ts', () => ({ prepareProviderReview: host.prepareProvider }));
 vi.mock('../state.ts', () => ({
   optionalControllerFact: host.readFact,
   saveControllerFact: host.saveFact,

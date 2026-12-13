@@ -70,6 +70,7 @@ vi.mock('../runtime/child.ts', () => ({
 }));
 vi.mock('../sandbox/selection.ts', () => ({
   readControllerSandboxMode: () => Promise.resolve('kubernetes'),
+  readControllerSandboxRoute: () => Promise.resolve({ mode: 'kubernetes', provider: null }),
 }));
 vi.mock('../state.ts', () => ({
   optionalControllerFact: host.optionalControllerFact,

@@ -17,6 +17,7 @@ import {
 } from '../../results/analysis/bundles/analyze.ts';
 import { writeAnalysisFile } from '../../results/analysis/storage.ts';
 import { executeKubernetesReview } from '../review/kubernetes/execute.ts';
+import { executeProviderReview } from '../review/provider/execute.ts';
 import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime/runtime-images.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
@@ -121,6 +122,14 @@ try {
         : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
       signal: stop.signal,
       prepareRuntime: async () => {
+        if (input.provider && !input.placement) {
+          const pinned = await reviewRuntimeRecipe(reviewer);
+          return {
+            image_id: pinned.image,
+            client_version: pinned.clientVersion,
+            rewardkit_version: '0.2.3',
+          };
+        }
         if (!input.placement) {
           return prepareReviewRuntime(reviewer, stop.signal);
         }
@@ -152,11 +161,17 @@ try {
                 ...(input.recovery ? { recovery: input.recovery } : {}),
               },
             )
-          : executeReview({
-              ...job,
-              forwardedModel: { base_url: input.model_base_url },
-              scratchRoot: localReviewScratch(input.directory),
-            }),
+          : input.provider
+            ? executeProviderReview(job, {
+                directory: input.directory,
+                python: input.python,
+                provider: input.provider,
+              })
+            : executeReview({
+                ...job,
+                forwardedModel: { base_url: input.model_base_url },
+                scratchRoot: localReviewScratch(input.directory),
+              }),
     });
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original pod.');

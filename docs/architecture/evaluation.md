@@ -46,14 +46,15 @@ retry of a trial is a new **attempt** with the same trial ID.
 7. **Review.** `controller/reviews.ts` schedules a reviewer
    (`controller/reviewers/`, `apps/evals/src/review/`) that decides each
    expectation from the evidence. On Kubernetes it is a placed reviewer pod; on
-   Docker or a provider the controller runs the same judge in its own container
-   against that Docker daemon.
+   Docker the controller runs the same judge as a container on its Docker daemon;
+   on a provider it runs in a sandbox of that provider through Harbor, and the
+   provider's proxy adds the model key.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis (optional).** `malm analysis start` asks a model for a
    report-level summary (`apps/api/src/evals/analysis/`). The analyst follows
-   the review rule: a placed pod on Kubernetes, a controller-local child on
-   Docker or a provider.
+   the review rule: a placed pod on Kubernetes, a container on the controller's
+   Docker daemon for Docker, or the organization's provider sandbox.
 
 ## Saved actions
 

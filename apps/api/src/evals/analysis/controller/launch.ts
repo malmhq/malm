@@ -26,6 +26,7 @@ import { controllerHostProof } from '../../executions/controller/runtime/host-pr
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { planControllerReviewer } from '../../executions/controller/reviewers/plan.ts';
 import { captureSavedReviewer } from '../../executions/controller/reviewers/capture.ts';
+import { prepareProviderReview } from '../../executions/controller/reviewers/provider.ts';
 import {
   placeControllerReviewer,
   stopSavedReviewer,
@@ -207,6 +208,61 @@ const startAnalyst = async (
     : placeAnalyst(job, prepared, reviewer);
 };
 
+/** A provider organization runs the analyst in its own sandbox; local Docker runs a container. */
+const analystProvider = async (job: AnalysisJob, route: AnalystRoute) =>
+  route === 'local' && job.sandboxProvider
+    ? prepareProviderReview({
+        config: job.runtime,
+        pool: job.pool,
+        scope: job.scope,
+        agent: job.row.reviewer_agent,
+        provider: job.sandboxProvider,
+        directory: job.root,
+        sessionId: job.row.id,
+        signal: job.workSignal,
+      })
+    : undefined;
+
+const analystChild = (
+  job: AnalysisJob,
+  {
+    prepared,
+    route,
+    placement,
+    recovery,
+    model,
+    provider,
+  }: {
+    prepared: PreparedAnalysis;
+    route: AnalystRoute;
+    placement: Awaited<ReturnType<typeof startAnalyst>>['placement'];
+    recovery: Awaited<ReturnType<typeof startAnalyst>>['recovery'];
+    model: AnalysisModel;
+    provider: Awaited<ReturnType<typeof analystProvider>>;
+  },
+) =>
+  runBoundedChild(
+    job.runtime,
+    analystChildInput(job, {
+      invocation: analysisExecutionSchema.parse({
+        ...prepared.frozen.invocation,
+        protocol: 'analysis_execute_v1',
+        input_sha256: prepared.inputSha256,
+        placement,
+        ...(provider ? { provider: provider.sandbox } : {}),
+        python: job.config.CONTROLLER_PYTHON,
+        model_base_url: model.base_url,
+        model_nonce: model.nonce,
+        ...(recovery ? { recovery } : {}),
+      }),
+      route,
+      ...(placement && route === 'placed'
+        ? { reviewer: { name: placement.identity.name, node: placement.identity.node_name } }
+        : {}),
+    }),
+    recovery ? job.signal : job.workSignal,
+  );
+
 /**
  * Place the analyst and record its launch before any model session can start. A
  * controller-local organization skips the placement and its launch grant.
@@ -218,30 +274,24 @@ const executeAnalyst = async (
 ) => {
   const route = analystRoute(job.sandboxMode, reviewer);
   const { placement, recovery } = await startAnalyst(job, prepared, { route, reviewer });
-  const invocation = analysisExecutionSchema.parse({
-    ...prepared.frozen.invocation,
-    protocol: 'analysis_execute_v1',
-    input_sha256: prepared.inputSha256,
-    placement,
-    python: job.config.CONTROLLER_PYTHON,
-    model_base_url: model.base_url,
-    model_nonce: model.nonce,
-    ...(recovery ? { recovery } : {}),
-  });
+  const provider = await analystProvider(job, route);
   if (route !== 'local' && !placement) {
+    await provider?.cleanup();
     throw new Error('A placed analyst requires its reviewer placement.');
   }
-  const result = await runBoundedChild(
-    job.runtime,
-    analystChildInput(job, {
-      invocation,
+  let result;
+  try {
+    result = await analystChild(job, {
+      prepared,
       route,
-      ...(placement && route === 'placed'
-        ? { reviewer: { name: placement.identity.name, node: placement.identity.node_name } }
-        : {}),
-    }),
-    recovery ? job.signal : job.workSignal,
-  );
+      placement,
+      recovery,
+      model,
+      provider,
+    });
+  } finally {
+    await provider?.cleanup();
+  }
   await saveControllerFact(join(job.root, 'runtime-exit.json'), result);
   await controllerHostProof(job.config, {
     mode: route === 'local' ? 'local' : 'kubernetes',
@@ -282,7 +332,7 @@ const localLaunchRefusal = (request: {
   if (analysisPlanRefused(route, planAuth)) {
     return new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      'A Claude plan analysis needs Malm’s Kubernetes sandbox; this organization runs analyses in local Docker.',
+      'A Claude plan analysis needs Malm’s Kubernetes sandbox; this organization runs analyses in local Docker or a provider sandbox.',
     );
   }
   if (route === 'local' && launched) {
