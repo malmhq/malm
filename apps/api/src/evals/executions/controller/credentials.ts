@@ -186,7 +186,7 @@ const approvedConnectionReference = (
   }
   if (isReservedEnvironmentName(name)) {
     throw new Error(
-      'Target credentials cannot alias model grants or infrastructure environment names.',
+      'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
   }
   if (value.id && observerIds.has(value.id)) {

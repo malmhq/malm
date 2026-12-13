@@ -241,7 +241,7 @@ export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) =
     };
   } finally {
     // Success, failure, cancellation and shutdown all end here. A failed delete must not replace
-    // the analysis outcome: the next sweep or `malm ai-providers remove claude-plan` removes it.
+    // the analysis outcome: the next sweep removes it.
     if (planSecret) {
       await removeAnalysisPlanSecret(planSecret).catch(() => undefined);
     }

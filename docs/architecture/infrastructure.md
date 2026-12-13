@@ -8,7 +8,7 @@ runs this same code; its hosts and deploy pipeline live in a private repo.
 
 | Templates | Installs |
 | --- | --- |
-| `product/` | API (public and private Services), model gateway, report publisher |
+| `product/` | API (public and private Services), report publisher |
 | `stateful/` | Postgres and SeaweedFS object storage, each replaceable through `external.*` |
 | `controller/` | Execution controller Deployment, state volume, RBAC, NetworkPolicy (off by default) |
 | `trials/` | The trials namespace: restricted pod security, default-deny network, `malm-trial-disk` StorageClass |
@@ -18,7 +18,7 @@ runs this same code; its hosts and deploy pipeline live in a private repo.
 
 ## Images
 
-- `apps/api/Dockerfile`: API, model gateway, report publisher and migrations.
+- `apps/api/Dockerfile`: API, report publisher and migrations.
 - `apps/api/controller.Dockerfile`: the execution controller.
 - `infra/kubernetes/trials/runtime/Dockerfile`: the compute image trials run in.
 - `infra/kubernetes/preparation/Dockerfile`: the preparation builder.
@@ -35,9 +35,9 @@ memory; k3d, k3s, Helm, kubectl and skopeo run as pinned containers.
    `127.0.0.1:3100`.
 5. Create the first admin and save a CLI profile.
 
-The controller and model gateway start only when `ANTHROPIC_API_KEY`,
-`OPENAI_API_KEY` or `DEEPSEEK_API_KEY` is set. Related commands: `malm server
-down|status|logs|reset`.
+The controller starts only when the trial runtime is installed. Model keys are
+organization `model` secrets, not server environment variables. Related
+commands: `malm server down|status|logs|reset`.
 
 ## Execution boundaries
 
@@ -46,7 +46,7 @@ in the trials namespace through Harbor
 (`apps/evals/src/execution/harbor/harbor-kubernetes-environment.py`). The trial
 pod runs as non-root on a read-only root filesystem with all capabilities
 dropped and no service account token. Its NetworkPolicy allows only DNS, the
-model gateway and the interface's allowed endpoints. A child pod gets a
+model provider and the interface's allowed endpoints. A child pod gets a
 Kubernetes token only when its profile needs one, and then only for an hour.
 
 Offline children (report, grading, analysis preparation, and recovering review

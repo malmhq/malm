@@ -1,8 +1,6 @@
 import { parseJson } from '@malm/contracts';
 import { createHttpClient } from '@malm/http-client';
 import type { z } from 'zod';
-import { aiProviderListSchema } from '../ai-providers/ai-providers.schema.ts';
-import { readAiProviders } from '../ai-providers/providers.ts';
 import { missingProfilesWarning } from './apparmor.ts';
 import {
   clusterOwned,
@@ -42,11 +40,6 @@ const podSummary = (pod: PodList['items'][number]) => {
 };
 
 const upArgv = ['malm', 'server', 'up'];
-const addProviderArgv = ['malm', 'ai-providers', 'add', '<provider>'];
-
-const addPlanArgv = ['malm', 'ai-providers', 'add', 'claude-plan'];
-
-type AiProviderList = z.infer<typeof aiProviderListSchema>;
 
 const adminReadiness = (state: K3dServerState): Readiness['admin_created'] =>
   state.admin ? { ready: true, next: null } : { ready: false, next: upArgv };
@@ -58,38 +51,20 @@ const nodeImageReadiness = (state: K3dServerState): Readiness['node_image'] => {
   return {
     image: image ? 'ready' : 'not-ready',
     apparmor,
-    // `up` builds the image; AppArmor is checked with the trial controller, which an AI provider enables.
-    next: !image ? upArgv : apparmor === 'not-ready' ? addProviderArgv : null,
+    next: image ? null : upArgv,
   };
 };
 
-const readinessOf = (state: K3dServerState, providers: AiProviderList): Readiness => {
-  const plan = providers.providers.some(
-    (item) => item.provider === 'claude-plan' && item.state === 'configured',
-  );
-  return {
-    admin_created: adminReadiness(state),
-    trials_enabled:
-      state.trial_apparmor !== undefined
-        ? { ready: true, reason: null, next: null }
-        : { ready: false, reason: 'AI_PROVIDER_MISSING', next: addProviderArgv },
-    node_image: nodeImageReadiness(state),
-    claude_plan: plan ? { connected: true, next: null } : { connected: false, next: addPlanArgv },
-  };
-};
+const readinessOf = (state: K3dServerState): Readiness => ({
+  admin_created: adminReadiness(state),
+  trials_enabled:
+    state.trial_apparmor !== undefined ? { ready: true, next: null } : { ready: false, next: null },
+  node_image: nodeImageReadiness(state),
+});
 
-/** Readiness and AI providers describe a finished install only. */
-const readinessFor = async (
-  run: typeof runProcess,
-  state: K3dServerState | undefined,
-  running: boolean,
-) => {
-  if (state?.status !== 'ready' || !running) {
-    return { readiness: null, ai_providers: null };
-  }
-  const providers = await readAiProviders(run, state);
-  return { readiness: readinessOf(state, providers), ai_providers: providers };
-};
+/** Readiness describes a finished install only. */
+const readinessFor = (state: K3dServerState | undefined, running: boolean) =>
+  state?.status === 'ready' && running ? { readiness: readinessOf(state) } : { readiness: null };
 
 const probeApi = async (origin: string): Promise<number> => {
   const response = await createHttpClient(origin)('/v1/public/oauth-client', { timeoutMs: 5000 });
@@ -282,10 +257,8 @@ const recordSummary = (
   };
 };
 
-/** The stable JSON result of `malm server status`, with what `malm ai-providers list` reads. */
-export const serverStatusResultSchema = serverStatusSchema.extend({
-  ai_providers: aiProviderListSchema.nullable(),
-});
+/** The stable JSON result of `malm server status`. */
+export const serverStatusResultSchema = serverStatusSchema;
 export type ServerStatusResult = z.infer<typeof serverStatusResultSchema>;
 
 /** `malm server status`: a read-only snapshot built from the recorded runtime's tools. */
@@ -310,7 +283,6 @@ export const serverStatus = async (
     cluster,
     ...workload,
     api,
-    // Provider reads need the release, so a cluster without one reports none.
-    ...(await readinessFor(run, state, cluster.running && workload.release !== null)),
+    ...readinessFor(state, cluster.running && workload.release !== null),
   });
 };

@@ -217,6 +217,16 @@ test('a reviewed report returns exactly its approved files', async () => {
   await expect(result).resolves.toStrictEqual(bodies);
 });
 
+test('a known value shorter than 8 characters is too ordinary to refuse publication', async () => {
+  const { result, bodies } = review({
+    name: 'short known value',
+    draft: (draft) => {
+      draft.secrets = ['passed'];
+    },
+  });
+  await expect(result).resolves.toStrictEqual(bodies);
+});
+
 const denied: Case[] = [
   {
     name: 'a checkpoint read for another execution prefix',

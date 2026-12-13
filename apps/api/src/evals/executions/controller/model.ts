@@ -1,40 +1,29 @@
-import { createHmac, randomBytes, X509Certificate } from 'node:crypto';
-import { constants } from 'node:fs';
-import { open, realpath } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import type { z } from 'zod';
-import type { Database } from '../../../database/connection.ts';
-import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
-import {
-  modelRouteForAgent,
-  kubernetesEnvironmentSchema,
-  modelGatewayComponent,
-} from '@malm/eval-contracts';
+import { createHash, createHmac } from 'node:crypto';
+import { join } from 'node:path';
+import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
-import { controllerModelScopeSchema } from '../../model-gateway/gateway.schema.ts';
-import { bindControllerModelGrant } from './model-grant.ts';
+import type { Database } from '../../../database/connection.ts';
 import { rehearsalModelFixture } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
-import { ControllerAccessError, isUnder } from './control-access.ts';
 import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { controllerTargetRedactionValues } from './credentials.ts';
 import {
   controllerTargetCredentialsSchema,
   controllerModelNonceFactSchema,
 } from './credentials.schema.ts';
+import { controllerModelSecret, modelProviderOrigin } from './model-secret.ts';
 
-type Owner = Pick<
-  z.infer<typeof controllerModelScopeSchema>,
-  | 'org_id'
-  | 'execution_id'
-  | 'request_id'
-  | 'controller_id'
-  | 'controller_epoch'
-  | 'trial_id'
-  | 'attempt'
-  | 'purpose'
-  | 'credential_policy'
->;
+type Owner = {
+  org_id: string;
+  execution_id?: string;
+  request_id?: string;
+  controller_id?: string;
+  controller_epoch?: number;
+  trial_id?: string;
+  attempt?: number;
+  purpose?: string;
+  credential_policy?: unknown;
+};
 
 export const groupedRehearsalNonce = (seed: string, scope: ControllerScope) =>
   createHmac('sha256', seed)
@@ -77,43 +66,6 @@ export const readControllerCaptureSecrets = async (
   return { grant, durable };
 };
 
-/** A projected Secret mounts as a link, so resolve it only inside its own mount. */
-export const readControllerModelCa = async (configured: string) => {
-  const path = await realpath(configured).catch(() => {
-    throw new ControllerAccessError(
-      'CONTROLLER_MODEL_CA_UNAVAILABLE',
-      `CONTROLLER_MODEL_CA_FILE is missing at ${configured}; mount the model CA.`,
-    );
-  });
-  if (path !== configured && !isUnder(path, dirname(configured))) {
-    throw new ControllerAccessError(
-      'CONTROLLER_MODEL_CA_REDIRECTED',
-      `CONTROLLER_MODEL_CA_FILE at ${configured} must resolve inside its own mount, not ${path}.`,
-    );
-  }
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = await file.stat();
-    if (!info.isFile() || info.uid !== 0 || info.mode & 0o022 || info.size > 16384) {
-      throw new Error('Model trust certificate is unowned or writable.');
-    }
-    const certificate = await file.readFile('utf8');
-    new X509Certificate(certificate);
-    return certificate;
-  } finally {
-    await file.close();
-  }
-};
-
-/** The plan applies per agent: only Claude Code attempts get a plan scope; others use their provider route. */
-export const controllerModelScope = (owner: Owner, agent: EvalAgent, planAuth: boolean) =>
-  controllerModelScopeSchema.parse({
-    runtime: 'kubernetes_v1',
-    ...owner,
-    ...modelRouteForAgent(agent),
-    ...(planAuth && agent.kind === 'claude' ? { plan_auth: true as const } : {}),
-  });
-
 type ModelCredentialRequest = {
   config: ExecutionControllerConfig;
   pool: Database;
@@ -123,8 +75,6 @@ type ModelCredentialRequest = {
   existingOnly?: boolean;
   planAuth?: boolean;
 };
-
-type ModelScope = ReturnType<typeof controllerModelScope>;
 
 const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
   if (!config.CONTROLLER_REHEARSAL_MODEL_URL || !config.CONTROLLER_REHEARSAL_MODEL_KEY) {
@@ -137,83 +87,65 @@ const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
   };
 };
 
-/** A recovering reviewer reuses only its original grant; it never mints a new one. */
-const existingModelCredential = async (
-  { pool, directory }: ModelCredentialRequest,
-  scope: ModelScope,
-) => {
-  const fact = await optionalControllerFact(
-    join(directory, 'model-nonce.json'),
-    controllerModelNonceFactSchema,
-  );
-  if (
-    !fact ||
-    canonicalJson(toJsonValue(fact.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
-  ) {
-    throw new Error('Original reviewer model binding is unavailable; retain its evidence.');
+/**
+ * A per-attempt placeholder the runtime contract requires (43 base64url
+ * characters, unique per attempt). It is derived from the owner, so a retry or a
+ * restarted controller keeps the same value without storing a provider key.
+ */
+const modelNonce = (owner: Owner) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        owner.org_id,
+        owner.execution_id,
+        owner.request_id,
+        owner.trial_id,
+        owner.attempt,
+        owner.purpose,
+      ]),
+    )
+    .digest('base64url');
+
+const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) => {
+  const path = join(request.directory, 'model-nonce.json');
+  const fact = await optionalControllerFact(path, controllerModelNonceFactSchema);
+  if (fact) {
+    if (fact.nonce !== nonce) {
+      throw new Error('The original model binding changed; retain its evidence.');
+    }
+    return;
   }
-  await bindControllerModelGrant(pool, {
-    scope,
-    nonceSha256: sha256(Buffer.from(fact.nonce)),
-    create: false,
-  });
-  return { base_url: fact.base_url, nonce: fact.nonce, network: {} };
+  if (request.existingOnly) {
+    throw new Error('Original model binding is unavailable; retain its evidence.');
+  }
+  await saveControllerFact(path, { nonce });
 };
 
-const privateModelGateway = async (config: ExecutionControllerConfig) => {
-  if (!config.CONTROLLER_MODEL_BASE_URL || !config.CONTROLLER_MODEL_CA_FILE) {
-    throw new Error('The private model gateway is not configured.');
-  }
-  const certificate = await readControllerModelCa(config.CONTROLLER_MODEL_CA_FILE);
-  const url = new URL(config.CONTROLLER_MODEL_BASE_URL);
-  const network = {
-    model_gateway: kubernetesEnvironmentSchema.shape.model_gateway.unwrap().parse({
-      address: url.hostname,
-      port: Number(url.port),
-      ...(config.CONTROLLER_MODEL_GATEWAY_NAMESPACE
-        ? { namespace: config.CONTROLLER_MODEL_GATEWAY_NAMESPACE, component: modelGatewayComponent }
-        : {}),
-    }),
-    model_ca: kubernetesEnvironmentSchema.shape.model_ca.unwrap().parse(certificate),
-  };
-  return { url, certificate, network };
-};
-
-const gatewayModelCredential = async (
-  { config, pool, directory }: ModelCredentialRequest,
-  scope: ModelScope,
-) => {
-  const { url, certificate, network } = await privateModelGateway(config);
-  const expected = { scope, base_url: url.origin, ca_sha256: sha256(Buffer.from(certificate)) };
-  const path = join(directory, 'model-nonce.json');
-  let fact = await optionalControllerFact(path, controllerModelNonceFactSchema);
-  const create = !fact;
-  if (!fact) {
-    fact = { ...expected, nonce: randomBytes(32).toString('base64url') };
-    await saveControllerFact(path, fact);
-  }
-  if (
-    canonicalJson(
-      toJsonValue({ scope: fact.scope, base_url: fact.base_url, ca_sha256: fact.ca_sha256 }),
-    ).hash !== canonicalJson(toJsonValue(expected)).hash
-  ) {
-    throw new Error('The original model binding changed; retain its grant without replacement.');
-  }
-  await bindControllerModelGrant(pool, {
-    scope,
-    nonceSha256: sha256(Buffer.from(fact.nonce)),
-    create,
-  });
-  return { base_url: fact.base_url, nonce: fact.nonce, network };
-};
-
-/** Only the public trust certificate reaches pods; the controller retains gateway and SQL authority. */
+/**
+ * The single function the controller calls for a model credential. It reads the
+ * organization's `model` secret named after the agent's provider instead of a
+ * gateway grant, so an absent or disabled secret refuses the run. Only a Claude
+ * Code agent on a plan execution skips the provider secret; every other agent
+ * keeps its provider route.
+ */
 export const controllerModelCredential = async (request: ModelCredentialRequest) => {
   if (rehearsalModelFixture(request.config)) {
     return rehearsalModelCredential(request.config);
   }
-  const scope = controllerModelScope(request.owner, request.agent, request.planAuth ?? false);
-  return request.existingOnly
-    ? existingModelCredential(request, scope)
-    : gatewayModelCredential(request, scope);
+  const planAgent = request.planAuth === true && request.agent.kind === 'claude';
+  const secret = planAgent
+    ? undefined
+    : await controllerModelSecret({
+        pool: request.pool,
+        keysFile: request.config.CONNECTION_KEYS_FILE,
+        orgId: request.owner.org_id,
+        agent: request.agent,
+      });
+  const nonce = modelNonce(request.owner);
+  await storedModelNonce(request, nonce);
+  return {
+    base_url: secret ? modelProviderOrigin[secret.provider] : modelProviderOrigin.anthropic,
+    nonce,
+    network: {},
+  };
 };

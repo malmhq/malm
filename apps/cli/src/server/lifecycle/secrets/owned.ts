@@ -1,6 +1,5 @@
 import { redactToolOutput } from '../../failures.ts';
 import { registryCaSecretName, registryPushSecretName } from '../../pki.ts';
-import { modelConfigSecretName } from '../../model-gateway.ts';
 import type { runProcess } from '../../process.ts';
 import type { K3dServerState } from '../../server.schema.ts';
 import { planSecretSelector, serverNamespace, type ToolTarget } from '../names.ts';
@@ -13,14 +12,8 @@ type Cleanup = {
 };
 
 /** Every Secret the record can claim belongs in this list. */
-const recordedSecretNames = (state: K3dServerState): string[] => [
-  ...(state.model_config_secret_created === true
-    ? [state.model_config_secret ?? modelConfigSecretName]
-    : []),
-  ...(state.registry_secrets_created === true
-    ? [registryCaSecretName, registryPushSecretName]
-    : []),
-];
+const recordedSecretNames = (state: K3dServerState): string[] =>
+  state.registry_secrets_created === true ? [registryCaSecretName, registryPushSecretName] : [];
 
 const deleteNamedSecrets = async ({ run, target, warnings }: Cleanup, names: string[]) => {
   if (names.length === 0) {
@@ -55,9 +48,7 @@ const planSecretNamespace = async (
   target: ToolTarget,
   state: K3dServerState,
 ) => {
-  const gatewayRecorded =
-    state.model_config_secret_created === true || state.model_gateway_address !== undefined;
-  if (!gatewayRecorded) {
+  if (state.trial_apparmor === undefined) {
     return undefined;
   }
   try {

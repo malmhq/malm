@@ -47,13 +47,13 @@ describe.skipIf(drainServicesMissing)('a drain deadline interrupts one running a
       output: interrupted.output,
       message: interrupted.message,
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'recovery_required',
       output: null,
       message: analysisRestartInterimMessage,
       child_calls: 1,
-      grants: 1,
+      grants: 0,
     });
 
     // The next controller republishes the already-recorded unfinished output; no new analyst.
@@ -67,13 +67,13 @@ describe.skipIf(drainServicesMissing)('a drain deadline interrupts one running a
       message: settled.message,
       output: settled.output === null ? null : 'set',
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'error',
       message: analysisRestartMessage(again),
       output: 'set',
       child_calls: 1,
-      grants: 1,
+      grants: 0,
     });
     expect(settled.message).toBe(
       'Interrupted by a platform restart before the analyst finished. Resubmitting is safe: ' +
@@ -98,13 +98,13 @@ describe.skipIf(drainServicesMissing)('a drain deadline interrupts one running a
       message: settled.message,
       output: settled.output === null ? null : 'set',
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'error',
       message: analysisRestartMessage(again),
       output: 'set',
       child_calls: 1,
-      grants: 1,
+      grants: 0,
     });
   });
 });

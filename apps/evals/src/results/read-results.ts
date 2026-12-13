@@ -7,6 +7,7 @@ import { readResultTrials, readResultGrades } from './selection/read.ts';
 import type { ResultRevisionSelection } from './selection/revision.schema.ts';
 import { scenarioResult } from '../grading/shared/scenario-result.ts';
 import { summarizeScenarioResults } from '../grading/shared/summarize-scenario-results.ts';
+import { configuredRequirements } from '../grading/shared/configured-requirements.ts';
 import { readTrialEvidence } from '../evidence/read-evidence.ts';
 import { summarizeEvidence } from './summarize-evidence.ts';
 import {
@@ -193,7 +194,7 @@ export const readResults = async (
           }
           if (
             grade &&
-            (!isDeepStrictEqual(grade.checks.requirements, scenario.requirements) ||
+            (!isDeepStrictEqual(grade.checks.requirements, configuredRequirements(scenario)) ||
               !isDeepStrictEqual(
                 grade.reviews.map((review) => ({
                   id: review.expectation_id,

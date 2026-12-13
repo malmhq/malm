@@ -1,0 +1,102 @@
+import { sql, and, eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import { ApiError } from '@malm/contracts';
+import { modelRouteForAgent } from '@malm/eval-contracts';
+import type { EvalAgent, modelProviderSchema } from '@malm/eval-contracts';
+import type { Database } from '../../../database/connection.ts';
+import { loadSecretCipher, readCredentialsPayload } from '../../../secrets/encryption.ts';
+import { secrets } from '../../database/tables/secrets.ts';
+
+type ModelProvider = z.infer<typeof modelProviderSchema>;
+
+/** The environment variable a person exports when adding each provider's key. */
+export const modelKeyVariable: Record<ModelProvider, string> = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  deepseek: 'DEEPSEEK_API_KEY',
+};
+
+/** The public provider origin an agent calls; the key is added by the provider's proxy or Docker. */
+export const modelProviderOrigin: Record<ModelProvider, string> = {
+  anthropic: 'https://api.anthropic.com',
+  openai: 'https://api.openai.com',
+  deepseek: 'https://api.deepseek.com',
+};
+
+/** A model secret is named after the provider of the model the agent selects. */
+export const modelSecretProvider = (agent: EvalAgent): ModelProvider =>
+  modelRouteForAgent(agent).provider;
+
+export const modelSecretMissing = (provider: ModelProvider) =>
+  new ApiError(
+    409,
+    'SANDBOX_MODEL_SECRET_MISSING',
+    `No active model secret named "${provider}" is available for this evaluation, so no sandbox was started.`,
+    {
+      hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+    },
+  );
+
+export type ControllerModelSecret = {
+  provider: ModelProvider;
+  name: string;
+  value: string;
+};
+
+/**
+ * Read the organization's active `model` secret for the provider of the model
+ * the agent selects. The controller decrypts it like any other secret; it never
+ * reads a gateway grant. A missing or disabled secret refuses the run with a
+ * stable code instead of starting a sandbox that cannot call a model.
+ */
+export const controllerModelSecret = async ({
+  pool,
+  keysFile,
+  orgId,
+  agent,
+}: {
+  pool: Database;
+  keysFile: string | undefined;
+  orgId: string;
+  agent: EvalAgent;
+}): Promise<ControllerModelSecret> => {
+  const provider = modelSecretProvider(agent);
+  const row = await pool.transaction(async (client) => {
+    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+    const [found] = await client
+      .select()
+      .from(secrets)
+      .where(
+        and(
+          eq(secrets.org_id, orgId),
+          eq(secrets.name, provider),
+          eq(secrets.use, 'model'),
+          eq(secrets.status, 'active'),
+        ),
+      );
+    return found;
+  });
+  if (!row) {
+    throw modelSecretMissing(provider);
+  }
+  const cipher = await loadSecretCipher(keysFile);
+  if (!cipher) {
+    throw new ApiError(
+      503,
+      'SECRET_KEY_UNAVAILABLE',
+      'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
+    );
+  }
+  const { value } = readCredentialsPayload(cipher, row);
+  if (!value) {
+    throw new ApiError(
+      409,
+      'SANDBOX_MODEL_SECRET_MISSING',
+      `The model secret named "${provider}" has no value, so no sandbox was started.`,
+      {
+        hint: `Replace it with malm secrets replace ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+      },
+    );
+  }
+  return { provider, name: row.name, value };
+};

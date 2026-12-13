@@ -215,7 +215,7 @@ describe('server up', () => {
     });
   });
 
-  test('ignores provider keys in the environment: no gateway, controller or run images, the API key saved, status names ai-providers add', async () => {
+  test('ignores provider keys in the environment: no gateway, controller or run images, the API key saved', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-environment');
     vi.stubEnv('OPENAI_API_KEY', 'sk-openai-environment');
     vi.stubEnv('DEEPSEEK_API_KEY', 'sk-deepseek-environment');
@@ -252,11 +252,7 @@ describe('server up', () => {
       },
       probe: () => Promise.resolve(200),
     });
-    expect(status.readiness?.trials_enabled).toStrictEqual({
-      ready: false,
-      reason: 'AI_PROVIDER_MISSING',
-      next: ['malm', 'ai-providers', 'add', '<provider>'],
-    });
+    expect(status.readiness?.trials_enabled).toStrictEqual({ ready: false, next: null });
   });
 
   test('a failed push refuses with a stable code and records no controller images', async () => {

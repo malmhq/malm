@@ -34,7 +34,7 @@ describe.skipIf(drainServicesMissing)('a controller shutdown drains one running 
       output: pending.output,
       child_calls: state.childCalls,
       stops: operationCount('stop'),
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'preparing',
       message: null,
@@ -54,14 +54,14 @@ describe.skipIf(drainServicesMissing)('a controller shutdown drains one running 
       message: resumed.message,
       output: resumed.output === null ? null : 'set',
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
       placements: operationCount('place'),
     }).toStrictEqual({
       status: 'completed',
       message: null,
       output: 'set',
       child_calls: 1,
-      grants: 1,
+      grants: 0,
       placements: 1,
     });
   });
@@ -105,7 +105,7 @@ describe.skipIf(drainServicesMissing)('a controller shutdown drains one running 
       launch_requested: row.reviewer?.launch_requested,
       launch_granted: row.launch_granted_at !== null,
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
       placements: operationCount('place'),
     }).toStrictEqual({
       status: 'completed',
@@ -115,7 +115,7 @@ describe.skipIf(drainServicesMissing)('a controller shutdown drains one running 
       launch_requested: true,
       launch_granted: true,
       child_calls: 1,
-      grants: 1,
+      grants: 0,
       placements: 1,
     });
   });
@@ -148,13 +148,13 @@ describe.skipIf(drainServicesMissing)('a controller shutdown drains one running 
       status: row.status,
       message: row.message,
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
       stopped_before_deadline: Date.now() - startedAt < 30_000,
     }).toStrictEqual({
       status: 'cancelled',
       message: null,
       child_calls: 1,
-      grants: 1,
+      grants: 0,
       stopped_before_deadline: true,
     });
   });

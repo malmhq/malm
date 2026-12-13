@@ -53,3 +53,13 @@ test('evidence preserves hashes and structured malformed output stays redacted t
     diagnostic: '[REDACTED]',
   });
 });
+
+test('Base64 and Base64url forms of a known value are redacted', () => {
+  const secret = 'saved-value-ÿÿ';
+  const base64 = Buffer.from(secret).toString('base64');
+  const base64url = Buffer.from(secret).toString('base64url');
+  expect.assert(base64 !== base64url);
+  expect(createDiagnosticRedactor([secret])(`payload ${base64} then ${base64url}`)).toStrictEqual(
+    'payload [REDACTED] then [REDACTED]',
+  );
+});

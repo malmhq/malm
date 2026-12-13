@@ -23,7 +23,7 @@ import {
 } from '@malm/eval-contracts';
 import { trialCaptureStateSchema } from '../../executions/controller/capture/trial-capture.schema.ts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { enumValues, typedJson } from './typed-json.ts';
@@ -44,19 +44,6 @@ const attemptPolicies = (orgId: AnyPgColumn) => [
     to: executionController,
     using: sql`${orgId} = current_setting('malm.org_id', true)::uuid`,
     withCheck: sql`${orgId} = current_setting('malm.org_id', true)::uuid`,
-  }),
-  pgPolicy('attempts_gateway', {
-    as: 'permissive',
-    for: 'select',
-    to: gateway,
-    using: sql`${orgId} = current_setting('malm.org_id')::uuid`,
-  }),
-  pgPolicy('attempts_gateway_update', {
-    as: 'permissive',
-    for: 'update',
-    to: gateway,
-    using: sql`${orgId} = current_setting('malm.org_id')::uuid`,
-    withCheck: sql`${orgId} = current_setting('malm.org_id')::uuid`,
   }),
 ];
 

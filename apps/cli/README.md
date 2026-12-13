@@ -27,11 +27,11 @@ Start a local server and preview an evaluation:
 malm server up
 malm eval setup --config ./eval.json
 malm eval execute --evaluation EVALUATION_ID --dry-run
-malm ai-providers add anthropic
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval execute --evaluation EVALUATION_ID
 ```
 
-`server up` asks nothing and prints the web UI password once. The dry run reports `AI_PROVIDER_MISSING` until you add a provider with `malm ai-providers add <anthropic|openai|deepseek|claude-plan>`.
+`server up` asks nothing and prints the web UI password once. Before a run, add the organization's `model` secret for each provider with `malm secrets add <anthropic|openai|deepseek> --use model`.
 
 ## Learn more
 
