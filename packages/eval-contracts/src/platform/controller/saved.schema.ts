@@ -207,9 +207,9 @@ export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSch
 
 /** A placed or provider reviewer reads no controller-local plan login. */
 const sandboxReviewerWithLogin = (input: {
-  placement: unknown;
-  provider: unknown;
-  plan_login_file: unknown;
+  placement?: unknown;
+  provider?: unknown;
+  plan_login_file?: unknown;
 }) => Boolean((input.placement || input.provider) && input.plan_login_file);
 
 export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema
