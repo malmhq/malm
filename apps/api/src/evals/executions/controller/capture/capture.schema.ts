@@ -15,16 +15,6 @@ export const computeCollectionFailureSchema = z.strictObject({
   phase: z.enum(['invocation', 'execution', 'result', 'trial', 'grading', 'recovery', 'publish']),
 });
 
-export const readComputeCollectionFailure = (stderr: string) => {
-  // Worker stderr can contain evidence. Accept only the fixed checkpoint message.
-  const match =
-    /^CaptureError: Worker evidence capture failed: ([A-Z_]+) during ([a-z]+)\. Preserve the native evidence\.$/mu.exec(
-      stderr,
-    );
-  const result = computeCollectionFailureSchema.safeParse({ code: match?.[1], phase: match?.[2] });
-  return result.success ? result.data : null;
-};
-
 export const controllerOutcomeSchema = z
   .object({
     scope: controllerScopeSchema,
@@ -40,14 +30,6 @@ export const controllerOutcomeSchema = z
     proof: sandboxProofSchema,
     directory: z.string().startsWith('/'),
     member_completion_sha256: sha256Schema.optional(),
-  })
-  .strict();
-export const controllerMemberCompletionSchema = z
-  .object({
-    scope: controllerScopeSchema,
-    harbor_trial_id: z.uuid(),
-    artifact_sha256: sha256Schema,
-    result: controllerRuntimeResultSchema.extend({ status: z.literal('completed') }).strict(),
   })
   .strict();
 export const controllerRuntimeExitSchema = z

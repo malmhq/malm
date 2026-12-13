@@ -46,9 +46,7 @@ export const composeServerStateSchema = z.strictObject({
 export type ComposeServerState = z.infer<typeof composeServerStateSchema>;
 
 /** The CLI-owned record of the local server: how it runs, and its `local` profile. */
-export const serverStateSchema = composeServerStateSchema;
-
-export type ServerState = z.infer<typeof serverStateSchema>;
+export type ServerState = ComposeServerState;
 
 export const serverUpOptionsSchema = z.object({
   source: z.string().min(1).optional(),

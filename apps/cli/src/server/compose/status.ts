@@ -70,6 +70,3 @@ export const composeStatus = async (
     ...(record === undefined ? {} : { warnings: [dockerControlWarning] }),
   });
 };
-
-/** `malm server status` for this machine's Compose install. */
-export const serverStatus = composeStatus;

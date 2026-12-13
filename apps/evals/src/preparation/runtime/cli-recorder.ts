@@ -4,58 +4,6 @@ import { sha256 } from '@malm/contracts';
 import type { EvalConfig, PreparedEvalCandidate } from '@malm/eval-contracts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
 
-/**
- * Malm-controlled tooling for the recorder's candidate-stage steps. When absent
- * (host Docker), the steps fall back to PATH lookup in the candidate image.
- */
-export type RecorderTooling = {
-  mount: string;
-  sh: string;
-  mkdir: string;
-  chown: string;
-  mv: string;
-  dirname: string;
-  cp: string;
-  chmod: string;
-};
-
-const wrapCommand = (command: string, tooling?: RecorderTooling) =>
-  `candidate="$(command -v ${command})" && test -n "$candidate" && ${tooling?.mv ?? 'mv'} "$candidate" "$(${tooling?.dirname ?? 'dirname'} "$candidate")/.malm-real-${command}" && ${tooling?.cp ?? 'cp'} /opt/malm-cli-recorder.mjs "$candidate" && ${tooling?.chmod ?? 'chmod'} 755 "$candidate"`;
-
-/** The isolated builder's recorder step for a candidate image it builds. */
-export const cliRecorderInstructions = (
-  commands: string[],
-  tooling?: RecorderTooling,
-): string[] => [
-  'USER root',
-  'COPY cli-recorder.mjs /opt/malm-cli-recorder.mjs',
-  // Local readiness runs without Harbor's agent-log mount.
-  tooling
-    ? `RUN --network=none ${tooling.mount} ${JSON.stringify([tooling.sh, '-ec', `${tooling.mkdir} -p /logs/agent && ${tooling.chown} malm:malm /logs/agent`])}`
-    : 'RUN mkdir -p /logs/agent && chown malm:malm /logs/agent',
-  ...commands.map((command) =>
-    tooling
-      ? `RUN --network=none ${tooling.mount} ${JSON.stringify([tooling.sh, '-ec', wrapCommand(command, tooling)])}`
-      : `RUN ${wrapCommand(command)}`,
-  ),
-  'USER malm',
-];
-
-/**
- * The recorder identity a candidate image from the isolated builder carries.
- * Local sandboxes wrap the command through their install plan instead.
- */
-export const cliRecorderMetadata = (
-  baseImageId: string,
-  commands: readonly string[],
-  script: Uint8Array,
-): NonNullable<PreparedEvalCandidate['runtime']['cli_recorder']> => ({
-  protocol: 'cli_recorder_v1',
-  commands: [...commands],
-  script_sha256: sha256(script),
-  base_image_id: baseImageId,
-});
-
 export const recorderCommandsFor = (config: EvalConfig, candidate: PreparedEvalCandidate) => {
   const commands =
     candidate.kind === 'cli'

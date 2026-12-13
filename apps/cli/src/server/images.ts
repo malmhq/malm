@@ -18,10 +18,3 @@ export const contentImageTag = (imageId: string): string =>
  * @alias
  */
 export const apiContentTag = contentImageTag;
-
-/** Every repository `malm server up` builds; `malm server down --remove-images` deletes their tags. */
-export const localImageRepositories = [
-  apiImageRepository,
-  controllerImageRepository,
-  computeImageRepository,
-];

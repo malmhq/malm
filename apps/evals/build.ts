@@ -55,6 +55,7 @@ for (const entry of await readdir(output)) {
 const entries = Object.entries({
   provider: 'execution/provider/main',
   prepare: 'preparation/main',
+  'controller-prepare': 'execution/kubernetes/preparation',
   'trial-capture': 'execution/kubernetes/capture',
   'controller-report': 'execution/kubernetes/report',
   'controller-grade': 'execution/kubernetes/grading',

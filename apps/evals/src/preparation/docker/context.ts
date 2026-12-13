@@ -6,31 +6,6 @@ import type { preparationContextSchema } from './context.schema.ts';
 const contexts = new AsyncLocalStorage<z.infer<typeof preparationContextSchema> | undefined>();
 export const currentPreparationDocker = () => contexts.getStore();
 
-export const performPreparationDocker = <T>(
-  context: z.infer<typeof preparationContextSchema>,
-  operation: (signal: AbortSignal) => Promise<T>,
-) => {
-  if (context.state !== 'open') {
-    throw new Error('Preparation Docker admission is permanently closed.');
-  }
-  context.signal.throwIfAborted();
-  const pending = context.queue.then(async () => {
-    if (context.state !== 'open') {
-      throw new Error('Preparation Docker admission is permanently closed.');
-    }
-    context.signal.throwIfAborted();
-    return operation(context.signal);
-  });
-  const settled = pending.then(
-    () => undefined,
-    () => undefined,
-  );
-  context.pending.add(settled);
-  context.queue = settled;
-  void settled.then(() => context.pending.delete(settled));
-  return pending;
-};
-
 export const withPreparationDocker = async <T>(
   preparation: PreparationOptions | undefined,
   run: () => Promise<T>,

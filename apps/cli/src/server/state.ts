@@ -5,7 +5,7 @@ import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
-import { serverStateSchema, type ServerState } from './server.schema.ts';
+import { composeServerStateSchema, type ServerState } from './server.schema.ts';
 
 /** Same CLI state root as the credential profile index; no second store. */
 export const malmHome = (): string => resolve(process.env['MALM_HOME'] ?? join(homedir(), '.malm'));
@@ -101,7 +101,7 @@ export const readServerState = async (): Promise<ServerState | undefined> => {
     throw error;
   }
   try {
-    return serverStateSchema.parse(parseJson(contents));
+    return composeServerStateSchema.parse(parseJson(contents));
   } catch {
     throw new CliError({
       code: 'SERVER_STATE_INVALID',

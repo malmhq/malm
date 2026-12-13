@@ -1,8 +1,12 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../../database/connection.ts';
-import { toJsonValue } from '@malm/contracts';
+import { ApiError, sameJson, toJsonValue } from '@malm/contracts';
 import type { ControllerFailureCause, preparationOptionsSchema } from '@malm/eval-contracts';
-import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
+import {
+  controllerActionClaimSchema,
+  controllerExecutionActionSchema,
+  preparedEvalCandidateSchema,
+} from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
@@ -141,4 +145,49 @@ export const failControllerPreparation = (
     const status = row.cancelled ? 'cancelled' : 'failed';
     await closePreparation(client, locked, { status, closure });
     return status;
+  });
+
+/**
+ * Accept the candidate a local preparation recorded. A local build has no image
+ * export or stopped pod, so this commits the candidate alone and moves the
+ * action to its trials. A retried commit must present the same candidate.
+ */
+export const commitLocalControllerPreparation = (
+  pool: Database,
+  scope: Scope,
+  value: z.infer<typeof preparedEvalCandidateSchema>,
+) =>
+  withControllerAction(pool, scope, async (client, row, action) => {
+    const candidate = preparedEvalCandidateSchema.parse(value);
+    if (row.preparation) {
+      if (!sameJson(candidate, row.preparation)) {
+        throw staleControllerAction();
+      }
+      return candidate;
+    }
+    if (action.phase !== 'preparation' || action.state !== 'claimed') {
+      throw staleControllerAction();
+    }
+    // A local preparation launches no sandbox, so nothing is left to prove
+    // stopped; the cancellation is recorded without a pod stop proof.
+    if (row.cancelled) {
+      await closePreparation(client, { row, action }, { status: 'cancelled', closure: {} });
+      return 'cancelled' as const;
+    }
+    if (!row.organization_live) {
+      throw new ApiError(
+        409,
+        'EXECUTION_PREPARATION_DENIED',
+        'Preparation cannot commit under current policy.',
+      );
+    }
+    const next = { ...action, phase: 'trials' as const, state: 'finished' as const };
+    await ensureControllerExecutionState(client, scope);
+    await client.execute(
+      sql`UPDATE malm.execution_states SET preparation=${toJsonValue(candidate)}::jsonb,action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
+    );
+    await client.execute(
+      sql`UPDATE malm.executions SET status=CASE WHEN status='unknown' THEN 'preparing' ELSE status END,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
+    );
+    return candidate;
   });

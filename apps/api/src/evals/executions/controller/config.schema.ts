@@ -7,7 +7,6 @@ import {
   controllerScopeSchema,
   sandboxIntentSchema,
   providerControlRequestSchema,
-  controllerNoStartProofSchema,
 } from '@malm/eval-contracts';
 
 const noCredentialsQueryOrHash = (url: URL) =>
@@ -18,9 +17,6 @@ const absolute = z
   .max(4096)
   .regex(/^\/[A-Za-z0-9/_.-]+$/u);
 export const controllerFactSchema = z.record(z.string(), z.unknown());
-export const controllerNoStartCleanupSchema = controllerNoStartProofSchema
-  .pick({ workspace_absent: true })
-  .strip();
 export const executionControllerConfigSchema = z
   .object({
     CONTROLLER_DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),

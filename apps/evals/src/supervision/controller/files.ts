@@ -1,11 +1,10 @@
 import { constants } from 'node:fs';
-import { open, lstat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { dirname, basename } from 'node:path';
 import { canonicalJson, toJsonValue, parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import { durableDirectory } from '../journal.ts';
 import { anchored } from '../capture/files.ts';
-import { errorCode } from '@malm/os-compat';
 
 // An invocation includes both the frozen assignment and its saved checkpoint.
 const limit = 4 * 1024 ** 2;
@@ -59,17 +58,6 @@ export const readControllerFile = async <T extends z.ZodType>(path: string, sche
   } finally {
     await file.close();
     await directory.close();
-  }
-};
-export const optionalControllerFile = async <T extends z.ZodType>(path: string, schema: T) => {
-  try {
-    await lstat(path);
-    return await readControllerFile(path, schema);
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') {
-      return null;
-    }
-    throw error;
   }
 };
 export const sealControllerFile = async <T extends z.ZodType<object>>(

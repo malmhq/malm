@@ -156,9 +156,6 @@ const memoryAvailable = (kib: number) =>
 const diskAvailable = (bytes: bigint) => {
   host.diskBytes = bytes;
 };
-const heldTrials = (count: number) => {
-  host.held = count;
-};
 const expectObserved = (values: ControllerHeadroom) => {
   expect(host.observeHeadroom).toHaveBeenCalledTimes(1);
   expect(host.observeHeadroom.mock.lastCall).toStrictEqual([values]);
@@ -278,55 +275,6 @@ test('reserves the full saved concurrency', async () => {
     disk_available: 64n * GiB,
     disk_required: 128n * MiB,
   });
-});
-
-test('reserves one runtime for held trials beyond the tracked scopes under admission', async () => {
-  memoryAvailable(8 * 1024 * 1024);
-  heldTrials(3);
-
-  await expect(controllerHasHeadroom(config, pool, { scopes: [], admission: false })).resolves.toBe(
-    true,
-  );
-  expect(host.observeHeadroom.mock.lastCall).toStrictEqual([
-    {
-      memory_available: 8n * GiB,
-      memory_reserved: runtimeBytes,
-      disk_available: 64n * GiB,
-      disk_required: 0n,
-    },
-  ]);
-
-  // Admission places the next runtime in its compute pod, so only the held trial is reserved.
-  await expect(controllerHasHeadroom(config, pool, { scopes: [], admission: true })).resolves.toBe(
-    true,
-  );
-  expect(host.observeHeadroom.mock.lastCall).toStrictEqual([
-    {
-      memory_available: 8n * GiB,
-      memory_reserved: runtimeBytes,
-      disk_available: 64n * GiB,
-      disk_required: 0n,
-    },
-  ]);
-
-  heldTrials(2);
-  await expect(
-    controllerHasHeadroom(config, pool, {
-      scopes: [
-        { scope, runtimeUnit: null },
-        { scope: sibling, runtimeUnit: null },
-      ],
-      admission: true,
-    }),
-  ).resolves.toBe(true);
-  expect(host.observeHeadroom.mock.lastCall).toStrictEqual([
-    {
-      memory_available: 8n * GiB,
-      memory_reserved: 0n,
-      disk_available: 64n * GiB,
-      disk_required: 0n,
-    },
-  ]);
 });
 
 test('refuses admission on a disk shortfall even when memory fits', async () => {
@@ -470,31 +418,6 @@ test('reserves the next preparation memory by its phase', async () => {
   ]);
 });
 
-test('skips the runtime reserve for an admitted compute runtime', async () => {
-  memoryAvailable(8 * 1024 * 1024);
-
-  await expect(
-    controllerHasHeadroom(config, pool, { scopes: [], admission: true }),
-  ).resolves.toStrictEqual(true);
-  expectObserved({
-    memory_available: 8n * GiB,
-    memory_reserved: 0n,
-    disk_available: 64n * GiB,
-    disk_required: 0n,
-  });
-
-  await expect(
-    controllerHasHeadroom(config, pool, { scopes: [], admission: false }),
-  ).resolves.toStrictEqual(true);
-  expect(host.observeHeadroom.mock.lastCall).toStrictEqual([
-    {
-      memory_available: 8n * GiB,
-      memory_reserved: runtimeBytes,
-      disk_available: 64n * GiB,
-      disk_required: 0n,
-    },
-  ]);
-});
 test('admits when available memory exactly equals the reserve and refuses one byte short', async () => {
   memoryAvailable(Number(runtimeBytes / 1024n));
   diskAvailable(64n * GiB);

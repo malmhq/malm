@@ -157,6 +157,7 @@ export const settleRuntime = async (session: RuntimeSession, child: ChildExit) =
   const secrets = [
     ...members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]),
     ...(session.provider.key ? [session.provider.key] : []),
+    ...(session.provider.deliveredModelKey ? [session.provider.deliveredModelKey] : []),
   ];
   const redact = (output: string) =>
     secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), output);

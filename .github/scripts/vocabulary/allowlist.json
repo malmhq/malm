@@ -128,6 +128,9 @@
   "apps/api/src/evals/executions/controller/runtime.ts": {
     "runs-path": 1
   },
+  "apps/api/src/evals/executions/controller/runtime/assignment.environment.test.ts": {
+    "coding-agent": 1
+  },
   "apps/api/src/evals/executions/controller/runtime/capacity.test.ts": {
     "coding-agent": 2
   },
@@ -154,32 +157,9 @@
     "judge": 1,
     "judge-type": 2
   },
-  "apps/api/src/evals/executions/controller/saved/grading-flow.fixture.ts": {
-    "judge": 5
-  },
-  "apps/api/src/evals/executions/controller/saved/grading-guards.test.ts": {
-    "judge": 4
-  },
-  "apps/api/src/evals/executions/controller/saved/grading-host.fixture.ts": {
-    "judge": 1
-  },
-  "apps/api/src/evals/executions/controller/saved/grading-launch.test.ts": {
-    "coding-agent": 1,
-    "judge": 4
-  },
-  "apps/api/src/evals/executions/controller/saved/grading-mocks.fixture.ts": {
-    "judge": 1,
-    "judge-type": 3
-  },
-  "apps/api/src/evals/executions/controller/saved/grading-recovery.test.ts": {
-    "judge": 14
-  },
   "apps/api/src/evals/executions/controller/saved/launch.ts": {
     "judge": 2,
     "judge-type": 2
-  },
-  "apps/api/src/evals/executions/controller/saved/main.test.ts": {
-    "judge": 3
   },
   "apps/api/src/evals/executions/controller/saved/main.ts": {
     "judge": 5,
@@ -189,10 +169,6 @@
     "judge": 4
   },
   "apps/api/src/evals/executions/controller/saved/reviewer-plan.ts": {
-    "coding-agent": 1,
-    "judge": 1
-  },
-  "apps/api/src/evals/executions/controller/saved/saved.fixture.ts": {
     "coding-agent": 1,
     "judge": 1
   },
@@ -295,14 +271,10 @@
     "coding-agent": 2,
     "coding-agent-type": 2
   },
-  "apps/cli/src/claude-plan/container-token.ts": {
-    "runs-identifier": 1
-  },
   "apps/cli/src/credentials/lock.ts": {
     "judge": 1
   },
   "apps/cli/src/error-codes.ts": {
-    "helm": 3,
     "judge": 5,
     "judge-constant": 6,
     "judge-type": 1

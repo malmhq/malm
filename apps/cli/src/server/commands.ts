@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import { printProgress, printResult, type OutputMode } from '../presentation.ts';
 import { composeLogService, serverLogs } from './compose/logs.ts';
 import { composeReset } from './compose/reset.ts';
-import { serverStatus } from './compose/status.ts';
+import { composeStatus } from './compose/status.ts';
 import { composeStatusView } from './compose/status-output.ts';
 import { serverUp } from './compose/up.ts';
 import { serverDown } from './compose/down.ts';
@@ -127,7 +127,7 @@ const registerStatus = (server: Command, mode: () => OutputMode): void => {
     .command('status')
     .description('Report the local server, its services and whether the API answers')
     .action(async () => {
-      const result = await serverStatus();
+      const result = await composeStatus();
       printResult(result, mode(), composeStatusView(result));
       if (result.api.error) {
         process.exitCode = 1;

@@ -485,11 +485,20 @@ export default tseslint.config(
     },
   },
   {
-    // Lint debt allowed during #144: the Kubernetes deletion only changes the credential-free
-    // profile check in this reader (tracked in #359).
-    files: ['apps/evals/src/observation/linear/inspector.ts'],
+    // Lint debt allowed during #144: the Kubernetes deletion only removes dead code from these
+    // files (tracked in #359).
+    files: [
+      'apps/evals/src/observation/linear/inspector.ts',
+      'apps/api/src/evals/analysis/controller.ts',
+      'apps/cli/src/server/server-images.ts',
+      'apps/evals/src/preparation/docker/containers/engine.ts',
+      'apps/evals/src/supervision/controller/files.ts',
+    ],
     rules: {
+      complexity: 'off',
+      'max-lines': 'off',
       'max-lines-per-function': 'off',
+      'max-params': 'off',
       'no-restricted-properties': 'off',
     },
   },

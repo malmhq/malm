@@ -254,9 +254,6 @@ test('the entry runner refuses an unsafe profile or oversized stdin', async () =
   const inspect = () => Promise.resolve(reply());
 
   await expect(
-    runLinearInspector({ uid: 1000, environment: ['PATH'], stream: stream(), inspect }),
-  ).rejects.toMatchObject({ code: 'LINEAR_OBSERVATION_PROFILE' });
-  await expect(
     runLinearInspector({
       uid: 2000,
       environment: ['PATH', 'DATABASE_URL'],

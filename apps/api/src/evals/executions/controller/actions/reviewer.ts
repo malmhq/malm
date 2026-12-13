@@ -125,29 +125,6 @@ export const recordControllerReviewerSandbox = (
     return identity;
   });
 
-/** Launch needs a placed, identified reviewer that was never stopped or released. */
-const unlaunchable = (reviewer: Reviewer) =>
-  !reviewer.placement_requested ||
-  !reviewer.identity ||
-  !adapter.startable(reviewer.identity) ||
-  reviewer.stop_proof ||
-  reviewer.release_proof;
-
-export const grantControllerReviewerLaunch = (pool: Database, scope: Scope, trial: string) =>
-  withReviewer(pool, { scope, trial }, async ({ client, row, eligible }) => {
-    const reviewer = row.reviewer;
-    if (!eligible || row.state !== 'requested' || !reviewer || unlaunchable(reviewer)) {
-      throw stale();
-    }
-    if (reviewer.launch_requested) {
-      return false;
-    }
-    await client.execute(
-      sql`UPDATE malm.trial_actions SET reviewer=${toJsonValue({ ...reviewer, launch_requested: true })}::jsonb,launch_granted_at=COALESCE(launch_granted_at,clock_timestamp()) WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial}`,
-    );
-    return true;
-  });
-
 export const stopControllerReviewer = (
   pool: Database,
   target: Target,
