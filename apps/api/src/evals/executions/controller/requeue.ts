@@ -59,6 +59,13 @@ export const requeueAttempt = async (
       checkpoint=NULL,retention_state='none',updated_at=clock_timestamp()
       WHERE ${key} AND controller_id IS NOT NULL AND released_at IS NULL
         AND status NOT IN ('completed','failed','cancelled')`);
+    // A cancelled execution never admits the attempt again and its report waits on every
+    // unreleased attempt, so the reset attempt ends cancelled like an unclaimed one at cancel.
+    await client.execute(sql`UPDATE malm.attempts SET status='cancelled',released_at=clock_timestamp(),
+      updated_at=clock_timestamp() WHERE ${key} AND status='queued' AND controller_id IS NULL
+      AND released_at IS NULL AND EXISTS(SELECT 1 FROM malm.executions e
+        WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid
+        AND e.cancel_requested_at IS NOT NULL)`);
   });
 };
 
