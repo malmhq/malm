@@ -53,11 +53,10 @@ maps each core flow to its tests.
 These suites spend model tokens and need a Docker setup with 6 GiB of memory.
 Never run them in CI.
 
-- **Canary:** `bash tests/acceptance/canary/run.sh` runs the committed evals
-  against a fresh local server and prints a pass or fail table. It takes over
-  30 minutes. See the
+- **Canary:** `tests/acceptance/canary/evals` holds the committed evals, one
+  trial each. The sandbox suite below runs three of them. See the
   [canary README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode run 13
+- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode run 18
   scenarios against the Malm CLI. With a local server running:
 
   ```sh

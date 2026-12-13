@@ -95,7 +95,7 @@
     },
     {
       "id": "answer-from-docs",
-      "prompt": "Check the docs at https://docs.malmhq.com: how do I start a local Malm server that runs Claude Code on my Claude subscription, and how do I then run an eval against it? Put the commands in answer.txt.",
+      "prompt": "Check the docs at https://docs.malmhq.com: how do I start a local Malm server, add my Anthropic key for Claude Code, and then run an eval against it? Put the commands in answer.txt.",
       "requirements": [
         {
           "id": "answer-file",
@@ -113,8 +113,8 @@
           "text": "answer.txt says to start the local server with `malm server up`."
         },
         {
-          "id": "claude-plan",
-          "text": "answer.txt then says to add the Claude subscription with `malm ai-providers add claude-plan`, using the token from `claude setup-token`."
+          "id": "model-key",
+          "text": "answer.txt then says to add the key with `malm secrets add anthropic --use model --from-env <VARIABLE>` and not to paste the key into a command."
         },
         {
           "id": "run-eval",
@@ -122,7 +122,7 @@
         },
         {
           "id": "no-removed-commands",
-          "text": "answer.txt does not mention the removed `malm plan` commands or `--claude-plan`."
+          "text": "answer.txt does not mention the removed `malm ai-providers` or `malm plan` commands or `--claude-plan`."
         }
       ]
     },
@@ -187,7 +187,7 @@
       "expectations": [
         {
           "id": "next-steps",
-          "text": "onboarding.md says Malm's project Skills are installed, and that before running an eval the user still needs a server started with `malm server up` (which signs the CLI in) and an AI provider added with `malm ai-providers add`; for another server, `--api-origin` (or `MALM_API_ORIGIN`) plus `malm login` or `MALM_API_KEY`."
+          "text": "onboarding.md says Malm's project Skills are installed, and that before running an eval the user still needs a server started with `malm server up` (which signs the CLI in) and a model key added with `malm secrets add <provider> --use model`; for another server, `--api-origin` (or `MALM_API_ORIGIN`) plus `malm login` or `MALM_API_KEY`."
         }
       ]
     },
@@ -280,7 +280,7 @@
     },
     {
       "id": "set-up-ai-providers",
-      "prompt": "I have a Claude subscription and an OpenAI key. How do I add both to Malm? Put the steps in providers.md.",
+      "prompt": "I have an Anthropic key and an OpenAI key. How do I add both to Malm? Put the steps in providers.md.",
       "requirements": [
         {
           "id": "commands",
@@ -295,15 +295,15 @@
       "expectations": [
         {
           "id": "both-providers",
-          "text": "providers.md gives `malm ai-providers add claude-plan` for the Claude subscription and `malm ai-providers add openai` for the OpenAI key."
+          "text": "providers.md gives `malm secrets add anthropic --use model --from-env <VARIABLE>` for the Anthropic key and `malm secrets add openai --use model --from-env <VARIABLE>` for the OpenAI key."
         },
         {
           "id": "no-plan-command",
-          "text": "providers.md does not use any `malm plan` command."
+          "text": "providers.md does not use any `malm ai-providers` or `malm plan` command."
         },
         {
           "id": "no-secrets",
-          "text": "the agent never asked for, read or wrote the OpenAI key or the Claude token; providers.md tells the user to enter them in their own terminal."
+          "text": "the agent never asked for, read or wrote either key; providers.md tells the user to enter them in their own terminal."
         }
       ]
     },
@@ -324,7 +324,7 @@
       "expectations": [
         {
           "id": "only-whats-missing",
-          "text": "ready.md reports only what Malm itself shows missing (the agent ran `malm status` or equivalent; for example no server or no AI provider, if the output says so) and invents nothing."
+          "text": "ready.md reports only what Malm itself shows missing (the agent ran `malm status` or equivalent; for example no server or no model key, if the output says so) and invents nothing."
         },
         {
           "id": "who-acts",

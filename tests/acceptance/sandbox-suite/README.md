@@ -68,8 +68,8 @@ pnpm suite:sandbox --sandbox e2b
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
 `claude-sonnet-5-5` tokens. An E2B run builds its one template on the first run
 (a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
-stop time. The estimates come from the canary evals' size and the repo price
-snapshot; they are not measured runs.
+stop time. The estimates come from the canary evals' size and the model's
+published token prices; they are not measured runs.
 
 Print the plan first. It starts nothing, spends nothing and does not require a
 key:

@@ -156,11 +156,11 @@ const nextSteps: Record<string, string> = {
 const nextStepFallbacks: [string, string][] = [
   [
     'CHILD_',
-    'Retry the execution; the unverified pod is deleted by UID. If it repeats, inspect the controller diagnostic receipt for this trial.',
+    'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
   ],
   [
     'ATTEMPT_',
-    'Restore the attempt prerequisite named by the code (credentials or lease), then retry the execution.',
+    'Restore the attempt prerequisite named by the code (for example credentials), then retry the execution.',
   ],
   [
     'EXECUTION_PREPARATION',

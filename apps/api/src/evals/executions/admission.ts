@@ -48,7 +48,7 @@ const requireSupportedSecrets = (config: EvalConfig) => {
     throw new ApiError(
       400,
       'EXECUTION_PROFILE_UNAVAILABLE',
-      'Kubernetes Secrets support static environment values for stdio and HTTP MCP.',
+      'Trial secrets support static environment values for stdio and HTTP MCP only.',
     );
   }
 };
