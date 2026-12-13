@@ -2,8 +2,6 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
-import { modelRouteForAgent } from '@malm/eval-contracts';
-import type { EvalAgent, ProviderModelSecret } from '@malm/eval-contracts';
 import type { SandboxSelection } from '@malm/contracts';
 import {
   loadSecretCipher,
@@ -13,7 +11,7 @@ import {
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { scopeControllerConnections } from '../credential-gates.ts';
-import { modelSecretNameRowsSchema, sandboxSecretRowsSchema } from './provider-profile.schema.ts';
+import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
 
 /** What Malm knows about one Harbor sandbox provider, in the only place that knows it. */
 export type SandboxProviderProfile = {
@@ -100,62 +98,6 @@ export const readSandboxProviderKey = async ({
     );
   }
   return value;
-};
-
-/** The model host and auth header the provider proxy needs; the key itself stays with Malm. */
-const modelRouteSecret = (agents: readonly EvalAgent[], name: string): ProviderModelSecret => {
-  const hosts = new Set(
-    agents.map((agent) => {
-      const { provider } = modelRouteForAgent(agent);
-      return provider === 'anthropic' ? 'api.anthropic.com|x-api-key' : provider;
-    }),
-  );
-  if (hosts.size !== 1) {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'One provider run needs one model host; split this evaluation by model provider or choose a supported sandbox.',
-    );
-  }
-  const [route] = hosts;
-  if (!route) {
-    throw unsupported('unknown');
-  }
-  if (route !== 'api.anthropic.com|x-api-key') {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${route} model proxy is not wired for provider sandboxes yet; use a Claude model or a Kubernetes sandbox.`,
-    );
-  }
-  return { name, host: 'api.anthropic.com', header: 'x-api-key' };
-};
-
-/**
- * The organization's model secret name and route. A provider's proxy adds the value,
- * so a run without one fails before any sandbox starts.
- */
-export const readProviderModelSecret = async (
-  pool: Database,
-  orgId: string,
-  agents: readonly EvalAgent[],
-): Promise<ProviderModelSecret> => {
-  const rows = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, orgId);
-    const result = await client.execute(
-      sql`SELECT name FROM malm.secrets
-        WHERE org_id=${orgId}::uuid AND "use"='model' AND status='active'`,
-    );
-    return modelSecretNameRowsSchema.parse(result.rows);
-  });
-  const [row] = rows;
-  if (!row || rows.length > 1) {
-    throw new ControllerOperationError(
-      'SANDBOX_MODEL_SECRET_MISSING',
-      rows.length > 1
-        ? 'This organization has several active model secrets; keep one so the provider proxy knows which key to add.'
-        : 'A provider run needs the organization’s model secret so the provider’s proxy can add the key; add one with malm secrets add --use model.',
-    );
-  }
-  return modelRouteSecret(agents, row.name);
 };
 
 /**

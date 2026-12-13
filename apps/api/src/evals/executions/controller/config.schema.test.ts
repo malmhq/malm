@@ -106,8 +106,6 @@ test('host mode parses unchanged with the default database CA', () => {
     CONTROLLER_PREPARATION_NAMESPACE: 'malm-preparation',
     CONTROLLER_PREPARATION_COORDINATOR: 'malm-preparation-coordinator',
     CONTROLLER_PREPARATION_BUILDER: 'malm-preparation-builder',
-    CONTROLLER_MODEL_BASE_URL: 'https://10.68.0.2:8443',
-    CONTROLLER_MODEL_CA_FILE: '/private/model-ca.crt',
     CONTROLLER_PROTECTED_ADDRESSES: ['10.0.0.1'],
     S3_ENDPOINT: 'http://127.0.0.1:8333',
     S3_REGION: 'test',
@@ -151,8 +149,6 @@ test('pod mode parses without kubeconfigs and with a mounted database CA', () =>
     CONTROLLER_PREPARATION_NAMESPACE: 'malm-preparation',
     CONTROLLER_PREPARATION_COORDINATOR: 'malm-preparation-coordinator',
     CONTROLLER_PREPARATION_BUILDER: 'malm-preparation-builder',
-    CONTROLLER_MODEL_BASE_URL: 'https://10.68.0.2:8443',
-    CONTROLLER_MODEL_CA_FILE: '/private/model-ca.crt',
     CONTROLLER_PROTECTED_ADDRESSES: ['10.0.0.1'],
     S3_ENDPOINT: 'http://127.0.0.1:8333',
     S3_REGION: 'test',
@@ -270,8 +266,6 @@ test('a local install accepts the local AppArmor fallback without Cloud dependen
     CONTROLLER_LOCAL_INSTALL: '1',
     CONTROLLER_TRIAL_APPARMOR: 'local-unavailable',
     CONTROLLER_NAMESPACE: 'malm-trials',
-    CONTROLLER_MODEL_BASE_URL: 'https://10.68.0.2:8443',
-    CONTROLLER_MODEL_CA_FILE: '/private/model-ca.crt',
     CONTROLLER_PROTECTED_ADDRESSES: ['10.0.0.1'],
     S3_ENDPOINT: 'http://127.0.0.1:8333',
     S3_REGION: 'test',
@@ -325,9 +319,8 @@ test('a local install and rehearsal are different modes', () => {
   );
 });
 
-test('a local install requires the private model gateway, protected addresses and a trial namespace', () => {
+test('a local install requires protected addresses and a trial namespace', () => {
   for (const override of [
-    { CONTROLLER_MODEL_BASE_URL: undefined, CONTROLLER_MODEL_CA_FILE: undefined },
     { CONTROLLER_PROTECTED_ADDRESSES: [] },
     { CONTROLLER_NAMESPACE: 'malm-rehearsal' },
   ]) {
@@ -340,7 +333,7 @@ test('a local install requires the private model gateway, protected addresses an
         code: 'custom',
         path: [],
         message:
-          'A local install requires the private TLS model gateway (CONTROLLER_MODEL_BASE_URL and CONTROLLER_MODEL_CA_FILE), CONTROLLER_PROTECTED_ADDRESSES and a trial namespace other than malm-rehearsal.',
+          'A local install requires CONTROLLER_PROTECTED_ADDRESSES and a trial namespace other than malm-rehearsal.',
       },
     ]);
   }

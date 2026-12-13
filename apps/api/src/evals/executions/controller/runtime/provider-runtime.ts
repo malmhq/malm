@@ -2,9 +2,10 @@ import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
+import { controllerModelSecret } from '../model-secret.ts';
+import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import {
-  readProviderModelSecret,
   readSandboxProviderKey,
   sandboxProviderProfile,
   writeProviderKeyFile,
@@ -12,6 +13,50 @@ import {
 import type { RuntimeMember } from './members.ts';
 import { prepareProviderLaunch } from './provider.ts';
 import type { ProviderRuntime, RuntimeSession } from './session.ts';
+
+/**
+ * The provider's proxy needs its own copy of the model key, named opaquely and pushed
+ * once per model-secret revision. The sandbox only ever holds a placeholder.
+ */
+const providerModelRule = async ({
+  config,
+  pool,
+  scope,
+  member,
+  provider,
+  providerKey,
+  signal,
+}: {
+  config: ExecutionControllerConfig;
+  pool: Database;
+  scope: ControllerScope;
+  member: RuntimeMember;
+  provider: string;
+  providerKey: string;
+  signal: AbortSignal;
+}): Promise<ProviderRuntime['modelSecret']> => {
+  const secret = await controllerModelSecret({
+    pool,
+    keysFile: config.CONNECTION_KEYS_FILE,
+    orgId: scope.org_id,
+    agent: member.agent,
+  });
+  if (secret.provider !== 'anthropic') {
+    throw new ControllerOperationError(
+      'SANDBOX_FEATURE_UNSUPPORTED',
+      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or a Kubernetes sandbox.`,
+    );
+  }
+  const name = await ensureProviderModelSecret({
+    config,
+    orgId: scope.org_id,
+    provider,
+    secret,
+    providerKey,
+    signal,
+  });
+  return { name, host: 'api.anthropic.com', header: 'x-api-key' };
+};
 
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may
@@ -40,8 +85,16 @@ export const prepareProviderRuntime = async ({
       ? ''
       : await readSandboxProviderKey({ config, pool, orgId: scope.org_id, selection });
   const modelSecret =
-    profile.modelKey === 'secret'
-      ? await readProviderModelSecret(pool, scope.org_id, [member.agent])
+    profile.modelKey === 'secret' && key
+      ? await providerModelRule({
+          config,
+          pool,
+          scope,
+          member,
+          provider: selection.provider,
+          providerKey: key,
+          signal: shutdown,
+        })
       : undefined;
   if (key) {
     // The provider key enters the runtime child's environment, so redact it from any exit.

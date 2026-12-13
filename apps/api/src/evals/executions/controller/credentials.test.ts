@@ -304,7 +304,7 @@ test('a target credential cannot alias infrastructure environment names', async 
   const database = pool();
   try {
     await expect(deliver(database, scope, evaluation)).rejects.toThrow(
-      'Target credentials cannot alias model grants or infrastructure environment names.',
+      'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
     expect(host.saveFact).not.toHaveBeenCalled();
   } finally {
