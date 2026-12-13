@@ -120,9 +120,14 @@ async def run(request):
     write_definition(definition, request['dockerfile'], request['files'])
     paths = TrialPaths(scratch / 'harbor')
     paths.mkdir()
+    # A template is named after its definition, so another reviewer kind's template is
+    # never reused for this one.
+    definition_digest = hashlib.sha256(
+        (request['dockerfile'] + json.dumps(request['files'], sort_keys=True)).encode()
+    ).hexdigest()[:12]
     environment = module.MalmE2BEnvironment(
         environment_dir=definition,
-        environment_name='reviewer',
+        environment_name=f'reviewer-{definition_digest}',
         session_id=request['session_id'],
         trial_paths=paths,
         task_env_config=EnvironmentConfig(
@@ -145,7 +150,9 @@ async def run(request):
             file.chmod(0o600)
             await environment.upload_file(file, '/request/' + name)
         await environment.exec(
-            'chown -R malm:malm /review && chmod -R a-w /evidence'
+            'chown -R malm:malm /review'
+            ' && chmod -R a+rX /evidence /request'
+            ' && chmod -R a-w /evidence'
         )
         result = await environment.exec(
             'python /opt/malm/review-adapter.py',
@@ -163,12 +170,13 @@ async def run(request):
         review = scratch / 'review'
         review.mkdir(mode=0o700, exist_ok=True)
         # Only the native logs and the fixed submission names leave the sandbox; the
-        # reviewer's home may hold links that a recursive download would follow.
-        if await environment.is_dir('/review/logs'):
+        # reviewer's home may hold links that a recursive download would follow. `test`
+        # keeps this to the exec call every Harbor environment answers.
+        if (await environment.exec('test -d /review/logs')).return_code == 0:
             await environment.download_dir('/review/logs', review / 'logs')
         for index in range((request.get('submissions') or {}).get('count', 0)):
             name = f'submission-{index}.json'
-            if await environment.is_file('/review/' + name):
+            if (await environment.exec(f'test -f /review/{name}')).return_code == 0:
                 await environment.download_file('/review/' + name, review / name)
         reply = json.loads(result.stdout)
     finally:
