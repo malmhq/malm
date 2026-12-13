@@ -3,6 +3,7 @@ import { claudePlanProfile } from '../../../claude-plan/connection.ts';
 import { claudePlanSecretExists } from '../../../claude-plan/server-secret.ts';
 import { readClaudeContainerTokenForRun } from '../../../claude-plan/container-token.ts';
 import { controllerNamespace, k3dTarget } from '../../../server/lifecycle.ts';
+import { readK3dServerState } from '../../../server/state.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountArguments } from '../../account.ts';
@@ -37,6 +38,12 @@ export const claudePlanSelected = async (
 ): Promise<boolean> => {
   // A resumed request keeps its saved auth and never creates a plan Secret again.
   if (resume !== undefined || !(await selectedLocalServer(accountOptions))) {
+    return false;
+  }
+  // The server-side Claude plan Secret lives in a k3d cluster. A Compose server
+  // has none, and on local Docker the plan login is delivered into the trial
+  // container by its own step, so an API-key run must not probe for a cluster.
+  if ((await readK3dServerState()) === undefined) {
     return false;
   }
   // The cluster Secret, not the token file, says the plan is added.
