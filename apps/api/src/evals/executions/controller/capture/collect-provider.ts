@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
@@ -124,6 +125,8 @@ const sealProviderCapture = async (
     },
   });
   const unit = 'malm-capture-' + scopeHash(scope).slice(0, 32);
+  // The collector publishes its spool into this directory but does not create it.
+  await mkdir(join(root, 'capture'), { recursive: true, mode: 0o700 });
   await recordCaptureIntent(config, { scope, unit, root }, invocation);
   const child = await runBoundedChild(
     config,
@@ -137,7 +140,9 @@ const sealProviderCapture = async (
     signal,
   );
   if (child.code !== 0) {
-    throw new Error('Provider capture failed; retain its source and workspace.');
+    throw new Error(
+      `Provider capture failed; retain its source and workspace. ${child.stderr.slice(-1500)}`,
+    );
   }
   const captured = controllerCaptureResultSchema.parse(parseJson(child.stdout.trim()));
   if (captured.directory !== invocation.collection.spool_directory) {
