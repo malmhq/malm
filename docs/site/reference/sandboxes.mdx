@@ -139,6 +139,11 @@ finish it; another may fail to launch or lack a feature an eval needs.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
 - The network is open by default, like a developer's own laptop.
+- Where the provider hides the model key, Malm stores the organization's `model`
+  secret in the provider's own secret store before the first run, under a name
+  derived from the organization and provider. The sandbox's network rule only
+  names it, and replacing the secret replaces the stored value on the next run.
+  The key itself never enters the sandbox or evidence.
 
 ## Errors
 
