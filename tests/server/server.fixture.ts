@@ -209,6 +209,8 @@ const defaultRules: Rule[] = [
   (argv) =>
     argv.includes(k3dImage) && argv.includes('kubeconfig') ? { stdout: kubeconfig } : undefined,
   (argv) => (argv.includes(pushToolImage) ? pushReply(argv) : undefined),
+  // `planBootstrap` asks Helm for the release on every re-run; the fixture owns no release.
+  (argv) => (argv.includes(helmImage) && argv.includes('list') ? { stdout: '[]\n' } : undefined),
   (argv) => (argv.includes(kubectlEntrypoint) ? kubectlReply(argv) : undefined),
 ];
 
@@ -373,8 +375,6 @@ export const helmCommand = (port = 3100) => [
   'secretKeys.existingSecret=malm-secret-keys',
   '--set',
   'api.localPlanSecrets=true',
-  '--set-json',
-  'api.executionModels=[]',
   '--wait',
   '--wait-for-jobs',
   '--timeout',

@@ -87,15 +87,6 @@ describe('server status', () => {
       [...helmBase(), 'list', '--namespace', 'malm', '--output', 'json', '--all'],
       [...kubectlBase(), 'get', 'pods', '--output', 'json'],
       [...kubectlBase(), 'get', 'nodes', '--output', 'json'],
-      [
-        ...kubectlBase(),
-        'get',
-        'secret',
-        'malm-claude-plan',
-        '--ignore-not-found',
-        '--output',
-        'name',
-      ],
     ]);
     expect(serverStatusResultSchema.parse(result)).toStrictEqual(result);
     expect(result).toStrictEqual({

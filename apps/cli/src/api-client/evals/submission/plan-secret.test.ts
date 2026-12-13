@@ -152,11 +152,11 @@ test('an execution without a recorded plan Secret touches no cluster', async () 
 
 test('server teardown sweeps labelled plan Secrets from the trial namespace', async () => {
   const { calls, run } = runner();
-  // A k3d server sweeps plan Secrets when its record owns a model gateway install.
+  // A recorded trial install may own plan Secrets; teardown sweeps them all at once.
   await deleteOwnedSecrets({
     run,
     target,
-    state: { ...serverState(), model_config_secret_created: true },
+    state: { ...serverState(), trial_apparmor: 'required' },
     warnings: [],
   });
   const planDelete = calls.find((call) => call.argv.includes('--selector'));

@@ -27,6 +27,13 @@ const generatedSection = (sqlText: string) => {
   return sqlText.slice(start + beginMarker.length, end).trimEnd();
 };
 
+/** Migration 0014 adds this table; its foreign keys and policies follow the table. */
+const withoutSandboxSelections = (sqlText: string) =>
+  sqlText
+    .split('--> statement-breakpoint\n')
+    .filter((statement) => !/"malm"\."sandbox_selections"/u.test(statement))
+    .join('--> statement-breakpoint\n');
+
 describe('the baseline is generated from the next/ schemas', () => {
   test('drizzle-kit check accepts the committed migrations', async () => {
     const { stdout, stderr } = await run(
@@ -65,27 +72,31 @@ describe('the baseline is generated from the next/ schemas', () => {
       // adds executions.review_agents and analyses.reviewer_agent. Migration 0007 lets the
       // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
       // connections.use. Migration 0011 renames the connections table, constraints and policies
-      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0015
-      // lets a disabled secret keep its name, so only active rows are unique.
-      const baselineForm = regenerated
-        .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
-        .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
-        .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
-        .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
-        .replace('\t"capacity_wait" jsonb,\n', '')
-        .replace('\t"review_agents" jsonb DEFAULT \'[]\'::jsonb NOT NULL,\n', '')
-        .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
-        .replace('\t"use" text NOT NULL,\n', '')
-        .replace(
-          `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
-          '',
-        )
-        .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')
-        .replace(
-          `\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
-          `\tCONSTRAINT "connections_org_id_name_key" UNIQUE("org_id","name"),\n\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
-        )
-        .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '');
+      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0014 adds
+      // sandbox_selections and connections.(org_id,id) as the unique key its foreign key needs.
+      // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
+      // migration 0016 drops the model gateway's tables and policies.
+      const baselineForm = withoutSandboxSelections(
+        regenerated
+          .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
+          .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
+          .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
+          .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
+          .replace('\t"capacity_wait" jsonb,\n', '')
+          .replace('\t"review_agents" jsonb DEFAULT \'[]\'::jsonb NOT NULL,\n', '')
+          .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
+          .replace('\t"use" text NOT NULL,\n', '')
+          .replace(
+            `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
+            '',
+          )
+          .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')
+          .replace(
+            `\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
+            `\tCONSTRAINT "connections_org_id_name_key" UNIQUE("org_id","name"),\n`,
+          )
+          .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, ''),
+      );
       expect(baselineForm.trimEnd()).toBe(withoutDroppedTables(generatedSection(committed)));
     } finally {
       await rm(directory, { recursive: true, force: true });
