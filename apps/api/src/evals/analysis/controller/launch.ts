@@ -1,6 +1,10 @@
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
-import { agentRunsOnPlan, analysisExecutionSchema, type PlanAuth } from '@malm/eval-contracts';
+import {
+  agentExecutionsOnPlan,
+  analysisExecutionSchema,
+  type PlanAuth,
+} from '@malm/eval-contracts';
 import { withAnalysisController } from '../controller.ts';
 import { executions } from '../../database/tables/executions.ts';
 import { analysisOutputSchema, analysisLaunchSchema } from './controller.schema.ts';
@@ -23,7 +27,7 @@ const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
       .where(
         and(eq(executions.org_id, job.scope.org_id), eq(executions.id, job.scope.execution_id)),
       );
-    return agentRunsOnPlan(execution?.plan, job.row.reviewer_agent) ? execution?.plan : null;
+    return agentExecutionsOnPlan(execution?.plan, job.row.reviewer_agent) ? execution?.plan : null;
   })) ?? null;
 
 const analysisModel = async (

@@ -1,0 +1,1 @@
+ALTER TABLE "malm"."executions" ADD CONSTRAINT "executions_plan_check" CHECK (plan IS NULL OR plan IN ('claude-plan', 'chatgpt-plan'));

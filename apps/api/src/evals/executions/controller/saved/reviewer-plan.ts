@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { agentRunsOnPlan, trialForId } from '@malm/eval-contracts';
+import { agentExecutionsOnPlan, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
 import { stagePlanLogin } from '../plan-login.ts';
 import type { SavedTrialSite } from './context.ts';
@@ -8,7 +8,7 @@ type SavedAgent = NonNullable<SavedTrialSite['work']['review_agents'][number]>;
 
 /** Only a reviewer of the execution's plan kind runs on the plan login. */
 const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
-  agentRunsOnPlan(site.work.plan, agent);
+  agentExecutionsOnPlan(site.work.plan, agent);
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;

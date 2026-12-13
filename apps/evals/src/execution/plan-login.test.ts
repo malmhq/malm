@@ -21,8 +21,8 @@ vi.mock(import('./harbor/launch-harbor.ts'), () => ({ launchHarbor: vi.fn() }));
 const fixtures = join(import.meta.dirname, '../../../../fixtures/local-eval-run');
 const loginFile = (plan: PlanAuth) =>
   plan === 'claude-plan'
-    ? '/controller/runs/plan-login/claude-token'
-    : '/controller/runs/plan-login/chatgpt-auth.json';
+    ? '/controller/executions/plan-login/claude-token'
+    : '/controller/executions/plan-login/chatgpt-auth.json';
 const docker = {
   provider: 'docker' as const,
   sandbox_timeout_sec: 900,
