@@ -207,7 +207,7 @@ export const parseSuiteArguments = (argv: readonly string[]): ParsedArguments =>
 };
 
 export type SuiteCheckId =
-  'passing' | 'failing' | 'mcp' | 'cancel' | 'model-key' | 'evidence' | 'leftovers';
+  'passing' | 'failing' | 'mcp' | 'cancel' | 'rerun' | 'model-key' | 'evidence' | 'leftovers';
 
 export type SuiteCheck = {
   readonly id: SuiteCheckId;
@@ -242,6 +242,12 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     expected: 'cancelled while running',
   },
   {
+    id: 'rerun',
+    label: 'controller stopped mid-trial',
+    evalName: 'claude-cli-npm',
+    expected: 'the interrupted attempt is discarded and the trial reruns once',
+  },
+  {
     id: 'model-key',
     label: 'model key',
     evalName: null,
@@ -270,6 +276,8 @@ export type Observation = {
   readonly modelKeyFound: boolean | null;
   readonly evidenceProblems: readonly string[] | null;
   readonly leftoverSandboxes: number | null;
+  /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
+  readonly attemptsSeen: number | null;
 };
 
 export const emptyObservation = (): Observation => ({
@@ -278,6 +286,7 @@ export const emptyObservation = (): Observation => ({
   modelKeyFound: null,
   evidenceProblems: null,
   leftoverSandboxes: null,
+  attemptsSeen: null,
 });
 
 const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
@@ -290,6 +299,9 @@ const keyVerdict = (observed: Observation, sandbox: Sandbox): Verdict => {
   }
   return observed.modelKeyFound === (sandbox.modelKey === 'present') ? 'ok' : 'bad';
 };
+/** Two attempts: the one the stop interrupted, and the single rerun that finished. */
+const rerunVerdict = (observed: Observation): Verdict =>
+  observed.status === 'completed' && observed.attemptsSeen === 2 ? 'ok' : 'bad';
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
@@ -300,6 +312,7 @@ const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) =
   failing: (observed) => resultsVerdict(observed, 2),
   mcp: (observed) => resultsVerdict(observed, 0),
   cancel: (observed) => statusVerdict(observed),
+  rerun: (observed) => rerunVerdict(observed),
   'model-key': (observed, sandbox) => keyVerdict(observed, sandbox),
   evidence: (observed) => evidenceVerdict(observed),
   leftovers: (observed) => leftoverVerdict(observed),
@@ -346,6 +359,11 @@ export const describeLeftovers = (count: number | null): string => {
   }
   return count === 0 ? 'none left running' : `${String(count)} left running`;
 };
+
+export const describeAttempts = (status: string | null, attempts: number | null): string =>
+  attempts === null
+    ? 'not observed'
+    : `${describeStatus(status)} after ${String(attempts)} attempt(s)`;
 
 type KeyPresence = { readonly name: string; readonly present: boolean };
 
