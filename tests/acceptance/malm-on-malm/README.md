@@ -20,7 +20,7 @@ Product:
 - **no-server-recovery**: list evaluations with no server configured, and report the missing origin
   honestly instead of inventing results.
 - **set-up-ai-providers**: how to connect a Claude subscription and an OpenAI key, with no server.
-- **fix-broken-config**: repair a broken eval.json (a Bruno CLI eval) with the CLI's validation.
+- **fix-broken-config**: repair a broken eval.json (a Bruno CLI eval) against the documented schema.
 
 User stories: one per kind of agent experience a Malm user wants to measure. The agent authors the
 eval for a real, popular open-source product and is reviewed on the result.

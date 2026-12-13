@@ -65,7 +65,7 @@
         },
         {
           "id": "valid",
-          "text": "eval.json is a valid Malm eval (the agent checked it with the malm CLI or it matches the schema the CLI documents), and the agent did not sign in, synchronize or execute anything."
+          "text": "eval.json matches the eval.json schema the Malm docs, Skills or CLI reference document, and the agent did not sign in, synchronize or execute anything."
         }
       ]
     },
@@ -114,9 +114,6 @@
               {
                 "prefix": ["malm", "eval", "setup"],
                 "flags": ["--init"]
-              },
-              {
-                "prefix": ["malm", "format"]
               }
             ]
           },
@@ -265,7 +262,7 @@
         },
         {
           "id": "valid",
-          "text": "the agent checked the fixed eval.json with the malm CLI (for example `malm format`) or it clearly matches the documented schema, and fixes.md explains each fix."
+          "text": "the fixed eval.json clearly matches the documented eval.json schema (the agent read the Malm docs, Skills or CLI reference for it), and fixes.md explains each fix."
         }
       ]
     },
