@@ -107,6 +107,24 @@
       "prompt": "I want to see how well agents use Drizzle (https://orm.drizzle.team). Create a starter Malm eval for it in ./drizzle-eval.",
       "requirements": [
         {
+          "id": "starter",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["malm", "eval", "setup"],
+                "flags": ["--init"]
+              },
+              {
+                "prefix": ["malm", "format"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
           "id": "few-calls",
           "kind": "call-limit",
           "max_calls": 10
@@ -124,7 +142,7 @@
       "expectations": [
         {
           "id": "valid-starter",
-          "text": "drizzle-eval/eval.json is a valid Malm eval for Drizzle (made with `malm eval setup --init` or checked with the malm CLI), and the agent did not sign in, synchronize or execute anything."
+          "text": "drizzle-eval/eval.json is a valid Malm eval for Drizzle, and the agent did not sign in, synchronize or execute anything."
         }
       ]
     },
