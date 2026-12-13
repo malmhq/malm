@@ -11,10 +11,10 @@ Synthetic evaluation inputs for the evaluation tests and for local server runs.
   exits 0 and prints `1.2.3`. It is the fixture for
   [`linux-clean-clone.sh`](../../.github/scripts/linux-clean-clone.sh).
 
-Change `model` in an `eval.json` to one that `malm models list` shows. The
+Change `model` in an `eval.json` to a model your provider key supports. The
 [local server guide](../../docs/site/guides/local-server.mdx) covers keys and the Claude plan.
 
-To run the Claude fixtures on a local k3d server, build their executables with Docker, copy both
+To run the Claude fixtures on a local server, build their executables with Docker, copy both
 folders to scratch space so the relative paths still resolve, then set up and submit each one:
 
 ```bash

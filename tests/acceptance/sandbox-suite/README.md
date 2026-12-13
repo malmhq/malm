@@ -16,6 +16,10 @@ server and must never run in CI.
 - **MCP trial.** The canary `claude-mcp-stdio-npm`; `--check` must exit `0`.
 - **Cancel mid-trial.** `claude-cli-npm` again, cancelled once its execution is
   running; the settled status must be `cancelled`.
+- **Controller stopped mid-trial.** `claude-cli-npm` again; once its first
+  sandbox exists the controller container is killed and started. The
+  interrupted attempt is discarded and the trial reruns once: the execution
+  completes after exactly two attempts. Real-trial only, on this machine.
 - **Model key.** Every process environment in the trial container is hashed in
   place. Only a SHA-256 digest of the key enters the sandbox, and the check
   reads back one word. Local Docker has no model proxy, so the expected answer
