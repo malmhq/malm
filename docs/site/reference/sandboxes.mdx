@@ -20,6 +20,11 @@ The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
 chose. `eval.json` has no sandbox field.
 
+A reviewer runs like the trial it reviews: it is that trial's own agent, with the
+same model and the same credential (a plan login on Docker, or the `model` secret
+named after the model's provider). The analyst is the agent you pick, with its own
+credential. No other model is used as a fallback.
+
 ## List the options
 
 ```bash
@@ -100,8 +105,10 @@ read that login, as it can read a delivered model key, so Malm warns about it
 when a plan run is submitted on Docker: run code you do not trust on a hosted
 provider instead.
 
-A hosted provider cannot deliver a plan login. A plan run on a provider is
-refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
+Reviews and analysis follow the same rule: on Docker, a reviewer of a plan agent
+uses the saved login (Claude Code on the Claude plan, Codex on the ChatGPT plan).
+A hosted provider cannot deliver a plan login. A plan run, review or analysis on
+a provider is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
 to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
 ## Run trials on E2B

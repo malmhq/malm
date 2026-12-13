@@ -9,17 +9,12 @@ import {
   analysisSourceIdentity,
   analysisStatusSchema,
   analysisOverviewSchema,
-  agentExecutionsOnPlan,
-  planAuthSchema,
-  resolveReviewAgent,
 } from '@malm/eval-contracts';
 import type {
   analysisInventorySchema,
   EvalAgent,
   hostedEvalConfigSchema,
-  PlanAuth,
 } from '@malm/eval-contracts';
-import { noReviewModelMessage } from '../executions/admission.ts';
 import type { z } from 'zod';
 import {
   analysisInventoryDigest,
@@ -46,13 +41,12 @@ const analysisNotChecked = [
   'Actual retained file readability',
 ] as const;
 
-/** The routes pass the agent resolved by `analysisReviewer`; without one, the chosen agent itself. */
+/** The analyst is the chosen agent itself, on its own plan or key. */
 const analystAgent = (
   config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
   reviewerIndex: number,
-  analyst?: EvalAgent,
 ) => {
-  const agent = analyst ?? config.agents[reviewerIndex];
+  const agent = config.agents[reviewerIndex];
   if (!agent) {
     throw new ApiError(
       400,
@@ -75,9 +69,8 @@ export const previewAnalysis = (
   source: AnalysisFinalizedSource,
   reviewerIndex: number,
   inventory?: z.infer<typeof analysisInventorySchema>,
-  analyst?: EvalAgent,
 ) => {
-  const reviewer = previewReviewer(analystAgent(source.config, reviewerIndex, analyst));
+  const reviewer = previewReviewer(analystAgent(source.config, reviewerIndex));
   return analysisPreviewSchema.parse({
     evaluation_id: source.manifest.evaluation_id,
     execution_id: source.manifest.execution_id,
@@ -100,9 +93,8 @@ export const previewReadyAnalysis = (
   config: ReadyAnalysisSelection['config'],
   reviewerIndex: number,
   ready: Pick<ReadyAnalysisSelection, 'scope' | 'selection'>,
-  analyst?: EvalAgent,
 ) => {
-  const reviewer = previewReviewer(analystAgent(config, reviewerIndex, analyst));
+  const reviewer = previewReviewer(analystAgent(config, reviewerIndex));
   return analysisPreviewSchema.parse({
     evaluation_id: ready.scope.evaluation_id,
     execution_id: ready.scope.execution_id,
@@ -204,45 +196,6 @@ export const newerAnalysisStatuses = async (
       ORDER BY a.created_at DESC, a.id DESC`)
   ).rows.map((entry) => analysisStatusSchema.shape.status.parse(entry['status']));
 
-/**
- * The agent that runs an analysis: the chosen agent itself when it is served and not on the plan,
- * else the first served review model. Refused only when the gateway serves no review model.
- */
-export const analysisReviewerFor = (
-  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
-  reviewerIndex: number,
-  plan: PlanAuth | null,
-  reviewModels: readonly string[] | undefined,
-) => {
-  const agent = analystAgent(config, reviewerIndex);
-  const reviewer = resolveReviewAgent(agent, reviewModels, agentExecutionsOnPlan(plan, agent));
-  if (!reviewer) {
-    throw new ApiError(400, 'TRIAL_PLAN_REVIEW_UNSUPPORTED', noReviewModelMessage('analysis'));
-  }
-  return reviewer;
-};
-
-export const analysisReviewer = async (
-  client: Transaction,
-  org: string,
-  execution: string,
-  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
-  reviewerIndex: number,
-  reviewModels: readonly string[] | undefined,
-) => {
-  const [row] = (
-    await client.execute(
-      sql`SELECT plan FROM malm.executions WHERE org_id=${org}::uuid AND id=${execution}::uuid`,
-    )
-  ).rows;
-  return analysisReviewerFor(
-    config,
-    reviewerIndex,
-    planAuthSchema.nullish().parse(row?.['plan']) ?? null,
-    reviewModels,
-  );
-};
-
 /** Serialize on the organization before checking bounds and idempotency. Never update execution heads. */
 export const admitAnalysis = async (
   client: Transaction,
@@ -250,14 +203,13 @@ export const admitAnalysis = async (
   source: Source,
   raw: z.infer<typeof analysisRequestSchema>,
   selection?: AnalysisSelection,
-  analyst?: EvalAgent,
 ) => {
   const request = analysisRequestSchema.parse(raw);
-  const reviewer = analystAgent(source.config, request.reviewer_index, analyst);
+  const reviewer = analystAgent(source.config, request.reviewer_index);
   const preview =
     'kind' in source
-      ? previewReadyAnalysis(source.config, request.reviewer_index, source, reviewer)
-      : previewAnalysis(source, request.reviewer_index, undefined, reviewer);
+      ? previewReadyAnalysis(source.config, request.reviewer_index, source)
+      : previewAnalysis(source, request.reviewer_index);
   const scope = { org, evaluation: preview.evaluation_id, execution: preview.execution_id };
   const hash = canonicalJson(toJsonValue({ ...scope, ...request })).hash;
   const organization = await client.execute(

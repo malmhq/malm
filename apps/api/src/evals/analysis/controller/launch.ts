@@ -17,6 +17,7 @@ import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { prepareProviderReview } from '../../executions/controller/reviewers/provider.ts';
+import { requireProviderPlanSupport } from '../../executions/controller/runtime/provider-runtime.ts';
 
 /** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
 const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
@@ -123,6 +124,9 @@ const executeAnalyst = async (
 /** Run the analyst once, or resume the output a previous controller already recorded. */
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
   const plan = await analysisPlan(job);
+  if (job.sandboxProvider) {
+    requireProviderPlanSupport(job.sandboxProvider, plan);
+  }
   const recorded = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),

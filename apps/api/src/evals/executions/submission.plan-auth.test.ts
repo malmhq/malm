@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { ApiError } from '@malm/contracts';
 import type { EvalAgent } from '@malm/eval-contracts';
-import { executions } from '../database/tables/executions.ts';
 import { assertPlanAuthSubmission } from './submission.ts';
 
 const agent = {
@@ -106,9 +105,4 @@ test('plan auth needs a Claude agent but allows others beside it, repeated or no
       ),
     ).toStrictEqual('TRIAL_PLAN_UNSUPPORTED');
   }
-});
-
-test('the stored row carries the reviewer resolved at submission', () => {
-  expect(executions.review_agents.columnType).toStrictEqual('PgCustomColumn');
-  expect(executions.review_agents.notNull).toStrictEqual(true);
 });
