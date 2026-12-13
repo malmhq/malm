@@ -181,7 +181,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
   captureReviewer: () => {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      'Reviewers still run on Malm’s Kubernetes sandbox; provider reviewers arrive with step 7.',
+      'A provider review collects its own sandbox logs; there is no reviewer pod to capture.',
     );
   },
 
@@ -232,7 +232,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
   grant: () => {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      'A provider sandbox has no placement grant; reviewers and pods still run on Malm’s Kubernetes sandbox.',
+      'A provider sandbox has no placement grant; only a Kubernetes placement grants a reviewer launch.',
     );
   },
 };

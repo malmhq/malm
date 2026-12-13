@@ -1,12 +1,16 @@
 """The provider review helper keeps the key out of the sandbox and bounds its evidence."""
 
+import asyncio
 import hashlib
 import json
+import signal
 import sys
 import tempfile
+import types
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from unittest import mock
 
 spec = spec_from_file_location(
     'provider_review', Path(__file__).parents[2] / 'review/provider/execute.py'
@@ -89,6 +93,92 @@ class EnvironmentTest(unittest.TestCase):
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 review.assert_environment(value)
+
+
+class CancellationTest(unittest.TestCase):
+    def test_the_controller_cancellation_signal_cancels_the_review(self):
+        loop = mock.Mock()
+        task = mock.Mock()
+        review.install_signal_cancellation(loop, task)
+        handlers = {
+            call.args[0]: call.args[1] for call in loop.add_signal_handler.call_args_list
+        }
+        self.assertIs(handlers[signal.SIGTERM], task.cancel)
+        self.assertIs(handlers[signal.SIGINT], task.cancel)
+
+    def test_a_cancelled_review_stops_and_deletes_its_sandbox(self):
+        """A controller stop must not leave the sandbox running to its lifetime."""
+        stopped = []
+
+        class FakeEnvironment:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+            async def start(self, force_build=False):
+                return None
+
+            async def exec(self, command, **kwargs):
+                if 'review-adapter.py' in command:
+                    # The controller's SIGTERM arrives while the adapter runs.
+                    await asyncio.Event().wait()
+                return types.SimpleNamespace(return_code=0, stdout='', stderr='')
+
+            async def upload_dir(self, source, target):
+                return None
+
+            async def upload_file(self, source, target):
+                return None
+
+            async def download_dir(self, source, target):
+                return None
+
+            async def download_file(self, source, target):
+                return None
+
+            async def stop(self, delete=True):
+                stopped.append(delete)
+
+        provider = types.SimpleNamespace(
+            read_provider_settings=lambda value: value, MalmE2BEnvironment=FakeEnvironment
+        )
+        harbor = {
+            'harbor.models.task.config': types.SimpleNamespace(
+                EnvironmentConfig=lambda **kwargs: kwargs
+            ),
+            'harbor.models.trial.paths': types.SimpleNamespace(
+                TrialPaths=lambda path: types.SimpleNamespace(mkdir=lambda: None)
+            ),
+        }
+
+        async def cancelled_run():
+            with tempfile.TemporaryDirectory() as root:
+                directory = Path(root).resolve()
+                snapshot_dir = directory / 'snapshot'
+                snapshot_dir.mkdir()
+                sha = snapshot(snapshot_dir)
+                request = {
+                    'directory': str(directory / 'scratch'),
+                    'snapshot': str(snapshot_dir),
+                    'snapshot_sha256': sha,
+                    'dockerfile': 'FROM base\n',
+                    'files': {},
+                    'provider': {},
+                    'session_id': 'session-1',
+                    'model_environment': {'ANTHROPIC_API_KEY': 'placeholder'},
+                    'request': {'agent': 'claude-code', 'model': 'm'},
+                }
+                (directory / 'scratch').mkdir()
+                with mock.patch.object(
+                    review, 'load_environment_module', return_value=provider
+                ), mock.patch.dict(sys.modules, harbor):
+                    task = asyncio.ensure_future(review.run(request))
+                    await asyncio.sleep(0)
+                    task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await task
+
+        asyncio.run(cancelled_run())
+        self.assertEqual(stopped, [True])
 
 
 if __name__ == '__main__':

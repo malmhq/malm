@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import re
+import signal
 import sys
 from pathlib import Path
 
@@ -184,6 +185,20 @@ async def run(request):
     print(json.dumps(reply))
 
 
+def install_signal_cancellation(event_loop, task):
+    """The controller cancels a review with SIGTERM. Cancelling the task keeps the
+    process alive long enough for run's finally to stop and delete the sandbox,
+    instead of leaking it until the sandbox lifetime ends."""
+    for name in ('SIGTERM', 'SIGINT'):
+        event_loop.add_signal_handler(getattr(signal, name), task.cancel)
+
+
+async def main_async(request):
+    task = asyncio.current_task()
+    install_signal_cancellation(asyncio.get_running_loop(), task)
+    await run(request)
+
+
 def report(error, request):
     directory = request.get('directory') if isinstance(request, dict) else None
     if isinstance(directory, str):
@@ -205,7 +220,10 @@ if __name__ == '__main__':
         request = json.loads(raw)
         key = read_provider_key(request['key_file'])
         os.environ['E2B_API_KEY'] = key
-        asyncio.run(run(request))
+        asyncio.run(main_async(request))
+    except asyncio.CancelledError:
+        report('The review was cancelled; its sandbox was stopped and deleted.', request)
+        sys.exit(130)
     except Exception as error:  # noqa: BLE001 - the helper reports every runtime failure.
         message = str(error).replace(key, '[redacted]') if key else str(error)
         report(message, request)
