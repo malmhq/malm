@@ -16,7 +16,6 @@ const absolutePath = z.string().startsWith('/');
 export const composeEnvSchema = z.strictObject({
   MALM_API_IMAGE: z.string().min(1),
   MALM_CONTROLLER_IMAGE: z.string().min(1),
-  MALM_COMPUTE_IMAGE: z.string().min(1),
   MALM_POSTGRES_IMAGE: z.string().min(1),
   MALM_OBJECT_STORE_IMAGE: z.string().min(1),
   MALM_PORT: z.coerce.number().int().min(1024).max(65535),
@@ -99,6 +98,9 @@ export const composeTemplateSchema = z.looseObject({
   name: z.literal('malm-server'),
   services: z.looseObject({
     'object-store': z.looseObject({ command: z.array(z.string()).min(1) }),
-    controller: z.looseObject({ volumes: z.array(z.string()) }),
+    controller: z.looseObject({
+      volumes: z.array(z.string()),
+      environment: z.record(z.string(), z.string()).optional(),
+    }),
   }),
 });
