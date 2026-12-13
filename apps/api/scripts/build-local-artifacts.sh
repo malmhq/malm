@@ -65,7 +65,7 @@ git_image=mirror.gcr.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae9
 list_tracked_files() {
   if [ "$target" = runtime-tool ]; then
     set -- infra/images/local-runtime-images.ts infra/images/runtime-images.ts \
-      infra/images/runtime_images.py infra/images/publish-local-runtime-images.py
+      infra/images/runtime_images.py
   else
     set --
   fi

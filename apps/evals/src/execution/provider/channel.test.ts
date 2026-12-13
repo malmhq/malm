@@ -12,7 +12,6 @@ const scope: ControllerScope = {
   attempt: 1,
   request_id: randomUUID(),
   controller_id: randomUUID(),
-  controller_epoch: 1,
 };
 
 const sandbox = { kind: 'e2b', id: 'e2b-sandbox-1', labels: { 'malm.io/intent': 'intent-1' } };

@@ -325,6 +325,9 @@
     "coding-agent": 2,
     "run-type": 2
   },
+  "apps/evals/src/execution/harbor/handoff/read-host-requests.integration.test.ts": {
+    "coding-agent": 5
+  },
   "apps/evals/src/execution/harbor/harbor-assignment.py": {
     "coding-agent": 2
   },
@@ -335,10 +338,13 @@
     "coding-agent": 8
   },
   "apps/evals/src/execution/harbor/schemas/trial-lifecycle-event.schema.ts": {
-    "coding-agent": 3
+    "coding-agent": 4
   },
   "apps/evals/src/execution/harbor/tests/fixtures/semver-pass-assignment.json": {
     "coding-agent": 2
+  },
+  "apps/evals/src/execution/harbor/tests/test_launcher_sandbox_report.py": {
+    "coding-agent": 1
   },
   "apps/evals/src/execution/harbor/write-job-config.ts": {
     "coding-agent": 3
@@ -353,6 +359,9 @@
   },
   "apps/evals/src/execution/plan-interruption-failure.ts": {
     "run-type": 4
+  },
+  "apps/evals/src/execution/provider/channel.test.ts": {
+    "coding-agent": 2
   },
   "apps/evals/src/execution/review/backends/opencode_backend.py": {
     "judge": 3
@@ -797,9 +806,6 @@
   },
   "infra/images/local-runtime-images.ts": {
     "judge": 2
-  },
-  "infra/images/publish-local-runtime-images.py": {
-    "judge": 1
   },
   "infra/images/runtime_images.py": {
     "judge": 5
