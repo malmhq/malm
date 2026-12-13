@@ -26,9 +26,9 @@ model tokens, starts the Compose server and must never run in CI.
   and the check proves the delivery. E2B's proxy adds the key to model calls, so
   the expected answer there is `absent`.
 - **Evidence complete.** `execution download` must write a complete controller
-  receipt for the trial, its inventory must include `result.json`, the task
-  trajectory and CLI invocation records, and every listed file must be on disk
-  at its recorded size.
+  receipt for the trial, its inventory must include the trial record, the
+  grade, the recovery envelope and the public trace, and every listed file
+  must be on disk at its recorded size.
 - **Nothing left running.** No trial, reviewer or child container carrying
   Malm's `com.malm.evaluation-run` label may remain, and no E2B sandbox carrying
   the execution's `malm.io/execution` label may still be running.

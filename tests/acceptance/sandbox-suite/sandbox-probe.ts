@@ -86,7 +86,7 @@ export const crashController = async (cwd: string): Promise<void> => {
     'ps',
     '-q',
     '--filter',
-    'label=com.docker.compose.project=malm-server',
+    `label=com.docker.compose.project=${process.env['MALM_COMPOSE_PROJECT'] ?? 'malm-server'}`,
     '--filter',
     'label=com.docker.compose.service=controller',
   ]);
