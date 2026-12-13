@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
@@ -123,6 +124,8 @@ const sealProviderCapture = async (
       ephemeral_secrets: ephemeralSecrets,
     },
   });
+  // The collector requires the spool's parent to exist and be private.
+  await mkdir(join(root, 'capture'), { mode: 0o700, recursive: true });
   const unit = 'malm-capture-' + scopeHash(scope).slice(0, 32);
   await recordCaptureIntent(config, { scope, unit, root }, invocation);
   const child = await runBoundedChild(
