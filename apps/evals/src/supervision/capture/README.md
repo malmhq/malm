@@ -3,7 +3,7 @@
 This folder collects a trial's saved evidence into a sealed checkpoint. The controller
 calls `collectTrialCheckpoint(input)` through `dist/trial-capture.js` for one owned attempt. The
 collector cannot launch agents and gets no database or object-storage credentials. Its input
-schema is `Collection` in [`capture.schema.ts`](capture.schema.ts); the code is in
+schema is `trialCollectionSchema` in [`capture.schema.ts`](capture.schema.ts); the code is in
 [`collect.ts`](collect.ts).
 
 The trusted backend then moves the sealed spool into a root-owned vault and uploads it with a hash

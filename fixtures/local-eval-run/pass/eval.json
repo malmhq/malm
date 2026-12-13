@@ -1,6 +1,5 @@
 {
   "name": "Local Docker pass fixture",
-  "evaluation_id": "local-docker-pass",
   "company": {
     "id": "malm",
     "name": "Malm",

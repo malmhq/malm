@@ -1,6 +1,5 @@
 {
   "name": "Local server Claude plan pass fixture",
-  "evaluation_id": "local-server-claude-pass",
   "company": {
     "id": "malm",
     "name": "Malm",

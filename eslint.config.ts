@@ -519,6 +519,11 @@ export default tseslint.config(
       'apps/cli/src/server/server-images.ts',
       'apps/evals/src/preparation/docker/containers/engine.ts',
       'apps/evals/src/supervision/controller/files.ts',
+      'apps/api/src/observability/telemetry.ts',
+      'apps/evals/src/preparation/docker/containers/arguments.ts',
+      'packages/eval-contracts/src/platform/grading/validate.ts',
+      'packages/eval-contracts/src/platform/preparation/request.ts',
+      'packages/eval-contracts/src/platform/rerun/compose.ts',
     ],
     rules: {
       complexity: 'off',
@@ -576,6 +581,11 @@ export default tseslint.config(
       'max-lines-per-function': 'off',
       'max-nested-callbacks': 'off',
     },
+  },
+  {
+    // Lint debt allowed during #144 (tracked in #359): the file grew past the test size limit.
+    files: ['apps/evals/src/results/interruption/interruption.integration.test.ts'],
+    rules: { complexity: 'off', 'max-lines': 'off', 'max-params': 'off' },
   },
   {
     files: testFiles,

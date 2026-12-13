@@ -25,7 +25,6 @@ export const composeRerunCheckpoint = (
     baseline.org_id !== task.org_id ||
     baseline.evaluation_id !== task.evaluation_id ||
     baseline.execution_id !== task.execution_id ||
-    baseline.owner_epoch >= task.owner_epoch ||
     baseline.action_revision >= work.action_revision ||
     task.action_revision !== work.action_revision ||
     task.request_id !== work.request_id ||

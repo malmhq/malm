@@ -1,11 +1,11 @@
 import { basename, join, resolve } from 'node:path';
 import { controllerRuntimeGroupId } from '@malm/eval-contracts';
-import { collectionSchema, trialCollectionSchema, CaptureError } from './capture.schema.ts';
-import type { Collection, TrialCollection } from './capture.schema.ts';
+import { trialCollectionSchema, CaptureError } from './capture.schema.ts';
+import type { TrialCollection } from './capture.schema.ts';
 
 export const invalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');
 
-type Request = Collection | TrialCollection;
+type Request = TrialCollection;
 type Group = NonNullable<TrialCollection['runtime_group']>;
 
 /** The validated invocation and the runtime group it belongs to, if any. */
@@ -31,19 +31,8 @@ const controllerRuntimeDirectory = (request: TrialCollection, group: Group | und
     'run',
   );
 
-const expectedDirectory = (request: Request, group: Group | undefined) => {
-  if (!('controller_directory' in request)) {
-    const { identity } = request;
-    return `/var/lib/malm/work/orgs/${identity.org_id}/evaluations/${identity.evaluation_id}/executions/${identity.execution_id}/epochs/${String(identity.owner_epoch)}`;
-  }
-  return controllerRuntimeDirectory(request, group);
-};
-
-const expectedSpool = (request: Request) => {
-  if (!('controller_directory' in request)) {
-    return undefined;
-  }
-  return join(
+const expectedSpool = (request: Request) =>
+  join(
     request.controller_directory,
     'runs',
     request.identity.execution_id,
@@ -52,21 +41,13 @@ const expectedSpool = (request: Request) => {
     'capture-runtime',
     'checkpoint',
   );
-};
 
-const foreignControllerDirectory = (request: Request) => {
-  if (!('controller_directory' in request)) {
-    return false;
-  }
-  return (
-    resolve(request.controller_directory) !== request.controller_directory ||
-    (request.controller_directory !== '/var/lib/malm-controller' &&
-      basename(request.controller_directory) !== request.identity.controller_id)
-  );
-};
+const foreignControllerDirectory = (request: Request) =>
+  resolve(request.controller_directory) !== request.controller_directory ||
+  (request.controller_directory !== '/var/lib/malm-controller' &&
+    basename(request.controller_directory) !== request.identity.controller_id);
 
 const outsideGroup = (group: Group, identity: Request['identity']) =>
-  !('controller_id' in identity) ||
   !group.some(
     (scope) =>
       scope.org_id === identity.org_id &&
@@ -90,20 +71,15 @@ const misplaced = (request: Request, group: Group | undefined) => {
   const spool = expectedSpool(request);
   return (
     foreignControllerDirectory(request) ||
-    request.directory !== expectedDirectory(request, group) ||
+    request.directory !== controllerRuntimeDirectory(request, group) ||
     Boolean(spool && request.spool_directory !== spool)
   );
 };
 
-const parseRequest = (input: Request): Request =>
-  'controller_directory' in input
-    ? trialCollectionSchema.parse(input)
-    : collectionSchema.parse(input);
-
 /** Parses the invocation and refuses any path or member outside the owned attempt. */
 export const captureScope = (input: Request): CaptureScope => {
-  const request = parseRequest(input);
-  const group = 'controller_directory' in request ? request.runtime_group : undefined;
+  const request = trialCollectionSchema.parse(input);
+  const group = request.runtime_group;
   if (
     misplaced(request, group) ||
     (group && outsideGroup(group, request.identity)) ||

@@ -178,7 +178,6 @@ export const preparationProgressEventSchema = z
 export const executionProgressSchema = preparationProgressEventSchema
   .extend({
     request_id: resourceIdSchema,
-    owner_epoch: z.number().int().positive(),
     observed_at: z.iso.datetime(),
   })
   .strict();
