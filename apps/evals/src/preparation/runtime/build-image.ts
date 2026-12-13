@@ -26,7 +26,7 @@ const agentInstallations = [claudeInstallation, codexInstallation, opencodeInsta
 
 export const runtimeImageAgents = agentInstallations.map(({ id }) => id);
 
-const FROM_RUNTIME_BASE = /^FROM \S+ AS runtime-base$/u;
+const FROM_RUNTIME_BASE = /^FROM (\S+) AS runtime-base$/u;
 
 /**
  * The same runtime as one Dockerfile stage. A sandbox provider that builds its
@@ -39,10 +39,15 @@ const FROM_RUNTIME_BASE = /^FROM \S+ AS runtime-base$/u;
 export const sandboxDockerfile = (base: string, agent: string): string => {
   const baseLines = base.split('\n');
   const baseStart = baseLines.findIndex((line) => FROM_RUNTIME_BASE.test(line));
-  const baseFrom = baseLines[baseStart];
-  if (baseFrom === undefined) {
+  if (baseStart === -1) {
     throw new Error('The runtime base recipe has no runtime-base stage.');
   }
+  // A single-stage provider image keeps no stage alias: nothing can copy from it.
+  const baseImage = FROM_RUNTIME_BASE.exec(baseLines[baseStart] ?? '')?.[1];
+  if (baseImage === undefined) {
+    throw new Error('The runtime base recipe has no runtime-base image.');
+  }
+  const baseFrom = `FROM ${baseImage}`;
   const agentStart = agent.split('\n').findIndex((line) => line === 'FROM runtime-base');
   if (agentStart === -1) {
     throw new Error('The agent recipe does not start from runtime-base.');
@@ -54,11 +59,17 @@ export const sandboxDockerfile = (base: string, agent: string): string => {
   return [
     baseFrom,
     ...baseLines.slice(baseStart + 1).filter((line) => !line.startsWith('COPY --from=')),
-    ...agentInstallations.flatMap(({ stage, layer, setup }) => [
-      ...stage.split('\n').slice(1),
-      ...layer.split('\n').filter((line) => line.startsWith('RUN ')),
-      ...(setup === '' ? [] : [setup]),
-    ]),
+    ...agentInstallations.flatMap(({ id, stage, setup }) => {
+      const kind = id.split('@')[0] ?? id;
+      // The agent image copies the CLI directory and links it onto PATH in a
+      // second stage; a single-stage image must do both here or `claude
+      // --version` and the agent run fail on a missing command.
+      return [
+        ...stage.split('\n').slice(1),
+        `RUN ln -sf /opt/malm/agents/${kind}/bin/${kind} /usr/local/bin/${kind}`,
+        ...(setup === '' ? [] : [setup]),
+      ];
+    }),
     ...agentBody,
     'USER malm',
     'WORKDIR /workspace',

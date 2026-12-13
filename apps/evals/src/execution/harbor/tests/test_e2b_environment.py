@@ -43,7 +43,7 @@ class RuntimeImageTest(unittest.TestCase):
         # Harbor's e2b extra names both packages, and nothing else supplies
         # them to the controller image, so a missing pin fails every E2B run.
         dockerfile = (
-            Path(__file__).parents[6] / 'infra/kubernetes/trials/runtime/Dockerfile'
+            Path(__file__).parents[6] / 'infra/images/eval-runtime.Dockerfile'
         ).read_text()
         install = next(line for line in dockerfile.splitlines() if 'pip install' in line)
         self.assertIn('harbor==0.22.0', install)
