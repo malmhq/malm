@@ -40,12 +40,12 @@ warnings before you submit, and submitting an execution that needs a capability
 the sandbox lacks is refused with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` before any
 work starts.
 
-| Sandbox                   | Model key hidden                             | Network limits                                                | Image builds                    | Lifetime cap                |
-| ------------------------- | -------------------------------------------- | ------------------------------------------------------------- | ------------------------------- | --------------------------- |
-| `docker`                  | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, by the local Docker daemon | No: the controller stops it |
-| `e2b`                     | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, by E2B                     | Yes, capped by Malm         |
-| `kubernetes`              | Yes                                          | Yes                                                           | Yes                             | Yes                         |
-| any other Harbor provider | Not checked                                  | Not checked                                                   | Not checked                     | Not checked                 |
+| Sandbox                   | Model key hidden                             | Network limits                                                | Candidate install                | Lifetime cap                |
+| ------------------------- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------- | --------------------------- |
+| `docker`                  | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, inside each trial via setup | No: the controller stops it |
+| `e2b`                     | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, inside each trial via setup | Yes, capped by Malm         |
+| `kubernetes`              | Yes                                          | Yes                                                           | Yes, inside each trial via setup | Yes                         |
+| any other Harbor provider | Not checked                                  | Not checked                                                   | Not checked                      | Not checked                 |
 
 - **Model key hidden.** Where the provider has a proxy, the sandbox holds a
   placeholder and the provider adds the real key to the model host. Where it does
@@ -54,8 +54,11 @@ work starts.
 - **Network limits.** An eval that sets `settings.network` to `sealed` needs a
   sandbox that can close its network. Harbor validates the same capability when a
   trial starts; Malm checks it before the run.
-- **Image builds.** Malm writes a Dockerfile with the agent runtime and the
-  user's tool and the sandbox builds and caches it.
+- **Candidate install.** Every sandbox starts from the same published runtime
+  image, pinned by digest. Before the agent starts, Malm installs the user's tool
+  at the version recorded during setup (or runs the eval's `setup` commands)
+  inside that trial's sandbox, then re-runs it in every trial. Nothing builds an
+  image per eval; a compiled source installs each time, so expect slower startup.
 - **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
   crash until the controller finds it, which can cost money until it is removed.
 

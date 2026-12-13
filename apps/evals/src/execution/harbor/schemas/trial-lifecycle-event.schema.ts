@@ -25,6 +25,14 @@ export const trialFinishedSchema = z
     event: z.literal('trial_finished'),
     execution_failed: z.boolean(),
     observed_coding_agent_version: z.string().min(1).optional(),
+    /** The sandbox could not install the interface; this is a setup failure, not a grade. */
+    setup_failure: z
+      .object({
+        code: z.literal('TRIAL_SETUP_FAILED'),
+        log: z.string().max(8192),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

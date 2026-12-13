@@ -19,6 +19,9 @@ export const harborAgentConfigurationSchema = z
     import_path: text,
     model_name: text,
     resume_trajectory: z.boolean(),
+    // Harbor bounds agent setup at 360s by default. Malm's candidate install runs
+    // inside setup, so the job raises that bound to the sandbox lifetime.
+    override_setup_timeout_sec: z.number().positive().optional(),
     env: z.record(text, z.string()),
     kwargs: z.record(text, z.json()),
   })

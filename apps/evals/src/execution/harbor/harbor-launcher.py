@@ -137,6 +137,18 @@ def install_sigterm_handler():
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
 
 
+def trial_setup_failure(errors):
+    """An install that failed inside the sandbox is a setup failure with its log, not a grade."""
+    for error in errors:
+        message = getattr(error, 'exception_message', '') or ''
+        marker = 'MALM_SETUP_FAILED'
+        if marker not in message:
+            continue
+        log = message.split(marker, 1)[1].lstrip(': ').strip()
+        return {'code': 'TRIAL_SETUP_FAILED', 'log': log[-8192:] or 'No install log was returned.'}
+    return None
+
+
 def load_handoff():
     """The handoff module is copied next to the launcher in the job directory."""
     spec = importlib.util.spec_from_file_location('malm_task_handoff', Path(__file__).with_name('harbor-task-handoff.py'))
@@ -273,6 +285,9 @@ async def main():
             # Task exceptions affect execution; a failed debrief alone does not.
             errors = [event.result.exception_info] + [step.exception_info for step in event.result.step_results or [] if step.step_name == 'task']
             message.update(event='trial_finished', execution_failed=bool(any(errors)))
+            setup_failure = trial_setup_failure(errors)
+            if setup_failure is not None:
+                message['setup_failure'] = setup_failure
             if event.result.agent_info and event.result.agent_info.version:
                 message['observed_coding_agent_version'] = event.result.agent_info.version
 

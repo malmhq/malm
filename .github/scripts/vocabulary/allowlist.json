@@ -464,6 +464,7 @@
     "runs-identifier": 5
   },
   "apps/evals/src/execution/execution-integrity.integration.test.ts": {
+    "coding-agent": 2,
     "runs-identifier": 8
   },
   "apps/evals/src/execution/finalize-trials.ts": {
@@ -1045,9 +1046,6 @@
   },
   "packages/eval-contracts/src/platform/saved/request.ts": {
     "judge": 1
-  },
-  "packages/eval-contracts/src/preparation/prepared-eval-candidate.schema.ts": {
-    "coding-agent": 1
   },
   "packages/eval-contracts/src/results/automatic-judgment.schema.ts": {
     "judge": 1,

@@ -133,6 +133,13 @@ const evalConfigBaseSchema = z
     ),
     company: evaluationCompanySchema,
     source: evalSourceSchema.optional(),
+    setup: z
+      .array(z.string().trim().min(1).max(4096))
+      .max(32)
+      .optional()
+      .describe(
+        'Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here.',
+      ),
     interface: evalInterfaceSchema,
     connection_check: z
       .strictObject({

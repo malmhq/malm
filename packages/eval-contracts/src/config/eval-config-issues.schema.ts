@@ -6,6 +6,7 @@ const evalConfigRefineInputSchema = z.object({
   env: z.record(z.string(), z.object({ kind: z.string() })).optional(),
   settings: z.object({ repetitions: z.number() }),
   interface: z.object({ kind: z.string(), commands: z.array(z.string()).optional() }),
+  setup: z.array(z.string()).optional(),
   source: z
     .object({ kind: z.string(), build: z.unknown().optional(), include: z.unknown().optional() })
     .optional(),
@@ -38,17 +39,21 @@ const trialCountIssues = (config: RefineInput, context: z.RefinementCtx) => {
 
 const missingSourceMessage = (kind: RefineInput['interface']['kind']) => {
   if (kind === 'cli') {
-    return 'CLI evaluations require source: declare the CLI package or executable.';
+    return 'CLI evaluations require source or setup: declare the CLI package or executable, or the shell commands that install it.';
   }
   if (kind === 'plugin') {
-    return 'Plugin evaluations require source: declare a pinned npm package, Git commit, marketplace plugin or local folder.';
+    return 'Plugin evaluations require source or setup: declare a pinned npm package, Git commit, marketplace plugin or local folder, or the shell commands that install it.';
   }
-  return 'Stdio MCP requires a source so Malm can install its server in the evaluation runtime.';
+  return 'Stdio MCP requires a source or setup so Malm can install its server in the evaluation sandbox.';
 };
+
+/** Setup commands install the interface when no source is declared. */
+const installsInterface = ({ source, setup }: RefineInput) =>
+  source !== undefined || (setup?.length ?? 0) > 0;
 
 const sourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
   const { interface: target, source } = config;
-  if (target.kind !== 'mcp-http' && source === undefined) {
+  if (target.kind !== 'mcp-http' && !installsInterface(config)) {
     context.addIssue({
       code: 'custom',
       path: ['source'],

@@ -1,23 +1,20 @@
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import { type EvalConfig, type PreparedEvalCandidate } from '@malm/eval-contracts';
+import type { EvalConfig, PreparedEvalCandidate } from '@malm/eval-contracts';
 
-import { resolveEvaluationEnvironment, loadEvaluationEnvironment } from '../credentials.ts';
+import { loadEvaluationEnvironment, resolveEvaluationEnvironment } from '../credentials.ts';
 import { createPreparationDirectory, savePreparedEvalCandidate } from '../storage/preparations.ts';
 import { withPreparationDocker } from './docker/context.ts';
-import { deferPodMcpDiscovery, inspectHttpMcp } from './interfaces/mcp.ts';
-import { prepareNpmPackage } from './sources/npm/npm-package.ts';
-import { preparePythonPackage } from './sources/python-package.ts';
-import { prepareGoPackage } from './sources/go/go-package.ts';
-import { prepareRustCrate } from './sources/rust/rust-crate.ts';
-import { prepareGitRepository } from './sources/git-repository.ts';
-import { prepareNativeExecutable } from './sources/native-executable/prepare-native-executable.ts';
+import {
+  deferInstallMcpDiscovery,
+  deferPodMcpDiscovery,
+  inspectHttpMcp,
+} from './interfaces/mcp.ts';
 import { ensureRuntimeImage } from './runtime/build-image.ts';
-import { checkCliReadiness } from './interfaces/check-cli-readiness.ts';
-import { checkShellPath, preserveShellPath } from './runtime/preserve-shell-path.ts';
 import { preparationOptionsSchema } from './prepare.schema.ts';
 import type { PreparationProgress, PreparationOptions } from './prepare.schema.ts';
-import { prepareReviewRuntime } from '../execution/review/runtime/prepare-runtime.ts';
-import { prepareCliRecorderRuntime } from './runtime/cli-recorder.ts';
+import { buildInstallPlan } from './install/install-plan.ts';
+import { checkInstallPlan } from './install/install-check.ts';
+import { stageSource } from './install/stage.ts';
 import { retainPreparedImage } from './docker/build/export.ts';
 
 /** How one preparation runs; every field is optional. */
@@ -30,41 +27,6 @@ type PreparationSettings = {
 };
 
 type Scoped = ReturnType<typeof preparationOptionsSchema.parse> | undefined;
-
-type SourceInput = {
-  evaluationDirectory: string;
-  config: EvalConfig;
-  preparationDirectory: string;
-  environment: NodeJS.ProcessEnv;
-  protectedAddresses: readonly string[];
-};
-
-const builderOnlyPlugin = () =>
-  new Error(
-    'Marketplace and folder plugins are prepared by the isolated builder. Run the eval on a server with the preparation builder.',
-  );
-
-const sourcePreparers: Record<
-  NonNullable<EvalConfig['source']>['kind'],
-  (input: SourceInput) => Promise<PreparedEvalCandidate>
-> = {
-  'git-repository': ({ config, preparationDirectory, environment }) =>
-    prepareGitRepository({ config, preparationDirectory, environment }),
-  go: ({ config, preparationDirectory, environment }) =>
-    prepareGoPackage({ config, preparationDirectory, environment }),
-  cargo: ({ config, preparationDirectory, environment }) =>
-    prepareRustCrate({ config, preparationDirectory, environment }),
-  local: (input) =>
-    input.config.interface.kind === 'plugin'
-      ? Promise.reject(builderOnlyPlugin())
-      : prepareNativeExecutable(input),
-  marketplace: () => Promise.reject(builderOnlyPlugin()),
-  download: (input) => prepareNativeExecutable(input),
-  pypi: ({ config, preparationDirectory, environment }) =>
-    preparePythonPackage({ config, preparationDirectory, environment }),
-  npm: ({ config, preparationDirectory, environment }) =>
-    prepareNpmPackage({ config, preparationDirectory, environment }),
-};
 
 const saveCandidate = async (
   config: EvalConfig,
@@ -80,25 +42,8 @@ const saveCandidate = async (
   await savePreparedEvalCandidate(config.evaluation_id, candidate, run.scoped);
 };
 
-const prepareReviewRuntimes = async (config: EvalConfig, scoped: Scoped) => {
-  if (scoped && config.scenarios.some((scenario) => scenario.expectations?.length)) {
-    for (const reviewer of new Map(config.agents.map((agent) => [agent.kind, agent])).values()) {
-      await prepareReviewRuntime(reviewer);
-    }
-  }
-};
-
 type HttpMcpInterface = Extract<EvalConfig['interface'], { kind: 'mcp-http' }>;
 
-const httpMcpDeferral = (config: EvalConfig, mcp: HttpMcpInterface) => {
-  const connected = Object.values(config.env ?? {}).some((value) => 'secret' in value);
-  if (connected) {
-    return { kind: 'mcp' as const, tools: [], discovery: 'deferred' as const };
-  }
-  return mcp.auth ? deferPodMcpDiscovery() : undefined;
-};
-
-/** The target credential as an auth header value, unless discovery is deferred. */
 const httpMcpAuth = (
   config: EvalConfig,
   mcp: HttpMcpInterface,
@@ -115,67 +60,11 @@ const httpMcpAuth = (
     : {};
 };
 
-const prepareHttpMcp = async (
-  config: EvalConfig,
-  mcp: HttpMcpInterface,
-  run: {
-    preparationDirectory: string;
-    environment: NodeJS.ProcessEnv;
-    onProgress: PreparationProgress | undefined;
-  },
-): Promise<PreparedEvalCandidate> => {
-  const { auth, server_name: name, url } = mcp;
-  const deferral = httpMcpDeferral(config, mcp);
-  const header = httpMcpAuth(config, mcp, {
-    deferred: deferral !== undefined,
-    environment: run.environment,
-  });
-  run.onProgress?.('building-image');
-  const runtime = await ensureRuntimeImage(config, run.preparationDirectory);
-  const inspection = deferral ?? (await inspectHttpMcp({ runtime, url, ...header }));
-  return {
-    kind: 'mcp-http',
-    runtime,
-    identity: { name },
-    inspection: Array.isArray(inspection) ? { kind: 'mcp', tools: inspection } : inspection,
-    name,
-    url,
-    ...(auth ? { auth } : {}),
-  };
-};
-
-/** Keep or check the command's shell PATH; prepared paths are checked, others preserved. */
-const settleShellPath = async (
-  config: EvalConfig & { source: NonNullable<EvalConfig['source']> },
-  candidate: PreparedEvalCandidate,
-  preparationDirectory: string,
-) => {
-  if (candidate.kind === 'mcp-http' || candidate.kind === 'plugin') {
-    return;
-  }
-  const nativeCli =
-    candidate.kind === 'cli' &&
-    (config.source.kind === 'local' || config.source.kind === 'download');
-  const preparedPath = nativeCli || config.source.kind === 'npm';
-  candidate.runtime = await (preparedPath
-    ? checkShellPath(candidate.runtime, candidate.command)
-    : preserveShellPath(candidate.runtime, preparationDirectory, candidate.command));
-};
-
-const prepareSourceCandidate = async (input: SourceInput) => {
-  const { config, preparationDirectory } = input;
-  const { source } = config;
-  if (source === undefined) {
-    throw new Error('CLI and stdio MCP require a source. Set source in eval.json and retry setup.');
-  }
-  const candidate = await sourcePreparers[source.kind](input);
-  await settleShellPath({ ...config, source }, candidate, preparationDirectory);
-  if (config.interface.kind === 'cli' && config.interface.readiness_args) {
-    await checkCliReadiness(candidate, config.interface.readiness_args);
-  }
-  return prepareCliRecorderRuntime(config, candidate, preparationDirectory);
-};
-
+/**
+ * Prepare one evaluation: the shared runtime image every sandbox starts from, the
+ * install script every trial runs, and the declared identity of the interface.
+ * Nothing is built or started here; the install check runs the exact script once.
+ */
 export const prepareEvaluation = async (
   evaluationDirectory: string,
   config: EvalConfig,
@@ -194,26 +83,140 @@ export const prepareEvaluation = async (
   onProgress?.('starting');
   const preparationDirectory = await createPreparationDirectory(config.evaluation_id, scoped);
   return withPreparationDocker(scoped, async () => {
-    await prepareReviewRuntimes(config, scoped);
-    if (config.interface.kind !== 'mcp-http') {
-      onProgress?.('building-image');
-    }
-    const candidate =
-      config.interface.kind === 'mcp-http'
-        ? await prepareHttpMcp(config, config.interface, {
-            preparationDirectory,
-            environment,
-            onProgress,
-          })
-        : await prepareSourceCandidate({
-            evaluationDirectory,
-            config,
-            preparationDirectory,
-            environment,
-            protectedAddresses,
-          });
+    onProgress?.('building-image');
+    const runtime = await ensureRuntimeImage(preparationDirectory);
+    const staged = await stageSource({
+      evaluationDirectory,
+      config,
+      preparationDirectory,
+      environment,
+      protectedAddresses,
+    });
+    const plan = buildInstallPlan({
+      config,
+      ...(staged.executable ? { executable: staged.executable } : {}),
+      ...(staged.project ? { project: staged.project } : {}),
+    });
+    const check = await checkInstallPlan({
+      config,
+      runtime,
+      plan,
+      directory: preparationDirectory,
+      environment,
+    });
+    const install = plan.script.trim() ? { ...plan, checked: check.checked } : undefined;
+    const candidate = await candidateFor(
+      { config, runtime, install, staged, environment },
+      config.interface,
+    );
     await saveCandidate(config, candidate, { scoped, imageExport });
     onProgress?.('completed');
     return candidate;
   });
+};
+
+type CandidateInput = {
+  config: EvalConfig;
+  runtime: PreparedEvalCandidate['runtime'];
+  install: PreparedEvalCandidate['install'];
+  staged: Awaited<ReturnType<typeof stageSource>>;
+  environment: NodeJS.ProcessEnv;
+};
+
+type Interface = EvalConfig['interface'];
+
+const httpCandidate = async (
+  input: CandidateInput,
+  target: Extract<Interface, { kind: 'mcp-http' }>,
+): Promise<PreparedEvalCandidate> => {
+  const { config, install, runtime, staged } = input;
+  const deferred = target.auth !== undefined;
+  const inspected = deferred
+    ? deferPodMcpDiscovery()
+    : await inspectHttpMcp({
+        runtime,
+        url: target.url,
+        ...httpMcpAuth(config, target, { deferred: true, environment: input.environment }),
+      });
+  return {
+    kind: 'mcp-http',
+    runtime,
+    identity: staged.identity,
+    inspection: Array.isArray(inspected) ? { kind: 'mcp', tools: inspected } : inspected,
+    name: target.server_name,
+    url: target.url,
+    ...(target.auth ? { auth: target.auth } : {}),
+    ...(install ? { install } : {}),
+  };
+};
+
+const stdioCandidate = (
+  input: CandidateInput,
+  target: Extract<Interface, { kind: 'mcp-stdio' }>,
+): PreparedEvalCandidate => {
+  const { install, runtime, staged } = input;
+  if (!install) {
+    throw new Error('A stdio MCP server requires a source or setup commands to install it.');
+  }
+  return {
+    kind: 'mcp-stdio',
+    identity: staged.identity,
+    runtime,
+    install,
+    command: target.command,
+    args: target.args ?? [],
+    name: target.server_name,
+    // The server is installed inside the sandbox, so discovery waits for the trial.
+    inspection: deferInstallMcpDiscovery(),
+  };
+};
+
+const pluginCandidate = (input: CandidateInput): PreparedEvalCandidate => {
+  const { config, install, runtime, staged } = input;
+  const source = config.source;
+  if (!source || !staged.plugin || !staged.project || !install) {
+    throw new Error('A plugin candidate requires its staged project, source and install plan.');
+  }
+  return {
+    kind: 'plugin',
+    source,
+    ...staged.plugin,
+    identity: staged.identity,
+    runtime,
+    install,
+    root: '/opt/malm/plugin',
+  };
+};
+
+const cliCandidate = (input: CandidateInput, target: Extract<Interface, { kind: 'cli' }>) => {
+  const { install, runtime, staged } = input;
+  if (!install) {
+    throw new Error('A CLI evaluation requires a source or setup commands to install it.');
+  }
+  return {
+    kind: 'cli' as const,
+    identity: staged.identity,
+    runtime,
+    install,
+    command: target.command,
+    args: [],
+    inspection: { kind: 'cli' as const, command: target.command },
+  };
+};
+
+/** The candidate record each interface kind saves; nothing here builds or starts anything. */
+const candidateFor = (
+  input: CandidateInput,
+  target: Interface,
+): PreparedEvalCandidate | Promise<PreparedEvalCandidate> => {
+  switch (target.kind) {
+    case 'mcp-http':
+      return httpCandidate(input, target);
+    case 'mcp-stdio':
+      return stdioCandidate(input, target);
+    case 'plugin':
+      return pluginCandidate(input);
+    case 'cli':
+      return cliCandidate(input, target);
+  }
 };

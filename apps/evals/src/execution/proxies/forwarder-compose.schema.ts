@@ -14,7 +14,9 @@ const boundedMain = main
     restart: z.literal('no'),
     user: z.literal('1000:1000'),
     privileged: z.literal(false),
-    read_only: z.literal(true),
+    // The candidate installs as root inside every trial before the agent starts,
+    // so the container filesystem must be writable. The agent still runs as 1000.
+    read_only: z.literal(false),
     cap_drop: z.tuple([z.literal('ALL')]),
     cap_add: z.tuple([z.literal('CHOWN'), z.literal('DAC_OVERRIDE')]),
     security_opt: z.union([

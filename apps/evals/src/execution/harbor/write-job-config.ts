@@ -39,14 +39,36 @@ const CLAUDE_PLAN_BLOCKED_ENV_NAMES = new Set([
   'CLAUDE_CODE_USE_VERTEX',
 ]);
 
-/** The trusted plugin wiring a candidate adds to one configured agent. */
-const configuredAgents = (input: WriteJobInput, planSecret: boolean) =>
+/**
+ * Malm runs no setup timeout. Harbor bounds agent setup (which carries the
+ * candidate install) at 360s unless the job raises it; this value outlives any
+ * real sandbox, so the sandbox lifetime stays the only backstop.
+ */
+const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
+
+/** The plugin wiring and candidate install every configured agent receives. */
+const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScriptPath: string) =>
   input.config.agents.map((agent, index) => {
     const configured = configureEvaluationAgent(
       agent,
       index,
       planSecret ? CLAUDE_PLAN_SECRET_TOKEN_PATH : undefined,
     );
+    // Malm runs no setup timeout: a source install may compile for a long time,
+    // and the sandbox lifetime is the only backstop. Harbor otherwise caps agent
+    // setup at 360s, and the candidate install runs inside setup.
+    configured.agent.override_setup_timeout_sec = NO_SETUP_TIMEOUT_SEC;
+    if (input.candidate.install) {
+      configured.agent.kwargs['malm_install'] = {
+        script: installScriptPath,
+        uploads: input.candidate.install.uploads.map((upload) => ({
+          source: upload.source,
+          target: upload.target,
+        })),
+        // The trial's own secrets reach setup; model and sandbox secrets never do.
+        env_names: Object.keys(input.config.env ?? {}),
+      };
+    }
     if (input.candidate.kind === 'plugin') {
       configured.agent.kwargs['plugin'] = configureEvaluationPlugin(agent, input.candidate);
       if (agent.kind === 'opencode') {
@@ -257,7 +279,12 @@ export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
   const securityProfile = await jobSecurityProfile(input, profile);
   assertBoundedJob(input, profile);
   await requireCliRecorderRuntime(input.config, input.candidate);
-  const agents = configuredAgents(input, planSecret);
+  const installScriptPath = join(input.directory, 'install.sh');
+  if (input.candidate.install) {
+    // Every trial uploads this exact script; its hash is recorded with the candidate.
+    await writeFile(installScriptPath, input.candidate.install.script, { mode: 0o600 });
+  }
+  const agents = configuredAgents(input, planSecret, installScriptPath);
   const mcpRoute = forwarderRoute(input);
   await mkdir(join(input.directory, 'tasks'), { recursive: true, mode: 0o700 });
   // Compose saves references only; the trial receives its selected credentials at startup.

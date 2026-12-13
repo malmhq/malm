@@ -190,6 +190,12 @@
         }
       ]
     },
+    "setup": {
+      "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here.",
+      "maxItems": 32,
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+    },
     "interface": {
       "oneOf": [
         {

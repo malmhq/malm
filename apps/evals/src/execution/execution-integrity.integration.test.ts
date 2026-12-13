@@ -67,3 +67,40 @@ test('task instructions preserve authored text and debrief quotes it without int
   expect(await readRunRecord(run.directory)).toStrictEqual(run.record);
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
+
+test('an install failure in the sandbox is a trial setup failure with its log, not a grade', async () => {
+  const execution = await savedExecution();
+  const trial = enumerateTrials(execution.record.execution_id, config)[0];
+  expect.assert(trial);
+  const completed = vi.fn();
+  const record = await createTrialLifecycleRecorder(
+    execution.directory,
+    undefined,
+    undefined,
+    completed,
+  );
+  await record({
+    event: 'trial_started',
+    harbor_trial_id: '22222222-2222-4222-8222-222222222222',
+    timestamp: new Date().toISOString(),
+    trial_id: trial.trial_id,
+    attempt: trial.attempt,
+    coding_agent_index: trial.coding_agent_index,
+    scenario_id: trial.scenario_id,
+    harbor_directory: '/evidence/harbor',
+  });
+  await record({
+    event: 'trial_finished',
+    harbor_trial_id: '22222222-2222-4222-8222-222222222222',
+    timestamp: new Date().toISOString(),
+    execution_failed: true,
+    setup_failure: { code: 'TRIAL_SETUP_FAILED', log: 'npm ERR! 404 tool@1.4.2' },
+  });
+  const [saved] = await readTrialRecords(execution.directory);
+  expect(saved?.status).toBe('failed');
+  expect(saved?.reason).toBe(
+    'Trial setup failed: the interface could not be installed in the sandbox. npm ERR! 404 tool@1.4.2',
+  );
+  // A setup failure never starts grading as if the interface had run.
+  expect(completed).not.toHaveBeenCalled();
+});
