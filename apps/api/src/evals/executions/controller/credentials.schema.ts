@@ -48,3 +48,8 @@ export const controllerModelNonceFactSchema = z
     nonce: z.string().min(1).max(65536),
   })
   .loose();
+
+/** The model key a delivered sandbox received, kept so capture redacts what the container held. */
+export const controllerDeliveredKeyFactSchema = z
+  .object({ key: z.string().min(1).max(65536) })
+  .strict();

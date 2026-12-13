@@ -1,4 +1,3 @@
-import { selectedAgent } from '../runtime/members.ts';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
@@ -12,9 +11,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { readControllerFact, optionalControllerFact, saveControllerFact } from '../state.ts';
 import { controllerRuntimeLocation } from '../runtime/paths.ts';
 import { runBoundedChild } from '../runtime/child.ts';
-import { deliveredModelKey } from '../runtime/provider-runtime.ts';
-import { sandboxProviderProfile } from '../sandbox/provider-profile.ts';
-import { readControllerSandboxSelection } from '../sandbox/selection.ts';
+import { readDeliveredModelKeys } from '../runtime/provider-runtime.ts';
 import { readCaptureOutcome } from './outcome.ts';
 import { readControllerCaptureWork } from './work.ts';
 import { controllerRuntimeExitSchema } from './capture.schema.ts';
@@ -116,21 +113,9 @@ const sealProviderCapture = async (
   const work = await readControllerCaptureWork(subject.pool, scope);
   const { identity } = await captureIdentity(config, subject, outcome.result.status);
   const redaction = await readCaptureSecrets(config, root, undefined);
-  const agent = selectedAgent(work.config.agents, work.selected);
-  if (!agent) {
-    throw new Error('Controller selected an unavailable agent.');
-  }
-  const { provider } = await readControllerSandboxSelection(subject.pool, scope.org_id);
   // The key a delivered sandbox received is redacted like a trial secret, so evidence can be checked.
-  const delivered = await deliveredModelKey({
-    config,
-    pool: subject.pool,
-    scope,
-    agent,
-    plan: work.plan,
-    modelKey: sandboxProviderProfile(provider).modelKey,
-  });
-  const secrets = delivered ? [...redaction.secrets, delivered] : redaction.secrets;
+  const delivered = await readDeliveredModelKeys(root);
+  const secrets = [...redaction.secrets, ...delivered];
   const { ephemeralSecrets } = redaction;
   const invocation = controllerCaptureInvocationSchema.parse({
     protocol: 'controller_capture_v1',
