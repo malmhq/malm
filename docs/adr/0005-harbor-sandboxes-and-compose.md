@@ -18,7 +18,7 @@ machine in front of them.
 - Malm's services run as one Docker Compose project. `malm server up` starts it,
   and Docker Compose is the only way to run Malm. There is no Helm chart.
 - One setting per organization selects the sandbox. It applies to trials,
-  reviewers, analysis and preparation together.
+  reviewers and analysis together.
 - Harbor creates every sandbox. The controller records the name and intent
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
