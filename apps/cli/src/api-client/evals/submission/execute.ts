@@ -8,7 +8,7 @@ import { readyLocalServerOrigin } from '../../origin.ts';
 import type { z } from 'zod';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
-import { claudePlanSelected, readPlanToken, storePlanSecret } from './execute-plan-secret.ts';
+import { readPlanLogin, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
 import {
   createReceipt,
   loadSavedReceipt,
@@ -50,6 +50,34 @@ const awaitLocalRuntimeImages = async (
   }
 };
 
+/** Accept the submission and store the plan login the controller will read. */
+const acceptWithPlanLogin = async ({
+  accountOptions,
+  submission,
+  execution,
+  login,
+  run,
+}: {
+  accountOptions: z.infer<typeof accountOptionsSchema>;
+  submission: Parameters<typeof acceptExecution>[0];
+  execution: Awaited<ReturnType<typeof acceptExecution>>;
+  login: Awaited<ReturnType<typeof readPlanLogin>>;
+  run: typeof runProcess;
+}) => {
+  if (login === undefined) {
+    return execution;
+  }
+  await storePlanLogin({
+    accountOptions,
+    submission,
+    executionId: execution.id,
+    plan: login.plan,
+    content: login.content,
+    run,
+  });
+  return execution;
+};
+
 const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
@@ -60,32 +88,33 @@ const submitEvaluation = async (
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
-  const claudePlan = await claudePlanSelected(accountOptions, { resume: options.resume, run });
+  const plan = await selectedPlan(accountOptions, { resume: options.resume, run });
   if (options.dryRun) {
     return dryRunOutput(
       target,
       await requestPreview(target, selection),
-      await previewOnPlan(target, claudePlan),
+      await previewOnPlan(target, plan),
     );
   }
   await awaitLocalRuntimeImages(account, options.evaluation, run);
   const saved = options.resume
     ? await loadSavedReceipt(options.resume, target)
-    : await createReceipt(target, { ...options, claudePlan }, selection);
-  const planToken = await readPlanToken(claudePlan, saved.receipt.request);
+    : await createReceipt(target, { ...options, plan }, selection);
+  const login = await readPlanLogin(plan, saved.receipt.request);
   const submission = { ...target, ...saved };
   try {
-    const execution = await acceptExecution(submission);
-    if (planToken !== undefined) {
-      await storePlanSecret({
-        accountOptions,
-        submission,
-        executionId: execution.id,
-        token: planToken,
-        run,
-      });
-    }
-    return submittedOutput(submission, execution, Boolean(options.resume));
+    const accepted = await acceptExecution(submission);
+    const execution = await acceptWithPlanLogin({
+      accountOptions,
+      submission,
+      execution: accepted,
+      login,
+      run,
+    });
+    return {
+      ...submittedOutput(submission, execution, Boolean(options.resume)),
+      ...(login ? { plan: login.plan } : {}),
+    };
   } catch (error) {
     if (isReportedAsIs(error)) {
       throw error;

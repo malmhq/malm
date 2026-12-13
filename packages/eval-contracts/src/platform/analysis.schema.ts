@@ -13,6 +13,7 @@ import {
   controllerSavedJudgeInvocationSchema,
 } from './controller/saved.schema.ts';
 import { controllerReviewerPlacementSchema } from './controller/runtime.schema.ts';
+import { planLoginFileSchema } from './plan.schema.ts';
 import { evalAgentSchema } from '../config/eval-agent.schema.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
 import { trialSelectionSchema } from './execution.schema.ts';
@@ -230,6 +231,11 @@ export const analysisExecutionSchema = analysisPreparationSchema
     placement: controllerReviewerPlacementSchema.nullable(),
     model_base_url: z.url(),
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+    /**
+     * The plan login a controller-local analyst mounts read-only; a placed
+     * analyst reads its own plan Secret instead.
+     */
+    plan_login_file: planLoginFileSchema.optional(),
     recovery: controllerSavedJudgeInvocationSchema.shape.recovery,
   })
   .strict()

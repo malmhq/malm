@@ -201,7 +201,7 @@ const reviewInvocationFor = async (
   launch: SavedLaunch,
 ) => {
   const { run, trial } = site;
-  const { reviewer, model, local } = launch;
+  const { reviewer, model, local, planLogin } = launch;
   if (!model) {
     return null;
   }
@@ -226,6 +226,7 @@ const reviewInvocationFor = async (
     python: run.config.CONTROLLER_PYTHON,
     model_base_url: model.base_url,
     model_nonce: model.nonce,
+    ...(planLogin ? { plan_login_file: planLogin } : {}),
   });
   if (!local && !(await grantControllerReviewerLaunch(run.pool, run.scope, trial.trial_id))) {
     throw new Error('Reviewer launch was already granted; preserve the original session.');

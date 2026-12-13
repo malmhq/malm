@@ -71,7 +71,7 @@ export const rerunOfflineReviewer = async (
   const { run, recovery, target } = site;
   const { reviewer, model } = launch;
   // A reviewer plan always carries the model credential it was frozen with.
-  if (!recovery || !reviewer?.identity) {
+  if (!recovery || !reviewer?.identity || !model) {
     return;
   }
   await reclaimTreeFromRuntime(target);

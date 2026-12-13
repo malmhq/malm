@@ -13,6 +13,7 @@ import {
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
 import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
+import { planLoginFileSchema } from '../plan.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
 
 export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
@@ -216,6 +217,11 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+    /**
+     * The plan login a controller-local reviewer mounts read-only; a placed
+     * reviewer reads its own plan Secret instead.
+     */
+    plan_login_file: planLoginFileSchema.optional(),
     recovery: z
       .object({
         capture: controllerReviewerCaptureSchema,
@@ -229,6 +235,13 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
       context.addIssue({
         code: 'custom',
         message: 'Reviewer placement must belong to the allocated saved action and grade.',
+      });
+    }
+    if (input.placement && input.plan_login_file) {
+      context.addIssue({
+        code: 'custom',
+        path: ['plan_login_file'],
+        message: 'A placed reviewer reads its own plan Secret, not a controller-local login file.',
       });
     }
   });

@@ -4,6 +4,7 @@ import { v4 as randomUUID } from 'uuid';
 import type {
   ControllerAgentActivity,
   EvalConfig,
+  PlanAuth,
   ProviderSandboxSettings,
   RunError,
   TrialRecord,
@@ -51,6 +52,8 @@ export type ExecuteOptions = {
   kubernetes?: KubernetesEnvironment;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: ProviderSandboxSettings;
+  /** The plan login a local Docker trial uploads, from the controller's private copy. */
+  planLogin?: { plan: PlanAuth; file: string };
   onAgentActivity?: (event: ControllerAgentActivity) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
   onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
@@ -178,6 +181,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
     ...(options.taskEnforcement ? { taskEnforcement: options.taskEnforcement } : {}),
     ...(options.kubernetes ? { kubernetes: options.kubernetes } : {}),
     ...(options.provider ? { provider: options.provider } : {}),
+    ...(options.planLogin ? { planLogin: options.planLogin } : {}),
     evidenceDirectory: execution.record.harbor_directory,
     executionId: execution.record.execution_id,
     config,

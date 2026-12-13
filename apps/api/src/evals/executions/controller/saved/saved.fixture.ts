@@ -119,6 +119,8 @@ export const queuedTrial = {
   baseline_checkpoint: null,
 };
 export const savedWork = (overrides: Record<string, unknown> = {}) => ({
+  plan: null,
+  plan_auth: false,
   config: {
     scenarios: [{ id: 'scenario-1' }],
     agents: [{ kind: 'claude' }],

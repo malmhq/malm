@@ -4,6 +4,8 @@ import { printResult, shellArgument } from '../../presentation.ts';
 import { loadAccount } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
+import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
+import type { PlanAuth } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
@@ -12,23 +14,23 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warning this run needs when its sandbox cannot hide the model key. It is
- * printed before the submit and repeated in the result's next step, so an agent
- * reading `--json` sees it too. A settings read that fails is not a submit
- * failure: execute reports its own API errors.
+ * The warnings this run needs when its sandbox cannot hide the model key or the
+ * plan login. They are printed before the submit and repeated in the result's
+ * next step, so an agent reading `--json` sees them too. A settings read that
+ * fails is not a submit failure: execute reports its own API errors.
  */
-const modelKeyWarning = async (
+const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
-): Promise<string | null> => {
+  plan: PlanAuth | undefined,
+): Promise<string[]> => {
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
-    const warning = modelKeyInSandboxWarning(settings.selection.provider);
-    if (warning !== null) {
-      process.stderr.write(`Warning: ${warning}\n`);
-    }
-    return warning;
+    return [
+      modelKeyInSandboxWarning(settings.selection.provider),
+      planLoginInSandboxWarning(settings.selection.provider, plan),
+    ].filter((value): value is string => value !== null);
   } catch {
-    return null;
+    return [];
   }
 };
 
@@ -99,24 +101,21 @@ const previewFields = (result: Preview) => [
   ...(result.reviews ? [['Claude plan', result.reviews] as const] : []),
 ];
 
-const nextStep = (
-  result: Awaited<ReturnType<typeof executeEvaluation>>,
-  warning: string | null,
-) => {
+const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warnings: string[]) => {
   const next =
     result.next_action && result.receipt_path
       ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
       : 'Run the same command without --dry-run to submit the execution.';
-  return [next, ...(warning === null ? [] : [`Warning: ${warning}`])].join('\n');
+  return [next, ...warnings.map((warning) => `Warning: ${warning}`)].join('\n');
 };
 
-const executionTone = (warning: string | null) =>
-  warning === null ? {} : { tone: 'warning' as const };
+const executionTone = (warnings: string[]) =>
+  warnings.length === 0 ? {} : { tone: 'warning' as const };
 
 const resultFields = (
   result: Awaited<ReturnType<typeof executeEvaluation>>,
   evaluation: string,
-  warning: string | null,
+  warnings: string[],
 ) => [
   ['Evaluation', evaluation] as const,
   ...('execution' in result
@@ -125,7 +124,7 @@ const resultFields = (
         ['Request', result.execution.work_request.request_id] as const,
       ]
     : previewFields(result)),
-  ...(warning === null ? [] : [['Warning', warning] as const]),
+  ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
 ];
 
 export const registerEvaluationExecute = (
@@ -147,8 +146,13 @@ export const registerEvaluationExecute = (
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
-      const warning = await modelKeyWarning(account());
       const result = await executeEvaluation(account(), query);
+      // The result names the plan login this run actually carries, so the warning
+      // is printed before the controller starts any trial.
+      const warnings = await sandboxWarnings(account(), result.plan);
+      for (const warning of warnings) {
+        process.stderr.write(`Warning: ${warning}\n`);
+      }
       printResult(
         'execution' in result
           ? { ...result, execution: executionSummary(result.execution) }
@@ -156,9 +160,9 @@ export const registerEvaluationExecute = (
         mode(),
         {
           title: 'execution' in result ? 'Execution accepted' : 'Execution preview',
-          fields: resultFields(result, query.evaluation, warning),
-          next: nextStep(result, warning),
-          ...executionTone(warning),
+          fields: resultFields(result, query.evaluation, warnings),
+          next: nextStep(result, warnings),
+          ...executionTone(warnings),
         },
       );
     });

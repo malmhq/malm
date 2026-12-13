@@ -8,7 +8,12 @@ import {
   controllerRuntimeInvocationSchema,
   createTaskEnforcement,
 } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent, ProviderModelSecret } from '@malm/eval-contracts';
+import type {
+  ControllerScope,
+  EvalAgent,
+  PlanAuth,
+  ProviderModelSecret,
+} from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { computeNamespace, rehearsalModelFixture } from '../config.schema.ts';
 import { controllerChildKubeconfig } from '../control.ts';
@@ -30,6 +35,8 @@ export type RuntimePlan = {
   unit: string;
   runtime: string;
   stdio: boolean;
+  /** The plan login a local Docker trial uploads into its sandbox, from the CLI's own file. */
+  planLogin?: { plan: PlanAuth; file: string };
   /** Set when this run's trials run on a Harbor provider instead of Kubernetes. */
   provider?: {
     name: string;
@@ -175,6 +182,9 @@ const runtimeProviderEnvironment = (plan: RuntimePlan) => {
   };
 };
 
+const runtimePlanLogin = ({ planLogin }: RuntimePlan) =>
+  planLogin ? { plan_login: planLogin } : {};
+
 const assignedExecution = (
   plan: RuntimePlan,
   shape: {
@@ -197,6 +207,7 @@ const assignedExecution = (
     task_enforcement: profile,
     ...(kubernetes ? { kubernetes: kubernetes.kubernetes } : {}),
     ...runtimeProvider(plan),
+    ...runtimePlanLogin(plan),
     environment,
     model_credentials: [...members.values()].map((member) => ({
       trial_id: member.scope.trial_id,

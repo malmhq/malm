@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import type { Stats } from 'node:fs';
-import { chmod, mkdir, open } from 'node:fs/promises';
+import { chmod, mkdir, open, stat } from 'node:fs/promises';
 import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
@@ -137,6 +137,16 @@ const checkTokenFile = (info: Stats, path: string) => {
       message: 'The saved Claude plan token is not owned by this user with mode 0600.',
       hint: `Run chmod 600 ${path}, then retry.`,
     });
+  }
+};
+
+/** Whether this machine has a saved plan token to deliver; its value is never read here. */
+export const tokenFileExists = async (profile: string): Promise<boolean> => {
+  try {
+    const info = await stat(claudePlanContainerTokenPath(profile));
+    return info.isFile() && info.size > 0 && info.size <= 4096;
+  } catch {
+    return false;
   }
 };
 

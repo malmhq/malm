@@ -1,20 +1,18 @@
-import { trialForId } from '@malm/eval-contracts';
+import { join } from 'node:path';
+import { agentRunsOnPlan, trialForId } from '@malm/eval-contracts';
 import { readControllerSavedWork } from '../actions/saved.ts';
-import {
-  ControllerOperationError,
-  isUnrecoverableControllerError,
-  reportControllerError,
-} from '../diagnostics.ts';
+import { isUnrecoverableControllerError, reportControllerError } from '../diagnostics.ts';
 import { controllerModelCredential } from '../model.ts';
+import { stagePlanLogin } from '../plan-login.ts';
 import { planControllerReviewer } from '../reviewers/plan.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 
 type SavedAgent = NonNullable<SavedTrialSite['work']['review_agents'][number]>;
 
-/** Only a Claude reviewer on a plan execution runs on the plan token. */
+/** Only a reviewer of the execution's plan kind runs on the plan login. */
 const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
-  site.work.plan_auth === true && agent.kind === 'claude';
+  agentRunsOnPlan(site.work.plan, agent);
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
@@ -34,7 +32,7 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
     agent,
     directory,
     existingOnly: trial.state !== 'queued',
-    planAuth: usesPlan(site, agent),
+    plan: usesPlan(site, agent) ? site.work.plan : null,
   });
 };
 
@@ -112,7 +110,28 @@ const assertModelNonce = (
  * has none. A non-Kubernetes organization runs the reviewer as a controller-local child, so it
  * plans no reviewer sandbox. Undefined once the trial is closed.
  */
-export const planSavedReviewer = async (site: SavedTrialSite) => {
+export type SavedReviewerPlan = {
+  agent: SavedAgent | null | undefined;
+  model: Awaited<ReturnType<typeof reviewerModel>> | null;
+  reviewer: Awaited<ReturnType<typeof planReviewer>> | null;
+  local: boolean;
+  /** The private login a controller-local plan reviewer mounts. */
+  planLogin?: string;
+};
+
+/** A controller-local reviewer of the plan kind mounts the execution's login instead of an API key. */
+const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent, local: boolean) =>
+  local && usesPlan(site, agent) && site.work.plan
+    ? await stagePlanLogin({
+        plan: site.work.plan,
+        executionId: site.run.scope.execution_id,
+        directory: join(site.directory, 'plan-login'),
+      })
+    : undefined;
+
+export const planSavedReviewer = async (
+  site: SavedTrialSite,
+): Promise<SavedReviewerPlan | undefined> => {
   const agent = frozenAgent(site);
   if (!site.run.reviewing || !agent) {
     return { agent, model: null, reviewer: null, local: false };
@@ -121,22 +140,14 @@ export const planSavedReviewer = async (site: SavedTrialSite) => {
   // The mode captured when the action started owns the route; a live re-read could disagree
   // with the stop proof the action records.
   const local = !owned && site.run.sandboxMode === 'local';
-  if (local && usesPlan(site, agent)) {
-    return revokeUnplannableTrial(
-      site,
-      new ControllerOperationError(
-        'SANDBOX_FEATURE_UNSUPPORTED',
-        'A Claude plan review needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
-      ),
-    );
-  }
+  const planLogin = await localPlanLogin(site, agent, local);
   const model = await reviewerModel(site, agent);
   const reviewer = local ? null : await planReviewer(site, model, agent);
   if (reviewer === undefined) {
     return undefined;
   }
   assertModelNonce(site, model);
-  return { agent, model, reviewer, local };
+  return { agent, model, reviewer, local, ...(planLogin ? { planLogin } : {}) };
 };
 
 /**

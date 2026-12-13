@@ -114,7 +114,7 @@ const memberCredentials = async (
     agent,
     directory: root,
     existingOnly: false,
-    planAuth: work.plan_auth === true,
+    plan: work.plan,
   });
   if (group && rehearsalModelFixture(config)) {
     model.nonce = groupedRehearsalNonce(model.nonce, owned);

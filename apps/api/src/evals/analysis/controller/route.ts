@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import type { PlanAuth } from '@malm/eval-contracts';
+import { stagePlanLogin } from '../../executions/controller/plan-login.ts';
 import type { AnalysisJob } from './job.ts';
 import { analysisChildDiskMiB } from './prepare.ts';
 
@@ -10,9 +13,18 @@ export const analystRoute = (
 ): AnalystRoute =>
   reviewer?.launch_requested ? 'recovery' : sandboxMode === 'local' ? 'local' : 'placed';
 
-/** A plan token is delivered to a Kubernetes analyst pod only; Docker and providers refuse it. */
-export const analysisPlanRefused = (route: AnalystRoute, planAuth: boolean) =>
-  planAuth && route === 'local';
+/** The reviewer the analyst child reaches, for a placed run only. */
+export const placedAnalystReviewer = (
+  placement: { identity: { name: string; node_name: string } } | null | undefined,
+  route: AnalystRoute,
+) =>
+  placement && route === 'placed'
+    ? { reviewer: { name: placement.identity.name, node: placement.identity.node_name } }
+    : {};
+
+/** The host proof an analyst run records: this controller's Docker, or Kubernetes for a pod. */
+export const analystProofMode = (route: AnalystRoute) =>
+  route === 'local' ? ('local' as const) : ('kubernetes' as const);
 
 /** The sealed child one analyst run takes: a local analyst, or a placed or recovering one. */
 export const analystChildInput = (
@@ -37,4 +49,36 @@ export const analystChildInput = (
     diskMiB: analysisChildDiskMiB,
     ...(run.reviewer ? { reviewer: run.reviewer } : {}),
   };
+};
+
+/** Only a controller-local analyst of the plan kind mounts the plan login. */
+export const localAnalystPlanLogin = (
+  job: AnalysisJob,
+  route: AnalystRoute,
+  plan: PlanAuth | null,
+) =>
+  route === 'local' && plan
+    ? stagePlanLogin({
+        plan,
+        executionId: job.row.execution_id,
+        directory: join(job.root, 'plan-login'),
+      })
+    : undefined;
+
+/** Refuse a replay of a local session that may already have run. */
+export const localLaunchRefusal = (request: {
+  route: AnalystRoute;
+  recorded: unknown;
+  launched: unknown;
+}): Error | undefined => {
+  const { route, recorded, launched } = request;
+  if (recorded !== null) {
+    return undefined;
+  }
+  if (route === 'local' && launched) {
+    return new Error(
+      'The local analyst may already have run; its output is uncertain and is not replayed.',
+    );
+  }
+  return undefined;
 };

@@ -157,7 +157,7 @@ test('a failed Secret create removes the local record once its delete succeeds',
   );
   expect(error).toMatchObject({
     code: 'AI_PROVIDER_SECRET_FAILED',
-    hint: 'The execution was cancelled and its Secret removed. Check the cluster connection, then submit again with the same account and plan profile.',
+    hint: 'The execution was cancelled and its plan login removed. Check the saved login on this machine, then submit again with the same account and plan profile.',
   });
   expect(boundary.cancel).toHaveBeenCalledTimes(1);
   expect(await readPlanSecretRecord(execution)).toBeUndefined();
@@ -170,7 +170,7 @@ test('a failed cleanup keeps the record so a later sweep retries', async () => {
   );
   expect(error).toMatchObject({
     code: 'AI_PROVIDER_SECRET_FAILED',
-    hint: 'The execution was cancelled but its Secret may remain; a later malm eval command retries the removal. Check the cluster connection, then submit again with the same account and plan profile.',
+    hint: 'The execution was cancelled but its plan login may remain; a later malm eval command retries the removal. Check the saved login on this machine, then submit again with the same account and plan profile.',
   });
   expect(boundary.cancel).toHaveBeenCalledTimes(1);
   expect(await readPlanSecretRecord(execution)).toStrictEqual({
@@ -178,6 +178,7 @@ test('a failed cleanup keeps the record so a later sweep retries', async () => {
     execution_id: execution,
     evaluation_id: evaluation,
     org_id: org,
+    plan: 'claude-plan',
   });
 });
 

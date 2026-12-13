@@ -114,7 +114,9 @@ services:
       API_PORT: '3100'
       API_PRIVATE_HOST: 0.0.0.0
       API_PRIVATE_PORT: '3101'
-      LOCAL_PLAN_SECRETS: '0'
+      # A local server accepts a plan submission; the CLI writes its per-execution
+      # login under MALM_HOME for the controller.
+      LOCAL_PLAN_SECRETS: '1'
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1
       S3_BUCKET: malm-local-evidence
@@ -199,6 +201,9 @@ services:
       # No Kubernetes settings here: a Compose controller admits work and starts
       # every sandbox through Harbor on the user's Docker daemon.
       CONTROLLER_ADMISSION_ENABLED: '1'
+      # The CLI writes each plan login under MALM_HOME; this controller reads it.
+      MALM_HOME: ${MALM_HOME}
+      LOCAL_PLAN_SECRETS: '1'
       CONTROLLER_RUNTIME_SHA256: ${MALM_RUNTIME_SHA256}
       CONTROLLER_METRICS_PORT: '3115'
       S3_ENDPOINT: http://object-store:8333

@@ -44,10 +44,15 @@ test('no served review model resolves to nothing', () => {
   expect(resolveReviewAgent(claude, [], false)).toBeUndefined();
 });
 
-test('on the plan a Claude agent reviews itself and any other agent falls back to Claude', () => {
-  expect(planReviewAgent({ ...claude, model: 'claude-opus-5-5' })).toStrictEqual({
+test('on the Claude plan a Claude agent reviews itself and any other agent falls back to Claude', () => {
+  expect(planReviewAgent({ ...claude, model: 'claude-opus-5-5' }, 'claude-plan')).toStrictEqual({
     ...claude,
     model: 'claude-opus-5-5',
   });
-  expect(planReviewAgent(codex)).toStrictEqual(claude);
+  expect(planReviewAgent(codex, 'claude-plan')).toStrictEqual(claude);
+});
+
+test('on the ChatGPT plan a Codex agent reviews itself and no other agent runs on it', () => {
+  expect(planReviewAgent(codex, 'chatgpt-plan')).toStrictEqual(codex);
+  expect(planReviewAgent(claude, 'chatgpt-plan')).toBeUndefined();
 });

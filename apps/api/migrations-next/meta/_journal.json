@@ -120,6 +120,13 @@
       "when": 1797154436515,
       "tag": "0016_wise_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797167975610,
+      "tag": "0017_spotty_living_lightning",
+      "breakpoints": true
     }
   ]
 }

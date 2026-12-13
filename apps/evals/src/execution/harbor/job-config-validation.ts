@@ -1,12 +1,45 @@
+import {
+  planAgentName,
+  planAuthKind,
+  planDisplayName,
+  type EvalAgent,
+  type PlanAuth,
+} from '@malm/eval-contracts';
 import { nativeSecurityProfileSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { readTrialSecurityProfile } from '../../runtime/container-security.ts';
 import type { SecurityProfile, TaskEnforcement, WriteJobInput } from './job-config.types.ts';
 
-/** A plan trial needs a Claude agent to carry its token. */
-export const assertPlanAgents = (input: WriteJobInput, planSecret: boolean) => {
-  if (planSecret && !input.config.agents.some((agent) => agent.kind === 'claude')) {
+/** The in-container token path a plan trial pod reads; the controller adds the mount. */
+const CLAUDE_PLAN_SECRET_TOKEN_PATH = '/run/malm-plan/claude/oauth-token';
+
+/** The in-sandbox file a local Docker trial uploads each plan kind's login to. */
+const CLAUDE_PLAN_LOGIN_PATH = '/run/malm-plan/claude/oauth-token';
+const CHATGPT_PLAN_LOGIN_PATH = '/run/malm-plan/chatgpt/auth.json';
+
+const planLoginPath = (plan: PlanAuth) =>
+  plan === 'claude-plan' ? CLAUDE_PLAN_LOGIN_PATH : CHATGPT_PLAN_LOGIN_PATH;
+
+/** The mount path a plan agent reads, for a Kubernetes Secret or a local upload file. */
+export const planMounts = (input: WriteJobInput, plan: PlanAuth | null) => {
+  if (input.planLogin) {
+    return plan === 'claude-plan'
+      ? { claude: planLoginPath('claude-plan') }
+      : { codex: planLoginPath('chatgpt-plan') };
+  }
+  return input.kubernetes?.plan_auth !== undefined ? { claude: CLAUDE_PLAN_SECRET_TOKEN_PATH } : {};
+};
+
+/** The delivered login file for the agent this plan runs, if the run delivers one. */
+export const planLoginForAgent = (input: WriteJobInput, plan: PlanAuth | null, agent: EvalAgent) =>
+  input.planLogin && plan !== null && planAuthKind(plan) === agent.kind
+    ? input.planLogin.file
+    : undefined;
+
+/** A plan trial needs an agent of that plan's kind to carry its login. */
+export const assertPlanAgents = (input: WriteJobInput, plan: PlanAuth | null) => {
+  if (plan && !input.config.agents.some((agent) => agent.kind === planAuthKind(plan))) {
     throw new Error(
-      'Claude plan authentication requires an evaluation with at least one Claude Code agent.',
+      `${planDisplayName(plan)} plan authentication requires an evaluation with at least one ${planAgentName(plan)} agent.`,
     );
   }
 };
@@ -29,10 +62,10 @@ export const cloudForwardingMissing = (input: WriteJobInput) => {
 /** A plan trial and a cloud Kubernetes run have the dependencies the job cannot infer. */
 export const assertLaunchable = (
   input: WriteJobInput,
-  planSecret: boolean,
+  plan: PlanAuth | null,
   profile: TaskEnforcement | undefined,
 ) => {
-  assertPlanAgents(input, planSecret);
+  assertPlanAgents(input, plan);
   if (input.kubernetes && !profile) {
     throw new Error('Kubernetes evaluation requires its bounded task profile.');
   }

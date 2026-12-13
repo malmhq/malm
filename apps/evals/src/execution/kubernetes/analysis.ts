@@ -154,7 +154,9 @@ try {
             )
           : executeReview({
               ...job,
-              forwardedModel: { base_url: input.model_base_url },
+              ...(input.plan_login_file
+                ? { planLogin: input.plan_login_file }
+                : { forwardedModel: { base_url: input.model_base_url } }),
               scratchRoot: localReviewScratch(input.directory),
             }),
     });

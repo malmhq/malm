@@ -11,6 +11,7 @@ import {
 } from './inputs.schema.ts';
 
 import { gradeSchema } from '../results/grade.schema.ts';
+import { planAuthSchema } from './plan.schema.ts';
 import { trialRecordSchema } from '../execution/trial-record.schema.ts';
 import {
   executionStatusSchema,
@@ -25,10 +26,10 @@ export const executionSelectionSchema = z
   .strict();
 /**
  * An explicit authentication choice only. The credential itself is never part
- * of a submission; a local CLI-owned Secret carries it and the controller
- * derives that Secret's name from the execution id.
+ * of a submission; the CLI writes a per-execution login file the controller
+ * reads, both under this machine's MALM_HOME.
  */
-export const executionAuthSchema = z.object({ method: z.literal('claude-plan') }).strict();
+export const executionAuthSchema = z.object({ method: planAuthSchema }).strict();
 export const executionSubmissionSchema = executionSelectionSchema
   .extend({
     evaluation_id: resourceIdSchema,

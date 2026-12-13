@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
-import { kubernetesSandboxProvider, parseJson } from '@malm/contracts';
+import { dockerSandboxProvider, kubernetesSandboxProvider, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import { controllerAgentActivitySchema, controllerRuntimeGroupSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
@@ -13,12 +13,14 @@ import { controllerRuntimeLocation } from './runtime/paths.ts';
 import { placeComputeRuntime } from './runtime/compute-placement.ts';
 import { stageComputeInputs } from './runtime/compute-inputs.ts';
 import { prepareRuntimeAssignment } from './runtime/assignment.ts';
+import { stagePlanLogin } from './plan-login.ts';
 import { initializeRuntimeMembers, primaryRuntimeMember } from './runtime/members.ts';
+import type { RuntimeMember } from './runtime/members.ts';
 import { startLeaseHeartbeats } from './runtime/member-lease.ts';
 import { prepareProviderRuntime, withProviderStartDeadline } from './runtime/provider-runtime.ts';
 import { dispatchRuntimeRequest } from './runtime/requests.ts';
 import { closeRuntimeSession, openRuntimeSession } from './runtime/session.ts';
-import type { RuntimeSession } from './runtime/session.ts';
+import type { ProviderRuntime, RuntimeSession } from './runtime/session.ts';
 import { settleRuntime } from './runtime/settlement.ts';
 import { listenRuntimeSocket } from './runtime/socket.ts';
 import { observeControllerAgent } from './telemetry.ts';
@@ -151,6 +153,26 @@ const startRuntimeChild = (
 };
 
 /** Open the attempt's runtime: its members, provider intent, sealed assignment and socket. */
+/**
+ * A local Docker trial uploads the CLI's plan login; a missing file fails the
+ * attempt before Harbor's child can start any sandbox.
+ */
+const deliveredPlanLogin = async (
+  first: RuntimeMember,
+  provider: ProviderRuntime | undefined,
+  scope: ControllerScope,
+) =>
+  first.work.plan && provider?.name === dockerSandboxProvider
+    ? {
+        plan: first.work.plan,
+        file: await stagePlanLogin({
+          plan: first.work.plan,
+          executionId: scope.execution_id,
+          directory: join(first.root, 'plan-login'),
+        }),
+      }
+    : undefined;
+
 const openOwnedRuntime = async ({
   config,
   pool,
@@ -199,6 +221,7 @@ const openOwnedRuntime = async ({
         launchSecretValues,
       })
     : undefined;
+  const planLogin = await deliveredPlanLogin(first, provider, scope);
   const assignment = await prepareRuntimeAssignment({
     config,
     store,
@@ -211,6 +234,7 @@ const openOwnedRuntime = async ({
     runtime,
     stdio,
     ...(provider ? { provider } : {}),
+    ...(planLogin ? { planLogin } : {}),
   });
   const session = openRuntimeSession({
     config,

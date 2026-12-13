@@ -1,7 +1,8 @@
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, readdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { writeFileAtomic } from '../../../files.ts';
+import type { PlanAuth } from '@malm/eval-contracts';
 import { CliError } from '../../../errors.ts';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
@@ -17,6 +18,7 @@ import {
 } from '../../../server/lifecycle.ts';
 import { runProcess } from '../../../server/process.ts';
 import { selectedLocalServer } from '../../origin.ts';
+import { readServerState } from '../../../server/state.ts';
 import { readExecution } from '../execution/access.ts';
 
 /** The controller derives this name; the submission never sends it. */
@@ -121,8 +123,45 @@ const listPlanSecrets = async (input: {
 };
 
 const malmHome = (): string => resolve(process.env['MALM_HOME'] ?? join(homedir(), '.malm'));
+const planSecretDirectory = (): string => join(malmHome(), 'server', 'plan-secrets');
 const planSecretRecordPath = (executionId: string): string =>
-  join(malmHome(), 'server', 'plan-secrets', `${executionId}.json`);
+  join(planSecretDirectory(), `${executionId}.json`);
+
+/** The per-execution login file a sandbox Docker run uploads from this machine. */
+export const planLoginFilePath = (plan: PlanAuth, executionId: string): string =>
+  join(
+    planSecretDirectory(),
+    `${executionId}.${plan === 'claude-plan' ? 'claude-token' : 'chatgpt-auth.json'}`,
+  );
+
+/** Write one execution's plan login 0600, beside the metadata record the sweep reads. */
+export const writePlanLoginFile = async (
+  plan: PlanAuth,
+  executionId: string,
+  content: string,
+): Promise<void> => {
+  const path = planLoginFilePath(plan, executionId);
+  await writeFileAtomic(path, content);
+};
+
+/** Every login file this execution may have, whether or not it was written. */
+const executionLoginFiles = (executionId: string) =>
+  (['claude-plan', 'chatgpt-plan'] as const).map((plan) => planLoginFilePath(plan, executionId));
+
+export const removePlanLoginFiles = async (executionId: string): Promise<void> => {
+  await Promise.all(executionLoginFiles(executionId).map((path) => rm(path, { force: true })));
+};
+
+/** The execution ids with a local metadata record, as the sweep lists them. */
+const recordedPlanExecutionIds = async (): Promise<string[]> => {
+  try {
+    return (await readdir(planSecretDirectory()))
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => name.slice(0, -'.json'.length));
+  } catch {
+    return [];
+  }
+};
 
 /** Metadata only: the token is never written here or anywhere else on disk. */
 export const writePlanSecretRecord = async (record: PlanSecretRecord): Promise<void> => {
@@ -180,17 +219,24 @@ const executionMissing = (error: unknown): boolean => {
 };
 
 /**
- * Remove this execution's Secret and metadata. A no-op when no plan Secret was
- * recorded, so ordinary watch/cancel commands never touch Kubernetes secrets.
- * The local record is dropped only after the Secret delete succeeds.
+ * Remove this execution's Secret or local login files and metadata. A no-op when
+ * no plan was recorded, so ordinary watch/cancel commands never touch plan state.
+ * The local record is dropped only after the delete succeeds.
  */
 export const deleteRecordedPlanSecret = async (
   accountOptions: AccountOptions,
   executionId: string,
   dependencies: { run?: typeof runProcess } = {},
 ): Promise<boolean> => {
-  if (!(await readPlanSecretRecord(executionId))) {
+  const record = await readPlanSecretRecord(executionId);
+  if (!record) {
     return false;
+  }
+  // A Compose server has no cluster: this machine's login files are the plan state.
+  if ((await readServerState())?.runtime === 'compose') {
+    await removePlanLoginFiles(executionId);
+    await removePlanSecretRecord(executionId);
+    return true;
   }
   const run = dependencies.run ?? runProcess;
   const scope = await planTarget(accountOptions, run);
@@ -199,6 +245,7 @@ export const deleteRecordedPlanSecret = async (
   }
   const deleted = await deletePlanSecret({ ...scope, executionId });
   if (deleted) {
+    await removePlanLoginFiles(executionId);
     await removePlanSecretRecord(executionId);
   }
   return deleted;
@@ -245,8 +292,39 @@ const sweepPlanSecret = async (
   if (!status || !removable.has(status) || !(await deletePlanSecret({ ...scope, executionId }))) {
     return false;
   }
+  await removePlanLoginFiles(executionId);
   await removePlanSecretRecord(executionId);
   return true;
+};
+
+/** Remove one local login the API reports terminal; false leaves it for a later sweep. */
+const sweepLocalPlanLogin = async (
+  executionId: string,
+  currentAccount: () => Promise<Account>,
+): Promise<boolean> => {
+  const record = await readPlanSecretRecord(executionId);
+  const status = record && (await recordedExecutionStatus(record, currentAccount));
+  if (!status || !removable.has(status)) {
+    return false;
+  }
+  await removePlanLoginFiles(executionId);
+  await removePlanSecretRecord(executionId);
+  return true;
+};
+
+/** Remove the login files whose executions the API reports terminal or definitely missing. */
+const sweepLocalPlanLogins = async (
+  accountOptions: AccountOptions,
+): Promise<{ deleted: number }> => {
+  let account: Account | undefined;
+  const currentAccount = async () => (account ??= await loadAccount(accountOptions));
+  let deleted = 0;
+  for (const executionId of await recordedPlanExecutionIds()) {
+    if (await sweepLocalPlanLogin(executionId, currentAccount)) {
+      deleted += 1;
+    }
+  }
+  return { deleted };
 };
 
 /**
@@ -257,11 +335,10 @@ const sweepPlanSecret = async (
  * Anything else (network, 5xx, auth, an expired session) is left for a later
  * sweep; a Secret without a local record is not this machine's to delete.
  */
-export const sweepTerminalPlanSecrets = async (
+const sweepClusterPlanSecrets = async (
   accountOptions: AccountOptions,
-  dependencies: { run?: typeof runProcess } = {},
+  run: typeof runProcess,
 ): Promise<{ deleted: number }> => {
-  const run = dependencies.run ?? runProcess;
   const scope = await planTarget(accountOptions, run);
   if (!scope) {
     return { deleted: 0 };
@@ -279,4 +356,15 @@ export const sweepTerminalPlanSecrets = async (
     }
   }
   return { deleted };
+};
+
+export const sweepTerminalPlanSecrets = async (
+  accountOptions: AccountOptions,
+  dependencies: { run?: typeof runProcess } = {},
+): Promise<{ deleted: number }> => {
+  // A Compose server keeps this machine's login files instead of cluster Secrets.
+  if ((await readServerState())?.runtime === 'compose') {
+    return sweepLocalPlanLogins(accountOptions);
+  }
+  return sweepClusterPlanSecrets(accountOptions, dependencies.run ?? runProcess);
 };
