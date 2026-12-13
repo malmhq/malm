@@ -323,16 +323,16 @@ describe('the repo .env', () => {
         '# other secrets stay out',
         'ANTHROPIC_API_KEY_DUC=first',
         'E2B_API_KEY="quoted"',
-        'export DAYTONA_API_KEY=exported',
+        'export OPENAI_API_KEY=exported',
         'ANTHROPIC_API_KEY_DUC=second # trailing note',
         'OPENROUTER_API_KEY=ignored',
       ].join('\n'),
-      ['ANTHROPIC_API_KEY_DUC', 'E2B_API_KEY', 'DAYTONA_API_KEY'],
+      ['ANTHROPIC_API_KEY_DUC', 'E2B_API_KEY', 'OPENAI_API_KEY'],
     );
     expect(parsed).toStrictEqual({
       ANTHROPIC_API_KEY_DUC: 'second',
       E2B_API_KEY: 'quoted',
-      DAYTONA_API_KEY: 'exported',
+      OPENAI_API_KEY: 'exported',
     });
     expect(parseEnvFile('EMPTY=# note', ['EMPTY'])).toStrictEqual({ EMPTY: '' });
   });

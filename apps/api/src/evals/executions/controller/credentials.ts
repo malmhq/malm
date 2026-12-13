@@ -18,13 +18,13 @@ import {
   observationSecretReference as observationConnectionReference,
   readExecutionSecrets as readExecutionConnections,
 } from '../../secrets.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { secretOAuth as connectionOAuth } from '../../../secrets/oauth.ts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerActionEligible, withControllerAction } from './actions/ownership.ts';
 import {
   secretKeyUnavailable as connectionKeyUnavailable,
-  loadSecretCipher as loadConnectionCipher,
+  loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
@@ -51,7 +51,7 @@ type ConfiguredValue = NonNullable<EvalConfig['env']>[string];
 type ConnectionReference = Extract<ConfiguredValue, { secret: string }>;
 type ControllerCredentialConfig = Pick<
   ExecutionControllerConfig,
-  'CONNECTION_KEYS_FILE' | 'CONTROLLER_REHEARSAL'
+  'SECRET_KEYS_FILE' | 'CONTROLLER_REHEARSAL'
 >;
 
 /** One trial's or preparation's target credential delivery. */
@@ -75,7 +75,7 @@ const readScopedConnections = async (
   client: Transaction,
   { scope, evaluation }: TargetCredentialRequest,
 ) => {
-  await scopeControllerConnections(client, scope.org_id);
+  await scopeControllerSecrets(client, scope.org_id);
   return readExecutionConnections(client, { orgId: scope.org_id, config: evaluation });
 };
 
@@ -125,7 +125,7 @@ const connectionSecretSource = async (
   request: TargetCredentialRequest,
   { rows, observerIds }: Pick<SecretSource, 'rows' | 'observerIds'>,
 ): Promise<SecretSource> => {
-  const cipher = rows.length ? await loadConnectionCipher(config.CONNECTION_KEYS_FILE) : undefined;
+  const cipher = rows.length ? await loadSecretCipher(config.SECRET_KEYS_FILE) : undefined;
   const values = new Map<string, string | undefined>();
   if (rows.length) {
     if (!cipher) {
@@ -152,7 +152,7 @@ const refreshedOAuth = async (
   const { pool, scope } = request;
   const tenant: Parameters<typeof service.runtime>[0] = (work) =>
     pool.transaction(async (tx) => {
-      await scopeControllerConnections(tx, scope.org_id);
+      await scopeControllerSecrets(tx, scope.org_id);
       return work(tx, { id: scope.org_id });
     });
   try {

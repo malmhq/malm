@@ -18,7 +18,7 @@ import {
 import { readExecutionSecrets } from '../../apps/api/src/evals/secrets.ts';
 import {
   controllerCredentialsLive,
-  scopeControllerConnections,
+  scopeControllerSecrets,
 } from '../../apps/api/src/evals/executions/controller/credential-gates.ts';
 import { controllerTargetCredentials } from '../../apps/api/src/evals/executions/controller/credentials.ts';
 import { inOrganization } from '../../apps/api/src/database/client.ts';
@@ -169,7 +169,7 @@ test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', 
   expect(readiness.blockers).toStrictEqual([]);
   const read = (orgId: string) =>
     controllerDb.transaction(async (tx) => {
-      await scopeControllerConnections(tx, orgId);
+      await scopeControllerSecrets(tx, orgId);
       return readExecutionSecrets(tx, { orgId, config });
     });
   const [saved] = await read(orgA);
@@ -211,7 +211,7 @@ test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', 
     });
     const resolve = () =>
       controllerTargetCredentials(
-        { CONNECTION_KEYS_FILE: key, CONTROLLER_REHEARSAL: '0' },
+        { SECRET_KEYS_FILE: key, CONTROLLER_REHEARSAL: '0' },
         {
           pool: controllerDb,
           scope,

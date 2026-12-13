@@ -83,12 +83,14 @@ test('the malm-on-malm eval runs all three agents on the published CLI', async (
   expect(
     hostedEvalConfigSchema.parse({ ...config, evaluation_id: crypto.randomUUID() }),
   ).toBeDefined();
+  const cli = parseJson(await readFile('apps/cli/package.json', 'utf8'));
+  expect.assert(isJsonObject(cli));
   expect({
     source: config.source,
     agents: config.agents.map((agent) => agent.kind),
     scenarios: config.scenarios.map((scenario) => scenario.id),
   }).toStrictEqual({
-    source: { kind: 'npm', package: '@malmhq/malm', version: '0.2.0' },
+    source: { kind: 'npm', package: '@malmhq/malm', version: cli['version'] },
     agents: ['claude', 'codex', 'opencode'],
     scenarios: [
       'author-vitest-eval',
@@ -97,7 +99,7 @@ test('the malm-on-malm eval runs all three agents on the published CLI', async (
       'first-run-onboarding',
       'no-server-recovery',
       'server-lifecycle',
-      'set-up-ai-providers',
+      'set-up-model-secrets',
       'readiness-check',
       'fix-broken-config',
       'story-1-docs-eval',

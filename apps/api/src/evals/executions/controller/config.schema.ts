@@ -21,7 +21,7 @@ export const executionControllerConfigSchema = z
   .object({
     CONTROLLER_DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
     CONTROLLER_DATABASE_CA_PATH: absolute.default('/var/lib/malm-controller/postgres-ca.crt'),
-    CONNECTION_KEYS_FILE: z.string().min(1).optional(),
+    SECRET_KEYS_FILE: z.string().min(1).optional(),
     CONTROLLER_ID: z.uuid(),
     CONTROLLER_METRICS_PORT: z.coerce.number().int().min(1024).max(65535).default(3115),
     CONTROLLER_TRIALS_PER_RUNTIME: z.coerce.number().int().min(1).default(1),

@@ -40,7 +40,7 @@ const providerModelRule = async ({
 }): Promise<ProviderRuntime['modelSecret']> => {
   const secret = await controllerModelSecret({
     pool,
-    keysFile: config.CONNECTION_KEYS_FILE,
+    keysFile: config.SECRET_KEYS_FILE,
     orgId: scope.org_id,
     agent: member.agent,
   });
@@ -104,7 +104,7 @@ export const deliveredModelKey = async ({
   }
   const secret = await controllerModelSecret({
     pool,
-    keysFile: config.CONNECTION_KEYS_FILE,
+    keysFile: config.SECRET_KEYS_FILE,
     orgId: scope.org_id,
     agent,
   });

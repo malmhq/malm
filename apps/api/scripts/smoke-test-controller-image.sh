@@ -162,7 +162,7 @@ run /bin/sh -c '
 set -eu
 for path in \
   /root/.kube /root/.docker /root/.aws /root/.npmrc /root/.netrc \
-  /etc/docker /etc/kubernetes /etc/rancher; do
+  /etc/docker; do
   if [ -e "$path" ]; then
     echo "error: unexpected credential path ${path}" >&2
     exit 1
@@ -172,7 +172,6 @@ unexpected=$(find / -xdev \
   \( -path /proc -o -path /sys -o -path /dev \) -prune -o \
   -type f \( \
     -name .env -o -name ".env.*" -o \
-    -iname "*kubeconfig*" -o \
     -name .npmrc -o -name .netrc -o -name .dockercfg -o \
     -name id_rsa -o -name id_ed25519 -o -name id_ecdsa \
   \) -print)

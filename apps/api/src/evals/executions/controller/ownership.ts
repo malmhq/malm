@@ -11,7 +11,7 @@ import {
 } from './ownership.schema.ts';
 import type { z } from 'zod';
 import { initialTrialCapture } from './capture/reservation.ts';
-import { controllerCredentialsLive, scopeControllerConnections } from './credential-gates.ts';
+import { controllerCredentialsLive, scopeControllerSecrets } from './credential-gates.ts';
 import { names, refines } from './sandbox/identity.ts';
 
 /**
@@ -20,7 +20,7 @@ import { names, refines } from './sandbox/identity.ts';
  * execution of the same organization never waits for it.
  */
 export const lockAttempt = async (client: Transaction, scope: ControllerScope) => {
-  await scopeControllerConnections(client, scope.org_id);
+  await scopeControllerSecrets(client, scope.org_id);
   const organization = await client
     .select({
       live: sql<boolean>`status='active'`,
@@ -58,7 +58,7 @@ export const attemptKey = (scope: ControllerScope) =>
 export const claimTrialAttempt = async (pool: Database, value: ControllerScope) => {
   const claim = controllerScopeSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, claim.org_id);
+    await scopeControllerSecrets(client, claim.org_id);
     const { row, eligible } = await lockAttempt(client, claim);
     await client.execute(
       sql`UPDATE malm.executions SET last_admission_at=clock_timestamp() WHERE org_id=${claim.org_id}::uuid AND id=${claim.execution_id}::uuid`,

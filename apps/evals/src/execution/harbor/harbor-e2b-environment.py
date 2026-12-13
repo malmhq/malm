@@ -121,7 +121,7 @@ def set_sandbox_reporter(reporter):
 
 
 class MalmE2BEnvironment(E2BEnvironment):
-    # Provider sandboxes run Malm's prepared image, which already carries the agent.
+    # Provider sandboxes run Malm's one runtime template, which already carries the agent.
     prepared_agent_image = True
 
     @classmethod

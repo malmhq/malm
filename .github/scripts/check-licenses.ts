@@ -55,7 +55,6 @@ const manual: Manual[] = [
   python('e2b', '2.67.1', 'MIT'),
   python('harbor', '0.22.0', 'Apache-2.0'),
   python('harbor-rewardkit', '0.2.3', 'Apache-2.0'),
-  python('kubernetes', '37.0.1', 'Apache-2.0'),
   image('node', '22.23.5-bookworm-slim', 'MIT'),
   image('python', '3.12.16-slim-bookworm', 'PSF-2.0'),
   image('postgres', '18.7-bookworm', 'PostgreSQL'),

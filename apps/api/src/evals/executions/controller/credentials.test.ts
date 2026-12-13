@@ -38,7 +38,7 @@ vi.mock('./actions/ownership.ts', async (importOriginal) => ({
   withControllerAction: (await import('./credentials.fixture.ts')).host.withAction,
 }));
 vi.mock('./credential-gates.ts', async () => ({
-  scopeControllerConnections: (await import('./credentials.fixture.ts')).host.scopeConnections,
+  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeConnections,
 }));
 vi.mock('../../secrets.ts', async (importOriginal) => ({
   ...(await importOriginal()),

@@ -149,7 +149,7 @@ const failLocal = async (
 
 /**
  * A local preparation launches no sandbox: it commits its candidate, or closes
- * with a cause. There is never a pod stop proof to record or recover.
+ * with a cause. There is never a stop proof to record or recover.
  */
 export const finishLocalPreparation = async (context: PreparationContext, error?: unknown) => {
   const local = context.local;

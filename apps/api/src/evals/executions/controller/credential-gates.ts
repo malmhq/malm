@@ -10,7 +10,7 @@ import type { z } from 'zod';
 import type { controllerCredentialPolicySchema } from './credentials.schema.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 
-export const scopeControllerConnections = async (client: Transaction, orgId: string) => {
+export const scopeControllerSecrets = async (client: Transaction, orgId: string) => {
   await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
 };
 
@@ -54,7 +54,7 @@ export const controllerPreparationCredentialsLive = async (
   }
   const observers = observationConnectionReference(config).flatMap(({ id }) => (id ? [id] : []));
   const observerIds = sql`${JSON.stringify(observers)}::jsonb`;
-  await scopeControllerConnections(client, orgId);
+  await scopeControllerSecrets(client, orgId);
   const result = await client.execute(sql`SELECT NOT EXISTS(
     SELECT 1 FROM unnest(${sql.param(references)}::text[]) r(reference)
     WHERE NOT EXISTS(
@@ -84,7 +84,7 @@ export const controllerCredentialsLive = async (
   },
   pendingPolicy: z.infer<typeof controllerCredentialPolicySchema>[] = [],
 ) => {
-  await scopeControllerConnections(client, scope.org_id);
+  await scopeControllerSecrets(client, scope.org_id);
   const observerIds = sql`COALESCE((
     SELECT jsonb_agg(s->'observation'->'read_secret'->>'id')
     FROM jsonb_array_elements(e.config->'scenarios') s

@@ -9,7 +9,7 @@ import {
   type controllerAttemptRowSchema,
 } from './ownership.schema.ts';
 import type { z } from 'zod';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
 import { attemptKey, lockAttempt, withControllerAttempt } from './ownership.ts';
 
@@ -103,7 +103,7 @@ export const releaseUnstartedTrial = (
   value: z.infer<typeof controllerNoStartProofSchema>,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const proof = controllerNoStartProofSchema.parse(value);
     const { row } = await lockAttempt(client, scope);
     const unitMismatch = noStartUnitMismatch(scope, proof);

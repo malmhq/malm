@@ -31,7 +31,7 @@ from an environment variable or stdin, never from arguments.
 ## Encryption
 
 Values are encrypted with AES-256-GCM, bound to `[org_id, id, revision]`
-(`secrets/encryption.ts`). The key file at `CONNECTION_KEYS_FILE` is JSON
+(`secrets/encryption.ts`). The key file at `SECRET_KEYS_FILE` is JSON
 `{ "active": "<id>", "keys": { "<id>": "<64 hex>" } }`. Startup fails if it is
 not a regular file, is over 16 KiB, or is readable by group or others. With no
 key file, secret routes return `503 SECRET_UNAVAILABLE`.
@@ -67,7 +67,7 @@ the provider or stop work already running.
 
 ## Configuration
 
-The Compose project mounts `secret-keys.json` as `CONNECTION_KEYS_FILE` for the
+The Compose project mounts `secret-keys.json` as `SECRET_KEYS_FILE` for the
 API, report publisher and controller. OAuth sign-in needs
 `SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
 API accepts a loopback `http://127.0.0.1:<port>` callback only in its local

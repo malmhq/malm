@@ -2,7 +2,7 @@ import type { Database } from '../../../../database/connection.ts';
 import { dockerSandboxProvider } from '@malm/contracts';
 import { readSandboxSelection } from '../../../../sandboxes/service.ts';
 import type { SandboxSelection } from '@malm/contracts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 
 /**
  * The organization's sandbox choice under the controller's own tenant scope. The
@@ -13,7 +13,7 @@ export const readControllerSandboxSelection = (
   orgId: string,
 ): Promise<SandboxSelection> =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, orgId);
+    await scopeControllerSecrets(client, orgId);
     return readSandboxSelection(client, orgId);
   });
 

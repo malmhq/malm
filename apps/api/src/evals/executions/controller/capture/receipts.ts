@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { trialReleaseReceiptRowSchema } from './trial-capture.schema.ts';
 import { trialCaptureKey } from './verify.ts';
 import { releaseProves } from '../sandbox/identity.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 
 /**
  * A released, verified capture opens one automatic trial action: a review when
@@ -78,7 +78,7 @@ const releasedEvidenceDiffers = (
 export const readTrialReleaseReceipt = async (pool: Database, value: ControllerScope) => {
   const scope = controllerScopeSchema.parse(value);
   const rows = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     return client.execute(sql`SELECT a.capture,a.checkpoint,a.sandbox,a.retention_state,e.status
       FROM malm.attempts a JOIN malm.executions e ON e.id=a.execution_id AND e.org_id=a.org_id
       WHERE a.org_id=${scope.org_id}::uuid AND a.execution_id=${scope.execution_id}::uuid
@@ -122,7 +122,7 @@ export const acknowledgeTrialReleaseReceipt = async (pool: Database, scope: Cont
     return;
   }
   await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id}::uuid FOR SHARE`,
     );

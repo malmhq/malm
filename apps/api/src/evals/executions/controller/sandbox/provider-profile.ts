@@ -10,7 +10,7 @@ import {
 } from '../../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
 
 /** What Malm knows about one Harbor sandbox provider, in the only place that knows it. */
@@ -73,7 +73,7 @@ export const readSandboxProviderKey = async ({
     );
   }
   const rows = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, orgId);
+    await scopeControllerSecrets(client, orgId);
     const result = await client.execute(
       sql`SELECT org_id,id,revision,key_id,encrypted_token FROM malm.secrets
         WHERE org_id=${orgId}::uuid AND name=${selection.secret}
@@ -87,7 +87,7 @@ export const readSandboxProviderKey = async ({
       `The ${selection.provider} sandbox secret ${selection.secret} is missing, disabled or not a sandbox secret; add it with malm secrets add --use sandbox.`,
     );
   }
-  const cipher = await loadSecretCipher(config.CONNECTION_KEYS_FILE);
+  const cipher = await loadSecretCipher(config.SECRET_KEYS_FILE);
   if (!cipher) {
     throw secretKeyUnavailable();
   }

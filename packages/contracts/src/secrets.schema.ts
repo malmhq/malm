@@ -12,7 +12,7 @@ export const secretNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u);
  * trial controller's credential admission.
  */
 export const isReservedEnvironmentName = (name: string): boolean =>
-  /DATABASE|S3_|HCLOUD|KUBECONFIG/u.test(name) ||
+  /DATABASE|S3_|HCLOUD/u.test(name) ||
   /^TRIAL_MODEL_KEY(?:_|$)/u.test(name) ||
   name === 'MALM_REVIEWER_NONCE';
 /** Maximum length of a single credential value: 16 KiB, in UTF-16 code units. */

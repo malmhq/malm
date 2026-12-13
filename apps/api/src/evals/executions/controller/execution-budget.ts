@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerCapacitySchema } from './ownership.schema.ts';
 import { claimTrialAttempt } from './ownership.ts';
 
@@ -25,7 +25,7 @@ export const executionBudgetFull = async (
 /** Claim a queued trial only while its execution has a free slot; reviews hold slots too. */
 export const claimTrialWithinBudget = async (pool: Database, claim: ControllerScope) => {
   const full = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, claim.org_id);
+    await scopeControllerSecrets(client, claim.org_id);
     return executionBudgetFull(client, claim);
   });
   return full ? null : claimTrialAttempt(pool, claim);
