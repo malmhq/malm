@@ -149,6 +149,67 @@ class ProviderKeyTest(unittest.IsolatedAsyncioTestCase):
 
 
 class DockerFindTest(unittest.TestCase):
+    @staticmethod
+    def fake_docker(project_ids, execution_ids, network_ids=()):
+        """Answer each docker command by the labels it filters on, as the daemon would."""
+
+        def run(command, **_kwargs):
+            text = ' '.join(command)
+            if 'docker network ls' in text:
+                ids = network_ids
+            elif 'com.malm.evaluation-run' in text:
+                ids = execution_ids
+            else:
+                ids = project_ids
+            return SimpleNamespace(returncode=0, stdout=''.join(f'{value}\n' for value in ids), stderr='')
+
+        return run
+
+    def test_a_crash_recovery_stop_removes_sidecars_and_the_project_network(self):
+        # Only `main` carries the execution label, so a project-wide stop is the
+        # only way to remove a sidecar and the network a crash left behind.
+        with patch.object(
+            module.subprocess,
+            'run',
+            side_effect=self.fake_docker(['main-1', 'sidecar-1'], ['main-1'], ['network-1']),
+        ) as run:
+            self.assertEqual(
+                module.docker_kill(
+                    {
+                        'labels': {
+                            'malm.io/trial': 'scenario-1',
+                            'malm.io/attempt': '1',
+                            'malm.io/execution': 'execution-1',
+                        }
+                    }
+                ),
+                {'stopped': True},
+            )
+        commands = [' '.join(call.args[0]) for call in run.call_args_list]
+        self.assertIn('docker rm -f main-1 sidecar-1', commands)
+        self.assertIn('docker network rm network-1', commands)
+
+    def test_another_executions_project_of_the_same_name_is_left_alone(self):
+        with patch.object(
+            module.subprocess,
+            'run',
+            side_effect=self.fake_docker(['main-1'], []),
+        ) as run:
+            self.assertEqual(
+                module.docker_kill(
+                    {
+                        'labels': {
+                            'malm.io/trial': 'scenario-1',
+                            'malm.io/attempt': '1',
+                            'malm.io/execution': 'execution-1',
+                        }
+                    }
+                ),
+                {'stopped': True},
+            )
+        commands = [' '.join(call.args[0]) for call in run.call_args_list]
+        self.assertFalse([command for command in commands if command.startswith('docker rm')])
+
     def test_the_project_is_looked_up_and_removed(self):
         listed = SimpleNamespace(returncode=0, stdout='container-1\n', stderr='')
         with patch.object(module.subprocess, 'run', return_value=listed):
@@ -181,7 +242,7 @@ class DockerFindTest(unittest.TestCase):
             )
             self.assertEqual(module.docker_kill({'sandbox_id': 'scenario-1__a1__env'}), {'stopped': True})
         removed = SimpleNamespace(returncode=0, stdout='', stderr='')
-        with patch.object(module.subprocess, 'run', side_effect=[listed, removed]):
+        with patch.object(module.subprocess, 'run', side_effect=[listed, removed, removed]):
             self.assertEqual(
                 module.docker_kill({'sandbox_id': 'scenario-1__a1__env'}), {'stopped': True}
             )

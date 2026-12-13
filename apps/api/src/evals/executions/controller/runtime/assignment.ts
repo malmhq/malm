@@ -38,6 +38,8 @@ export type RuntimePlan = {
     /** The provider SDK's key variable and value, passed only to the local Harbor child. */
     keyEnv?: string | null;
     key?: string;
+    /** The real model key a proxy-less sandbox holds, redacted from every output. */
+    deliveredModelKey?: string;
   };
 };
 
@@ -81,7 +83,31 @@ const runtimeProvider = ({ config, provider }: RuntimePlan) =>
       }
     : {};
 
-const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
+/** The part of a runtime plan the trial's model credentials are built from. */
+type EnvironmentPlan = {
+  first: {
+    targets: Pick<RuntimeMember['targets'], 'environment'>;
+    work: { config: Pick<RuntimeMember['work']['config'], 'env'> };
+  };
+  members: Map<
+    string,
+    Pick<RuntimeMember, 'credential' | 'modelName'> & {
+      model: Pick<RuntimeMember['model'], 'nonce'>;
+    }
+  >;
+  group: RuntimePlan['group'];
+  provider?: { deliveredModelKey?: string } | undefined;
+};
+
+const credentialValue = (provider: EnvironmentPlan['provider'], nonce: string) =>
+  provider?.deliveredModelKey ?? nonce;
+
+/**
+ * The trial's model credential values. A proxied sandbox holds a placeholder that
+ * its proxy swaps; a delivered one (Docker) holds the real key, because nothing
+ * between the trial and the provider would add it.
+ */
+export const runtimeEnvironment = ({ first, members, group, provider }: EnvironmentPlan) => {
   const environment = { ...first.targets.environment };
   const reserved = new Set([...members.values()].map((member) => member.credential));
   for (const member of members.values()) {
@@ -95,7 +121,7 @@ const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
     environment[member.modelName] = member.model.nonce;
   }
   for (const member of members.values()) {
-    environment[member.credential] = member.model.nonce;
+    environment[member.credential] = credentialValue(provider, member.model.nonce);
   }
   return environment;
 };

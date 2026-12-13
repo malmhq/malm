@@ -25,6 +25,26 @@ export const localChildFraming = (entry: BoundedChildInput['entry']) => {
 };
 
 /** The local entry runs in this controller container, from its sealed runtime directory. */
+export const localChildEnvironment = (
+  config: ExecutionControllerConfig,
+  entry: BoundedChildInput['entry'],
+): Record<string, string> | undefined => {
+  if (entry === 'controller-prepare.js') {
+    // Preparation stages its install check in MALM_HOME, then bind-mounts that
+    // directory into a container on the host daemon. The controller state
+    // directory is mounted at the same absolute path on both sides, so the
+    // daemon resolves what this container wrote.
+    return { MALM_HOME: join(config.CONTROLLER_STATE_DIRECTORY, 'local-preparation') };
+  }
+  if (entry === 'provider.js') {
+    // The provider runtime starts Harbor from the interpreter this image pins;
+    // its own fallback (~/.malm) is not where the image installs it.
+    return { CONTROLLER_PYTHON: config.CONTROLLER_PYTHON };
+  }
+  return undefined;
+};
+
+/** The local entry runs in this controller container, from its sealed runtime directory. */
 export const localChild = async (
   config: ExecutionControllerConfig,
   input: BoundedChildInput,
@@ -37,22 +57,13 @@ export const localChild = async (
     join(config.CONTROLLER_RUNTIME_DIRECTORY, 'dist', input.entry),
     ...(input.entry === 'provider.js' ? ['--controller-stdio'] : ['--controller-local']),
   ];
+  const environment = localChildEnvironment(config, input.entry);
   const stream = spawnProcessStream(
     config,
     {
       file: process.execPath,
       args,
-      // Preparation stages its install check in MALM_HOME, then bind-mounts that
-      // directory into a container on the host daemon. The controller state
-      // directory is mounted at the same absolute path on both sides, so the
-      // daemon resolves what this container wrote.
-      ...(input.entry === 'controller-prepare.js'
-        ? {
-            environment: {
-              MALM_HOME: join(config.CONTROLLER_STATE_DIRECTORY, 'local-preparation'),
-            },
-          }
-        : {}),
+      ...(environment ? { environment } : {}),
     },
     { ready: false, signal },
   );
