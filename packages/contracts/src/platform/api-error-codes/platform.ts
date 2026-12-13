@@ -93,6 +93,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
   },
+  SANDBOX_NETWORK_POLICY_UNSUPPORTED: {
+    status: 409,
+    meaning: 'The selected sandbox cannot enforce the eval’s sealed network.',
+  },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
     meaning: 'Harbor does not offer this sandbox provider.',
@@ -107,7 +111,7 @@ export const platformErrorCodes = {
   },
   SANDBOX_SECRET_UNEXPECTED: {
     status: 400,
-    meaning: 'Kubernetes takes no sandbox secret.',
+    meaning: 'A local sandbox (docker or kubernetes) takes no sandbox secret.',
   },
   SANDBOX_SECRET_USE_INVALID: {
     status: 409,

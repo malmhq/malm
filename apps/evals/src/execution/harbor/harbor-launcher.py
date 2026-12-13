@@ -27,14 +27,18 @@ assignment_spec.loader.exec_module(assignment_module)
 
 KUBERNETES_IMPORT = 'malm_kubernetes:KubernetesEnvironment'
 E2B_IMPORT = 'malm_e2b:MalmE2BEnvironment'
-# The launcher accepts Malm's Kubernetes environment and Harbor's stock
-# environments by name. A provider runs Malm's subclass, which caps the sandbox
-# lifetime and adds the model-key rule, instead of Harbor's stock class.
+# The launcher accepts Malm's Kubernetes environment, Harbor's own local Docker
+# environment, and stock provider environments by name. A provider with a Malm
+# subclass (E2B today) caps the sandbox lifetime and adds the model-key rule
+# instead of Harbor's stock class. Local Docker runs Harbor's stock environment:
+# there is no provider proxy, so the key is delivered into the sandbox.
 ADAPTERS = {
     KUBERNETES_IMPORT: ('kubernetes', 'malm_kubernetes', 'harbor-kubernetes-environment.py'),
     E2B_IMPORT: ('provider', 'malm_e2b', 'harbor-e2b-environment.py'),
 }
 PROVIDER_ENVIRONMENTS = {EnvironmentType.E2B: E2B_IMPORT}
+# Stock environments Malm adds no subclass to; Harbor builds its own class.
+LOCAL_ENVIRONMENTS = {EnvironmentType.DOCKER}
 DIRECT_AGENTS = (
     'malm_agents:DirectClaudeCode',
     'malm_agents:PreparedCodex',
@@ -47,9 +51,12 @@ SANDBOX_PROXY_KEY = 'malm-sandbox-proxy-placeholder'
 
 
 def configure_environment(config):
-    """Accept a stock provider name or Malm's own environment; return how it runs."""
+    """Accept a stock local or provider environment, or Malm's own; return how it runs."""
     environment = config.environment
     if environment.import_path is None:
+        if environment.type in LOCAL_ENVIRONMENTS:
+            # Harbor constructs its own DockerEnvironment; Malm adds no subclass.
+            return 'local', None, None
         replacement = PROVIDER_ENVIRONMENTS.get(environment.type)
         if replacement is None:
             name = environment.type.value if environment.type is not None else 'unknown'
@@ -126,7 +133,7 @@ async def main():
         raise RuntimeError('Assignment workspace differs from the launcher directory')
     passed = list(sys.argv[2:])
     kind, module_name, module_file = configure_environment(config)
-    environment_module = load_environment_module(module_name, module_file)
+    environment_module = load_environment_module(module_name, module_file) if module_file else None
     provider = kind == 'provider'
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
     if provider:
@@ -230,7 +237,7 @@ async def main():
                 message['observed_coding_agent_version'] = event.result.agent_info.version
 
         reply = await bridge.request(message)
-        if event.event == TrialEvent.START and not provider:
+        if event.event == TrialEvent.START and kind == 'kubernetes':
             if config.environment.kwargs['malm_kubernetes'].get('controller_managed'):
                 grant = reply['placement']
                 # Missing authority is enforced in the individual environment setup.

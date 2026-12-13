@@ -12,8 +12,8 @@ export const listSandboxes = (account: SandboxAccount): Promise<SandboxSettings>
   requestApiJson(account.origin, account.key, sandboxPath(account), sandboxSettingsSchema);
 
 /**
- * Choose the organization's sandbox; `kubernetes` takes no secret. Repeating the
- * same choice is safe, so an unconfirmed write points at reading it back.
+ * Choose the organization's sandbox; local `docker` takes no secret. Repeating
+ * the same choice is safe, so an unconfirmed write points at reading it back.
  */
 export const chooseSandbox = async (
   account: SandboxAccount,
