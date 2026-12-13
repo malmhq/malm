@@ -3,11 +3,7 @@ import type { Database, Transaction } from '../../../../database/connection.ts';
 import { ApiError, toJsonValue } from '@malm/contracts';
 import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import {
-  withControllerAction,
-  lockControllerActionWork,
-  markControllerActionUncertain,
-} from './ownership.ts';
+import { withControllerAction, lockControllerActionWork } from './ownership.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import { readTrialProgress } from '../../history/trials.ts';
 import { isControllerResultShapeUnavailable } from '../../../results/controller.ts';
@@ -57,9 +53,10 @@ export const pendingControllerReports = async (pool: Database, controllerId: str
           AND jsonb_typeof(e.selection->'manifest')='object'
           AND NOT EXISTS(SELECT 1 FROM malm.trial_actions t WHERE t.org_id=e.org_id AND t.execution_id=e.id
             AND (t.automatic_action IS NOT NULL OR (t.request_id=e.current_request_id AND
-              (t.state IN ('queued','requested','unknown') OR (t.reviewer->>'placement_requested'='true' AND t.reviewer->'release_proof'='null'::jsonb)))))
+              t.state IN ('queued','requested'))))
           AND ((s.action IS NOT NULL AND s.action->'scope'->>'request_id'=r.id::text
-              AND s.action->'scope'->>'controller_id'=${controllerId}
+              AND (s.action->'scope'->>'controller_id'=${controllerId}
+                OR NOT malm.controller_lock_held((s.action->'scope'->>'controller_id')::uuid))
               AND s.action->>'state'='finished' AND s.action->>'phase' IN ('trials','saved','preparation'))
             OR ((s.action IS NULL OR s.action->'scope'->>'request_id'<>r.id::text)
               AND ((s.preparation IS NULL AND e.cancel_requested_at IS NOT NULL) OR r.kind='rerun')))
@@ -109,7 +106,7 @@ const settleControllerReportUnavailable = (pool: Database, scope: Scope) =>
     );
   });
 
-/** The report action's catch: settle permanent evidence loss once; retry everything else. */
+/** The report action's catch: settle permanent evidence loss once; every other failure reruns the report. */
 export const handleControllerReportFailure = async (
   pool: Database,
   scope: Scope,
@@ -117,8 +114,6 @@ export const handleControllerReportFailure = async (
 ) => {
   if (controllerReportFailureIsPermanent(error)) {
     await settleControllerReportUnavailable(pool, scope);
-  } else {
-    await markControllerActionUncertain(pool, scope);
   }
 };
 
@@ -126,8 +121,7 @@ export const handleControllerReportFailure = async (
 export const requireReviewObligations = async (client: Transaction, scope: Scope) => {
   const held = await client.execute(
     sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid
-      AND (automatic_action IS NOT NULL OR state IN ('queued','requested','unknown')
-        OR (reviewer->>'placement_requested'='true' AND reviewer->'release_proof'='null'::jsonb)) LIMIT 1`,
+      AND (automatic_action IS NOT NULL OR state IN ('queued','requested')) LIMIT 1`,
   );
   if (held.rows.length) {
     throw conflict();
@@ -199,12 +193,8 @@ const requireClosedReport = async (client: Transaction, scope: Scope, row: WorkR
 /** Only an execution cancelled before preparation or a prepared, materialized rerun has no owner. */
 const unownedReportClaimable = (row: WorkRow) => {
   const cancelledBeforePreparation =
-    row.work_request.action === 'execute' &&
-    row.cancelled &&
-    !row.preparation &&
-    !row.prepared_image;
-  const rerun =
-    row.work_request.action === 'rerun' && row.prepared_image && row.materialization_complete;
+    row.work_request.action === 'execute' && row.cancelled && !row.preparation;
+  const rerun = row.work_request.action === 'rerun' && row.materialization_complete;
   return cancelledBeforePreparation || rerun;
 };
 
@@ -234,9 +224,22 @@ export const claimUnownedControllerReport = (pool: Database, value: Scope, artif
   });
 };
 
+/** A finished action whose controller is gone passes to the controller that reports it. */
+const adoptFinishedAction = (pool: Database, scope: Scope) =>
+  pool.transaction(async (client) => {
+    await scopeControllerConnections(client, scope.org_id);
+    await client.execute(sql`UPDATE malm.execution_states SET
+      action=jsonb_set(action,'{scope,controller_id}',to_jsonb(${scope.controller_id}::text)),updated_at=clock_timestamp()
+      WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
+        AND action->>'state'='finished' AND action->'scope'->>'request_id'=${scope.request_id}
+        AND action->'scope'->>'controller_id'<>${scope.controller_id}
+        AND NOT malm.controller_lock_held((action->'scope'->>'controller_id')::uuid)`);
+  });
+
 /** A terminal selection is frozen while its bounded result index is assembled. */
-export const claimControllerReport = (pool: Database, scope: Scope) =>
-  withControllerAction(pool, scope, async (client, row, action) => {
+export const claimControllerReport = async (pool: Database, scope: Scope) => {
+  await adoptFinishedAction(pool, scope);
+  return withControllerAction(pool, scope, async (client, row, action) => {
     if (action.phase === 'report') {
       return action;
     }
@@ -258,3 +261,4 @@ export const claimControllerReport = (pool: Database, scope: Scope) =>
     await recordReportClaim(client, scope);
     return next;
   });
+};

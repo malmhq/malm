@@ -192,7 +192,6 @@ test('result reads carry each recorded trial launch cause', async () => {
     execution: {
       ...execution,
       status_detail: {
-        review_release: { verified: 0, pending: 0, not_started: 0 },
         trial_failures: [cause],
       },
     },
@@ -285,7 +284,6 @@ test('a terminal execution reporting a missing observation with no pending clean
       unreleased: 0,
       unverified: 0,
     },
-    review_release: { verified: 0, pending: 0, not_started: 0 },
     report: { ready: false, status: null },
     timings: {
       requested_at: null,
@@ -383,7 +381,6 @@ test('a cancelled execution with every stop and release verified reports the rel
     total: 1,
     wait: null,
     release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 },
-    review_release: { verified: 0, pending: 0, not_started: 0 },
   };
   boundary.execution.mockResolvedValue({
     ...execution,
@@ -399,24 +396,19 @@ test('a cancelled execution with every stop and release verified reports the rel
 
 test.each([
   { release: { verified: 0, pending_receipt: 1, not_started: 0, unreleased: 0, unverified: 0 } },
-  { release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 } },
-])(
-  'a release with pending receipt or reviewer cleanup stays unverified: %j',
-  async ({ release }) => {
-    vi.useFakeTimers();
-    const status_detail = {
-      stage: 'cancelled',
-      total: 1,
-      wait: null,
-      release,
-      review_release: { verified: 0, pending: release.verified, not_started: 0 },
-    };
-    boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', status_detail });
-    try {
-      const result = await watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
-      expect(result.data.observation.resource_release).toBe('unverified');
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
+])('a release with a pending receipt stays unverified: %j', async ({ release }) => {
+  vi.useFakeTimers();
+  const status_detail = {
+    stage: 'cancelled',
+    total: 1,
+    wait: null,
+    release,
+  };
+  boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', status_detail });
+  try {
+    const result = await watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
+    expect(result.data.observation.resource_release).toBe('unverified');
+  } finally {
+    vi.useRealTimers();
+  }
+});

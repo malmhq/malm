@@ -1,9 +1,5 @@
 import type { ControllerProviderRuntimeReply } from '@malm/eval-contracts';
-import {
-  controllerSavedJudgeInvocationSchema,
-  analysisExecutionSchema,
-  linearObservationInvocationSchema,
-} from '@malm/eval-contracts';
+import { linearObservationInvocationSchema } from '@malm/eval-contracts';
 
 export type BoundedChildInput = {
   unit: string;
@@ -31,12 +27,6 @@ const assertAnalysisUnit = ({ entry, unit }: BoundedChildInput) => {
     throw new Error('Analysis requires its original scoped unit.');
   }
 };
-
-const isRecoveringReview = ({ entry, invocation }: BoundedChildInput) =>
-  (entry === 'controller-judge.js' &&
-    controllerSavedJudgeInvocationSchema.parse(invocation).recovery !== undefined) ||
-  (entry === 'controller-analysis.js' &&
-    analysisExecutionSchema.parse(invocation).recovery !== undefined);
 
 const savedGradeUnit = {
   pattern: /^malm-saved-grade-[a-f0-9]{32}(?:-[a-f0-9]{32})?$/u,
@@ -88,7 +78,6 @@ const assertLocalChannels = (input: BoundedChildInput) => {
 /** Rejects a child whose unit, invocation or channels differ from its sealed entry. */
 export const assertBoundedChildInput = (input: BoundedChildInput) => {
   assertAnalysisUnit(input);
-  const recovering = isRecoveringReview(input);
   assertScopedUnit(input);
   assertInspectorChannels(input);
   const observation =
@@ -96,5 +85,5 @@ export const assertBoundedChildInput = (input: BoundedChildInput) => {
       ? linearObservationInvocationSchema.parse(input.invocation)
       : null;
   assertLocalChannels(input);
-  return { recovering, observation };
+  return { observation };
 };

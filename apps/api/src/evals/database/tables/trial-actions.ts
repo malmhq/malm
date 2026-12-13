@@ -14,7 +14,6 @@ import {
 import {
   checkpointReferenceSchema,
   controllerExecutionActionSchema,
-  controllerSavedReviewerSchema,
   controllerSavedTrialHeadSchema,
 } from '@malm/eval-contracts';
 
@@ -54,7 +53,6 @@ export const trialActions = malm
       ),
       checkpoint: typedJson(checkpointReferenceSchema, 'trial_actions.checkpoint'),
       outcome: typedJson(controllerSavedTrialHeadSchema, 'trial_actions.outcome'),
-      reviewer: typedJson(controllerSavedReviewerSchema, 'trial_actions.reviewer'),
       automatic_action: typedJson(
         controllerExecutionActionSchema,
         'trial_actions.automatic_action',

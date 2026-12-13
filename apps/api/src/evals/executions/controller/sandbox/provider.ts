@@ -122,12 +122,6 @@ export const providerSandbox: SandboxAdapter = {
     // The key stays for the later release, which may need one more provider call.
     await kill(config, request, knownSandbox(request, sandbox).id);
   },
-  collect: () => {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'A provider review collects its own sandbox logs; there is no reviewer pod to collect.',
-    );
-  },
   release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
     const request = providerControlRequestSchema.parse(operation);
     const known = sandbox ? knownSandbox(request, sandbox) : null;

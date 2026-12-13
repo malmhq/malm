@@ -149,7 +149,7 @@ export const savedAnalysisSchema = z
     finished_at: z.iso.datetime().nullable().optional(),
     duration_seconds: z.number().nonnegative().nullable().optional(),
     reviewer: analysisReviewerSchema,
-    status: z.enum(['running', 'completed', 'error', 'cancelled', 'recovery_required']),
+    status: z.enum(['running', 'completed', 'error', 'cancelled']),
     message: z.string().nullable(),
     usage: z.record(z.string(), z.json()),
     facts: z.array(analysisFactSchema),

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import {
   controllerExecutionActionSchema,
-  controllerPreparedImageSchema,
   executionResourcesSchema,
   hostedEvalConfigSchema,
   inputReferenceSchema,
@@ -55,7 +54,6 @@ export const controllerActionWorkRowSchema = z
     controller_action: controllerExecutionActionSchema.nullable(),
     automatic_review_owner: controllerAutomaticReviewOwnerSchema.nullable(),
     preparation: preparedEvalCandidateSchema.nullable(),
-    prepared_image: controllerPreparedImageSchema.nullable(),
     status: z.string(),
     cancelled: z.boolean(),
     organization_live: z.boolean(),

@@ -66,7 +66,6 @@ const runtimeManifest = await verifyControllerRuntime(
   config.CONTROLLER_RUNTIME_SHA256,
 );
 if (
-  config.CONTROLLER_ADMISSION_ENABLED === '1' &&
   [
     'dist/controller-prepare.js',
     'dist/controller-report.js',
@@ -119,7 +118,6 @@ const loop: ControllerLoop = {
   activeTrials: 0,
   parentActions: new Set(),
   parentJobs: new Map(),
-  parentRecoveryAfter: undefined,
   ownAttemptsRequeued: false,
   recoveryAfter: undefined,
   replacedReleasesSettled: false,

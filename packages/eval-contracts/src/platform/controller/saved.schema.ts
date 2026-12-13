@@ -6,8 +6,7 @@ import { checkpointReferenceSchema, inputPathSchema, sha256Schema } from '../inp
 import { gradeWorkRequestSchema } from '../execution.schema.ts';
 import { savedCheckpointLimits } from '../capture/limits.ts';
 import { controllerRuntimeResultSchema } from './runtime.schema.ts';
-import { providerControlRequestSchema, providerReviewSandboxSchema } from './provider.schema.ts';
-import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
+import { providerReviewSandboxSchema } from './provider.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { planLoginFileSchema } from '../plan.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -26,35 +25,12 @@ export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
   })
   .strict();
 
-export const controllerReviewerCaptureSchema = z
-  .object({
-    protocol: z.literal('controller_reviewer_capture_v1'),
-    identity: sandboxSchema,
-    directory: z.string().startsWith('/').max(4096),
-    files: z.array(checkpointFileSchema).max(194),
-    reader_stopped: z.literal(true),
-  })
-  .strict();
-
 export const controllerSavedGradeReplySchema = z
   .object({
     path: z.string().startsWith('/').max(4096),
     sha256: checkpointReferenceSchema.shape.sha256,
     bytes: z.number().int().positive().max(savedCheckpointLimits.metadata),
     resources: controllerRuntimeResultSchema.shape.resources,
-  })
-  .strict();
-
-export const controllerSavedReviewerSchema = z
-  .object({
-    protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: providerControlRequestSchema,
-    intent: sandboxIntentSchema,
-    identity: sandboxSchema.nullable(),
-    placement_requested: z.boolean(),
-    launch_requested: z.boolean(),
-    /** A release after capture, a release without one, or proof that it never existed. */
-    release_proof: sandboxProofSchema.nullable(),
   })
   .strict();
 
@@ -201,21 +177,8 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     /** The plan login a controller-local reviewer mounts read-only. */
     plan_login_file: planLoginFileSchema.optional(),
-    recovery: z
-      .object({
-        capture: controllerReviewerCaptureSchema,
-        status: z.enum(['cancelled', 'unknown']),
-      })
-      .strict()
-      .optional(),
   })
   .superRefine((input, context) => {
-    if (input.provider && input.recovery) {
-      context.addIssue({
-        code: 'custom',
-        message: 'A provider review is never replayed from a captured reviewer sandbox.',
-      });
-    }
     if (input.provider && input.plan_login_file) {
       context.addIssue({
         code: 'custom',

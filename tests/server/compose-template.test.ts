@@ -90,13 +90,12 @@ describe('the compose project the CLI renders', () => {
         ([name, value]) => [name, interpolate(value)],
       ),
     );
-    const config = executionControllerConfigSchema.parse({
+    executionControllerConfigSchema.parse({
       ...environment,
       // Set by the controller image, not the project (apps/api/controller.Dockerfile).
       CONTROLLER_PYTHON: '/opt/malm/runtime/harbor-0.22.0/.venv/bin/python',
       CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/eval',
     });
-    expect(config.CONTROLLER_ADMISSION_ENABLED).toBe('1');
     expect(environment).not.toHaveProperty('CONTROLLER_COMPUTE_IMAGE');
     expect(environment).not.toHaveProperty('CONTROLLER_KUBECONFIG');
   });
