@@ -24,7 +24,6 @@ export const heldAttemptRowSchema = controllerScopeSchema.extend({
 export const releasedAttemptRowSchema = z.object({
   trial_id: z.string(),
   attempt: z.number().int(),
-  controller_epoch: z.number().int(),
   bytes: z.coerce.number().int(),
   operations: z.coerce.number().int(),
 });

@@ -139,7 +139,6 @@ export const admissionSelectionInvalid = async (
       ? sql`(t.status IN ('completed','failed','cancelled') OR (t.status='unknown'
           AND t.retention_state='released' AND t.checkpoint IS NOT NULL
           AND t.capture->'verified'=t.checkpoint
-          AND jsonb_typeof(t.capture->'stop_proof')='object'
           AND jsonb_typeof(t.capture->'release_proof')='object'
           AND t.capture->>'release_receipt_pending'='false'))`
       : status === 'unknown'

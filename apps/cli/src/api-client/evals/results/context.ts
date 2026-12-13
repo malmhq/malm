@@ -50,11 +50,7 @@ export const loadEvidence = async (
   const hash = manifest ? jsonHash(manifest) : null;
   const current = Boolean(
     manifest &&
-    ('protocol' in manifest
-      ? execution.worker_id === null
-      : 'worker_id' in manifest &&
-        manifest.worker_id === execution.worker_id &&
-        manifest.owner_epoch === execution.owner_epoch) &&
+    'protocol' in manifest &&
     manifest.request_id === execution.work_request.request_id &&
     manifest.action_revision === execution.work_request.action_revision,
   );
@@ -65,9 +61,7 @@ export const loadEvidence = async (
     ['completed', 'failed', 'cancelled'].includes(manifest.status) &&
     hash === execution.work_request.baseline.manifest_sha256 &&
     manifest.action_revision < execution.work_request.action_revision &&
-    ('protocol' in manifest
-      ? execution.worker_id === null
-      : manifest.owner_epoch <= execution.owner_epoch),
+    'protocol' in manifest,
   );
   const reportRevision =
     manifest && 'protocol' in manifest && manifest.protocol === 'controller_execution_checkpoint_v1'

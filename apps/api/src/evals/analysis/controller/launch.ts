@@ -43,7 +43,6 @@ const analysisModel = async (
       execution_id: job.row.execution_id,
       request_id: job.row.id,
       controller_id: job.row.controller_id,
-      controller_epoch: 1,
       trial_id: anchor.trial_id,
       attempt: anchor.attempt,
       purpose: 'analysis',

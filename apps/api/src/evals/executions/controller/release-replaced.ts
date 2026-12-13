@@ -29,7 +29,7 @@ const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action)
   pool.transaction(async (client) => {
     await scopeControllerConnections(client, scope.org_id);
     const rows = await client.execute(sql`SELECT org_id,execution_id,trial_id,attempt,request_id,
-      controller_id,controller_epoch,sandbox,launch_intent FROM malm.attempts
+      controller_id,sandbox,launch_intent FROM malm.attempts
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
         AND controller_id=${scope.controller_id}::uuid
         AND (released_at IS NULL OR capture->>'release_receipt_pending'='true')
@@ -52,7 +52,7 @@ const releaseQueuedAttempts = (client: Transaction, scope: Action['scope'], stat
 
 /** Release each held attempt with the cause and return its capture reservation. */
 const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], status: string) => {
-  const held = await client.execute(sql`SELECT trial_id,attempt,controller_epoch,
+  const held = await client.execute(sql`SELECT trial_id,attempt,
     COALESCE((capture->>'reserved_bytes')::bigint,0) AS bytes,
     COALESCE((capture->>'reserved_operations')::int,0) AS operations
     FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
@@ -67,7 +67,6 @@ const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], 
         attempt: attempt.attempt,
         request_id: scope.request_id,
         controller_id: scope.controller_id,
-        controller_epoch: attempt.controller_epoch,
       },
       cause: controllerReleaseReplacedCause,
     };

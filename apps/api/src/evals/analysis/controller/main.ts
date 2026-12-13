@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import {
-  renewAnalysis,
+  readOwnedAnalysis,
   finishAnalysis,
   analysisOrganizationLive,
   analysisExecutionCancelled,
@@ -20,15 +20,15 @@ import { publishAnalysis, releaseUnstartedAnalysis, settleAnalysisFailure } from
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { releaseSavedReviewer } from '../../executions/controller/reviewers/runtime.ts';
 
-/** Renew the claim; stop the work when the row is cancelled or its organization is gone. */
-const keepAnalysisAlive = (job: AnalysisJob) =>
+/** Watch the claim; stop the work when the row is cancelled or its organization is gone. */
+const watchAnalysis = (job: AnalysisJob) =>
   (async () => {
     while (!job.heartbeatSignal.aborted) {
       await delay(10000, undefined, { signal: job.heartbeatSignal });
-      const renewed = await renewAnalysis(job.pool, job.scope);
+      const owned = await readOwnedAnalysis(job.pool, job.scope);
       if (
         !job.workSignal.aborted &&
-        (renewed.cancel_requested_at || !(await analysisOrganizationLive(job.pool, job.scope)))
+        (owned.cancel_requested_at || !(await analysisOrganizationLive(job.pool, job.scope)))
       ) {
         job.lifetime.abort();
       }
@@ -99,7 +99,7 @@ const driveAnalysis = async (job: AnalysisJob) => {
 /** Analysis owns its queue, nonce and output; source execution heads and grades are read-only. */
 export const runControllerAnalysis = async (request: AnalysisRequest) => {
   const job = await openAnalysisJob(request);
-  const heartbeat = keepAnalysisAlive(job);
+  const heartbeat = watchAnalysis(job);
   try {
     await driveAnalysis(job);
   } catch (error) {

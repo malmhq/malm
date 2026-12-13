@@ -11,11 +11,9 @@ export const controllerScopeSchema = z
     attempt: z.number().int().positive().max(2147483647),
     request_id: resourceIdSchema,
     controller_id: z.uuid(),
-    controller_epoch: z.number().int().positive().max(2147483647),
   })
   .strict();
 export type ControllerScope = z.infer<typeof controllerScopeSchema>;
-export const controllerClaimSchema = controllerScopeSchema.omit({ controller_epoch: true });
 
 const sandboxKindSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u);
 /** Every sandbox carries its launch intent's id under this label, so recovery can find it. */
@@ -48,7 +46,7 @@ export const sandboxSchema = z
   .strict();
 export type Sandbox = z.infer<typeof sandboxSchema>;
 
-/** An adapter's proof that a sandbox stopped, was released or never existed. */
+/** An adapter's proof that a sandbox's workspace was released. */
 export const sandboxProofSchema = z
   .object({ kind: sandboxKindSchema, observed_at: z.iso.datetime(), detail: z.json() })
   .strict();

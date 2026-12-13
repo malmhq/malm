@@ -38,7 +38,6 @@ const scopeFor = (config: ReturnType<typeof configFor>) =>
     attempt: 1,
     request_id: config.CONTROLLER_ID,
     controller_id: config.CONTROLLER_ID,
-    controller_epoch: 2,
   });
 
 test('unexpected failures retain private bounded causes and a correlated safe log', async () => {

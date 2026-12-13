@@ -8,7 +8,6 @@ import {
 import { drainControllerAnalysis } from '../../analysis/controller/drain.ts';
 import { runControllerAnalysis } from '../../analysis/controller/main.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import { controllerHasHeadroom } from './runtime/capacity.ts';
 
 /** Claim one pending analysis and start its job; false when it is busy, backing off or taken. */
 const claimAndStartAnalysis = async (
@@ -31,18 +30,7 @@ const claimAndStartAnalysis = async (
     return false;
   }
   const scope = analysisControllerScope(claimed, config.CONTROLLER_ID);
-  parentActions.set(key, {
-    scope,
-    phase: 'analysis',
-    resources: {
-      concurrency: 1,
-      cpu_millis: 2500,
-      memory_mib: 2816,
-      disk_mib: 2048,
-      pids: 256,
-      timeout_seconds: 0,
-    },
-  });
+  parentActions.add(key);
   // The drain covers an analyst launched before or during this controller; the
   // shutdown signal separately refuses any placement or launch after SIGTERM.
   const drain = drainControllerAnalysis(shutdown.signal);
@@ -65,17 +53,10 @@ const claimAndStartAnalysis = async (
   return true;
 };
 
-/** Start at most one analysis when the runtime ships the analyst and the host has headroom. */
+/** Start at most one analysis when the runtime ships the analyst. */
 export const startNextAnalysis = async (loop: ControllerLoop, admitting: boolean) => {
-  const { config, pool, runtimeManifest, scopes, parentActions } = loop;
-  if (
-    runtimeManifest.files['dist/controller-analysis.js'] &&
-    (await controllerHasHeadroom(config, pool, {
-      scopes: scopes.values(),
-      admission: false,
-      actions: parentActions.values(),
-    }))
-  ) {
+  const { config, pool, runtimeManifest } = loop;
+  if (runtimeManifest.files['dist/controller-analysis.js']) {
     for (const pending of await pendingAnalyses(pool, config.CONTROLLER_ID)) {
       if (
         pending.status === 'queued' &&

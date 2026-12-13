@@ -200,7 +200,6 @@ const verifyEnvelopeScope = (
       execution_id: row.id,
       trial_id: trial.trial_id,
       attempt: trial.attempt,
-      owner_epoch: manifest.owner_epoch,
       harbor_trial_id: trial.harbor_trial_id ?? null,
       execution_sha256: manifest.files.find((file) => file.path === 'execution.json')?.sha256,
       record_sha256: manifest.files.find((file) => file.path === attempt.record)?.sha256,

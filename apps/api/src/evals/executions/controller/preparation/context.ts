@@ -18,7 +18,7 @@ export type PreparationContext = {
   directory: string;
   unit: string;
   request: ReturnType<typeof controllerPreparationRequest>;
-  /** Aborts on shutdown or when the lease can no longer be renewed. */
+  /** Aborts on shutdown or when the grant is no longer eligible. */
   signal: AbortSignal;
   /** The controller's own container prepares locally; this is its exit and candidate. */
   local?: LocalPreparation | undefined;

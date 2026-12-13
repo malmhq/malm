@@ -6,11 +6,14 @@ import {
 } from '@malm/eval-contracts';
 import { LinearObservationError } from '../observation.ts';
 import { saveControllerFact } from '../state.ts';
-import { leaseLive } from './member-lease.ts';
 import type { RuntimeMember } from './members.ts';
 import { grantProviderTrial } from './provider.ts';
 import { stopMember } from './session.ts';
 import type { RuntimeSession } from './session.ts';
+
+/** Whether the member may keep running: neither it nor its session was cancelled. */
+const memberLive = (session: RuntimeSession, member: RuntimeMember) =>
+  !member.cancel.signal.aborted && !session.cancellation.signal.aborted;
 
 type CompletedRequest = Extract<
   ReturnType<typeof controllerProviderRuntimeRequestSchema.parse>,
@@ -107,8 +110,7 @@ const placeMember = (session: RuntimeSession, member: RuntimeMember, request: St
     throw new Error('The runtime reported a sandbox from a different provider.');
   }
   const signal = AbortSignal.any([session.cancellation.signal, member.cancel.signal]);
-  const assertLease = () => {
-    leaseLive(session, member);
+  const assertLive = () => {
     signal.throwIfAborted();
   };
   return grantProviderTrial({
@@ -116,11 +118,11 @@ const placeMember = (session: RuntimeSession, member: RuntimeMember, request: St
     scope: member.scope,
     launch,
     report: request.sandbox,
-    assertLease,
+    assertLive,
   }).catch((error: unknown) => deniedPlacement(member, error));
 };
 
-/** Apply a start grant, or stop the member whose lease ended while it was placing. */
+/** Apply a start grant, or stop the member that was cancelled while it was placing. */
 const deliverGrant = (
   session: RuntimeSession,
   member: RuntimeMember,
@@ -130,7 +132,7 @@ const deliverGrant = (
     return;
   }
   member.granted = granted;
-  if (!leaseLive(session, member)) {
+  if (!memberLive(session, member)) {
     stopMember(session, member);
     return;
   }
@@ -157,7 +159,7 @@ const startMember = async (
   member.requested = true;
   member.harborTrialId = request.harbor_trial_id;
   assertOwnedHarborDirectory(session, member, request);
-  const granted = leaseLive(session, member) ? await placeMember(session, member, request) : null;
+  const granted = memberLive(session, member) ? await placeMember(session, member, request) : null;
   deliverGrant(session, member, granted ?? undefined);
   member.denied = !granted || member.cancel.signal.aborted;
   session.cancellation.signal.throwIfAborted();

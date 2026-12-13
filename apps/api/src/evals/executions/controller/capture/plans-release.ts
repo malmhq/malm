@@ -5,7 +5,7 @@ import { sandboxProofSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from '../ownership.ts';
-import { sandbox } from '../sandbox/adapter.ts';
+import { releaseProves } from '../sandbox/identity.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import type { controllerAttemptRowSchema } from '../ownership.schema.ts';
 import { trialCaptureStateSchema, trialReleaseAggregateSchema } from './trial-capture.schema.ts';
@@ -49,7 +49,7 @@ const releaseProofDiffers = (state: State, row: AttemptRow, proof: ReleaseProof)
   !state.sha256 ||
   state.verified?.sha256 !== state.sha256 ||
   !row.sandbox ||
-  !sandbox.released(proof, row.sandbox, state.sha256) ||
+  !releaseProves(proof, row.sandbox, state.sha256) ||
   Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000;
 
 const settledExecutionStatus = (counts: ReleaseCounts) =>

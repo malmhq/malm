@@ -81,7 +81,7 @@ const collect = async (result: unknown) => {
     list: () => Promise.resolve([]),
     read: (path) => Promise.resolve(source.get(path) ?? null),
   });
-  const recovery = await retainRecoveryMinimum(files, execution, trial, 1);
+  const recovery = await retainRecoveryMinimum(files, execution, trial);
   return { files, recovery };
 };
 

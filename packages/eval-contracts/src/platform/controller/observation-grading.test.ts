@@ -29,7 +29,6 @@ const scope = {
   attempt: 1,
   request_id: '33333333-3333-4333-8333-333333333333',
   controller_id: '44444444-4444-4444-8444-444444444444',
-  controller_epoch: 1,
 };
 const issueId = '08b9022e-c2a9-4777-9673-02fd3179ca57';
 const labelId = '08b9022e-c2a9-4777-9673-02fd3179ca58';
@@ -94,10 +93,8 @@ const after = (value: MtestObservedIssue = issue(), overrides: Record<string, un
     observed_at: '2026-11-01T11:01:00.000Z',
     committed_at: '2026-11-01T11:01:01.000Z',
     capture_sha256: digest('d'),
-    stop_proof_sha256: digest('e'),
     sandbox_sha256: digest('f'),
     release_acknowledgement_sha256: digest('a'),
-    stopped_at: '2026-11-01T11:00:00.000Z',
     released_at: '2026-11-01T11:00:05.000Z',
     issue: value,
     ...overrides,
@@ -233,7 +230,6 @@ test('a controller failover still grades because only the stable scope is compar
         ...scope,
         request_id: '55555555-5555-4555-8555-555555555555',
         controller_id: '66666666-6666-4666-8666-666666666666',
-        controller_epoch: 2,
       },
     }),
   });
@@ -307,12 +303,12 @@ test('provenance differences never produce a verdict', () => {
   ]);
 });
 
-test('a before read that does not precede the committed stop is never graded', () => {
+test('a before read that does not precede the after read is never graded', () => {
   expect(
     gradeMtestObservation({
       issue_id: issueId,
       scope,
-      before: before(issue(), { observed_at: '2026-11-01T11:00:00.000Z' }),
+      before: before(issue(), { observed_at: '2026-11-01T11:02:00.000Z' }),
       after: after(),
     }),
   ).toStrictEqual({ status: 'invalid', reason: 'BINDING_MISMATCH' });
