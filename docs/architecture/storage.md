@@ -1,8 +1,8 @@
 # Storage
 
-Files live in S3-compatible object storage. The local install and the Helm chart
-default to SeaweedFS; any S3 API works. `packages/object-storage` wraps the AWS
-SDK v3 client.
+Files live in S3-compatible object storage. The Compose project defaults to
+SeaweedFS; any S3 API works. `packages/object-storage` wraps the AWS SDK v3
+client.
 
 ## Client rules
 
@@ -16,7 +16,7 @@ SDK v3 client.
 
 ## Buckets and keys
 
-Two buckets, which must differ (the API and the chart both refuse the same name):
+Two buckets, which must differ (the API refuses the same name):
 
 - **Private** (`S3_BUCKET`, default `malm-local-evidence`). Everything sits
   under `orgs/{org}/evaluations/{evaluation}/`:
@@ -52,10 +52,13 @@ request.
 
 ## Controller and trial disk
 
-The controller keeps per-attempt state files in `CONTROLLER_STATE_DIRECTORY`.
-Each trial gets its own volume from the `malm-trial-disk` StorageClass with a
-`Retain` policy; losing a pod never deletes its disk. Staging objects are
-removed only after a capture is acknowledged in Postgres.
+The controller keeps per-attempt state files in `CONTROLLER_STATE_DIRECTORY`
+(under `~/.malm/server/controller/` on the Compose install). Harbor writes a
+trial's evidence into that directory on the controller's disk; on local Docker
+the bind sources resolve on the daemon's host, which is why `MALM_HOME` is
+mounted at the same absolute path. Capture seals the evidence into object
+storage, and the staging objects are removed only after a capture is
+acknowledged in Postgres.
 
 ## Runtime artifact
 
