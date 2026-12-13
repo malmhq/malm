@@ -75,15 +75,15 @@ const createSecret = async (org: string, name: string, use: 'trial' | 'model' | 
   return id;
 };
 
-test.skipIf(!dbUrl)('a fresh organization lists a verified local Docker selection', async () => {
+test.skipIf(!dbUrl)('a fresh organization lists the local Docker selection', async () => {
   const { cli, exitCode } = await malm(['sandboxes', 'list']);
   expect(cli).toMatchObject({
     ok: true,
     data: { selection: { provider: 'docker', secret: null } },
   });
   const providers = sandboxSettingsSchema.parse(cli['data']).providers;
-  expect(providers).toContainEqual({ provider: 'docker', verified: true });
-  expect(providers).toContainEqual({ provider: 'e2b', verified: false });
+  expect(providers).toContain('docker');
+  expect(providers).toContain('e2b');
   expect(cli['next']).toContain('malm sandboxes use');
   expect(exitCode).toBeUndefined();
 });

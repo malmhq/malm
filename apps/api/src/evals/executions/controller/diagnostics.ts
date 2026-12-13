@@ -73,11 +73,14 @@ const retainDiagnostic = async (
  */
 export class ControllerOperationError extends Error {
   readonly code: string;
+  /** The recovery step this failure names; `nextStep(code)` applies when absent. */
+  readonly hint: string | undefined;
 
-  constructor(code: string, message: string, options?: ErrorOptions) {
+  constructor(code: string, message: string, options?: ErrorOptions & { hint?: string }) {
     super(message, options);
     this.name = 'ControllerOperationError';
     this.code = code;
+    this.hint = options?.hint;
   }
 }
 
@@ -144,6 +147,10 @@ const nextSteps: Record<string, string> = {
     'Add a model secret with malm secrets add <name> --use model, then retry the execution.',
   SANDBOX_PROVIDER_UNREACHABLE:
     'Retry the execution; if the provider stays unreachable, keep the sandbox identity and check the provider’s status before releasing its evidence.',
+  TRIAL_PLAN_SECRET_MISSING:
+    'Submit the evaluation again with malm eval execute so the CLI writes this execution’s plan login, or add a model secret with malm secrets add <provider> --use model and run on an API key.',
+  TRIAL_PLAN_SECRET_INVALID:
+    'Check that the saved plan login is a readable file owned by this user with mode 0600, then submit the evaluation again.',
 };
 
 const nextStepFallbacks: [string, string][] = [
@@ -161,9 +168,15 @@ const nextStepFallbacks: [string, string][] = [
   ],
 ];
 
-/** An ApiError carries its own recovery hint; otherwise the code's stable one applies. */
+/** An ApiError or a controller error may carry its own recovery hint; otherwise the code's stable one applies. */
 const failureHint = (error: unknown, code: string) =>
-  boundedControllerText(error instanceof ApiError ? error.hint : nextStep(code));
+  boundedControllerText(
+    error instanceof ApiError
+      ? error.hint
+      : error instanceof ControllerOperationError && error.hint
+        ? error.hint
+        : nextStep(code),
+  );
 
 const nextStep = (code: string) =>
   nextSteps[code] ??

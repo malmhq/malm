@@ -1,14 +1,14 @@
-import { trialForId } from '@malm/eval-contracts';
-import { ControllerOperationError, reportControllerError } from '../diagnostics.ts';
+import { join } from 'node:path';
+import { agentExecutionsOnPlan, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
-import { readControllerSavedWork } from '../actions/saved.ts';
-import { closeSavedTrial, type SavedTrialSite } from './context.ts';
+import { stagePlanLogin } from '../plan-login.ts';
+import type { SavedTrialSite } from './context.ts';
 
 type SavedAgent = NonNullable<SavedTrialSite['work']['review_agents'][number]>;
 
-/** Only a Claude reviewer on a plan execution runs on the plan token. */
+/** Only a reviewer of the execution's plan kind runs on the plan login. */
 const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
-  site.work.plan_auth === true && agent.kind === 'claude';
+  agentExecutionsOnPlan(site.work.plan, agent);
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
@@ -27,22 +27,8 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
     agent,
     directory,
     existingOnly: trial.state !== 'queued',
-    planAuth: usesPlan(site, agent),
+    plan: usesPlan(site, agent) ? site.work.plan : null,
   });
-};
-
-/** End a trial whose local reviewer can never run, so its execution can settle. */
-const revokeUnplannableTrial = async (site: SavedTrialSite, error: unknown) => {
-  const { run, trial } = site;
-  await reportControllerError(run.config, error, { scope: run.scope });
-  run.confirm(site.unit);
-  const { cancelled } = await readControllerSavedWork(
-    run.pool,
-    run.scope,
-    run.action.automatic_trial_id,
-  );
-  await closeSavedTrial(run, trial.trial_id, cancelled);
-  return undefined;
 };
 
 /** The reviewer agent frozen at submission for this trial's coding agent. */
@@ -58,23 +44,37 @@ const frozenAgent = (site: SavedTrialSite) => {
 };
 
 /**
- * Resolve a reviewed trial's reviewer agent and model credential. Every reviewer is
- * a controller-local child now, so nothing plans a reviewer sandbox.
+ * Resolve a reviewed trial's reviewer agent, model credential and reviewer plan; a graded trial
+ * has none. Every reviewer runs as a controller-local child now, so no reviewer sandbox is
+ * planned. Undefined once the trial is closed.
  */
-export const planSavedReviewer = async (site: SavedTrialSite) => {
+export type SavedReviewerPlan = {
+  agent: SavedAgent | null | undefined;
+  model: Awaited<ReturnType<typeof reviewerModel>> | null;
+  reviewer: null;
+  local: boolean;
+  /** The private login a controller-local plan reviewer mounts. */
+  planLogin?: string;
+};
+
+/** A controller-local reviewer of the plan kind mounts the execution's login instead of an API key. */
+const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) =>
+  usesPlan(site, agent) && site.work.plan
+    ? await stagePlanLogin({
+        plan: site.work.plan,
+        executionId: site.run.scope.execution_id,
+        directory: join(site.directory, 'plan-login'),
+      })
+    : undefined;
+
+export const planSavedReviewer = async (
+  site: SavedTrialSite,
+): Promise<SavedReviewerPlan | undefined> => {
   const agent = frozenAgent(site);
   if (!site.run.reviewing || !agent) {
     return { agent, model: null, reviewer: null, local: false };
   }
-  if (usesPlan(site, agent)) {
-    return revokeUnplannableTrial(
-      site,
-      new ControllerOperationError(
-        'SANDBOX_FEATURE_UNSUPPORTED',
-        'A Claude plan review needs an API key; connect one and retry the review.',
-      ),
-    );
-  }
+  const planLogin = await localPlanLogin(site, agent);
   const model = await reviewerModel(site, agent);
-  return { agent, model, reviewer: null, local: true };
+  return { agent, model, reviewer: null, local: true, ...(planLogin ? { planLogin } : {}) };
 };

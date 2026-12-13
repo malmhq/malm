@@ -39,15 +39,11 @@ const org = '00000000-0000-4000-8000-000000000003';
 const settings = (provider: string) =>
   sandboxSettingsSchema.parse({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
-    providers: [
-      { provider: 'docker', verified: true },
-      { provider: 'e2b', verified: false },
-    ],
+    providers: ['docker', 'e2b'],
   });
 
 const preview = {
   blockers: [],
-  warnings: [],
   credentials: [],
   trials: [],
   resources: { cpu_millis: 1, memory_mib: 1, disk_mib: 1, pids: 1, timeout_seconds: 0 },
@@ -106,6 +102,7 @@ const dryRun = async (provider: string): Promise<{ stderr: string; next: string 
     account: () => ({ profile: 'local', allowLoopbackHttp: false }),
     mode: () => 'json',
     packageRoot: home,
+    sweepAfter: () => Promise.resolve(),
   });
   try {
     await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], {

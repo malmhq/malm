@@ -46,7 +46,11 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
     );
   };
   try {
-    credentials = acquireReviewCredentials(input.reviewer, input.credential);
+    credentials = acquireReviewCredentials(
+      input.reviewer,
+      input.credential,
+      input.planLogin !== undefined,
+    );
     input.signal?.throwIfAborted();
     await mkdir(join(scratch, 'review'), { mode: 0o700 });
     await mkdir(join(scratch, 'request'), { mode: 0o700 });
@@ -106,6 +110,10 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
       '--mount',
       `type=bind,src=${join(scratch, 'review')},dst=/review`,
     ];
+    if (input.planLogin) {
+      // A plan reviewer reads the login file beside the evidence; no API key env is set.
+      args.push('--mount', `type=bind,src=${input.planLogin},dst=/run/malm-plan/login,readonly`);
+    }
     if (input.executionId) {
       args.push('--label', `com.malm.evaluation-run=${input.executionId}`);
     }
@@ -118,6 +126,9 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
     const environment = { ...process.env, ...credentials.environment };
     for (const name of Object.keys(credentials.environment)) {
       args.push('--env', name);
+    }
+    if (input.planLogin) {
+      args.push('--env', 'MALM_PLAN_LOGIN=/run/malm-plan/login');
     }
     for (const name of [
       'HTTP_PROXY',

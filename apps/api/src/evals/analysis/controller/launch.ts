@@ -1,40 +1,39 @@
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
-import { analysisExecutionSchema } from '@malm/eval-contracts';
+import {
+  agentExecutionsOnPlan,
+  analysisExecutionSchema,
+  type PlanAuth,
+} from '@malm/eval-contracts';
 import { withAnalysisController } from '../controller.ts';
 import { executions } from '../../database/tables/executions.ts';
 import { analysisOutputSchema, analysisLaunchSchema } from './controller.schema.ts';
 import type { PreparedAnalysis } from './prepare.ts';
-import { analysisPlanRefused, analystChildInput } from './route.ts';
+import { analystChildInput, localAnalystPlanLogin, localLaunchRefusal } from './route.ts';
 import type { AnalysisJob } from './job.ts';
 import { runtimeRecord } from './runtime.ts';
 import { optionalControllerFact, saveControllerFact } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
-import {
-  ControllerOperationError,
-  reportControllerError,
-} from '../../executions/controller/diagnostics.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { prepareProviderReview } from '../../executions/controller/reviewers/provider.ts';
 
-/** A Claude analyst of a plan execution runs on the server's plan token, as its reviewers do. */
-const analysisUsesPlan = async (job: AnalysisJob) =>
-  job.row.reviewer_agent.kind === 'claude' &&
+/** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
+const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
   (await withAnalysisController(job.pool, job.scope, async (client) => {
     const [execution] = await client
-      .select({ plan: executions.uses_plan_auth })
+      .select({ plan: executions.plan })
       .from(executions)
       .where(
         and(eq(executions.org_id, job.scope.org_id), eq(executions.id, job.scope.execution_id)),
       );
-    return execution?.plan === true;
-  }));
+    return agentExecutionsOnPlan(execution?.plan, job.row.reviewer_agent) ? execution?.plan : null;
+  })) ?? null;
 
 const analysisModel = async (
   job: AnalysisJob,
   { observed, anchor }: PreparedAnalysis,
-  planAuth: boolean,
+  plan: PlanAuth | null,
 ) =>
   controllerModelCredential({
     config: job.runtime,
@@ -51,7 +50,7 @@ const analysisModel = async (
     agent: job.row.reviewer_agent,
     directory: job.root,
     existingOnly: observed.reviewer?.launch_requested === true,
-    planAuth,
+    plan,
   });
 
 type AnalysisModel = Awaited<ReturnType<typeof analysisModel>>;
@@ -88,8 +87,9 @@ const analystProvider = (job: AnalysisJob) =>
 const executeAnalyst = async (
   job: AnalysisJob,
   prepared: PreparedAnalysis,
-  model: AnalysisModel,
+  { model, plan }: { model: AnalysisModel; plan: PlanAuth | null },
 ) => {
+  const planLogin = await localAnalystPlanLogin(job, plan);
   await launchLocalAnalyst(job, prepared);
   const provider = await analystProvider(job);
   try {
@@ -98,7 +98,11 @@ const executeAnalyst = async (
       protocol: 'analysis_execute_v1',
       input_sha256: prepared.inputSha256,
       placement: null,
-      ...(provider ? { provider: provider.sandbox } : {}),
+      ...(provider
+        ? { provider: provider.sandbox }
+        : planLogin
+          ? { plan_login_file: planLogin }
+          : {}),
       python: job.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,
       model_nonce: model.nonce,
@@ -116,48 +120,21 @@ const executeAnalyst = async (
   }
 };
 
-/** Refuse a local plan analysis or a replay of a local session that may already have run. */
-const localLaunchRefusal = (request: {
-  planAuth: boolean;
-  recorded: unknown;
-  launched: unknown;
-}): ControllerOperationError | Error | undefined => {
-  const { planAuth, recorded, launched } = request;
-  if (recorded !== null) {
-    return undefined;
-  }
-  if (analysisPlanRefused(planAuth)) {
-    return new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'A Claude plan analysis needs an API key; connect one and retry the analysis.',
-    );
-  }
-  if (launched) {
-    return new Error(
-      'The local analyst may already have run; its output is uncertain and is not replayed.',
-    );
-  }
-  return undefined;
-};
-
 /** Run the analyst once, or resume the output a previous controller already recorded. */
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
-  const planAuth = await analysisUsesPlan(job);
+  const plan = await analysisPlan(job);
   const recorded = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),
     analysisLaunchSchema,
   );
-  const refusal = localLaunchRefusal({ planAuth, recorded, launched });
+  const refusal = localLaunchRefusal({ recorded, launched });
   if (refusal) {
-    if (refusal instanceof ControllerOperationError) {
-      await reportControllerError(job.config, refusal, { scope: job.scope });
-    }
     throw refusal;
   }
-  const model = await analysisModel(job, prepared, planAuth);
+  const model = await analysisModel(job, prepared, plan);
   return {
-    output: recorded ?? (await executeAnalyst(job, prepared, model)),
+    output: recorded ?? (await executeAnalyst(job, prepared, { model, plan })),
     resumingPublication: recorded !== null,
   };
 };

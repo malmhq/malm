@@ -98,7 +98,7 @@ malm sandboxes use e2b --secret e2b
 
 ## Plan logins
 
-A Claude plan or ChatGPT plan login is not available on the local server in this release: every agent runs on a `model` secret, and a hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
+A Claude plan or ChatGPT plan login runs on the local server: its agents of that kind use the saved plan login instead of a `model` secret. On local Docker the trial can read the delivered login, so Malm warns about it when a plan run is submitted. A hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 

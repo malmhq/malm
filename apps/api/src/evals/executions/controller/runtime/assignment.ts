@@ -6,7 +6,7 @@ import {
   controllerProviderRuntimeInvocationSchema,
   createTaskEnforcement,
 } from '@malm/eval-contracts';
-import type { ControllerScope, ProviderModelSecret } from '@malm/eval-contracts';
+import type { ControllerScope, PlanAuth, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { copyControllerInputs, controllerExecutionRoot } from '../preparation/inputs.ts';
 import { reclaimDirectoryFromRuntime } from '../runtime-directory.ts';
@@ -24,6 +24,8 @@ export type RuntimePlan = {
   unit: string;
   runtime: string;
   stdio: boolean;
+  /** The plan login a local Docker trial uploads into its sandbox, from the CLI's own file. */
+  planLogin?: { plan: PlanAuth; file: string };
   /** The Harbor provider that runs this attempt's sandbox. */
   provider: {
     name: string;
@@ -151,6 +153,9 @@ const runtimeProviderEnvironment = (plan: RuntimePlan) => {
   };
 };
 
+const runtimePlanLogin = ({ planLogin }: RuntimePlan) =>
+  planLogin ? { plan_login: planLogin } : {};
+
 const assignedExecution = (
   plan: RuntimePlan,
   shape: {
@@ -170,6 +175,7 @@ const assignedExecution = (
     attempts: [...members.values()].map((member) => member.work.attempt),
     task_enforcement: profile,
     ...runtimeProvider(plan),
+    ...runtimePlanLogin(plan),
     environment,
     model_credentials: [...members.values()].map((member) => ({
       trial_id: member.scope.trial_id,

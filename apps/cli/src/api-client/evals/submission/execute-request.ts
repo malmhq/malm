@@ -6,7 +6,9 @@ import {
   executionSubmissionSchema,
   executionSelectionSchema,
   inputReferenceSchema,
+  planAuthKind,
 } from '@malm/eval-contracts';
+import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { cliErrors } from '../../../errors.ts';
 import type { loadAccount } from '../../account.ts';
@@ -76,15 +78,19 @@ export const loadSavedReceipt = async (resume: string, target: Target) => {
   return { receipt, receiptPath };
 };
 
-// The plan covers only Claude Code agents; a request without one stays on API keys.
-const hasClaudeAgent = (evaluation: Awaited<ReturnType<typeof readDefinition>>) =>
-  evaluation.config.agents.some((agent) => agent.kind === 'claude');
+// The plan covers only its own agent kind; a request without one stays on API keys.
+const hasPlanAgent = (evaluation: Awaited<ReturnType<typeof readDefinition>>, plan: PlanAuth) =>
+  evaluation.config.agents.some((agent) => agent.kind === planAuthKind(plan));
 
-/** Whether a new request for this evaluation would run on the Claude plan. */
-export const previewOnPlan = async (target: Target, claudePlan: boolean) =>
-  claudePlan && hasClaudeAgent(await readDefinition(target.account, target.id));
+/** Whether a new request for this evaluation would run on the selected plan. */
+export const previewOnPlan = async (target: Target, plan: PlanAuth | undefined) => {
+  if (!plan) {
+    return undefined;
+  }
+  return hasPlanAgent(await readDefinition(target.account, target.id), plan) ? plan : undefined;
+};
 
-const sealedRequest = async (target: Target, selection: Selection, claudePlan: boolean) => {
+const sealedRequest = async (target: Target, selection: Selection, plan: PlanAuth | undefined) => {
   const { account, binding, id } = target;
   const evaluation = await readDefinition(account, id);
   const inputs = await readApiJson(
@@ -105,18 +111,16 @@ const sealedRequest = async (target: Target, selection: Selection, claudePlan: b
     expected_revision: evaluation.revision,
     input_sha256: inputs.sha256,
     ...selection,
-    ...(claudePlan && hasClaudeAgent(evaluation)
-      ? { auth: { method: 'claude-plan' as const } }
-      : {}),
+    ...(plan && hasPlanAgent(evaluation, plan) ? { auth: { method: plan } } : {}),
   });
 };
 
 export const createReceipt = async (
   target: Target,
-  options: ExecuteOptions & { claudePlan: boolean },
+  options: ExecuteOptions & { plan: PlanAuth | undefined },
   selection: Selection,
 ) => {
-  const request = await sealedRequest(target, selection, options.claudePlan);
+  const request = await sealedRequest(target, selection, options.plan);
   const receipt = submissionReceiptSchema.parse({
     schema_version: 1,
     ...target.binding,

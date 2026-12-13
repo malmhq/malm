@@ -4,6 +4,7 @@ import type { EvalAgent } from '../../config/eval-agent.schema.ts';
 
 import { modelRouteSchema } from './route.schema.ts';
 import type { modelOperationSchema } from './route.schema.ts';
+import type { PlanAuth } from '../plan.schema.ts';
 
 /** Clients keep their native wire protocol; grants bind the provider and exact wire model. */
 export const modelRouteForAgent = (agent: EvalAgent) => {
@@ -62,12 +63,26 @@ export const resolveReviewAgent = (
       : keyed('codex', model, 'OPENAI_API_KEY');
 };
 
-/** On the plan a Claude agent reviews itself and any other agent falls back to this Claude model; no provider key. */
-export const planReviewAgent = (agent: EvalAgent): EvalAgent =>
-  agent.kind === 'claude'
+/**
+ * The reviewer for one trial's agent on a plan execution. A Claude plan reviews
+ * every trial with Claude Code on the plan; a ChatGPT plan reviews Codex trials
+ * with Codex on the plan and leaves every other agent to its own resolution.
+ */
+export const planReviewAgent = (
+  agent: EvalAgent,
+  plan: PlanAuth | null | undefined,
+): EvalAgent | undefined => {
+  if (!plan) {
+    return undefined;
+  }
+  if (plan === 'chatgpt-plan') {
+    return agent.kind === 'codex' ? agent : undefined;
+  }
+  return agent.kind === 'claude'
     ? agent
     : evalAgentSchema.parse({
         kind: 'claude',
         model: 'claude-sonnet-5-5',
         auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
       });
+};

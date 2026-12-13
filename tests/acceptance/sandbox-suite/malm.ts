@@ -84,12 +84,11 @@ export const baseEnvironment = (
   source: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv => {
   const environment: NodeJS.ProcessEnv = { ...source };
-  // The suite's three names, the alias it maps for the provider, and the
+  // The suite's two names, the alias it maps for the provider, and the
   // ambient account settings that would point the CLI at another server.
   delete environment['ANTHROPIC_API_KEY_DUC'];
   delete environment['ANTHROPIC_API_KEY'];
   delete environment['E2B_API_KEY'];
-  delete environment['DAYTONA_API_KEY'];
   delete environment['MALM_API_KEY'];
   delete environment['MALM_API_ORIGIN'];
   return { ...environment, MALM_HOME: home, ...extra };
@@ -220,7 +219,7 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
   const outcome = await malmCommand(loop, {
     label: 'model-secret-add',
     args: [
-      '--json',
+      ...accountArguments(),
       'secrets',
       'add',
       'anthropic',
@@ -229,8 +228,8 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
       '--from-env',
       modelProviderKeyEnv,
     ],
-    cwd: loop.repoRoot,
-    useApiKey: false,
+    cwd: loop.runDirectory,
+    useApiKey: true,
     environment: { [modelProviderKeyEnv]: key },
   });
   if (outcome.code !== 0) {
@@ -272,7 +271,7 @@ export const addSandboxSecret = async (
   const outcome = await malmCommand(loop, {
     label: `sandbox-secret-${secret.name}`,
     args: [
-      '--json',
+      ...accountArguments(),
       'secrets',
       'add',
       secret.name,
@@ -281,8 +280,8 @@ export const addSandboxSecret = async (
       '--from-env',
       secret.keyEnv,
     ],
-    cwd: loop.repoRoot,
-    useApiKey: false,
+    cwd: loop.runDirectory,
+    useApiKey: true,
     environment: { [secret.keyEnv]: secret.key },
   });
   if (outcome.code !== 0) {

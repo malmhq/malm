@@ -22,7 +22,6 @@ import type { z } from 'zod';
 import { readKubernetesStatus } from './history/status-read.ts';
 import { readTrialProgress } from './history/trials.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
-import { sandboxCapabilityReport } from './sandbox-capabilities.ts';
 
 export const cancelExecution = async (
   client: Transaction,
@@ -194,8 +193,6 @@ export const previewExecution = async (
   const readiness = await executionCredentialReadiness(client, row.config);
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
-  const sandbox = await sandboxCapabilityReport(client, org.id, row.config);
-  blockers.push(...sandbox.refusals.map(({ code, message }) => ({ code, message })));
   const resources = executionResourcesFor(row.config, trialCount);
   const taskEnforcement = recordApiErrorBlocker(blockers, () =>
     createTaskEnforcement({ ...resources, concurrency: 1 }),
@@ -212,7 +209,6 @@ export const previewExecution = async (
     task_enforcement: taskEnforcement,
     preparation_timeout_seconds: preparationTimeoutSeconds,
     blockers,
-    warnings: sandbox.warnings,
     credentials,
     model_access: 'not_checked' as const,
     provider_balance: 'not_checked' as const,

@@ -20,8 +20,6 @@ export const readControllerSandboxSelection = (
 /** Where a saved review or an analysis runs: this controller's own container. */
 export type ControllerSandboxMode = 'local';
 
-export const readControllerSandboxMode = (): ControllerSandboxMode => 'local';
-
 /**
  * Where a saved review or an analysis runs and, for a provider, which one. A provider
  * review is still a controller-local child; the child drives the sandbox of the
