@@ -99,7 +99,7 @@ test('an install failure in the sandbox is a trial setup failure with its log, n
   const [saved] = await readTrialRecords(execution.directory);
   expect(saved?.status).toBe('failed');
   expect(saved?.reason).toBe(
-    'Trial setup failed: the interface could not be installed in the sandbox. npm ERR! 404 tool@1.4.2',
+    'TRIAL_SETUP_FAILED: the interface could not be installed in the sandbox. npm ERR! 404 tool@1.4.2',
   );
   // A setup failure never starts grading as if the interface had run.
   expect(completed).not.toHaveBeenCalled();

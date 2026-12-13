@@ -28,6 +28,8 @@ const config = evalConfigSchema.parse({
   env: {
     TOOL_TOKEN: { secret: 'customer' },
     OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+    // An alias of the agent key must not reach setup under another name.
+    AGENT_ALIAS: { kind: 'env', from_env: 'OPENAI_API_KEY' },
   },
   agents: [
     { kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'OPENAI_API_KEY' } },

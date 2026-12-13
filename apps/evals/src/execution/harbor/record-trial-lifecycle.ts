@@ -82,7 +82,7 @@ export const createTrialLifecycleRecorder = async (
             // An install failure inside the sandbox is a setup failure for this
             // trial, with its log; it is never graded as an interface verdict.
             trial.reason = event.setup_failure
-              ? `Trial setup failed: the interface could not be installed in the sandbox. ${event.setup_failure.log}`
+              ? `TRIAL_SETUP_FAILED: the interface could not be installed in the sandbox. ${event.setup_failure.log}`
               : 'The runtime recorded an execution exception. Inspect the retained trial result for details; this is not an interface grading verdict.';
           }
         }

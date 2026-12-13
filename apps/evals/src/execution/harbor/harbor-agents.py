@@ -23,7 +23,6 @@ PLAN_MODEL_ALIAS_ENV_NAMES = (
 # The candidate install: the script, its uploads and a log the evidence keeps.
 MALM_INSTALL_DIRECTORY = '/opt/malm/install'
 MALM_UPLOAD_DIRECTORY = f'{MALM_INSTALL_DIRECTORY}/upload'
-MALM_INSTALL_LOG = '/logs/agent/setup-install.log'
 # The marker the launcher turns into a trial setup failure, never a grade.
 MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
 
@@ -136,7 +135,6 @@ class DirectModelCredential:
         script = install.get('script')
         uploads = install.get('uploads') or []
         env_names = install.get('env_names') or []
-        log_path = Path(install.get('log') or f'{MALM_INSTALL_LOG}')
         if not isinstance(script, str) or not os.path.isfile(script):
             raise RuntimeError(
                 f'{MALM_SETUP_FAILED}: prepared install script missing; run malm eval setup again'
@@ -163,13 +161,10 @@ class DirectModelCredential:
                         command=f'mkdir -p {shlex.quote(os.path.dirname(target))}', user='root'
                     )
                     await environment.upload_file(source, target)
+            # The run's output is the log: nothing is written to the sandbox, so a
+            # setup that prints a secret leaves no raw copy in evidence.
             result = await environment.exec(
-                command=(
-                    f'mkdir -p {os.path.dirname(log_path)} && '
-                    f'sh {MALM_INSTALL_DIRECTORY}/install.sh > {log_path} 2>&1; code=$?; '
-                    f'tail -c 4096 {log_path}; '
-                    f'chmod a+r {log_path} 2>/dev/null || true; exit $code'
-                ),
+                command=f'sh {MALM_INSTALL_DIRECTORY}/install.sh 2>&1',
                 user='root',
                 env=env,
                 timeout_sec=None,

@@ -36,7 +36,7 @@ const base = {
   },
   env: {
     OPENAI_API_KEY: { kind: 'env' as const, from_env: 'OPENAI_API_KEY' },
-    TOKEN: { secret: 'customer' as const },
+    TOOL_TOKEN: { kind: 'env' as const, from_env: 'HOST_TOKEN' },
   },
   agents: [
     {
@@ -140,7 +140,7 @@ test('the check installs as root, then probes readiness as the trial user offlin
     runtime,
     plan: plan(),
     directory,
-    environment: { TOKEN: 'synthetic-value' },
+    environment: { HOST_TOKEN: 'synthetic-value' },
   });
   expect(result).toStrictEqual({ checked: true });
   const [create, , install, networkInspect, disconnect, ready] = calls();
@@ -151,12 +151,15 @@ test('the check installs as root, then probes readiness as the trial user offlin
   // The check models the bounded trial profile, not a privileged container.
   expect(create).toContain('--cap-drop');
   expect(create).toContain('no-new-privileges:true');
-  expect(create).toContain(`--volume`);
-  expect(create.join(' ')).toContain(':/opt/malm/install:ro');
-  // The install runs as root with the trial secrets.
+  // The staging directory is the one mount; the script and uploads live in it.
+  expect(create.join(' ')).toContain(`${join(directory, 'install')}:/opt/malm/install`);
+  // The install runs as root with the trial secrets resolved through from_env.
   expect(install.slice(0, 4)).toStrictEqual(['exec', '--user', '0', '--env']);
-  expect(install).toContain('TOKEN');
+  expect(install).toContain('TOOL_TOKEN');
   expect(install).not.toContain('OPENAI_API_KEY');
+  expect(host.run.mock.calls[2]?.[1].env?.['TOOL_TOKEN']).toBe('synthetic-value');
+  // The uploaded executable is copied where the install plan expects it.
+  expect(await readFile(join(directory, 'install/upload/candidate.bin'), 'utf8')).toBe('binary');
   expect(install.slice(-2)).toStrictEqual(['sh', '/opt/malm/install/install.sh']);
   // The readiness probe is argv, as the trial user, after the network is gone.
   expect(networkInspect.slice(0, 2)).toStrictEqual(['inspect', '--format']);
@@ -173,18 +176,16 @@ test('a source build runs against a writable copy of its uploaded folder', async
     runtime,
     plan: gitPlan(),
     directory,
-    environment: {},
+    environment: { HOST_TOKEN: 'synthetic-value' },
   });
   const [create] = calls();
   expect.assert(create);
-  const mount = create[create.indexOf('--volume', create.indexOf('--volume') + 1) + 1];
-  expect.assert(mount);
-  const [source, target] = mount.split(':');
-  expect(target).toBe('/opt/malm/install/upload/project');
-  expect(mount.endsWith(':ro')).toBe(false);
-  expect(source).toBe(join(directory, 'install-upload/0'));
-  // The install directory itself stays read-only.
-  expect(create.join(' ')).toContain(':ro --volume');
+  // The project folder is copied into writable staging where the plan builds it.
+  expect(await readFile(join(directory, 'install/upload/project/package.json'), 'utf8')).toBe(
+    '{"name":"tool"}',
+  );
+  expect(create.join(' ')).toContain(`${join(directory, 'install')}:/opt/malm/install`);
+  // The prepared files on the host are untouched.
   expect(await readFile(join(project, 'package.json'), 'utf8')).toBe('{"name":"tool"}');
 });
 
@@ -193,7 +194,7 @@ test('a failed install reports its stable code and the captured log', async () =
     if (args[0] === 'exec' && args.includes('0')) {
       return Promise.reject(
         Object.assign(new Error('command failed'), {
-          stdout: Buffer.from('npm ERR! 404\n'),
+          stdout: Buffer.from('npm ERR! 404 token synthetic-value\n'),
           stderr: Buffer.from('tool@1.4.2 not found\n'),
         }),
       );
@@ -205,15 +206,38 @@ test('a failed install reports its stable code and the captured log', async () =
     runtime,
     plan: plan(),
     directory,
-    environment: {},
+    environment: { HOST_TOKEN: 'synthetic-value' },
   });
   await expect(check).rejects.toMatchObject({ code: INSTALL_CHECK_FAILED });
   await expect(check).rejects.toThrow(/tool@1\.4\.2 not found/u);
   const log = await readFile(join(directory, 'install-check.log'), 'utf8');
   expect(log).toContain('npm ERR! 404');
   expect(log).toContain('tool@1.4.2 not found');
+  // A selected trial secret never appears in the log the caller carries.
+  expect(log).not.toContain('synthetic-value');
   // The failed check container is removed.
   expect(calls().at(-1)?.slice(0, 2)).toStrictEqual(['rm', '--force']);
+});
+
+test('a readiness probe that cannot be made offline fails the check', async () => {
+  host.run.mockImplementation((args) => {
+    if (args[0] === 'inspect') {
+      return Promise.resolve({ stdout: 'bridge \n', stderr: '' });
+    }
+    if (args[0] === 'network') {
+      return Promise.reject(new Error('network disconnect refused'));
+    }
+    return Promise.resolve({ stdout: '', stderr: '' });
+  });
+  await expect(
+    checkInstallPlan({
+      config: cliConfig,
+      runtime,
+      plan: plan(),
+      directory,
+      environment: { HOST_TOKEN: 'synthetic-value' },
+    }),
+  ).rejects.toMatchObject({ code: INSTALL_CHECK_FAILED });
 });
 
 test('pod-mode preparation records that the check did not run', async () => {

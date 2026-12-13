@@ -182,7 +182,7 @@ test('setup commands may stand alone without a declared source', () => {
 test('an evaluation that installs nothing has no script', () => {
   const config = evalConfigSchema.parse({
     ...base,
-    env: { TOKEN: { secret: 'customer' } },
+    env: { ...base.env, TOKEN: { secret: 'customer' } },
     interface: { kind: 'mcp-http', server_name: 'remote', url: 'https://example.com/mcp' },
   });
   expect(buildInstallPlan({ config })).toStrictEqual({

@@ -46,13 +46,12 @@ const CLAUDE_PLAN_BLOCKED_ENV_NAMES = new Set([
  */
 const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 
-/** The trial's own secret names: never an agent or per-trial model credential name. */
-const trialSecretNames = (input: WriteJobInput) => {
-  const modelCredentials = new Set(
-    input.modelCredentials?.map((binding) => binding.credential_env) ?? [],
-  );
-  return setupEnvironmentNames(input.config).filter((name) => !modelCredentials.has(name));
-};
+/** The trial's own secret names: never an agent, model or plan-blocked variable. */
+const trialSecretNames = (input: WriteJobInput, planSecret: boolean) =>
+  setupEnvironmentNames(input.config, [
+    ...(input.modelCredentials?.map((binding) => binding.credential_env) ?? []),
+    ...(planSecret ? [...CLAUDE_PLAN_BLOCKED_ENV_NAMES] : []),
+  ]);
 
 /** The plugin wiring and candidate install every configured agent receives. */
 const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScriptPath: string) =>
@@ -74,7 +73,7 @@ const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScri
           target: upload.target,
         })),
         // The trial's own secrets reach setup; model and sandbox secrets never do.
-        env_names: trialSecretNames(input),
+        env_names: trialSecretNames(input, planSecret),
       };
     }
     if (input.candidate.kind === 'plugin') {
@@ -110,12 +109,8 @@ const forwarderRoute = (input: WriteJobInput): MccpRoute | undefined => {
 };
 
 /** Names only: each value reaches the trial through its selected credentials. */
-const candidateEnvironment = (input: WriteJobInput, planSecret: boolean) => {
-  const names = trialSecretNames(input).filter(
-    (name) => !(planSecret && CLAUDE_PLAN_BLOCKED_ENV_NAMES.has(name)),
-  );
-  return Object.fromEntries(names.map((name) => [name, `\${${name}:?}`]));
-};
+const candidateEnvironment = (input: WriteJobInput, planSecret: boolean) =>
+  Object.fromEntries(trialSecretNames(input, planSecret).map((name) => [name, `\${${name}:?}`]));
 
 const annotateAgents = (
   agents: ReturnType<typeof configuredAgents>,

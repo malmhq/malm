@@ -255,7 +255,9 @@ export const stageSource = async (input: StageInput): Promise<StagedSource> => {
       : undefined;
   if (!source) {
     if (plugin) {
-      throw new Error('A plugin evaluation requires a source or setup commands.');
+      throw new Error(
+        'A plugin evaluation requires a source: a pinned npm package, Git commit, marketplace plugin or local folder.',
+      );
     }
     return {
       identity: {

@@ -73,7 +73,8 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
         # Only names the prepared plan selected reach the root install.
         self.assertEqual(install['env'], {'MALM_TEST_TOOL_TOKEN': 'synthetic-value'})
         self.assertIsNone(install['timeout'])
-        self.assertIn('/logs/agent/setup-install.log', install['command'])
+        # The run's output is the log; nothing is written inside the sandbox.
+        self.assertEqual(install['command'], 'sh /opt/malm/install/install.sh 2>&1')
 
     async def test_a_failed_install_raises_the_setup_marker_with_a_redacted_log(self):
         os.environ['MALM_TEST_TOOL_TOKEN'] = 'synthetic-value'

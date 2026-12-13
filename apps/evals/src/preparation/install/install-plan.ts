@@ -19,11 +19,23 @@ const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
  * The trial's own secret names a setup step may read. An agent's credential is
- * delivered to the agent by its own binding, so setup never reads it.
+ * delivered to the agent by its own binding, so setup never reads it, directly
+ * or through a `from_env` alias. Host variables the caller must withhold (model
+ * bindings, plan-blocked names) are excluded the same way.
  */
-export const setupEnvironmentNames = (config: Pick<EvalConfig, 'env' | 'agents'>) => {
-  const credentialNames = new Set(config.agents.map(evalAgentCredentialEnv));
-  return Object.keys(config.env ?? {}).filter((name) => !credentialNames.has(name));
+export const setupEnvironmentNames = (
+  config: Pick<EvalConfig, 'env' | 'agents'>,
+  excludedHostVariables: readonly string[] = [],
+) => {
+  const excluded = new Set([
+    ...config.agents.map(evalAgentCredentialEnv),
+    ...excludedHostVariables,
+  ]);
+  return Object.entries(config.env ?? {})
+    .filter(
+      ([name, value]) => !excluded.has(name) && !('kind' in value && excluded.has(value.from_env)),
+    )
+    .map(([name]) => name);
 };
 
 /** Commands the recorder wraps once every setup step has finished. */ export const recordedCommands =
