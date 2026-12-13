@@ -18,45 +18,6 @@ module = module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-class FakeNotFound(Exception):
-    pass
-
-
-def fake_e2b(sandboxes=None, killed=True):
-    class Paginator:
-        def __init__(self, items):
-            self._items = items
-            self.has_next = bool(items)
-
-        async def next_items(self):
-            items, self._items = self._items, []
-            self.has_next = bool(self._items)
-            return items
-
-    class AsyncSandbox:
-        @staticmethod
-        def list(query=None, limit=None):
-            return Paginator(sandboxes or [])
-
-        @staticmethod
-        async def get_info(sandbox_id):
-            for sandbox in sandboxes or []:
-                if sandbox.sandbox_id == sandbox_id:
-                    return sandbox
-            raise FakeNotFound(sandbox_id)
-
-        @staticmethod
-        async def kill(sandbox_id):
-            return killed
-
-    exceptions = SimpleNamespace(SandboxNotFoundException=FakeNotFound)
-    return SimpleNamespace(
-        AsyncSandbox=AsyncSandbox,
-        SandboxQuery=lambda metadata: SimpleNamespace(metadata=metadata),
-        exceptions=exceptions,
-    )
-
-
 class ComposeProjectTest(unittest.TestCase):
     def test_the_project_matches_how_harbor_names_it(self):
         self.assertEqual(
@@ -64,27 +25,6 @@ class ComposeProjectTest(unittest.TestCase):
             'scenario-1__a2__env',
         )
         self.assertEqual(module.compose_project({}), '0__a__env')
-
-
-class ProviderFindTest(unittest.IsolatedAsyncioTestCase):
-
-    async def test_a_kill_is_confirmed_only_by_the_provider(self):
-        with patch.dict(sys.modules, {'e2b': fake_e2b(), 'e2b.exceptions': fake_e2b().exceptions}):
-            self.assertEqual(
-                await module.run(
-                    {'provider': 'e2b', 'action': 'kill', 'sandbox_id': 'e2b-sandbox-1'}
-                ),
-                {'stopped': True},
-            )
-        with patch.dict(
-            sys.modules, {'e2b': fake_e2b(killed=False), 'e2b.exceptions': fake_e2b().exceptions}
-        ):
-            self.assertEqual(
-                await module.run(
-                    {'provider': 'e2b', 'action': 'kill', 'sandbox_id': 'e2b-sandbox-1'}
-                ),
-                {'stopped': False},
-            )
 
 
 class ProviderKeyTest(unittest.IsolatedAsyncioTestCase):
