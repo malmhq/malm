@@ -81,6 +81,7 @@ try {
     let revisions;
     const reviewerCapture = { uncertain: false };
     if (input.protocol === 'controller_saved_judge_v1') {
+      const local = input.model_key !== undefined || input.plan_login_file !== undefined;
       if (!attempt.judge_state) {
         throw new Error('Saved reviewing needs its frozen independent-review state.');
       }
@@ -97,11 +98,13 @@ try {
         },
         {
           signal: stop.signal,
-          environment: input.model_key
-            ? { [evalAgentCredentialEnv(input.reviewer)]: input.model_key }
+          // A local container reads its credential from the agent's own variable: the model key,
+          // or, on a plan login, the nonce that only redacts output. No forwarder binds either.
+          environment: local
+            ? { [evalAgentCredentialEnv(input.reviewer)]: input.model_key ?? input.model_nonce }
             : { MALM_REVIEWER_NONCE: input.model_nonce },
           ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
-          ...(input.model_key
+          ...(local
             ? {}
             : {
                 modelCredentials: [
