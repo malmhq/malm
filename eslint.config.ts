@@ -490,6 +490,12 @@ export default tseslint.config(
     rules: { 'unicorn/prefer-string-replace-all': 'off' },
   },
   {
+    // Lint debt allowed during #144: only the seal order is changed in this checkpoint writer
+    // (tracked in #359).
+    files: ['apps/evals/src/supervision/capture/files.ts'],
+    rules: { complexity: 'off', 'max-lines-per-function': 'off' },
+  },
+  {
     // Lint debt allowed during #144: the main merge brings these files back to their
     // pre-#306 shape, so they carry their old size and complexity debt
     // (tracked in #359).
