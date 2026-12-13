@@ -12,6 +12,7 @@ import { prepareRuntimeAssignment } from './runtime/assignment.ts';
 import { prepareRuntimeCredentials } from './runtime/credentials.ts';
 import { initializeRuntimeMembers, primaryRuntimeMember } from './runtime/members.ts';
 import { withProviderStartDeadline } from './runtime/provider-runtime.ts';
+import { watchRuntimeCancellation } from './runtime/cancel-watch.ts';
 import { dispatchRuntimeRequest } from './runtime/requests.ts';
 import { closeRuntimeSession, openRuntimeSession } from './runtime/session.ts';
 import type { RuntimeSession } from './runtime/session.ts';
@@ -184,6 +185,7 @@ export const runControllerTrials = async ({
   });
   try {
     session.cancellation.signal.throwIfAborted();
+    void watchRuntimeCancellation(session);
     const child = await withProviderStartDeadline(
       session,
       runRuntimeChild(session, { unit, runtime }),

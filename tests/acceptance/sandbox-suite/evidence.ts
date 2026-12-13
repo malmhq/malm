@@ -1,6 +1,6 @@
 /**
  * Whether an evidence download is complete: every receipt says complete, each
- * trial's inventory has the files a finished trial should have, and every listed
+ * trial's inventory has the files a finished trial's checkpoint keeps, and every listed
  * file is on disk at the recorded size. The CLI verifies digests while
  * downloading; this check proves the run kept the evidence it recorded.
  */
@@ -10,7 +10,6 @@ import { join } from 'node:path';
 
 import { parseJson } from '@malm/contracts';
 
-import { harborEvidenceLayout } from '../../../apps/evals/src/evidence/harbor/evidence-layout.ts';
 import { evidenceReceiptSchema } from './suite.schema.ts';
 
 type Receipt = ReturnType<typeof evidenceReceiptSchema.parse>;
@@ -21,22 +20,23 @@ type DownloadedTrial = {
   readonly receipt: Receipt;
 };
 
-const resultSuffix = `/${harborEvidenceLayout.result}`;
-const trajectorySuffix = `/${harborEvidenceLayout.taskTrajectory}`;
-const invocationSegment = `/${harborEvidenceLayout.taskAgentDirectory}/cli-invocations/`;
-
+/** What a finished trial's checkpoint keeps: its record, grade, recovery envelope and public trace. */
 export const inventoryProblems = (
   files: readonly { readonly path: string; readonly bytes: number }[],
 ): readonly string[] => {
+  const has = (test: (path: string) => boolean) => files.some((file) => test(file.path));
   const problems: string[] = [];
-  if (!files.some((file) => file.path.endsWith(resultSuffix))) {
-    problems.push('no result.json');
+  if (!has((path) => /^trials\/[^/]+\/attempts\/\d+\/trial\.json$/u.test(path))) {
+    problems.push('no trial record');
   }
-  if (!files.some((file) => file.path.endsWith(trajectorySuffix))) {
-    problems.push('no task trajectory');
+  if (!has((path) => path.startsWith('grades/'))) {
+    problems.push('no grade');
   }
-  if (!files.some((file) => file.path.includes(invocationSegment))) {
-    problems.push('no CLI invocation records');
+  if (!has((path) => /^trials\/[^/]+\/attempts\/\d+\/recovery\.json$/u.test(path))) {
+    problems.push('no recovery envelope');
+  }
+  if (!has((path) => path.includes('/traces/'))) {
+    problems.push('no public trace');
   }
   return problems;
 };
