@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import { dockerSandboxProvider } from '@malm/contracts';
 import { agentExecutionsOnPlan, planDisplayName } from '@malm/eval-contracts';
@@ -7,6 +10,8 @@ import { ControllerOperationError } from '../diagnostics.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
+import { readControllerFact, saveControllerFact } from '../state.ts';
+import { controllerDeliveredKeyFactSchema as deliveredKeyFactSchema } from '../credentials.schema.ts';
 import {
   providerKeyPath,
   readSandboxProviderKey,
@@ -111,6 +116,30 @@ export const deliveredModelKey = async ({
   return secret.value;
 };
 
+const deliveredKeyFile = /^delivered-model-key-[0-9a-f]{64}\.json$/u;
+
+/**
+ * The key a delivered sandbox received stays on the controller's private disk with the
+ * attempt, so capture redacts what the container held even after the organization's
+ * secret is rotated or deleted. A retry with a rotated key adds a second file.
+ */
+const recordDeliveredModelKey = async (root: string, key: string) => {
+  if (key) {
+    const name = `delivered-model-key-${createHash('sha256').update(key).digest('hex')}.json`;
+    await saveControllerFact(join(root, name), { key });
+  }
+};
+
+/** Every key the attempt's sandboxes were launched with; empty when none was delivered. */
+export const readDeliveredModelKeys = async (root: string) => {
+  const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));
+  return Promise.all(
+    names.map(
+      async (name) => (await readControllerFact(join(root, name), deliveredKeyFactSchema)).key,
+    ),
+  );
+};
+
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may
  * create anything. The key is read here, written root-only for the helper, and kept in
@@ -160,6 +189,7 @@ export const prepareProviderRuntime = async ({
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.
   launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));
+  await recordDeliveredModelKey(member.root, delivered);
   const keyFile = key ? providerKeyPath(member.root) : undefined;
   const launch = await prepareProviderLaunch({
     config,

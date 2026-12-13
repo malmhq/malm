@@ -15,7 +15,8 @@ import { measureControllerPhase } from './telemetry.ts';
 import { pendingControllerAttempts } from './work.ts';
 
 /**
- * The sandboxes one organization holds on a provider, counted from their live records.
+ * The sandboxes one organization holds, counted from claimed attempts that are not released;
+ * queued attempts hold none.
  * The controller role is tenant-scoped, so this count sets `malm.org_id` first.
  */
 export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =>
@@ -23,7 +24,7 @@ export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =
     await scopeControllerSecrets(client, orgId);
     const rows = await client.execute(
       sql`SELECT count(*) AS count FROM malm.attempts
-        WHERE org_id=${orgId}::uuid AND released_at IS NULL`,
+        WHERE org_id=${orgId}::uuid AND controller_id IS NOT NULL AND released_at IS NULL`,
     );
     return countRowSchema.parse(rows.rows[0]).count;
   });

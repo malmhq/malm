@@ -197,14 +197,19 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
  * caller read. The value is replaced in place: the single row keeps its id
  * and name, so every pinned reference must be synchronized again.
  */
-/** A replace's checked value, encrypted for the next revision; a delete writes none. */
+/** A replace's checked value, encrypted for the next revision; a delete re-encrypts the same payload. */
 const replacedValue = (
   { orgId, id, input, replacing, cipher }: SecretChange,
   current: typeof secrets.$inferSelect,
   revision: number,
 ) => {
   if (!replacing) {
-    return {};
+    // The ciphertext is bound to the revision, so a disabled row keeps a readable payload.
+    return cipher.encrypt(JSON.stringify(readCredentialsPayload(cipher, current)), {
+      org_id: orgId,
+      id,
+      revision,
+    });
   }
   const value = 'value' in input ? input.value : undefined;
   validateValue(current.auth, value);
