@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
-import { chmod, mkdir, open, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, open, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { setTimeout } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
 import { dockerSandboxProvider } from '@malm/contracts';
 import type { PlanAuth } from '@malm/eval-contracts';
@@ -34,22 +35,9 @@ const invalidLogin = (plan: PlanAuth) =>
     `The ${planDisplayName(plan)} plan login this execution needs is not a private regular file with content.`,
   );
 
-/** A login file only this user may read: a regular private file, not a link. */
-const isPrivateRegularFile = (info: {
-  isFile: () => boolean;
-  size: number;
-  mode: number;
-  uid: number;
-}) => {
-  const uid = process.getuid?.();
-  return (
-    info.isFile() &&
-    info.size > 0 &&
-    info.size <= maximumLoginBytes &&
-    (info.mode & 0o077) === 0 &&
-    (uid === undefined || info.uid === uid)
-  );
-};
+/** A login file only its owner may read: a regular private file, not a link. */
+const isPrivateRegularFile = (info: { isFile: () => boolean; size: number; mode: number }) =>
+  info.isFile() && info.size > 0 && info.size <= maximumLoginBytes && (info.mode & 0o077) === 0;
 
 /** Read the CLI-owned login without following links: one private regular file only. */
 const readPlanLogin = async (plan: PlanAuth, path: string): Promise<string> => {
@@ -69,21 +57,25 @@ const readPlanLogin = async (plan: PlanAuth, path: string): Promise<string> => {
   }
 };
 
-/** Kubernetes mounts a Claude plan Secret; it has no ChatGPT login to mount. */
-export const kubernetesPlanRefusal = (plan: PlanAuth | null | undefined) =>
-  plan === 'chatgpt-plan'
-    ? new ControllerOperationError(
-        'SANDBOX_FEATURE_UNSUPPORTED',
-        'A ChatGPT plan run needs the local Docker sandbox; a Kubernetes run is not supported yet.',
-        {
-          hint: 'Add an OpenAI model secret with malm secrets add openai --use model, then retry the execution on an API key.',
-        },
-      )
-    : undefined;
+/** The CLI writes the login after the API accepts the execution; wait for that handoff. */
+const planLoginWaitAttempts = 100;
+const planLoginWaitDelayMs = 100;
+
+const waitForCliPlanLogin = async (plan: PlanAuth, executionId: string) => {
+  const path = cliPlanLoginPath(plan, executionId);
+  for (let attempt = 0; attempt < planLoginWaitAttempts; attempt += 1) {
+    try {
+      await access(path);
+      return;
+    } catch {
+      await setTimeout(planLoginWaitDelayMs);
+    }
+  }
+};
 
 /**
- * The login a run delivers: only local Docker uploads one; Kubernetes keeps the
- * Claude plan Secret, and a provider refuses a plan before this point.
+ * The login a local Docker run delivers. A provider refuses a plan before this
+ * point, so any other provider has no login to deliver.
  */
 export const deliveredPlanLogin = async ({
   plan,
@@ -92,23 +84,14 @@ export const deliveredPlanLogin = async ({
   directory,
 }: {
   plan: PlanAuth | null | undefined;
-  provider: string | undefined;
+  provider: string;
   executionId: string;
   directory: string;
 }): Promise<{ plan: PlanAuth; file: string } | undefined> => {
-  if (!plan) {
+  if (!plan || provider !== dockerSandboxProvider) {
     return undefined;
   }
-  if (provider === undefined) {
-    const refusal = kubernetesPlanRefusal(plan);
-    if (refusal) {
-      throw refusal;
-    }
-    return undefined;
-  }
-  if (provider !== dockerSandboxProvider) {
-    return undefined;
-  }
+  await waitForCliPlanLogin(plan, executionId);
   return { plan, file: await stagePlanLogin({ plan, executionId, directory }) };
 };
 

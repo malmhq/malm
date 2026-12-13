@@ -48,7 +48,7 @@ type AgentKind = { kind: string };
 
 export const selectedPlan = async (
   accountOptions: AccountOptions,
-  { agents }: { run: typeof runProcess; agents: readonly AgentKind[] },
+  agents: readonly AgentKind[],
 ): Promise<PlanAuth | undefined> => {
   if (!(await selectedLocalServer(accountOptions))) {
     return undefined;

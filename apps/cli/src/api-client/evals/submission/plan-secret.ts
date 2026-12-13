@@ -1,7 +1,7 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { writeFileAtomic } from '../../../files.ts';
+import { malmHome } from '../../../home.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
@@ -11,7 +11,6 @@ import { planSecretReadFailureSchema, planSecretRecordSchema } from './plan-secr
 import type { PlanSecretRecord } from './plan-secret.schema.ts';
 import { readExecution } from '../execution/access.ts';
 
-const malmHome = (): string => resolve(process.env['MALM_HOME'] ?? join(homedir(), '.malm'));
 const planSecretDirectory = (): string => join(malmHome(), 'server', 'plan-secrets');
 const planSecretRecordPath = (executionId: string): string =>
   join(planSecretDirectory(), `${executionId}.json`);
@@ -80,9 +79,6 @@ export const removePlanSecretRecord = async (executionId: string): Promise<void>
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 type Account = Awaited<ReturnType<typeof loadAccount>>;
 
-/** A login may go once its execution is finished, or cannot be resolved. */
-const removable = new Set(['completed', 'failed', 'cancelled', 'unknown']);
-
 /** The API definitely reported no such execution, rather than failing to answer. */
 const executionMissing = (error: unknown): boolean => {
   const parsed = planSecretReadFailureSchema.safeParse(error);
@@ -90,8 +86,9 @@ const executionMissing = (error: unknown): boolean => {
 };
 
 /**
- * The recorded execution's status, `unknown` when the API definitely reports it missing, or
- * undefined when this machine cannot tell (another organization, network, 5xx, auth).
+ * The recorded execution's status, or `missing` when the API definitely reports no such
+ * execution. Undefined when this machine cannot tell (another organization, network, 5xx,
+ * auth). A finished execution keeps its login: rerun, review and analysis still read it.
  */
 const recordedExecutionStatus = async (
   record: PlanSecretRecord,
@@ -113,29 +110,18 @@ const recordedExecutionStatus = async (
       })
     ).status;
   } catch (error) {
-    return executionMissing(error) ? 'unknown' : undefined;
+    return executionMissing(error) ? 'missing' : undefined;
   }
 };
 
-/** Remove this execution's local login files and metadata. */
-export const deleteRecordedPlanSecret = async (executionId: string): Promise<boolean> => {
-  const record = await readPlanSecretRecord(executionId);
-  if (!record) {
-    return false;
-  }
-  await removePlanLoginFiles(executionId);
-  await removePlanSecretRecord(executionId);
-  return true;
-};
-
-/** Remove one local login the API reports terminal; false leaves it for a later sweep. */
+/** Remove one local login the API reports definitely missing; false leaves it for a later sweep. */
 const sweepLocalPlanLogin = async (
   executionId: string,
   currentAccount: () => Promise<Account>,
 ): Promise<boolean> => {
   const record = await readPlanSecretRecord(executionId);
   const status = record && (await recordedExecutionStatus(record, executionId, currentAccount));
-  if (!status || !removable.has(status)) {
+  if (status !== 'missing') {
     return false;
   }
   await removePlanLoginFiles(executionId);
@@ -143,7 +129,7 @@ const sweepLocalPlanLogin = async (
   return true;
 };
 
-/** Remove the login files whose executions the API reports terminal or definitely missing. */
+/** Remove the login files whose executions the API reports missing. */
 export const sweepTerminalPlanSecrets = async (
   accountOptions: AccountOptions,
 ): Promise<{ deleted: number }> => {

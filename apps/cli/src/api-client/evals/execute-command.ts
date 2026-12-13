@@ -4,6 +4,7 @@ import { printResult, shellArgument } from '../../presentation.ts';
 import { loadAccount } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
+import { dockerSandboxProvider } from '@malm/contracts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { planDisplayName } from '@malm/eval-contracts';
@@ -18,7 +19,8 @@ type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { executio
  * The warnings this run needs when its sandbox cannot hide the model key or the
  * plan login. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
- * fails is not a submit failure: execute reports its own API errors.
+ * fails is not a submit failure: execute reports its own API errors. A plan run
+ * only proceeds on local Docker, so its warning does not depend on that read.
  */
 const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
@@ -31,7 +33,8 @@ const sandboxWarnings = async (
       planLoginInSandboxWarning(settings.selection.provider, plan),
     ].filter((value): value is string => value !== null);
   } catch {
-    return [];
+    const planWarning = planLoginInSandboxWarning(dockerSandboxProvider, plan);
+    return planWarning === null ? [] : [planWarning];
   }
 };
 

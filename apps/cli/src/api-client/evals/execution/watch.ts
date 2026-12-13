@@ -8,7 +8,6 @@ import { apiClientError } from '../../client.ts';
 import { executionReadError, readExecution, executionSummary } from './access.ts';
 import { watchOptionsSchema } from './execution.schema.ts';
 import { readResults } from '../results/results.ts';
-import { deleteRecordedPlanSecret, readPlanSecretRecord } from '../submission/plan-secret.ts';
 
 type Execution = z.infer<typeof executionSchema>;
 type WatchReason = 'once' | 'terminal' | 'unknown' | 'timeout' | 'interrupted' | 'action_changed';
@@ -115,15 +114,7 @@ const cleanupPending = (execution: Execution) => {
   );
 };
 
-const cleanupPlanLogin = async (state: WatchState) => {
-  if (!(await readPlanSecretRecord(state.options.execution))) {
-    return;
-  }
-  await deleteRecordedPlanSecret(state.options.execution).catch(() => false);
-};
-
 const completedResult = async (state: WatchState, execution: Execution) => {
-  await cleanupPlanLogin(state);
   const result = await readResults(
     state.accountOptions,
     { evaluation: state.options.evaluation, execution: state.options.execution, check: true },
@@ -145,7 +136,6 @@ const settledResult = async (state: WatchState, execution: Execution) => {
     return await completedResult(state, execution);
   }
   if (!pending && ['failed', 'cancelled'].includes(execution.status)) {
-    await cleanupPlanLogin(state);
     return watchResult(state, { reason: 'terminal', exitCode: 3 });
   }
   return null;
@@ -171,9 +161,6 @@ const watchStep = async (
   state.last = current;
   onUpdate?.(current);
   if (options.once) {
-    if (['completed', 'failed', 'cancelled'].includes(current.status)) {
-      await cleanupPlanLogin(state);
-    }
     return watchResult(state, { reason: 'once', exitCode: 0 });
   }
   if (current.status === 'unknown') {

@@ -60,7 +60,6 @@ const announceWarnings = async (
 /** The plan a request carries: its saved auth on resume, else this machine's login. */
 const requestPlan = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
-  run: typeof runProcess,
   {
     account,
     evaluation,
@@ -77,7 +76,7 @@ const requestPlan = async (
       : undefined;
   }
   const { config } = await readDefinition(account, evaluation);
-  return selectedPlan(accountOptions, { run, agents: config.agents });
+  return selectedPlan(accountOptions, config.agents);
 };
 
 /** The saved receipt a resume names, if this is a resume at all. */
@@ -103,7 +102,7 @@ const submitEvaluation = async (
   const saved = await savedReceipt(options, target);
   // A resumed request reads its own saved auth; a new one reads this machine's login
   // for the agent kinds the evaluation actually runs.
-  const plan = await requestPlan(accountOptions, run, {
+  const plan = await requestPlan(accountOptions, {
     account,
     evaluation: options.evaluation,
     saved,
