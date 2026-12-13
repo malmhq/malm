@@ -78,7 +78,7 @@ export const writeScenarioTasks = async (input: {
       evaluated_interface: evaluatedInterface,
       task_prompt: JSON.stringify(scenario.prompt),
     };
-    // Replace once: task text containing template markers must remain literal text.
+    // Substitute each known marker; any other braces in the template stay literal.
     const debriefInstruction = debriefTemplate.replaceAll(
       /\{\{(evaluated_interface|task_prompt)\}\}/gu,
       (match, name: string) => debriefContext[name] ?? match,

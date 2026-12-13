@@ -32,7 +32,8 @@ model tokens, starts the Compose server and must never run in CI.
 
 The model-key expectation is per sandbox, never a constant in the check. A
 sandbox that cannot hide the key is checked for delivery instead; a hosted
-provider is checked for absence once its own probe lands.
+provider is checked for absence by hashing every process environment inside its
+own sandbox.
 
 ## Keys
 

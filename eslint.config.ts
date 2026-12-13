@@ -391,7 +391,8 @@ export default tseslint.config(
       'apps/evals/src/preparation/install/install-plan.ts',
       'apps/evals/src/preparation/install/stage.ts',
       'apps/evals/src/preparation/projects/build-project.ts',
-      // The provider job writes its tasks from the same loop as Docker's.
+      // The provider flag pushes this task writer one branch past the complexity
+      // limit; the file is split with the other step 13 lint work.
       'apps/evals/src/execution/harbor/write-scenario-tasks.ts',
       'apps/evals/src/preparation/runtime/cli-recorder.ts',
       'apps/evals/src/results/analysis/preparation/prepare.ts',

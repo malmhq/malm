@@ -39,13 +39,6 @@ class FakeEnvironment:
         self.calls.append({'kind': 'dir', 'source': Path(source), 'target': target})
 
 
-class UploadingAgent(module.DirectModelCredential):
-    """Only the config upload is under test, so Harbor's own upload is stubbed."""
-
-    async def _upload_config_text(self, environment, *, content, remote_path, filename):
-        return None
-
-
 class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
     def install(self, environment, env_names, uploads=()):
         agent = SimpleNamespace(
@@ -110,7 +103,7 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
         # E2B names users, so a hardcoded numeric id would fail its exec.
         environment = FakeEnvironment()
         environment.default_user = 'malm'
-        agent = object.__new__(UploadingAgent)
+        agent = object.__new__(module.DirectModelCredential)
         await module.DirectModelCredential._upload_config_text(
             agent,
             environment,

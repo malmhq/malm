@@ -131,6 +131,10 @@ malm sandboxes use e2b --secret e2b
   keep before deleting.
 - A model secret is required: a run with none fails with
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
+- An eval interface that needs one of its own `trial` secrets, or an
+  authenticated HTTP MCP server, does not run on E2B yet: the sandbox does not
+  receive the trial's secret values and E2B has no local MCP forwarder to reach
+  it. Run those evals in local Docker for now.
 
 ## Errors
 

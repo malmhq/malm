@@ -219,7 +219,9 @@ test('an e2b task carries the one shared image definition and no task image', as
         candidate,
         provider: true,
       });
-      expect.assert(task);
+      if (task === undefined) {
+        throw new Error('The provider task was not written.');
+      }
       await writeJobConfig({
         directory,
         workspaceDirectory: '/malm/workspace',
@@ -254,6 +256,60 @@ test('an e2b task carries the one shared image definition and no task image', as
       expect(taskToml).not.toContain('docker_image');
       expect(taskToml).toContain('workdir = "/workspace"');
     });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a controller docker run keeps its bounded profile and Malm labels', async () => {
+  const config = evalConfigSchema.parse(
+    JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),
+  );
+  const candidate = preparedEvalCandidateSchema.parse({
+    kind: 'mcp-http',
+    name: 'semver',
+    url: 'https://example.invalid/mcp',
+    identity: { name: 'semver' },
+    inspection: { kind: 'mcp', tools: [] },
+    runtime: {
+      kind: 'docker',
+      image: 'saved-image',
+      image_id: 'sha256:' + 'a'.repeat(64),
+      platform: 'linux/arm64',
+      agent_installations: ['claude'],
+      working_directory: '/workspace',
+    },
+  });
+  const directory = await mkdtemp(join(tmpdir(), 'malm-docker-provider-'));
+  try {
+    const task = join(directory, 'tasks', 'task');
+    await mkdir(task, { recursive: true });
+    await writeJobConfig({
+      directory,
+      workspaceDirectory: '/malm/workspace',
+      attempts: enumerateTrials(config.evaluation_id, config),
+      evidenceDirectory: join(directory, 'evidence'),
+      executionId: config.evaluation_id,
+      config,
+      candidate,
+      taskDirectories: [task],
+      concurrency: 1,
+      taskEnforcement: profile,
+      provider: { provider: 'docker', sandbox_timeout_sec: 3600, labels },
+    });
+    const job = harborEvaluationJobSchema.parse(
+      JSON.parse(await readFile(join(directory, 'harbor-job.json'), 'utf8')),
+    );
+    if (!('type' in job.environment) || job.environment.type !== 'docker') {
+      throw new Error('A controller docker run writes a docker job environment.');
+    }
+    expect(job.environment.kwargs).toMatchObject({
+      malm_task_enforcement: profile,
+      malm_http_probe: 'https://example.invalid/mcp',
+      malm_provider: { labels },
+    });
+    // Local Docker reaches an MCP server through its own forwarder, never a route here.
+    expect(job.environment.kwargs && 'malm_mcp_route' in job.environment.kwargs).toBe(false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -503,7 +503,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | yargs | 18.1.0 | MIT |
 | pnpm workspace | yargs-parser | 22.0.0 | ISC |
 | pnpm workspace | zod | 4.6.7 | MIT |
-| python | e2b | 2.67.1 | Apache-2.0 |
+| python | e2b | 2.67.1 | MIT |
 | python | harbor | 0.22.0 | Apache-2.0 |
 | python | harbor-rewardkit | 0.2.3 | Apache-2.0 |
 | python | kubernetes | 37.0.1 | Apache-2.0 |

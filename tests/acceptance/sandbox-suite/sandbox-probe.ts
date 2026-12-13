@@ -171,6 +171,13 @@ export const listProviderSandboxes = async (
 };
 
 /**
+ * How the provider probe calls the script. E2B appends the command after every
+ * shell argument, so `malm-probe` takes the `$0` slot and the digest becomes
+ * `$1`, the argument the script reads.
+ */
+export const providerProbeShell = ['/bin/sh', '-c', keyProbeScript, 'malm-probe'] as const;
+
+/**
  * Hash every process environment value inside one provider sandbox and report a
  * match. The digest is the only value that travels; the key never does. The
  * probe runs as root so it reads the agent's processes too.
@@ -185,7 +192,7 @@ export const probeProviderKey = async (
   try {
     const sandbox = await Sandbox.connect(sandboxId, { apiKey });
     const result = await sandbox.commands.run(digest, {
-      shell: ['/bin/sh', '-c', keyProbeScript],
+      shell: providerProbeShell,
       user: 'root',
       timeoutMs: 60_000,
     });
