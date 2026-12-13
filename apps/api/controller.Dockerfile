@@ -48,6 +48,7 @@ ENV CONTROLLER_PYTHON=/opt/malm/runtime/harbor-0.22.0/.venv/bin/python \
 # a checksum for each architecture, pinned here.
 ARG DOCKER_CLI_VERSION=29.10.2
 ARG DOCKER_COMPOSE_VERSION=v5.8.1
+ARG TARGETARCH
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends curl; \
