@@ -32,8 +32,8 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     Run `malm server status` and `malm server logs api`. Check that Docker has at least 6 GiB of memory.
     See [Run the local server](/guides/local-server) and [Error codes](/reference/error-codes).
   </Accordion>
-  <Accordion title="AI_PROVIDER_MISSING: the eval has no provider key">
-    The server has no model key. Add one as a `model` secret with `malm secrets add <name> --use model --from-env <VARIABLE>`, then run the eval again.
+  <Accordion title="The eval has no model key">
+    The run needs the organization's `model` secret named after each agent's model provider. Add it with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run the eval again.
   </Accordion>
   <Accordion title="SERVER_NOT_READY: login or another command won't use the local server">
     The recorded local server hasn't finished starting, or a previous `up` stopped early.
@@ -73,12 +73,10 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `ORIGIN_REQUIRED`: no server is chosen. Run `malm server up`, or pass `--api-origin`.
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
-  <Accordion title="malm ai-providers add claude-plan fails">
-    - `AI_PROVIDER_CLI_MISSING`: run `npm install --global @anthropic-ai/claude-code`, then retry.
-    - `AI_PROVIDER_CLI_FAILED` or `AI_PROVIDER_SETUP_FAILED`: check that `claude setup-token` runs, then retry.
-    - `AI_PROVIDER_TOKEN_INVALID`: run `claude setup-token` again and paste the value it prints. It starts with `sk-ant-oat`.
-    - `AI_PROVIDER_TOKEN_WRITE_FAILED`: make `MALM_HOME` writable, then retry.
-    - Later, a plan run can fail with `AI_PROVIDER_TOKEN_MISSING` (run `malm ai-providers add claude-plan`) or `AI_PROVIDER_TOKEN_PERMISSIONS` (run `chmod 600` on the token file the error names).
+  <Accordion title="A Claude plan run fails">
+    - `AI_PROVIDER_TOKEN_MISSING`: no Claude plan token is saved for this machine. Ask the server
+      operator to save one, then retry.
+    - `AI_PROVIDER_TOKEN_PERMISSIONS`: run `chmod 600` on the token file the error names.
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.

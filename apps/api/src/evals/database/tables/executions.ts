@@ -18,7 +18,7 @@ import {
   reviewAgentsSchema,
 } from '@malm/eval-contracts';
 
-import { api, malm, executionController, gateway, operator } from './roles.ts';
+import { api, malm, executionController, operator } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { evaluations } from './evaluations.ts';
 import { enumValues, typedJson } from './typed-json.ts';
@@ -121,19 +121,6 @@ export const executions = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      pgPolicy('executions_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-      }),
-      pgPolicy('executions_gateway_update', {
-        as: 'permissive',
-        for: 'update',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-        withCheck: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )

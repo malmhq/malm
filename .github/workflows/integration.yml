@@ -255,11 +255,6 @@ jobs:
           # The judge runtime's Python base (review.Dockerfile), from the mirror; the build copies files only.
           MALM_ANALYSIS_TEST_BASE_IMAGE: mirror.gcr.io/library/python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
         run: pnpm exec vitest run apps/evals/src/results/analysis/tests/container.integration.test.ts
-      - name: Verify the model gateway with PostgreSQL and TLS
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          MALM_MODEL_EVIDENCE="$RUNNER_TEMP/model-evidence.json" pnpm exec vitest run --no-file-parallelism tests/kubernetes/model-gateway-*.integration.test.ts
       - name: Verify a controller restart drains one running analysis
         run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/drain-*.integration.test.ts
 

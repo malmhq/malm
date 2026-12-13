@@ -180,7 +180,7 @@ test.each([
   expect(cause).toStrictEqual({
     code,
     message: `The model provider rejected the trial's credentials (HTTP ${status}).`,
-    next: 'Set a valid model key with malm ai-providers add <provider>, or add the Claude plan again with malm ai-providers add claude-plan. Retrying will not help.',
+    next: 'Set a valid model key with malm secrets add <provider> --use model, or ask the server operator to save the Claude plan again. Retrying will not help.',
   });
 });
 

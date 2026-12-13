@@ -28,12 +28,12 @@ describe.skipIf(drainServicesMissing)('a failed analyst recovers on the next con
       status: failed.status,
       output: failed.output,
       message: failed.message,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'recovery_required',
       output: null,
       message: 'Original reviewer output needs recovery; no model replay is authorized.',
-      grants: 1,
+      grants: 0,
     });
     // The scheduler must keep offering this ordinary recovery row; a direct claim would hide
     // the queue filter that previously dropped it.
@@ -54,12 +54,12 @@ describe.skipIf(drainServicesMissing)('a failed analyst recovers on the next con
       status: settled.status,
       message: settled.message,
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'error',
       message: null,
       child_calls: 2,
-      grants: 1,
+      grants: 0,
     });
   });
 
@@ -87,12 +87,12 @@ describe.skipIf(drainServicesMissing)('a failed analyst recovers on the next con
       status: settled.status,
       message: settled.message,
       child_calls: state.childCalls,
-      grants: await drain.grantCount(seeded),
+      grants: await drain.grantCount(),
     }).toStrictEqual({
       status: 'error',
       message: analysisRestartMessage(again),
       child_calls: 2,
-      grants: 1,
+      grants: 0,
     });
   });
 });

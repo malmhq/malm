@@ -1,9 +1,7 @@
 import { CliError } from '../../../errors.ts';
-import { claudePlanProfile } from '../../../ai-providers/claude-plan.ts';
-import { claudePlanSecretExists } from '../../../ai-providers/plan-secret.ts';
+import { claudePlanProfile } from '../../../claude-plan/connection.ts';
+import { claudePlanSecretExists } from '../../../claude-plan/server-secret.ts';
 import { readClaudeContainerTokenForRun } from '../../../claude-plan/container-token.ts';
-import { readModelConfigSecret } from '../../../server/lifecycle/secrets/model-config.ts';
-import { readK3dServerState } from '../../../server/state.ts';
 import { controllerNamespace, k3dTarget } from '../../../server/lifecycle.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
@@ -41,17 +39,8 @@ export const claudePlanSelected = async (
   if (resume !== undefined || !(await selectedLocalServer(accountOptions))) {
     return false;
   }
-  // The cluster Secret, not the token file, says the plan is added; an Anthropic key wins over it.
-  if (!(await claudePlanSecretExists(run))) {
-    return false;
-  }
-  if ((await readK3dServerState())?.model_config_secret_created === true) {
-    const { providers } = await readModelConfigSecret(run, k3dTarget());
-    if (providers.some((route) => route.provider === 'anthropic')) {
-      return false;
-    }
-  }
-  return true;
+  // The cluster Secret, not the token file, says the plan is added.
+  return claudePlanSecretExists(run);
 };
 
 /**

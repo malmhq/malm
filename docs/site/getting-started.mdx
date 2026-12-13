@@ -24,7 +24,7 @@ You need:
 
 <CopyAgentPrompt />
 
-The agent installs the CLI, interviews you about your product, writes `eval.json` and runs it after you approve. You run `malm server up` and `malm ai-providers add` yourself, and the agent never sees your passwords, API keys or tokens.
+The agent installs the CLI, interviews you about your product, writes `eval.json` and runs it after you approve. You run `malm server up` and `malm secrets add <provider> --use model` yourself, and the agent never sees your passwords, API keys or tokens.
 
 `malm eval setup --init` also installs the Malm Skills into your project for Claude Code, Codex and OpenCode.
 
@@ -138,15 +138,16 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    `setup` prints `EVAL_ID`. The preview fails with `AI_PROVIDER_MISSING` until you add a provider.
+    `setup` prints `EVAL_ID`. A run needs the organization's `model` secret for each provider.
 
   </Step>
-  <Step title="Add a provider">
+  <Step title="Add a model secret">
     ```bash
-    malm ai-providers add anthropic
+    malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
     ```
 
-    It asks for the key at a hidden prompt. Use `openai`, `deepseek` or `claude-plan` for the other agents or a Claude plan. The first `add` installs the trial controller. The images your agents run in then download in the background, and your first eval waits only for the ones it uses.
+    The key comes from the named environment variable, never an argument. Use `openai` or
+    `deepseek` for the other agents. The model itself is the one in `eval.json`.
 
   </Step>
   <Step title="Run">

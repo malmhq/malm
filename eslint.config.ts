@@ -41,7 +41,7 @@ const testFiles = [
   '**/tests/**/*.ts',
 ];
 // Generated data, not hand-written code.
-const generatedTypeScriptFiles = ['apps/api/src/evals/model-gateway/prices.snapshot.ts'];
+const generatedTypeScriptFiles: string[] = [];
 const sizeLimit = (max: number) => ['error', { max, skipBlankLines: true, skipComments: true }];
 const importResolver = {
   'import-x/resolver-next': [createTypeScriptImportResolver({ project: './tsconfig.base.json' })],

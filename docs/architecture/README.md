@@ -22,7 +22,7 @@ flowchart LR
     Controller["Execution controller<br/>apps/api/src/evals/executions/controller"] -->|polls and claims work| PG
     Controller -->|child pod| Child["Trial runner<br/>apps/evals"]
     Child -->|trial pod| Trial["Agent + interface"]
-    Trial -->|model calls| Gateway["Model gateway"]
+    Trial -->|model calls| Provider["Model provider"]
     Controller -->|evidence, reports| S3[(Object storage)]
     API --> S3
 ```
@@ -43,9 +43,8 @@ flowchart LR
    controller then captures the evidence to object storage and records the
    outcome in Postgres. The CLI reads results back through the API.
 
-The same API image also runs the model gateway (`apps/api/src/evals/model-gateway`),
-the report publisher (`apps/api/src/evals/publication/runtime`) and database
-migrations.
+The same API image also runs the report publisher
+(`apps/api/src/evals/publication/runtime`) and database migrations.
 
 ## Packages
 
@@ -59,9 +58,9 @@ migrations.
 
 ## Deployment
 
-The Helm chart in `charts/malm` installs the whole stack: the API, model
-gateway, report publisher, controller, Postgres, S3-compatible object storage
-(SeaweedFS) and the isolated trial and preparation namespaces. Each
+The Helm chart in `charts/malm` installs the whole stack: the API, report
+publisher, controller, Postgres, S3-compatible object storage (SeaweedFS) and
+the isolated trial and preparation namespaces. Each
 data store can be swapped for an external one through `external.*` values.
 
 `malm server up` runs the same chart on your machine. It needs only Docker:
@@ -85,15 +84,16 @@ uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 
 Each process uses its own Postgres role (`malm_api`, `malm_controller`,
-`malm_gateway`, `malm_auth`). The controller holds the database, object-storage
-and Kubernetes credentials it needs to run trials.
+`malm_auth`). The controller holds the database, object-storage and
+Kubernetes credentials it needs to run trials.
 
 Trial pods hold none of those. A trial pod gets:
 
 - no service account token, database URL, object-storage keys or cloud-management credentials;
 - a non-root, read-only, capability-free container;
-- a default-deny network, opened only to DNS, the model gateway and the
+- a default-deny network, opened only to DNS, the model provider and the
   interface's allowed endpoints;
-- a short-lived model-gateway grant instead of a model provider key;
+- a model connection whose key the provider's proxy supplies, or the user's
+  own key on local Docker;
 - only the secret values the evaluation names, sent only to that
   secret's allowed origins.

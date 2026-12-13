@@ -173,7 +173,6 @@ const serverReadinessSchema = z.strictObject({
   admin_created: z.strictObject({ ready: z.boolean(), next: nextArgvSchema.nullable() }),
   trials_enabled: z.strictObject({
     ready: z.boolean(),
-    reason: z.literal('AI_PROVIDER_MISSING').nullable(),
     next: nextArgvSchema.nullable(),
   }),
   node_image: z.strictObject({
@@ -181,7 +180,6 @@ const serverReadinessSchema = z.strictObject({
     apparmor: readinessStateSchema,
     next: nextArgvSchema.nullable(),
   }),
-  claude_plan: z.strictObject({ connected: z.boolean(), next: nextArgvSchema.nullable() }),
 });
 
 /** The stable JSON result of `malm server status`. */

@@ -13,7 +13,6 @@ import {
   requireSupportedProfile,
   executionResourcesFor,
   executionCredentialReadiness,
-  modelAccessBlockers,
 } from './admission.ts';
 import type { executionParamsSchema } from './records.schema.ts';
 
@@ -165,7 +164,6 @@ export const previewExecution = async (
   context: {
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
-    executionModels?: readonly string[];
   },
 ) => {
   const { body, evaluationId } = context;
@@ -182,7 +180,7 @@ export const previewExecution = async (
     }),
   );
   const trialCount = selection.count;
-  const blockers: PreviewBlocker[] = [...modelAccessBlockers(context.executionModels, row.config)];
+  const blockers: PreviewBlocker[] = [];
   recordApiErrorBlocker(blockers, () => {
     requireSupportedProfile(row.config);
   });
@@ -216,7 +214,6 @@ export const previewExecution = async (
     blockers,
     warnings: sandbox.warnings,
     credentials,
-    gateway_models: context.executionModels ? [...context.executionModels] : null,
     model_access: 'not_checked' as const,
     provider_balance: 'not_checked' as const,
     capacity_reserved: false as const,

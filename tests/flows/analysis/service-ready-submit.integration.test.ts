@@ -126,7 +126,7 @@ describe.skipIf(!dbUrl)(
       expect(replayed).toStrictEqual(accepted);
       expect({
         rows: await analysisCount(fixture),
-        grants: await grantCount(fixture),
+        grants: await grantCount(),
       }).toStrictEqual({ rows: 1, grants: 0 });
     });
     test('a changed ready digest on a running execution is stale, not an unavailable checkpoint', async () => {
@@ -314,7 +314,7 @@ describe.skipIf(!dbUrl)(
         controller_id: row.controller_id,
         released: row.released_at !== null,
         message: row.message,
-        grants: await grantCount(fixture),
+        grants: await grantCount(),
       }).toStrictEqual({
         status: 'error',
         controller_id: null,

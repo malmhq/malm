@@ -9,7 +9,7 @@ import { hasStarterPlaceholders } from '../evals/setup/starter.ts';
 import { whoAmI } from '../account.ts';
 import { CliError } from '../../errors.ts';
 import type { ServerState } from '../../server/server.schema.ts';
-import { readK3dServerState, readServerState } from '../../server/state.ts';
+import { readServerState } from '../../server/state.ts';
 import { readyLocalServerOrigin } from '../origin.ts';
 
 /** Keep equal to `engines.node` in apps/cli/package.json. */
@@ -67,11 +67,6 @@ const upStep = (cwd: string) => ({
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
-const providerStep = (cwd: string) => ({
-  next: 'Signed in, but no AI provider is set up. Ask the person to run malm ai-providers add <provider>: they supply the key, and the agent must never handle the key. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
-  next_action: { argv: ['malm', 'ai-providers', 'add', '<provider>'], cwd },
-});
-
 /** A Compose server keeps model keys as `model` secrets, not in the removed model gateway. */
 const modelSecretStep = (cwd: string) => ({
   next: 'Signed in, but no model key is set up. Ask the person to run malm secrets add <provider> --use model --from-env <VARIABLE>: they supply the key, and the agent must never handle it. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
@@ -81,16 +76,9 @@ const modelSecretStep = (cwd: string) => ({
   },
 });
 
-/** The model key a Compose server still needs, or the gateway key a Kubernetes server needs. */
-const modelStep = async (state: ServerState | undefined, cwd: string) => {
-  if (state?.runtime === 'compose') {
-    return modelSecretStep(cwd);
-  }
-  // model_gateway_address is set when a provider is added and cleared when the last is removed.
-  return (await readK3dServerState())?.model_gateway_address === undefined
-    ? providerStep(cwd)
-    : null;
-};
+/** The model key a Compose server still needs; a Kubernetes record predates model secrets. */
+const modelStep = (state: ServerState | undefined, cwd: string) =>
+  state?.runtime === 'compose' ? modelSecretStep(cwd) : null;
 
 /**
  * Before any evaluation step, the local server comes first: `malm server up` starts it and

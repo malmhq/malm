@@ -1,11 +1,9 @@
 import type { z } from 'zod';
 import type { HostPlatform } from '../../platform.ts';
-import type { ModelGatewayConfig, ModelProviderKeys } from '../../model-gateway.ts';
 import type { runProcess } from '../../process.ts';
 import type { K3dServerState, serverUpOptionsSchema } from '../../server.schema.ts';
 import type { enginePlatformImages } from '../../server-images.ts';
 import type { ServerAdminIdentity } from '../admin.ts';
-import type { verifyLocalTrialApparmor } from '../node-health.ts';
 import type { ServerPhase, ToolTarget } from '../names.ts';
 
 export type InstallDependencies = {
@@ -22,8 +20,6 @@ export type InstallDependencies = {
   /** The installed CLI package root, where a release bundles `server-images.json`. */
   packageRoot?: string;
   platform?: HostPlatform;
-  /** Keys for a keyed install; `server up` and `server reset` pass none. */
-  providerKeys?: ModelProviderKeys;
   /** Pause between image import attempts; tests set it to 0. */
   importRetryDelayMs?: number;
   /** Test-only override for the node health wait. */
@@ -49,14 +45,4 @@ export type InstallContext = {
   clusterExists: boolean;
   registryExists: boolean;
   released: Awaited<ReturnType<typeof enginePlatformImages>> | undefined;
-};
-
-export type TrialApparmor = Awaited<ReturnType<typeof verifyLocalTrialApparmor>>;
-
-/** What a run knows once the cluster exists and its images are published. */
-export type InstallState = {
-  record: K3dServerState;
-  tag: string;
-  gatewayConfig: ModelGatewayConfig | undefined;
-  apparmor: TrialApparmor | undefined;
 };

@@ -14,7 +14,6 @@ for product data and `auth` for Better Auth.
 | Executions | `executions`, `execution_requests`, `execution_states` |
 | Trials | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table |
 | Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings` |
-| Models | `model_grants`, `model_calls`, `model_prices`, `model_price_syncs` |
 | Secrets | `secrets` |
 | Sandboxes | `sandbox_selections` |
 
@@ -23,7 +22,7 @@ for product data and `auth` for Better Auth.
 Every tenant table has `org_id`, and foreign keys use `(org_id, id)` pairs.
 Row-level security is enabled and forced, with policies that compare `org_id`
 to the session setting `malm.org_id`. The API refuses to start if a `malm`
-table other than the price tables lacks forced row-level security.
+table lacks forced row-level security.
 
 `inOrganization` sets `malm.org_id` and locks the organization row (`FOR SHARE`
 to read, `FOR NO KEY UPDATE` to write), so membership changes and writes do not
@@ -38,8 +37,7 @@ Each process connects with its own role (`next/roles.ts`):
 | Role | Writes |
 | --- | --- |
 | `malm_api` | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses, model grants |
-| `malm_gateway` | model calls |
+| `malm_controller` | execution states, attempts, trial actions, analyses |
 | `malm_auth` | the `auth` schema |
 | `malm_operator` | organizations; reads executions and publications |
 

@@ -7,7 +7,7 @@ import {
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import type { controllerCredentialPolicySchema } from '../../model-gateway/gateway.schema.ts';
+import type { controllerCredentialPolicySchema } from './credentials.schema.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 
 export const scopeControllerConnections = async (client: Transaction, orgId: string) => {
@@ -82,7 +82,7 @@ export const controllerCredentialsLive = async (
     trial_id: string;
     attempt: number;
   },
-  pendingPolicy?: z.infer<typeof controllerCredentialPolicySchema>[],
+  pendingPolicy: z.infer<typeof controllerCredentialPolicySchema>[] = [],
 ) => {
   await scopeControllerConnections(client, scope.org_id);
   const observerIds = sql`COALESCE((
@@ -90,13 +90,7 @@ export const controllerCredentialsLive = async (
     FROM jsonb_array_elements(e.config->'scenarios') s
     WHERE s->'observation'->'read_secret'->>'id' IS NOT NULL
   ),'[]'::jsonb)`;
-  const policies = pendingPolicy
-    ? sql`SELECT value FROM jsonb_array_elements(${JSON.stringify(pendingPolicy)}::jsonb)`
-    : sql`SELECT p.value FROM malm.model_grants g
-        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(g.scope->'credential_policy','[]'::jsonb)) p
-        WHERE g.org_id=e.org_id AND g.execution_id=e.id
-          AND g.scope->>'request_id'=${scope.request_id} AND g.scope->>'trial_id'=${scope.trial_id}
-          AND g.scope->>'attempt'=${String(scope.attempt)} AND g.scope->>'purpose'='task'`;
+  const policies = sql`SELECT value FROM jsonb_array_elements(${JSON.stringify(pendingPolicy)}::jsonb)`;
   const result = await client.execute(sql`SELECT EXISTS(
     SELECT 1 FROM malm.executions e
     WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid
