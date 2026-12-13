@@ -136,8 +136,19 @@ const openLifecycle = (
   const channel = child.stdio[3];
   const abort = () => {
     // SIGTERM lets Harbor stop the sandbox and record the cancel; it ignores
-    // SIGINT for minutes on a blocked command.
+    // SIGINT for minutes on a blocked command. Harbor treats one SIGTERM as the end of
+    // the current step and goes on to the next, so repeat it, then kill.
     child.kill('SIGTERM');
+    const escalation = [
+      setTimeout(() => child.kill('SIGTERM'), 10_000),
+      setTimeout(() => child.kill('SIGKILL'), 30_000),
+    ];
+    for (const timer of escalation) {
+      timer.unref();
+    }
+    child.once('close', () => {
+      escalation.forEach(clearTimeout);
+    });
   };
   const consume = async () => {
     if (!(channel instanceof Duplex)) {
