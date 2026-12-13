@@ -33,15 +33,6 @@ export type ChildFraming = {
   signal: AbortSignal;
 };
 
-/** Spawns the exec session; an abort only disconnects the stream. */
-export const spawnChildStream = (
-  config: ExecutionControllerConfig,
-  args: string[],
-  options: { ready: boolean; signal: AbortSignal },
-) => {
-  return spawnProcessStream(config, { file: config.CONTROLLER_KUBECTL, args }, options);
-};
-
 /** Spawns one bounded child process; the local provider runtime uses this directly. */
 export const spawnProcessStream = (
   config: ExecutionControllerConfig,

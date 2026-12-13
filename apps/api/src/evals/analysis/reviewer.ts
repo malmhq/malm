@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../database/connection.ts';
 import { sameJson } from '@malm/contracts';
 import {
@@ -10,7 +10,7 @@ import type { controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { analyses } from '../database/tables/analyses.ts';
 import type { analysisRowSchema } from './analysis.schema.ts';
-import { withAnalysisController, analysisReviewerContext } from './controller.ts';
+import { withAnalysisController } from './controller.ts';
 import { sandbox as adapter } from '../executions/controller/sandbox/adapter.ts';
 import type { ReviewerRelease } from '../executions/controller/reviewers/owner.ts';
 
@@ -27,8 +27,6 @@ const reviewerDiffersFromAllocation = (
 ) => {
   const { trial, attempt, reviewer } = allocation;
   return (
-    reviewer.operation.context_id !== analysisReviewerContext(scope) ||
-    reviewer.operation.operation !== 'place' ||
     !adapter.plannedFor(reviewer.intent, reviewer.operation) ||
     adapter.artifact(reviewer.intent) !== row.artifact_sha256 ||
     !sameJson(reviewer.operation.scope, {
@@ -139,46 +137,6 @@ export const recordAnalysisSandbox = (
       .set({ reviewer: { ...reviewer, identity } })
       .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
     return identity;
-  });
-
-/** The reviewer's sandbox is startable and has not launched or settled. */
-const reviewerAwaitsLaunch = (reviewer: Reviewer | null): reviewer is Reviewer =>
-  !(
-    !reviewer?.identity ||
-    !adapter.startable(reviewer.identity) ||
-    !reviewer.placement_requested ||
-    reviewer.launch_requested ||
-    reviewer.stop_proof ||
-    reviewer.release_proof
-  );
-
-const analysisCannotLaunch = (row: Row) =>
-  row.cancel_requested_at ||
-  row.status !== 'preparing' ||
-  !row.reserved_bytes ||
-  !row.reserved_operations;
-
-export const launchAnalysisReviewer = (pool: Database, scope: Scope) =>
-  withAnalysisController(pool, scope, async (client, row) => {
-    const reviewer = row.reviewer;
-    const organization = await client.execute(
-      sql`SELECT status='active' AS live FROM malm.organizations WHERE id=${scope.org_id}`,
-    );
-    if (
-      organization.rows[0]?.['live'] !== true ||
-      !reviewerAwaitsLaunch(reviewer) ||
-      analysisCannotLaunch(row)
-    ) {
-      throw new Error('The analysis launch is unavailable or may already have occurred.');
-    }
-    await client
-      .update(analyses)
-      .set({
-        status: 'running',
-        reviewer: { ...reviewer, launch_requested: true },
-        launch_granted_at: sql`COALESCE(launch_granted_at,clock_timestamp())`,
-      })
-      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
   });
 
 export const stopAnalysisReviewer = (

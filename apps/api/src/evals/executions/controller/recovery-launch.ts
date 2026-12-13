@@ -1,12 +1,10 @@
 import { join } from 'node:path';
-import { controllerComputeWorkspace, sandboxOrphanRemovedCause } from '@malm/eval-contracts';
+import { sandboxOrphanRemovedCause } from '@malm/eval-contracts';
 import { holdTrialFinalization, markTrialUncertain } from './ownership-release.ts';
 import { recordTrialSandbox } from './ownership.ts';
 import { sandbox } from './sandbox/adapter.ts';
 import { optionalControllerFact, saveControllerFact } from './state.ts';
-import { readControllerMemberCompletion } from './runtime/completion.ts';
 import { retainedControllerRuntime } from './release.ts';
-import { revokeComputeTrialAccess } from './runtime/compute-access.ts';
 import {
   controllerOutcomeSchema,
   controllerRuntimeExitSchema,
@@ -32,17 +30,10 @@ const discardUnstartedSandbox = async (
   fact: LaunchFact,
   identity: RecordedSandbox,
 ) => {
-  const { config, compute } = facts;
+  const { config } = facts;
   await sandbox.removeUnstarted(config, fact.operation, identity);
-  if (compute) {
-    await revokeComputeTrialAccess(config, compute, fact.intent.name);
-  }
   // A provider sandbox found after a crash was removed; name that outcome for the report.
-  return releaseNoStart(
-    facts,
-    true,
-    fact.operation.protocol === 'controller_provider_v1' ? sandboxOrphanRemovedCause : undefined,
-  );
+  return releaseNoStart(facts, true, sandboxOrphanRemovedCause);
 };
 
 const stopTrialRuntime = async (
@@ -50,20 +41,12 @@ const stopTrialRuntime = async (
   fact: LaunchFact,
   identity: RecordedSandbox,
 ) => {
-  const { config, compute } = facts;
-  const proof = await sandbox.stop(config, fact.operation, identity);
-  if (compute) {
-    await revokeComputeTrialAccess(config, compute, fact.intent.name);
-  }
-  return proof;
+  const { config } = facts;
+  return sandbox.stop(config, fact.operation, identity);
 };
 
-const readCaptureEvidence = async (
-  facts: RecoveryFacts,
-  fact: LaunchFact,
-  requested: NonNullable<RecoveryFacts['requested']>,
-) => {
-  const { root, scope, compute } = facts;
+const readCaptureEvidence = async (facts: RecoveryFacts) => {
+  const { root } = facts;
   const previous = await optionalControllerFact(
     join(root, 'outcome.json'),
     controllerOutcomeSchema,
@@ -72,39 +55,32 @@ const readCaptureEvidence = async (
     join(root, 'runtime-exit.json'),
     controllerRuntimeExitSchema,
   );
-  const completion =
-    requested.runtime_group || compute
-      ? await readControllerMemberCompletion(root, scope, fact.intent)
-      : null;
-  return { previous, exited, completion };
+  return { previous, exited };
 };
 
 type CaptureEvidence = Awaited<ReturnType<typeof readCaptureEvidence>>;
 type StopProof = Awaited<ReturnType<typeof stopTrialRuntime>>;
 
-/** An earlier outcome stands when it is unknown or its completion or exit record confirms it. */
-const outcomeConfirmed = ({ previous, exited, completion }: CaptureEvidence) =>
+/** An earlier outcome stands when it is unknown or its exit record confirms it. */
+const outcomeConfirmed = ({ previous, exited }: CaptureEvidence) =>
   previous &&
-  (previous.result.status === 'unknown' ||
-    (previous.member_completion_sha256 === completion?.sha256 && Boolean(completion)) ||
-    runtimeExitConfirms(exited, previous.result.status));
+  (previous.result.status === 'unknown' || runtimeExitConfirms(exited, previous.result.status));
 
 const writeRecoveredOutcome = async (
   facts: RecoveryFacts,
-  { previous, completion }: CaptureEvidence,
+  { previous }: CaptureEvidence,
   proof: StopProof,
 ) => {
-  const { scope, root, compute, runtime } = facts;
+  const { scope, root, runtime } = facts;
   const destination = join(root, previous ? 'recovered-outcome.json' : 'outcome.json');
   if (await optionalControllerFact(destination, controllerOutcomeSchema)) {
     return;
   }
   await saveControllerFact(destination, {
     scope,
-    result: completion?.result ?? { execution_id: scope.execution_id, status: 'unknown' },
-    ...(completion ? { member_completion_sha256: completion.sha256 } : {}),
+    result: { execution_id: scope.execution_id, status: 'unknown' },
     proof,
-    directory: join(compute ? controllerComputeWorkspace : runtime.directory, 'run'),
+    directory: join(runtime.directory, 'run'),
   });
 };
 
@@ -118,19 +94,15 @@ const settleRecoveredOutcome = async (
   if (!confirmed) {
     await writeRecoveredOutcome(facts, evidence, proof);
   }
-  const { previous, completion } = evidence;
+  const { previous } = evidence;
   await holdTrialFinalization(facts.pool, facts.scope, {
     proof,
-    uncertain: previous && confirmed ? previous.result.status === 'unknown' : !completion,
+    uncertain: !previous || previous.result.status === 'unknown',
   });
 };
 
 /** Stops a started attempt's pod and keeps its outcome for capture. */
-export const resumeRecordedLaunch = async (
-  facts: RecoveryFacts,
-  fact: LaunchFact,
-  requested: NonNullable<RecoveryFacts['requested']>,
-) => {
+export const resumeRecordedLaunch = async (facts: RecoveryFacts, fact: LaunchFact) => {
   const { config, pool, scope, root, row } = facts;
   const retained = await retainedControllerRuntime(config, root);
   if (sandbox.artifact(fact.intent) !== retained.CONTROLLER_RUNTIME_SHA256) {
@@ -145,7 +117,7 @@ export const resumeRecordedLaunch = async (
     return 'uncertain-runtime';
   }
   const proof = await stopTrialRuntime(facts, fact, identity);
-  const evidence = await readCaptureEvidence(facts, fact, requested);
+  const evidence = await readCaptureEvidence(facts);
   await settleRecoveredOutcome(facts, evidence, proof);
   return 'retained-for-capture';
 };

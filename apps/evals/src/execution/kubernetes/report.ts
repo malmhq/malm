@@ -9,30 +9,14 @@ import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { renderControllerReport } from '../../results/html/render-controller-report.ts';
 import { boundedRuntimeScope } from './bounded-scope.ts';
-import { childPodGreeting, isCredentialFreeChild } from './child-profile.ts';
+import { isCredentialFreeLocal } from './child-profile.ts';
 import { renderInteractiveControllerReport } from '../../results/interactive/interactive-report.ts';
 
-const uid = process.getuid ? process.getuid() : undefined;
 try {
-  if (!isCredentialFreeChild(uid, Object.keys(process.env))) {
-    throw new Error('Offline reporting requires its unprivileged credential-free profile.');
+  if (!isCredentialFreeLocal(Object.keys(process.env))) {
+    throw new Error('Offline reporting requires its credential-free profile.');
   }
-  const pod = process.env['MALM_CHILD_POD'] === '1';
-  let limits: Awaited<ReturnType<typeof boundedRuntimeScope>>;
-  if (pod) {
-    const greeting = await childPodGreeting({ module: import.meta.url, uid, env: process.env });
-    process.stdout.write(greeting.greeting + '\n');
-    limits = greeting;
-  } else {
-    limits = await boundedRuntimeScope();
-    const interfaces = (await readFile('/proc/self/net/dev', 'utf8'))
-      .split('\n')
-      .filter((line) => line.includes(':'))
-      .map((line) => line.split(':')[0]?.trim());
-    if (interfaces.some((name) => name !== 'lo')) {
-      throw new Error('Offline reporting requires its private network namespace.');
-    }
-  }
+  const limits = await boundedRuntimeScope();
   const text = await readBoundedStdin(1024 ** 2, 'Report metadata exceeds its allowance.');
   const input = controllerReportInvocationSchema.parse(parseJson(text));
   const output = await renderControllerReport(input.summary);

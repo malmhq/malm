@@ -5,37 +5,18 @@ import { startMetricsServer } from '../../../observability/telemetry.ts';
 import { controllerAnalysisWaitingMetric } from './monitoring.ts';
 import { controllerTelemetry, controllerMetrics } from './telemetry.ts';
 import { createObjectStore } from '@malm/object-storage';
-import { controllerKubernetesWork } from './config.kubernetes.ts';
 import { executionControllerConfigSchema, controllerStateOwnerSchema } from './config.schema.ts';
 import { readControllerFact } from './state.ts';
 import { reportControllerError } from './diagnostics.ts';
 import type { ReportScope } from './diagnostics.ts';
 import { controllerLaunchFailureRecorded } from './launch-failure.ts';
 import { verifyControllerRuntime } from './release.ts';
-import {
-  assertControllerDatabaseCa,
-  assertControllerKubernetesAccess,
-  writeControllerChildKubeconfig,
-} from './control-access.ts';
+import { assertControllerDatabaseCa } from './control-access.ts';
 import { errorCode } from '@malm/os-compat';
 import type { ControllerLoop } from './loop-state.ts';
 import { coordinateController } from './loop.ts';
 
 const config = executionControllerConfigSchema.parse(process.env);
-if (config.CONTROLLER_TRIAL_APPARMOR === 'local-unavailable') {
-  const rehearsal = config.CONTROLLER_REHEARSAL === '1';
-  process.stderr.write(
-    JSON.stringify({
-      event: 'controller_configuration_warning',
-      timestamp: new Date().toISOString(),
-      code: 'TRIAL_APPARMOR_LOCAL_UNAVAILABLE',
-      enabled_by: rehearsal ? 'rehearsal' : 'local-install',
-      message:
-        `Trial pods omit the malm-kubernetes-trial-v1 Localhost AppArmor profile for this ` +
-        `${rehearsal ? 'rehearsal install' : 'local install'}.`,
-    }) + '\n',
-  );
-}
 const root = config.CONTROLLER_STATE_DIRECTORY;
 const info = await lstat(root);
 if (
@@ -78,15 +59,7 @@ for (const fd of await readdir('/proc/self/fd')) {
 if (!locked) {
   throw new Error('Start the controller through its exclusive flock service.');
 }
-// Resolve Kubernetes access once: host installs keep their paths, pods use the
-// ServiceAccount and the generated child kubeconfig. A provider-only controller
-// places no pods and needs neither.
 await assertControllerDatabaseCa(config);
-if (controllerKubernetesWork(config)) {
-  await assertControllerKubernetesAccess(config);
-  // Analysis reads this field directly, so record the generated path once here.
-  config.CONTROLLER_CHILD_KUBECONFIG = await writeControllerChildKubeconfig(config);
-}
 await mkdir(join(root, 'sockets'), { mode: 0o750, recursive: true });
 const runtimeManifest = await verifyControllerRuntime(
   config.CONTROLLER_RUNTIME_DIRECTORY,

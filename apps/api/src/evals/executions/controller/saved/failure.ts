@@ -52,7 +52,7 @@ const settleRetainedReviewer = async (run: FailedAction, trial: SavedTrialRow) =
  * Prove every retained unit stopped. A sibling local child may still be running while
  * this slot fails; its own slot proves its stop, so the rest still settle.
  */
-const settleStoppedUnits = async (run: FailedAction, units: string[]) => {
+const settleStoppedUnits = (run: FailedAction, units: string[]) => {
   for (const unit of units) {
     if (localChildRunning(unit)) {
       console.error(
@@ -65,7 +65,7 @@ const settleStoppedUnits = async (run: FailedAction, units: string[]) => {
       );
       continue;
     }
-    await run.confirm(unit);
+    run.confirm(unit);
   }
 };
 
@@ -81,7 +81,7 @@ export const settleFailedAction = async (run: FailedAction) => {
       await markControllerReviewerUncertain(pool, scope, trial.trial_id);
     }
   }
-  await settleStoppedUnits(run, [
+  settleStoppedUnits(run, [
     ...new Set(retained.trials.map((trial) => run.trialUnit(trial.trial_id))),
   ]);
   for (const trial of retained.trials) {
@@ -91,7 +91,7 @@ export const settleFailedAction = async (run: FailedAction) => {
 
 /** A failed parallel trial settles its reviewer before its slot is freed. */
 export const settleFailedSlot = async (run: SavedActionContext, trial: SavedTrialRow) => {
-  await run.confirm(run.trialUnit(trial.trial_id));
+  run.confirm(run.trialUnit(trial.trial_id));
   const owner = savedReviewerOwner(run.pool);
   const retained = await owner.read(run.scope, trial.trial_id);
   if (retained?.reviewer?.launch_requested && !retained.reviewer.release_proof) {

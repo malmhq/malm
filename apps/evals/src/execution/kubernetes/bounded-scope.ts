@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { sha256 } from '@malm/contracts';
-import { controllerComputeWorkspace } from '@malm/eval-contracts';
 
 export type RuntimeBounds = {
   memory_max: string;
@@ -66,18 +64,3 @@ export const localRuntimeScope = async () => {
  * controller already mounts at the same absolute path on both sides.
  */
 export const localReviewScratch = (directory: string) => join(dirname(directory), 'review-scratch');
-
-export const computeGreeting = async (module: string) => {
-  const podUid = process.env['MALM_RUNTIME_POD_UID'];
-  if (!podUid || !/^[0-9a-f-]{36}$/u.test(podUid) || process.getuid?.() !== 2000) {
-    throw new Error('Compute runtime requires its Kubernetes pod identity.');
-  }
-  const mounts = (await readFile('/proc/self/mountinfo', 'utf8')).split('\n');
-  if (!mounts.some((mount) => mount.split(' ')[4] === controllerComputeWorkspace)) {
-    throw new Error('Compute runtime requires its mounted workspace.');
-  }
-  const scope = await boundedRuntimeScope(true);
-  const release = sha256(await readFile(new URL('../build-manifest.json', module)));
-  process.stdout.write('ready ' + podUid + ' ' + release + '\n');
-  return { ...scope, release };
-};

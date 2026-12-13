@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toJsonValue } from '@malm/contracts';
@@ -10,19 +11,15 @@ import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
-import {
-  recordedCompute,
-  removeActionPods,
-  removeCompute,
-  removeTrialPod,
-  type RecordedCompute,
-} from './release-replaced-resources.ts';
+import { controllerLaunchFactSchema } from './config.schema.ts';
+import { controllerAttemptDirectory } from './runtime.ts';
+import { optionalControllerFact } from './state.ts';
+import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
   controllerReleaseReplacedCause,
   heldAttemptRowSchema,
   releasedAttemptRowSchema,
 } from './release-replaced.schema.ts';
-import { revokeComputeTrialAccess } from './runtime/compute-access.ts';
 import { pendingControllerRecoveries } from './work.ts';
 
 type Action = z.infer<typeof controllerExecutionActionSchema>;
@@ -120,25 +117,18 @@ const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =
     );
   });
 
-/** Delete every pod and disk the execution provably owns; leave and report the rest. */
+/** Remove every provider sandbox the execution provably owns; leave and report the rest. */
 const removeExecutionResources = async (loop: ControllerLoop, action: Action) => {
   const { config, pool } = loop;
-  const computes = new Map<string, RecordedCompute>();
   for (const held of await readHeldAttempts(pool, action)) {
-    const compute = await recordedCompute(config, held.scope);
-    const pod = await removeTrialPod(config, held);
-    if (compute && pod) {
-      await revokeComputeTrialAccess(config, compute.allocation, pod);
+    const root = controllerAttemptDirectory(config, held.scope);
+    const fact = await optionalControllerFact(
+      join(root, 'launch-intent.json'),
+      controllerLaunchFactSchema,
+    );
+    if (fact) {
+      await removeProviderSandbox(config, fact.operation, held.sandbox);
     }
-    if (compute) {
-      computes.set(compute.allocation.name, compute);
-    }
-  }
-  for (const compute of computes.values()) {
-    await removeCompute(config, compute);
-  }
-  if (action.phase !== 'trials') {
-    await removeActionPods(config, action);
   }
 };
 

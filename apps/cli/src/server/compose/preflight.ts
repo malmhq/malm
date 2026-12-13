@@ -1,6 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
-import { CliError } from '../../errors.ts';
 import { serverError } from '../failures.ts';
 import { minimumDockerMemoryBytes } from '../lifecycle/names.ts';
 import { dockerMemoryBytes } from '../lifecycle/docker.ts';
@@ -35,37 +34,12 @@ export type ComposeContext = {
   install: ComposeInstall;
 };
 
-const parseOptions = (raw: z.input<typeof serverUpOptionsSchema>) => {
-  const options = serverUpOptionsSchema.parse(raw);
-  if (options.runtime !== undefined && options.runtime !== 'compose') {
-    throw new CliError({
-      code: 'RUNTIME_UNSUPPORTED',
-      message: `malm server up does not support the "${options.runtime}" runtime.`,
-      hint: 'Run malm server up without --runtime; it runs Malm’s services on Docker Compose.',
-      exitCode: 2,
-    });
-  }
-  return options;
-};
+const parseOptions = (raw: z.input<typeof serverUpOptionsSchema>) =>
+  serverUpOptionsSchema.parse(raw);
 
-const runtimeReplaced = () =>
-  serverError(
-    'SERVER_RUNTIME_REPLACED',
-    'This machine records a Kubernetes local server (k3d), and this version runs Malm’s services on Docker Compose.',
-    'Run malm server down to remove the old server and its data, then run malm server up. Copy anything you need from the old server first.',
-  );
-
-/** The compose record, or a refusal when this machine records the older runtime. */
-const existingComposeRecord = async (): Promise<ComposeServerState | undefined> => {
-  const record = await readServerState();
-  if (record === undefined) {
-    return undefined;
-  }
-  if (record.runtime !== 'compose') {
-    throw runtimeReplaced();
-  }
-  return record;
-};
+/** The compose record, or the empty record of a machine that has no server yet. */
+const existingComposeRecord = async (): Promise<ComposeServerState | undefined> =>
+  readServerState();
 
 const assertDockerMemory = async (run: Run) => {
   const memory = await dockerMemoryBytes(run);

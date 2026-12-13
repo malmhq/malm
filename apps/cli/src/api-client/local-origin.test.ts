@@ -24,10 +24,7 @@ let home: string;
 const writeRecord = (status: 'ready' | 'in_progress') =>
   writeServerState({
     schema_version: 2,
-    runtime: 'k3d',
-    cluster: 'malm',
-    registry: 'malm-registry',
-    registry_created: true,
+    runtime: 'compose',
     status,
     port: 3100,
     origin: localOrigin,

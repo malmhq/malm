@@ -26,7 +26,6 @@ export const platformImagesSchema = z.strictObject({
   api: reference,
   controller: reference,
   compute: reference,
-  builder: reference,
   runtime_images: z.array(runtimeImageSchema).min(1).max(7),
   runtime_sha256: sha256,
   runtime_catalog_sha256: sha256,
@@ -48,9 +47,3 @@ export const serverImagesSchema = z.strictObject({
   }),
 });
 export type ServerImages = z.infer<typeof serverImagesSchema>;
-
-/** The sizes an image manifest lists; an index lists no layers. */
-export const manifestSizesSchema = z.object({
-  config: z.object({ size: z.number() }).optional(),
-  layers: z.array(z.object({ size: z.number() })).optional(),
-});

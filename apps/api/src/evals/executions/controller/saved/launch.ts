@@ -8,7 +8,6 @@ import {
   controllerSavedGradeInvocationSchema,
   controllerSavedJudgeInvocationSchema,
 } from '@malm/eval-contracts';
-import { grantControllerReviewerLaunch } from '../actions/reviewer.ts';
 import {
   grantControllerSavedTransfer,
   recoverControllerSavedTransfer,
@@ -18,8 +17,6 @@ import { readControllerSavedMetadata } from '../../../results/controller-saved.t
 import { saveControllerFact } from '../state.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
-import { placeControllerReviewer } from '../reviewers/runtime.ts';
-import { savedReviewerOwner } from './reviewer-owner.ts';
 import { stageControllerObservation } from '../observation-grading.ts';
 import { controllerSavedIntentSchema } from './saved.schema.ts';
 import { stageControllerSavedFiles } from './files.ts';
@@ -138,13 +135,11 @@ const expectedIntent = (
   invocation: SavedInputs['invocation'],
   reviewed: NonNullable<Awaited<ReturnType<typeof planSavedReviewer>>>,
 ) => {
-  const { reviewer, model } = reviewed;
-  // A reviewed launch binds its model credential; a local review has no reviewer plan to bind.
+  const { model } = reviewed;
   const fingerprint = model
     ? canonicalJson(
         toJsonValue({
           invocation,
-          reviewer: reviewer ? { operation: reviewer.operation, intent: reviewer.intent } : null,
           model_nonce_sha256: sha256(Buffer.from(model.nonce)),
           model_base_url: model.base_url,
         }),
@@ -191,84 +186,40 @@ const launchAllowed = async (site: SavedTrialSite) => {
   return false;
 };
 
-/** Place the reviewer and grant its launch once; null when the trial is only graded. */
 /** The sealed reviewer entry every saved review runs. */
 const sealedReviewEntry = 'controller-judge.js' as const;
 
-const reviewInvocationFor = async (
-  site: SavedTrialSite,
-  inputs: SavedInputs,
-  launch: SavedLaunch,
-) => {
-  const { run, trial } = site;
-  const { reviewer, model, local } = launch;
+const reviewInvocationFor = (site: SavedTrialSite, inputs: SavedInputs, launch: SavedLaunch) => {
+  const { run } = site;
+  const { model } = launch;
   if (!model) {
     return null;
   }
-  // A controller-local reviewer runs in this container's Docker: it plans no sandbox and
-  // needs no reviewer launch grant. A placed one asks for its frozen plan first.
-  let placement = null;
-  if (!local) {
-    if (!reviewer) {
-      throw new Error('A placed reviewer requires its frozen reviewer plan.');
-    }
-    placement = await placeControllerReviewer(
-      { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-      { trial: { ...trial, context_id: trial.grade_id }, reviewer },
-      run.workSignal,
-    );
-  }
-  const review = controllerSavedJudgeInvocationSchema.parse({
+  // Every reviewer runs in this controller's own container: no sandbox to place,
+  // no launch grant to take.
+  return controllerSavedJudgeInvocationSchema.parse({
     ...inputs.invocation,
     protocol: 'controller_saved_judge_v1',
     reviewer: launch.agent,
-    placement,
+    placement: null,
     python: run.config.CONTROLLER_PYTHON,
     model_base_url: model.base_url,
     model_nonce: model.nonce,
   });
-  if (!local && !(await grantControllerReviewerLaunch(run.pool, run.scope, trial.trial_id))) {
-    throw new Error('Reviewer launch was already granted; preserve the original session.');
-  }
-  return review;
 };
 
-/** The sealed child a queued trial runs: a local review, a placed review, or the offline grade. */
+/** The sealed child a queued trial runs: the offline grade or a controller-local review. */
 const launchChildInput = (run: {
   site: SavedTrialSite;
   inputs: SavedInputs;
   launch: SavedLaunch;
-  review: Awaited<ReturnType<typeof reviewInvocationFor>>;
+  review: ReturnType<typeof reviewInvocationFor>;
 }) => {
-  const { site, inputs, launch, review } = run;
-  const base = { unit: site.unit, directory: site.target };
-  if (!review) {
-    return {
-      ...base,
-      entry: 'controller-grade.js' as const,
-      invocation: inputs.invocation,
-      diskMiB: site.run.action.resources.disk_mib,
-    };
-  }
-  if (launch.local) {
-    return {
-      ...base,
-      entry: sealedReviewEntry,
-      invocation: review,
-      local: true as const,
-    };
-  }
-  const placement = review.placement;
-  if (!placement) {
-    throw new Error('A placed review requires its reviewer placement.');
-  }
-  return {
-    ...base,
-    entry: sealedReviewEntry,
-    invocation: review,
-    diskMiB: site.run.action.resources.disk_mib,
-    reviewer: { name: placement.identity.name, node: placement.identity.node_name },
-  };
+  const { site, inputs, review } = run;
+  const base = { unit: site.unit, directory: site.target, local: true as const };
+  return review
+    ? { ...base, entry: sealedReviewEntry, invocation: review }
+    : { ...base, entry: 'controller-grade.js' as const, invocation: inputs.invocation };
 };
 
 /**
@@ -287,7 +238,7 @@ export const launchQueuedTrial = async (
   if (!(await launchAllowed(site))) {
     return false;
   }
-  await run.confirm(site.unit);
+  run.confirm(site.unit);
   if (!site.intent) {
     await stageControllerSavedFiles(
       run,
@@ -309,13 +260,13 @@ export const launchQueuedTrial = async (
     throw new Error('Saved launch grant is uncertain; inspect the original revision.');
   }
   await saveControllerFact(join(site.directory, 'launch-requested.json'), launch.expected);
-  const review = await reviewInvocationFor(site, inputs, launch);
+  const review = reviewInvocationFor(site, inputs, launch);
   const result = await runBoundedChild(
     run.runtime,
     launchChildInput({ site, inputs, launch, review }),
     run.workSignal,
   );
   await saveControllerFact(join(site.directory, `grade-exit-${randomUUID()}.json`), result);
-  await run.confirm(site.unit);
+  run.confirm(site.unit);
   return true;
 };

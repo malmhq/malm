@@ -79,10 +79,7 @@ const sandboxSecret = async (
         'SANDBOX_SECRET_UNEXPECTED',
         `${provider} is a local sandbox choice and takes no secret.`,
         {
-          hint:
-            provider === dockerSandboxProvider
-              ? 'Run malm sandboxes use docker without --secret.'
-              : 'Run malm sandboxes use kubernetes without --secret.',
+          hint: 'Run malm sandboxes use docker without --secret.',
         },
       );
     }

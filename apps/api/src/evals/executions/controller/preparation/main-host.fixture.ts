@@ -1,10 +1,8 @@
 import { vi, type Mock } from 'vitest';
 import type { reportControllerError } from '../diagnostics.ts';
 import type {
-  commitControllerPreparation,
   commitLocalControllerPreparation,
   failControllerPreparation,
-  requestControllerPreparation,
 } from '../actions/preparation.ts';
 
 type Result = { code: number | null; stdout: string; stderr: string };
@@ -14,14 +12,9 @@ export const host: Record<
   | 'readWork'
   | 'renew'
   | 'uncertain'
-  | 'findReusable'
-  | 'reuse'
   | 'pinnedRuntime'
-  | 'recoverPod'
-  | 'kubectl'
   | 'saveFact'
   | 'credentials'
-  | 'validateArchive'
   | 'mkdir'
   | 'lstat'
   | 'stage',
@@ -30,28 +23,19 @@ export const host: Record<
   runChild: Mock<(...args: unknown[]) => Promise<Result>>;
   optionalFact: Mock<(path: string) => Promise<unknown>>;
   reportError: Mock<typeof reportControllerError>;
-  requestPreparation: Mock<typeof requestControllerPreparation>;
   fail: Mock<typeof failControllerPreparation>;
-  commit: Mock<typeof commitControllerPreparation>;
   commitLocal: Mock<typeof commitLocalControllerPreparation>;
 } = {
   readWork: vi.fn(),
-  requestPreparation: vi.fn<typeof requestControllerPreparation>(),
   renew: vi.fn(),
   uncertain: vi.fn(),
   fail: vi.fn<typeof failControllerPreparation>(),
-  commit: vi.fn<typeof commitControllerPreparation>(),
   commitLocal: vi.fn<typeof commitLocalControllerPreparation>(),
-  findReusable: vi.fn(),
-  reuse: vi.fn(),
   pinnedRuntime: vi.fn(),
   runChild: vi.fn<(...args: unknown[]) => Promise<Result>>(),
-  recoverPod: vi.fn(),
-  kubectl: vi.fn(),
   optionalFact: vi.fn<(path: string) => Promise<unknown>>(),
   saveFact: vi.fn(),
   credentials: vi.fn(),
-  validateArchive: vi.fn(),
   mkdir: vi.fn(),
   lstat: vi.fn(),
   stage: vi.fn(),
@@ -65,30 +49,13 @@ export const ownershipDouble = () => ({
 });
 
 export const preparationDouble = () => ({
-  requestControllerPreparation: host.requestPreparation,
   failControllerPreparation: host.fail,
-  commitControllerPreparation: host.commit,
   commitLocalControllerPreparation: host.commitLocal,
 });
 
-export const reuseDouble = () => ({
-  findReusableControllerPreparation: host.findReusable,
-  reuseControllerPreparation: host.reuse,
-});
-
 export const registryDouble = () => ({
-  runControllerRegistry: (runtime: unknown, invocation: object, signal: AbortSignal) =>
-    host.runChild(runtime, { entry: 'registry.py', invocation }, signal),
   runBoundedChild: (runtime: unknown, input: object, signal: AbortSignal) =>
     host.runChild(runtime, input, signal),
-});
-
-export const builderDouble = () => ({
-  registryCredentials: () => ({}),
-  runBuilderPreparation: (runtime: unknown, request: object, signal: AbortSignal) =>
-    host.runChild(runtime, { request, invocation: { operation: 'prepare' } }, signal),
-  readBuilderExport: () => host.optionalFact('builder-export.json'),
-  validateBuilderArchive: host.validateArchive,
 });
 
 export const stateDouble = () => ({

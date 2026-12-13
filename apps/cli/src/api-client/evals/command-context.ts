@@ -7,5 +7,4 @@ export type EvaluationCommandContext = {
   mode: () => OutputMode;
   packageRoot: string;
   /** Cleans up plan Secrets whose execution already ended, after the commands that start or end one. */
-  sweepAfter: () => Promise<void>;
 };

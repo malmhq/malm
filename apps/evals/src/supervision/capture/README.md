@@ -26,6 +26,4 @@ What a checkpoint holds and guarantees:
 - Spool files are fsynced, sealed read-only and published under a fresh name. An existing spool is
   never replaced. A checkpoint does not authorize deletion.
 
-Collection is Linux only. The end-to-end test is
-[`tests/kubernetes/controller-capture.integration.test.ts`](../../../../../tests/kubernetes/controller-capture.integration.test.ts),
-which needs the Postgres variables listed in [CONTRIBUTING.md](../../../../../CONTRIBUTING.md#testing).
+Collection is Linux only.

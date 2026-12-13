@@ -1,61 +1,37 @@
 import { join, resolve } from 'node:path';
-import { ApiError, parseJson } from '@malm/contracts';
+import { parseJson } from '@malm/contracts';
 import {
   controllerProviderRuntimeReplySchema,
   controllerProviderRuntimeRequestSchema,
-  controllerRuntimeReplySchema,
-  controllerRuntimeRequestSchema,
-} from '@malm/eval-contracts';
-import type {
-  ControllerProviderRuntimeRequest,
-  ControllerRuntimeRequest,
 } from '@malm/eval-contracts';
 import { LinearObservationError } from '../observation.ts';
 import { saveControllerFact } from '../state.ts';
 import { leaseLive } from './member-lease.ts';
 import type { RuntimeMember } from './members.ts';
-import { placeControllerTrial } from './placement.ts';
 import { grantProviderTrial } from './provider.ts';
-import { stopMember, stopPlacement } from './session.ts';
+import { stopMember } from './session.ts';
 import type { RuntimeSession } from './session.ts';
 
 type CompletedRequest = Extract<
-  ControllerRuntimeRequest | ControllerProviderRuntimeRequest,
+  ReturnType<typeof controllerProviderRuntimeRequestSchema.parse>,
   { event: 'trial_completed' }
 >;
 type StartRequest = Extract<
-  ControllerRuntimeRequest | ControllerProviderRuntimeRequest,
+  ReturnType<typeof controllerProviderRuntimeRequestSchema.parse>,
   { event: 'trial_start' }
 >;
 
-const harborPodName = (harborTrialId: string) => 'trial-' + harborTrialId.replaceAll('-', '');
-
 /** The completion names the member's own running sandbox. */
 const completionMatches = (
-  { group, compute, provider }: RuntimeSession,
   member: RuntimeMember,
   { harbor_trial_id: harborTrialId }: CompletedRequest,
-) => {
-  if (provider) {
-    return member.harborTrialId === harborTrialId;
-  }
-  const granted = member.granted;
-  const placement = granted && 'placement' in granted ? granted.placement : undefined;
-  if (!group && !compute) {
-    return false;
-  }
-  return placement?.intent.pod_name === harborPodName(harborTrialId);
-};
+) => member.harborTrialId === harborTrialId;
 
 /** The start grant a completion must match: an open grant for this member's sandbox. */
-const matchingStartGrant = (
-  session: RuntimeSession,
-  member: RuntimeMember,
-  request: CompletedRequest,
-) => {
+const matchingStartGrant = (member: RuntimeMember, request: CompletedRequest) => {
   const granted = member.granted;
   const closed = !granted || member.completed || member.denied;
-  if (closed || !completionMatches(session, member, request)) {
+  if (closed || !completionMatches(member, request)) {
     throw new Error('Runtime completion has no matching start grant.');
   }
   return granted;
@@ -66,9 +42,9 @@ const recordMemberCompletion = async (
   member: RuntimeMember,
   request: CompletedRequest,
 ) => {
-  const { config, group } = session;
+  const { config } = session;
   const { scope, root } = member;
-  const granted = matchingStartGrant(session, member, request);
+  matchingStartGrant(member, request);
   member.completed = true;
   await saveControllerFact(join(root, 'runtime-member-completed.json'), {
     scope,
@@ -80,20 +56,11 @@ const recordMemberCompletion = async (
       status: 'completed',
     },
   });
-  if (group && session.compute) {
-    void stopPlacement(session, member, granted).catch(session.fail);
-  }
-  return session.provider
-    ? controllerProviderRuntimeReplySchema.parse({
-        protocol: 'controller_provider_v1',
-        request_id: request.request_id,
-        status: 'recorded',
-      })
-    : controllerRuntimeReplySchema.parse({
-        protocol: 'controller_kubernetes_v1',
-        request_id: request.request_id,
-        status: 'recorded',
-      });
+  return controllerProviderRuntimeReplySchema.parse({
+    protocol: 'controller_provider_v1',
+    request_id: request.request_id,
+    status: 'recorded',
+  });
 };
 
 const assertOwnedHarborDirectory = (
@@ -127,56 +94,29 @@ const deniedPlacement = (member: RuntimeMember, error: unknown) => {
   if (error instanceof LinearObservationError) {
     return null;
   }
-  if (error instanceof ApiError && error.code === 'ATTEMPT_NOT_STARTABLE') {
-    return null;
-  }
   throw error;
 };
 
 const placeMember = (session: RuntimeSession, member: RuntimeMember, request: StartRequest) => {
-  const { config, pool, compute, provider } = session;
-  if (provider) {
-    const launch = member.launch;
-    if (!launch || !('sandbox' in request)) {
-      throw new Error('A provider launch was not recorded before Harbor started its sandbox.');
-    }
-    const signal = AbortSignal.any([session.cancellation.signal, member.cancel.signal]);
-    const assertLease = () => {
-      leaseLive(session, member);
-      signal.throwIfAborted();
-    };
-    return grantProviderTrial({
-      pool,
-      scope: member.scope,
-      launch,
-      report: request.sandbox,
-      assertLease,
-    }).catch((error: unknown) => deniedPlacement(member, error));
+  const { pool, provider } = session;
+  const launch = member.launch;
+  if (!launch || !('sandbox' in request)) {
+    throw new Error('A provider launch was not recorded before Harbor started its sandbox.');
   }
-  const { assignment } = session;
-  if (!assignment.placedKubernetes) {
-    throw new Error('Kubernetes placement is unavailable in a provider run.');
+  if (request.sandbox.kind !== provider.name) {
+    throw new Error('The runtime reported a sandbox from a different provider.');
   }
   const signal = AbortSignal.any([session.cancellation.signal, member.cancel.signal]);
   const assertLease = () => {
     leaseLive(session, member);
     signal.throwIfAborted();
   };
-  return placeControllerTrial({
-    config,
+  return grantProviderTrial({
     pool,
     scope: member.scope,
-    root: member.root,
-    contextId: request.harbor_trial_id,
-    environment: {
-      ...assignment.placedKubernetes(member.agent),
-      resources: assignment.profile.main,
-    },
-    signal,
+    launch,
+    report: request.sandbox,
     assertLease,
-    waitForPlacement: session.waitForPlacement,
-    ...(compute ? { compute } : {}),
-    work: member.work,
   }).catch((error: unknown) => deniedPlacement(member, error));
 };
 
@@ -197,22 +137,12 @@ const deliverGrant = (
   session.providerStarted?.();
 };
 
-const startReply = (session: RuntimeSession, member: RuntimeMember, request: StartRequest) => {
-  const granted = member.granted;
-  const recorded = granted !== undefined && !member.denied;
-  if (session.provider) {
-    return controllerProviderRuntimeReplySchema.parse({
-      protocol: 'controller_provider_v1',
-      request_id: request.request_id,
-      ...(recorded ? { status: 'recorded' } : { status: 'denied', reason: 'unavailable' }),
-    });
-  }
-  return controllerRuntimeReplySchema.parse({
-    protocol: 'controller_kubernetes_v1',
+const startReply = (member: RuntimeMember, request: StartRequest) => {
+  const recorded = member.granted !== undefined && !member.denied;
+  return controllerProviderRuntimeReplySchema.parse({
+    protocol: 'controller_provider_v1',
     request_id: request.request_id,
-    ...(recorded && 'placement' in granted
-      ? { status: 'granted', placement: granted.placement }
-      : { status: 'denied', reason: 'unavailable' }),
+    ...(recorded ? { status: 'recorded' } : { status: 'denied', reason: 'unavailable' }),
   });
 };
 
@@ -231,19 +161,12 @@ const startMember = async (
   deliverGrant(session, member, granted ?? undefined);
   member.denied = !granted || member.cancel.signal.aborted;
   session.cancellation.signal.throwIfAborted();
-  return startReply(session, member, request);
+  return startReply(member, request);
 };
 
 const handleRuntimeRequest = async (session: RuntimeSession, line: string) => {
   session.cancellation.signal.throwIfAborted();
-  const raw = parseJson(line);
-  const request =
-    raw !== null &&
-    typeof raw === 'object' &&
-    'protocol' in raw &&
-    raw['protocol'] === 'controller_provider_v1'
-      ? controllerProviderRuntimeRequestSchema.parse(raw)
-      : controllerRuntimeRequestSchema.parse(raw);
+  const request = controllerProviderRuntimeRequestSchema.parse(parseJson(line));
   const member = session.members.get(request.trial_id);
   if (!member || member.scope.attempt !== request.attempt) {
     throw new Error('Runtime request differs from its owned attempt.');

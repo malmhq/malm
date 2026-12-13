@@ -16,12 +16,7 @@ import {
   type SavedTrialRow,
   type SavedTrialSite,
 } from './context.ts';
-import { inspectLaunchedReviewer, rerunOfflineReviewer } from './recovery.ts';
-import {
-  copyAnalysisPlanSecret,
-  removeAnalysisPlanSecret,
-} from '../../../analysis/controller/plan-secret.ts';
-import { savedPlanSecret } from './reviewer-plan.ts';
+import { inspectLaunchedReviewer } from './recovery.ts';
 import { launchQueuedTrial, planSavedLaunch, readSavedInputs, type SavedInputs } from './launch.ts';
 import { publishSavedGrade } from './publish.ts';
 
@@ -33,7 +28,7 @@ const releaseReviewer = (run: SavedActionContext, trial: string) =>
 
 const settleTerminalTrial = async (run: SavedActionContext, trial: SavedTrialRow, unit: string) => {
   if (run.parallel) {
-    await run.confirm(unit);
+    run.confirm(unit);
   }
   if (trial.state === 'verified') {
     await releaseReviewer(run, trial.trial_id);
@@ -64,7 +59,7 @@ const adoptVerifiedGrade = async (
   ) {
     throw new Error('Saved grading acknowledgement belongs to another allocation.');
   }
-  await run.confirm(base.unit);
+  run.confirm(base.unit);
   await recordSavedGrade(base, verified.head, verified.invocation_sha256);
   await releaseReviewer(run, trial.trial_id);
 };
@@ -99,7 +94,7 @@ const readLaunchMarkers = async (base: SavedTrialBase): Promise<SavedTrialSite> 
 /** A started trial continues only from matching launch markers. Returns false once it is closed. */
 const resumeStartedTrial = async (site: SavedTrialSite) => {
   const { run, trial } = site;
-  await run.confirm(site.unit);
+  run.confirm(site.unit);
   if (trial.reviewer?.launch_requested) {
     await inspectLaunchedReviewer(site, trial.reviewer);
   }
@@ -126,32 +121,19 @@ const admitQueuedTrial = async (site: SavedTrialSite) => {
   if (!work.cancelled && work.organization_live) {
     return true;
   }
-  await run.confirm(site.unit);
+  run.confirm(site.unit);
   await closeSavedTrial(run, site.trial.trial_id, work.cancelled);
   return false;
 };
 
-/** Plan, launch and publish one trial; its reviewer's plan token copy lives only that long. */
+/** Plan, launch and publish one trial. */
 const launchWithPlanSecret = async (site: SavedTrialSite, inputs: SavedInputs) => {
-  // A local reviewer never mounts the plan token; the plan refusal closes the trial instead.
-  const planSecret = site.run.sandboxMode === 'local' ? undefined : savedPlanSecret(site);
-  if (planSecret) {
-    await copyAnalysisPlanSecret(planSecret);
+  const launch = await planSavedLaunch(site, inputs);
+  if (!launch) {
+    return;
   }
-  try {
-    const launch = await planSavedLaunch(site, inputs);
-    if (!launch) {
-      return;
-    }
-    await rerunOfflineReviewer(site, inputs, launch);
-    if (await launchQueuedTrial(site, inputs, launch)) {
-      await publishSavedGrade(site, inputs, launch.expected);
-    }
-  } finally {
-    // A failed delete must not replace the outcome: the next sweep removes the copy.
-    if (planSecret) {
-      await removeAnalysisPlanSecret(planSecret).catch(() => undefined);
-    }
+  if (await launchQueuedTrial(site, inputs, launch)) {
+    await publishSavedGrade(site, inputs, launch.expected);
   }
 };
 

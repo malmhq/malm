@@ -6,10 +6,7 @@ import type {
   PreparedEvalCandidate,
   TrialRecord,
 } from '@malm/eval-contracts';
-import type {
-  kubernetesEnvironmentSchema,
-  nativeSecurityProfileSchema,
-} from './schemas/harbor-evaluation-job.schema.ts';
+import type { nativeSecurityProfileSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import type { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
 import type { TrialModelCredential } from '../assigned/assignment.schema.ts';
 
@@ -27,7 +24,6 @@ export type WriteJobInput = {
   mcpForwardingUrl?: string;
   taskEnforcement?: z.infer<typeof taskEnforcementSchema>;
   securityProfile?: z.infer<typeof nativeSecurityProfileSchema>;
-  kubernetes?: z.infer<typeof kubernetesEnvironmentSchema>;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: z.infer<typeof providerSandboxSettingsSchema>;
   agentIndexes?: number[];

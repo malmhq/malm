@@ -5,7 +5,6 @@ import {
   preparedEvalCandidateSchema,
 } from '@malm/eval-contracts';
 import type * as Diagnostics from '../diagnostics.ts';
-import type * as ChildPod from '../runtime/child-pod.ts';
 import { host } from './main-host.fixture.ts';
 import {
   config,
@@ -30,26 +29,15 @@ vi.mock('../actions/ownership.ts', async () =>
 vi.mock('../actions/preparation.ts', async () =>
   (await import('./main-host.fixture.ts')).preparationDouble(),
 );
-vi.mock('../actions/preparation-reuse.ts', async () =>
-  (await import('./main-host.fixture.ts')).reuseDouble(),
-);
 vi.mock('../release.ts', async () => ({
   pinnedControllerRuntime: (await import('./main-host.fixture.ts')).host.pinnedRuntime,
 }));
 vi.mock('../runtime/child.ts', async () =>
   (await import('./main-host.fixture.ts')).registryDouble(),
 );
-vi.mock('./builder.ts', async () => (await import('./main-host.fixture.ts')).builderDouble());
-vi.mock('../runtime/child-pod.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof ChildPod>()),
-  recoverPreparationPod: (await import('./main-host.fixture.ts')).host.recoverPod,
-}));
 vi.mock('../diagnostics.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof Diagnostics>()),
   reportControllerError: (await import('./main-host.fixture.ts')).host.reportError,
-}));
-vi.mock('../control.ts', async () => ({
-  controllerKubectl: (await import('./main-host.fixture.ts')).host.kubectl,
 }));
 vi.mock('../state.ts', async () => (await import('./main-host.fixture.ts')).stateDouble());
 vi.mock('../credentials.ts', async () => ({
@@ -104,7 +92,6 @@ test('a Compose controller prepares locally and commits the candidate alone', as
 
   await prepare();
 
-  expect(host.requestPreparation).not.toHaveBeenCalled();
   expect(host.runChild).toHaveBeenCalledTimes(1);
   expect(host.runChild.mock.calls[0]?.slice(1)).toStrictEqual([
     {
@@ -128,20 +115,6 @@ test('setup secrets reach a local preparation and no pod request is recorded', a
   await prepare();
 
   expect(host.runChild.mock.calls[0]?.[1]).toMatchObject({
-    invocation: { request: { environment: { TARGET_TOKEN: 'value' } } },
-  });
-});
-
-test('a local preparation keeps setup secrets out of the durable intent', async () => {
-  host.credentials.mockResolvedValue({ environment: { TARGET_TOKEN: 'value' }, policy: [] });
-  host.runChild.mockResolvedValue({ code: 0, stdout: JSON.stringify(candidate), stderr: '' });
-
-  await prepare();
-
-  const intent = host.saveFact.mock.calls.find(([path]) => String(path).endsWith('intent.json'));
-  expect(intent?.[1]).not.toHaveProperty('request.environment');
-  const child = host.runChild.mock.calls[0]?.[1];
-  expect(child).toMatchObject({
     invocation: { request: { environment: { TARGET_TOKEN: 'value' } } },
   });
 });
@@ -177,7 +150,6 @@ test('a refused local preparation closes with its stable cause and asks for a re
   await prepare();
 
   expect(host.commitLocal).not.toHaveBeenCalled();
-  expect(host.requestPreparation).not.toHaveBeenCalled();
   expect(host.fail).toHaveBeenCalledTimes(1);
   expect(host.fail.mock.calls[0]?.[2]).toStrictEqual({
     cause: {
