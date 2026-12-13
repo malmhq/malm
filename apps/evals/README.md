@@ -1,11 +1,11 @@
 # Evaluation execution
 
-`@malm/eval-execution` runs inside trial pods. It prepares the candidate, runs the agent,
+`@malm/eval-execution` runs inside trial sandboxes. It prepares the candidate, runs the agent,
 captures evidence, grades the trial and renders results. The API and execution controller start it;
 the host runs no separate evaluation runner.
 
 ```text
-CLI → API → PostgreSQL → execution controller → trial pods (this package)
+CLI → API → PostgreSQL → execution controller → trial sandboxes (this package)
 ```
 
 | Folder                                                 | Owns                                                       |
@@ -32,5 +32,4 @@ evaluation end to end, start a local server with `malm server up`; see the
 [local server guide](../../docs/site/guides/local-server.mdx), including
 [Claude plan authentication](../../docs/site/guides/local-server.mdx#claude-plan).
 
-Trials never hold provider keys. A trial-local forwarder sends model calls to the private model
-gateway, which checks ownership and organization policy before calling the provider.
+There is no model gateway. A trial's model key reaches it the way [Sandboxes](../../docs/site/reference/sandboxes.mdx) describes.
