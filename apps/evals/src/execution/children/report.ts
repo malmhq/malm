@@ -8,7 +8,7 @@ import {
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { renderControllerReport } from '../../results/html/render-controller-report.ts';
-import { boundedRuntimeScope } from './bounded-scope.ts';
+import { localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { renderInteractiveControllerReport } from '../../results/interactive/interactive-report.ts';
 
@@ -16,7 +16,7 @@ try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
     throw new Error('Offline reporting requires its credential-free profile.');
   }
-  const limits = await boundedRuntimeScope();
+  const limits = await localRuntimeScope();
   const text = await readBoundedStdin(1024 ** 2, 'Report metadata exceeds its allowance.');
   const input = controllerReportInvocationSchema.parse(parseJson(text));
   const output = await renderControllerReport(input.summary);
@@ -51,7 +51,7 @@ try {
         ...(interactive ? { interactive } : {}),
         resources: {
           ...limits.bounds,
-          memory_peak: (await readFile(join(limits.cgroup, 'memory.peak'), 'utf8')).trim(),
+          memory_peak: await limits.memoryPeak(),
         },
       }),
     ) + '\n',

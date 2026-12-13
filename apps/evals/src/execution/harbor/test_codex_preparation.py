@@ -13,11 +13,11 @@ module = module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-class CodexKubernetesSetupTest(unittest.IsolatedAsyncioTestCase):
+class CodexSetupTest(unittest.IsolatedAsyncioTestCase):
     async def test_preinstalled_codex_starts_with_the_trial_user(self):
         class TrialEnvironment:
             def type(self):
-                return 'malm-kubernetes'
+                return 'malm-sandbox'
 
             async def exec(self, command, user=None):
                 if user is not None:
@@ -88,7 +88,7 @@ class CodexPreparationTest(unittest.TestCase):
         self.assertEqual(agent._build_effective_config('http://172.17.0.1:43123/v1'), {
             'model_provider': 'malm',
             'model_providers': {'malm': {
-                'name': 'Malm model gateway', 'base_url': 'http://172.17.0.1:43123/v1',
+                'name': 'Malm model endpoint', 'base_url': 'http://172.17.0.1:43123/v1',
                 'env_key': 'OPENAI_API_KEY', 'wire_api': 'responses',
                 'supports_websockets': False, 'request_max_retries': 0, 'stream_max_retries': 0,
             }},

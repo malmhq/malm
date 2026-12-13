@@ -48,7 +48,7 @@ const requireSupportedSecrets = (config: EvalConfig) => {
     throw new ApiError(
       400,
       'EXECUTION_PROFILE_UNAVAILABLE',
-      'Kubernetes Secrets support static environment values for stdio and HTTP MCP.',
+      'Trial secrets support static environment values for stdio and HTTP MCP only.',
     );
   }
 };
@@ -207,10 +207,6 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
   }
   return blockers;
 };
-
-/** Plan agents never review themselves: reviews and analysis use any served review model. */
-export const noReviewModelMessage = (subject: 'expectations' | 'analysis') =>
-  `Plan authentication cannot run AI-reviewed ${subject} on a server with no review model. ${subject === 'expectations' ? 'Remove the expectations, or run' : 'Run'} malm server up with ANTHROPIC_API_KEY, OPENAI_API_KEY or DEEPSEEK_API_KEY set.`;
 
 export const executionCredentialReadiness = async (client: Transaction, config: EvalConfig) => {
   const { connected, unsupported } = await secretCredentials(client, config);

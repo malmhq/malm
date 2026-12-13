@@ -109,7 +109,7 @@ export const publishAnalysis = async (
   }
   if (!output) {
     throw new Error(
-      'Analysis output requires original-pod recovery. No new model launch is authorized.',
+      'Analysis output requires recovery of the original analyst. No new model launch is authorized.',
     );
   }
   const manifest = analysisCheckpointSchema.parse(output.manifest);

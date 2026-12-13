@@ -220,7 +220,7 @@ const dockerJobEnvironment = (
 const providerJob = (input: WriteJobInput): boolean =>
   input.provider !== undefined && input.provider.provider !== dockerSandboxProvider;
 
-/** The job environment: a Kubernetes pod, a Harbor provider, or a direct docker trial. */
+/** The job environment: a Harbor provider or a direct docker trial. */
 const jobEnvironment = (
   input: WriteJobInput,
   shape: {

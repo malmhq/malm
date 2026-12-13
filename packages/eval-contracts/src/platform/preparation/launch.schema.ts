@@ -24,7 +24,7 @@ export const scopedLaunchIntentSchema = z
     task_enforcement: taskEnforcementSchema.optional(),
     parent_slice: z
       .string()
-      .regex(/^malmprep[a-f0-9]{32}e[1-9][0-9]*\.slice$/u)
+      .regex(/^malmprep[a-f0-9]{32}\.slice$/u)
       .optional(),
     controller: supervisorIdentitySchema,
     created_at: z.iso.datetime(),

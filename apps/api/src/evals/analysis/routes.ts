@@ -23,7 +23,6 @@ import {
 } from './analysis.schema.ts';
 import {
   admitAnalysis,
-  analysisReviewer,
   cancelAnalysis,
   analysisOverview,
   previewAnalysis,
@@ -53,7 +52,6 @@ export const analysisRoutes = (
   store: ObjectStore,
   bucket: string,
   browserReport?: BrowserReportAccess,
-  reviewModels?: readonly string[],
 ) => {
   const base = '/v1/orgs/:orgId/executions/:executionId/analyses';
   const analysisBase = '/v1/orgs/:orgId/analyses/:analysisId';
@@ -122,32 +120,15 @@ export const analysisRoutes = (
     if (query.source === 'ready') {
       const params = await executionParams(request);
       const ready = await withTenant(request, (client, org) =>
-        selectReadyAnalysis(client, org.id, params.evaluationId, params.executionId),
+        selectReadyAnalysis(client, {
+          org: org.id,
+          evaluation: params.evaluationId,
+          execution: params.executionId,
+        }),
       );
-      const analyst = await withTenant(request, (client, org) =>
-        analysisReviewer(
-          client,
-          org.id,
-          params.executionId,
-          ready.config,
-          query.reviewer_index,
-          reviewModels,
-        ),
-      );
-      return previewReadyAnalysis(ready.config, query.reviewer_index, ready, analyst);
+      return previewReadyAnalysis(ready.config, query.reviewer_index, ready);
     }
-    const params = await executionParams(request);
     const selected = await source(request, reply);
-    const analyst = await withTenant(request, (client, org) =>
-      analysisReviewer(
-        client,
-        org.id,
-        params.executionId,
-        selected.config,
-        query.reviewer_index,
-        reviewModels,
-      ),
-    );
     const transfer = requestTransferSignal(request, reply);
     try {
       const selection = await selectAnalysisInventory(store, bucket, selected, transfer.signal);
@@ -155,7 +136,6 @@ export const analysisRoutes = (
         selected,
         query.reviewer_index,
         query.include_inventory ? selection.inventory : undefined,
-        analyst,
       );
     } finally {
       transfer.close();
@@ -213,7 +193,11 @@ export const analysisRoutes = (
         let ready: Awaited<ReturnType<typeof selectReadyAnalysis>>;
         try {
           ready = await withTenant(request, (client, org) =>
-            selectReadyAnalysis(client, org.id, params.evaluationId, params.executionId),
+            selectReadyAnalysis(client, {
+              org: org.id,
+              evaluation: params.evaluationId,
+              execution: params.executionId,
+            }),
           );
         } catch (candidate) {
           if (
@@ -253,25 +237,11 @@ export const analysisRoutes = (
             analysisInventoryErrorMessage.noCaptured,
           );
         }
-        selected = storedReadySource(ready.config, ready.selection, ready.rows, ready.scope);
+        selected = storedReadySource(ready);
       }
     }
     const result = await withTenant(request, async (client, org) =>
-      admitAnalysis(
-        client,
-        org.id,
-        selected,
-        body,
-        selection,
-        await analysisReviewer(
-          client,
-          org.id,
-          params.executionId,
-          selected.config,
-          body.reviewer_index,
-          reviewModels,
-        ),
-      ),
+      admitAnalysis(client, org.id, selected, body, selection),
     );
     return reply.code(202).send(result);
   });

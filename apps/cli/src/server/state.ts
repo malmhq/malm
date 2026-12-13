@@ -118,7 +118,6 @@ export const readServerState = async (): Promise<ServerState | undefined> => {
 export const writeServerState = async (state: ServerState): Promise<void> =>
   writeFileAtomic(serverStatePath(), `${JSON.stringify(state, null, 2)}\n`);
 
-/** Write the kubeconfig with an explicit private mode; never touch ~/.kube/config. */
 /** Remove only the CLI-owned server directory. */
 export const removeServerFiles = async (): Promise<void> => {
   await rm(serverDirectory(), { recursive: true, force: true });

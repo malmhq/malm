@@ -18,6 +18,24 @@ export const declaresLinearObservation = (config: ScenarioConfig, scenarioId: st
     .find((scenario) => scenario.id === scenarioId)
     ?.requirements?.some((requirement) => requirement.kind === 'linear-observation') ?? false;
 
+const readReceipts = async (source: Reader, paths: { before: string; after: string }) => {
+  const before = await source.read(paths.before, true);
+  const after = await source.read(paths.after, true);
+  if (!before && !after) {
+    return [];
+  }
+  if (!before || !after) {
+    throw new Error('Saved grading requires both controller observation receipts.');
+  }
+  if (before.length > 1024 ** 2 || after.length > 1024 ** 2) {
+    throw new Error('Controller observation receipt is oversized.');
+  }
+  return [
+    [paths.before, before],
+    [paths.after, after],
+  ] as const;
+};
+
 /**
  * Carry the controller-staged observation receipts into the new saved checkpoint so the
  * report and analysis can cite them. The original capture stays untouched; a scenario
@@ -32,24 +50,8 @@ export const addControllerObservationCopies = async (
   if (!declaresLinearObservation(input.config, input.scenarioId)) {
     return;
   }
-  const paths = mtestObservationEvidencePaths(input.snapshotPath);
-  const before = await source.read(paths.before, true);
-  const after = await source.read(paths.after, true);
-  if (!before && !after) {
-    return;
-  }
-  if (!before || !after) {
-    throw new Error('Saved grading requires both controller observation receipts.');
-  }
-  for (const body of [before, after]) {
-    if (body.length > 1024 ** 2) {
-      throw new Error('Controller observation receipt is oversized.');
-    }
-  }
-  for (const [path, body] of [
-    [paths.before, before],
-    [paths.after, after],
-  ] as const) {
+  const receipts = await readReceipts(source, mtestObservationEvidencePaths(input.snapshotPath));
+  for (const [path, body] of receipts) {
     files.set(path, { path, sha256: sha256(body), bytes: body.length });
   }
 };

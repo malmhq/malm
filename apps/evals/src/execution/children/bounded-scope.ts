@@ -8,35 +8,6 @@ export type RuntimeBounds = {
   cpu_max: string;
 };
 
-export const boundedRuntimeScope = async (compute = false) => {
-  const group = (await readFile('/proc/self/cgroup', 'utf8')).trim().split('::')[1];
-  if (!group) {
-    throw new Error('Kubernetes runtime requires its bounded cgroup v2 scope.');
-  }
-  const cgroup = join('/sys/fs/cgroup', group);
-  const bounds = {
-    memory_max: (await readFile(join(cgroup, 'memory.max'), 'utf8')).trim(),
-    swap_max: (await readFile(join(cgroup, 'memory.swap.max'), 'utf8')).trim(),
-    pids_max: (await readFile(join(cgroup, 'pids.max'), 'utf8')).trim(),
-    cpu_max: (await readFile(join(cgroup, 'cpu.max'), 'utf8')).trim(),
-  };
-  const [quota, period] = bounds.cpu_max.split(' ').map(Number);
-  const validPids = compute
-    ? bounds.pids_max === 'max' || /^[1-9][0-9]*$/u.test(bounds.pids_max)
-    : bounds.pids_max === '192';
-  if (
-    bounds.memory_max !== '805306368' ||
-    bounds.swap_max !== '0' ||
-    !validPids ||
-    !quota ||
-    !period ||
-    quota * 2 !== period
-  ) {
-    throw new Error('Kubernetes runtime child scope differs from its admitted profile.');
-  }
-  return { cgroup, bounds };
-};
-
 /**
  * A controller-local child runs inside the controller's own container, so its bounds are
  * the container's own cgroup limits. They are recorded best-effort, never asserted: the

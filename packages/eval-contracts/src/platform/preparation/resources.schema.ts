@@ -7,7 +7,7 @@ export const preparationResourceIntentSchema = z
   .object({
     schema_version: z.literal(1),
     preparation: preparationOptionsSchema,
-    unit: z.string().regex(/^malmprep[a-f0-9]{32}e[1-9][0-9]*\.slice$/u),
+    unit: z.string().regex(/^malmprep[a-f0-9]{32}\.slice$/u),
     controller: supervisorIdentitySchema,
   })
   .strict();
@@ -19,7 +19,7 @@ export const preparationResourceActiveSchema = z
     boot_id: z.uuid(),
     active_enter_usec: z.string().regex(/^[1-9][0-9]*$/u),
     cgroup_inode: z.string().regex(/^[1-9][0-9]*$/u),
-    cgroup: z.string().regex(/^\/malmprep[a-f0-9]{32}e[1-9][0-9]*\.slice$/u),
+    cgroup: z.string().regex(/^\/malmprep[a-f0-9]{32}\.slice$/u),
   })
   .strict();
 export const preparationResourceCreateIssuedSchema = z

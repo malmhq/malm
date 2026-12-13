@@ -7,7 +7,7 @@ import {
   controllerTrialVerdictSchema,
   sandboxProofSchema,
   sandboxSchema,
-  type kubernetesExecutionStatusSchema,
+  type executionStatusDetailSchema,
 } from '@malm/eval-contracts';
 import { controllerInterruptionSchema } from '../controller/ownership.schema.ts';
 import { releaseProves } from '../controller/sandbox/identity.ts';
@@ -16,7 +16,7 @@ import type { ExecutionAttemptStatusRow } from './status.schema.ts';
 import type { classifyUnmaterialized } from './trials.ts';
 
 type Attempt = ExecutionAttemptStatusRow;
-type Status = z.infer<typeof kubernetesExecutionStatusSchema>;
+type Status = z.infer<typeof executionStatusDetailSchema>;
 type Classification = {
   stage: Status['stage'];
   capture: keyof Status['capture'];

@@ -32,4 +32,4 @@ evaluation end to end, start a local server with `malm server up`; see the
 [local server guide](../../docs/site/guides/local-server.mdx), including
 [plan logins](../../docs/site/guides/local-server.mdx#plan-logins).
 
-There is no model gateway. A trial's model key reaches it the way [Sandboxes](../../docs/site/reference/sandboxes.mdx) describes.
+A trial calls the model provider directly. Its model key reaches it the way [Sandboxes](../../docs/site/reference/sandboxes.mdx) describes.

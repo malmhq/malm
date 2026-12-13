@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import json
 import os
 import subprocess
@@ -44,15 +43,15 @@ class ClaudePlanAgentTest(unittest.TestCase):
         self.assertEqual(agent._resolve_auth_env(), {})
         self.assertEqual(agent.acp_env(), {})
 
-        class KubernetesEnvironment:
+        class SandboxEnvironment:
             @staticmethod
             def type():
-                return 'malm-kubernetes'
+                return 'malm-sandbox'
 
         with patch.object(module.ClaudeCode, '_exec', new_callable=AsyncMock) as parent:
             parent.return_value = 'executed'
             result = asyncio.run(agent._exec(
-                KubernetesEnvironment(), 'claude -p',
+                SandboxEnvironment(), 'claude -p',
                 env={'CLAUDE_CODE_OAUTH_TOKEN': 'plan-token-sentinel', 'KEEP': '1'},
             ))
         self.assertEqual(result, 'executed')
@@ -85,10 +84,10 @@ class ClaudePlanAgentTest(unittest.TestCase):
                 mounted_oauth_token_path=str(token_path),
             )
 
-            class KubernetesEnvironment:
+            class SandboxEnvironment:
                 @staticmethod
                 def type():
-                    return 'malm-kubernetes'
+                    return 'malm-sandbox'
 
             # The Harbor 0.22 Claude run shape: several `;`-joined commands that
             # end in a pipe to `claude`. The token must survive to that last
@@ -104,7 +103,7 @@ class ClaudePlanAgentTest(unittest.TestCase):
             with patch.object(module.ClaudeCode, '_exec', new_callable=AsyncMock) as parent:
                 parent.return_value = 'executed'
                 asyncio.run(agent._exec(
-                    KubernetesEnvironment(), inner, env={'INSTRUCTION': 'solve the task'},
+                    SandboxEnvironment(), inner, env={'INSTRUCTION': 'solve the task'},
                 ))
             wrapped = parent.await_args.args[1]
             self.assertNotIn(TOKEN, wrapped)
@@ -151,112 +150,6 @@ class DirectAgentBindingTest(unittest.TestCase):
             ),
             {},
         )
-
-
-class PlannedAgent:
-    def __init__(self):
-        self.import_path = 'malm_agents:DirectClaudeCode'
-        self.model_name = 'claude-sonnet-5-5'
-        self.env = {}
-        self.kwargs = {'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token'}
-
-    def model_copy(self, deep=False):
-        clone = PlannedAgent()
-        clone.env = dict(self.env)
-        clone.kwargs = dict(self.kwargs)
-        return clone
-
-
-class PlanGatewayBindingTest(unittest.TestCase):
-    def test_the_saved_agent_config_has_no_grant_and_pins_every_model_alias(self):
-        planned = PlannedAgent()
-        agent = module.plan_agent_binding(
-            planned,
-            {'credential_env': 'TRIAL_MODEL_KEY', 'base_url': 'https://gateway.invalid'},
-            {'TRIAL_MODEL_KEY': GRANT},
-        )
-        self.assertEqual(
-            agent.env,
-            {
-                'ANTHROPIC_BASE_URL': 'https://gateway.invalid',
-                'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-sonnet-5-5',
-                'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-5-5',
-                'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-sonnet-5-5',
-                'CLAUDE_CODE_SUBAGENT_MODEL': 'claude-sonnet-5-5',
-            },
-        )
-        self.assertEqual(
-            agent.kwargs,
-            {
-                'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token',
-                'plan_grant_env': 'TRIAL_MODEL_KEY',
-            },
-        )
-        # This is what Harbor serializes into the trial's config.json.
-        self.assertNotIn(GRANT, json.dumps({'env': agent.env, 'kwargs': agent.kwargs}))
-        self.assertEqual(planned.env, {})
-        self.assertEqual(planned.kwargs, PlannedAgent().kwargs)
-
-    def test_a_missing_grant_is_an_actionable_failure(self):
-        with self.assertRaisesRegex(RuntimeError, 'gateway grant'):
-            module.plan_agent_binding(
-                PlannedAgent(),
-                {'credential_env': 'TRIAL_MODEL_KEY', 'base_url': 'https://gateway.invalid'},
-                {},
-            )
-
-
-class PlanGrantExecTest(unittest.TestCase):
-    def test_the_custom_header_is_built_at_exec_time_only(self):
-        overlays = []
-
-        class KubernetesEnvironment:
-            @staticmethod
-            def type():
-                return 'malm-kubernetes'
-
-            @classmethod
-            @contextlib.contextmanager
-            def scoped_exec_env(cls, env):
-                overlays.append(env)
-                yield
-
-        with patch.dict(module.os.environ, {'TRIAL_MODEL_KEY': GRANT}):
-            agent = module.DirectClaudeCode(
-                logs_dir=Path('/tmp'), model_name='claude-sonnet-5-5',
-                mounted_oauth_token_path='/run/malm-plan/claude/oauth-token',
-                plan_grant_env='TRIAL_MODEL_KEY',
-            )
-            with patch.object(module.ClaudeCode, '_exec', new_callable=AsyncMock) as parent:
-                parent.return_value = 'executed'
-                result = asyncio.run(
-                    agent._exec(KubernetesEnvironment(), 'claude -p', env={'KEEP': '1'})
-                )
-        self.assertEqual(result, 'executed')
-        self.assertEqual(
-            parent.await_args.kwargs['env'],
-            {'KEEP': '1', 'ANTHROPIC_CUSTOM_HEADERS': 'x-malm-model-grant: ' + GRANT},
-        )
-        self.assertEqual(
-            overlays, [{'ANTHROPIC_CUSTOM_HEADERS': 'x-malm-model-grant: ' + GRANT}]
-        )
-        self.assertNotIn(GRANT, parent.await_args.args[1])
-
-    def test_a_missing_grant_fails_before_any_command(self):
-        class KubernetesEnvironment:
-            @staticmethod
-            def type():
-                return 'malm-kubernetes'
-
-        agent = module.DirectClaudeCode(
-            logs_dir=Path('/tmp'), model_name='claude-sonnet-5-5',
-            mounted_oauth_token_path='/run/malm-plan/claude/oauth-token',
-            plan_grant_env='TRIAL_MODEL_KEY_MISSING',
-        )
-        with patch.object(module.ClaudeCode, '_exec', new_callable=AsyncMock) as parent:
-            with self.assertRaisesRegex(RuntimeError, 'gateway grant'):
-                asyncio.run(agent._exec(KubernetesEnvironment(), 'claude -p'))
-        parent.assert_not_awaited()
 
 
 if __name__ == '__main__':

@@ -45,9 +45,10 @@ afterEach(async () => {
 });
 
 const claudeConfig = async (): Promise<EvalConfig> =>
-  evalConfigSchema.parse(
-    JSON.parse(await readFile(join(fixtures, 'claude-pass/eval.json'), 'utf8')),
-  );
+  evalConfigSchema.parse({
+    evaluation_id: 'local-server-claude-pass',
+    ...JSON.parse(await readFile(join(fixtures, 'claude-pass/eval.json'), 'utf8')),
+  });
 
 const codexConfig = async (): Promise<EvalConfig> => {
   const claude = await claudeConfig();

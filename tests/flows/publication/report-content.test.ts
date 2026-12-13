@@ -114,7 +114,6 @@ const build = (draft: Draft) => {
     worker_id: org,
     execution_id: execution,
     request_id: org,
-    owner_epoch: 1,
     action_revision: 1,
     sequence: 1,
     status: 'completed',

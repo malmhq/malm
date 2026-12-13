@@ -17,15 +17,12 @@ export * from './platform/execution-status.schema.ts';
 export * from './platform/execution-preview.schema.ts';
 export * from './platform/controller/ownership.schema.ts';
 export * from './platform/controller/provider.schema.ts';
-export * from './platform/controller/environment.schema.ts';
 export * from './platform/controller/assignment.schema.ts';
 export * from './platform/controller/failure.schema.ts';
 export * from './platform/controller/runtime.schema.ts';
-export * from './platform/controller/kubernetes-pod.schema.ts';
 export * from './platform/controller/runtime-host.schema.ts';
 export * from './platform/runtime/release.schema.ts';
 export * from './platform/runtime/images.schema.ts';
-export * from './platform/runtime/registry.ts';
 export * from './platform/history/attempts.schema.ts';
 export * from './platform/history/executions.schema.ts';
 export * from './platform/history/grades.schema.ts';
@@ -82,13 +79,7 @@ export * from './platform/preparation/closure/closure.schema.ts';
 export * from './platform/preparation/scratch/scratch.schema.ts';
 export { judgeCheckpointFits, assignedReviewCount } from './platform/judging/capacity.ts';
 export * from './platform/publication/publication.schema.ts';
-export {
-  modelRouteForAgent,
-  modelOperationPath,
-  resolveReviewAgent,
-  planReviewAgent,
-} from './platform/model/route.ts';
-export { reviewAgentsSchema } from './config/eval-agent.schema.ts';
+export { modelRouteForAgent, modelOperationPath } from './platform/model/route.ts';
 export {
   modelProviderSchema,
   modelOperationSchema,

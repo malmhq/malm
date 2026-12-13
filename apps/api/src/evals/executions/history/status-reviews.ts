@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import {
   executionReviewerReleaseSchema,
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
   type ExecutionAttemptStatusRow,
   type ExecutionReviewState,
   type ExecutionReviewStatusRow,
@@ -11,7 +11,7 @@ import { releaseProves } from '../controller/sandbox/identity.ts';
 
 type Review = ExecutionReviewStatusRow;
 type ReviewState = ExecutionReviewState;
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type ReviewerRelease = z.infer<typeof executionReviewerReleaseSchema>;
 
 const reviewState = (review: Review): ReviewState => {

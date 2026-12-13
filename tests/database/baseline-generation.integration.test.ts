@@ -75,7 +75,7 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0002 alters the controller policies to the missing-ok form of
       // the setting; apps/api policies.test.ts proves the snapshot matches it.
       // Migration 0005 adds execution_states.capacity_wait after the baseline; migration 0006
-      // adds executions.review_agents and analyses.reviewer_agent. Migration 0007 lets the
+      // adds analyses.reviewer_agent. Migration 0007 lets the
       // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
       // connections.use. Migration 0011 renames the connections table, constraints and policies
       // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0014 adds
@@ -90,7 +90,6 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
           .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
           .replace('\t"capacity_wait" jsonb,\n', '')
-          .replace('\t"review_agents" jsonb DEFAULT \'[]\'::jsonb NOT NULL,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(

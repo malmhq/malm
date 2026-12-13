@@ -25,6 +25,7 @@ export type ReadyAnalysisScope = Omit<
   z.infer<typeof controllerActionClaimSchema>,
   'controller_id'
 > & { controller_id: string | null };
+export type ReadyAnalysisTarget = { org: string; evaluation: string; execution: string };
 export type ReadyAnalysisSelection = {
   config: z.infer<typeof analysisReadySourceQueryRowSchema>['config_snapshot'];
   scope: ReadyAnalysisScope;
@@ -91,6 +92,22 @@ export const readyAnalysisSelection = (
   });
 };
 
+/**
+ * The query also returns `g.outcome` for a saved grade that does not match this attempt, so the
+ * saved head is only parsed strictly, and only frozen, when its source and checkpoint matched.
+ */
+const frozenGrading = (row: ReadyAnalysisRow) => {
+  const grading = row.outcome ? controllerTrialVerdictSchema.parse(row.outcome) : undefined;
+  const gradingRevision =
+    row.grading_checkpoint_sha256 !== null && row.grading_revision !== null
+      ? controllerSavedTrialHeadSchema.parse(row.grading_revision)
+      : undefined;
+  return {
+    ...(grading ? { grading } : {}),
+    ...(gradingRevision ? { grading_revision: gradingRevision } : {}),
+  };
+};
+
 /** Freeze one selected slot as the exact result entry the analyst may cite. */
 const readyEntry = (
   execution: string,
@@ -101,7 +118,7 @@ const readyEntry = (
     throw new ApiError(
       409,
       'ANALYSIS_SOURCE_UNAVAILABLE',
-      'A ready source needs ordinal-selected Kubernetes attempts that may have started.',
+      'A ready source needs ordinal-selected attempts that may have started.',
     );
   }
   const trial = trialAt(execution, config, row.ordinal);
@@ -112,15 +129,6 @@ const readyEntry = (
       'A ready source attempt does not belong to its selected trial ordinal.',
     );
   }
-  const grading = row.outcome ? controllerTrialVerdictSchema.parse(row.outcome) : undefined;
-  /**
-   * The query also returns `g.outcome` for a saved grade that does not match this attempt, so the
-   * saved head is only parsed strictly, and only frozen, when its source and checkpoint matched.
-   */
-  const gradingRevision =
-    row.grading_checkpoint_sha256 !== null && row.grading_revision !== null
-      ? controllerSavedTrialHeadSchema.parse(row.grading_revision)
-      : undefined;
   return {
     trial_id: trial.trial_id,
     scenario_id: trial.scenario_id,
@@ -131,22 +139,14 @@ const readyEntry = (
     status: controllerResultEntrySchema.shape.status.parse(row.status),
     task_may_have_started: row.task_may_have_started,
     checkpoint: row.checkpoint,
-    ...(grading ? { grading } : {}),
-    ...(gradingRevision ? { grading_revision: gradingRevision } : {}),
+    ...frozenGrading(row),
   } satisfies ReadyAnalysisEntry;
 };
 
-/**
- * Read the current ready-trial source without allocating a job or touching execution state.
- * The execution row is the admission gate: cancellation requested rejects every new source,
- * whether or not a finalized report already exists.
- */
-export const selectReadyAnalysis = async (
+const readExecutionSource = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-): Promise<ReadyAnalysisSelection> => {
+  { org, evaluation, execution }: ReadyAnalysisTarget,
+) => {
   const found = await client.execute(
     sql`SELECT e.config AS config_snapshot,r.request AS work_request,e.cancel_requested_at,
       st.action->'scope'->>'controller_id' AS controller_id
@@ -177,7 +177,14 @@ export const selectReadyAnalysis = async (
       'Retained analysis input exceeds 500 selected attempts.',
     );
   }
-  const revision = source.work_request.action_revision;
+  return { source, total: progress.total };
+};
+
+const readReadyRows = async (
+  client: Transaction,
+  { org, evaluation, execution }: ReadyAnalysisTarget,
+  revision: number,
+) => {
   const result = await client.execute(sql`
     SELECT s.trial_id AS trial_id,
       s.attempt AS attempt,
@@ -214,30 +221,38 @@ export const selectReadyAnalysis = async (
       g.outcome AS grading_revision
     ${selection(org, evaluation, execution, undefined, latestSavedGrade(revision))}
     ORDER BY ordinal ASC NULLS LAST, s.trial_id COLLATE "C", attempt`);
-  const rows = result.rows.map((row) => analysisReadyRowSchema.parse(row));
-  const selected = readyAnalysisSelection(progress.total, rows);
+  return result.rows.map((row) => analysisReadyRowSchema.parse(row));
+};
+
+/**
+ * Read the current ready-trial source without allocating a job or touching execution state.
+ * The execution row is the admission gate: cancellation requested rejects every new source,
+ * whether or not a finalized report already exists.
+ */
+export const selectReadyAnalysis = async (
+  client: Transaction,
+  target: ReadyAnalysisTarget,
+): Promise<ReadyAnalysisSelection> => {
+  const { source, total } = await readExecutionSource(client, target);
+  const revision = source.work_request.action_revision;
+  const rows = await readReadyRows(client, target, revision);
   return {
     config: source.config_snapshot,
     scope: {
-      org_id: org,
-      evaluation_id: evaluation,
-      execution_id: execution,
+      org_id: target.org,
+      evaluation_id: target.evaluation,
+      execution_id: target.execution,
       request_id: source.work_request.request_id,
       controller_id: source.controller_id,
       action_revision: revision,
     },
-    selection: selected,
+    selection: readyAnalysisSelection(total, rows),
     rows: rows.filter(readyRowSelected),
   };
 };
 
 /** Freeze one verified ready selection as the stored source that admission owns. */
-export const storedReadySource = (
-  config: ReadyAnalysisSelection['config'],
-  selection: ReadyAnalysisSelection['selection'],
-  rows: ReadyAnalysisRow[],
-  scope: ReadyAnalysisSelection['scope'],
-) => {
+export const storedReadySource = ({ config, selection, rows, scope }: ReadyAnalysisSelection) => {
   const controllerId = scope.controller_id;
   if (!controllerId) {
     throw new ApiError(

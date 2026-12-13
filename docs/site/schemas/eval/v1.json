@@ -417,7 +417,7 @@
           "maximum": 9007199254740991
         },
         "network": {
-          "description": "Trial pods reach public internet addresses on ports 443 and 80 by default; private ranges stay blocked. Set \"sealed\" to allow only the model provider, DNS and the eval MCP host.",
+          "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
           "type": "string",
           "enum": ["public", "sealed"]
         }

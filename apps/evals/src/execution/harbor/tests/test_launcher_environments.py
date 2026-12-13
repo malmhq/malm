@@ -81,20 +81,6 @@ class EnvironmentSelectionTest(unittest.TestCase):
         self.assertEqual(config.environment.type, EnvironmentType.DOCKER)
         self.assertEqual(config.environment.kwargs['malm_http_probe'], 'http://127.0.0.1:8788/mcp')
 
-    def test_malms_kubernetes_environment_stays_the_same(self):
-        config = job_config(
-            {
-                'import_path': 'malm_kubernetes:KubernetesEnvironment',
-                'delete': True,
-                'kwargs': {'malm_kubernetes': {'namespace': 'malm-trial'}},
-            }
-        )
-        self.assertEqual(
-            module.configure_environment(config),
-            ('kubernetes', 'malm_kubernetes', 'harbor-kubernetes-environment.py'),
-        )
-        self.assertEqual(config.environment.import_path, 'malm_kubernetes:KubernetesEnvironment')
-
     def test_an_unsupported_environment_name_is_rejected(self):
         config = job_config({'type': 'modal', 'delete': True})
         with self.assertRaisesRegex(RuntimeError, 'modal sandbox environment is not supported'):
@@ -118,7 +104,7 @@ class ProviderCredentialTest(unittest.TestCase):
             model_name='claude-haiku-4-5-20251001',
             kwargs={
                 'direct_credential': {'source': 'ANTHROPIC_API_KEY', 'target': 'ANTHROPIC_API_KEY'},
-                'opencode_config': {'provider': {'deepseek': {'options': {'baseURL': 'https://gateway.invalid/v1'}}}},
+                'opencode_config': {'provider': {'deepseek': {'options': {'baseURL': 'https://model.invalid/v1'}}}},
             },
         )
         bound = module.provider_agent_binding(agent)
