@@ -118,6 +118,38 @@ test('a dry run that would not use the plan says nothing about it', async () => 
   }
 });
 
+test('a Compose server never runs kubectl to look for the Claude plan Secret', async () => {
+  await writeServerState({
+    schema_version: 2,
+    runtime: 'compose',
+    status: 'ready',
+    port: 3100,
+    origin: 'http://127.0.0.1:3100',
+    profile: 'local',
+  });
+  // A k3d plan Secret is reported present, so a missing guard would show the plan.
+  boundary.run.mockResolvedValue({ code: 0, stdout: 'secret/malm-claude-plan\n', stderr: '' });
+  boundary.definition.mockResolvedValue({ config: { agents: [{ kind: 'claude' }] } });
+  const output: string[] = [];
+  const write = vi
+    .spyOn(process.stdout, 'write')
+    .mockImplementation((chunk: string | Uint8Array) => {
+      output.push(String(chunk));
+      return true;
+    });
+  const program = new Command().exitOverride();
+  registerEvaluationExecute(program, {
+    account: () => ({ profile: 'local', allowLoopbackHttp: false }),
+    mode: () => 'json',
+    packageRoot: home,
+    sweepAfter: () => Promise.resolve(),
+  });
+  await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], { from: 'user' });
+  write.mockRestore();
+  expect(boundary.run).not.toHaveBeenCalled();
+  expect(parseJson(output.join(''))).not.toHaveProperty('data.reviews');
+});
+
 test('a dry run shows what the selected sandbox cannot enforce', async () => {
   boundary.request.mockResolvedValue({
     blockers: [],
