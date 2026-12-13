@@ -20,7 +20,7 @@ Product:
 - **readiness-check**: report only what is missing before an eval can run, and who must act.
 - **fix-broken-config**: repair a broken eval.json with the CLI's validation.
 
-Prompts are short asks a user would type; none tells the agent which commands to use, and the pod
+Prompts are short asks a user would type; none tells the agent which commands to use, and the sandbox
 has no server, so the agent must find that out itself.
 
 User stories (the agent authors the eval for each story and is reviewed on the result):
