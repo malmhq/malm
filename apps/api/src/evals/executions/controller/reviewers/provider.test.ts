@@ -9,7 +9,7 @@ const host = vi.hoisted(() => ({
   selection: vi.fn<() => Promise<unknown>>(),
   providerKey: vi.fn<() => Promise<string>>(),
   modelSecret: vi.fn<() => Promise<unknown>>(),
-  ensureSecret: vi.fn<() => Promise<string>>(),
+  ensureSecret: vi.fn<(request: unknown) => Promise<string>>(),
   writeKey: vi.fn<() => Promise<string>>(),
   removeKey: vi.fn<() => Promise<void>>(),
 }));
