@@ -201,10 +201,9 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
     'submit','{"kind":"submit"}'::jsonb,'{}'::jsonb,${'a'.repeat(64)})`);
   await db.execute(sql`INSERT INTO malm.attempts
     (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-     repetition,status,controller_id,controller_epoch,lease_expires_at)
+     repetition,status,controller_id,controller_epoch)
     VALUES(${orgA}::uuid,${scope.execution_id}::uuid,${scope.trial_id},1,${scope.request_id}::uuid,
-    ${'a'.repeat(64)},0,0,1,'preparing',${scope.controller_id},1,
-    clock_timestamp()+interval '1 minute')`);
+    ${'a'.repeat(64)},0,0,1,'preparing',${scope.controller_id},1)`);
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-static-secret-'));
   try {
     const key = join(directory, 'keys.json');

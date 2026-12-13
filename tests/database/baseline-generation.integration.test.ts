@@ -82,7 +82,7 @@ describe('the baseline is generated from the next/ schemas', () => {
       // sandbox_selections and connections.(org_id,id) as the unique key its foreign key needs.
       // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
       // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
-      // attempts.lease_expires_at and keeps a requeued attempt's epoch.
+      // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
@@ -98,6 +98,10 @@ describe('the baseline is generated from the next/ schemas', () => {
             '',
           )
           .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')
+          .replace(
+            '\t"released_at" timestamp (3) with time zone,\n\t"finished_at" timestamp (3) with time zone,\n\t"cancel_requested_at"',
+            '\t"released_at" timestamp (3) with time zone,\n\t"lease_expires_at" timestamp (3) with time zone,\n\t"finished_at" timestamp (3) with time zone,\n\t"cancel_requested_at"',
+          )
           .replace(
             '\t"controller_epoch" integer DEFAULT 0 NOT NULL,\n',
             '\t"controller_epoch" integer DEFAULT 0 NOT NULL,\n\t"lease_expires_at" timestamp (3) with time zone,\n',

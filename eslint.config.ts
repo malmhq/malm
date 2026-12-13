@@ -537,6 +537,16 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: step 14 only removes the analysis lease from this file
+    // (tracked in #359).
+    files: ['apps/api/src/evals/analysis/controller.ts'],
+    rules: {
+      complexity: 'off',
+      'max-lines': 'off',
+      'max-params': 'off',
+    },
+  },
+  {
     // Lint debt allowed during #144: step 14 adds the stale-job requeue test to this existing
     // suite (tracked in #359).
     files: ['tests/flows/execution/actions.integration.test.ts'],

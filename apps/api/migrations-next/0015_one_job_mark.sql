@@ -1,6 +1,7 @@
 ALTER TABLE "malm"."attempts" DROP CONSTRAINT "attempts_controller_owner_check";--> statement-breakpoint
 DROP INDEX "malm"."attempts_lease";--> statement-breakpoint
 ALTER TABLE "malm"."attempts" DROP COLUMN "lease_expires_at";--> statement-breakpoint
+ALTER TABLE "malm"."analyses" DROP COLUMN "lease_expires_at";--> statement-breakpoint
 ALTER TABLE "malm"."attempts" ADD CONSTRAINT "attempts_controller_owner_check" CHECK ("malm"."attempts"."controller_id" IS NULL OR "malm"."attempts"."controller_epoch" > 0);
 --> statement-breakpoint
 DROP FUNCTION malm.controller_held_attempts(uuid);--> statement-breakpoint
