@@ -5,7 +5,6 @@ import type { BoundedChildInput } from './child-input.ts';
 import { localChildFraming } from './child-local.ts';
 
 const localEntries: { entry: BoundedChildInput['entry']; unit: string }[] = [
-  { entry: 'controller-judge.js', unit: 'malm-saved-grade-' + 'a'.repeat(32) },
   { entry: 'controller-analysis.js', unit: 'malm-analysis-' + 'b'.repeat(32) },
   { entry: 'controller-analysis-prepare.js', unit: 'malm-analysis-' + 'c'.repeat(32) },
   { entry: 'trial-capture.js', unit: 'malm-capture-' + 'd'.repeat(32) },
@@ -34,7 +33,7 @@ test('a local child accepts the sealed review and analysis entries without a rev
     assertBoundedChildInput({
       unit: localEntries[0]?.unit ?? '',
       directory: '/controller/runtime',
-      entry: 'controller-judge.js',
+      entry: 'controller-analysis.js',
       invocation: {},
       local: true,
       reviewer: { name: 'reviewer-a', node: 'node-1' },

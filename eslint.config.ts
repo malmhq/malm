@@ -423,9 +423,11 @@ export default tseslint.config(
     files: [
       'apps/evals/src/execution/review/execute-review.ts',
       'apps/evals/src/execution/review/forwarding/lifecycle.ts',
+      'apps/evals/src/review/run-trial-attempts.ts',
     ],
     rules: {
       complexity: 'off',
+      'max-depth': 'off',
       'max-lines-per-function': 'off',
       'max-params': 'off',
     },

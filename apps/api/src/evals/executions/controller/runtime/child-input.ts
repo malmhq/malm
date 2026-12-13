@@ -100,17 +100,23 @@ const assertComputeChannels = (input: BoundedChildInput) => {
   }
 };
 
-const localEntries = new Set([
-  'provider.js',
-  'trial-capture.js',
-  'controller-judge.js',
-  'controller-analysis.js',
-  'controller-analysis-prepare.js',
+// Every sealed entry may run in the controller's own container except these pod-only ones.
+const podOnlyEntries = new Set([
+  'kubernetes.js',
+  'controller-grade.js',
+  'controller-report.js',
+  'controller-prepare.js',
+  'linear-inspector.js',
 ]);
 
 const assertLocalChannels = (input: BoundedChildInput) => {
   if (input.local) {
-    if (!localEntries.has(input.entry) || input.compute || input.computeCapture || input.reviewer) {
+    if (
+      podOnlyEntries.has(input.entry) ||
+      input.compute ||
+      input.computeCapture ||
+      input.reviewer
+    ) {
       throw new Error(
         'A local child must be a sealed controller-local entry without a reviewer sandbox.',
       );

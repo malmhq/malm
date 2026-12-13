@@ -55,7 +55,7 @@ describe.skipIf(drainServicesMissing)('an analysis runs on the auth of its execu
     host.runBoundedChild.mockImplementation(async (_config, input) => {
       state.childCalls++;
       const invocation = analysisExecutionSchema.parse(input.invocation);
-      placements.push(invocation.placement.environment.plan_auth);
+      placements.push(invocation.placement?.environment.plan_auth);
       mounted.push(...cluster.live.map((secret) => parseJson(secret)));
       await writeOutput(invocation, 'output', 'completed');
       return { code: 0, stdout: '{"ok":true}', stderr: '' };

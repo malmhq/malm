@@ -31,7 +31,7 @@ export const forwardedReviewerLifecycle = (
     enabled
       ? {
           schema_version: 1,
-          execution_id: input.runId ?? '',
+          execution_id: input.executionId ?? '',
           name,
           image_id: input.runtime.image_id,
         }

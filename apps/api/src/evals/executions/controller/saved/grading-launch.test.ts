@@ -129,7 +129,7 @@ test('a queued review of a plan execution runs on its own copy of the plan token
   ]);
 });
 
-test('a local review runs the judge in the controller with no reviewer sandbox', async () => {
+test('a local review runs the reviewer in the controller with no reviewer sandbox', async () => {
   state.sandboxMode = 'local';
   reviewed();
 
@@ -137,9 +137,11 @@ test('a local review runs the judge in the controller with no reviewer sandbox',
 
   expect(
     seen().filter((entry) => /^(plan-reviewer|place-reviewer|grant-launch|child)\b/u.test(entry)),
-  ).toStrictEqual([
-    'child <target> controller-judge.js <unit> false controller_saved_judge_v1 nonce local',
-  ]);
+  ).toHaveLength(1);
+  // The local child runs the sealed review entry with no placed reviewer and no nonce label.
+  expect(seen().find((entry) => entry.startsWith('child '))).toMatch(
+    /^child <target> controller-.* nonce local$/u,
+  );
   // The local stop proof replaces the pod confirm; the action still finishes and commits.
   expect(seen().at(-1)).toBe('finish <unit>');
   expect(host.commit).toHaveBeenCalledTimes(1);

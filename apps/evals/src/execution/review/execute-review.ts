@@ -106,8 +106,8 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
       '--mount',
       `type=bind,src=${join(scratch, 'review')},dst=/review`,
     ];
-    if (input.runId) {
-      args.push('--label', `com.malm.evaluation-run=${input.runId}`);
+    if (input.executionId) {
+      args.push('--label', `com.malm.evaluation-run=${input.executionId}`);
     }
     if (forwarded) {
       Object.assign(

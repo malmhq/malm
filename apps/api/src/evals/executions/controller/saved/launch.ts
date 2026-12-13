@@ -192,6 +192,9 @@ const launchAllowed = async (site: SavedTrialSite) => {
 };
 
 /** Place the reviewer and grant its launch once; null when the trial is only graded. */
+/** The sealed reviewer entry every saved review runs. */
+const sealedReviewEntry = 'controller-judge.js' as const;
+
 const reviewInvocationFor = async (
   site: SavedTrialSite,
   inputs: SavedInputs,
@@ -202,42 +205,35 @@ const reviewInvocationFor = async (
   if (!model) {
     return null;
   }
-  if (local) {
-    // A controller-local reviewer runs in this container's Docker, so it plans no sandbox
-    // and needs no reviewer launch grant.
-    return controllerSavedJudgeInvocationSchema.parse({
-      ...inputs.invocation,
-      protocol: 'controller_saved_judge_v1',
-      reviewer: launch.agent,
-      placement: null,
-      python: run.config.CONTROLLER_PYTHON,
-      model_base_url: model.base_url,
-      model_nonce: model.nonce,
-    });
-  }
-  if (!reviewer) {
-    throw new Error('A placed reviewer requires its frozen reviewer plan.');
+  // A controller-local reviewer runs in this container's Docker: it plans no sandbox and
+  // needs no reviewer launch grant. A placed one asks for its frozen plan first.
+  let placement = null;
+  if (!local) {
+    if (!reviewer) {
+      throw new Error('A placed reviewer requires its frozen reviewer plan.');
+    }
+    placement = await placeControllerReviewer(
+      { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
+      { trial: { ...trial, context_id: trial.grade_id }, reviewer },
+      run.workSignal,
+    );
   }
   const review = controllerSavedJudgeInvocationSchema.parse({
     ...inputs.invocation,
     protocol: 'controller_saved_judge_v1',
     reviewer: launch.agent,
-    placement: await placeControllerReviewer(
-      { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-      { trial: { ...trial, context_id: trial.grade_id }, reviewer },
-      run.workSignal,
-    ),
+    placement,
     python: run.config.CONTROLLER_PYTHON,
     model_base_url: model.base_url,
     model_nonce: model.nonce,
   });
-  if (!(await grantControllerReviewerLaunch(run.pool, run.scope, trial.trial_id))) {
+  if (!local && !(await grantControllerReviewerLaunch(run.pool, run.scope, trial.trial_id))) {
     throw new Error('Reviewer launch was already granted; preserve the original session.');
   }
   return review;
 };
 
-/** The sealed child a queued trial runs: a local judge, a placed judge, or the offline grade. */
+/** The sealed child a queued trial runs: a local review, a placed review, or the offline grade. */
 const launchChildInput = (run: {
   site: SavedTrialSite;
   inputs: SavedInputs;
@@ -257,7 +253,7 @@ const launchChildInput = (run: {
   if (launch.local) {
     return {
       ...base,
-      entry: 'controller-judge.js' as const,
+      entry: sealedReviewEntry,
       invocation: review,
       local: true as const,
     };
@@ -268,7 +264,7 @@ const launchChildInput = (run: {
   }
   return {
     ...base,
-    entry: 'controller-judge.js' as const,
+    entry: sealedReviewEntry,
     invocation: review,
     diskMiB: site.run.action.resources.disk_mib,
     reviewer: { name: placement.identity.name, node: placement.identity.node_name },

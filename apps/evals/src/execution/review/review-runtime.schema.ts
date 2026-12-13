@@ -22,7 +22,7 @@ export const reviewRuntimeSchema = z
   .strict();
 
 export const reviewExecutionInputSchema = z.custom<{
-  runId?: string;
+  executionId?: string;
   runtime: z.infer<typeof reviewRuntimeSchema>;
   reviewer: EvalAgent;
   snapshot: string;
