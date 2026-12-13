@@ -1,5 +1,5 @@
 {
-  "id": "74895367-7015-457b-9c04-8db9415dcbc3",
+  "id": "6a4508fa-3a73-4298-96f5-df142f67d83b",
   "prevId": "58f42e2c-3ad8-4b2e-b5b2-c49ad79831ed",
   "version": "7",
   "dialect": "postgresql",
@@ -139,21 +139,21 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -351,9 +351,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "apikey_reference_id_idx": {
           "name": "apikey_reference_id_idx",
@@ -366,9 +366,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "apikey_key_idx": {
           "name": "apikey_key_idx",
@@ -381,21 +381,21 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "apikey_reference_id_organization_id_fk": {
           "name": "apikey_reference_id_organization_id_fk",
           "tableFrom": "apikey",
-          "columnsFrom": ["reference_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["reference_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -483,9 +483,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "cli_token_user_id_idx": {
           "name": "cli_token_user_id_idx",
@@ -498,9 +498,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "cli_token_expires_at_idx": {
           "name": "cli_token_expires_at_idx",
@@ -513,49 +513,49 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "cli_token_family_id_cli_token_family_id_fk": {
           "name": "cli_token_family_id_cli_token_family_id_fk",
           "tableFrom": "cli_token",
-          "columnsFrom": ["family_id"],
           "tableTo": "cli_token_family",
           "schemaTo": "auth",
+          "columnsFrom": ["family_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "cli_token_user_id_user_id_fk": {
           "name": "cli_token_user_id_user_id_fk",
           "tableFrom": "cli_token",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "cli_token_organization_id_organization_id_fk": {
           "name": "cli_token_organization_id_organization_id_fk",
           "tableFrom": "cli_token",
-          "columnsFrom": ["organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "cli_token_token_sha256_unique": {
           "name": "cli_token_token_sha256_unique",
-          "columns": ["token_sha256"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_sha256"]
         }
       },
       "policies": {},
@@ -604,22 +604,22 @@
         "cli_token_family_user_id_user_id_fk": {
           "name": "cli_token_family_user_id_user_id_fk",
           "tableFrom": "cli_token_family",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "cli_token_family_organization_id_organization_id_fk": {
           "name": "cli_token_family_organization_id_organization_id_fk",
           "tableFrom": "cli_token_family",
-          "columnsFrom": ["organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -712,9 +712,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_code_expires_at_idx": {
           "name": "device_code_expires_at_idx",
@@ -727,44 +727,44 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "device_code_user_id_user_id_fk": {
           "name": "device_code_user_id_user_id_fk",
           "tableFrom": "device_code",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "device_code_organization_id_organization_id_fk": {
           "name": "device_code_organization_id_organization_id_fk",
           "tableFrom": "device_code",
-          "columnsFrom": ["organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "device_code_device_code_unique": {
           "name": "device_code_device_code_unique",
-          "columns": ["device_code"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["device_code"]
         },
         "device_code_user_code_unique": {
           "name": "device_code_user_code_unique",
-          "columns": ["user_code"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["user_code"]
         }
       },
       "policies": {},
@@ -839,9 +839,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "invitation_email_idx": {
           "name": "invitation_email_idx",
@@ -854,31 +854,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitation_organization_id_organization_id_fk": {
           "name": "invitation_organization_id_organization_id_fk",
           "tableFrom": "invitation",
-          "columnsFrom": ["organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "invitation_inviter_id_user_id_fk": {
           "name": "invitation_inviter_id_user_id_fk",
           "tableFrom": "invitation",
-          "columnsFrom": ["inviter_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["inviter_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -936,9 +936,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "member_user_id_idx": {
           "name": "member_user_id_idx",
@@ -951,31 +951,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "member_organization_id_organization_id_fk": {
           "name": "member_organization_id_organization_id_fk",
           "tableFrom": "member",
-          "columnsFrom": ["organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "member_user_id_user_id_fk": {
           "name": "member_user_id_user_id_fk",
           "tableFrom": "member",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1032,8 +1032,8 @@
       "uniqueConstraints": {
         "organization_slug_unique": {
           "name": "organization_slug_unique",
-          "columns": ["slug"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -1076,8 +1076,8 @@
       "uniqueConstraints": {
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
-          "columns": ["key"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -1158,39 +1158,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
-          "columnsFrom": ["user_id"],
           "tableTo": "user",
           "schemaTo": "auth",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "session_active_organization_id_organization_id_fk": {
           "name": "session_active_organization_id_organization_id_fk",
           "tableFrom": "session",
-          "columnsFrom": ["active_organization_id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["active_organization_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": ["token"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -1254,8 +1254,8 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": ["email"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -1318,9 +1318,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1368,12 +1368,12 @@
         "organizations_id_fkey": {
           "name": "organizations_id_fkey",
           "tableFrom": "organizations",
-          "columnsFrom": ["id"],
           "tableTo": "organization",
           "schemaTo": "auth",
+          "columnsFrom": ["id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1554,20 +1554,20 @@
         "secrets_org_id_fkey": {
           "name": "secrets_org_id_fkey",
           "tableFrom": "secrets",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "secrets_org_id_name_key": {
           "name": "secrets_org_id_name_key",
-          "columns": ["org_id", "name"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["org_id", "name"]
         }
       },
       "policies": {
@@ -1646,8 +1646,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "type": "stored",
-            "as": "config->>'name'"
+            "as": "config->>'name'",
+            "type": "stored"
           }
         },
         "config": {
@@ -1720,29 +1720,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "evaluations_org_id_fkey": {
           "name": "evaluations_org_id_fkey",
           "tableFrom": "evaluations",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "evaluations_org_id_id_key": {
           "name": "evaluations_org_id_id_key",
-          "columns": ["org_id", "id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["org_id", "id"]
         }
       },
       "policies": {
@@ -1846,40 +1846,40 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"uploads\".\"completed_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "uploads_org_id_fkey": {
           "name": "uploads_org_id_fkey",
           "tableFrom": "uploads",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "uploads_org_id_evaluation_id_fkey": {
           "name": "uploads_org_id_evaluation_id_fkey",
           "tableFrom": "uploads",
-          "columnsFrom": ["org_id", "evaluation_id"],
           "tableTo": "evaluations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "evaluation_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "uploads_org_id_id_key": {
           "name": "uploads_org_id_id_key",
-          "columns": ["org_id", "id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["org_id", "id"]
         }
       },
       "policies": {
@@ -1939,8 +1939,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "type": "stored",
-            "as": "CASE WHEN subject_kind = 'evaluation' THEN subject_id END"
+            "as": "CASE WHEN subject_kind = 'evaluation' THEN subject_id END",
+            "type": "stored"
           }
         },
         "execution_subject_id": {
@@ -1949,8 +1949,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "type": "stored",
-            "as": "CASE WHEN subject_kind = 'execution' THEN subject_id END"
+            "as": "CASE WHEN subject_kind = 'execution' THEN subject_id END",
+            "type": "stored"
           }
         },
         "visibility": {
@@ -2021,49 +2021,49 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "publications_org_id_fkey": {
           "name": "publications_org_id_fkey",
           "tableFrom": "publications",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "publications_org_id_evaluation_subject_id_fkey": {
           "name": "publications_org_id_evaluation_subject_id_fkey",
           "tableFrom": "publications",
-          "columnsFrom": ["org_id", "evaluation_subject_id"],
           "tableTo": "evaluations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "evaluation_subject_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "publications_org_id_execution_subject_id_fkey": {
           "name": "publications_org_id_execution_subject_id_fkey",
           "tableFrom": "publications",
-          "columnsFrom": ["org_id", "execution_subject_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_subject_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "publications_slug_key": {
           "name": "publications_slug_key",
-          "columns": ["slug"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["slug"]
         }
       },
       "policies": {
@@ -2144,6 +2144,20 @@
         },
         "uses_plan_auth": {
           "name": "uses_plan_auth",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "uses_claude_plan": {
+          "name": "uses_claude_plan",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "uses_chatgpt_plan": {
+          "name": "uses_chatgpt_plan",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -2257,17 +2271,17 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "executions_queue": {
           "name": "executions_queue",
           "columns": [
             {
               "expression": "COALESCE(\"last_admission_at\", \"created_at\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -2284,10 +2298,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"executions\".\"is_materialized\" AND \"malm\".\"executions\".\"cancel_requested_at\" IS NULL AND \"malm\".\"executions\".\"status\" IN ('queued', 'preparing', 'running')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "executions_materialization": {
           "name": "executions_materialization",
@@ -2306,40 +2320,40 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "NOT \"malm\".\"executions\".\"is_materialized\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "executions_org_id_fkey": {
           "name": "executions_org_id_fkey",
           "tableFrom": "executions",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "executions_org_id_evaluation_id_fkey": {
           "name": "executions_org_id_evaluation_id_fkey",
           "tableFrom": "executions",
-          "columnsFrom": ["org_id", "evaluation_id"],
           "tableTo": "evaluations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "evaluation_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "executions_org_id_id_key": {
           "name": "executions_org_id_id_key",
-          "columns": ["org_id", "id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["org_id", "id"]
         }
       },
       "policies": {
@@ -2486,31 +2500,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "execution_requests_org_id_fkey": {
           "name": "execution_requests_org_id_fkey",
           "tableFrom": "execution_requests",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "execution_requests_org_id_execution_id_fkey": {
           "name": "execution_requests_org_id_execution_id_fkey",
           "tableFrom": "execution_requests",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2688,18 +2702,18 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"execution_states\".\"preparation\" IS NULL AND \"malm\".\"execution_states\".\"action\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "execution_states_controller": {
           "name": "execution_states_controller",
           "columns": [
             {
               "expression": "(\"action\"->'scope'->>'controller_id')",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -2710,10 +2724,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"execution_states\".\"action\" IS NOT NULL AND \"malm\".\"execution_states\".\"action\"->>'state' <> 'finished'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "execution_states_report_queue": {
           "name": "execution_states_report_queue",
@@ -2732,32 +2746,32 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"execution_states\".\"action\"->>'state' = 'finished'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "execution_states_org_id_fkey": {
           "name": "execution_states_org_id_fkey",
           "tableFrom": "execution_states",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "execution_states_org_id_execution_id_fkey": {
           "name": "execution_states_org_id_execution_id_fkey",
           "tableFrom": "execution_states",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2922,8 +2936,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sandbox": {
-          "name": "sandbox",
+        "pod_identity": {
+          "name": "pod_identity",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -3005,10 +3019,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"attempts\".\"released_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "attempts_result_selection": {
           "name": "attempts_result_selection",
@@ -3039,9 +3053,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "attempts_pending": {
           "name": "attempts_pending",
@@ -3072,10 +3086,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"attempts\".\"status\" = 'queued' AND \"malm\".\"attempts\".\"controller_id\" IS NULL AND \"malm\".\"attempts\".\"released_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "attempts_active_capture": {
           "name": "attempts_active_capture",
@@ -3088,10 +3102,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"attempts\".\"capture\"->'active'->>'expires_at' IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "attempts_reconciliation": {
           "name": "attempts_reconciliation",
@@ -3122,9 +3136,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "attempts_lease": {
           "name": "attempts_lease",
@@ -3137,31 +3151,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "attempts_org_id_fkey": {
           "name": "attempts_org_id_fkey",
           "tableFrom": "attempts",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "attempts_org_id_execution_id_fkey": {
           "name": "attempts_org_id_execution_id_fkey",
           "tableFrom": "attempts",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3387,42 +3401,42 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"trial_actions\".\"state\" = 'verified'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "trial_actions_org_id_fkey": {
           "name": "trial_actions_org_id_fkey",
           "tableFrom": "trial_actions",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "trial_actions_org_id_execution_id_fkey": {
           "name": "trial_actions_org_id_execution_id_fkey",
           "tableFrom": "trial_actions",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "trial_actions_attempt_fkey": {
           "name": "trial_actions_attempt_fkey",
           "tableFrom": "trial_actions",
-          "columnsFrom": ["execution_id", "trial_id", "attempt"],
           "tableTo": "attempts",
           "schemaTo": "malm",
+          "columnsFrom": ["execution_id", "trial_id", "attempt"],
           "columnsTo": ["execution_id", "trial_id", "attempt"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3434,8 +3448,8 @@
       "uniqueConstraints": {
         "trial_actions_grade_id_key": {
           "name": "trial_actions_grade_id_key",
-          "columns": ["execution_id", "grade_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["execution_id", "grade_id"]
         }
       },
       "policies": {
@@ -3720,10 +3734,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"malm\".\"analyses\".\"status\" IN ('queued', 'preparing', 'running')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "analyses_source": {
           "name": "analyses_source",
@@ -3748,31 +3762,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "analyses_org_id_fkey": {
           "name": "analyses_org_id_fkey",
           "tableFrom": "analyses",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "analyses_org_id_execution_id_fkey": {
           "name": "analyses_org_id_execution_id_fkey",
           "tableFrom": "analyses",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3882,22 +3896,22 @@
         "report_timings_org_id_fkey": {
           "name": "report_timings_org_id_fkey",
           "tableFrom": "report_timings",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "report_timings_org_id_execution_id_fkey": {
           "name": "report_timings_org_id_execution_id_fkey",
           "tableFrom": "report_timings",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3980,31 +3994,31 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "model_grants_org_id_fkey": {
           "name": "model_grants_org_id_fkey",
           "tableFrom": "model_grants",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "model_grants_org_id_execution_id_fkey": {
           "name": "model_grants_org_id_execution_id_fkey",
           "tableFrom": "model_grants",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4160,9 +4174,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4285,9 +4299,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "model_calls_org_execution_period": {
           "name": "model_calls_org_execution_period",
@@ -4318,41 +4332,41 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "model_calls_price_id_model_prices_id_fk": {
           "name": "model_calls_price_id_model_prices_id_fk",
           "tableFrom": "model_calls",
-          "columnsFrom": ["price_id"],
           "tableTo": "model_prices",
           "schemaTo": "malm",
+          "columnsFrom": ["price_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "model_calls_org_id_fkey": {
           "name": "model_calls_org_id_fkey",
           "tableFrom": "model_calls",
-          "columnsFrom": ["org_id"],
           "tableTo": "organizations",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "model_calls_org_id_execution_id_fkey": {
           "name": "model_calls_org_id_execution_id_fkey",
           "tableFrom": "model_calls",
-          "columnsFrom": ["org_id", "execution_id"],
           "tableTo": "executions",
           "schemaTo": "malm",
+          "columnsFrom": ["org_id", "execution_id"],
           "columnsTo": ["org_id", "id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4418,10 +4432,10 @@
     "auth": "auth",
     "malm": "malm"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
