@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   ApiError,
   sandboxProviderNames,
@@ -90,12 +90,13 @@ const sandboxSecret = async (
       },
     );
   }
-  const rows = await db
+  const [row] = await db
     .select({ id: secrets.id, use: secrets.use, status: secrets.status })
     .from(secrets)
-    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, name)));
-  // A disabled secret keeps the name for its history; a later live one wins.
-  const row = rows.find((item) => item.status === 'active') ?? rows[0];
+    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, name)))
+    // A disabled secret keeps the name for its history; a later live one wins.
+    .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`)
+    .limit(1);
   if (!row) {
     throw new ApiError(
       404,

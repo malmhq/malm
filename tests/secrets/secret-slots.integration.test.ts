@@ -59,6 +59,17 @@ test.skipIf(!dbUrl)('a disabled secret frees its slot and its name', async () =>
     expect(disabled.statusCode).toBe(200);
     const reused = await create('reused-name');
     expect(reused.statusCode).toBe(201);
+
+    // The first row is still disabled history; reviving it would duplicate the
+    // name the new active row now holds.
+    const revived = await servers.publicApi.inject({
+      method: 'PUT',
+      url: `${path}/${firstId}`,
+      headers,
+      payload: { expected_revision: 2, value: token },
+    });
+    expect(revived.statusCode).toBe(409);
+    expect(revived.json()).toMatchObject({ error: { code: 'SECRET_EXISTS' } });
   } finally {
     await db.delete(secrets).where(eq(secrets.org_id, orgA));
   }

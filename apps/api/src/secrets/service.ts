@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Transaction } from '../database/connection.ts';
 import {
@@ -222,6 +222,31 @@ const replacedValue = (
   return cipher.encrypt(JSON.stringify({ value, history }), { org_id: orgId, id, revision });
 };
 
+/** Reviving a disabled row must not duplicate a live secret that inherited its name. */
+const requireNameFree = async (
+  db: Transaction,
+  orgId: string,
+  current: typeof secrets.$inferSelect,
+) => {
+  const [taken] = await db
+    .select({ id: secrets.id })
+    .from(secrets)
+    .where(
+      and(
+        eq(secrets.org_id, orgId),
+        eq(secrets.name, current.name),
+        eq(secrets.status, 'active'),
+        ne(secrets.id, current.id),
+      ),
+    )
+    .limit(1);
+  if (taken) {
+    throw new ApiError(409, 'SECRET_EXISTS', 'An active secret already uses this name.', {
+      hint: 'Replace the active secret, or add the replacement under another name.',
+    });
+  }
+};
+
 export const changeSecret = async (db: Transaction, change: SecretChange) => {
   const { orgId, id, input, replacing } = change;
   const current = await readSecret(db, orgId, id);
@@ -231,6 +256,9 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
   }
   if (current.revision !== input.expected_revision) {
     throw conflict();
+  }
+  if (replacing && current.status === 'disabled') {
+    await requireNameFree(db, orgId, current);
   }
   const revision = current.revision + 1;
   const [row] = await db
