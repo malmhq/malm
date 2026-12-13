@@ -108,7 +108,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           )
           .replace(
             `\tCONSTRAINT "attempts_sha256_check" CHECK ("malm"."attempts"."request_sha256" ~ '^[a-f0-9]{64}$')\n`,
-            `\tCONSTRAINT "attempts_sha256_check" CHECK ("malm"."attempts"."request_sha256" ~ '^[a-f0-9]{64}$'),\n\tCONSTRAINT "attempts_controller_epoch_check" CHECK ("malm"."attempts"."controller_epoch" >= 0),\n\tCONSTRAINT "attempts_controller_owner_check" CHECK (("malm"."attempts"."controller_id" IS NULL AND "malm"."attempts"."controller_epoch" = 0 AND "malm"."attempts"."lease_expires_at" IS NULL) OR ("malm"."attempts"."controller_id" IS NOT NULL AND "malm"."attempts"."controller_epoch" > 0 AND "malm"."attempts"."lease_expires_at" IS NOT NULL))\n`,
+            () =>
+              `\tCONSTRAINT "attempts_sha256_check" CHECK ("malm"."attempts"."request_sha256" ~ '^[a-f0-9]{64}$'),\n\tCONSTRAINT "attempts_controller_epoch_check" CHECK ("malm"."attempts"."controller_epoch" >= 0),\n\tCONSTRAINT "attempts_controller_owner_check" CHECK (("malm"."attempts"."controller_id" IS NULL AND "malm"."attempts"."controller_epoch" = 0 AND "malm"."attempts"."lease_expires_at" IS NULL) OR ("malm"."attempts"."controller_id" IS NOT NULL AND "malm"."attempts"."controller_epoch" > 0 AND "malm"."attempts"."lease_expires_at" IS NOT NULL))\n`,
           )
           .replace(
             'CREATE INDEX "attempts_reconciliation" ON "malm"."attempts" USING btree ("controller_id","execution_id","trial_id","attempt");--> statement-breakpoint\n',
