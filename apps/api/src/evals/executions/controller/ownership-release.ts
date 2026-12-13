@@ -81,35 +81,6 @@ export const markTrialUncertain = (pool: Database, scope: ControllerScope) =>
       .where(attemptKey(scope));
   });
 
-/** Expiry records uncertainty; it never releases reservations, disks or task ownership. */
-export const expireControllerAttempts = async (pool: Database) => {
-  const candidates = await pool.execute(
-    sql`SELECT * FROM malm.pending_controller_expired_executions(100)`,
-  );
-  const expired: Record<string, unknown>[] = [];
-  for (const candidate of candidates.rows) {
-    if (expired.length >= 100) {
-      break;
-    }
-    const orgId = String(candidate['org_id']);
-    const executionId = String(candidate['execution_id']);
-    const rows = await pool.transaction(async (client) => {
-      await scopeControllerConnections(client, orgId);
-      return client.execute(sql`UPDATE malm.attempts SET status='unknown',updated_at=clock_timestamp()
-        WHERE org_id=${orgId}::uuid AND execution_id=${executionId}::uuid
-          AND (execution_id,trial_id,attempt) IN (
-            SELECT execution_id,trial_id,attempt FROM malm.attempts
-            WHERE org_id=${orgId}::uuid AND execution_id=${executionId}::uuid
-              AND controller_id IS NOT NULL AND lease_expires_at<=clock_timestamp()
-              AND released_at IS NULL AND status NOT IN ('completed','failed','cancelled','unknown')
-            ORDER BY lease_expires_at,execution_id,trial_id,attempt FOR UPDATE SKIP LOCKED LIMIT ${100 - expired.length})
-        RETURNING execution_id,trial_id,attempt AS attempt`);
-    });
-    expired.push(...rows.rows);
-  }
-  return expired;
-};
-
 /** The runtime group, systemd unit and its slice must all name this attempt. */
 const noStartUnitMismatch = (scope: ControllerScope, proof: NoStartProof) => {
   const scopeHash = canonicalJson(toJsonValue(scope)).hash;

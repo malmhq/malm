@@ -10,7 +10,6 @@ import { runBoundedChild } from './runtime/child.ts';
 import { controllerRuntimeLocation } from './runtime/paths.ts';
 import { prepareRuntimeAssignment } from './runtime/assignment.ts';
 import { initializeRuntimeMembers, primaryRuntimeMember } from './runtime/members.ts';
-import { startLeaseHeartbeats } from './runtime/member-lease.ts';
 import { prepareProviderRuntime, withProviderStartDeadline } from './runtime/provider-runtime.ts';
 import { dispatchRuntimeRequest } from './runtime/requests.ts';
 import { closeRuntimeSession, openRuntimeSession } from './runtime/session.ts';
@@ -95,7 +94,7 @@ const openOwnedRuntime = async ({
   config: ExecutionControllerConfig;
   pool: Database;
   store: ObjectStore;
-  claims: { scope: ControllerScope; claimedAt: number }[];
+  claims: { scope: ControllerScope }[];
   scope: ControllerScope;
   unit: string;
   runtime: string;
@@ -105,9 +104,8 @@ const openOwnedRuntime = async ({
 }) => {
   const members = await initializeRuntimeMembers(
     { config, pool, shutdown, launchSecretValues },
-    claims.map(({ scope: owned, claimedAt }) => ({
+    claims.map(({ scope: owned }) => ({
       scope: owned,
-      claimedAt,
       root: controllerAttemptDirectory(config, owned),
     })),
   );
@@ -157,7 +155,7 @@ export const runControllerTrials = async ({
   config: ExecutionControllerConfig;
   pool: Database;
   store: ObjectStore;
-  claims: { scope: ControllerScope; claimedAt: number }[];
+  claims: { scope: ControllerScope }[];
   shutdown: AbortSignal;
   stdio: boolean;
   launchSecretValues?: string[];
@@ -183,7 +181,6 @@ export const runControllerTrials = async ({
     launchSecretValues,
   });
   try {
-    startLeaseHeartbeats(session);
     session.cancellation.signal.throwIfAborted();
     const child = await withProviderStartDeadline(
       session,

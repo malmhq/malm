@@ -7,7 +7,7 @@ import {
 } from '@malm/eval-contracts';
 import type * as ProviderProfile from './provider-profile.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
-import { providerSandbox } from './provider.ts';
+import { providerSandbox, stopSandboxesByLabel } from './provider.ts';
 
 const host = vi.hoisted(() => ({
   find: vi.fn(),
@@ -274,5 +274,31 @@ describe('provider records', () => {
   test('a provider grant is not a placement', async () => {
     const intent = await providerSandbox.plan(config, operation());
     expect(() => providerSandbox.grant(scope, intent, recorded())).toThrow(/no placement grant/u);
+  });
+});
+
+describe('stopping by label', () => {
+  test('finds the labelled sandbox, kills it by id and drops the key without waiting for proof', async () => {
+    host.find.mockResolvedValue({ sandbox_id: 'e2b-sandbox-9', labels: recorded().labels });
+    host.kill.mockResolvedValue(true);
+    await stopSandboxesByLabel(config, operation());
+    expect(host.find).toHaveBeenCalledWith(config, {
+      provider: 'e2b',
+      keyFile,
+      labels: { 'malm.io/trial': scope.trial_id, [sandboxIntentLabel]: intentId },
+    });
+    expect(host.kill).toHaveBeenCalledWith(config, {
+      provider: 'e2b',
+      sandboxId: 'e2b-sandbox-9',
+      keyFile,
+    });
+    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
+  });
+
+  test('does nothing to the provider when no sandbox carries the labels', async () => {
+    host.find.mockResolvedValue(null);
+    await stopSandboxesByLabel(config, operation());
+    expect(host.kill).not.toHaveBeenCalled();
+    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
   });
 });

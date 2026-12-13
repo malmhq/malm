@@ -25,6 +25,8 @@ export type ControllerLoop = {
   parentActions: Set<string>;
   parentJobs: Map<string, Promise<void>>;
   parentRecoveryAfter: string | undefined;
+  /** Set once the attempts this controller held before a restart are requeued. */
+  ownAttemptsRequeued: boolean;
   recoveryAfter: Pick<ControllerScope, 'execution_id' | 'trial_id' | 'attempt'> | undefined;
   /** Set once a pass finds no execution pinned to a release this image lacks. */
   replacedReleasesSettled: boolean;

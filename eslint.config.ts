@@ -536,6 +536,16 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Lint debt allowed during #144: step 14 adds the stale-job requeue test to this existing
+    // suite (tracked in #359).
+    files: ['tests/flows/execution/actions.integration.test.ts'],
+    rules: {
+      complexity: 'off',
+      'max-params': 'off',
+      'max-lines': 'off',
+    },
+  },
   prettier,
   {
     files: typescriptFiles,

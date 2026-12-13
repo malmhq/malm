@@ -26,8 +26,6 @@ export const controllerInterruptionSchema = z
 export const controllerAttemptRowSchema = z.object({
   controller_id: controllerScopeSchema.shape.controller_id.nullable(),
   controller_epoch: z.number().int().nonnegative(),
-  controller_lease_expires_at: z.coerce.date().nullable(),
-  lease_live: z.boolean(),
   status: executionStatusSchema,
   released_at: z.coerce.date().nullable(),
   launch_intent: sandboxIntentSchema.nullable(),

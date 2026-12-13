@@ -120,6 +120,7 @@ const loop: ControllerLoop = {
   parentActions: new Set(),
   parentJobs: new Map(),
   parentRecoveryAfter: undefined,
+  ownAttemptsRequeued: false,
   recoveryAfter: undefined,
   replacedReleasesSettled: false,
   capacityWaitOn: undefined,

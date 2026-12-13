@@ -96,7 +96,6 @@ export const closeRuntimeSession = async (
 ) => {
   const members = [...session.members.values()];
   for (const member of members) {
-    clearTimeout(member.leaseTimer);
     observeControllerAgent(member.scope, 'task', false);
   }
   session.abort();

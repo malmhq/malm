@@ -67,7 +67,6 @@ export const attempts = malm
       released_at: timestamp('released_at', { withTimezone: true, precision: 3 }),
       controller_id: uuid('controller_id'),
       controller_epoch: integer('controller_epoch').default(0).notNull(),
-      lease_expires_at: timestamp('lease_expires_at', { withTimezone: true, precision: 3 }),
       launch_intent: typedJson(sandboxIntentSchema, 'attempts.launch_intent'),
       sandbox: typedJson(sandboxSchema, 'attempts.sandbox'),
       may_have_started: boolean('may_have_started').default(false).notNull(),
@@ -121,7 +120,6 @@ export const attempts = malm
         table.trial_id,
         table.attempt,
       ),
-      index('attempts_lease').on(table.lease_expires_at),
       check('attempts_attempt_check', sql`${table.attempt} > 0`),
       check(
         'attempts_indices_check',
@@ -134,9 +132,10 @@ export const attempts = malm
       ),
       check('attempts_sha256_check', sql`${table.request_sha256} ~ '^[a-f0-9]{64}$'`),
       check('attempts_controller_epoch_check', sql`${table.controller_epoch} >= 0`),
+      // A requeued attempt keeps its epoch, so a late write from its old run stays fenced out.
       check(
         'attempts_controller_owner_check',
-        sql`(${table.controller_id} IS NULL AND ${table.controller_epoch} = 0 AND ${table.lease_expires_at} IS NULL) OR (${table.controller_id} IS NOT NULL AND ${table.controller_epoch} > 0 AND ${table.lease_expires_at} IS NOT NULL)`,
+        sql`${table.controller_id} IS NULL OR ${table.controller_epoch} > 0`,
       ),
       foreignKey({
         name: 'attempts_org_id_fkey',

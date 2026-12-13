@@ -96,8 +96,21 @@ const absentProof = (request: ProviderControlRequest, sandboxId: string | null) 
     observed_at: new Date().toISOString(),
   });
 
+/** Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop. */
+export const stopSandboxesByLabel = async (
+  config: ExecutionControllerConfig,
+  operation: ProviderControlRequest,
+) => {
+  const request = providerControlRequestSchema.parse(operation);
+  const found = await findFor(config, request, null);
+  if (found) {
+    await kill(config, request, found.sandbox_id);
+  }
+  await removeProviderKeyFile(config, request.key_file);
+};
+
 /** A provider sandbox: Harbor creates it, the start hook reports it, and its provider stops it. */
-export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
+export const providerSandbox: SandboxAdapter = {
   plan: (config, operation) =>
     Promise.resolve(
       providerIntentRecord({

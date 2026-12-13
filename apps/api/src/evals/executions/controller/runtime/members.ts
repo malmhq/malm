@@ -11,18 +11,10 @@ import type {
   SandboxProof,
 } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerTrialLeaseMs } from '../lease.ts';
 import { controllerModelCredential } from '../model.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { readControllerWork } from '../work.ts';
 import type { grantProviderTrial } from './provider.ts';
-
-// Head start for requesting a stop. Kubernetes may take longer to confirm termination.
-const leaseStopLeadMs = 10_000;
-
-/** The local stop deadline for a lease the database wrote at or after `since`. */
-export const memberLeaseDeadline = (since: number) =>
-  since + controllerTrialLeaseMs - leaseStopLeadMs;
 
 type MemberWork = Awaited<ReturnType<typeof readControllerWork>>;
 
@@ -46,8 +38,6 @@ export type RuntimeMember = {
   launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
   granted?: Awaited<ReturnType<typeof grantProviderTrial>>;
   stopping?: Promise<SandboxProof>;
-  leaseDeadline: number;
-  leaseTimer?: ReturnType<typeof setTimeout>;
 };
 
 type MemberSetup = {
@@ -58,7 +48,7 @@ type MemberSetup = {
 };
 
 /** A claimed attempt and its attempt directory. */
-type Claim = { scope: ControllerScope; claimedAt: number; root: string };
+type Claim = { scope: ControllerScope; root: string };
 
 const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: string) => {
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
@@ -115,7 +105,7 @@ const memberCredentials = async (
   return { targets, model };
 };
 
-const initializeMember = async (setup: MemberSetup, { scope: owned, claimedAt, root }: Claim) => {
+const initializeMember = async (setup: MemberSetup, { scope: owned, root }: Claim) => {
   const { work, agent } = await readMemberWork(setup, owned, root);
   const { targets, model } = await memberCredentials(setup, owned, { root, work, agent });
   const member: RuntimeMember = {
@@ -130,7 +120,6 @@ const initializeMember = async (setup: MemberSetup, { scope: owned, claimedAt, r
     cancel: new AbortController(),
     requested: false,
     denied: false,
-    leaseDeadline: memberLeaseDeadline(claimedAt),
   };
   return [owned.trial_id, member] as const;
 };

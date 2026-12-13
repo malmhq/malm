@@ -17,7 +17,6 @@ import {
 import type { z } from 'zod';
 import { initialTrialCapture } from './capture/reservation.ts';
 import { controllerCredentialsLive, scopeControllerConnections } from './credential-gates.ts';
-import { controllerTrialLeaseMs } from './lease.ts';
 import { sandbox as adapter } from './sandbox/adapter.ts';
 
 /**
@@ -41,7 +40,7 @@ export const lockAttempt = async (
     sql`SELECT e.is_materialized AND e.cancel_requested_at IS NULL AND e.status IN ('queued','preparing','running') AND r.kind IN ('submit','rerun') AS live FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid AND e.current_request_id=${scope.request_id}::uuid FOR UPDATE OF e`,
   );
   const attempts = await client.execute(
-    sql`SELECT controller_id,controller_epoch,lease_expires_at AS controller_lease_expires_at,COALESCE(lease_expires_at>clock_timestamp(),false) AS lease_live,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
+    sql`SELECT controller_id,controller_epoch,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
   );
   if (!organization.length || !execution.rows.length || !attempts.rows.length) {
     throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller attempt identity is unavailable.');
@@ -63,7 +62,7 @@ export const attemptKey = (scope: ControllerScope | z.infer<typeof controllerCla
     eq(attempts.request_id, scope.request_id),
   );
 
-/** An expired owner is never replaced by claiming the same attempt. */
+/** One database mark per job: a claim marks the attempt taken, and a held mark makes others skip it. */
 export const claimTrialAttempt = async (
   pool: Database,
   value: z.infer<typeof controllerClaimSchema>,
@@ -98,7 +97,6 @@ export const claimTrialAttempt = async (
       .set({
         controller_id: scope.controller_id,
         controller_epoch: scope.controller_epoch,
-        lease_expires_at: sql`clock_timestamp()+make_interval(secs => ${controllerTrialLeaseMs / 1000})`,
         status: 'preparing',
         retention_state: 'reserved',
         capture: initialTrialCapture(),
@@ -120,7 +118,7 @@ export const claimTrialAttempt = async (
   });
 };
 
-/** Matching identity permits observation after lease loss; new work needs a live gate. */
+/** Matching identity permits observation; new work needs a live gate. */
 export const withControllerAttempt = async <T>(
   pool: Database,
   value: ControllerScope,
@@ -143,9 +141,7 @@ export const withControllerAttempt = async <T>(
     return work(
       client,
       row,
-      eligible &&
-        row.lease_live &&
-        !['unknown', 'stopping', 'cancelled', 'completed', 'failed'].includes(row.status),
+      eligible && !['unknown', 'stopping', 'cancelled', 'completed', 'failed'].includes(row.status),
     );
   });
 };
@@ -162,7 +158,7 @@ export const pinTrialLaunch = async (
       throw new ApiError(
         409,
         'ATTEMPT_NOT_STARTABLE',
-        'Cancellation, policy or lease prevents this launch.',
+        'Cancellation or policy prevents this launch.',
       );
     }
     if (row.launch_intent) {
@@ -213,21 +209,6 @@ export const recordTrialSandbox = async (
   });
 };
 
-export const renewTrialLease = (pool: Database, scope: ControllerScope) =>
-  withControllerAttempt(pool, scope, async (client, _row, startable) => {
-    if (!startable || !(await controllerCredentialsLive(client, scope))) {
-      return false;
-    }
-    await client
-      .update(attempts)
-      .set({
-        lease_expires_at: sql`clock_timestamp()+make_interval(secs => ${controllerTrialLeaseMs / 1000})`,
-        updated_at: sql`clock_timestamp()`,
-      })
-      .where(attemptKey(scope));
-    return true;
-  });
-
 /** A started, unplaced or changed runtime never receives another launch grant. */
 const launchGrantRefused = (
   row: z.infer<typeof controllerAttemptRowSchema>,
@@ -243,10 +224,10 @@ const launchGrantRefused = (
 export const grantTrialStart = async (
   pool: Database,
   scope: ControllerScope,
-  grant: { identity: z.infer<typeof sandboxSchema>; assertLease?: () => void },
+  grant: { identity: z.infer<typeof sandboxSchema>; assertLive?: () => void },
 ) => {
   const identity = sandboxSchema.parse(grant.identity);
-  const assertLease = grant.assertLease;
+  const assertLive = grant.assertLive;
   return withControllerAttempt(pool, scope, async (client, row, startable) => {
     if (!startable || launchGrantRefused(row, identity)) {
       throw new ApiError(
@@ -262,7 +243,7 @@ export const grantTrialStart = async (
         'An original target credential is unavailable or overlaps an observer secret. Restore approved access before starting a new attempt.',
       );
     }
-    assertLease?.();
+    assertLive?.();
     await client
       .update(attempts)
       .set({
@@ -279,7 +260,7 @@ export const grantTrialStart = async (
         updated_at: sql`clock_timestamp()`,
       })
       .where(and(eq(executions.org_id, scope.org_id), eq(executions.id, scope.execution_id)));
-    assertLease?.();
+    assertLive?.();
     return identity;
   });
 };

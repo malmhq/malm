@@ -114,7 +114,7 @@ test('a reported sandbox is recorded and granted exactly once', async () => {
     scope,
     launch,
     report,
-    assertLease: () => undefined,
+    assertLive: () => undefined,
   });
 
   expect(host.record).toHaveBeenCalledWith(pool, scope, {
@@ -143,7 +143,7 @@ test('a report from another provider is refused before anything is recorded', as
       scope,
       launch,
       report: { kind: 'docker', id: 'other', labels: launch.intent.labels },
-      assertLease: () => undefined,
+      assertLive: () => undefined,
     }),
   ).rejects.toMatchObject({ code: 'ATTEMPT_RUNTIME_CONFLICT' });
   expect(host.record).not.toHaveBeenCalled();

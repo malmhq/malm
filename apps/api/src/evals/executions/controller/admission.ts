@@ -14,8 +14,6 @@ import { recordCapacityWait } from './runtime/capacity.ts';
 import { measureControllerPhase } from './telemetry.ts';
 import { pendingControllerAttempts } from './work.ts';
 
-type ClaimedTrial = { scope: ControllerScope; claimedAt: number };
-
 /**
  * The sandboxes one organization holds on a provider, counted from their live records.
  * The controller role is tenant-scoped, so this count sets `malm.org_id` first.
@@ -72,7 +70,7 @@ const organizationAtSandboxCap = async (
 
 const startTrialRuntime = (
   loop: ControllerLoop,
-  { scope, members }: { scope: ControllerScope; members: ClaimedTrial[] },
+  { scope, members }: { scope: ControllerScope; members: { scope: ControllerScope }[] },
 ) => {
   const { config, pool, store, shutdown, active, runtimeManifest } = loop;
   startControllerJob(loop, {
@@ -125,13 +123,12 @@ const admitPending = async (
   if (await organizationAtSandboxCap(loop, pending)) {
     return 'waiting';
   }
-  const claimedAt = performance.now();
   const scope = await claimTrialWithinBudget(loop.pool, pending);
   if (!scope) {
     return 'skipped';
   }
   admission.admitted++;
-  startTrialRuntime(loop, { scope, members: [{ scope, claimedAt }] });
+  startTrialRuntime(loop, { scope, members: [{ scope }] });
   return 'admitted';
 };
 
