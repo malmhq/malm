@@ -71,39 +71,47 @@ try {
       stop.abort();
     });
     const destination = join(input.directory, 'output');
-    const result = await analyzeBundleEvidence(prepared, reviewer, input.model_nonce, destination, {
-      analysisId: input.analysis_id,
-      ...('kind' in input.source
-        ? {}
-        : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
-      signal: stop.signal,
-      prepareRuntime: async () => {
-        if (input.provider) {
-          // A provider analysis builds its analyst sandbox from the pinned review recipe.
-          const pinned = await reviewRuntimeRecipe(reviewer);
-          return {
-            image_id: pinned.image,
-            client_version: pinned.clientVersion,
-            rewardkit_version: '0.2.3',
-          };
-        }
-        return prepareReviewRuntime(reviewer, stop.signal);
+    const result = await analyzeBundleEvidence(
+      prepared,
+      reviewer,
+      input.model_key ?? input.model_nonce,
+      destination,
+      {
+        analysisId: input.analysis_id,
+        ...('kind' in input.source
+          ? {}
+          : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
+        signal: stop.signal,
+        prepareRuntime: async () => {
+          if (input.provider) {
+            // A provider analysis builds its analyst sandbox from the pinned review recipe.
+            const pinned = await reviewRuntimeRecipe(reviewer);
+            return {
+              image_id: pinned.image,
+              client_version: pinned.clientVersion,
+              rewardkit_version: '0.2.3',
+            };
+          }
+          return prepareReviewRuntime(reviewer, stop.signal);
+        },
+        execute: (job) =>
+          input.provider
+            ? executeProviderReview(job, {
+                directory: input.directory,
+                python: input.python,
+                provider: input.provider,
+              })
+            : executeReview({
+                ...job,
+                ...(input.plan_login_file
+                  ? { planLogin: input.plan_login_file }
+                  : input.model_key
+                    ? {}
+                    : { forwardedModel: { base_url: input.model_base_url } }),
+                scratchRoot: localReviewScratch(input.directory),
+              }),
       },
-      execute: (job) =>
-        input.provider
-          ? executeProviderReview(job, {
-              directory: input.directory,
-              python: input.python,
-              provider: input.provider,
-            })
-          : executeReview({
-              ...job,
-              ...(input.plan_login_file
-                ? { planLogin: input.plan_login_file }
-                : { forwardedModel: { base_url: input.model_base_url } }),
-              scratchRoot: localReviewScratch(input.directory),
-            }),
-    });
+    );
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original workspace.');
     }
@@ -124,7 +132,10 @@ try {
         .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1)),
     ]) {
       const body = await readFile(join(destination, path));
-      if (body.includes(Buffer.from(input.model_nonce))) {
+      if (
+        body.includes(Buffer.from(input.model_nonce)) ||
+        (input.model_key && body.includes(Buffer.from(input.model_key)))
+      ) {
         throw new Error('Analysis output contains its forwarding nonce.');
       }
       inventory.push({ path, bytes: body.length, sha256: sha256(body) });

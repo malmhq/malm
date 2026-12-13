@@ -175,6 +175,8 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+    /** Docker has no proxy to swap a nonce: the local reviewer carries the model key itself, like a trial. */
+    model_key: z.string().min(1).optional(),
     /** The plan login a controller-local reviewer mounts read-only. */
     plan_login_file: planLoginFileSchema.optional(),
   })

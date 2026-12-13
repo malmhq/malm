@@ -1,7 +1,7 @@
 import type { Database } from '../../../../database/connection.ts';
 import { dockerSandboxProvider } from '@malm/contracts';
 import { agentExecutionsOnPlan, planDisplayName } from '@malm/eval-contracts';
-import type { ControllerScope } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
@@ -80,31 +80,33 @@ export const requireProviderPlanSupport = (
  * organization's model secret itself travels in the trial's credential variable.
  * The value is redacted from every recorded output like a trial secret.
  */
-const deliveredModelKey = async ({
+export const deliveredModelKey = async ({
   config,
   pool,
   scope,
-  member,
+  agent,
+  plan,
   modelKey,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
-  scope: ControllerScope;
-  member: RuntimeMember;
+  scope: Pick<ControllerScope, 'org_id'>;
+  agent: EvalAgent;
+  plan: PlanAuth | null;
   modelKey: string;
 }) => {
   if (modelKey !== 'delivered') {
     return '';
   }
   // An agent of the plan kind carries its own login; every other agent still needs its key.
-  if (agentExecutionsOnPlan(member.work.plan, member.agent)) {
+  if (agentExecutionsOnPlan(plan, agent)) {
     return '';
   }
   const secret = await controllerModelSecret({
     pool,
     keysFile: config.CONNECTION_KEYS_FILE,
     orgId: scope.org_id,
-    agent: member.agent,
+    agent,
   });
   return secret.value;
 };
@@ -152,7 +154,8 @@ export const prepareProviderRuntime = async ({
     config,
     pool,
     scope,
-    member,
+    agent: member.agent,
+    plan: member.work.plan,
     modelKey: profile.modelKey,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.

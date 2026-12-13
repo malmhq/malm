@@ -15,7 +15,10 @@ import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
-import { requireProviderPlanSupport } from '../../executions/controller/runtime/provider-runtime.ts';
+import {
+  deliveredModelKey,
+  requireProviderPlanSupport,
+} from '../../executions/controller/runtime/provider-runtime.ts';
 
 /** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
 const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
@@ -81,6 +84,18 @@ const executeAnalyst = async (
   job.workSignal.throwIfAborted();
   const provider = await analystProvider(job);
   try {
+    // A local container has no proxy to swap the nonce, so it carries the model key like a trial.
+    const modelKey =
+      provider || planLogin
+        ? ''
+        : await deliveredModelKey({
+            config: job.runtime,
+            pool: job.pool,
+            scope: job.scope,
+            agent: job.row.reviewer_agent,
+            plan,
+            modelKey: 'delivered',
+          });
     const invocation = analysisExecutionSchema.parse({
       ...prepared.frozen.invocation,
       protocol: 'analysis_execute_v1',
@@ -93,6 +108,7 @@ const executeAnalyst = async (
       python: job.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,
       model_nonce: model.nonce,
+      ...(modelKey ? { model_key: modelKey } : {}),
     });
     const child = await runBoundedChild(
       job.runtime,

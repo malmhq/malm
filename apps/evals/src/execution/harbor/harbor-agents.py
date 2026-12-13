@@ -28,20 +28,28 @@ async def upload_plan_login(environment, source, target):
     path = Path(source)
     if not path.is_file():
         raise RuntimeError('The plan login file is missing from the controller.')
-    owner = str(environment.default_user) if environment.default_user is not None else 'root'
+    if environment.default_user is not None:
+        owner = str(environment.default_user)
+    else:
+        # A Docker trial runs as the compose user, not as the environment's default user.
+        who = await environment.exec('id -u')
+        owner = (who.stdout or '').strip() if who.return_code == 0 else ''
+        if not owner.isdigit():
+            raise RuntimeError('Could not tell which user runs the agent in the sandbox.')
     directory = str(Path(target).parent)
     prepared = await environment.exec(
         'mkdir -p ' + shlex.quote(directory)
-        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(directory)
-        + ' && chmod 700 ' + shlex.quote(directory),
+        # chmod before chown: once the agent user owns it, root (no FOWNER) cannot chmod.
+        + ' && chmod 700 ' + shlex.quote(directory)
+        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(directory),
         user='root',
     )
     if prepared.return_code != 0:
         raise RuntimeError('Could not create the plan login directory in the sandbox.')
     await environment.upload_file(path, target)
     protected = await environment.exec(
-        'chown ' + shlex.quote(owner) + ' ' + shlex.quote(target)
-        + ' && chmod 600 ' + shlex.quote(target),
+        'chmod 600 ' + shlex.quote(target)
+        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(target),
         user='root',
     )
     if protected.return_code != 0:

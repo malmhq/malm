@@ -49,6 +49,12 @@ type MemberSetup = {
 /** A claimed attempt and its attempt directory. */
 type Claim = { scope: ControllerScope; root: string };
 
+/** The agent a selected trial runs; absent only when the stored selection is corrupt. */
+export const selectedAgent = (
+  agents: EvalAgent[],
+  trial: Omit<MemberWork['attempt'], 'execution_id' | 'status'>,
+) => agents[trial.coding_agent_index];
+
 const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: string) => {
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
   await chmod(join(root, 'control'), 0o700);
@@ -60,7 +66,7 @@ const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: 
       'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
-  const agent = work.config.agents[work.attempt.coding_agent_index];
+  const agent = selectedAgent(work.config.agents, work.attempt);
   if (!agent) {
     throw new Error('Controller selected an unavailable agent.');
   }
