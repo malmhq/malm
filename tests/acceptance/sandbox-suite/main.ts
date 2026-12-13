@@ -163,6 +163,7 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
       evals,
       runDirectory,
       modelKeyDigest: keyDigest(modelKey),
+      startedExecutions: new Set(),
       signal: abort.signal,
       notify: writeOut,
     });

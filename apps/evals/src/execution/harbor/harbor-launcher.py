@@ -28,10 +28,10 @@ assignment_spec.loader.exec_module(assignment_module)
 KUBERNETES_IMPORT = 'malm_kubernetes:KubernetesEnvironment'
 E2B_IMPORT = 'malm_e2b:MalmE2BEnvironment'
 # The launcher accepts Malm's Kubernetes environment, Harbor's own local Docker
-# environment, and stock provider environments by name. A provider runs Malm's
-# subclass, which caps the sandbox lifetime and adds the model-key rule, instead
-# of Harbor's stock class. Local Docker runs Harbor's stock environment: there is
-# no provider proxy, so the key is delivered into the sandbox.
+# environment, and stock provider environments by name. A provider with a Malm
+# subclass (E2B today) caps the sandbox lifetime and adds the model-key rule
+# instead of Harbor's stock class. Local Docker runs Harbor's stock environment:
+# there is no provider proxy, so the key is delivered into the sandbox.
 ADAPTERS = {
     KUBERNETES_IMPORT: ('kubernetes', 'malm_kubernetes', 'harbor-kubernetes-environment.py'),
     E2B_IMPORT: ('provider', 'malm_e2b', 'harbor-e2b-environment.py'),

@@ -91,9 +91,9 @@ malm sandboxes use e2b --secret e2b
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.
 
-Providers are set by Harbor version. Malm pins the Harbor release it runs, so a
-provider that appears in a newer Harbor release becomes available after Malm
-updates it.
+Providers come from the Harbor release Malm pins. Every provider that release
+ships can be selected, but only verified ones are guaranteed to start a trial and
+finish it; another may fail to launch or lack a feature an eval needs.
 
 ## What changes on a provider
 

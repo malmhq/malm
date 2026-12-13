@@ -12,20 +12,23 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * Say before the run that its sandbox cannot hide the model key. A settings
- * read that fails is not a submit failure: execute reports its own API errors.
+ * The warning this run needs when its sandbox cannot hide the model key. It is
+ * printed before the submit and repeated in the result's next step, so an agent
+ * reading `--json` sees it too. A settings read that fails is not a submit
+ * failure: execute reports its own API errors.
  */
-const warnModelKeyInSandbox = async (
+const modelKeyWarning = async (
   accountOptions: Parameters<typeof loadAccount>[0],
-): Promise<void> => {
+): Promise<string | null> => {
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     const warning = modelKeyInSandboxWarning(settings.selection.provider);
     if (warning !== null) {
       process.stderr.write(`Warning: ${warning}\n`);
     }
+    return warning;
   } catch {
-    return;
+    return null;
   }
 };
 
@@ -89,6 +92,35 @@ const previewFields = (result: Preview) => [
   ...(result.reviews ? [['Claude plan', result.reviews] as const] : []),
 ];
 
+const nextStep = (
+  result: Awaited<ReturnType<typeof executeEvaluation>>,
+  warning: string | null,
+) => {
+  const next =
+    result.next_action && result.receipt_path
+      ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
+      : 'Run the same command without --dry-run to submit the execution.';
+  return [next, ...(warning === null ? [] : [`Warning: ${warning}`])].join('\n');
+};
+
+const executionTone = (warning: string | null) =>
+  warning === null ? {} : { tone: 'warning' as const };
+
+const resultFields = (
+  result: Awaited<ReturnType<typeof executeEvaluation>>,
+  evaluation: string,
+  warning: string | null,
+) => [
+  ['Evaluation', evaluation] as const,
+  ...('execution' in result
+    ? [
+        ['Execution', result.execution.id] as const,
+        ['Request', result.execution.work_request.request_id] as const,
+      ]
+    : previewFields(result)),
+  ...(warning === null ? [] : [['Warning', warning] as const]),
+];
+
 export const registerEvaluationExecute = (
   evaluations: Command,
   { account, mode, sweepAfter }: EvaluationCommandContext,
@@ -108,7 +140,7 @@ export const registerEvaluationExecute = (
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
-      await warnModelKeyInSandbox(account());
+      const warning = await modelKeyWarning(account());
       const result = await executeEvaluation(account(), query);
       printResult(
         'execution' in result
@@ -117,19 +149,9 @@ export const registerEvaluationExecute = (
         mode(),
         {
           title: 'execution' in result ? 'Execution accepted' : 'Execution preview',
-          fields: [
-            ['Evaluation', query.evaluation],
-            ...('execution' in result
-              ? [
-                  ['Execution', result.execution.id] as const,
-                  ['Request', result.execution.work_request.request_id] as const,
-                ]
-              : previewFields(result)),
-          ],
-          next:
-            result.next_action && result.receipt_path
-              ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-              : 'Run the same command without --dry-run to submit the execution.',
+          fields: resultFields(result, query.evaluation, warning),
+          next: nextStep(result, warning),
+          ...executionTone(warning),
         },
       );
     });

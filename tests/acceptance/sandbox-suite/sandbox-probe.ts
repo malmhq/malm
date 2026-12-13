@@ -36,12 +36,19 @@ export const parseContainerNames = (output: string): readonly string[] =>
     .map((name) => name.trim())
     .filter((name) => name !== '');
 
+/** `docker ps` label filter for one execution, so another run's containers never match. */
+export const executionFilter = (executionId: string): string =>
+  `label=${trialContainerLabel}=${executionId}`;
+
 /** Running containers of one Malm execution run, by name. */
-export const listSandboxes = async (cwd: string): Promise<readonly string[]> => {
+export const listSandboxes = async (
+  cwd: string,
+  executionId: string,
+): Promise<readonly string[]> => {
   const output = await docker(cwd, [
     'ps',
     '--filter',
-    `label=${trialContainerLabel}`,
+    executionFilter(executionId),
     '--filter',
     'status=running',
     '--format',
@@ -113,17 +120,24 @@ export const probeModelKey = async (
   return { kind: 'error', message: `Could not inspect ${container} (${reason}).` };
 };
 
-/** Wait until no trial container is left, then report the final count. */
+/** Wait until none of the suite's executions has a container left, then report the count. */
 export const waitForNoSandboxes = async (
   cwd: string,
+  executionIds: readonly string[],
   timeoutMs: number,
-  intervalMs = 5_000,
 ): Promise<number> => {
+  const intervalMs = 5_000;
   const deadline = Date.now() + timeoutMs;
-  let names = await listSandboxes(cwd);
-  while (names.length > 0 && Date.now() < deadline) {
+  const remaining = async () => {
+    const counts = await Promise.all(
+      executionIds.map(async (executionId) => (await listSandboxes(cwd, executionId)).length),
+    );
+    return counts.reduce((total, count) => total + count, 0);
+  };
+  let count = await remaining();
+  while (count > 0 && Date.now() < deadline) {
     await sleep(intervalMs);
-    names = await listSandboxes(cwd);
+    count = await remaining();
   }
-  return names.length;
+  return count;
 };

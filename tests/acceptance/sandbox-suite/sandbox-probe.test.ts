@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { keyProbeScript, parseContainerNames } from './sandbox-probe.ts';
+import { executionFilter, keyProbeScript, parseContainerNames } from './sandbox-probe.ts';
 
 const digestOf = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -55,6 +55,10 @@ test('one container name per line, and no names at all when nothing runs', () =>
     'malm-trial-two',
   ]);
   expect(parseContainerNames('  \n\n')).toStrictEqual([]);
+});
+
+test('the container filter names the execution under test', () => {
+  expect(executionFilter('execution-123')).toBe('label=com.malm.evaluation-run=execution-123');
 });
 
 test('the probe fails rather than reporting clear when it can read no environment', async () => {

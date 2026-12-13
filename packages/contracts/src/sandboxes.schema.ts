@@ -13,7 +13,7 @@ export const localSandboxProviders: readonly SandboxProvider[] = [
 
 /**
  * Harbor 0.22.0's sandbox environments plus Malm's local `docker` and
- * `kubernetes`, sorted after the default. Harbor's other local environments
+ * `kubernetes`, the default first. Harbor's other local environments
  * (`apple-container`, `singularity`) are left out: they cannot host a trial the
  * way Malm writes it. A stored provider this release no longer offers reads back
  * as `docker`.

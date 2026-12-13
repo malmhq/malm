@@ -52,6 +52,8 @@ export type SuiteContext = {
   readonly evals: readonly PreparedEval[];
   readonly runDirectory: string;
   readonly modelKeyDigest: string;
+  /** Executions this run started, so leftovers and probes never read another run. */
+  readonly startedExecutions: Set<string>;
   readonly signal: AbortSignal;
   readonly notify: (message: string) => void;
 };
@@ -111,6 +113,12 @@ const startTrial = async (loop: MalmLoop, prepared: PreparedEval): Promise<Trial
   return { evaluation, execution };
 };
 
+/** Remember an execution as soon as it exists, so cleanup waits for exactly this run. */
+const track = (run: SuiteContext, trial: TrialIds): TrialIds => {
+  run.startedExecutions.add(trial.execution);
+  return trial;
+};
+
 /** Any failure after a trial starts must stop its paid work, not just report it. */
 const withTrial = async <T>(
   loop: MalmLoop,
@@ -134,19 +142,16 @@ type ProbeMerge = {
   readonly problem: string | null;
 };
 
-/** Probe each new sandbox once per poll; report found > clear > error. */
+/** Probe each container of this execution once per poll; report found > clear > error. */
 type ProbeRequest = {
-  readonly initial: ReadonlySet<string>;
+  readonly execution: string;
   readonly digest: string;
 };
 
 const probeNewSandboxes = async (loop: MalmLoop, request: ProbeRequest): Promise<ProbeMerge> => {
   let found: boolean | null = null;
   let problem: string | null = null;
-  for (const container of await listSandboxes(loop.repoRoot)) {
-    if (request.initial.has(container)) {
-      continue;
-    }
+  for (const container of await listSandboxes(loop.repoRoot, request.execution)) {
     const probe = await probeModelKey(loop.repoRoot, container, request.digest);
     if (probe.kind === 'error') {
       problem ??= probe.message;
@@ -247,12 +252,13 @@ type PassingOutcome = {
 
 const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<PassingOutcome> => {
   const evaluation = await setupEvaluation(run.loop, prepared.directory);
-  // Record existing containers before the execution exists, so the trial's own container is always new.
-  const initial = new Set(await listSandboxes(run.loop.repoRoot));
-  const trial = { evaluation, execution: await executeEvaluation(run.loop, evaluation) };
+  const trial = track(run, {
+    evaluation,
+    execution: await executeEvaluation(run.loop, evaluation),
+  });
   return await withTrial(run.loop, trial, async () => {
     const watched = await watchWithProbe(run.loop, trial, {
-      initial,
+      execution: trial.execution,
       digest: run.modelKeyDigest,
     });
     await waitForSettled(run.loop, trial);
@@ -321,7 +327,7 @@ const rowsForResults = async (
   id: SuiteCheckId,
   prepared: PreparedEval,
 ): Promise<readonly Row[]> => {
-  const trial = await startTrial(run.loop, prepared);
+  const trial = track(run, await startTrial(run.loop, prepared));
   return await withTrial(run.loop, trial, async () => {
     const status = await waitForTerminal(run.loop, trial);
     await waitForSettled(run.loop, trial);
@@ -340,7 +346,7 @@ const rowsForCancel = async (
   run: SuiteContext,
   prepared: PreparedEval,
 ): Promise<readonly Row[]> => {
-  const trial = await startTrial(run.loop, prepared);
+  const trial = track(run, await startTrial(run.loop, prepared));
   return await withTrial(run.loop, trial, async () => {
     const running = await waitForRunning(run.loop, trial);
     if (running !== 'running') {
@@ -367,7 +373,11 @@ const rowsForCancel = async (
 };
 
 const rowsForLeftovers = async (run: SuiteContext): Promise<readonly Row[]> => {
-  const count = await waitForNoSandboxes(run.loop.repoRoot, cleanupTimeoutMs);
+  const count = await waitForNoSandboxes(
+    run.loop.repoRoot,
+    [...run.startedExecutions],
+    cleanupTimeoutMs,
+  );
   return [
     toRow(run, {
       check: checkOf(run, 'leftovers'),

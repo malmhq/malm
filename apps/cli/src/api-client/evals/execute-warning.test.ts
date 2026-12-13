@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Command } from 'commander';
-import { sandboxSettingsSchema } from '@malm/contracts';
+import { isJsonObject, parseJson, sandboxSettingsSchema } from '@malm/contracts';
 import type * as Account from '../account.ts';
 import type * as Definition from './setup/definition.ts';
 import type * as Client from '../client.ts';
@@ -85,11 +85,17 @@ afterEach(async () => {
 });
 
 /** `malm eval execute --dry-run` on the given sandbox; the run itself is not started. */
-const dryRun = async (provider: string): Promise<string> => {
+const dryRun = async (provider: string): Promise<{ stderr: string; next: string }> => {
   boundary.run.mockResolvedValue({ code: 0, stdout: '', stderr: '' });
   boundary.definition.mockResolvedValue({ config: { agents: [{ kind: 'claude' }] } });
   boundary.request.mockResolvedValueOnce(settings(provider)).mockResolvedValueOnce(preview);
-  const wasted = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const output: string[] = [];
+  const writes = vi
+    .spyOn(process.stdout, 'write')
+    .mockImplementation((chunk: string | Uint8Array) => {
+      output.push(String(chunk));
+      return true;
+    });
   const stderr: string[] = [];
   const errors = vi
     .spyOn(process.stderr, 'write')
@@ -109,18 +115,25 @@ const dryRun = async (provider: string): Promise<string> => {
       from: 'user',
     });
   } finally {
-    wasted.mockRestore();
+    writes.mockRestore();
     errors.mockRestore();
   }
-  return stderr.join('');
+  const value = parseJson(output.join(''));
+  const next = isJsonObject(value) ? value['next'] : undefined;
+  return { stderr: stderr.join(''), next: typeof next === 'string' ? next : '' };
 };
 
-test('a run on local Docker warns that the trial can read the model key', async () => {
-  expect(await dryRun('docker')).toContain(
-    'Warning: Local Docker runs trials in Docker on this machine, and the trial can read the model key',
-  );
+const dockerWarning =
+  'Warning: Local Docker runs trials in Docker on this machine, and the trial can read the model key';
+
+test('a run on local Docker warns before the run and in the JSON next step', async () => {
+  const outcome = await dryRun('docker');
+  expect(outcome.stderr).toContain(dockerWarning);
+  expect(outcome.next).toContain(dockerWarning);
 });
 
 test('a run on a provider does not show the local Docker warning', async () => {
-  expect(await dryRun('e2b')).not.toContain('Local Docker');
+  const outcome = await dryRun('e2b');
+  expect(outcome.stderr).not.toContain('Local Docker');
+  expect(outcome.next).not.toContain('Local Docker');
 });

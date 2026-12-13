@@ -1,4 +1,4 @@
--- One sandbox choice per organization: `kubernetes` (the default, when there is no row) or a
+-- One sandbox choice per organization: local `docker` (the default, when there is no row) or a
 -- Harbor provider with the `sandbox` secret that holds its API key. `provider` stays plain text
 -- so a Harbor upgrade needs no migration; the API validates it. The secret reference uses the
 -- tenant `(org_id, id)` pair; hard-deleting that secret removes the row, so the organization
@@ -6,7 +6,7 @@
 -- Drizzle does not emit.
 CREATE TABLE "malm"."sandbox_selections" (
 	"org_id" uuid PRIMARY KEY NOT NULL,
-	"provider" text DEFAULT 'kubernetes' NOT NULL,
+	"provider" text DEFAULT 'docker' NOT NULL,
 	"secret_id" uuid,
 	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "sandbox_selections_provider_check" CHECK ("malm"."sandbox_selections"."provider" ~ '^[a-z][a-z0-9-]{0,63}$')
