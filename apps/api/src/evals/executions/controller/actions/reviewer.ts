@@ -58,9 +58,7 @@ const foreignReviewer = (reviewer: Reviewer, { scope, trial }: Target, row: Revi
     controller_epoch: scope.action_revision,
     trial_id: trial,
     attempt: row.attempt,
-  }) ||
-  reviewer.operation.context_id !== row.grade_id ||
-  !adapter.plannedFor(reviewer.intent, reviewer.operation);
+  }) || !adapter.plannedFor(reviewer.intent, reviewer.operation);
 
 /** A first pin starts from a queued, eligible review with no progress recorded. */
 const unpinnable = (reviewer: Reviewer, { row, eligible }: ReviewerHold) =>

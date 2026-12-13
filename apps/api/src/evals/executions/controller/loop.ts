@@ -5,7 +5,6 @@ import type { DatabaseSession } from '../../../database/connection.ts';
 import { pendingControllerActionRecoveries } from './actions/ownership.ts';
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
-import { watchTrialPlacements } from './control.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import {
   materializeControllerExecution,
@@ -58,10 +57,7 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 };
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
-const runControllerIteration = async (
-  loop: ControllerLoop,
-  placementWatch: ReturnType<typeof watchTrialPlacements>,
-) => {
+const runControllerIteration = async (loop: ControllerLoop) => {
   const { config, pool, shutdown, retryAfter, parentJobs } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
@@ -95,7 +91,7 @@ const runControllerIteration = async (
     await materializeControllerExecution(pool, item.org_id, item.execution_id);
   }
   await resumePendingRecoveries(loop);
-  await admitTrialAttempts(loop, admitting, placementWatch);
+  await admitTrialAttempts(loop, admitting);
 };
 
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
@@ -111,7 +107,6 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   if (!locked.live) {
     throw new Error('Another host already owns this execution controller.');
   }
-  const placementWatch = watchTrialPlacements(config, shutdown.signal);
   const connectionWatch = (async () => {
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
@@ -134,7 +129,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     );
     while (running()) {
       try {
-        await runControllerIteration(loop, placementWatch);
+        await runControllerIteration(loop);
       } catch (error) {
         await report(error);
       }
@@ -144,6 +139,5 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
     await connectionWatch;
-    await placementWatch.closed;
   }
 };

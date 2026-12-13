@@ -29,7 +29,6 @@
   "files": [
     ".claude-plugin",
     ".codex-plugin",
-    "charts",
     "dist",
     "infra",
     "server-images.json",

@@ -15,7 +15,6 @@ import type { PreparationProgress, PreparationOptions } from './prepare.schema.t
 import { buildInstallPlan } from './install/install-plan.ts';
 import { checkInstallPlan } from './install/install-check.ts';
 import { stageSource } from './install/stage.ts';
-import { retainPreparedImage } from './docker/build/export.ts';
 
 /** How one preparation runs; every field is optional. */
 type PreparationSettings = {
@@ -23,7 +22,6 @@ type PreparationSettings = {
   environment?: NodeJS.ProcessEnv | undefined;
   options?: PreparationOptions | undefined;
   protectedAddresses?: readonly string[] | undefined;
-  imageExport?: 'oci_v1' | undefined;
 };
 
 type Scoped = ReturnType<typeof preparationOptionsSchema.parse> | undefined;
@@ -31,14 +29,8 @@ type Scoped = ReturnType<typeof preparationOptionsSchema.parse> | undefined;
 const saveCandidate = async (
   config: EvalConfig,
   candidate: PreparedEvalCandidate,
-  run: { scoped: Scoped; imageExport: 'oci_v1' | undefined },
+  run: { scoped: Scoped },
 ) => {
-  if (run.imageExport) {
-    if (!run.scoped) {
-      throw new Error('Portable image export requires bounded preparation ownership.');
-    }
-    await retainPreparedImage(run.scoped, candidate);
-  }
   await savePreparedEvalCandidate(config.evaluation_id, candidate, run.scoped);
 };
 
@@ -52,7 +44,7 @@ export const prepareEvaluation = async (
   config: EvalConfig,
   settings: PreparationSettings = {},
 ): Promise<PreparedEvalCandidate> => {
-  const { onProgress, options, protectedAddresses = [], imageExport } = settings;
+  const { onProgress, options, protectedAddresses = [] } = settings;
   const scoped = options ? preparationOptionsSchema.parse(options) : undefined;
   if (scoped && scoped.owner.config_sha256 !== canonicalJson(toJsonValue(config)).hash) {
     throw new Error('Scoped preparation configuration changed.');
@@ -88,7 +80,7 @@ export const prepareEvaluation = async (
     });
     const install = plan.script.trim() ? { ...plan, checked: check.checked } : undefined;
     const candidate = await candidateFor({ config, runtime, install, staged }, config.interface);
-    await saveCandidate(config, candidate, { scoped, imageExport });
+    await saveCandidate(config, candidate, { scoped });
     onProgress?.('completed');
     return candidate;
   });

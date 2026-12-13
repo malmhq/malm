@@ -4,7 +4,6 @@ import { ApiError } from '@malm/contracts';
 import { controllerReviewerPlacementSchema } from '@malm/eval-contracts';
 import type { controllerSavedReviewerSchema, Sandbox } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerInClusterTokenPath } from '../control.ts';
 import { sandbox } from '../sandbox/adapter.ts';
 import type { ReviewerAllocation, ReviewerCall } from './owner.ts';
 
@@ -26,7 +25,7 @@ const observeReviewer = async (
   reviewer: Reviewer,
   request: { operation: 'place' | 'observe'; sandbox?: Sandbox },
 ) => {
-  placementAttempts.set(reviewer.operation.context_id, Date.now());
+  placementAttempts.set(reviewer.operation.scope.trial_id, Date.now());
   return request.operation === 'place'
     ? sandbox.place(config, reviewer.operation)
     : sandbox.observe(config, reviewer.operation, request.sandbox);
@@ -86,11 +85,8 @@ export const placeControllerReviewer = async (
     if (sandbox.startable(observed.sandbox)) {
       return controllerReviewerPlacementSchema.parse({
         ...sandbox.grant(reviewer.operation.scope, reviewer.intent, observed.sandbox),
-        context_id: reviewer.operation.context_id,
-        environment: {
-          ...reviewer.operation.environment,
-          kubeconfig: controllerInClusterTokenPath,
-        },
+        context_id: reviewer.operation.scope.trial_id,
+        environment: {},
       });
     }
     if (observed.ended) {
@@ -149,7 +145,7 @@ const discardReviewerSandbox = async (
 
 /** A timed-out place child, or one from a lost lease, may still persist a create request. */
 const placementMayPersist = (reviewer: Reviewer) => {
-  const attempt = placementAttempts.get(reviewer.operation.context_id);
+  const attempt = placementAttempts.get(reviewer.operation.scope.trial_id);
   return (
     (reviewer.identity !== null && sandbox.placed(reviewer.identity)) ||
     Date.now() - processStartedAt < REVIEWER_PLACEMENT_WINDOW_MS ||

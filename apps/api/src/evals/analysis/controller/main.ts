@@ -83,7 +83,7 @@ const driveAnalysis = async (job: AnalysisJob) => {
   if (await settledBeforeStart(job, observed)) {
     return;
   }
-  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   // A shutdown before the analyst launches must not prepare or start a model session. Leave the
   // claimed row for the next controller instead of settling it.
   if (job.shutdown.aborted && !observed.reviewer?.launch_requested) {

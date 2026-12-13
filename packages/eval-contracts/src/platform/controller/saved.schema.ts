@@ -8,9 +8,9 @@ import { savedCheckpointLimits } from '../capture/limits.ts';
 import {
   controllerRuntimeResultSchema,
   controllerReviewerPlacementSchema,
-  kubernetesControlRequestSchema,
 } from './runtime.schema.ts';
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
+import { providerControlRequestSchema } from './provider.schema.ts';
 import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -51,7 +51,7 @@ export const controllerSavedGradeReplySchema = z
 export const controllerSavedReviewerSchema = z
   .object({
     protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: kubernetesControlRequestSchema,
+    operation: providerControlRequestSchema,
     intent: sandboxIntentSchema,
     identity: sandboxSchema.nullable(),
     placement_requested: z.boolean(),

@@ -98,61 +98,11 @@ jobs:
           MALM_TEST_CLI_ENTRY="$packed/package/dist/index.js" \
             pnpm exec vitest run tests/flows/execution/setup-sync.integration.test.ts
 
-      - name: Verify the CLI execution, grade and report journey with PostgreSQL
-        env:
-          CORE_FLOW_POSTGRES: ${{ job.services.postgres.id }}
-        # Only this test needs root for production filesystem custody. Share the
-        # database service's loopback and reuse the CLI built in this job.
-        run: |
-          docker run --rm --user 0:0 --read-only --security-opt no-new-privileges \
-            --network "container:${CORE_FLOW_POSTGRES:?Missing PostgreSQL service}" \
-            --env MALM_TEST_DATABASE_URL --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev \
-            --tmpfs /var/lib/malm-runtime:rw,nosuid,nodev \
-            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
-            --workdir /workspace --entrypoint /usr/local/bin/node malm-api-ci \
-            node_modules/vitest/vitest.mjs run --configLoader runner --no-cache \
-            tests/flows/execution/core-flow.integration.test.ts
-
       - name: Verify CLI analysis submission over HTTP with PostgreSQL
         run: pnpm exec vitest run tests/flows/analysis/submission.integration.test.ts
 
-      - name: Verify an admitted saved review through the controller with PostgreSQL
-        env:
-          SAVED_REVIEW_POSTGRES: ${{ job.services.postgres.id }}
-        # The saved-work handoff needs the controller's private 0:2000 directories,
-        # so this suite owns the database's loopback and runs as root.
-        run: |
-          docker run --rm --user 0:0 --read-only --security-opt no-new-privileges \
-            --network "container:${SAVED_REVIEW_POSTGRES:?Missing PostgreSQL service}" \
-            --env MALM_TEST_DATABASE_URL --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev \
-            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
-            --workdir /workspace --entrypoint /usr/local/bin/node malm-api-ci \
-            node_modules/vitest/vitest.mjs run --configLoader runner --no-cache \
-            tests/kubernetes/controller-saved-review.integration.test.ts
-
       - name: Verify hosted analysis sources with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/service-*.integration.test.ts
-
-      - name: Verify Kubernetes controller ownership with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        # The suites share one cluster and each one creates and alters its roles, so they run one at a time.
-        run: |
-          pnpm exec vitest run --no-file-parallelism tests/kubernetes/controller-ownership
-
-      - name: Verify Kubernetes observation grading with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/controller-observation-grading.integration.test.ts
-
-      - name: Verify Kubernetes observation lifecycle with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run --no-file-parallelism \
-            tests/kubernetes/controller-observation.integration.test.ts \
-            tests/kubernetes/controller-observation-credential.integration.test.ts
 
       - name: Verify customer secrets with PostgreSQL and the packaged CLI
         run: |
@@ -196,35 +146,10 @@ jobs:
         run: |
           pnpm --filter @malm/api... build
           pnpm --filter @malm/eval-execution... build
-      - name: Verify Kubernetes scheduling and process death with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/scheduling/postgres.integration.test.ts
-      - name: Verify Kubernetes analysis waiting age with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/analysis-monitoring.integration.test.ts
       - name: Verify publication publish, read, withdraw and recovery with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/publication/flow*.integration.test.ts
       - name: Verify HTTP cancel and saved actions with PostgreSQL
         run: pnpm exec vitest run tests/flows/execution/actions.integration.test.ts
-      - name: Verify controller capture custody and upload with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run --no-file-parallelism \
-            tests/kubernetes/controller-capture.integration.test.ts \
-            tests/kubernetes/controller-capture-cancel.integration.test.ts \
-            tests/kubernetes/controller-capture-release.integration.test.ts \
-            tests/kubernetes/controller-capture-stuck.integration.test.ts \
-            tests/kubernetes/controller-recovery-placement.integration.test.ts
-      - name: Verify controller report evidence staging with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        # Both suites log the controller role in, so they run one at a time.
-        run: pnpm exec vitest run --no-file-parallelism tests/kubernetes/controller-report-evidence
       - name: Verify built-in auth with PostgreSQL
         # The suites share one cluster and each one creates and alters its roles, so they run one at a time.
         run: pnpm exec vitest run --no-file-parallelism tests/api/built-in-auth

@@ -26,7 +26,6 @@ export const platformImagesSchema = z.strictObject({
   api: reference,
   controller: reference,
   compute: reference,
-  builder: reference,
   runtime_images: z.array(runtimeImageSchema).min(1).max(7),
   runtime_sha256: sha256,
   runtime_catalog_sha256: sha256,

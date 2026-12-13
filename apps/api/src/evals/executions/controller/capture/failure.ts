@@ -9,16 +9,12 @@ import type { ControllerFailureCause, ControllerScope } from '@malm/eval-contrac
 import { ZodError } from 'zod';
 import type { Database } from '../../../../database/connection.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerRequestedFactSchema } from '../config.schema.ts';
 import { scopeControllerConnections } from '../credential-gates.ts';
 import { ControllerOperationError, controllerSecretValues } from '../diagnostics.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import type { ControllerLoop } from '../loop-state.ts';
-import { retainedControllerRuntime } from '../release.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
-import { releaseSettledComputeGroup } from '../runtime/compute-lifecycle.ts';
-import { computeAllocationSchema, computeCaptureFailedSchema } from '../runtime/compute.schema.ts';
-import { optionalControllerFact, saveControllerFact } from '../state.ts';
+import { optionalControllerFact } from '../state.ts';
 import { computeCollectionFailureSchema } from './capture.schema.ts';
 
 /**
@@ -118,31 +114,6 @@ const failTrial = (
     );
   });
 
-/** Records the failed member's share of its compute group as free, for whichever member releases it. */
-const recordFailedCompute = async (
-  config: ExecutionControllerConfig,
-  failed: { scope: ControllerScope; cause: ControllerFailureCause },
-) => {
-  const root = controllerAttemptDirectory(config, failed.scope);
-  const runtime = await optionalControllerFact(
-    join(root, 'runtime-requested.json'),
-    controllerRequestedFactSchema,
-  );
-  if (!runtime?.compute_name) {
-    return null;
-  }
-  const path = join(root, 'capture-failed.json');
-  if (!(await optionalControllerFact(path, computeCaptureFailedSchema))) {
-    await saveControllerFact(path, { ...failed, compute_name: runtime.compute_name });
-  }
-  // An unstarted member may end before its pod was placed; a sibling then adopts and releases it.
-  const allocation = await optionalControllerFact(
-    join(config.CONTROLLER_STATE_DIRECTORY, 'compute', runtime.compute_name, 'placement.json'),
-    computeAllocationSchema,
-  );
-  return allocation && { allocation, group: runtime.runtime_group ?? [failed.scope], root };
-};
-
 type CaptureLoop = Pick<
   ControllerLoop,
   'config' | 'pool' | 'shutdown' | 'captureFailures' | 'report'
@@ -161,16 +132,7 @@ const endFailedTrial = async (
   const { config, pool } = loop;
   await loop.report(error, scope);
   const cause = trialFailureCause(config, error, failure);
-  const compute = await recordFailedCompute(config, { scope, cause });
   await failTrial(pool, scope, { cause, started });
-  if (compute) {
-    // shortcut: a group release that fails here is retried only by another member's release;
-    // a lone member's workspace then stays for an operator. Upgrade if that shows up in runs.
-    await releaseSettledComputeGroup(await retainedControllerRuntime(config, compute.root), pool, {
-      allocation: compute.allocation,
-      scopes: compute.group,
-    }).catch((release: unknown) => loop.report(release, scope));
-  }
 };
 
 /** Counts one failure; true once the budget is spent: enough failures over a long enough window. */
