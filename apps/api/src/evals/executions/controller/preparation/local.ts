@@ -1,7 +1,5 @@
-import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import {
-  controllerFailureCauseSchema,
   controllerPreparationInvocationSchema,
   preparedEvalCandidateSchema,
 } from '@malm/eval-contracts';
@@ -11,10 +9,9 @@ import {
 } from '../actions/preparation.ts';
 import { controlStrippedText } from '../diagnostics.ts';
 import { runBoundedChild } from '../runtime/child.ts';
-import { saveControllerFact } from '../state.ts';
 import type { PreparationContext } from './context.ts';
 import { localPreparationReplySchema } from './local.schema.ts';
-import { reportPreparationFailure, userRefusals } from './refusals.ts';
+import { preparationUserCause, reportPreparationFailure } from './refusals.ts';
 
 /** A controller-local preparation's exit and, when it succeeded, the candidate it recorded. */
 export type LocalPreparation = {
@@ -24,15 +21,19 @@ export type LocalPreparation = {
   candidate: ReturnType<typeof preparedEvalCandidateSchema.parse> | undefined;
 };
 
+type LocalRequest = PreparationContext['request'];
+
 /**
  * Run preparation in this controller's own container. It has the Docker socket,
  * so the sealed entry installs the candidate and checks it there; the request is
- * the same one a builder pod would receive.
+ * the same one a builder pod would receive, plus the setup secrets only a local
+ * check may see.
  */
 export const runLocalPreparation = (
   context: PreparationContext,
+  request: LocalRequest,
 ): Promise<{ code: number | null; stdout: string; stderr: string }> => {
-  const { runtime, unit, directory, request, signal } = context;
+  const { runtime, unit, directory, signal } = context;
   const invocation = controllerPreparationInvocationSchema.parse({
     operation: 'prepare',
     request,
@@ -42,22 +43,6 @@ export const runLocalPreparation = (
     { unit, directory, entry: 'controller-prepare.js', local: true, invocation },
     signal,
   );
-};
-
-/** Stage the local result and, only on a clean exit, the candidate it recorded. */
-export const launchLocalPreparation = async (
-  context: PreparationContext,
-  setupEnvironment: Record<string, string> | undefined,
-) => {
-  if (setupEnvironment && Object.keys(setupEnvironment).length) {
-    context.request = { ...context.request, environment: setupEnvironment };
-  }
-  const result = await runLocalPreparation(context);
-  context.local = { ...result, candidate: undefined };
-  await saveControllerFact(join(context.directory, 'prepare-exit.json'), { code: result.code });
-  if (result.code === 0) {
-    context.local.candidate = preparedEvalCandidateSchema.parse(parseJson(result.stdout));
-  }
 };
 
 const lastJsonLine = (stderr: string) => {
@@ -78,31 +63,39 @@ const localRefusal = (stderr: string) => {
   return reply.success ? reply.data : undefined;
 };
 
-const genericPreparationFailure = 'Preparation failed before any trial could start.';
-
-/** A refusal keeps its own user-facing text only when Malm has a next step for its code. */
-const refusalMessage = (refusal: ReturnType<typeof localRefusal>, code: string) => {
-  const next = userRefusals[code];
-  if (!next || !refusal?.message) {
-    return genericPreparationFailure;
+/**
+ * Stage the local result and, only on a clean exit, the candidate it recorded.
+ * The request with setup secrets is the child's alone; the durable intent keeps
+ * the redacted one.
+ */
+export const launchLocalPreparation = async (
+  context: PreparationContext,
+  setupEnvironment: Record<string, string> | undefined,
+) => {
+  const request =
+    setupEnvironment && Object.keys(setupEnvironment).length
+      ? { ...context.request, environment: setupEnvironment }
+      : context.request;
+  const result = await runLocalPreparation(context, request);
+  context.local = { ...result, candidate: undefined };
+  if (result.code === 0) {
+    context.local.candidate = preparedEvalCandidateSchema.parse(parseJson(result.stdout));
   }
-  return controlStrippedText(refusal.message).slice(0, 512) || genericPreparationFailure;
 };
 
+const genericPreparationFailure = 'Preparation failed before any trial could start.';
+
 /** The cause of a local preparation that did not commit a candidate. */
-const localFailureCause = (input: { code: number | null; stderr: string }) => {
+const localFailureCause = (input: { code: number | null; stderr: string; error?: unknown }) => {
   const refusal = localRefusal(input.stderr);
   const code = refusal?.error ?? 'PREPARATION_FAILED';
+  const detail =
+    refusal?.message ??
+    (input.error instanceof Error ? controlStrippedText(input.error.message) : undefined);
   return {
     code,
-    reason: refusal?.message ?? 'Local preparation did not complete.',
-    cause: controllerFailureCauseSchema.parse({
-      code,
-      message: refusalMessage(refusal, code),
-      next:
-        userRefusals[code] ??
-        'Retry the execution. If it fails again, ask the server operator to read the controller diagnostics for this execution.',
-    }),
+    reason: detail ?? 'Local preparation did not complete.',
+    cause: preparationUserCause(code, detail ?? genericPreparationFailure),
   };
 };
 
@@ -126,7 +119,7 @@ const commitLocal = async (
 
 const failLocal = async (
   context: PreparationContext,
-  input: { code: number | null; stderr: string },
+  input: { code: number | null; stderr: string; error?: unknown },
 ) => {
   const scope = context.action.scope;
   const failure = localFailureCause(input);
@@ -139,6 +132,7 @@ const failLocal = async (
     reason: failure.reason,
     exitCode: input.code,
     stderr: input.stderr,
+    ...(input.error === undefined ? {} : { error: input.error }),
   });
 };
 
@@ -146,11 +140,11 @@ const failLocal = async (
  * A local preparation launches no sandbox: it commits its candidate, or closes
  * with a cause. There is never a pod stop proof to record or recover.
  */
-export const finishLocalPreparation = async (context: PreparationContext) => {
+export const finishLocalPreparation = async (context: PreparationContext, error?: unknown) => {
   const local = context.local;
   if (local?.code === 0 && local.candidate) {
     await commitLocal(context, local.candidate);
     return;
   }
-  await failLocal(context, { code: local?.code ?? null, stderr: local?.stderr ?? '' });
+  await failLocal(context, { code: local?.code ?? null, stderr: local?.stderr ?? '', error });
 };

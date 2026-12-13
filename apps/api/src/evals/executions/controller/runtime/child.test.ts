@@ -8,6 +8,7 @@ const localEntries: { entry: BoundedChildInput['entry']; unit: string }[] = [
   { entry: 'controller-analysis.js', unit: 'malm-analysis-' + 'b'.repeat(32) },
   { entry: 'controller-analysis-prepare.js', unit: 'malm-analysis-' + 'c'.repeat(32) },
   { entry: 'trial-capture.js', unit: 'malm-capture-' + 'd'.repeat(32) },
+  { entry: 'controller-prepare.js', unit: 'malm-preparation-' + 'e'.repeat(32) },
 ];
 
 test('a local review or analysis child reads one invocation and prints plain JSON', () => {
@@ -37,6 +38,16 @@ test('a local child accepts the sealed review and analysis entries without a rev
       invocation: {},
       local: true,
       reviewer: { name: 'reviewer-a', node: 'node-1' },
+    }),
+  ).toThrow('without a reviewer sandbox');
+  // Pod-only entries stay refused even when a caller marks them local.
+  expect(() =>
+    assertBoundedChildInput({
+      unit: 'malm-report-' + 'f'.repeat(32),
+      directory: '/controller/runtime',
+      entry: 'controller-report.js',
+      invocation: {},
+      local: true,
     }),
   ).toThrow('without a reviewer sandbox');
 });

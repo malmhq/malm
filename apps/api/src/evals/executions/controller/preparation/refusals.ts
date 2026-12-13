@@ -1,3 +1,4 @@
+import { controllerFailureCauseSchema } from '@malm/eval-contracts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import { errorCode, exitCode } from '@malm/os-compat';
 import type { z } from 'zod';
@@ -39,6 +40,26 @@ export const userRefusals: Record<string, string> = {
     'Run eval setup again; if it repeats, ask the Malm operator about the transfer limit.',
   PREPARATION_TRANSFER_FAILED:
     'Run eval setup again; if it repeats, ask the server operator to read the controller diagnostics for this execution.',
+  PREPARATION_FAILED:
+    'Fix what the message names, then retry the execution; if it repeats, read the controller diagnostics for this execution.',
+};
+
+/**
+ * The one user-facing cause a preparation failure records. A mapped code shows
+ * the child's own text; every other failure keeps a generic message and its
+ * detail in the private diagnostic.
+ */
+export const preparationUserCause = (code: string, detail?: string) => {
+  const next = userRefusals[code];
+  return controllerFailureCauseSchema.parse({
+    code,
+    message:
+      (next && detail ? controlStrippedText(detail).slice(0, 512) : undefined) ||
+      'Preparation failed before any trial could start.',
+    next:
+      next ??
+      'Retry the execution. If it fails again, ask the server operator to read the controller diagnostics for this execution.',
+  });
 };
 
 /** One failure line is enough to name the cause; the archive or transcript is never retained. */

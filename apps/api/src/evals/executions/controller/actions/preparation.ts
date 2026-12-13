@@ -307,6 +307,13 @@ export const commitLocalControllerPreparation = (
       await closeLockedControllerPreparation(client, { row, action }, {});
       return 'cancelled' as const;
     }
+    if (!row.organization_live) {
+      throw new ApiError(
+        409,
+        'EXECUTION_PREPARATION_DENIED',
+        'Preparation cannot commit under current policy.',
+      );
+    }
     const next = { ...action, phase: 'trials' as const, state: 'finished' as const };
     await ensureControllerExecutionState(client, scope);
     await client.execute(

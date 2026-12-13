@@ -39,7 +39,21 @@ export const localChild = async (
   ];
   const stream = spawnProcessStream(
     config,
-    { file: process.execPath, args },
+    {
+      file: process.execPath,
+      args,
+      // Preparation stages its install check in MALM_HOME, then bind-mounts that
+      // directory into a container on the host daemon. The controller state
+      // directory is mounted at the same absolute path on both sides, so the
+      // daemon resolves what this container wrote.
+      ...(input.entry === 'controller-prepare.js'
+        ? {
+            environment: {
+              MALM_HOME: join(config.CONTROLLER_STATE_DIRECTORY, 'local-preparation'),
+            },
+          }
+        : {}),
+    },
     { ready: false, signal },
   );
   running.set(input.unit, (running.get(input.unit) ?? 0) + 1);

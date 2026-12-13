@@ -132,6 +132,38 @@ test('setup secrets reach a local preparation and no pod request is recorded', a
   });
 });
 
+test('a local preparation keeps setup secrets out of the durable intent', async () => {
+  host.credentials.mockResolvedValue({ environment: { TARGET_TOKEN: 'value' }, policy: [] });
+  host.runChild.mockResolvedValue({ code: 0, stdout: JSON.stringify(candidate), stderr: '' });
+
+  await prepare();
+
+  const intent = host.saveFact.mock.calls.find(([path]) => String(path).endsWith('intent.json'));
+  expect(intent?.[1]).not.toHaveProperty('request.environment');
+  const child = host.runChild.mock.calls[0]?.[1];
+  expect(child).toMatchObject({
+    invocation: { request: { environment: { TARGET_TOKEN: 'value' } } },
+  });
+});
+
+test('a child that throws closes with the error message, not an unknown execution', async () => {
+  host.credentials.mockResolvedValue({ environment: {}, policy: [] });
+  host.runChild.mockRejectedValue(new Error('prepare entry could not start'));
+
+  await prepare();
+
+  expect(host.commitLocal).not.toHaveBeenCalled();
+  expect(host.uncertain).not.toHaveBeenCalled();
+  expect(host.fail).toHaveBeenCalledTimes(1);
+  expect(host.fail.mock.calls[0]?.[2]).toStrictEqual({
+    cause: {
+      code: 'PREPARATION_FAILED',
+      message: 'prepare entry could not start',
+      next: 'Fix what the message names, then retry the execution; if it repeats, read the controller diagnostics for this execution.',
+    },
+  });
+});
+
 test('a refused local preparation closes with its stable cause and asks for a retry', async () => {
   host.runChild.mockResolvedValue({
     code: 1,

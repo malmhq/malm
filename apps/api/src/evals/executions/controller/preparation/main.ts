@@ -185,14 +185,10 @@ const failedGrantClosure = (context: PreparationContext, error: unknown) => ({
 
 const closeFailedGrant = async (context: PreparationContext, error: unknown) => {
   if (!controllerKubernetesWork(context.config)) {
-    // Only a child that ran leaves a local result to close; anything earlier is
-    // a transient failure the next tick retries under the same claim.
-    if (!context.local) {
-      await markControllerActionUncertain(context.pool, context.action.scope);
-      throw error;
-    }
     try {
-      await finishLocalPreparation(context);
+      // A local grant has no pod to prove stopped; the result, or the error that
+      // prevented it, is the whole closure.
+      await finishLocalPreparation(context, error);
       return;
     } catch (closeError) {
       await markControllerActionUncertain(context.pool, context.action.scope);

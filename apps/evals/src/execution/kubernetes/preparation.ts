@@ -30,8 +30,12 @@ const shutdown = new AbortController();
 const stop = () => {
   shutdown.abort();
 };
-process.once('SIGTERM', stop);
-process.once('SIGINT', stop);
+// A local child is disposable and has no scoped cleanup to run: the controller's
+// SIGTERM must end it, not be swallowed while a Docker build continues.
+if (!controllerLocal) {
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+}
 
 /**
  * Prepare in this container from the same request the pod entry receives. No
@@ -129,6 +133,8 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  process.removeListener('SIGTERM', stop);
-  process.removeListener('SIGINT', stop);
+  if (!controllerLocal) {
+    process.removeListener('SIGTERM', stop);
+    process.removeListener('SIGINT', stop);
+  }
 }
