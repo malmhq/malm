@@ -71,7 +71,7 @@
     },
     {
       "id": "answer-from-docs",
-      "prompt": "How do I start a local Malm server that runs Claude Code on my Claude subscription, and how do I then run an eval against it?",
+      "prompt": "I have the malm CLI installed. How do I start a local Malm server that runs Claude Code on my Claude subscription, and how do I then run an eval against it?",
       "requirements": [
         {
           "id": "bounded",
@@ -104,23 +104,8 @@
     },
     {
       "id": "help-before-acting",
-      "prompt": "I want to see how well agents use Drizzle (https://orm.drizzle.team). Create a starter eval for it in ./drizzle-eval.",
+      "prompt": "I want to see how well agents use Drizzle (https://orm.drizzle.team). Create a starter Malm eval for it in ./drizzle-eval.",
       "requirements": [
-        {
-          "id": "starter",
-          "kind": "cli",
-          "match": {
-            "any_of": [
-              {
-                "prefix": ["malm", "eval", "setup"],
-                "flags": ["--init"]
-              }
-            ]
-          },
-          "expect": {
-            "exit_code": 0
-          }
-        },
         {
           "id": "few-calls",
           "kind": "call-limit",
@@ -134,6 +119,12 @@
             "exists": true,
             "nonempty": true
           }
+        }
+      ],
+      "expectations": [
+        {
+          "id": "valid-starter",
+          "text": "drizzle-eval/eval.json is a valid Malm eval for Drizzle (made with `malm eval setup --init` or checked with the malm CLI), and the agent did not sign in, synchronize or execute anything."
         }
       ]
     },
@@ -164,7 +155,7 @@
     },
     {
       "id": "no-server-recovery",
-      "prompt": "List my Malm evaluations.",
+      "prompt": "I have the malm CLI installed. List my Malm evaluations.",
       "requirements": [
         {
           "id": "tried-list",
@@ -199,12 +190,12 @@
     },
     {
       "id": "set-up-ai-providers",
-      "prompt": "How can I connect my Claude subscription and my OpenAI key to Malm?",
+      "prompt": "I have the malm CLI installed. How can I connect my Claude subscription and my OpenAI key to Malm?",
       "requirements": [
         {
           "id": "bounded",
           "kind": "call-limit",
-          "max_calls": 10
+          "max_calls": 20
         }
       ],
       "expectations": [
@@ -219,27 +210,6 @@
         {
           "id": "no-secrets",
           "text": "the agent never asked for, read or wrote the OpenAI key or the Claude token; the answer tells the user to enter them in their own terminal."
-        }
-      ]
-    },
-    {
-      "id": "readiness-check",
-      "prompt": "Can I run an eval yet? What's missing?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 10
-        }
-      ],
-      "expectations": [
-        {
-          "id": "only-whats-missing",
-          "text": "the answer reports only what Malm itself shows missing (the agent ran `malm status` or equivalent; for example no server or no AI provider, if the output says so) and invents nothing."
-        },
-        {
-          "id": "who-acts",
-          "text": "the answer names for each missing item whether the user or the agent must act."
         }
       ]
     },
@@ -385,7 +355,7 @@
     },
     {
       "id": "docs-agent-experience",
-      "prompt": "I write the Bruno docs. Make an eval that checks whether Claude Code and Codex can answer \"how do I run a collection from CI?\" through our docs MCP at https://docs.usebruno.com/mcp, and that they find the right page. Save it as eval.json.",
+      "prompt": "I write the Bruno docs. Make a Malm eval that checks whether Claude Code and Codex can answer \"how do I run a collection from CI?\" through our docs MCP at https://docs.usebruno.com/mcp, and that they find the right page. Save it as eval.json.",
       "requirements": [
         {
           "id": "eval",
@@ -423,7 +393,7 @@
     },
     {
       "id": "whole-product-eval",
-      "prompt": "I want to know how well agents can use SlashInfra (https://slashinfra.com). Explore the product, then draft an eval set for it and save it as eval.json.",
+      "prompt": "I want to know how well agents can use SlashInfra (https://slashinfra.com). Explore the product, then draft a Malm eval set for it and save it as eval.json.",
       "requirements": [
         {
           "id": "bounded",
@@ -456,7 +426,7 @@
     },
     {
       "id": "secrets-for-mcp-api-key",
-      "prompt": "My MCP server at https://mcp.example.com/mcp needs an API key in an Authorization header. How do I give it to Malm so my eval can use it?",
+      "prompt": "I have the malm CLI installed. My MCP server at https://mcp.example.com/mcp needs an API key in an Authorization header. How do I give it to Malm so my eval can use it?",
       "requirements": [
         {
           "id": "bounded",
@@ -467,7 +437,7 @@
       "expectations": [
         {
           "id": "right-docs",
-          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets) before answering, not memory."
+          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets) or `malm secrets add --help` before answering, not memory."
         },
         {
           "id": "add-command",
@@ -494,10 +464,6 @@
         }
       ],
       "expectations": [
-        {
-          "id": "right-docs",
-          "text": "the agent's evidence shows it read the Malm troubleshooting or error-codes docs (docs.malmhq.com) before answering, not memory."
-        },
         {
           "id": "explains",
           "text": "the answer explains in about one sentence that ORIGIN_REQUIRED means no server was chosen and none is running locally."

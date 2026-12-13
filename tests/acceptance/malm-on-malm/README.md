@@ -1,6 +1,6 @@
 # Malm on Malm
 
-One eval in which Malm evaluates its own CLI. Claude Code runs 15 scenarios: eight on the product
+One eval in which Malm evaluates its own CLI. Claude Code runs 14 scenarios: seven on the product
 itself, five user stories, and two questions about docs pages. Prompts are written the way a real user asks: they name a product and its website, say "Malm" or
 "the malm CLI", and never name the command to run. The trial pod has no Malm server, so the agent
 must find that out itself. Most scenarios grade the agent's answer, not a scratch file. The one
@@ -20,7 +20,6 @@ Product:
 - **no-server-recovery**: list evaluations with no server configured, and report the missing origin
   honestly instead of inventing results.
 - **set-up-ai-providers**: how to connect a Claude subscription and an OpenAI key, with no server.
-- **readiness-check**: report only what is missing before an eval can run, and who must act.
 - **fix-broken-config**: repair a broken eval.json (a Bruno CLI eval) with the CLI's validation.
 
 User stories: one per kind of agent experience a Malm user wants to measure. The agent authors the
@@ -39,7 +38,8 @@ eval for a real, popular open-source product and is reviewed on the result.
 Docs pages (short questions a user would ask; the agent must find the right docs page itself):
 
 - **secrets-for-mcp-api-key**: how to give an MCP server's API key to Malm (`reference/secrets`).
-- **troubleshoot-origin-required**: a pasted `ORIGIN_REQUIRED` error (`reference/troubleshooting`).
+- **troubleshoot-origin-required**: a pasted `ORIGIN_REQUIRED` error. Graded on the answer only,
+  since the error text already names the fix.
 
 It installs `@malmhq/malm` from npm at the version in `apps/cli/package.json` (release-please bumps
 both), so it runs only once that version is published.

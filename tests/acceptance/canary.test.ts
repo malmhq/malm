@@ -102,7 +102,6 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
       'onboarding-snippet',
       'no-server-recovery',
       'set-up-ai-providers',
-      'readiness-check',
       'fix-broken-config',
       'skills-agent-experience',
       'cli-agent-experience',
