@@ -7,18 +7,14 @@ import { trialCaptureStaging } from './verify.ts';
 import { sandboxProofSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { readAcknowledgedTrialCapture, releaseCapturedTrial } from './plans-release.ts';
-import { controllerLaunchFactSchema, controllerRequestedFactSchema } from '../config.schema.ts';
+import { controllerLaunchFactSchema } from '../config.schema.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
 import { readControllerFact, optionalControllerFact, saveControllerFact } from '../state.ts';
 import { sandbox } from '../sandbox/adapter.ts';
 import { readTrialReleaseReceipt, acknowledgeTrialReleaseReceipt } from './receipts.ts';
 import { controllerReleaseReceiptSchema } from './capture.schema.ts';
-import { releaseSettledComputeGroup } from '../runtime/compute-lifecycle.ts';
 import { observeAfterRelease } from '../observation-lifecycle.ts';
-import { retainedControllerRuntime } from '../release.ts';
-import { computeName } from '../runtime/compute-placement.ts';
-import { computeAllocationSchema } from '../runtime/compute.schema.ts';
 
 type CommittedRelease = NonNullable<Awaited<ReturnType<typeof readTrialReleaseReceipt>>>;
 type ControllerRelease = { pool: Database; store: ObjectStore; scope: ControllerScope };
@@ -60,31 +56,6 @@ const retainReleaseReceipt = async (
   }
 };
 
-const releaseRuntimeComputeGroup = async (
-  config: ExecutionControllerConfig,
-  { pool, scope }: ControllerRelease,
-  root: string,
-) => {
-  const runtime = await optionalControllerFact(
-    join(root, 'runtime-requested.json'),
-    controllerRequestedFactSchema,
-  );
-  if (!runtime?.compute_name) {
-    return;
-  }
-  if (runtime.compute_name !== computeName(config, scope, runtime.runtime_group)) {
-    throw new Error('Release differs from its original compute scope.');
-  }
-  const allocation = await readControllerFact(
-    join(config.CONTROLLER_STATE_DIRECTORY, 'compute', runtime.compute_name, 'placement.json'),
-    computeAllocationSchema,
-  );
-  await releaseSettledComputeGroup(await retainedControllerRuntime(config, root), pool, {
-    allocation,
-    scopes: runtime.runtime_group ?? [scope],
-  });
-};
-
 const deleteCaptureStaging = async (
   config: ExecutionControllerConfig,
   store: ObjectStore,
@@ -119,7 +90,6 @@ export const resumeControllerRelease = async (
   await mkdir(root, { recursive: true, mode: 0o750 });
   await retainDiskRelease(root, released);
   await retainReleaseReceipt(root, scope, released);
-  await releaseRuntimeComputeGroup(config, release, root);
   const { capture } = released;
   await deleteCaptureStaging(config, store, capture);
   // The judge is enqueued only by the acknowledgement below; a declaring trial

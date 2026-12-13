@@ -92,11 +92,10 @@ const registerExecutionShow = (
 
 const registerExecutionCancel = (
   executions: Command,
-  { account, mode, sweepAfter }: EvaluationCommandContext,
+  { account, mode }: EvaluationCommandContext,
 ) => {
   executions
     .command('cancel')
-    .hook('postAction', sweepAfter)
     .description('Explicitly request cancellation; does not prove worker/process stop')
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .requiredOption('--execution <id>', 'Execution ID')

@@ -1,16 +1,13 @@
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { openDatabase } from '../../../../database/connection.ts';
 import { createObjectStore } from '@malm/object-storage';
 import {
   controllerExecutionActionSchema,
-  controllerPreparationRequest,
   controllerPreparationResources,
   evalConfigSchema,
-  preparationOptionsFromRequest,
 } from '@malm/eval-contracts';
 import { executionControllerConfigSchema } from '../config.schema.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
 import { host } from './main-host.fixture.ts';
 
 export const scope = {
@@ -23,8 +20,6 @@ export const scope = {
 };
 export const artifact = 'a'.repeat(64);
 export const unit = 'malm-preparation-' + canonicalJson(toJsonValue(scope)).hash.slice(0, 32);
-export const namespace = 'malm-preparation';
-export const name = 'preparation-' + 'b'.repeat(32);
 export const config = executionControllerConfigSchema.parse({
   CONTROLLER_STATE_DIRECTORY: '/var/lib/malm-controller',
   CONTROLLER_ID: scope.controller_id,
@@ -32,8 +27,6 @@ export const config = executionControllerConfigSchema.parse({
   CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/evals',
   CONTROLLER_RUNTIME_SHA256: artifact,
   CONTROLLER_COMPUTE_IMAGE: 'registry.example/malm/eval/compute@sha256:' + 'c'.repeat(64),
-  CONTROLLER_PREPARATION_NAMESPACE: namespace,
-  CONTROLLER_PREPARATION_COORDINATOR: 'malm-preparation-coordinator',
   CONTROLLER_KUBE_API_EGRESS: '["172.18.0.0/16:6443"]',
   CONTROLLER_PYTHON: '/usr/bin/python3',
   CONTROLLER_KUBECONFIG: '/private/kubeconfig',
@@ -101,24 +94,7 @@ export const store = createObjectStore({
   accessKeyId: 'fixture-access-key',
   secretAccessKey: 'fixture-storage-password',
 });
-export const podHost = {
-  kind: 'pod' as const,
-  protocol: 'controller_preparation_pod_v1' as const,
-  unit,
-  namespace,
-  name,
-  uid: 'pod-uid',
-  pod_absent: true as const,
-  observed_at: new Date().toISOString(),
-};
 export const inputSha256 = 'd'.repeat(64);
-export const preparationSha256 = canonicalJson(
-  toJsonValue(
-    preparationOptionsFromRequest(
-      controllerPreparationRequest(scope, evalConfig, inputSha256, controllerPreparationResources),
-    ),
-  ),
-).hash;
 export const work = (requestSha256?: string) => ({
   prepared_image: null,
   controller_action: { ...action, ...(requestSha256 ? { request_sha256: requestSha256 } : {}) },
@@ -133,22 +109,12 @@ export const resetHost = () => {
   host.readWork.mockResolvedValue(work());
   host.pinnedRuntime.mockResolvedValue({ runtime: config, manifest: { files: {} } });
   host.optionalFact.mockResolvedValue(null);
-  host.findReusable.mockResolvedValue(null);
   host.saveFact.mockResolvedValue(undefined);
   host.credentials.mockResolvedValue({ environment: { TARGET_TOKEN: 'value' }, policy: [] });
-  host.validateArchive.mockResolvedValue(undefined);
   host.fail.mockResolvedValue('failed');
+  host.commitLocal.mockImplementation((_pool, _scope, candidate) => Promise.resolve(candidate));
   host.mkdir.mockResolvedValue(undefined);
   host.stage.mockResolvedValue(undefined);
   host.renew.mockResolvedValue(true);
   host.lstat.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
-};
-
-/** The one private diagnostic a failed preparation reports, compared in full. */
-export const diagnostic = () => {
-  expect(host.reportError).toHaveBeenCalledTimes(1);
-  const [, reported, report] = host.reportError.mock.calls[0] ?? [];
-  expect(report).toStrictEqual({ scope, event: 'controller_preparation_failed' });
-  const error = reported instanceof ControllerOperationError ? reported : undefined;
-  return { name: error?.name, code: error?.code, message: error?.message, cause: error?.cause };
 };

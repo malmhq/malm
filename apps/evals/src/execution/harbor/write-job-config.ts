@@ -9,10 +9,7 @@ import { join } from 'node:path';
 import { dockerSandboxProvider, isJsonObject } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
-import {
-  harborEvaluationJobSchema,
-  kubernetesEnvironmentSchema,
-} from './schemas/harbor-evaluation-job.schema.ts';
+import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
 import { setupEnvironmentNames } from '../../preparation/install/install-plan.ts';
@@ -120,7 +117,7 @@ const annotateAgents = (
   }: { input: WriteJobInput; mcpRoute: MccpRoute | undefined; environment: Record<string, string> },
 ) => {
   for (const { agent } of agents) {
-    if (input.kubernetes && !input.mcpForwardingUrl && mcpRoute) {
+    if (!input.mcpForwardingUrl && mcpRoute) {
       // Names only: the value reaches the agent through candidate_env.
       agent.kwargs['mcp_http_auth'] = {
         header: mcpRoute.header,
@@ -133,22 +130,6 @@ const annotateAgents = (
     }
   }
 };
-
-/** A Kubernetes environment names its task in the pod, not a compose service. */
-const kubernetesEnvironment = (input: WriteJobInput, environment: Record<string, string>) =>
-  kubernetesEnvironmentSchema.parse({
-    ...input.kubernetes,
-    resources: taskEnforcementSchema.parse(input.taskEnforcement).main,
-    candidate_env: Object.keys(environment),
-    ...(input.candidate.kind === 'mcp-stdio'
-      ? {
-          stdio_probe: {
-            command: input.candidate.command,
-            args: input.candidate.args,
-          },
-        }
-      : {}),
-  });
 
 const providerJobEnvironment = (input: WriteJobInput) => {
   if (!input.provider) {
@@ -220,13 +201,6 @@ const jobEnvironment = (
     environment: Record<string, string>;
   },
 ) => {
-  if (input.kubernetes) {
-    return {
-      import_path: 'malm_kubernetes:KubernetesEnvironment',
-      delete: true,
-      kwargs: { malm_kubernetes: kubernetesEnvironment(input, shape.environment) },
-    };
-  }
   if (providerJob(input)) {
     return providerJobEnvironment(input);
   }
@@ -300,11 +274,11 @@ const assignmentDocument = (input: WriteJobInput) => ({
 });
 
 export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
-  const planSecret = input.kubernetes?.plan_auth !== undefined;
+  const planSecret = false;
   const profile = input.taskEnforcement
     ? taskEnforcementSchema.parse(input.taskEnforcement)
     : undefined;
-  assertLaunchable(input, planSecret, profile);
+  assertLaunchable(input, planSecret);
   const securityProfile = await jobSecurityProfile(input, profile);
   assertBoundedJob(input, profile);
   await requireCliRecorderRuntime(input.config, input.candidate);
@@ -323,10 +297,9 @@ export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
   const job = harborEvaluationJobSchema.parse({
     job_name: 'malm-evaluation',
     jobs_dir: input.evidenceDirectory,
-    n_attempts:
-      input.kubernetes || input.provider
-        ? input.attempts.length
-        : (input.repetitions ?? input.config.settings.repetitions),
+    n_attempts: input.provider
+      ? input.attempts.length
+      : (input.repetitions ?? input.config.settings.repetitions),
     n_concurrent_trials: input.concurrency ?? input.config.settings.concurrency,
     quiet: true,
     retry: { max_retries: 0 },

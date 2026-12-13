@@ -10,13 +10,6 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 type Reviewer = z.infer<typeof controllerSavedReviewerSchema>;
-export type ReviewerAllocation = {
-  trial_id: string;
-  attempt: number;
-  context_id: string;
-  state: string;
-  reviewer: Reviewer | null;
-};
 /**
  * How a reviewer's workspace ended: deleted after its output was acknowledged, deleted
  * without an acknowledgement (`null`), or proven never placed.

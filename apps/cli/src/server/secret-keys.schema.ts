@@ -14,16 +14,3 @@ export const secretKeyFileSchema = z.strictObject({
 });
 
 export type SecretKeyFile = z.infer<typeof secretKeyFileSchema>;
-
-/** The Secret manifest the CLI pipes into `kubectl create`, with the key file inline. */
-export const secretKeysSecretManifestSchema = z.object({
-  apiVersion: z.literal('v1'),
-  kind: z.literal('Secret'),
-  metadata: z.object({
-    name: z.string().min(1),
-    namespace: z.string().min(1),
-    labels: z.record(z.string(), z.string()),
-  }),
-  type: z.literal('Opaque'),
-  stringData: z.record(z.string(), z.string()),
-});

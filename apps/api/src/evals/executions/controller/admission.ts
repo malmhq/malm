@@ -1,27 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { kubernetesSandboxProvider } from '@malm/contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { countRowSchema } from '../records.schema.ts';
 import { scopeControllerConnections } from './credential-gates.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
-import { controllerKubernetesWork } from './config.kubernetes.ts';
-import type { watchTrialPlacements } from './control.ts';
 import { ControllerLaunchSkippedError } from './diagnostics.ts';
 import { startControllerJob } from './jobs.ts';
 import { recordControllerLaunchFailure } from './launch-failure.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { claimTrialWithinBudget } from './execution-budget.ts';
 import { runControllerTrials } from './runtime.ts';
-import {
-  controllerBlockingLimit,
-  controllerHasHeadroom,
-  recordCapacityWait,
-} from './runtime/capacity.ts';
+import { controllerBlockingLimit, recordCapacityWait } from './runtime/capacity.ts';
 import { measureControllerPhase } from './telemetry.ts';
 import { pendingControllerAttempts } from './work.ts';
 
-type PlacementWatch = ReturnType<typeof watchTrialPlacements>;
 type ClaimedTrial = { scope: ControllerScope; claimedAt: number };
 
 /**
@@ -33,8 +25,7 @@ export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =
     await scopeControllerConnections(client, orgId);
     const rows = await client.execute(
       sql`SELECT count(*) AS count FROM malm.attempts
-        WHERE org_id=${orgId}::uuid AND released_at IS NULL
-        AND COALESCE(sandbox->>'kind', launch_intent->>'kind') <> ${kubernetesSandboxProvider}`,
+        WHERE org_id=${orgId}::uuid AND released_at IS NULL`,
     );
     return countRowSchema.parse(rows.rows[0]).count;
   });
@@ -96,15 +87,11 @@ const admissionBlocked = async (
   return false;
 };
 
-/** True while this organization already holds its allowed provider sandboxes. */
+/** True while this organization already holds its allowed sandboxes. */
 const organizationAtSandboxCap = async (
   loop: ControllerLoop,
   pending: { org_id: string; execution_id: string },
-  selection: Selection,
 ) => {
-  if (selection.provider === kubernetesSandboxProvider) {
-    return false;
-  }
   const { config, pool } = loop;
   if (
     (await controllerOrgSandboxCount(pool, pending.org_id)) < config.CONTROLLER_SANDBOXES_PER_ORG
@@ -122,51 +109,14 @@ const organizationAtSandboxCap = async (
   return true;
 };
 
-/** Claim up to `extra` more attempts of the same execution to share the runtime. */
-const claimRuntimeCompanions = async (
-  loop: ControllerLoop,
-  scope: ControllerScope,
-  extra: number,
-) => {
-  const { config, pool, scopes, parentActions } = loop;
-  const companions: ClaimedTrial[] = [];
-  for (const next of await pendingControllerAttempts(
-    pool,
-    config.CONTROLLER_ID,
-    scope.execution_id,
-    extra,
-  )) {
-    if (
-      !config.CONTROLLER_COMPUTE_IMAGE &&
-      !(await controllerHasHeadroom(config, pool, {
-        scopes: scopes.values(),
-        admission: false,
-        actions: parentActions.values(),
-      }))
-    ) {
-      break;
-    }
-    const claimedAt = performance.now();
-    const member = await claimTrialWithinBudget(pool, next);
-    if (member) {
-      companions.push({ scope: member, claimedAt });
-    }
-  }
-  return companions;
-};
-
 const startTrialRuntime = (
   loop: ControllerLoop,
-  {
-    scope,
-    members,
-    placementWatch,
-  }: { scope: ControllerScope; members: ClaimedTrial[]; placementWatch: PlacementWatch },
+  { scope, members }: { scope: ControllerScope; members: ClaimedTrial[] },
 ) => {
   const { config, pool, store, shutdown, active, runtimeManifest } = loop;
   startControllerJob(loop, {
     jobs: active,
-    members: [scope, ...members.slice(1).map((member) => member.scope)],
+    members: [scope],
     work: async () => {
       const launchSecretValues: string[] = [];
       try {
@@ -179,7 +129,6 @@ const startTrialRuntime = (
               store,
               claims: members,
               shutdown: shutdown.signal,
-              waitForPlacement: placementWatch.wait,
               stdio: runtimeManifest.controller_stdio === true,
               launchSecretValues,
             }),
@@ -203,24 +152,19 @@ const startTrialRuntime = (
 };
 
 /** Claim and start one pending attempt, or say why this pass could not. */
-type AdmissionPass = { admission: { admitted: number }; placementWatch: PlacementWatch };
+type AdmissionPass = { admission: { admitted: number } };
 
 const admitPending = async (
   loop: ControllerLoop,
   pending: Awaited<ReturnType<typeof pendingControllerAttempts>>[number],
   pass: AdmissionPass,
 ): Promise<'admitted' | 'skipped' | 'waiting' | 'blocked'> => {
-  const { admission, placementWatch } = pass;
-  const selection = await selectionFor(loop, pending.org_id);
-  if (await organizationAtSandboxCap(loop, pending, selection)) {
+  const { admission } = pass;
+  await selectionFor(loop, pending.org_id);
+  if (await organizationAtSandboxCap(loop, pending)) {
     return 'waiting';
   }
-  // A provider sandbox holds one attempt; host headroom bounds Kubernetes work only.
-  if (
-    selection.provider === kubernetesSandboxProvider &&
-    controllerKubernetesWork(loop.config) &&
-    (await admissionBlocked(loop, pending))
-  ) {
+  if (await admissionBlocked(loop, pending)) {
     return 'blocked';
   }
   const claimedAt = performance.now();
@@ -229,17 +173,7 @@ const admitPending = async (
     return 'skipped';
   }
   admission.admitted++;
-  const members = [{ scope, claimedAt }];
-  const extra =
-    selection.provider === kubernetesSandboxProvider
-      ? Math.min(loop.config.CONTROLLER_TRIALS_PER_RUNTIME - 1, 32 - admission.admitted)
-      : 0;
-  if (extra > 0) {
-    const companions = await claimRuntimeCompanions(loop, scope, extra);
-    members.push(...companions);
-    admission.admitted += companions.length;
-  }
-  startTrialRuntime(loop, { scope, members, placementWatch });
+  startTrialRuntime(loop, { scope, members: [{ scope, claimedAt }] });
   return 'admitted';
 };
 
@@ -270,13 +204,9 @@ const admitTrialRound = async (loop: ControllerLoop, pass: AdmissionPass) => {
 };
 
 /** Admit up to 32 new trial attempts per pass while admission is enabled. */
-export const admitTrialAttempts = async (
-  loop: ControllerLoop,
-  admitting: boolean,
-  placementWatch: PlacementWatch,
-) => {
+export const admitTrialAttempts = async (loop: ControllerLoop, admitting: boolean) => {
   resetSandboxSelections();
-  const pass: AdmissionPass = { admission: { admitted: 0 }, placementWatch };
+  const pass: AdmissionPass = { admission: { admitted: 0 } };
   for (let round = 0; admitting && round < 32 && pass.admission.admitted < 32; round++) {
     if (!(await admitTrialRound(loop, pass))) {
       break;

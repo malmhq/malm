@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { httpMcpForwarderSchema } from '../../proxies/http-mcp-forwarder-route.schema.ts';
 import {
   taskEnforcementSchema,
-  kubernetesEnvironmentSchema,
   providerSandboxSettingsSchema,
   sandboxLabelsSchema,
 } from '@malm/eval-contracts';
@@ -10,7 +9,6 @@ import {
 const text = z.string().min(1);
 export const nativeSecurityProfileSchema = z.enum(['internal-local-v1', 'apparmor-v1']);
 
-export { kubernetesEnvironmentSchema } from '@malm/eval-contracts';
 export type { KubernetesEnvironment } from '@malm/eval-contracts';
 
 // Coding-agent adapters validate their kwargs before the shared job is assembled.
@@ -57,13 +55,6 @@ export const harborEvaluationJobSchema = z
             })
             .strict()
             .optional(),
-        })
-        .strict(),
-      z
-        .object({
-          import_path: z.literal('malm_kubernetes:KubernetesEnvironment'),
-          delete: z.literal(true),
-          kwargs: z.object({ malm_kubernetes: kubernetesEnvironmentSchema }).strict(),
         })
         .strict(),
       z

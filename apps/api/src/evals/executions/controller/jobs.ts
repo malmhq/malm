@@ -24,13 +24,7 @@ export const startControllerJob = (
   const runtimeUnit =
     jobs !== active
       ? undefined
-      : config.CONTROLLER_COMPUTE_IMAGE
-        ? null
-        : controllerRuntimeLocation(
-            config.CONTROLLER_STATE_DIRECTORY,
-            scope,
-            members.length > 1 ? members : undefined,
-          ).unit;
+      : controllerRuntimeLocation(config.CONTROLLER_STATE_DIRECTORY, scope).unit;
   for (const member of members) {
     scopes.set(controllerAttemptDirectory(config, member), { scope: member, runtimeUnit });
   }

@@ -16,6 +16,13 @@ const harborStderrLimit = 8 * 1024;
 // The detail is embedded in a message the error layer cuts at 512 chars from the head.
 const harborFailureLimit = 300;
 const harborNoise = /LiteLLM.*model cost map/iu;
+// Harbor starts commands inside sandboxes with its own process environment. An
+// assignment carries trial secrets only, so the script directory and home the
+// image's `docker` and Compose plugin live under must be added here.
+const harborBaselineEnvironment = {
+  HOME: '/tmp',
+  PATH: '/usr/local/bin:/usr/bin:/bin',
+};
 const runtimeFiles: [string, string][] = [
   ['execution/connections/files.mjs', 'connection-files.mjs'],
   ['execution/proxies/mcp-forwarder.mjs', 'mcp-forwarder.mjs'],
@@ -72,6 +79,7 @@ const copyRuntimeFiles = async (directory: string) => {
 const startHarbor = (directory: string, environment: NodeJS.ProcessEnv) => {
   const child = spawn(harborPython(), [join(directory, 'harbor-launcher.py'), directory], {
     env: {
+      ...harborBaselineEnvironment,
       ...environment,
       PYTHONUNBUFFERED: '1',
       // The runtime has no egress; never fetch the model cost map.

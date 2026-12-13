@@ -1,16 +1,13 @@
 import { cp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { runtimeRegistryReference } from '@malm/eval-contracts';
 import type { PreparedEvalRuntime } from '@malm/eval-contracts';
 import { claudeInstallation } from '../../agents/claude/installation.ts';
 import { codexInstallation } from '../../agents/codex/installation.ts';
 import { opencodeInstallation } from '../../agents/opencode/installation.ts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
 import { executePreparationDocker as execute } from '../docker/runner.ts';
-import { currentPreparationDocker } from '../docker/context.ts';
-import { preparationPodRegistryHost } from '../pod-mode.ts';
-import { imageExists, readRuntimeImages, selectRuntimeImage } from './runtime-images.ts';
+import { imageExists } from './runtime-images.ts';
 
 const platform = (): 'linux/amd64' | 'linux/arm64' =>
   process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
@@ -111,21 +108,6 @@ export const runtimeImageRecipe = async () => {
 
 /** The runtime image identity shared by every evaluation on this platform. */
 export const ensureRuntimeImage = async (directory: string): Promise<PreparedEvalRuntime> => {
-  if (currentPreparationDocker()) {
-    // A deploy already pushes and verifies these images by digest, and every
-    // sandbox pulls its image from the registry, so there is no local image.
-    const catalog = await readRuntimeImages();
-    const image = selectRuntimeImage(catalog.images, 'agent', runtimeImageAgents);
-    return {
-      kind: 'docker',
-      image: runtimeRegistryReference(preparationPodRegistryHost(), image.image_id),
-      image_id: image.image_id,
-      platform: catalog.platform,
-      working_directory: '/workspace',
-      agent_installations: image.installations,
-      runtime_digest: image.image_id,
-    };
-  }
   const { image, recipe, readiness, recorder } = await runtimeImageRecipe();
   if (!(await imageExists(image))) {
     await cp(readiness, join(directory, 'mcp-readiness-check'), { recursive: true });

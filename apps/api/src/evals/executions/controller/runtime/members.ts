@@ -11,12 +11,10 @@ import type {
   SandboxProof,
 } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { rehearsalModelFixture } from '../config.schema.ts';
 import { controllerTrialLeaseMs } from '../lease.ts';
-import { controllerModelCredential, groupedRehearsalNonce } from '../model.ts';
+import { controllerModelCredential } from '../model.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { readControllerWork } from '../work.ts';
-import type { placeControllerTrial } from './placement.ts';
 import type { grantProviderTrial } from './provider.ts';
 
 // Head start for requesting a stop. Kubernetes may take longer to confirm termination.
@@ -46,9 +44,7 @@ export type RuntimeMember = {
   harborTrialId?: string;
   /** The provider sandbox intent recorded before Harbor started it. */
   launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
-  granted?:
-    | Awaited<ReturnType<typeof placeControllerTrial>>
-    | Awaited<ReturnType<typeof grantProviderTrial>>;
+  granted?: Awaited<ReturnType<typeof grantProviderTrial>>;
   stopping?: Promise<SandboxProof>;
   leaseDeadline: number;
   leaseTimer?: ReturnType<typeof setTimeout>;
@@ -58,7 +54,6 @@ type MemberSetup = {
   config: ExecutionControllerConfig;
   pool: Database;
   shutdown: AbortSignal;
-  group: ControllerScope[] | undefined;
   launchSecretValues: string[];
 };
 
@@ -88,7 +83,7 @@ const memberCredentials = async (
   owned: ControllerScope,
   { root, work, agent }: { root: string; work: MemberWork; agent: EvalAgent },
 ) => {
-  const { config, pool, group, launchSecretValues } = setup;
+  const { config, pool, launchSecretValues } = setup;
   const targets = await controllerTargetCredentials(config, {
     pool,
     scope: owned,
@@ -116,18 +111,11 @@ const memberCredentials = async (
     existingOnly: false,
     planAuth: work.plan_auth === true,
   });
-  if (group && rehearsalModelFixture(config)) {
-    model.nonce = groupedRehearsalNonce(model.nonce, owned);
-  }
   launchSecretValues.push(model.nonce);
   return { targets, model };
 };
 
-const initializeMember = async (
-  setup: MemberSetup,
-  { scope: owned, claimedAt, root }: Claim,
-  index: number,
-) => {
+const initializeMember = async (setup: MemberSetup, { scope: owned, claimedAt, root }: Claim) => {
   const { work, agent } = await readMemberWork(setup, owned, root);
   const { targets, model } = await memberCredentials(setup, owned, { root, work, agent });
   const member: RuntimeMember = {
@@ -138,7 +126,7 @@ const initializeMember = async (
     targets,
     model,
     modelName: evalAgentCredentialEnv(agent),
-    credential: setup.group ? 'TRIAL_MODEL_KEY_' + String(index + 1) : 'TRIAL_MODEL_KEY',
+    credential: 'TRIAL_MODEL_KEY',
     cancel: new AbortController(),
     requested: false,
     denied: false,
@@ -150,7 +138,7 @@ const initializeMember = async (
 /** Resolve every claim's work and credentials; the first failure, in claim order, fails all. */
 export const initializeRuntimeMembers = async (setup: MemberSetup, claims: Claim[]) => {
   const initialized = await Promise.allSettled(
-    claims.map((claim, index) => initializeMember(setup, claim, index)),
+    claims.map((claim) => initializeMember(setup, claim)),
   );
   return new Map(
     initialized.map((result) => {
