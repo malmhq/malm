@@ -402,6 +402,22 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the review and analysis children gain the Docker and
+    // provider path without a structural rewrite (tracked in #359).
+    files: [
+      'apps/evals/src/execution/kubernetes/analysis.ts',
+      'apps/evals/src/execution/kubernetes/bounded-scope.ts',
+      'apps/evals/src/execution/kubernetes/child-profile.ts',
+      'apps/evals/src/execution/kubernetes/grading.ts',
+      'packages/eval-contracts/src/platform/analysis.schema.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-depth': 'off',
+      'max-lines': 'off',
+    },
+  },
+  {
     // Lint debt allowed during #144: the size check is added without rewriting this reader.
     files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
     rules: { 'no-restricted-properties': 'off' },

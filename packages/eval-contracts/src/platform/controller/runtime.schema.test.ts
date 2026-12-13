@@ -129,3 +129,30 @@ test('saved stop accepts both old and pod proofs and rejects a mixed host', () =
     }),
   ).toThrow();
 });
+
+test('saved stop accepts a controller-local child proof', () => {
+  const local = {
+    protocol: 'controller_saved_stop_v1',
+    scope: savedScope,
+    host: {
+      kind: 'local',
+      protocol: 'controller_local_child_v1',
+      unit: 'malm-saved-grade-' + 'd'.repeat(32),
+      children_absent: true,
+      observed_at: now,
+    },
+  };
+  expect(controllerSavedStopSchema.parse(local)).toStrictEqual(local);
+  expect(() =>
+    controllerSavedStopSchema.parse({
+      ...local,
+      host: { ...local.host, children_absent: false },
+    }),
+  ).toThrow();
+  expect(() =>
+    controllerSavedStopSchema.parse({
+      ...local,
+      host: { ...local.host, unit: 'malm-report-' + 'e'.repeat(32) },
+    }),
+  ).toThrow();
+});

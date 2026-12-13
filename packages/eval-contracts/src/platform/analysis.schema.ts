@@ -226,22 +226,27 @@ export const analysisExecutionSchema = analysisPreparationSchema
     protocol: z.literal('analysis_execute_v1'),
     input_sha256: sha256Schema,
     python: z.string().startsWith('/'),
-    placement: controllerReviewerPlacementSchema,
+    /** Null when the analyst runs as a controller-local child instead of a placed sandbox. */
+    placement: controllerReviewerPlacementSchema.nullable(),
     model_base_url: z.url(),
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     recovery: controllerSavedJudgeInvocationSchema.shape.recovery,
   })
   .strict()
   .refine((input) => {
+    const placement = input.placement;
+    if (!placement) {
+      return true;
+    }
     const identity = analysisSourceIdentity(input.source);
     return (
-      input.placement.scope.org_id === identity.org_id &&
-      input.placement.scope.execution_id === identity.execution_id &&
-      input.placement.scope.request_id === input.analysis_id &&
+      placement.scope.org_id === identity.org_id &&
+      placement.scope.execution_id === identity.execution_id &&
+      placement.scope.request_id === input.analysis_id &&
       input.trials.some(
         (trial) =>
-          trial.entry.trial_id === input.placement.scope.trial_id &&
-          trial.entry.attempt === input.placement.scope.attempt,
+          trial.entry.trial_id === placement.scope.trial_id &&
+          trial.entry.attempt === placement.scope.attempt,
       )
     );
   }, 'Analysis reviewer placement must belong to this exact tenant, request and source attempt.');

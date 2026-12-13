@@ -15,22 +15,27 @@ import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { reader } from '../../supervision/capture/files.ts';
-import { boundedRuntimeScope } from './bounded-scope.ts';
-import { childPodGreeting, isCredentialFreeChild } from './child-profile.ts';
+import { localRuntimeScope, type RuntimeBounds } from './bounded-scope.ts';
+import { childPodGreeting, isCredentialFreeChild, isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
+import { executeReview } from '../review/execute-review.ts';
+import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { executeKubernetesReview } from '../review/kubernetes/execute.ts';
-import { reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime/runtime-images.ts';
 import { addControllerObservationCopies } from './observation-copies.ts';
 
 const uid = process.getuid ? process.getuid() : undefined;
+const pod = process.env['MALM_CHILD_POD'] === '1';
 try {
-  if (!isCredentialFreeChild(uid, Object.keys(process.env))) {
+  if (
+    pod
+      ? !isCredentialFreeChild(uid, Object.keys(process.env))
+      : !isCredentialFreeLocal(Object.keys(process.env))
+  ) {
     throw new Error('Saved grading requires its unprivileged credential-free profile.');
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
-  const pod = process.env['MALM_CHILD_POD'] === '1';
-  let limits: Awaited<ReturnType<typeof boundedRuntimeScope>>;
+  let limits: { bounds: RuntimeBounds; memoryPeak: () => Promise<string> };
   let podProfile: 'offline' | 'online' = 'offline';
   /** The systemd child proves its private netns; a child pod's policy is the proof. */
   let privateNamespace = true;
@@ -43,15 +48,24 @@ try {
     });
     podProfile = greeting.profile === 'online' ? 'online' : 'offline';
     process.stdout.write(greeting.greeting + '\n');
-    limits = greeting;
+    limits = {
+      bounds: greeting.bounds,
+      memoryPeak: async () => (await readFile(join(greeting.cgroup, 'memory.peak'), 'utf8')).trim(),
+    };
   } else {
-    limits = await boundedRuntimeScope();
-    const interfaces = (await readFile('/proc/self/net/dev', 'utf8'))
-      .split('\n')
-      .filter((line) => line.includes(':'))
-      .map((line) => line.split(':')[0]?.trim());
-    privateNamespace = !interfaces.some((name) => name !== 'lo');
-    if (!reviewing && !privateNamespace) {
+    // A controller-local child runs in the controller's container on the chosen Docker daemon.
+    limits = await localRuntimeScope();
+    if (reviewing) {
+      const interfaces = (await readFile('/proc/self/net/dev', 'utf8'))
+        .split('\n')
+        .filter((line) => line.includes(':'))
+        .map((line) => line.split(':')[0]?.trim());
+      privateNamespace = !interfaces.some((name) => name !== 'lo');
+    } else if (
+      (await readFile('/proc/self/net/dev', 'utf8'))
+        .split('\n')
+        .some((line) => line.includes(':') && line.split(':')[0]?.trim() !== 'lo')
+    ) {
       throw new Error('Saved grading requires its private network namespace.');
     }
   }
@@ -123,7 +137,6 @@ try {
       if (!attempt.judge_state) {
         throw new Error('Saved reviewing needs its frozen independent-review state.');
       }
-      const catalog = await readRuntimeImages();
       const result = await judgeAssignedTrials(
         input.directory,
         {
@@ -147,7 +160,12 @@ try {
             },
           ],
           prepareRuntime: async (reviewer) => {
+            if (!input.placement) {
+              // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
+              return prepareReviewRuntime(reviewer, stop.signal);
+            }
             const recipe = await reviewRuntimeRecipe(reviewer);
+            const catalog = await readRuntimeImages();
             const image = selectRuntimeImage(catalog.images, 'judge', [
               `${reviewer.kind}@${recipe.clientVersion}`,
             ]);
@@ -168,12 +186,14 @@ try {
           execute: async (job) => {
             let response;
             try {
-              response = await executeKubernetesReview(job, {
-                directory: input.directory,
-                python: input.python,
-                placement: input.placement,
-                ...(input.recovery ? { recovery: input.recovery } : {}),
-              });
+              response = input.placement
+                ? await executeKubernetesReview(job, {
+                    directory: input.directory,
+                    python: input.python,
+                    placement: input.placement,
+                    ...(input.recovery ? { recovery: input.recovery } : {}),
+                  })
+                : await executeReview(job);
             } catch (error) {
               reviewerCapture.uncertain = true;
               throw error;
@@ -304,7 +324,7 @@ try {
           bytes: encoded.bytes.length,
           resources: {
             ...limits.bounds,
-            memory_peak: (await readFile(join(limits.cgroup, 'memory.peak'), 'utf8')).trim(),
+            memory_peak: await limits.memoryPeak(),
           },
         }),
       ) + '\n',

@@ -74,6 +74,18 @@ evidence straight onto the controller's disk, and capture seals it there.
 A provider run's admission is the per-organization sandbox cap
 (`CONTROLLER_SANDBOXES_PER_ORG`) instead of the host memory check.
 
+### Reviews and analysis without Kubernetes
+
+A review or an analysis needs a reviewer sandbox only on Kubernetes. When the
+organization selected a Docker or provider sandbox, the controller runs the same
+`controller-judge.js` / `controller-analysis.js` entries as children of its own
+container and starts the reviewer or analyst in a hardened container on that
+Docker daemon. Nothing is planned, placed, granted or released through the
+Kubernetes adapter. The saved action and the analysis record a local-child stop
+proof (`controller_local_child_v1`) instead of a pod proof: the child cannot
+outlive the controller's container. Preparation still runs on Kubernetes until
+it moves to the sandbox.
+
 ## Cancellation and recovery
 
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the

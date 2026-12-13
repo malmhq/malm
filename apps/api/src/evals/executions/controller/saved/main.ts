@@ -16,7 +16,9 @@ import { renewAutomaticJudge } from '../actions/automatic-judge.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
-import { childHostProof, childRetained } from '../runtime/child-pod.ts';
+import { childRetained } from '../runtime/child-pod.ts';
+import { controllerHostProof } from '../runtime/host-proof.ts';
+import { readControllerSandboxMode } from '../sandbox/selection.ts';
 import { runSavedReviewers } from './parallel.ts';
 import { discardExhaustedReviewer } from '../reviewers/runtime.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
@@ -39,7 +41,7 @@ const savedTrialUnit = (action: SavedAction) => (trial: string) => {
 
 /** Prove the parent unit and every trial unit of `work` stopped. */
 const savedStopProof = async (
-  config: ExecutionControllerConfig,
+  host: { config: ExecutionControllerConfig; pool: Database },
   action: SavedAction,
   work: SavedWork,
 ) => {
@@ -47,9 +49,11 @@ const savedStopProof = async (
   return controllerSavedStopSchema.parse({
     protocol: 'controller_saved_stop_v1',
     scope: action.scope,
-    host: await childHostProof(config, controllerSavedIdentity(action).unit, [
-      ...new Set(work.trials.map((trial) => trialUnit(trial.trial_id))),
-    ]),
+    host: await controllerHostProof(host.config, {
+      mode: await readControllerSandboxMode(host.pool, action.scope.org_id),
+      unit: controllerSavedIdentity(action).unit,
+      units: [...new Set(work.trials.map((trial) => trialUnit(trial.trial_id)))],
+    }),
   });
 };
 
@@ -79,7 +83,7 @@ const settleWithoutRuntime = async (
       work.cancelled ? 'cancelled' : 'failed',
     );
   }
-  const stopped = await savedStopProof(config, action, work);
+  const stopped = await savedStopProof({ config, pool }, action, work);
   await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id }, stopped);
   return true;
 };
@@ -172,7 +176,7 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
 const admitQueued = async (run: SavedActionContext, work: SavedWork, concurrency: number) => {
   const queued = work.trials.filter((trial) => trial.state === 'queued');
   if (queued.length && work.controller_action.state === 'unknown') {
-    const proof = await savedStopProof(run.config, run.action, work);
+    const proof = await savedStopProof(run, run.action, work);
     await resumeControllerSavedAction(
       run.pool,
       { scope: run.scope, trial: run.action.automatic_trial_id },
@@ -203,7 +207,7 @@ const runSavedTrials = async (run: SavedActionContext, work: SavedWork, concurre
       await runTrial(trial);
     }
   }
-  const stopped = await savedStopProof(run.config, run.action, work);
+  const stopped = await savedStopProof(run, run.action, work);
   if (run.action.automatic_trial_id) {
     await rm(join(run.root, run.action.automatic_trial_id), { recursive: true, force: true });
   }
@@ -237,6 +241,7 @@ export const runControllerSaved = async (
     );
   }
   const lifetime = new AbortController();
+  const sandboxMode = await readControllerSandboxMode(host.pool, action.scope.org_id);
   const run = {
     ...host,
     action,
@@ -247,7 +252,7 @@ export const runControllerSaved = async (
     signal: control.signal,
     workSignal: AbortSignal.any([control.signal, lifetime.signal]),
     trialUnit: savedTrialUnit(action),
-    confirm: (unit: string) => childHostProof(host.config, unit),
+    confirm: (unit: string) => controllerHostProof(host.config, { mode: sandboxMode, unit }),
   };
   const heartbeat = keepLease(run, lifetime);
   try {

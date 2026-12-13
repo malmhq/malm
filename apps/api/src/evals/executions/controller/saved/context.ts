@@ -11,7 +11,7 @@ import {
   commitControllerSavedGrade,
   recoverControllerSavedGrade,
 } from '../actions/saved-grade.ts';
-import type { childHostProof } from '../runtime/child-pod.ts';
+import type { controllerHostProof } from '../runtime/host-proof.ts';
 import type { captureSavedReviewer } from '../reviewers/capture.ts';
 import type { SavedTransferAuthorization } from './files.ts';
 import type { controllerSavedIntentSchema, controllerSavedVerifiedSchema } from './saved.schema.ts';
@@ -37,8 +37,8 @@ export type SavedActionContext = SavedHost & {
   /** Aborts on shutdown or when the lease is lost. */
   workSignal: AbortSignal;
   trialUnit: (trial: string) => string;
-  /** Every site proves its child pods stopped and retires orphans a crash left behind. */
-  confirm: (unit: string) => ReturnType<typeof childHostProof>;
+  /** Every site proves its child stopped and retires orphans a crash left behind. */
+  confirm: (unit: string) => ReturnType<typeof controllerHostProof>;
 };
 
 /** One trial of a saved action, with the work read when the trial started. */

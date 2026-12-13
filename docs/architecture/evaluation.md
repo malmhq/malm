@@ -43,13 +43,17 @@ retry of a trial is a new **attempt** with the same trial ID.
    to object storage and records it in `attempts`.
 6. **Grade.** `apps/evals/src/grading/grade-trial.ts` applies each requirement.
    A verdict is `pass`, `fail`, `ungradable` or `error`.
-7. **Review.** `controller/reviews.ts` schedules reviewer pods
-   (`controller/reviewers/`, `apps/evals/src/review/`) that decide each
-   expectation from the evidence.
+7. **Review.** `controller/reviews.ts` schedules a reviewer
+   (`controller/reviewers/`, `apps/evals/src/review/`) that decides each
+   expectation from the evidence. On Kubernetes it is a placed reviewer pod; on
+   Docker or a provider the controller runs the same judge in its own container
+   against that Docker daemon.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis (optional).** `malm analysis start` asks a model for a
-   report-level summary (`apps/api/src/evals/analysis/`).
+   report-level summary (`apps/api/src/evals/analysis/`). The analyst follows
+   the review rule: a placed pod on Kubernetes, a controller-local child on
+   Docker or a provider.
 
 ## Saved actions
 

@@ -12,7 +12,8 @@ import { sandbox } from '../../executions/controller/sandbox/adapter.ts';
 import { copyAnalysisPlanSecret, removeAnalysisPlanSecret } from './plan-secret.ts';
 import { optionalControllerFact, saveControllerFact } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
-import { childHostProof } from '../../executions/controller/runtime/child-pod.ts';
+import { ControllerOperationError } from '../../executions/controller/diagnostics.ts';
+import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { planControllerReviewer } from '../../executions/controller/reviewers/plan.ts';
 import { captureSavedReviewer } from '../../executions/controller/reviewers/capture.ts';
@@ -88,7 +89,7 @@ type AnalysisReviewer = Awaited<ReturnType<typeof planAnalysisReviewer>>;
 const assertLaunchHistory = async (
   job: AnalysisJob,
   prepared: PreparedAnalysis,
-  reviewer: AnalysisReviewer,
+  reviewer: AnalysisReviewer | null,
 ) => {
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),
@@ -96,7 +97,7 @@ const assertLaunchHistory = async (
   );
   if (
     launched &&
-    (!reviewer.launch_requested ||
+    ((reviewer !== null && !reviewer.launch_requested) ||
       launched.input_sha256 !== prepared.inputSha256 ||
       launched.source_sha256 !== job.identity.sha256 ||
       launched.settings_sha256 !== job.row.settings_sha256)
@@ -168,14 +169,88 @@ const placeAnalyst = async (
   return { placement, recovery: undefined };
 };
 
+/** A controller-local analyst starts as this container's own child, with no sandbox to place. */
+const launchLocalAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
+  job.shutdown.throwIfAborted();
+  job.workSignal.throwIfAborted();
+  await saveControllerFact(join(job.root, 'launch.json'), {
+    input_sha256: prepared.inputSha256,
+    source_sha256: job.identity.sha256,
+    settings_sha256: job.row.settings_sha256,
+  });
+  return { placement: null, recovery: undefined };
+};
+
+/** Which sandbox one analyst run uses: this controller's Docker, a placed pod, or recovery. */
+export type AnalystRoute = 'local' | 'placed' | 'recovery';
+
+export const analystRoute = (
+  sandboxMode: AnalysisJob['sandboxMode'],
+  reviewer: { launch_requested: boolean } | null,
+): AnalystRoute => {
+  if (reviewer?.launch_requested) {
+    return 'recovery';
+  }
+  return sandboxMode === 'local' ? 'local' : 'placed';
+};
+
+/** A plan token is delivered to a Kubernetes analyst pod only; Docker and providers refuse it. */
+export const analysisPlanRefused = (sandboxMode: AnalysisJob['sandboxMode'], planAuth: boolean) =>
+  planAuth && sandboxMode === 'local';
+
+/** The sealed child one analyst run takes: a local analyst, or a placed or recovering one. */
+export const analystChildInput = (
+  target: Pick<AnalysisJob, 'unit' | 'directory'>,
+  run: {
+    invocation: object;
+    route: AnalystRoute;
+    reviewer?: { name: string; node: string };
+  },
+) => {
+  const base = {
+    unit: target.unit,
+    directory: target.directory,
+    entry: 'controller-analysis.js' as const,
+    invocation: run.invocation,
+  };
+  if (run.route === 'local') {
+    return { ...base, local: true as const };
+  }
+  return {
+    ...base,
+    diskMiB: analysisChildDiskMiB,
+    ...(run.reviewer ? { reviewer: run.reviewer } : {}),
+  };
+};
+
+/** Start the analyst on its route: this controller's Docker, a placed pod, or its capture. */
+const startAnalyst = async (
+  job: AnalysisJob,
+  prepared: PreparedAnalysis,
+  { route, reviewer }: { route: AnalystRoute; reviewer: AnalysisReviewer | null },
+) => {
+  if (route === 'local') {
+    return launchLocalAnalyst(job, prepared);
+  }
+  if (!reviewer) {
+    throw new Error('A placed analyst requires its reviewer record.');
+  }
+  return route === 'recovery'
+    ? recoverLaunchedAnalyst(job, prepared, reviewer)
+    : placeAnalyst(job, prepared, reviewer);
+};
+
+/**
+ * Place the analyst and record its launch before any model session can start. A
+ * controller-local organization skips the placement and its launch grant.
+ */
 const executeAnalyst = async (
   job: AnalysisJob,
   prepared: PreparedAnalysis,
-  { model, reviewer }: { model: AnalysisModel; reviewer: AnalysisReviewer },
+  { model, reviewer }: { model: AnalysisModel; reviewer: AnalysisReviewer | null },
 ) => {
-  const { placement, recovery } = reviewer.launch_requested
-    ? await recoverLaunchedAnalyst(job, prepared, reviewer)
-    : await placeAnalyst(job, prepared, reviewer);
+  const route = analystRoute(job.sandboxMode, reviewer);
+  const { placement, recovery } = await startAnalyst(job, prepared, { route, reviewer });
   const invocation = analysisExecutionSchema.parse({
     ...prepared.frozen.invocation,
     protocol: 'analysis_execute_v1',
@@ -186,22 +261,22 @@ const executeAnalyst = async (
     model_nonce: model.nonce,
     ...(recovery ? { recovery } : {}),
   });
+  if (route !== 'local' && !placement) {
+    throw new Error('A placed analyst requires its reviewer placement.');
+  }
   const result = await runBoundedChild(
     job.runtime,
-    {
-      unit: job.unit,
-      directory: job.directory,
-      entry: 'controller-analysis.js',
-      diskMiB: analysisChildDiskMiB,
+    analystChildInput(job, {
       invocation,
-      ...(recovery
-        ? {}
-        : { reviewer: { name: placement.identity.name, node: placement.identity.node_name } }),
-    },
+      route,
+      ...(placement && route === 'placed'
+        ? { reviewer: { name: placement.identity.name, node: placement.identity.node_name } }
+        : {}),
+    }),
     recovery ? job.signal : job.workSignal,
   );
   await saveControllerFact(join(job.root, 'runtime-exit.json'), result);
-  await childHostProof(job.config, job.unit);
+  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   return runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
 };
 
@@ -227,13 +302,22 @@ const analystPlanSecret = (
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
   const planAuth = await analysisUsesPlan(job);
   const recorded = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
+  if (recorded === null && analysisPlanRefused(job.sandboxMode, planAuth)) {
+    throw new ControllerOperationError(
+      'SANDBOX_FEATURE_UNSUPPORTED',
+      'A Claude plan analysis needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+    );
+  }
   const planSecret = analystPlanSecret(job, { prepared, planAuth, placesPod: recorded === null });
   if (planSecret) {
     await copyAnalysisPlanSecret(planSecret);
   }
   try {
     const model = await analysisModel(job, prepared, planAuth);
-    const reviewer = await planAnalysisReviewer(job, prepared, model);
+    const reviewer =
+      analystRoute(job.sandboxMode, null) === 'local'
+        ? null
+        : await planAnalysisReviewer(job, prepared, model);
     await assertLaunchHistory(job, prepared, reviewer);
     return {
       output: recorded ?? (await executeAnalyst(job, prepared, { model, reviewer })),

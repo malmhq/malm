@@ -3,6 +3,13 @@ import { join } from 'node:path';
 import { sha256 } from '@malm/contracts';
 import { controllerComputeWorkspace } from '@malm/eval-contracts';
 
+export type RuntimeBounds = {
+  memory_max: string;
+  swap_max: string;
+  pids_max: string;
+  cpu_max: string;
+};
+
 export const boundedRuntimeScope = async (compute = false) => {
   const group = (await readFile('/proc/self/cgroup', 'utf8')).trim().split('::')[1];
   if (!group) {
@@ -30,6 +37,27 @@ export const boundedRuntimeScope = async (compute = false) => {
     throw new Error('Kubernetes runtime child scope differs from its admitted profile.');
   }
   return { cgroup, bounds };
+};
+
+/**
+ * A controller-local child runs inside the controller's own container, so its bounds are
+ * the container's own cgroup limits. They are recorded best-effort, never asserted: the
+ * Docker sandbox has no separate child cgroup to prove.
+ */
+export const localRuntimeScope = async () => {
+  const read = async (name: string) =>
+    (await readFile(join('/sys/fs/cgroup', name), 'utf8').catch(() => 'max')).trim();
+  const bounds: RuntimeBounds = {
+    memory_max: await read('memory.max'),
+    swap_max: await read('memory.swap.max'),
+    pids_max: await read('pids.max'),
+    cpu_max: await read('cpu.max'),
+  };
+  return {
+    bounds,
+    memoryPeak: async () =>
+      (await readFile('/sys/fs/cgroup/memory.peak', 'utf8').catch(() => '0')).trim(),
+  };
 };
 
 export const computeGreeting = async (module: string) => {

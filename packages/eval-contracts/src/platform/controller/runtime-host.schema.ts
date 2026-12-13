@@ -56,6 +56,21 @@ export const controllerChildPodHostSchema = z
   .strict();
 
 /**
+ * Local-mode host proof: the child ran inside the controller's own container, so its
+ * process cannot outlive that container. `children_absent` is the controller's own
+ * record that no live child remains for the unit in this process.
+ */
+export const controllerLocalChildHostSchema = z
+  .object({
+    kind: z.literal('local'),
+    protocol: z.literal('controller_local_child_v1'),
+    unit: controllerChildUnitSchema,
+    children_absent: z.literal(true),
+    observed_at: z.iso.datetime(),
+  })
+  .strict();
+
+/**
  * Pod-mode preparation stop proof: the coordinator pod was deleted by its
  * recorded UID and observed absent. No systemd unit or per-pod policy exists.
  */

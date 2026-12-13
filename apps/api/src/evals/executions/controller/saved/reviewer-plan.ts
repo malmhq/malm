@@ -1,8 +1,13 @@
 import { trialForId } from '@malm/eval-contracts';
 import { readControllerSavedWork } from '../actions/saved.ts';
-import { isUnrecoverableControllerError, reportControllerError } from '../diagnostics.ts';
+import {
+  ControllerOperationError,
+  isUnrecoverableControllerError,
+  reportControllerError,
+} from '../diagnostics.ts';
 import { controllerModelCredential } from '../model.ts';
 import { planControllerReviewer } from '../reviewers/plan.ts';
+import { readControllerSandboxMode } from '../sandbox/selection.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 
@@ -99,17 +104,30 @@ const assertModelNonce = (
 
 /**
  * Resolve a reviewed trial's reviewer agent, model credential and reviewer plan; a graded trial
- * has none. Undefined once the trial is closed.
+ * has none. A non-Kubernetes organization runs the reviewer as a controller-local child, so it
+ * plans no reviewer sandbox. Undefined once the trial is closed.
  */
 export const planSavedReviewer = async (site: SavedTrialSite) => {
   const agent = frozenAgent(site);
-  const model = site.run.reviewing && agent ? await reviewerModel(site, agent) : null;
-  const reviewer = model && agent ? await planReviewer(site, model, agent) : null;
+  if (!site.run.reviewing || !agent) {
+    return { agent, model: null, reviewer: null, local: false };
+  }
+  const owned = site.trial.reviewer;
+  const local =
+    !owned && (await readControllerSandboxMode(site.run.pool, site.run.scope.org_id)) === 'local';
+  if (local && usesPlan(site, agent)) {
+    throw new ControllerOperationError(
+      'SANDBOX_FEATURE_UNSUPPORTED',
+      'A Claude plan review needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+    );
+  }
+  const model = await reviewerModel(site, agent);
+  const reviewer = local ? null : await planReviewer(site, model, agent);
   if (reviewer === undefined) {
     return undefined;
   }
   assertModelNonce(site, model);
-  return { agent, model, reviewer };
+  return { agent, model, reviewer, local };
 };
 
 /**

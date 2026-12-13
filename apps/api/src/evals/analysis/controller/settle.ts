@@ -17,7 +17,7 @@ import type { AnalystResult } from './launch.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
 import { optionalControllerFact } from '../../executions/controller/state.ts';
-import { childHostProof } from '../../executions/controller/runtime/child-pod.ts';
+import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import {
   stopSavedReviewer,
   releaseSavedReviewer,
@@ -176,7 +176,7 @@ const resumableAfterShutdown = (
 /** Settle a failed job: hold a launched analyst, release an unlaunched one. */
 export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) => {
   // The stop confirmation runs before the launch record is read (FOUND-208).
-  await childHostProof(job.config, job.unit);
+  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const observed = await currentAnalysis(job);
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),

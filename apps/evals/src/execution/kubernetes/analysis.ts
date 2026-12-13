@@ -18,18 +18,22 @@ import {
 import { writeAnalysisFile } from '../../results/analysis/storage.ts';
 import { executeKubernetesReview } from '../review/kubernetes/execute.ts';
 import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime/runtime-images.ts';
-import { reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
+import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
-import { boundedRuntimeScope } from './bounded-scope.ts';
-import { childPodGreeting, isCredentialFreeChild } from './child-profile.ts';
+import { childPodGreeting, isCredentialFreeChild, isCredentialFreeLocal } from './child-profile.ts';
+import { executeReview } from '../review/execute-review.ts';
 
 try {
   const uid = process.getuid?.();
-  if (!isCredentialFreeChild(uid, Object.keys(process.env))) {
+  const pod = process.env['MALM_CHILD_POD'] === '1';
+  if (
+    pod
+      ? !isCredentialFreeChild(uid, Object.keys(process.env))
+      : !isCredentialFreeLocal(Object.keys(process.env))
+  ) {
     throw new Error('Analysis requires its credential-free unprivileged runtime.');
   }
   const preparing = process.argv[1]?.endsWith('/controller-analysis-prepare.js') === true;
-  const pod = process.env['MALM_CHILD_POD'] === '1';
   let podProfile: 'offline' | 'online' = 'offline';
   if (pod) {
     // The controller verifies the policy and the node pid limit; the child proves its
@@ -42,8 +46,6 @@ try {
     });
     podProfile = greeting.profile === 'online' ? 'online' : 'offline';
     process.stdout.write(greeting.greeting + '\n');
-  } else {
-    await boundedRuntimeScope();
   }
   const text = await readBoundedStdin(4 * 1024 ** 2, 'Analysis invocation exceeds its bound.');
   const raw = parseJson(text);
@@ -56,7 +58,7 @@ try {
     // the fresh analyst gets its own projected token for its granted reviewer pod.
     throw new Error('Analysis profile differs from its preparation or recovery state.');
   }
-  if (!pod && offline) {
+  if (pod && offline) {
     if (
       (await readFile('/proc/self/net/dev', 'utf8'))
         .split('\n')
@@ -118,6 +120,9 @@ try {
         : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
       signal: stop.signal,
       prepareRuntime: async () => {
+        if (!input.placement) {
+          return prepareReviewRuntime(reviewer, stop.signal);
+        }
         const recipe = await reviewRuntimeRecipe(reviewer);
         const catalog = await readRuntimeImages();
         const image = selectRuntimeImage(catalog.images, 'judge', [
@@ -136,15 +141,17 @@ try {
         };
       },
       execute: (job) =>
-        executeKubernetesReview(
-          { ...job, forwardedModel: { base_url: input.model_base_url } },
-          {
-            directory: input.directory,
-            python: input.python,
-            placement: input.placement,
-            ...(input.recovery ? { recovery: input.recovery } : {}),
-          },
-        ),
+        input.placement
+          ? executeKubernetesReview(
+              { ...job, forwardedModel: { base_url: input.model_base_url } },
+              {
+                directory: input.directory,
+                python: input.python,
+                placement: input.placement,
+                ...(input.recovery ? { recovery: input.recovery } : {}),
+              },
+            )
+          : executeReview({ ...job, forwardedModel: { base_url: input.model_base_url } }),
     });
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original pod.');

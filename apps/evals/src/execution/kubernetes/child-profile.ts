@@ -16,6 +16,13 @@ const unprivilegedChildUid = 2000;
 export const isCredentialFreeChild = (uid: number | undefined, names: readonly string[]) =>
   uid === unprivilegedChildUid && !names.some((name) => secretEnvironment.test(name));
 
+/**
+ * A controller-local child runs in the controller's container rather than a pod, so it
+ * proves the same credential-free environment but not the pod uid.
+ */
+export const isCredentialFreeLocal = (names: readonly string[]) =>
+  !names.some((name) => secretEnvironment.test(name));
+
 /** Only the inspector and the online reviewer kinds differ from the offline child rule. */
 export type ChildPodProfile = 'offline' | 'inspector' | 'online';
 

@@ -68,6 +68,9 @@ vi.mock('../runtime/child-pod.ts', () => ({
 vi.mock('../runtime/child.ts', () => ({
   runBoundedChild: host.runBoundedChild,
 }));
+vi.mock('../sandbox/selection.ts', () => ({
+  readControllerSandboxMode: () => Promise.resolve('kubernetes'),
+}));
 vi.mock('../state.ts', () => ({
   optionalControllerFact: host.optionalControllerFact,
   saveControllerFact: host.saveControllerFact,

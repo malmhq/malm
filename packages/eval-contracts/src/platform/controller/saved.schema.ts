@@ -211,7 +211,8 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     protocol: z.literal('controller_saved_judge_v1'),
     /** The reviewing agent resolved at submission; may differ from the trial's agent. */
     reviewer: evalAgentSchema,
-    placement: controllerReviewerPlacementSchema,
+    /** Null when the reviewer runs as a controller-local child instead of a placed sandbox. */
+    placement: controllerReviewerPlacementSchema.nullable(),
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
@@ -224,7 +225,7 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
       .optional(),
   })
   .superRefine((input, context) => {
-    if (reviewerPlacementForeign(input.placement, input)) {
+    if (input.placement && reviewerPlacementForeign(input.placement, input)) {
       context.addIssue({
         code: 'custom',
         message: 'Reviewer placement must belong to the allocated saved action and grade.',

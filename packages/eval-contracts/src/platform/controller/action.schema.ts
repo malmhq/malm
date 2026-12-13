@@ -5,6 +5,7 @@ import { sha256Schema, checkpointReferenceSchema } from '../inputs.schema.ts';
 import { executionResourcesSchema } from '../execution.schema.ts';
 import {
   controllerChildPodHostSchema,
+  controllerLocalChildHostSchema,
   controllerPreparationPodAbsentHostSchema,
   controllerPreparationPodHostSchema,
   controllerSystemdHostSchema,
@@ -118,6 +119,9 @@ export const controllerSavedStopSchema = z
       }),
       controllerChildPodHostSchema.extend({
         unit: z.string().regex(/^malm-saved-grade-[a-f0-9]{32}$/u),
+      }),
+      controllerLocalChildHostSchema.extend({
+        unit: z.string().regex(/^malm-saved-grade-[a-f0-9]{32}(?:-[a-f0-9]{32})?$/u),
       }),
     ]),
   })
