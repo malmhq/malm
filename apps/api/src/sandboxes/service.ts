@@ -90,11 +90,12 @@ const sandboxSecret = async (
       },
     );
   }
-  const [row] = await db
+  const rows = await db
     .select({ id: secrets.id, use: secrets.use, status: secrets.status })
     .from(secrets)
-    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, name)))
-    .limit(1);
+    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, name)));
+  // A disabled secret keeps the name for its history; a later live one wins.
+  const row = rows.find((item) => item.status === 'active') ?? rows[0];
   if (!row) {
     throw new ApiError(
       404,

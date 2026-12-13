@@ -371,7 +371,7 @@ test.skipIf(!dbUrl)(
     const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
     expect(
       rows.map((row) => credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)))),
-    ).toStrictEqual([{ value: 'synthetic-replacement', history: [] }]);
+    ).toStrictEqual([{ value: 'synthetic-replacement', history: [token] }]);
     const serialized = JSON.stringify({
       created: secretMetadataSchema.parse(created.json()),
       changed: secretMetadataSchema.parse(changed.json()),
