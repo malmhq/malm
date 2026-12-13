@@ -647,6 +647,20 @@ export default tseslint.config(
       'max-lines': 'off',
     },
   },
+  {
+    // Lint debt allowed during #144: step 14 only removes the dead price-catalog, prepared-image
+    // and stop wording from these files (tracked in #359).
+    files: [
+      'apps/api/src/database/client.ts',
+      'apps/api/src/evals/analysis/submit.ts',
+      'apps/evals/src/execution/errors.ts',
+      'apps/evals/src/preparation/sources/native-executable/inspect-linux-executable.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-params': 'off',
+    },
+  },
   prettier,
   {
     files: typescriptFiles,

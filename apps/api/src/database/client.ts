@@ -8,14 +8,13 @@ export { openDatabase } from './connection.ts';
 export const checkRuntimeRole = async (pool: Database) => {
   await assertRestrictedRole(pool, 'malm_api');
   const result = await pool.execute(
-    // The global price catalog has no tenant data and no RLS by design; every other
-    // malm table must be protected so a new table cannot silently ship unprotected.
-    // Built-in identity has no RLS either: its isolation is the grant boundary, so
+    // Every malm table must be protected so a new table cannot silently ship unprotected.
+    // Built-in identity has no RLS: its isolation is the grant boundary, so
     // anything but malm_auth (or an object's owner) holding privileges in `auth`,
     // membership in malm_auth, the global read/write roles, or any superuser role,
     // or a non-superuser owning an auth object is a widened boundary. NULL ACLs use
     // acldefault so defaults count too.
-    sql`SELECT NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid AND relnamespace = 'malm'::regnamespace) AS owns_no_tables, ARRAY(SELECT c.relname::text FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p') AND c.relname NOT IN ('model_prices','model_price_syncs') AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY c.relname) AS unprotected_tables, (SELECT count(*)::int FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p')) AS malm_tables, ARRAY(SELECT DISTINCT offender FROM (
+    sql`SELECT NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid AND relnamespace = 'malm'::regnamespace) AS owns_no_tables, ARRAY(SELECT c.relname::text FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY c.relname) AS unprotected_tables, (SELECT count(*)::int FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p')) AS malm_tables, ARRAY(SELECT DISTINCT offender FROM (
       SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END || ': ' || g.privilege_type || ' on auth' AS offender
       FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) g
       WHERE n.nspname='auth' AND g.grantee <> n.nspowner AND g.grantee NOT IN (SELECT oid FROM pg_roles WHERE rolname='malm_auth')

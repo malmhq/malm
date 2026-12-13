@@ -10,7 +10,7 @@ const sourceChanged = () =>
 /**
  * Whether a finalized controller report exists for the execution. A running or unacknowledged
  * execution has no finalized report: the results reader reports that as an unavailable checkpoint
- * (a present `controller_action` or prepared image) or as a missing saved baseline. Both mean
+ * (a present `controller_action`) or as a missing saved baseline. Both mean
  * "no report" here; any other failure keeps its own meaning.
  */
 export const finalizedReportExists = async (read: () => Promise<unknown>): Promise<boolean> => {
