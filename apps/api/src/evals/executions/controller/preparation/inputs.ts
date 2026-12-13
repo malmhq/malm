@@ -1,18 +1,17 @@
 import { constants } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { lstat, mkdir, open, link, unlink, chown, chmod } from 'node:fs/promises';
-import { canonicalJson, objectChunkSchema, parseJson, toJsonValue } from '@malm/contracts';
+import { lstat, mkdir, open, link, unlink } from 'node:fs/promises';
+import { objectChunkSchema, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import {
   controllerActionClaimSchema,
   inputManifestSchema,
   inputPlanRequestSchema,
-  inputReferenceSchema,
 } from '@malm/eval-contracts';
+import type { inputReferenceSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { optionalControllerFact, saveControllerFact } from '../state.ts';
-import { controllerFactSchema } from '../config.schema.ts';
+import { saveControllerFact } from '../state.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 export const controllerExecutionRoot = (
@@ -187,103 +186,5 @@ export const stageControllerInputs = async (
   await saveControllerFact(marker, manifest);
   // The object-store hash authenticates uploaded bytes, whose JSON key order is not canonical.
   await saveControllerFact(join(directory, '.manifest-source.json'), { reference: ref, json });
-  return directory;
-};
-
-/** Trial runtimes get verified input copies, never access to the private build directory. */
-export const copyControllerInputs = async (
-  store: ObjectStore,
-  bucket: string,
-  scope: Pick<Scope, 'org_id' | 'evaluation_id' | 'execution_id'>,
-  ref: z.infer<typeof inputReferenceSchema>,
-  runtime: string,
-  signal: AbortSignal,
-) => {
-  const source = join(controllerExecutionRoot(scope), 'inputs');
-  const original = await optionalControllerFact(
-    join(source, '.manifest-source.json'),
-    controllerFactSchema,
-  );
-  let manifest;
-  let restore = false;
-  if (original) {
-    const reference = inputReferenceSchema.parse(original['reference']);
-    const json = original['json'];
-    if (
-      typeof json !== 'string' ||
-      canonicalJson(toJsonValue(reference)).hash !== canonicalJson(toJsonValue(ref)).hash ||
-      Buffer.byteLength(json) !== ref.bytes ||
-      createHash('sha256').update(json).digest('hex') !== ref.sha256
-    ) {
-      throw new Error('Frozen input manifest bytes differ from their accepted object.');
-    }
-    manifest = inputManifestSchema.parse(parseJson(json));
-  } else {
-    manifest = await optionalControllerFact(join(source, '.manifest.json'), inputManifestSchema);
-    if (manifest && canonicalJson(toJsonValue(manifest)).hash !== ref.sha256) {
-      throw new Error('Frozen input manifest differs from its original canonical reference.');
-    }
-    if (!manifest) {
-      ({ manifest } = await readFrozenInputs(store, bucket, scope, ref, signal));
-      restore = true;
-    }
-  }
-  if (manifest.org_id !== scope.org_id || manifest.evaluation_id !== scope.evaluation_id) {
-    throw new Error('Trial input scope differs from preparation.');
-  }
-  const directory = join(runtime, 'inputs');
-  await mkdir(directory, { mode: 0o700 });
-  const sealed = new Set([directory]);
-  for (const file of manifest.files) {
-    const target = join(directory, file.path);
-    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-    for (
-      let parent = dirname(target);
-      parent === directory || parent.startsWith(directory + '/');
-      parent = dirname(parent)
-    ) {
-      sealed.add(parent);
-    }
-    signal.throwIfAborted();
-    const output = await open(
-      target,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-      0o440,
-    );
-    try {
-      if (restore) {
-        const body = await store.readVerified({ bucket, ...file }, signal);
-        try {
-          await output.writeFile(body, { signal });
-        } finally {
-          body.destroy();
-        }
-      } else {
-        await output.writeFile(await readInput(join(source, file.path), file), { signal });
-      }
-      await output.chown(0, 2000);
-      await output.sync();
-    } finally {
-      await output.close();
-    }
-    for (let parent = dirname(target); parent.startsWith(directory); parent = dirname(parent)) {
-      const folder = await open(
-        parent,
-        constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-      );
-      try {
-        await folder.sync();
-      } finally {
-        await folder.close();
-      }
-    }
-  }
-  // The controller has no DAC override, so it cannot write into a directory it
-  // has already handed to uid 2000. Keep every directory private while the
-  // files are written, then seal them deepest first.
-  for (const parent of [...sealed].sort((left, right) => right.length - left.length)) {
-    await chmod(parent, 0o550);
-    await chown(parent, 0, 2000);
-  }
   return directory;
 };

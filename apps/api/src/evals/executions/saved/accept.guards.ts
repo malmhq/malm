@@ -110,7 +110,6 @@ const rerunHeld = (row: AdmissionDecisionRow) =>
   row.selection.manifest === null ||
   !row.is_materialized ||
   row.preparation === null ||
-  row.prepared_image === null ||
   row.output_reserved ||
   row.live_attempt;
 

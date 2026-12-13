@@ -1,57 +1,33 @@
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { ApiError, canonicalJson, sameJson, sha256, toJsonValue } from '@malm/contracts';
+import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   controllerTrialCheckpointSchema,
   controllerSavedTrialCheckpointSchema,
   controllerSavedGradeInvocationSchema,
   controllerSavedJudgeInvocationSchema,
 } from '@malm/eval-contracts';
-import {
-  grantControllerSavedTransfer,
-  recoverControllerSavedTransfer,
-  grantControllerSavedGrade,
-} from '../actions/saved-grade.ts';
+import { grantControllerSavedTransfer, grantControllerSavedGrade } from '../actions/saved-grade.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
-import { saveControllerFact } from '../state.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { stageControllerObservation } from '../observation-grading.ts';
-import { controllerSavedIntentSchema } from './saved.schema.ts';
 import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
-import { prepareProviderReview } from '../reviewers/provider.ts';
+import { startProviderReview } from '../reviewers/provider.ts';
 
 /** The sealed inputs one trial is graded from. */
 export type SavedInputs = Awaited<ReturnType<typeof readSavedInputs>>;
 export type SavedLaunch = NonNullable<Awaited<ReturnType<typeof planSavedLaunch>>>;
 
-/** Grant transfer budget: from the live owner, or from the original grant of a recovered review. */
-export const grantSavedTransfer = async (site: SavedTrialSite, bytes: number, operations = 1) => {
-  const { run, work, trial, intent } = site;
-  if (work.eligible || !run.action.automatic_trial_id) {
-    await grantControllerSavedTransfer(
-      run.pool,
-      { scope: run.scope, trial: trial.trial_id },
-      { bytes, operations },
-    );
-    return;
-  }
-  if (!intent) {
-    throw new ApiError(
-      409,
-      'EXECUTION_OWNERSHIP_STALE',
-      'Fresh saved work requires its live owner.',
-    );
-  }
-  await recoverControllerSavedTransfer(
-    run.pool,
-    { scope: run.scope, trial: trial.trial_id },
-    { invocation: intent.invocation_sha256, bytes, operations },
+/** Charge a read against the saved action's transfer allowance. */
+export const grantSavedTransfer = (site: SavedTrialSite, bytes: number, operations = 1) =>
+  grantControllerSavedTransfer(
+    site.run.pool,
+    { scope: site.run.scope, trial: site.trial.trial_id },
+    { bytes, operations },
   );
-};
 
 const readBaseline = async (site: SavedTrialSite) => {
   const { run, trial } = site;
@@ -130,14 +106,13 @@ export const readSavedInputs = async (site: SavedTrialSite) => {
   };
 };
 
-/** The launch fingerprint: its recipe is persisted in launch markers and must never change. */
-const expectedIntent = (
-  site: SavedTrialSite,
+/** The launch fingerprint recorded with the trial's grant. */
+const launchFingerprint = (
   invocation: SavedInputs['invocation'],
   reviewed: NonNullable<Awaited<ReturnType<typeof planSavedReviewer>>>,
 ) => {
   const { model } = reviewed;
-  const fingerprint = model
+  return model
     ? canonicalJson(
         toJsonValue({
           invocation,
@@ -146,35 +121,15 @@ const expectedIntent = (
         }),
       ).hash
     : canonicalJson(toJsonValue(invocation)).hash;
-  return controllerSavedIntentSchema.parse({
-    scope: site.run.scope,
-    artifact_sha256: site.run.action.artifact_sha256,
-    trial_id: site.trial.trial_id,
-    grade_id: site.trial.grade_id,
-    invocation_sha256: fingerprint,
-    unit: site.unit,
-  });
 };
 
-/** Plan the reviewer and the launch marker. Undefined once the trial is closed. */
+/** Plan the reviewer and the launch fingerprint. Undefined once the trial is closed. */
 export const planSavedLaunch = async (site: SavedTrialSite, inputs: SavedInputs) => {
   const reviewed = await planSavedReviewer(site);
-  if (!reviewed) {
-    return undefined;
-  }
-  const expected = expectedIntent(site, inputs.invocation, reviewed);
-  const { intent, issued, trial } = site;
-  if (
-    (intent && !sameJson(intent, expected)) ||
-    (issued && !sameJson(issued, expected)) ||
-    (trial.request_sha256 && trial.request_sha256 !== expected.invocation_sha256)
-  ) {
-    throw new Error('Saved grading changed its original input or launch marker.');
-  }
-  return { ...reviewed, expected };
+  return reviewed && { ...reviewed, fingerprint: launchFingerprint(inputs.invocation, reviewed) };
 };
 
-/** A queued trial launches only while eligible and leased. Returns false once it is closed. */
+/** A queued trial launches only while eligible. Returns false once it is closed. */
 const launchAllowed = async (site: SavedTrialSite) => {
   const { run, work } = site;
   if (work.eligible && !run.workSignal.aborted) {
@@ -190,7 +145,7 @@ const launchAllowed = async (site: SavedTrialSite) => {
 /** The sealed reviewer entry every saved review runs. */
 const sealedReviewEntry = 'controller-judge.js' as const;
 
-type PreparedProviderReview = Awaited<ReturnType<typeof prepareProviderReview>>;
+type PreparedProviderReview = Awaited<ReturnType<typeof startProviderReview>>;
 const noCleanup = () => Promise.resolve();
 
 /** A provider organization's reviewer runs in the sandbox its trials use. */
@@ -202,7 +157,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
   if (!agent) {
     throw new Error('A provider review requires its frozen reviewer agent.');
   }
-  return prepareProviderReview({
+  return startProviderReview({
     config: run.runtime,
     pool: run.pool,
     scope: run.scope,
@@ -233,7 +188,6 @@ const reviewInvocationFor = async (
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',
       reviewer: launch.agent,
-      placement: null,
       ...(prepared ? { provider: prepared.sandbox } : {}),
       python: run.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,
@@ -261,48 +215,35 @@ const launchChildInput = (run: {
     : { ...base, entry: 'controller-grade.js' as const, invocation: inputs.invocation };
 };
 
-/**
- * Stage, mark and grant a queued trial once, then run its grading child. Returns false once the
- * trial is closed; a started trial passes through untouched.
- */
+/** Stage and grant a queued trial, then run its grading child. Returns false once the trial is closed. */
 export const launchQueuedTrial = async (
   site: SavedTrialSite,
   inputs: SavedInputs,
   launch: SavedLaunch,
 ) => {
   const { run, trial } = site;
-  if (trial.state !== 'queued') {
-    return true;
-  }
   if (!(await launchAllowed(site))) {
     return false;
   }
   run.confirm(site.unit);
-  if (!site.intent) {
-    await stageControllerSavedFiles(
-      run,
-      { directory: site.target, files: inputs.staged, authorization: site.authorization },
-      run.workSignal,
-    );
-    await saveControllerFact(join(site.directory, 'grade-requested.json'), launch.expected);
-  }
-  // A resumed attempt may still own the staged tree; the controller reads
-  // and writes observation copies inside it.
+  await stageControllerSavedFiles(
+    run,
+    { directory: site.target, files: inputs.staged, trial: trial.trial_id },
+    run.workSignal,
+  );
   await reclaimTreeFromRuntime(site.target);
   await inputs.observe();
   const granted = await grantControllerSavedGrade(
     run.pool,
     { scope: run.scope, trial: trial.trial_id },
-    launch.expected.invocation_sha256,
+    launch.fingerprint,
   );
   if (!granted) {
-    throw new Error('Saved launch grant is uncertain; inspect the original revision.');
+    throw new Error('Saved launch grant is uncertain; the trial reruns from the start.');
   }
-  await saveControllerFact(join(site.directory, 'launch-requested.json'), launch.expected);
   const { review, cleanup } = await reviewInvocationFor(site, inputs, launch);
-  let result;
   try {
-    result = await runBoundedChild(
+    await runBoundedChild(
       run.runtime,
       launchChildInput({ site, inputs, launch, review }),
       run.workSignal,
@@ -310,7 +251,6 @@ export const launchQueuedTrial = async (
   } finally {
     await cleanup();
   }
-  await saveControllerFact(join(site.directory, `grade-exit-${randomUUID()}.json`), result);
   run.confirm(site.unit);
   return true;
 };

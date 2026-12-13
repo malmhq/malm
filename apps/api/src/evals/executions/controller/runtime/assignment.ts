@@ -8,7 +8,7 @@ import {
 } from '@malm/eval-contracts';
 import type { ControllerScope, PlanAuth, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { copyControllerInputs, controllerExecutionRoot } from '../preparation/inputs.ts';
+import { controllerExecutionRoot } from '../preparation/inputs.ts';
 import { reclaimDirectoryFromRuntime } from '../runtime-directory.ts';
 import { saveControllerFact } from '../state.ts';
 import type { RuntimeMember } from './members.ts';
@@ -86,33 +86,17 @@ export const runtimeEnvironment = ({ first, members, provider }: EnvironmentPlan
   return environment;
 };
 
-const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: RuntimePlan) => {
+const runtimeInputs = ({ scope, first }: RuntimePlan) => {
   const { work } = first;
-  if (work.prepared_image) {
-    return copyControllerInputs(
-      store,
-      config.S3_BUCKET,
-      {
-        org_id: scope.org_id,
-        evaluation_id: work.evaluation_id,
-        execution_id: scope.execution_id,
-      },
-      work.input_manifest,
-      runtime,
-      shutdown,
-    );
-  }
   // A local preparation already staged the frozen inputs beside its candidate;
   // the provider runtime reads them from there.
-  return Promise.resolve(
-    join(
-      controllerExecutionRoot({
-        org_id: scope.org_id,
-        evaluation_id: work.evaluation_id,
-        execution_id: scope.execution_id,
-      }),
-      'inputs',
-    ),
+  return join(
+    controllerExecutionRoot({
+      org_id: scope.org_id,
+      evaluation_id: work.evaluation_id,
+      execution_id: scope.execution_id,
+    }),
+    'inputs',
   );
 };
 
@@ -194,7 +178,7 @@ export const prepareRuntimeAssignment = async (plan: RuntimePlan) => {
   // copy writes inside it, so take it back first.
   await reclaimDirectoryFromRuntime(runtime);
   const profile = runtimeProfile(plan);
-  const inputs = await runtimeInputs(plan);
+  const inputs = runtimeInputs(plan);
   const assignment = assignedExecution(plan, {
     profile,
     environment: runtimeProviderEnvironment(plan),

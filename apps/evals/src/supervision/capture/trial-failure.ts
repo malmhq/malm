@@ -63,8 +63,7 @@ const authRejectionCause = (
 };
 
 /**
- * The gateway answers every no-credit provider error with 402, which Claude reports as a status
- * in its result. Show the text from that status on, since stderr may follow it.
+ * A provider answers a no-credit error with 402, which Claude reports as a status in its result. Show the text from that status on, since stderr may follow it.
  */
 const creditExhaustionCause = (
   exception: HarborException,

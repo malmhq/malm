@@ -124,8 +124,8 @@ const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) 
 
 /**
  * The single function the controller calls for a model credential. It reads the
- * organization's `model` secret named after the agent's provider instead of a
- * gateway grant, so an absent or disabled secret refuses the run. Only an agent
+ * organization's `model` secret named after the agent's provider, so an absent
+ * or disabled secret refuses the run. Only an agent
  * of the execution's plan kind skips the provider secret; every other agent
  * keeps its provider route.
  */

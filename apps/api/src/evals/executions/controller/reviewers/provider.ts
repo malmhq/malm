@@ -1,3 +1,8 @@
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { parseJson } from '@malm/contracts';
+import { providerReviewRecordSchema } from './provider.schema.ts';
+import { ControllerOperationError } from '../diagnostics.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
 import { providerReviewSandboxSchema } from '@malm/eval-contracts';
@@ -5,12 +10,58 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
+import { providerControl } from '../sandbox/provider-control.ts';
 import {
+  controllerProviderKeyFile,
   providerKeyPath,
   readSandboxProviderKey,
   removeProviderKeyFile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
+
+const providerReviewRecord = 'provider-review.json';
+
+/**
+ * Rerun, never resume: stop every provider sandbox a review under `root` started, found by its
+ * labels. A review whose record or key file is missing started nothing this host can stop.
+ */
+export const stopProviderReviews = async (config: ExecutionControllerConfig, root: string) => {
+  const files = await readdir(root, { recursive: true }).catch(() => []);
+  for (const file of files.filter((name) => basename(name) === providerReviewRecord)) {
+    const record = providerReviewRecordSchema.parse(
+      parseJson(await readFile(join(root, file), 'utf8')),
+    );
+    const keyFile = controllerProviderKeyFile(config, record.key_file);
+    // The child removes the key file once it has exited, which is after its sandbox stopped.
+    if (
+      await access(keyFile).then(
+        () => false,
+        () => true,
+      )
+    ) {
+      continue;
+    }
+    const found = await providerControl.find(config, {
+      provider: record.provider,
+      labels: record.labels,
+      keyFile,
+    });
+    if (
+      found &&
+      !(await providerControl.kill(config, {
+        provider: record.provider,
+        sandboxId: found.sandbox_id,
+        keyFile,
+      }))
+    ) {
+      throw new ControllerOperationError(
+        'SANDBOX_PROVIDER_UNREACHABLE',
+        'The sandbox provider did not confirm the kill; retry the requeue.',
+      );
+    }
+    await removeProviderKeyFile(config, record.key_file);
+  }
+};
 
 /**
  * Prepare the provider sandbox one saved review or analysis runs in. The model key is
@@ -75,6 +126,8 @@ export const prepareProviderReview = async ({
       'malm.io/org': scope.org_id,
       'malm.io/execution': scope.execution_id,
       'malm.io/purpose': 'review',
+      // One review per label set, so a requeue stops exactly this sandbox.
+      'malm.io/review': sessionId,
     },
     model_secret: { name, ...modelProxyRule(secret.provider) },
     key_file: keyFile,
@@ -86,4 +139,19 @@ export const prepareProviderReview = async ({
     sandbox,
     cleanup: () => removeProviderKeyFile(config, keyFile),
   };
+};
+
+/**
+ * Prepare a provider review and record its labels beside the key file, so a requeue can find and
+ * stop the sandbox its child created.
+ */
+export const startProviderReview = async (input: Parameters<typeof prepareProviderReview>[0]) => {
+  const review = await prepareProviderReview(input);
+  const { provider, labels, key_file: keyFile } = review.sandbox;
+  await writeFile(
+    join(input.directory, providerReviewRecord),
+    JSON.stringify({ provider, labels, key_file: keyFile }),
+    { mode: 0o600 },
+  );
+  return review;
 };

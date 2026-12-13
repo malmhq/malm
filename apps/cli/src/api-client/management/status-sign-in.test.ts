@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCli } from '../../cli.ts';
@@ -51,12 +51,6 @@ const status = async () => {
 test('once signed in, status points at setup instead of asking to verify access', async () => {
   const fixture = join(import.meta.dirname, '../../../../../fixtures/local-eval-run/pass');
   await cp(fixture, project, { recursive: true });
-  // eval.lock.json, not eval.json, carries the evaluation id.
-  const config = await readFile(join(fixture, 'eval.json'), 'utf8');
-  await writeFile(
-    join(project, 'eval.json'),
-    config.replace(/^\s*"evaluation_id": [^\n]*\n/mu, ''),
-  );
   vi.stubEnv('MALM_API_KEY', 'fixture-only-key');
   const organization = { id: '20000000-0000-4000-8000-000000000001', status: 'active' };
   identity.mockResolvedValue({ actor: { kind: 'api-key', id: 'key_fixture' }, organization });

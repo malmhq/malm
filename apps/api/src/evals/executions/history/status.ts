@@ -3,12 +3,12 @@ import {
   checkpointReferenceSchema,
   controllerExecutionResultHeadSchema,
   controllerResultHeadSchema,
-  kubernetesExecutionStatusSchema,
+  executionStatusDetailSchema,
   type executionCapacityWaitSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type {
-  kubernetesStatusExecutionSchema,
+  statusDetailExecutionSchema,
   ExecutionAttemptStatusRow,
   ExecutionReviewStatusRow,
 } from './status.schema.ts';
@@ -18,9 +18,9 @@ import { countReviews } from './status-reviews.ts';
 
 type Attempt = ExecutionAttemptStatusRow;
 type Review = ExecutionReviewStatusRow;
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
-type Status = z.infer<typeof kubernetesExecutionStatusSchema>;
-type KubernetesStatusInput = {
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
+type Status = z.infer<typeof executionStatusDetailSchema>;
+type StatusDetailInput = {
   execution: Execution;
   attempts: Attempt[];
   reviews: Review[];
@@ -36,7 +36,6 @@ type KubernetesStatusInput = {
 type ResultHead =
   z.infer<typeof controllerExecutionResultHeadSchema> | z.infer<typeof controllerResultHeadSchema>;
 type AttemptCounts = ReturnType<typeof countAttempts>;
-type ReviewCounts = ReturnType<typeof countReviews>;
 
 const iso = (value: string) => new Date(value).toISOString();
 const latest = (values: (string | null)[]) =>
@@ -59,11 +58,7 @@ const trialHeadAttempt = (head: z.infer<typeof controllerResultHeadSchema>, atte
       attempt.checkpoint_sha256 === head.manifest_sha256,
   );
 
-const cleanupWaitExplanation = (
-  wait: AttemptCounts['wait'],
-  release: AttemptCounts['release'],
-  reviewRelease: ReviewCounts['review_release'],
-) =>
+const cleanupWaitExplanation = (wait: AttemptCounts['wait'], release: AttemptCounts['release']) =>
   captureWaitExplanation(wait) ??
   (release.pending_receipt > 0
     ? {
@@ -72,17 +67,11 @@ const cleanupWaitExplanation = (
           'Trial release is committed; the release acknowledgement receipt is still pending.',
         trials: release.pending_receipt,
       }
-    : reviewRelease.pending > 0
-      ? {
-          code: 'awaiting_reviewer_cleanup' as const,
-          message: 'Reviewer workspace cleanup is still pending.',
-          trials: reviewRelease.pending,
-        }
-      : null);
+    : null);
 
 // Only queued trials wait on capacity; a recorded wait on a stopped execution is stale.
 const capacityExplanation = (
-  input: KubernetesStatusInput,
+  input: StatusDetailInput,
   trials: Status['trials'],
   total: number,
 ): Status['wait'] =>
@@ -108,7 +97,7 @@ const resultHead = (value: unknown): ResultHead | null => {
   return reportHead.success ? reportHead.data : singleHead.success ? singleHead.data : null;
 };
 
-const headScopeMatches = (head: ResultHead, input: KubernetesStatusInput) => {
+const headScopeMatches = (head: ResultHead, input: StatusDetailInput) => {
   const { execution } = input;
   return (
     head.org_id === execution.org_id &&
@@ -121,7 +110,7 @@ const headScopeMatches = (head: ResultHead, input: KubernetesStatusInput) => {
   );
 };
 
-const reportState = (input: KubernetesStatusInput, cleanupPending: boolean) => {
+const reportState = (input: StatusDetailInput, cleanupPending: boolean) => {
   const head = resultHead(input.report.head);
   const checkpoint = checkpointReferenceSchema.safeParse(input.report.checkpoint);
   const ready =
@@ -186,7 +175,7 @@ const executionStage = (
         (activeFinalization ? 'finalizing' : execution.status));
 };
 
-export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
+export const buildStatusDetail = (input: StatusDetailInput): Status => {
   const { execution, attempts } = input;
   const total = Math.max(
     execution.selection_manifest?.count ?? execution.selected_trials.length,
@@ -194,18 +183,18 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
   );
   const unmaterialized = classifyUnmaterialized(total - attempts.length, input.unmaterialized);
   const { trials, capture, release, wait, times } = countAttempts(attempts, unmaterialized);
-  const { review_release, automatic_reviews, times: reviewTimes } = countReviews(input);
+  const { automatic_reviews, times: reviewTimes } = countReviews(input);
   const verdicts = verdictCounts(attempts, total);
-  const waitExplanation = cleanupWaitExplanation(wait, release, review_release);
+  const waitExplanation = cleanupWaitExplanation(wait, release);
   const reviewActive = automatic_reviews.queued + automatic_reviews.requested > 0;
-  const cleanupPending = release.pending_receipt > 0 || review_release.pending > 0;
+  const cleanupPending = release.pending_receipt > 0;
   const report = reportState(input, cleanupPending);
   const activeFinalization = finalizationActive(
     execution,
     cleanupPending,
     waitExplanation !== null || reviewActive,
   );
-  return kubernetesExecutionStatusSchema.parse({
+  return executionStatusDetailSchema.parse({
     observed_at: latest([
       ...times.claimedAt,
       ...times.startedAt,
@@ -229,7 +218,6 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     verdicts,
     capture,
     release,
-    review_release,
     report,
     timings: {
       requested_at: earliest(times.claimedAt),

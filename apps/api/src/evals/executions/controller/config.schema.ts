@@ -25,7 +25,6 @@ export const executionControllerConfigSchema = z
     CONTROLLER_ID: z.uuid(),
     CONTROLLER_METRICS_PORT: z.coerce.number().int().min(1024).max(65535).default(3115),
     CONTROLLER_TRIALS_PER_RUNTIME: z.coerce.number().int().min(1).default(1),
-    CONTROLLER_ADMISSION_ENABLED: z.enum(['0', '1']).default('1'),
     CONTROLLER_TRIAL_STAGING_CLEANUP: z.enum(['0', '1']).default('0'),
     CONTROLLER_STATE_DIRECTORY: absolute,
     CONTROLLER_RUNTIME_DIRECTORY: absolute,
@@ -101,7 +100,7 @@ export const controllerLaunchFactSchema = z
 export const controllerRequestedFactSchema = z
   .object({
     scope: controllerScopeSchema,
-    unit: z.string().regex(/^malm-kube-[a-f0-9]{32}$/u),
+    unit: z.string().regex(/^malm-trial-[a-f0-9]{32}$/u),
     artifact_sha256: sha256Schema,
     runtime_directory: absolute,
     placement_protocol: z.literal('journal_before_create_v1').optional(),

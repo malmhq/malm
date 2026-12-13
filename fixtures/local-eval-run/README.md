@@ -21,7 +21,6 @@ folders to scratch space so the relative paths still resolve, then set up and su
 bash fixtures/local-eval-run/build-claude-fixtures.sh
 fixture_dir=$(mktemp -d)
 cp -R fixtures/local-eval-run/claude-pass fixtures/local-eval-run/claude-fail "$fixture_dir/"
-sed -i.bak '/"evaluation_id"/d' "$fixture_dir"/claude-*/eval.json # setup rejects the test-only id
 malm eval setup --config "$fixture_dir/claude-pass/eval.json"
 malm eval execute --evaluation <evaluation_id>
 malm execution watch --evaluation <evaluation_id> --execution <execution_id>

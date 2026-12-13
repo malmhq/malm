@@ -150,7 +150,7 @@ describe.skipIf(!dbUrl)(
       };
       const committed = await committedTiming();
       expect(committed?.['output_committed_at']).toMatch(/^\d{4}-\d{2}-\d{2} /u);
-      await finishAnalysis(controller, scope, { status: 'completed', output, released: true });
+      await finishAnalysis(controller, scope, { status: 'completed', output });
       expect(await committedTiming()).toStrictEqual(committed);
       expect(await transferUsage()).toStrictEqual({
         bytes: 1536,
@@ -201,7 +201,6 @@ describe.skipIf(!dbUrl)(
       expect.assert(failed);
       await finishAnalysis(controller, analysisControllerScope(failed, fixture.controller), {
         status: 'error',
-        released: true,
       });
       const failedRow = await fixture.tenant((client) =>
         readAnalysis(client, fixture.org, fresh.id),

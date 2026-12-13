@@ -158,11 +158,11 @@ const admitTrialRound = async (loop: ControllerLoop, pass: AdmissionPass) => {
   return progress;
 };
 
-/** Admit up to 32 new trial attempts per pass while admission is enabled. */
-export const admitTrialAttempts = async (loop: ControllerLoop, admitting: boolean) => {
+/** Admit up to 32 new trial attempts per pass. */
+export const admitTrialAttempts = async (loop: ControllerLoop) => {
   resetSandboxSelections();
   const pass: AdmissionPass = { admission: { admitted: 0 } };
-  for (let round = 0; admitting && round < 32 && pass.admission.admitted < 32; round++) {
+  for (let round = 0; round < 32 && pass.admission.admitted < 32; round++) {
     if (!(await admitTrialRound(loop, pass))) {
       break;
     }

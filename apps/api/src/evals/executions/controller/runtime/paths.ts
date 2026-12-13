@@ -14,7 +14,7 @@ export const controllerRuntimeLocation = (
   }
   const id = group ? controllerRuntimeGroupId(group) : hash.slice(0, 32);
   return {
-    unit: 'malm-kube-' + id,
+    unit: 'malm-trial-' + id,
     directory: group
       ? join(state, 'groups', scope.execution_id, id, 'runtime')
       : join(state, 'runs', scope.execution_id, scope.trial_id, String(scope.attempt), 'runtime'),

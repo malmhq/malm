@@ -5,13 +5,8 @@ import { controllerTrialCheckpointSchema, checkpointFileSchema } from '../checkp
 import { checkpointReferenceSchema, inputPathSchema, sha256Schema } from '../inputs.schema.ts';
 import { gradeWorkRequestSchema } from '../execution.schema.ts';
 import { savedCheckpointLimits } from '../capture/limits.ts';
-import {
-  controllerRuntimeResultSchema,
-  controllerReviewerPlacementSchema,
-} from './runtime.schema.ts';
-import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
-import { providerControlRequestSchema, providerReviewSandboxSchema } from './provider.schema.ts';
-import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
+import { controllerRuntimeResultSchema } from './runtime.schema.ts';
+import { providerReviewSandboxSchema } from './provider.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { planLoginFileSchema } from '../plan.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -30,35 +25,12 @@ export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
   })
   .strict();
 
-export const controllerReviewerCaptureSchema = z
-  .object({
-    protocol: z.literal('controller_reviewer_capture_v1'),
-    identity: kubernetesPodIdentitySchema,
-    directory: z.string().startsWith('/').max(4096),
-    files: z.array(checkpointFileSchema).max(194),
-    reader_stopped: z.literal(true),
-  })
-  .strict();
-
 export const controllerSavedGradeReplySchema = z
   .object({
     path: z.string().startsWith('/').max(4096),
     sha256: checkpointReferenceSchema.shape.sha256,
     bytes: z.number().int().positive().max(savedCheckpointLimits.metadata),
     resources: controllerRuntimeResultSchema.shape.resources,
-  })
-  .strict();
-
-export const controllerSavedReviewerSchema = z
-  .object({
-    protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: providerControlRequestSchema,
-    intent: sandboxIntentSchema,
-    identity: sandboxSchema.nullable(),
-    placement_requested: z.boolean(),
-    launch_requested: z.boolean(),
-    /** A release after capture, a release without one, or proof that it never existed. */
-    release_proof: sandboxProofSchema.nullable(),
   })
   .strict();
 
@@ -189,74 +161,25 @@ const controllerSavedInvocationSchema = savedInvocationObjectSchema.superRefine(
   },
 );
 
-const reviewerPlacementForeign = (
-  placement: z.infer<typeof controllerReviewerPlacementSchema>,
-  { scope, revision }: SavedInvocation,
-) =>
-  placement.scope.org_id !== scope.org_id ||
-  placement.scope.execution_id !== scope.execution_id ||
-  placement.scope.request_id !== scope.request_id ||
-  placement.scope.controller_id !== scope.controller_id ||
-  placement.scope.trial_id !== revision.trial_id ||
-  placement.scope.attempt !== revision.attempt ||
-  placement.context_id !== revision.grade_id;
-
 export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSchema.safeExtend({
   protocol: z.literal('controller_saved_grade_v1'),
 });
-
-/** A placed or provider reviewer reads no controller-local plan login. */
-const sandboxReviewerWithLogin = (input: {
-  placement?: unknown;
-  provider?: unknown;
-  plan_login_file?: unknown;
-}) => Boolean((input.placement || input.provider) && input.plan_login_file);
 
 export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema
   .safeExtend({
     protocol: z.literal('controller_saved_judge_v1'),
     /** The reviewing agent resolved at submission; may differ from the trial's agent. */
     reviewer: evalAgentSchema,
-    /** Null when the reviewer runs as a controller-local child instead of a placed sandbox. */
-    placement: controllerReviewerPlacementSchema.nullable(),
     /** Set when the reviewer runs in a sandbox of the organization's provider. */
     provider: providerReviewSandboxSchema.optional(),
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
-    /**
-     * The plan login a controller-local reviewer mounts read-only; a placed
-     * reviewer reads its own plan Secret instead.
-     */
+    /** The plan login a controller-local reviewer mounts read-only. */
     plan_login_file: planLoginFileSchema.optional(),
-    recovery: z
-      .object({
-        capture: controllerReviewerCaptureSchema,
-        status: z.enum(['cancelled', 'unknown']),
-      })
-      .strict()
-      .optional(),
   })
   .superRefine((input, context) => {
-    if (input.placement && input.provider) {
-      context.addIssue({
-        code: 'custom',
-        message: 'A reviewer runs either in a placed sandbox or in a provider sandbox, not both.',
-      });
-    }
-    if (input.provider && input.recovery) {
-      context.addIssue({
-        code: 'custom',
-        message: 'A provider review is never replayed from a captured reviewer sandbox.',
-      });
-    }
-    if (input.placement && reviewerPlacementForeign(input.placement, input)) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Reviewer placement must belong to the allocated saved action and grade.',
-      });
-    }
-    if (sandboxReviewerWithLogin(input)) {
+    if (input.provider && input.plan_login_file) {
       context.addIssue({
         code: 'custom',
         path: ['plan_login_file'],

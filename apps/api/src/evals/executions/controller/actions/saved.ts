@@ -26,41 +26,6 @@ export const staleSavedAction = () =>
     'Preserve the original saved action and its allocated revisions.',
   );
 
-const resumable = ({ row, action }: SavedActionHold) =>
-  action.phase === 'saved' && action.state === 'unknown' && !row.cancelled && row.organization_live;
-
-/** Only never-granted revisions can continue after all original children have closed. */
-export const resumeControllerSavedAction = (pool: Database, target: SavedActionTarget) =>
-  withSavedControllerAction(pool, target, async (hold) => {
-    const { client, action, owner } = hold;
-    const { scope } = target;
-    if (!resumable(hold)) {
-      return;
-    }
-    const automaticTrial = action.automatic_trial_id ?? null;
-    const held = await client.execute(
-      sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND (${automaticTrial}::text IS NULL OR trial_id=${automaticTrial}) AND state IN ('requested','unknown') LIMIT 1`,
-    );
-    if (held.rows.length) {
-      throw staleSavedAction();
-    }
-    const next = {
-      ...action,
-      state: 'requested' as const,
-      saved: { active: false },
-    };
-    if (action.automatic_trial_id && owner.source !== 'action') {
-      await persistSavedAction(client, scope, { owner, action: next });
-      return;
-    }
-    await client.execute(
-      sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
-    await client.execute(
-      sql`UPDATE malm.executions SET status='running',updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
-    );
-  });
-
 export const pendingControllerSavedActions = async (pool: Database, controllerId: string) => {
   const candidates = await pool.execute(
     sql`SELECT * FROM malm.pending_controller_saved_actions(32)`,
@@ -226,7 +191,7 @@ export const finishControllerSavedAction = (pool: Database, target: SavedActionT
     const pending = await client.execute(
       sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid
         AND (${automaticTrial}::text IS NULL OR trial_id=${automaticTrial})
-        AND (state IN ('queued','requested','unknown') OR (reviewer->>'placement_requested'='true' AND reviewer->'release_proof'='null'::jsonb)) LIMIT 1`,
+        AND state IN ('queued','requested') LIMIT 1`,
     );
     if (pending.rows.length) {
       throw staleSavedAction();

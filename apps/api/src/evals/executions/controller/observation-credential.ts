@@ -31,8 +31,8 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
 /**
  * Read the exact pinned observer row in the controller's org scope. The after
  * phase runs once the attempt is released, so this deliberately carries no
- * startable gate; it proves the controller still owns the attempt's identity
- * and epoch, then reads the tenant-scoped connection.
+ * startable gate; it proves the controller still owns the attempt's identity,
+ * then reads the tenant-scoped connection.
  */
 export const readObservationConnection = async (
   pool: Database,

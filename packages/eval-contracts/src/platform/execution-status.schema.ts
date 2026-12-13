@@ -23,13 +23,8 @@ export const executionWaitSchema = z
     trials: z.number().int().positive(),
   })
   .strict();
-const kubernetesExecutionWaitSchema = executionWaitSchema.extend({
-  code: z.enum([
-    ...executionWaitCodes,
-    'awaiting_receipt',
-    'awaiting_reviewer_cleanup',
-    'machine_capacity',
-  ] as const),
+const executionDetailWaitSchema = executionWaitSchema.extend({
+  code: z.enum([...executionWaitCodes, 'awaiting_receipt', 'machine_capacity'] as const),
 });
 /** Why the controller holds queued trials: the binding resource and one trial's reservation. */
 export const executionCapacityWaitSchema = z
@@ -63,17 +58,16 @@ const executionCount = z.number().int().nonnegative();
 const countTotal = (counts: Record<string, number>) =>
   Object.values(counts).reduce((sum, value) => sum + value, 0);
 /** Every per-trial tally covers the selection; reviews never exceed it. */
-const statusCountsMatch = (status: z.infer<typeof kubernetesStatusCountsSchema>) => {
+const statusCountsMatch = (status: z.infer<typeof statusDetailCountsSchema>) => {
   const { total: reviews, ...reviewCounts } = status.automatic_reviews;
   const exact = [status.trials, status.capture, status.release, status.verdicts];
   return (
     exact.every((counts) => countTotal(counts) === status.total) &&
-    countTotal(status.review_release) <= status.total &&
     countTotal(reviewCounts) === reviews &&
     reviews <= status.total
   );
 };
-export const kubernetesExecutionStageSchema = z.enum([
+export const executionStageSchema = z.enum([
   'queued',
   'preparing',
   'requested',
@@ -85,12 +79,12 @@ export const kubernetesExecutionStageSchema = z.enum([
   'cancelled',
   'unknown',
 ]);
-const kubernetesStatusCountsSchema = z
+const statusDetailCountsSchema = z
   .object({
     observed_at: z.iso.datetime().nullable(),
-    stage: kubernetesExecutionStageSchema,
+    stage: executionStageSchema,
     total: executionCount,
-    wait: kubernetesExecutionWaitSchema.nullable(),
+    wait: executionDetailWaitSchema.nullable(),
     /** The recorded launch cause of each failed or incomplete trial, in selection order. */
     trial_failures: z.array(controllerTrialFailureSchema).max(256).default([]),
     /** Why preparation failed before any trial could start; null when it did not. */
@@ -145,14 +139,6 @@ const kubernetesStatusCountsSchema = z
         unverified: executionCount,
       })
       .strict(),
-    review_release: z
-      .object({
-        verified: executionCount,
-        pending: executionCount,
-        not_started: executionCount,
-      })
-      .strict()
-      .default({ verified: 0, pending: 0, not_started: 0 }),
     report: z
       .object({
         ready: z.boolean(),
@@ -172,7 +158,7 @@ const kubernetesStatusCountsSchema = z
       .strict(),
   })
   .strict();
-export const kubernetesExecutionStatusSchema = kubernetesStatusCountsSchema.superRefine(
+export const executionStatusDetailSchema = statusDetailCountsSchema.superRefine(
   (status, context) => {
     if (!statusCountsMatch(status)) {
       context.addIssue({

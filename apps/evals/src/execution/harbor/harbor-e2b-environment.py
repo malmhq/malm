@@ -150,15 +150,10 @@ class MalmE2BEnvironment(E2BEnvironment):
 
     @classmethod
     async def kill_by_id(cls, sandbox_id):
-        """Kill a sandbox by id; True only when E2B confirms the kill."""
+        """Kill a sandbox by id; a sandbox E2B no longer knows (404, False) is already stopped."""
         from e2b import AsyncSandbox
-        from e2b.exceptions import SandboxNotFoundException
 
-        try:
-            await AsyncSandbox.kill(sandbox_id)
-        except SandboxNotFoundException:
-            pass
-        # E2B answers False for a sandbox Harbor already stopped: gone is the goal.
+        await AsyncSandbox.kill(sandbox_id)
         return True
 
     def __init__(self, *args, malm_provider=None, **kwargs):

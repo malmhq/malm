@@ -260,7 +260,11 @@ export const admitAnalysis = async (
     }
     // Recheck cancellation and new evidence inside the allocation transaction; the stored
     // source must equal the selection this caller previewed.
-    const current = await selectReadyAnalysis(client, org, scope.evaluation, scope.execution);
+    const current = await selectReadyAnalysis(client, {
+      org,
+      evaluation: scope.evaluation,
+      execution: scope.execution,
+    });
     if (
       current.scope.request_id !== source.scope.request_id ||
       current.selection.sha256 !== source.selection.sha256
@@ -271,7 +275,7 @@ export const admitAnalysis = async (
         'Evidence changed. Preview again; no analysis was submitted.',
       );
     }
-    stored = storedReadySource(current.config, current.selection, current.rows, current.scope);
+    stored = storedReadySource(current);
   } else {
     if (
       !selection ||
@@ -324,7 +328,7 @@ export const admitAnalysis = async (
       and(
         eq(analyses.org_id, org),
         eq(analyses.execution_id, scope.execution),
-        sql`(${analyses.status} IN ('queued','preparing','running','recovery_required') OR (${analyses.reviewer} IS NOT NULL AND ${analyses.released_at} IS NULL))`,
+        sql`${analyses.status} IN ('queued','preparing','running')`,
       ),
     )
     .limit(1);
@@ -376,7 +380,7 @@ export const cancelAnalysis = async (
   client: Transaction,
   row: z.infer<typeof analysisStatusRowSchema>,
 ) => {
-  if (['queued', 'preparing', 'running', 'recovery_required'].includes(row.status)) {
+  if (['queued', 'preparing', 'running'].includes(row.status)) {
     await client
       .update(analyses)
       .set({ cancel_requested_at: new Date(), updated_at: new Date() })
@@ -384,7 +388,7 @@ export const cancelAnalysis = async (
         and(
           eq(analyses.org_id, row.org_id),
           eq(analyses.id, row.id),
-          sql`${analyses.status} IN ('queued','preparing','running','recovery_required')`,
+          sql`${analyses.status} IN ('queued','preparing','running')`,
         ),
       );
   }

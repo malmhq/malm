@@ -110,7 +110,7 @@ test('a changed request never replaces the last accepted watch snapshot', async 
       ...execution,
       status: 'completed',
       work_request: { request_id: next, action_revision: 2, action: 'execute' },
-      kubernetes_status: { stage: 'completed' },
+      status_detail: { stage: 'completed' },
     });
   try {
     const observed = watchExecution(account, {
@@ -191,8 +191,7 @@ test('result reads carry each recorded trial launch cause', async () => {
   boundary.evidence.mockResolvedValue({
     execution: {
       ...execution,
-      kubernetes_status: {
-        review_release: { verified: 0, pending: 0, not_started: 0 },
+      status_detail: {
         trial_failures: [cause],
       },
     },
@@ -246,7 +245,7 @@ test('an incomplete terminal watch without judge guidance points to saved result
 });
 
 test('a terminal execution reporting a missing observation with no pending cleanup ends unverified', async () => {
-  const kubernetes_status = {
+  const status_detail = {
     observed_at: null,
     stage: 'completed' as const,
     total: 1,
@@ -285,7 +284,6 @@ test('a terminal execution reporting a missing observation with no pending clean
       unreleased: 0,
       unverified: 0,
     },
-    review_release: { verified: 0, pending: 0, not_started: 0 },
     report: { ready: false, status: null },
     timings: {
       requested_at: null,
@@ -297,12 +295,12 @@ test('a terminal execution reporting a missing observation with no pending clean
       review_committed_at: null,
     },
   };
-  boundary.execution.mockResolvedValue({ ...execution, kubernetes_status });
+  boundary.execution.mockResolvedValue({ ...execution, status_detail });
   const result = await watchExecution(account, { evaluation: id, execution: id });
   expect(boundary.execution).toHaveBeenCalledTimes(1);
   expect(result).toStrictEqual({
     data: {
-      execution: { ...summary, kubernetes_status },
+      execution: { ...summary, status_detail },
       observation: {
         reason: 'terminal',
         grading: 'incomplete',
@@ -378,18 +376,17 @@ test('a watch timeout preserves the last stage and same-request continuation wit
 });
 
 test('a cancelled execution with every stop and release verified reports the release and exits 3', async () => {
-  const kubernetes_status = {
+  const status_detail = {
     stage: 'cancelled',
     total: 1,
     wait: null,
     release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 },
-    review_release: { verified: 0, pending: 0, not_started: 0 },
   };
   boundary.execution.mockResolvedValue({
     ...execution,
     status: 'cancelled',
     cancel_requested_at: '2026-12-07T08:00:00.000Z',
-    kubernetes_status,
+    status_detail,
   });
   const result = await watchExecution(account, { evaluation: id, execution: id });
   expect(result.exitCode).toBe(3);
@@ -399,24 +396,19 @@ test('a cancelled execution with every stop and release verified reports the rel
 
 test.each([
   { release: { verified: 0, pending_receipt: 1, not_started: 0, unreleased: 0, unverified: 0 } },
-  { release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 } },
-])(
-  'a release with pending receipt or reviewer cleanup stays unverified: %j',
-  async ({ release }) => {
-    vi.useFakeTimers();
-    const kubernetes_status = {
-      stage: 'cancelled',
-      total: 1,
-      wait: null,
-      release,
-      review_release: { verified: 0, pending: release.verified, not_started: 0 },
-    };
-    boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', kubernetes_status });
-    try {
-      const result = await watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
-      expect(result.data.observation.resource_release).toBe('unverified');
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
+])('a release with a pending receipt stays unverified: %j', async ({ release }) => {
+  vi.useFakeTimers();
+  const status_detail = {
+    stage: 'cancelled',
+    total: 1,
+    wait: null,
+    release,
+  };
+  boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', status_detail });
+  try {
+    const result = await watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
+    expect(result.data.observation.resource_release).toBe('unverified');
+  } finally {
+    vi.useRealTimers();
+  }
+});

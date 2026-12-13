@@ -8,11 +8,7 @@ import {
   controllerExecutionCheckpointSchema,
   controllerResultEntrySchema,
 } from './controller/results.schema.ts';
-import {
-  controllerSavedTrialCheckpointSchema,
-  controllerSavedJudgeInvocationSchema,
-} from './controller/saved.schema.ts';
-import { controllerReviewerPlacementSchema } from './controller/runtime.schema.ts';
+import { controllerSavedTrialCheckpointSchema } from './controller/saved.schema.ts';
 import { planLoginFileSchema } from './plan.schema.ts';
 import { providerReviewSandboxSchema } from './controller/provider.schema.ts';
 import { evalAgentSchema } from '../config/eval-agent.schema.ts';
@@ -228,40 +224,17 @@ export const analysisExecutionSchema = analysisPreparationSchema
     protocol: z.literal('analysis_execute_v1'),
     input_sha256: sha256Schema,
     python: z.string().startsWith('/'),
-    /** Null when the analyst runs as a controller-local child instead of a placed sandbox. */
-    placement: controllerReviewerPlacementSchema.nullable(),
     /** Set when the analyst runs in a sandbox of the organization's provider. */
     provider: providerReviewSandboxSchema.optional(),
     model_base_url: z.url(),
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
     plan_login_file: planLoginFileSchema.optional(),
-    recovery: controllerSavedJudgeInvocationSchema.shape.recovery,
   })
   .strict()
-  .refine((input) => !input.placement || !input.provider, {
-    error: 'Analysis runs either in a placed sandbox or in a provider sandbox, not both.',
-  })
   .refine((input) => !input.provider || !input.plan_login_file, {
     error: 'A provider analyst reads no controller-local plan login.',
-  })
-  .refine((input) => {
-    const placement = input.placement;
-    if (!placement) {
-      return true;
-    }
-    const identity = analysisSourceIdentity(input.source);
-    return (
-      placement.scope.org_id === identity.org_id &&
-      placement.scope.execution_id === identity.execution_id &&
-      placement.scope.request_id === input.analysis_id &&
-      input.trials.some(
-        (trial) =>
-          trial.entry.trial_id === placement.scope.trial_id &&
-          trial.entry.attempt === placement.scope.attempt,
-      )
-    );
-  }, 'Analysis reviewer placement must belong to this exact tenant, request and source attempt.');
+  });
 
 export const analysisRequestSchema = z
   .object({
@@ -296,15 +269,7 @@ export const analysisStatusSchema = z
     is_settings_current: z.boolean(),
     settings_sha256: sha256Schema,
     reviewer: analysisReviewerSchema,
-    status: z.enum([
-      'queued',
-      'preparing',
-      'running',
-      'completed',
-      'error',
-      'cancelled',
-      'recovery_required',
-    ]),
+    status: z.enum(['queued', 'preparing', 'running', 'completed', 'error', 'cancelled']),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     finished_at: z.iso.datetime().nullable(),

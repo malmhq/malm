@@ -6,23 +6,14 @@ import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import type { readControllerSavedWork } from '../actions/saved.ts';
-import {
-  closeControllerSavedGrade,
-  commitControllerSavedGrade,
-  recoverControllerSavedGrade,
-} from '../actions/saved-grade.ts';
+import { closeControllerSavedGrade, commitControllerSavedGrade } from '../actions/saved-grade.ts';
 import type { controllerHostProof } from '../runtime/host-proof.ts';
 import type { ControllerSandboxMode } from '../sandbox/selection.ts';
-import type { captureSavedReviewer } from '../reviewers/capture.ts';
-import type { SavedTransferAuthorization } from './files.ts';
-import type { controllerSavedIntentSchema, controllerSavedVerifiedSchema } from './saved.schema.ts';
 
 export type SavedHost = { config: ExecutionControllerConfig; pool: Database; store: ObjectStore };
 export type SavedAction = z.infer<typeof controllerExecutionActionSchema>;
 export type SavedWork = Awaited<ReturnType<typeof readControllerSavedWork>>;
 export type SavedTrialRow = SavedWork['trials'][number];
-export type SavedReviewer = NonNullable<SavedTrialRow['reviewer']>;
-type SavedIntent = z.infer<typeof controllerSavedIntentSchema>;
 
 /** What every step of one saved action shares. */
 export type SavedActionContext = SavedHost & {
@@ -40,7 +31,7 @@ export type SavedActionContext = SavedHost & {
   trialUnit: (trial: string) => string;
   /** The organization's sandbox route captured when the action started. */
   sandboxMode: ControllerSandboxMode;
-  /** The provider a review runs in; null for Kubernetes and local Docker. */
+  /** The provider a review runs in; null for local Docker. */
   sandboxProvider: string | null;
   /** Every site proves its child stopped and retires orphans a crash left behind. */
   confirm: (unit: string) => ReturnType<typeof controllerHostProof>;
@@ -55,14 +46,8 @@ export type SavedTrialBase = {
   directory: string;
 };
 
-/** A trial with its launch markers; recovery may move `target` to an offline attempt. */
-export type SavedTrialSite = SavedTrialBase & {
-  target: string;
-  recovery: Awaited<ReturnType<typeof captureSavedReviewer>> | undefined;
-  intent: SavedIntent | null;
-  issued: SavedIntent | null;
-  authorization: SavedTransferAuthorization;
-};
+/** A trial about to run: `target` is the tree its grading child works in. */
+export type SavedTrialSite = SavedTrialBase & { target: string };
 
 /** Refuse a state directory the runtime could redirect or write. */
 export const assertPrivateDirectory = async (path: string, message: string) => {
@@ -94,12 +79,7 @@ export const closeSavedTrial = (run: SavedActionContext, trial: string, cancelle
     cancelled ? 'cancelled' : 'failed',
   );
 
-/** An automatic review that lost its eligibility recovers its grade instead of committing it. */
 export const recordSavedGrade = (
   base: SavedTrialBase,
-  head: z.infer<typeof controllerSavedVerifiedSchema>['head'],
-  invocation: string,
-) =>
-  base.run.action.automatic_trial_id && !base.work.eligible
-    ? recoverControllerSavedGrade(base.run.pool, base.run.scope, { head, invocation })
-    : commitControllerSavedGrade(base.run.pool, base.run.scope, head);
+  head: Parameters<typeof commitControllerSavedGrade>[2],
+) => commitControllerSavedGrade(base.run.pool, base.run.scope, head);

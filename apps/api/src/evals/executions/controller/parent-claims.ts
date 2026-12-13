@@ -24,20 +24,17 @@ const automaticReviewCandidates = async (loop: ControllerLoop) => {
   });
 };
 
-const claimAutomaticReview = async (loop: ControllerLoop, admitting: boolean) => {
+const claimAutomaticReview = async (loop: ControllerLoop) => {
   const { config, pool, report } = loop;
   let parent;
   for (const candidate of await automaticReviewCandidates(loop)) {
-    const { trial_id: trial, recovering, ...scope } = candidate;
-    if (!recovering && !admitting && config.CONTROLLER_ADMISSION_ENABLED !== '1') {
-      continue;
-    }
+    const { trial_id: trial, ...scope } = candidate;
     try {
       parent =
         (await claimAutomaticJudge(
           pool,
           { scope, trial },
-          { artifact: config.CONTROLLER_RUNTIME_SHA256, admitting },
+          { artifact: config.CONTROLLER_RUNTIME_SHA256 },
         )) ?? undefined;
       if (parent) {
         break;
@@ -113,15 +110,15 @@ const claimPendingPreparation = async (loop: ControllerLoop) => {
 };
 
 /** Claim new parent work in priority order: automatic review, report, saved, preparation. */
-export const claimNewParentAction = async (loop: ControllerLoop, admitting: boolean) => {
-  let parent = await claimAutomaticReview(loop, admitting);
-  if (!parent && loop.config.CONTROLLER_ADMISSION_ENABLED === '1') {
+export const claimNewParentAction = async (loop: ControllerLoop) => {
+  let parent = await claimAutomaticReview(loop);
+  if (!parent) {
     parent = await claimPendingReport(loop);
   }
-  if (!parent && admitting) {
+  if (!parent) {
     parent = await claimSavedAction(loop);
   }
-  if (!parent && admitting) {
+  if (!parent) {
     parent = await claimPendingPreparation(loop);
   }
   return parent;

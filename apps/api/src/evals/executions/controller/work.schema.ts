@@ -6,7 +6,6 @@ import {
   executionResourcesSchema,
   trialSelectionManifestSchema,
   inputReferenceSchema,
-  controllerPreparedImageSchema,
   workRequestSchema,
   planAuthSchema,
 } from '@malm/eval-contracts';
@@ -14,7 +13,6 @@ import {
 export const controllerWorkRowSchema = z.object({
   evaluation_id: z.uuid(),
   input_manifest: inputReferenceSchema,
-  prepared_image: controllerPreparedImageSchema.nullable(),
   config: mtestEvalConfigSchema,
   candidate: preparedEvalCandidateSchema,
   selection: z.array(trialSelectionSchema),

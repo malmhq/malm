@@ -1,11 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import {
-  controllerNoStartProofSchema,
-  controllerInClusterHostSchema,
-  controllerLaunchAbandonedCause,
-} from '@malm/eval-contracts';
+import { controllerNoStartProofSchema, controllerLaunchAbandonedCause } from '@malm/eval-contracts';
 import type { ControllerFailureCause, ControllerScope } from '@malm/eval-contracts';
 import { releaseUnstartedTrial } from './ownership-release.ts';
 import { ControllerOperationError, reportControllerError } from './diagnostics.ts';
@@ -36,11 +32,7 @@ const noStartProof = (facts: RecoveryFacts, removed: boolean, cause: ControllerF
     scope,
     workspace_absent: true,
     placement: removed ? 'removed' : 'not_requested',
-    host: controllerInClusterHostSchema.parse({
-      unit: runtime.unit,
-      runner: 'in_cluster',
-      observed_at: new Date().toISOString(),
-    }),
+    host: { unit: runtime.unit, observed_at: new Date().toISOString() },
     cause,
     observed_at: new Date().toISOString(),
   });

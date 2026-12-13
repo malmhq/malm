@@ -187,7 +187,6 @@ export const containerSpecification = async (
       ...image.Config.Labels,
       'com.malm.evaluation-run': preparation.owner.execution_id,
       'com.malm.request-id': preparation.owner.request_id,
-      'com.malm.owner-epoch': String(preparation.owner.owner_epoch),
       'com.malm.preparation-operation': operation,
       'com.malm.preparation-kind': 'probe-v1',
       'com.malm.preparation-owner': canonicalJson(toJsonValue(preparation)).hash,

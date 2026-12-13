@@ -30,7 +30,6 @@ export type AdmissionDecisionRow = Pick<
 > & {
   /** Presence is all the rerun guard reads; the stored shapes stay validated on read. */
   preparation: unknown;
-  prepared_image: unknown;
 };
 
 export type AdmissionScope = { org: string; evaluation: string; execution: string };

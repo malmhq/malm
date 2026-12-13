@@ -24,20 +24,3 @@ export const localAnalystPlanLogin = (job: AnalysisJob, plan: PlanAuth | null) =
         directory: join(job.root, 'plan-login'),
       })
     : undefined;
-
-/** Refuse a replay of a local session that may already have run. */
-export const localLaunchRefusal = (request: {
-  recorded: unknown;
-  launched: unknown;
-}): Error | undefined => {
-  const { recorded, launched } = request;
-  if (recorded !== null) {
-    return undefined;
-  }
-  if (launched) {
-    return new Error(
-      'The local analyst may already have run; its output is uncertain and is not replayed.',
-    );
-  }
-  return undefined;
-};

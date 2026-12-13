@@ -15,7 +15,6 @@ import type { z } from 'zod';
 import {
   analysisStatusSchema,
   checkpointReferenceSchema,
-  controllerSavedReviewerSchema,
   evalAgentSchema,
 } from '@malm/eval-contracts';
 import {
@@ -43,7 +42,6 @@ export const analyses = malm
       request_id: uuid('request_id').notNull(),
       request_sha256: text('request_sha256').notNull(),
       source: typedJson(analysisStoredSourceSchema, 'analyses.source').notNull(),
-      reviewer: typedJson(controllerSavedReviewerSchema, 'analyses.reviewer'),
       reviewer_index: integer('reviewer_index').notNull(),
       /** The agent that runs this analysis, resolved once at admission from the served review models. */
       reviewer_agent: typedJson(evalAgentSchema, 'analyses.reviewer_agent').notNull(),

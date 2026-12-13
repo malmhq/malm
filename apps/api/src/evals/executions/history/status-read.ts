@@ -6,13 +6,13 @@ import {
   executionReviewStatusRowSchema,
   executionStatusMetadataRowSchema,
   unmaterializedDispositionSchema,
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
 } from './status.schema.ts';
 import { selection, unmaterializedDisposition } from './trials.ts';
 import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
-import { buildKubernetesStatus } from './status.ts';
+import { buildStatusDetail } from './status.ts';
 
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type StatusScope = { org: string; evaluation: string; execution: Execution };
 
 const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
@@ -58,8 +58,7 @@ const readReviews = async (client: Transaction, scope: StatusScope) => {
       checkpoint->>'sha256' AS checkpoint_sha256,
       to_char(claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(launch_granted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS launch_granted_at,
-      to_char(committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS grade_committed_at,
-      reviewer
+      to_char(committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS grade_committed_at
       FROM malm.trial_actions
       WHERE org_id=${org} AND execution_id=${execution.id} AND request_id=${execution.work_request.request_id}`)
   ).rows.map((row) => executionReviewStatusRowSchema.parse(row));
@@ -90,7 +89,7 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
   return metadataRow ? executionStatusMetadataRowSchema.parse(metadataRow) : noStatusMetadata;
 };
 
-export const readKubernetesStatus = async (client: Transaction, scope: StatusScope) => {
+export const readStatusDetail = async (client: Transaction, scope: StatusScope) => {
   const attemptRows = await readAttemptRows(client, scope);
   const attempts = attemptRows
     .filter((row) => row['trial_id'] !== null)
@@ -100,7 +99,7 @@ export const readKubernetesStatus = async (client: Transaction, scope: StatusSco
   );
   const reviews = await readReviews(client, scope);
   const metadata = await readStatusMetadata(client, scope);
-  return buildKubernetesStatus({
+  return buildStatusDetail({
     execution: scope.execution,
     attempts,
     reviews,

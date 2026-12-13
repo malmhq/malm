@@ -136,7 +136,6 @@ describe('rerun resources', () => {
         organization_live: true,
         action: null,
         preparation: null,
-        prepared_image: null,
         checkpoint,
         result_head: null,
         output_reserved: false,

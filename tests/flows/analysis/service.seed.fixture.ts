@@ -285,9 +285,7 @@ export const insertReady = async (fixture: Seeded, source = fixture.readySource)
   return fixture.tenant((client) => readAnalysis(client, fixture.org, id));
 };
 export const readyOf = (fixture: Seeded) =>
-  fixture.tenant((client) =>
-    selectReadyAnalysis(client, fixture.org, fixture.evaluation, fixture.execution),
-  );
+  fixture.tenant((client) => selectReadyAnalysis(client, fixture));
 export const readyPrepared = async (fixture: Seeded) => {
   const ready = await readyOf(fixture);
   const preview = previewReadyAnalysis(ready.config, 0, ready);
@@ -301,7 +299,7 @@ export const readyPrepared = async (fixture: Seeded) => {
       reviewer_index: 0,
       replaces_existing: false,
     },
-    source: storedReadySource(ready.config, ready.selection, ready.rows, ready.scope),
+    source: storedReadySource(ready),
   };
 };
 export const executionRows = async (fixture: Seeded) =>

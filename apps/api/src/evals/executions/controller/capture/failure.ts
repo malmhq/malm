@@ -101,13 +101,12 @@ const failTrial = (
       sql`UPDATE malm.attempts SET status=CASE WHEN EXISTS(SELECT 1 FROM malm.executions e WHERE e.org_id=${scope.org_id} AND e.id=${scope.execution_id} AND e.cancel_requested_at IS NOT NULL) THEN 'cancelled' ELSE 'failed' END,retention_state='lost',failure=${toJsonValue(failure)}::jsonb,checkpoint=NULL,capture=jsonb_set(jsonb_set(capture,'{reserved_bytes}','0'),'{reserved_operations}','0'),released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE ${key}`,
     );
     // Like releaseCapturedTrial: a run with a parent report waits in `finalizing` for it; a
-    // single trial without a prepared image has no report, so it settles here.
+    // single trial has no report, so it settles here.
     await client.execute(
       sql`UPDATE malm.executions e SET status=CASE
         WHEN EXISTS(SELECT 1 FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id AND a.request_id=${scope.request_id} AND a.released_at IS NULL)
           THEN CASE WHEN e.cancel_requested_at IS NOT NULL THEN 'stopping' ELSE e.status END
-        WHEN NOT EXISTS(SELECT 1 FROM malm.execution_states s WHERE s.org_id=e.org_id AND s.execution_id=e.id AND s.prepared_image IS NOT NULL)
-          AND COALESCE((e.selection->'manifest'->>'count')::int,jsonb_array_length(e.selection->'trials'))=1
+        WHEN COALESCE((e.selection->'manifest'->>'count')::int,jsonb_array_length(e.selection->'trials'))=1
           THEN CASE WHEN e.cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE 'failed' END
         ELSE 'finalizing' END,updated_at=clock_timestamp()
         WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid`,

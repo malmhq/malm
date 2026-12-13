@@ -227,5 +227,5 @@ export const executionSummary = (execution: z.infer<typeof executionSchema>) => 
   cancel_requested_at: execution.cancel_requested_at,
   observation: execution.observation ?? null,
   ...(execution.progress ? { progress: execution.progress } : {}),
-  ...(execution.kubernetes_status ? { kubernetes_status: execution.kubernetes_status } : {}),
+  ...(execution.status_detail ? { status_detail: execution.status_detail } : {}),
 });
