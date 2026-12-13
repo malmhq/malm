@@ -1,17 +1,9 @@
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import type { EvalConfig, EvalBuild } from '@malm/eval-contracts';
-import { ensureRuntimeImage } from '../runtime/build-image.ts';
-import {
-  buildSourceImage,
-  buildToolchains,
-  mcpReadinessRecipe,
-} from '../runtime/build-source-image.ts';
-import { candidateCommand, inspectBuiltCandidate } from '../interfaces/inspect-built-candidate.ts';
-import { snapshotProject } from './snapshot-project.ts';
+import type { EvalBuild } from '@malm/eval-contracts';
+import { buildToolchains, mcpReadinessRecipe } from '../runtime/build-source-image.ts';
 
 const run = (command: string, args: string[]) => `RUN ${JSON.stringify([command, ...args])}`;
 
+/** A pinned source build the isolated builder runs for a Git checkout. */
 export const buildRecipe = (
   build: EvalBuild,
   command: string,
@@ -66,41 +58,4 @@ COPY --from=build ${JSON.stringify([`/project/${build.output}`, `/opt/malm/candi
 RUN ldd /opt/malm/candidate-bin/${command} > /tmp/candidate-libraries.txt 2>&1; ! grep -q 'not found' /tmp/candidate-libraries.txt
 ENV PATH="/opt/malm/candidate-bin:$PATH"
 ${mcpReadinessRecipe}`;
-};
-
-/** Pinned Git checkouts use the snapshot/build path. */
-export const buildProject = async (input: {
-  config: EvalConfig;
-  environment?: NodeJS.ProcessEnv;
-  projectDirectory: string;
-  preparationDirectory: string;
-  commit?: string;
-}) => {
-  const { config, preparationDirectory: directory } = input;
-  const source = config.source;
-  if (source?.kind !== 'git-repository' || !source.build) {
-    throw new Error('Expected a project source.');
-  }
-  const snapshot = await snapshotProject(
-    input.projectDirectory,
-    source.include,
-    join(directory, 'project'),
-  );
-  await writeFile(join(directory, 'project-snapshot.json'), JSON.stringify(snapshot, null, 2), {
-    mode: 0o600,
-  });
-  const command = candidateCommand(config);
-  const base = await ensureRuntimeImage(config, directory);
-  const recipe = buildRecipe(source.build, command, base.image);
-  const runtime = await buildSourceImage({ directory, base, recipe });
-  return inspectBuiltCandidate({
-    ...(input.environment ? { environment: input.environment } : {}),
-    config,
-    runtime,
-    identity: {
-      name: command,
-      sha256: snapshot.sha256,
-      ...(input.commit ? { commit: input.commit } : {}),
-    },
-  });
 };

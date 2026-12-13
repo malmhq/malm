@@ -20,6 +20,20 @@ PLAN_MODEL_ALIAS_ENV_NAMES = (
     'CLAUDE_CODE_SUBAGENT_MODEL',
 )
 
+# The candidate install: the script, its uploads and a log the evidence keeps.
+MALM_INSTALL_DIRECTORY = '/opt/malm/install'
+MALM_UPLOAD_DIRECTORY = f'{MALM_INSTALL_DIRECTORY}/upload'
+# The marker the launcher turns into a trial setup failure, never a grade.
+MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
+
+
+def _redact(text, secrets):
+    """Keep trial secret values out of the setup log the trial record carries."""
+    for value in secrets:
+        if isinstance(value, str) and len(value) >= 4:
+            text = text.replace(value, '[redacted]')
+    return text
+
 
 def plan_agent_binding(planned_agent, binding, environ=None):
     """Point a planned Claude plan agent at the gateway without saving its grant."""
@@ -93,16 +107,89 @@ def mcp_header_value(auth, reference):
 
 
 class DirectModelCredential:
-    def __init__(self, *args, direct_credential=None, plugin=None, mcp_http_auth=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        direct_credential=None,
+        plugin=None,
+        mcp_http_auth=None,
+        malm_install=None,
+        **kwargs,
+    ):
         self._direct_credential = direct_credential
         self._plugin = plugin
         # {header, key_env, prefix}: Kubernetes has no forwarder, so the agent sends the header.
         self._mcp_http_auth = mcp_http_auth
+        # The candidate install every trial runs before the agent starts.
+        self._malm_install = malm_install
         super().__init__(*args, **kwargs)
 
     def _env_sources(self):
         # Direct runs must not inherit a host's proxy URL or alternative auth.
         return (self._extra_env,)
+
+    async def install_candidate(self, environment):
+        """Install the candidate inside this sandbox, after the agent install and
+        before the agent's timer starts.
+
+        The script runs as root with the trial's own secrets in its environment and
+        with no model or sandbox secret: it is the same script ``malm eval setup``
+        checked once. A non-zero exit raises, so the trial is recorded as a setup
+        failure with the install log instead of a graded run.
+        """
+        install = self._malm_install
+        if not install:
+            return
+        script = install.get('script')
+        uploads = install.get('uploads') or []
+        env_names = install.get('env_names') or []
+        if not isinstance(script, str) or not os.path.isfile(script):
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: prepared install script missing; run malm eval setup again'
+            )
+        env = {name: os.environ[name] for name in env_names if os.environ.get(name)}
+        try:
+            await environment.exec(
+                command=f'mkdir -p {MALM_INSTALL_DIRECTORY} {MALM_UPLOAD_DIRECTORY}',
+                user='root',
+            )
+            await environment.upload_file(Path(script), f'{MALM_INSTALL_DIRECTORY}/install.sh')
+            for upload in uploads:
+                source = Path(str(upload.get('source')))
+                target = str(upload.get('target'))
+                if not source.exists():
+                    raise RuntimeError(
+                        f'{MALM_SETUP_FAILED}: prepared upload {target} is missing; run malm eval setup again'
+                    )
+                if source.is_dir():
+                    await environment.exec(command=f'mkdir -p {shlex.quote(target)}', user='root')
+                    await environment.upload_dir(source, target)
+                else:
+                    await environment.exec(
+                        command=f'mkdir -p {shlex.quote(os.path.dirname(target))}', user='root'
+                    )
+                    await environment.upload_file(source, target)
+            # The run's output is the log: nothing is written to the sandbox, so a
+            # setup that prints a secret leaves no raw copy in evidence.
+            result = await environment.exec(
+                command=f'sh {MALM_INSTALL_DIRECTORY}/install.sh 2>&1',
+                user='root',
+                env=env,
+                timeout_sec=None,
+            )
+        except RuntimeError as exc:
+            if MALM_SETUP_FAILED in str(exc):
+                raise
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
+        except Exception as exc:  # noqa: BLE001 - re-raised with the setup marker
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
+        if result.return_code != 0:
+            log = ((result.stdout or '') + (result.stderr or '')).strip()
+            raise RuntimeError(f'{MALM_SETUP_FAILED}: {_redact(log[-4096:], env.values())}')
 
     async def _upload_config_text(self, environment, *, content, remote_path, filename):
         # The Kubernetes sandbox runs the agent as an unprivileged user with no
@@ -224,10 +311,12 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
 
     async def setup(self, environment):
         if not prepared_agent_image(environment):
-            return await super().setup(environment)
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        if not await self._installed_claude_satisfies_version(environment):
-            raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
+            await super().setup(environment)
+        else:
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            if not await self._installed_claude_satisfies_version(environment):
+                raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
+        await self.install_candidate(environment)
 
 
 class PreparedCodex(DirectModelCredential, Codex):
@@ -247,10 +336,12 @@ class PreparedCodex(DirectModelCredential, Codex):
 
     async def setup(self, environment):
         if not prepared_agent_image(environment):
-            return await super().setup(environment)
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        if not await self._installed_codex_satisfies_version(environment):
-            raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
+            await super().setup(environment)
+        else:
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            if not await self._installed_codex_satisfies_version(environment):
+                raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
+        await self.install_candidate(environment)
 
     def _resolve_auth_json_path(self):
         # Ignore ambient Codex login configuration on API-key runs.
@@ -394,10 +485,12 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
 
     async def setup(self, environment):
         if not prepared_agent_image(environment):
-            return await super().setup(environment)
-        # The image is prepared already; Harbor's root installation setup is unnecessary.
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        await self.install(environment)
+            await super().setup(environment)
+        else:
+            # The image is prepared already; Harbor's root installation setup is unnecessary.
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            await self.install(environment)
+        await self.install_candidate(environment)
     async def capture_interrupted_context(self, environment):
         with tempfile.TemporaryDirectory(dir=self.logs_dir) as temporary:
             stream = Path(temporary) / 'stream.jsonl'

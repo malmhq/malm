@@ -383,8 +383,15 @@ export default tseslint.config(
     files: [
       'apps/evals/src/evidence/review/package-evidence.ts',
       'apps/evals/src/evidence/utils/read-evidence-file.ts',
+      'apps/evals/src/execution/harbor/record-trial-lifecycle.ts',
       'apps/evals/src/grading/independent/freeze-checks.ts',
       'apps/evals/src/grading/independent/grade-independent-trial.ts',
+      // The install-at-start path (#144 step 6): one branch per source kind and one
+      // record per interface kind; splitting them further would only add indirection.
+      'apps/evals/src/preparation/install/install-plan.ts',
+      'apps/evals/src/preparation/install/stage.ts',
+      'apps/evals/src/preparation/projects/build-project.ts',
+      'apps/evals/src/preparation/runtime/cli-recorder.ts',
       'apps/evals/src/results/analysis/preparation/prepare.ts',
       'apps/evals/src/results/html/components/render-scenario-table.ts',
       'apps/evals/src/results/html/render-html-report.ts',
