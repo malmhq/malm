@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { writeFileAtomic } from '../../../files.ts';
+import { CliError } from '../../../errors.ts';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
@@ -69,7 +70,11 @@ export const createPlanSecret = async (
     { input: `${JSON.stringify(manifest)}\n` },
   );
   if (result.code !== 0) {
-    throw new Error('The Claude plan Secret could not be created.');
+    throw new CliError({
+      code: 'AI_PROVIDER_SECRET_FAILED',
+      message: 'The Claude plan Secret could not be created.',
+      hint: 'Check the cluster connection, then run the evaluation again.',
+    });
   }
 };
 

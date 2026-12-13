@@ -42,11 +42,9 @@ const CLAUDE_PLAN_BLOCKED_ENV_NAMES = new Set([
 /** The trusted plugin wiring a candidate adds to one configured agent. */
 const configuredAgents = (input: WriteJobInput, planSecret: boolean) =>
   input.config.agents.map((agent, index) => {
-    const configured = configureEvaluationAgent(
-      agent,
-      index,
-      planSecret ? CLAUDE_PLAN_SECRET_TOKEN_PATH : undefined,
-    );
+    const configured = configureEvaluationAgent(agent, index, {
+      ...(planSecret ? { claude: CLAUDE_PLAN_SECRET_TOKEN_PATH } : {}),
+    });
     if (input.candidate.kind === 'plugin') {
       configured.agent.kwargs['plugin'] = configureEvaluationPlugin(agent, input.candidate);
       if (agent.kind === 'opencode') {

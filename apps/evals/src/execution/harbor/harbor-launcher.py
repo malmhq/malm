@@ -83,6 +83,11 @@ def provider_agent_binding(planned_agent):
         raise RuntimeError(
             "A Claude plan run needs Malm's Kubernetes sandbox; a provider run is not supported yet."
         )
+    if planned_agent.kwargs.get('mounted_auth_json_path'):
+        raise RuntimeError(
+            "A ChatGPT plan run needs Malm's model gateway, which this server no longer runs; "
+            'add an OpenAI model secret and run Codex on an API key.'
+        )
     direct = planned_agent.kwargs.get('direct_credential')
     if planned_agent.import_path not in DIRECT_AGENTS or not isinstance(direct, dict):
         raise RuntimeError('A provider run requires a supported API-key agent')
