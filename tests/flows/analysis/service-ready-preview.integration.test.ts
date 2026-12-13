@@ -141,9 +141,7 @@ describe.skipIf(!dbUrl)(
         released: true,
       });
       await expect(
-        first.tenant((client) =>
-          selectReadyAnalysis(client, second.org, second.evaluation, second.execution),
-        ),
+        first.tenant((client) => selectReadyAnalysis(client, second)),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect((await readyOf(second)).selection.selected).toBe(1);
       expect((await readyOf(first)).selection).toStrictEqual({

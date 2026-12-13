@@ -16,9 +16,7 @@ import { finishLocalPreparation, launchLocalPreparation } from './local.ts';
 
 /** A preparation is open only while it has no accepted candidate and its action is unfinished. */
 const preparationOpen = (work: ActionWork) =>
-  !work.prepared_image &&
-  work.controller_action.phase === 'preparation' &&
-  work.controller_action.state !== 'finished';
+  work.controller_action.phase === 'preparation' && work.controller_action.state !== 'finished';
 
 /** One preparation: the controller's own container prepares the candidate and records it, or closes with a cause. */
 export const runControllerPreparation = async ({

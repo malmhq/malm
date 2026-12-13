@@ -32,8 +32,6 @@ const harborPath = (trial: TrialRecord) =>
 
 const diagnosticFiles = [
   'trial.log',
-  'kubernetes-launch.json',
-  'kubernetes-runtime.json',
   'stdio-readiness.json',
   'steps/task/malm-outcome.json',
   'steps/debrief/agent/trajectory.json',

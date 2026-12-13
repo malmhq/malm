@@ -5,7 +5,7 @@ import {
 } from '@malm/eval-contracts';
 import { z } from 'zod';
 
-export const kubernetesStatusExecutionSchema = z.object(executionSchema.shape).pick({
+export const statusDetailExecutionSchema = z.object(executionSchema.shape).pick({
   id: true,
   org_id: true,
   evaluation_id: true,

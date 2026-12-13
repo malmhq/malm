@@ -2648,12 +2648,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "prepared_image": {
-          "name": "prepared_image",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "preparation_claimed_at": {
           "name": "preparation_claimed_at",
           "type": "timestamp (3) with time zone",

@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { resourceIdSchema } from '@malm/contracts';
 import { trialRecordSchema } from '../../execution/trial-record.schema.ts';
 
-export const executionRuntimeSchema = z.enum(['docker_v1', 'kubernetes_v1']);
 export const controllerScopeSchema = z
   .object({
     org_id: resourceIdSchema,

@@ -44,7 +44,6 @@ export const readAdmissionWorkRow = async (
       organization_live: sql<boolean>`${organizations.status}='active'`,
       action: executionStates.action,
       preparation: executionStates.preparation,
-      prepared_image: executionStates.prepared_image,
       checkpoint: executionStates.checkpoint,
       result_head: executionStates.result_head,
       output_reserved: sql<boolean>`COALESCE(${executionStates.reserved_bytes},0)<>0 OR COALESCE(${executionStates.reserved_operations},0)<>0`,

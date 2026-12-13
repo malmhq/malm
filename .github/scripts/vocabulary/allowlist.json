@@ -295,6 +295,14 @@
     "coding-agent": 3,
     "runs-identifier": 2
   },
+  "apps/evals/src/execution/children/grading.ts": {
+    "judge": 16,
+    "judge-type": 2
+  },
+  "apps/evals/src/execution/children/observation-copies.test.ts": {
+    "coding-agent": 1,
+    "judge": 1
+  },
   "apps/evals/src/execution/enumerate-trials.ts": {
     "runs-identifier": 2
   },
@@ -341,14 +349,6 @@
   },
   "apps/evals/src/execution/harbor/write-job-config.ts": {
     "coding-agent": 3
-  },
-  "apps/evals/src/execution/kubernetes/grading.ts": {
-    "judge": 16,
-    "judge-type": 2
-  },
-  "apps/evals/src/execution/kubernetes/observation-copies.test.ts": {
-    "coding-agent": 1,
-    "judge": 1
   },
   "apps/evals/src/execution/plan-interruption-failure.ts": {
     "run-type": 4
@@ -837,9 +837,6 @@
     "judge": 2
   },
   "packages/eval-contracts/src/platform/controller/observation.schema.test.ts": {
-    "coding-agent": 1
-  },
-  "packages/eval-contracts/src/platform/controller/runtime.schema.test.ts": {
     "coding-agent": 1
   },
   "packages/eval-contracts/src/platform/controller/saved.schema.ts": {

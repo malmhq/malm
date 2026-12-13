@@ -39,7 +39,7 @@ type WatchEnd = {
 
 // The API sends no `observation`; the controller's per-trial release counts are the evidence.
 const resourceRelease = (execution: Execution) => {
-  const status = execution.kubernetes_status;
+  const status = execution.status_detail;
   if (!status) {
     return execution.observation?.release ?? 'unverified';
   }
@@ -101,11 +101,11 @@ const watchResult = (state: WatchState, end: WatchEnd) => {
 
 // A terminal top-level status can still report cleanup that is explicitly
 // pending; keep observing until the acknowledgement clears.
-const releasePending = (status: Execution['kubernetes_status']) =>
+const releasePending = (status: Execution['status_detail']) =>
   (status?.release.pending_receipt ?? 0) > 0;
 
 const cleanupPending = (execution: Execution) => {
-  const status = execution.kubernetes_status;
+  const status = execution.status_detail;
   const waitCode = status?.wait?.code;
   return waitCode === 'awaiting_receipt' || releasePending(status);
 };

@@ -116,7 +116,7 @@ test.skipIf(!dbUrl)('operator suspend and resume gates the same secret over HTTP
   expect(secretMetadataSchema.parse(await resumed.json())).toStrictEqual(metadata);
 });
 
-test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', async () => {
+test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', async () => {
   const { db, runtime, controller } = fixture();
   const controllerDb = controller;
   expect.assert(controllerDb);

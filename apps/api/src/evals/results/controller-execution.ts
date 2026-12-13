@@ -41,7 +41,7 @@ export const readControllerExecutionResultRow = async (
 ) => {
   const result = await client.execute(
     sql`SELECT e.config AS config_snapshot,e.inputs AS input_manifest,e.selection->'manifest' AS selection_manifest,
-      s.preparation,s.prepared_image IS NOT NULL AS prepared_image_present,s.action AS controller_action,
+      s.preparation,s.action AS controller_action,
       s.result_head,s.checkpoint,r.request AS work_request
       FROM malm.executions e
       JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
@@ -65,7 +65,7 @@ export const readControllerExecutionResultRow = async (
   }
   const head = snapshot.result_head;
   if (head?.protocol !== 'controller_execution_results_v1') {
-    if (row.prepared_image_present || row.controller_action) {
+    if (row.controller_action) {
       throw unavailable();
     }
     return null;

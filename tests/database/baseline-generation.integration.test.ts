@@ -83,7 +83,7 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
       // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
       // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
-      // Migration 0018 drops the reviewer columns and the recovery_required analysis status.
+      // Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
@@ -121,6 +121,10 @@ describe('the baseline is generated from the next/ schemas', () => {
           )
           .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '')
           .replace('\t"plan" text,\n', '')
+          .replace(
+            '\t"preparation" jsonb,\n',
+            '\t"preparation" jsonb,\n\t"prepared_image" jsonb,\n',
+          )
           .replace('\t"outcome" jsonb,\n', '\t"outcome" jsonb,\n\t"reviewer" jsonb,\n')
           .replace(
             '\t"source" jsonb NOT NULL,\n\t"reviewer_index"',

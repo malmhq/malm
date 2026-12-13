@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import {
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
   type ExecutionAttemptStatusRow,
   type ExecutionReviewState,
   type ExecutionReviewStatusRow,
@@ -9,7 +9,7 @@ import { attemptKey } from './status-attempts.ts';
 
 type Review = ExecutionReviewStatusRow;
 type ReviewState = ExecutionReviewState;
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 
 const reviewState = (review: Review): ReviewState => {
   if (review.state === 'verified' || review.state === 'failed' || review.state === 'cancelled') {

@@ -1,4 +1,3 @@
-import { controllerComputeTokenPath } from '@malm/eval-contracts';
 import { join, relative } from 'node:path';
 import { v4 as randomUUID } from 'uuid';
 import type {
@@ -29,7 +28,6 @@ import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-
 import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
-import type { KubernetesEnvironment } from './harbor/schemas/harbor-evaluation-job.schema.ts';
 import { dockerSandboxProvider, type JsonValue } from '@malm/contracts';
 import {
   finalizeExecution,
@@ -50,7 +48,6 @@ export type ExecuteOptions = {
   modelCredentials?: TrialModelCredential[];
   mcpForwardingUrl?: string;
   taskEnforcement?: z.infer<typeof taskEnforcementSchema>;
-  kubernetes?: KubernetesEnvironment;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: ProviderSandboxSettings;
   /** The plan login a local Docker trial uploads, from the controller's private copy. */
@@ -174,7 +171,6 @@ const writeExecutionJob = async (run: ExecutionState) => {
     preparationEvidenceDirectory: join(execution.directory, 'evidence', 'preparation'),
     config,
     candidate,
-    directMcp: Boolean(options.kubernetes) && !options.mcpForwardingUrl,
     provider: providerSandbox,
     ...(providerSandbox
       ? {
@@ -193,7 +189,6 @@ const writeExecutionJob = async (run: ExecutionState) => {
     concurrency: run.concurrency,
     ...(options.modelCredentials ? { modelCredentials: options.modelCredentials } : {}),
     ...(options.taskEnforcement ? { taskEnforcement: options.taskEnforcement } : {}),
-    ...(options.kubernetes ? { kubernetes: options.kubernetes } : {}),
     ...(options.provider ? { provider: options.provider } : {}),
     ...(options.planLogin ? { planLogin: options.planLogin } : {}),
     evidenceDirectory: execution.record.harbor_directory,
@@ -242,18 +237,6 @@ const queueTrialCompletion = (run: ExecutionState, trial: TrialRecord) => {
   return run.gradeQueue;
 };
 
-/** The environment the Harbor child receives when the compute token drives launches. */
-const computeEnvironment = (run: ExecutionState) =>
-  run.options.kubernetes?.kubeconfig === controllerComputeTokenPath
-    ? {
-        HOME: '/tmp',
-        PATH: '/usr/local/bin:/usr/bin:/bin',
-        PYTHONDONTWRITEBYTECODE: '1',
-        KUBERNETES_SERVICE_HOST: process.env['KUBERNETES_SERVICE_HOST'],
-        KUBERNETES_SERVICE_PORT: process.env['KUBERNETES_SERVICE_PORT'],
-      }
-    : {};
-
 /** Open the automatic judge coordinator and run Harbor to its exit. */
 const startHarbor = async (
   run: ExecutionState,
@@ -288,7 +271,6 @@ const startHarbor = async (
     environment: {
       ...prepared.hostEnvironment,
       ...prepared.environment,
-      ...computeEnvironment(run),
     },
     redactValues: run.secrets,
     handleRequest: review.handleRequest,

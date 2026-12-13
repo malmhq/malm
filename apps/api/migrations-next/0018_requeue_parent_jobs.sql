@@ -49,3 +49,6 @@ ALTER TABLE "malm"."trial_actions" DROP COLUMN "reviewer";--> statement-breakpoi
 ALTER TABLE "malm"."analyses" DROP COLUMN "reviewer";--> statement-breakpoint
 ALTER TABLE "malm"."analyses" DROP CONSTRAINT "analyses_status_check";--> statement-breakpoint
 ALTER TABLE "malm"."analyses" ADD CONSTRAINT "analyses_status_check" CHECK (status IN ('queued', 'preparing', 'running', 'completed', 'error', 'cancelled'));
+--> statement-breakpoint
+DROP FUNCTION malm.pending_controller_cleanup_executions(uuid, integer);--> statement-breakpoint
+ALTER TABLE "malm"."execution_states" DROP COLUMN "prepared_image";

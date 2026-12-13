@@ -24,7 +24,7 @@ def configure_forwarded_codex(backend):
     config = backend.codex_home / 'config.toml'
     existing = config.read_text() if config.exists() else ''
     config.write_text('model_provider = "malm"\nweb_search = "disabled"\n' + existing + '\n' +
-                     '[model_providers.malm]\nname = "Malm model gateway"\n' +
+                     '[model_providers.malm]\nname = "Malm model endpoint"\n' +
                      'base_url = ' + json.dumps(base.rstrip('/') + '/v1') + '\n' +
                      'env_key = "CODEX_API_KEY"\nwire_api = "responses"\nsupports_websockets = false\n' +
                      'request_max_retries = 0\nstream_max_retries = 0\n')

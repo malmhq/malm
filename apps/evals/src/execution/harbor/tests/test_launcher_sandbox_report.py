@@ -95,9 +95,6 @@ class SandboxReportTest(unittest.TestCase):
             },
         )
 
-    def test_kubernetes_reports_no_provider_sandbox(self):
-        self.assertIsNone(module.trial_sandbox_report('kubernetes', 'trial-1', None))
-
 
 class SandboxReportMessageTest(unittest.TestCase):
     def test_the_report_carries_the_trial_identity_the_controller_grants(self):

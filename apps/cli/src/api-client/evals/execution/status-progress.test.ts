@@ -16,7 +16,7 @@ vi.mock('../results/results.ts', () => ({
   readResults: boundary.results,
 }));
 
-import { kubernetesProgressLine, kubernetesStatusFields } from './status.ts';
+import { statusProgressLine, statusDetailFields } from './status.ts';
 import { watchExecution } from './watch.ts';
 
 const id = '20000000-0000-4000-8000-000000000001';
@@ -81,7 +81,7 @@ const execution = {
   selected_trials: [],
   cancel_requested_at: null,
   work_request: { request_id: id, action_revision: 1, action: 'execute' },
-  kubernetes_status: status,
+  status_detail: status,
 };
 
 beforeEach(() => {
@@ -94,14 +94,14 @@ beforeEach(() => {
   boundary.execution.mockResolvedValue(execution);
 });
 
-test('Kubernetes status renders trial, review and wait progress in one line', () => {
-  expect(kubernetesProgressLine(status)).toBe(
+test('Status detail renders trial, review and wait progress in one line', () => {
+  expect(statusProgressLine(status)).toBe(
     'running: 2/5 trials done · 1 running, 1 requested, 1 queued · 2/5 reviews verified, 2 pending, 1 not verified · Trial evidence capture is still pending. (2 trials)',
   );
 });
 
-test('Kubernetes status fields report stage, trials, reviews, report readiness and wait', () => {
-  expect(kubernetesStatusFields(status)).toStrictEqual([
+test('Status detail fields report stage, trials, reviews, report readiness and wait', () => {
+  expect(statusDetailFields(status)).toStrictEqual([
     ['Stage', 'running'],
     ['Trials', '2/5 done · 1 running, 1 requested, 1 queued'],
     ['Reviews', '2/5 reviews verified, 2 pending, 1 not verified'],
@@ -152,17 +152,17 @@ test('a queued execution before the controller observes it renders without a wai
       review_committed_at: null,
     },
   };
-  expect(kubernetesProgressLine(queued)).toBe('queued: 0/1 trials done · 1 queued');
-  expect(kubernetesStatusFields(queued)).toStrictEqual([
+  expect(statusProgressLine(queued)).toBe('queued: 0/1 trials done · 1 queued');
+  expect(statusDetailFields(queued)).toStrictEqual([
     ['Stage', 'queued'],
     ['Trials', '0/1 done · 1 queued'],
     ['Report', 'Not ready'],
   ]);
 });
 
-test('Kubernetes status omits review counts when no automatic reviews were selected', () => {
+test('Status detail omits review counts when no automatic reviews were selected', () => {
   expect(
-    kubernetesStatusFields({
+    statusDetailFields({
       ...status,
       automatic_reviews: {
         total: 0,
@@ -182,9 +182,9 @@ test('Kubernetes status omits review counts when no automatic reviews were selec
   ]);
 });
 
-test('Kubernetes status keeps uncertain reviews distinct from pending work', () => {
+test('Status detail keeps uncertain reviews distinct from pending work', () => {
   expect(
-    kubernetesStatusFields({
+    statusDetailFields({
       ...status,
       automatic_reviews: {
         ...status.automatic_reviews,
@@ -201,9 +201,9 @@ test('Kubernetes status keeps uncertain reviews distinct from pending work', () 
   ]);
 });
 
-test('Kubernetes status names a failed report instead of claiming readiness', () => {
+test('Status detail names a failed report instead of claiming readiness', () => {
   expect(
-    kubernetesStatusFields({ ...status, report: { ready: true, status: 'failed' } }),
+    statusDetailFields({ ...status, report: { ready: true, status: 'failed' } }),
   ).toStrictEqual([
     ['Stage', 'running'],
     ['Trials', '2/5 done · 1 running, 1 requested, 1 queued'],
@@ -220,7 +220,7 @@ test('watch requests the status view and preserves timeout and same-request cont
     { evaluation: id, execution: id, timeout: 1 },
     {
       onUpdate: (update) => {
-        observed.push(update.kubernetes_status);
+        observed.push(update.status_detail);
       },
     },
   );
@@ -234,7 +234,7 @@ test('watch requests the status view and preserves timeout and same-request cont
   );
   expect(observed[0]).toStrictEqual(status);
   expect(result.exitCode).toBe(1);
-  expect(result.data.execution).toMatchObject({ kubernetes_status: status });
+  expect(result.data.execution).toMatchObject({ status_detail: status });
   expect(result.data.observation).toStrictEqual({
     reason: 'timeout',
     grading: 'not_checked',
@@ -269,7 +269,7 @@ test('watch keeps observing a terminal execution while cleanup is explicitly pen
   boundary.execution.mockResolvedValue({
     ...execution,
     status: 'completed',
-    kubernetes_status: {
+    status_detail: {
       ...status,
       stage: 'finalizing',
       wait: {
@@ -294,7 +294,7 @@ test('watch keeps observing a terminal execution while cleanup is explicitly pen
     expect(result.exitCode).toBe(1);
     expect(result.data.execution).toMatchObject({
       status: 'completed',
-      kubernetes_status: { wait: { code: 'awaiting_receipt' } },
+      status_detail: { wait: { code: 'awaiting_receipt' } },
     });
     expect(result.data.observation).toMatchObject({ reason: 'timeout', grading: 'not_checked' });
   } finally {
@@ -306,7 +306,7 @@ test('watch does not wait on report readiness without an explicit cleanup wait',
   boundary.execution.mockResolvedValue({
     ...execution,
     status: 'completed',
-    kubernetes_status: {
+    status_detail: {
       ...status,
       stage: 'completed',
       wait: null,
@@ -345,9 +345,9 @@ test('watch does not wait on report readiness without an explicit cleanup wait',
   });
 });
 
-test('Kubernetes status fields name a failed preparation with its code, reason and next step', () => {
+test('Status detail fields name a failed preparation with its code, reason and next step', () => {
   expect(
-    kubernetesStatusFields({
+    statusDetailFields({
       ...status,
       preparation_failure: {
         code: 'PREPARATION_INTERFACE_UNSUPPORTED',
@@ -365,7 +365,7 @@ test('a capacity wait renders its server explanation once, without a duplicate t
   const message =
     'waiting for machine capacity: 1 of 5 trials running; each trial reserves ~1.8 GiB of memory; memory is the limit — free memory or lower settings.concurrency.';
   const held = { ...status, wait: { code: 'machine_capacity' as const, message, trials: 4 } };
-  expect(kubernetesProgressLine(held)).toContain(` · ${message}`);
-  expect(kubernetesProgressLine(held).endsWith('concurrency.')).toBe(true);
-  expect(kubernetesStatusFields(held).at(-1)).toStrictEqual(['Waiting', message]);
+  expect(statusProgressLine(held)).toContain(` · ${message}`);
+  expect(statusProgressLine(held).endsWith('concurrency.')).toBe(true);
+  expect(statusDetailFields(held).at(-1)).toStrictEqual(['Waiting', message]);
 });

@@ -193,12 +193,8 @@ const requireClosedReport = async (client: Transaction, scope: Scope, row: WorkR
 /** Only an execution cancelled before preparation or a prepared, materialized rerun has no owner. */
 const unownedReportClaimable = (row: WorkRow) => {
   const cancelledBeforePreparation =
-    row.work_request.action === 'execute' &&
-    row.cancelled &&
-    !row.preparation &&
-    !row.prepared_image;
-  const rerun =
-    row.work_request.action === 'rerun' && row.prepared_image && row.materialization_complete;
+    row.work_request.action === 'execute' && row.cancelled && !row.preparation;
+  const rerun = row.work_request.action === 'rerun' && row.materialization_complete;
   return cancelledBeforePreparation || rerun;
 };
 

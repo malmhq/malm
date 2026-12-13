@@ -14,7 +14,6 @@ import {
   checkpointReferenceSchema,
   controllerExecutionActionSchema,
   controllerExecutionResultHeadSchema,
-  controllerPreparedImageSchema,
   executionCapacityWaitSchema,
   preparedEvalCandidateSchema,
 } from '@malm/eval-contracts';
@@ -36,7 +35,6 @@ export const executionStates = malm
       org_id: uuid('org_id').notNull(),
       action: typedJson(controllerExecutionActionSchema, 'execution_states.action'),
       preparation: typedJson(preparedEvalCandidateSchema, 'execution_states.preparation'),
-      prepared_image: typedJson(controllerPreparedImageSchema, 'execution_states.prepared_image'),
       preparation_claimed_at: timestamp('preparation_claimed_at', {
         withTimezone: true,
         precision: 3,
