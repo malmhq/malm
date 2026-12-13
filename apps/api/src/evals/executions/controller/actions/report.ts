@@ -55,7 +55,8 @@ export const pendingControllerReports = async (pool: Database, controllerId: str
             AND (t.automatic_action IS NOT NULL OR (t.request_id=e.current_request_id AND
               t.state IN ('queued','requested'))))
           AND ((s.action IS NOT NULL AND s.action->'scope'->>'request_id'=r.id::text
-              AND s.action->'scope'->>'controller_id'=${controllerId}
+              AND (s.action->'scope'->>'controller_id'=${controllerId}
+                OR NOT malm.controller_lock_held((s.action->'scope'->>'controller_id')::uuid))
               AND s.action->>'state'='finished' AND s.action->>'phase' IN ('trials','saved','preparation'))
             OR ((s.action IS NULL OR s.action->'scope'->>'request_id'<>r.id::text)
               AND ((s.preparation IS NULL AND e.cancel_requested_at IS NOT NULL) OR r.kind='rerun')))
@@ -227,9 +228,22 @@ export const claimUnownedControllerReport = (pool: Database, value: Scope, artif
   });
 };
 
+/** A finished action whose controller is gone passes to the controller that reports it. */
+const adoptFinishedAction = (pool: Database, scope: Scope) =>
+  pool.transaction(async (client) => {
+    await scopeControllerConnections(client, scope.org_id);
+    await client.execute(sql`UPDATE malm.execution_states SET
+      action=jsonb_set(action,'{scope,controller_id}',to_jsonb(${scope.controller_id}::text)),updated_at=clock_timestamp()
+      WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
+        AND action->>'state'='finished' AND action->'scope'->>'request_id'=${scope.request_id}
+        AND action->'scope'->>'controller_id'<>${scope.controller_id}
+        AND NOT malm.controller_lock_held((action->'scope'->>'controller_id')::uuid)`);
+  });
+
 /** A terminal selection is frozen while its bounded result index is assembled. */
-export const claimControllerReport = (pool: Database, scope: Scope) =>
-  withControllerAction(pool, scope, async (client, row, action) => {
+export const claimControllerReport = async (pool: Database, scope: Scope) => {
+  await adoptFinishedAction(pool, scope);
+  return withControllerAction(pool, scope, async (client, row, action) => {
     if (action.phase === 'report') {
       return action;
     }
@@ -251,3 +265,4 @@ export const claimControllerReport = (pool: Database, scope: Scope) =>
     await recordReportClaim(client, scope);
     return next;
   });
+};

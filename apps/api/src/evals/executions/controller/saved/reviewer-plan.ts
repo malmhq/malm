@@ -2,9 +2,10 @@ import { join } from 'node:path';
 import { agentExecutionsOnPlan, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
 import { stagePlanLogin } from '../plan-login.ts';
+import { requireProviderPlanSupport } from '../runtime/provider-runtime.ts';
 import type { SavedTrialSite } from './context.ts';
 
-type SavedAgent = NonNullable<SavedTrialSite['work']['review_agents'][number]>;
+type SavedAgent = SavedTrialSite['work']['config']['agents'][number];
 
 /** Only a reviewer of the execution's plan kind runs on the plan login. */
 const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
@@ -31,12 +32,11 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   });
 };
 
-/** The reviewer agent frozen at submission for this trial's coding agent. */
-const frozenAgent = (site: SavedTrialSite) => {
+/** The reviewer is the trial's own coding agent: same kind, model and credential. */
+const trialAgent = (site: SavedTrialSite) => {
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
-  // The reviewer was resolved once at submission; nothing here recomputes it.
-  const agent = selected && work.review_agents[selected.coding_agent_index];
+  const agent = selected && work.config.agents[selected.coding_agent_index];
   if (run.reviewing && !agent) {
     throw new Error('Saved reviewer does not match the frozen trial.');
   }
@@ -70,9 +70,16 @@ const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) =>
 export const planSavedReviewer = async (
   site: SavedTrialSite,
 ): Promise<SavedReviewerPlan | undefined> => {
-  const agent = frozenAgent(site);
+  const agent = trialAgent(site);
   if (!site.run.reviewing || !agent) {
     return { agent, model: null, reviewer: null, local: false };
+  }
+  // A provider's proxy owns the model credential, so a plan reviewer is refused before it starts.
+  if (site.run.sandboxProvider) {
+    requireProviderPlanSupport(
+      site.run.sandboxProvider,
+      usesPlan(site, agent) ? site.work.plan : null,
+    );
   }
   const planLogin = await localPlanLogin(site, agent);
   const model = await reviewerModel(site, agent);

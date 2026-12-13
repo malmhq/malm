@@ -23,11 +23,6 @@ export const trialErrorCodes = {
     status: 409,
     meaning: 'Output allowance stays held until the work is confirmed stopped and captured.',
   },
-  TRIAL_PLAN_REVIEW_UNSUPPORTED: {
-    status: 400,
-    meaning:
-      'Plan authentication cannot run AI analysis of an agent the plan does not run when the server serves no review model. Add an Anthropic, OpenAI or DeepSeek provider key.',
-  },
   TRIAL_PLAN_SECRET_INVALID: {
     status: 409,
     meaning: 'The plan login is empty, too large, or not a private regular file.',

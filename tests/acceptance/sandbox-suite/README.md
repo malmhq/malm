@@ -3,8 +3,7 @@
 One command runs the same checks against a chosen sandbox. Local Docker and E2B
 are the sandboxes it drives: Harbor starts Docker's trial containers in the
 daemon on this machine, and E2B's sandboxes are listed, probed and waited out
-through E2B's own API. Another hosted provider (`daytona`) is recognized and
-refused with the probe it still needs. It is a manual, local suite: it spends
+through E2B's own API. Malm offers no other sandbox. It is a manual, local suite: it spends
 model tokens, starts the Compose server and must never run in CI.
 
 ## What it checks
@@ -48,7 +47,6 @@ second. It maps them in the command and never prints, logs or writes a value:
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
 | `E2B_API_KEY`           | The `e2b` provider: stored as the `e2b` sandbox secret, and used by the sandbox probe.             |
-| `DAYTONA_API_KEY`       | The `daytona` provider, once its sandbox probe lands.                                            |
 
 The evals declare their model key under `env`; the controller delivers it to the
 trial on local Docker.
@@ -68,8 +66,8 @@ pnpm suite:sandbox --sandbox e2b
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
 `claude-sonnet-5-5` tokens. An E2B run builds its one template on the first run
 (a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
-stop time. The estimates come from the canary evals' size and the repo price
-snapshot; they are not measured runs.
+stop time. The estimates come from the canary evals' size and the model's
+published token prices; they are not measured runs.
 
 Print the plan first. It starts nothing, spends nothing and does not require a
 key:
@@ -80,7 +78,7 @@ pnpm suite:sandbox --sandbox docker --plan
 
 | Flag        | Meaning                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
-| `--sandbox` | Required. `docker` or `e2b`; another provider is refused with its reason.  |
+| `--sandbox` | Required. `docker` or `e2b`; any other name is refused.                      |
 | `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
 | `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
 | `--output`  | Put the run's evidence and logs in a new directory under this path.        |

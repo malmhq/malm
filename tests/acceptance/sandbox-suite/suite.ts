@@ -5,8 +5,7 @@
  *
  * Issue #144 step 3. Local Docker and E2B are the sandboxes this suite drives:
  * Docker's sandboxes are containers on this machine, and E2B's are listed and
- * inspected through the provider's own API. Any other hosted provider needs its
- * own probe and is refused with that reason rather than reported as checked.
+ * inspected through the provider's own API. Malm offers no other sandbox.
  */
 import { parseArgs } from 'node:util';
 
@@ -27,7 +26,7 @@ export const trialContainerLabel = 'com.malm.evaluation-run';
 export const providerExecutionLabel = 'malm.io/execution';
 
 /** The only names the suite may read from the repo `.env` or the environment. */
-export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY', 'DAYTONA_API_KEY'] as const;
+export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY'] as const;
 export type SuiteKeyName = (typeof suiteKeyNames)[number];
 
 /**
@@ -39,10 +38,7 @@ export type ModelKeyExpectation = 'absent' | 'present';
 
 export type Sandbox = {
   readonly name: string;
-  readonly supported: boolean;
-  /** Why the suite cannot drive this sandbox yet; required unless supported. */
-  readonly unsupportedReason: string | null;
-  /** The provider API key this sandbox needs once it is supported. */
+  /** The provider API key this sandbox needs. */
   readonly providerKeyEnv: SuiteKeyName | null;
   readonly modelKey: ModelKeyExpectation;
   readonly modelKeyReason: string;
@@ -51,8 +47,6 @@ export type Sandbox = {
 export const sandboxes: readonly Sandbox[] = [
   {
     name: 'docker',
-    supported: true,
-    unsupportedReason: null,
     providerKeyEnv: null,
     modelKey: 'present',
     modelKeyReason:
@@ -60,33 +54,13 @@ export const sandboxes: readonly Sandbox[] = [
   },
   {
     name: 'e2b',
-    supported: true,
-    unsupportedReason: null,
     providerKeyEnv: 'E2B_API_KEY',
     modelKey: 'absent',
     modelKeyReason: 'The provider proxy adds the key to model calls, so the sandbox holds nothing.',
   },
-  {
-    name: 'daytona',
-    supported: false,
-    unsupportedReason:
-      'A hosted sandbox needs the provider’s own probe, and its free tier fails image builds.',
-    providerKeyEnv: 'DAYTONA_API_KEY',
-    modelKey: 'absent',
-    modelKeyReason: 'The provider proxy swaps a placeholder for the key on the paid tier.',
-  },
 ];
 
-const supportedNames = () =>
-  sandboxes
-    .filter((sandbox) => sandbox.supported)
-    .map((sandbox) => sandbox.name)
-    .join(', ');
-const recognizedProviderNames = () =>
-  sandboxes
-    .filter((sandbox) => !sandbox.supported)
-    .map((sandbox) => sandbox.name)
-    .join(', ');
+const sandboxNames = () => sandboxes.map((sandbox) => sandbox.name).join(', ');
 
 type SandboxSelection =
   | { readonly ok: true; readonly sandbox: Sandbox }
@@ -95,16 +69,7 @@ type SandboxSelection =
 export const selectSandbox = (name: string): SandboxSelection => {
   const sandbox = sandboxes.find((entry) => entry.name === name);
   if (sandbox === undefined) {
-    return {
-      ok: false,
-      message: `Unknown sandbox "${name}". Supported now: ${supportedNames()}. Recognized providers: ${recognizedProviderNames()}.`,
-    };
-  }
-  if (!sandbox.supported) {
-    return {
-      ok: false,
-      message: `Sandbox "${name}" is not supported yet. ${sandbox.unsupportedReason ?? ''} Supported now: ${supportedNames()}.`,
-    };
+    return { ok: false, message: `Unknown sandbox "${name}". Supported: ${sandboxNames()}.` };
   }
   return { ok: true, sandbox };
 };
@@ -131,8 +96,7 @@ type ParsedArguments =
 
 export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
 
-Runs the shared sandbox checks with one command. Supported now: docker, e2b.
-Recognized providers: daytona.
+Runs the shared sandbox checks with one command. Supported: docker, e2b.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})

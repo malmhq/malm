@@ -66,7 +66,6 @@ const runtimeManifest = await verifyControllerRuntime(
   config.CONTROLLER_RUNTIME_SHA256,
 );
 if (
-  config.CONTROLLER_ADMISSION_ENABLED === '1' &&
   [
     'dist/controller-prepare.js',
     'dist/controller-report.js',

@@ -67,7 +67,7 @@ const upStep = (cwd: string) => ({
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
-/** A Compose server keeps model keys as `model` secrets, not in the removed model gateway. */
+/** A Compose server keeps model keys as `model` secrets. */
 const modelSecretStep = (cwd: string) => ({
   next: 'Signed in, but no model key is set up. Ask the person to run malm secrets add <provider> --use model --from-env <VARIABLE>: they supply the key, and the agent must never handle it. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
   next_action: {
@@ -76,7 +76,7 @@ const modelSecretStep = (cwd: string) => ({
   },
 });
 
-/** The model key a Compose server still needs; a Kubernetes record predates model secrets. */
+/** The model key a Compose server still needs. */
 const modelStep = (state: ServerState | undefined, cwd: string) =>
   state?.runtime === 'compose' ? modelSecretStep(cwd) : null;
 

@@ -14,7 +14,8 @@ import { runtimeRecord } from './runtime.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
-import { prepareProviderReview } from '../../executions/controller/reviewers/provider.ts';
+import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
+import { requireProviderPlanSupport } from '../../executions/controller/runtime/provider-runtime.ts';
 
 /** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
 const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
@@ -55,7 +56,7 @@ type AnalysisModel = Awaited<ReturnType<typeof analysisModel>>;
 /** A provider organization runs the analyst in its own sandbox; local Docker runs a container. */
 const analystProvider = (job: AnalysisJob) =>
   job.sandboxProvider
-    ? prepareProviderReview({
+    ? startProviderReview({
         config: job.runtime,
         pool: job.pool,
         scope: job.scope,
@@ -105,6 +106,9 @@ const executeAnalyst = async (
 /** Run the analyst from the start; a restart reruns it, never resumes it. */
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
   const plan = await analysisPlan(job);
+  if (job.sandboxProvider) {
+    requireProviderPlanSupport(job.sandboxProvider, plan);
+  }
   const model = await analysisModel(job, prepared, plan);
   const output = await executeAnalyst(job, prepared, { model, plan });
   if (!output) {

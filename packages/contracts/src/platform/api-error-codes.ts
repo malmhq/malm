@@ -9,8 +9,8 @@ import { trialErrorCodes } from './api-error-codes/trial.ts';
  * Each code is declared once with the HTTP status or statuses the API pairs it
  * with and its user-facing meaning. `ApiError` accepts only these codes, the
  * public error handler's own codes are declared here too, and the error-code
- * reference is generated from this registry. Model gateway codes reach only
- * trial pods and live in `modelErrorCodeSchema`.
+ * reference is generated from this registry. Model errors are declared in
+ * `modelErrorCodeSchema`, not here.
  */
 export const apiErrorCodes = {
   ...analysisAttemptErrorCodes,

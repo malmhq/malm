@@ -66,7 +66,7 @@ test('one launch failure keeps a bounded cause on the attempt and reports it onc
     cause: {
       code: 'CHILD_STAGING_FAILED',
       message: 'Child input staging failed [redacted]',
-      next: 'Retry the execution; the unverified pod is deleted by UID. If it repeats, inspect the controller diagnostic receipt for this trial.',
+      next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
     },
     observed_at: fact.observed_at,
   });
@@ -98,7 +98,7 @@ test('a launch failure redacts a bare per-trial secret from its cause and diagno
     cause: {
       code: 'CHILD_STAGING_FAILED',
       message: 'Input copy failed for [redacted]',
-      next: 'Retry the execution; the unverified pod is deleted by UID. If it repeats, inspect the controller diagnostic receipt for this trial.',
+      next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
     },
     observed_at: fact.observed_at,
   });

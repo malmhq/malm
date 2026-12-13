@@ -10,8 +10,7 @@ import {
   controllerReviewerPlacementSchema,
 } from './runtime.schema.ts';
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
-import { providerControlRequestSchema, providerReviewSandboxSchema } from './provider.schema.ts';
-import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
+import { providerReviewSandboxSchema } from './provider.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { planLoginFileSchema } from '../plan.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -46,19 +45,6 @@ export const controllerSavedGradeReplySchema = z
     sha256: checkpointReferenceSchema.shape.sha256,
     bytes: z.number().int().positive().max(savedCheckpointLimits.metadata),
     resources: controllerRuntimeResultSchema.shape.resources,
-  })
-  .strict();
-
-export const controllerSavedReviewerSchema = z
-  .object({
-    protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: providerControlRequestSchema,
-    intent: sandboxIntentSchema,
-    identity: sandboxSchema.nullable(),
-    placement_requested: z.boolean(),
-    launch_requested: z.boolean(),
-    /** A release after capture, a release without one, or proof that it never existed. */
-    release_proof: sandboxProofSchema.nullable(),
   })
   .strict();
 

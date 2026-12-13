@@ -54,7 +54,6 @@ const config = executionControllerConfigSchema.parse({
   CONTROLLER_REHEARSAL_INPUTS: '/private/inputs',
   CONTROLLER_REHEARSAL_MODEL_URL: 'http://10.68.0.2:8080/',
   CONTROLLER_REHEARSAL_MODEL_KEY: 'fixture-model-password',
-  CONTROLLER_ADMISSION_ENABLED: '0',
   S3_ENDPOINT: 'http://127.0.0.1:8333',
   S3_REGION: 'test',
   S3_BUCKET: 'test',

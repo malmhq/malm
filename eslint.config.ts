@@ -471,6 +471,16 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the analysis result readers lose the retired recovery
+    // status; their existing complexity and raw JSON reads are fixed separately (tracked in #359).
+    files: [
+      'apps/api/src/evals/results/http/analysis-state.ts',
+      'apps/evals/src/results/analysis/storage.ts',
+      'apps/evals/src/results/analysis/tests/analyze.integration.test.ts',
+    ],
+    rules: { complexity: 'off', 'no-restricted-properties': 'off' },
+  },
+  {
     // Lint debt allowed during #144: the provider review route is added to the existing saved
     // launch and analysis launch without splitting them (tracked in #359).
     files: [

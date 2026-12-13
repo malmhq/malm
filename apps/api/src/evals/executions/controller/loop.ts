@@ -74,18 +74,17 @@ const runControllerIteration = async (loop: ControllerLoop) => {
   await requeueStaleJobs(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
-  const admitting = config.CONTROLLER_ADMISSION_ENABLED === '1';
-  const parent = await claimNewParentAction(loop, admitting);
+  const parent = await claimNewParentAction(loop);
   if (parent) {
     launchParentAction(loop, parent);
   }
-  await startNextAnalysis(loop, admitting);
-  for (const item of admitting ? await pendingControllerMaterializations(pool) : []) {
+  await startNextAnalysis(loop);
+  for (const item of await pendingControllerMaterializations(pool)) {
     shutdown.signal.throwIfAborted();
     await materializeControllerExecution(pool, item.org_id, item.execution_id);
   }
   await resumePendingRecoveries(loop);
-  await admitTrialAttempts(loop, admitting);
+  await admitTrialAttempts(loop);
 };
 
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
@@ -118,7 +117,6 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
       JSON.stringify({
         event: 'controller_started',
         controller_id: config.CONTROLLER_ID,
-        admission_enabled: config.CONTROLLER_ADMISSION_ENABLED === '1',
       }),
     );
     while (running()) {

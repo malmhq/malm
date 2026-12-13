@@ -15,7 +15,7 @@ import { stageControllerObservation } from '../observation-grading.ts';
 import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
-import { prepareProviderReview } from '../reviewers/provider.ts';
+import { startProviderReview } from '../reviewers/provider.ts';
 
 /** The sealed inputs one trial is graded from. */
 export type SavedInputs = Awaited<ReturnType<typeof readSavedInputs>>;
@@ -145,7 +145,7 @@ const launchAllowed = async (site: SavedTrialSite) => {
 /** The sealed reviewer entry every saved review runs. */
 const sealedReviewEntry = 'controller-judge.js' as const;
 
-type PreparedProviderReview = Awaited<ReturnType<typeof prepareProviderReview>>;
+type PreparedProviderReview = Awaited<ReturnType<typeof startProviderReview>>;
 const noCleanup = () => Promise.resolve();
 
 /** A provider organization's reviewer runs in the sandbox its trials use. */
@@ -157,7 +157,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
   if (!agent) {
     throw new Error('A provider review requires its frozen reviewer agent.');
   }
-  return prepareProviderReview({
+  return startProviderReview({
     config: run.runtime,
     pool: run.pool,
     scope: run.scope,

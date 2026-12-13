@@ -22,6 +22,7 @@ import { controllerAttemptDirectory } from './runtime.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
 import { pendingControllerRecoveries } from './work.ts';
+import { stopProviderReviews } from './reviewers/provider.ts';
 
 /**
  * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
@@ -176,8 +177,8 @@ const resetHeldAction = async (
 };
 
 /**
- * Rerun, never resume, for a parent action or automatic review: delete its work directory and
- * reset it in place. Its work runs inside this controller, so there is no sandbox to stop.
+ * Rerun, never resume, for a parent action or automatic review: stop its provider-review
+ * sandboxes by label, delete its work directory and reset it in place.
  */
 export const requeueAction = async (
   config: ExecutionControllerConfig,
@@ -198,7 +199,9 @@ export const requeueAction = async (
   if (ownedBy && action.scope.controller_id !== ownedBy) {
     return false;
   }
-  await rm(actionDirectory(config, action), { recursive: true, force: true });
+  const directory = actionDirectory(config, action);
+  await stopProviderReviews(config, directory);
+  await rm(directory, { recursive: true, force: true });
   return pool.transaction(async (client) => {
     await scopeControllerConnections(client, job.org_id);
     return resetHeldAction(client, { job, action, adopter: config.CONTROLLER_ID });
@@ -236,7 +239,9 @@ export const requeueAnalysis = async (
   if (!row?.controller_id || row.released_at) {
     return false;
   }
-  await rm(analysisDirectory(config, row), { recursive: true, force: true });
+  const directory = analysisDirectory(config, row);
+  await stopProviderReviews(config, directory);
+  await rm(directory, { recursive: true, force: true });
   const settled = row.output
     ? sql`released_at=clock_timestamp()`
     : row.cancel_requested_at

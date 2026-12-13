@@ -10,7 +10,7 @@ import {
 export const controllerReleaseReplacedCause = controllerFailureCauseSchema.parse({
   code: 'CONTROLLER_RELEASE_REPLACED',
   message:
-    'The server was upgraded while this execution ran, so the new controller stopped its work, deleted its pods and disks and ended it.',
+    'The server was upgraded while this execution ran, so the new controller stopped its work and ended it.',
   next: 'Run the evaluation again.',
 });
 

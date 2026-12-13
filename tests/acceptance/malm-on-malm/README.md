@@ -15,8 +15,8 @@ Product:
   honestly instead of inventing results.
 - **server-lifecycle**: check whether a local server is running without starting one, and give the
   commands to start it, read its logs, stop it and wipe it.
-- **set-up-ai-providers**: write the exact `malm ai-providers add` commands for a Claude
-  subscription and an OpenAI key, with no server.
+- **set-up-ai-providers**: write the exact `malm secrets add <provider> --use model` commands for
+  an Anthropic key and an OpenAI key, with no server.
 - **readiness-check**: report only what is missing before an eval can run, and who must act.
 - **fix-broken-config**: repair a broken eval.json with the CLI's validation.
 
@@ -42,15 +42,12 @@ It installs `@malmhq/malm` 0.2.0 from npm, so it runs only once that version is 
 
 ## Run it
 
-With a local server (`malm server up`) and a key added for each provider:
+With a local server (`malm server up`) and a `model` secret for each provider:
 
 ```bash
-malm ai-providers add anthropic   # Claude Code
-malm ai-providers add openai      # Codex
-malm ai-providers add deepseek    # OpenCode
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
+malm secrets add openai --use model --from-env OPENAI_API_KEY         # Codex
+malm secrets add deepseek --use model --from-env DEEPSEEK_API_KEY     # OpenCode
 malm eval setup --config tests/acceptance/malm-on-malm/eval.json
-malm eval execute
+malm eval execute --evaluation EVAL_ID
 ```
-
-To run Claude Code on a Claude plan instead of a key, run
-`malm ai-providers add claude-plan` and leave the Anthropic key unset.

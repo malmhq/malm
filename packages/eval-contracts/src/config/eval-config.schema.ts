@@ -117,7 +117,7 @@ export const evalSettingsSchema = z
       .enum(['public', 'sealed'])
       .optional()
       .describe(
-        'Trial pods reach public internet addresses on ports 443 and 80 by default; private ranges stay blocked. Set "sealed" to allow only the model provider, DNS and the eval MCP host.',
+        'Not enforced yet: every trial sandbox has an open network, whatever this is set to.',
       ),
   })
   .strict()

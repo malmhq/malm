@@ -1,5 +1,4 @@
 export * from './config/eval-config.schema.ts';
-export { sandboxRequirementsFor } from './config/sandbox-requirements.ts';
 export * from './preparation/prepared-eval-candidate.schema.ts';
 export * from './execution/run-record.schema.ts';
 export * from './execution/trial-record.schema.ts';
@@ -83,13 +82,7 @@ export * from './platform/preparation/closure/closure.schema.ts';
 export * from './platform/preparation/scratch/scratch.schema.ts';
 export { judgeCheckpointFits, assignedReviewCount } from './platform/judging/capacity.ts';
 export * from './platform/publication/publication.schema.ts';
-export {
-  modelRouteForAgent,
-  modelOperationPath,
-  resolveReviewAgent,
-  planReviewAgent,
-} from './platform/model/route.ts';
-export { reviewAgentsSchema } from './config/eval-agent.schema.ts';
+export { modelRouteForAgent, modelOperationPath } from './platform/model/route.ts';
 export {
   modelProviderSchema,
   modelOperationSchema,

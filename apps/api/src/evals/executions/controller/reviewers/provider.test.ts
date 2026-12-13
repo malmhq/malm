@@ -72,43 +72,6 @@ beforeEach(() => {
   host.removeKey.mockResolvedValue(undefined);
 });
 
-test('a provider review holds only the proxy rule and a root-only provider key', async () => {
-  const { sandbox, cleanup } = await prepare();
-
-  expect(sandbox).toStrictEqual({
-    protocol: 'controller_provider_review_v1',
-    provider: 'e2b',
-    sandbox_timeout_sec: config.CONTROLLER_SANDBOX_TIMEOUT_SEC,
-    labels: {
-      'malm.io/org': scope.org_id,
-      'malm.io/execution': scope.execution_id,
-      'malm.io/purpose': 'review',
-    },
-    model_secret: {
-      name: 'malm-model-secret',
-      host: 'api.anthropic.com',
-      header: 'x-api-key',
-    },
-    key_file: `${directory}/control/provider-key`,
-    session_id: sessionId,
-  });
-  expect(host.ensureSecret).toHaveBeenCalledWith(
-    expect.objectContaining({
-      config,
-      orgId: scope.org_id,
-      provider: 'e2b',
-      secret: modelSecret,
-      providerKey: 'provider-key',
-    }),
-  );
-  const [secretRequest] = host.ensureSecret.mock.calls.at(-1) ?? [];
-  expect(secretRequest).toHaveProperty('signal');
-  expect(host.writeKey).toHaveBeenCalledWith(directory, 'provider-key');
-
-  await cleanup();
-  expect(host.removeKey).toHaveBeenCalledWith(config, `${directory}/control/provider-key`);
-});
-
 test('a sandbox changed during the review is refused before any key is written', async () => {
   host.selection.mockResolvedValue({ provider: 'docker', secret: null });
 

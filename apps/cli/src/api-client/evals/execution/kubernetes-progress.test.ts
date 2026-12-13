@@ -63,7 +63,6 @@ const status = {
     unreleased: 1,
     unverified: 0,
   },
-  review_release: { verified: 2, pending: 0, not_started: 3 },
   report: { ready: false, status: null },
   timings: {
     requested_at: '2026-11-24T09:59:00.000Z',
@@ -142,7 +141,6 @@ test('a queued execution before the controller observes it renders without a wai
     verdicts: { passed: 0, failed: 0, incomplete: 1 },
     capture: { complete: 0, pending: 0, unavailable: 1 },
     release: { verified: 0, pending_receipt: 0, not_started: 0, unreleased: 1, unverified: 0 },
-    review_release: { verified: 0, pending: 0, not_started: 0 },
     report: { ready: false, status: null },
     timings: {
       requested_at: null,
@@ -175,7 +173,6 @@ test('Kubernetes status omits review counts when no automatic reviews were selec
         cancelled: 0,
         unknown: 0,
       },
-      review_release: { verified: 0, pending: 0, not_started: 0 },
       wait: null,
     }),
   ).toStrictEqual([

@@ -6,7 +6,6 @@ import {
   sha256Schema,
   controllerActionClaimSchema,
   executionResourcesSchema,
-  controllerSavedReviewerSchema,
 } from '@malm/eval-contracts';
 
 export const controllerSavedCandidateSchema = controllerActionClaimSchema.extend({
@@ -24,6 +23,5 @@ export const controllerSavedWorkSchema = gradeWorkRequestSchema.shape.grading_re
     request_sha256: sha256Schema.nullable(),
     checkpoint: checkpointReferenceSchema.nullable(),
     outcome: controllerSavedTrialHeadSchema.nullable(),
-    reviewer: controllerSavedReviewerSchema.nullable(),
   })
   .strict();

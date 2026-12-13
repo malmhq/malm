@@ -100,7 +100,7 @@ export const pendingAutomaticJudges = async (
         JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=t.request_id
         JOIN malm.attempts a ON a.org_id=t.org_id AND a.execution_id=t.execution_id
           AND a.trial_id=t.trial_id AND a.attempt=t.attempt AND a.request_id=t.request_id
-        WHERE e.org_id=${orgId}::uuid AND e.id=${executionId}::uuid AND a.controller_id=${controllerId}::uuid
+        WHERE e.org_id=${orgId}::uuid AND e.id=${executionId}::uuid AND (a.controller_id=${controllerId}::uuid OR NOT malm.controller_lock_held(a.controller_id))
           AND e.id <> ALL(${sql.param(excludedExecutions)}::uuid[])
           AND (e.id::text||':'||t.trial_id) <> ALL(${sql.param(excludedReviews)}::text[])
           AND a.released_at IS NOT NULL AND t.native_checkpoint=a.checkpoint
@@ -121,20 +121,17 @@ const claimBlocked = (row: Work) =>
   row.controller_action?.phase === 'report' ||
   row.automatic_review_owner !== null;
 
-/** A first claim needs a stopped or admitted review whose released attempt is still queued. */
+/** A first claim needs a review whose released attempt is still queued. */
 const firstClaimAllowed = async (
   client: Transaction,
   row: Work,
-  { scope, trial, admitting }: { scope: Scope; trial: string; admitting: boolean },
+  { scope, trial }: { scope: Scope; trial: string },
 ) => {
-  if (!row.cancelled && row.organization_live && !admitting) {
-    return false;
-  }
   const selected = await client.execute(sql`SELECT 1 FROM malm.trial_actions t JOIN malm.attempts a
       ON a.org_id=t.org_id AND a.execution_id=t.execution_id AND a.trial_id=t.trial_id AND a.attempt=t.attempt
       WHERE t.org_id=${scope.org_id}::uuid AND t.execution_id=${scope.execution_id}::uuid AND t.request_id=${scope.request_id}::uuid
         AND t.trial_id=${trial} AND t.state='queued'
-        AND a.controller_id=${scope.controller_id}::uuid AND a.request_id=t.request_id AND a.released_at IS NOT NULL
+        AND (a.controller_id=${scope.controller_id}::uuid OR NOT malm.controller_lock_held(a.controller_id)) AND a.request_id=t.request_id AND a.released_at IS NOT NULL
         AND t.native_checkpoint=a.checkpoint`);
   // A review waits unclaimed for a free slot, so waiting spends none of its attempts.
   // A cancelled execution drains its reviews regardless.
@@ -144,13 +141,13 @@ const firstClaimAllowed = async (
 export const claimAutomaticJudge = (
   pool: Database,
   target: SavedReviewTarget,
-  { artifact, admitting }: { artifact: string; admitting: boolean },
+  { artifact }: { artifact: string },
 ) =>
   pool.transaction(async (client) => {
     const { scope, trial } = target;
     await scopeControllerConnections(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope, trial);
-    if (claimBlocked(row) || !(await firstClaimAllowed(client, row, { scope, trial, admitting }))) {
+    if (claimBlocked(row) || !(await firstClaimAllowed(client, row, { scope, trial }))) {
       return null;
     }
     const action = controllerExecutionActionSchema.parse({

@@ -12,11 +12,10 @@ import type { ControllerLoop } from './loop-state.ts';
 const claimAndStartAnalysis = async (
   loop: ControllerLoop,
   pending: Awaited<ReturnType<typeof pendingAnalyses>>[number],
-  admitting: boolean,
 ) => {
   const { config, pool, store, shutdown, parentActions, parentJobs, retryAfter, report } = loop;
   const key = 'analysis:' + pending.id;
-  if (parentJobs.has(key) || retryAfter.has(key) || !admitting) {
+  if (parentJobs.has(key) || retryAfter.has(key)) {
     return false;
   }
   const claimed = await claimAnalysis(
@@ -49,7 +48,7 @@ const claimAndStartAnalysis = async (
 };
 
 /** Start at most one analysis when the runtime ships the analyst. */
-export const startNextAnalysis = async (loop: ControllerLoop, admitting: boolean) => {
+export const startNextAnalysis = async (loop: ControllerLoop) => {
   const { pool, runtimeManifest } = loop;
   if (runtimeManifest.files['dist/controller-analysis.js']) {
     for (const pending of await pendingAnalyses(pool)) {
@@ -58,7 +57,7 @@ export const startNextAnalysis = async (loop: ControllerLoop, admitting: boolean
         await refuseUnsupportedReadyAnalysis(pool, pending);
         continue;
       }
-      if (await claimAndStartAnalysis(loop, pending, admitting)) {
+      if (await claimAndStartAnalysis(loop, pending)) {
         break;
       }
     }

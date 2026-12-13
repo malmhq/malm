@@ -126,7 +126,7 @@ run only with an explicit opt-in:
   network access to pull the pinned Node base; the MCP and manifest evidence is
   synthetic.
 
-The [Claude plan fixtures](fixtures/local-eval-run/README.md) document how to
+The [local run fixtures](fixtures/local-eval-run/README.md) document how to
 verify live pass and fail grades on a local server.
 
 Linear observation tests use fixture tokens and never call Linear.

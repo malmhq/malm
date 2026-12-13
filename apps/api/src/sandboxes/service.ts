@@ -2,12 +2,11 @@ import { and, eq, sql } from 'drizzle-orm';
 import {
   ApiError,
   sandboxProviderNames,
+  sandboxProviderSchema,
   sandboxSettingsSchema,
-  verifiedSandboxProviders,
   dockerSandboxProvider,
   localSandboxProviders,
   isSandboxProvider,
-  type SandboxProviderEntry,
   type SandboxSelect,
   type SandboxSelection,
   type SandboxSettings,
@@ -16,17 +15,11 @@ import type { Database, Transaction } from '../database/connection.ts';
 import { sandboxSelections } from '../evals/database/tables/sandbox-selections.ts';
 import { secrets } from '../evals/database/tables/secrets.ts';
 
-/** Every sandbox this release offers, verified ones first by the order of the names. */
-export const sandboxProviders: readonly SandboxProviderEntry[] = sandboxProviderNames.map(
-  (provider) => ({ provider, verified: verifiedSandboxProviders.includes(provider) }),
-);
-
 const isLocalSandbox = (provider: string) =>
   localSandboxProviders.some((local) => local === provider);
 
 /**
- * The organization's sandbox. It is `docker` when nothing is stored or when the
- * stored provider is one this release no longer offers. The secret is its name and
+ * The organization's sandbox. It is `docker` when nothing is stored. The secret is its name and
  * may have been disabled since it was chosen; a caller that uses it must check.
  */
 export const readSandboxSelection = async (
@@ -38,7 +31,7 @@ export const readSandboxSelection = async (
     .from(sandboxSelections)
     .leftJoin(secrets, and(eq(secrets.id, sandboxSelections.secret_id), eq(secrets.org_id, orgId)))
     .where(eq(sandboxSelections.org_id, orgId));
-  const provider = row && isSandboxProvider(row.provider) ? row.provider : dockerSandboxProvider;
+  const provider = row ? sandboxProviderSchema.parse(row.provider) : dockerSandboxProvider;
   return {
     provider,
     secret: isLocalSandbox(provider) ? null : (row?.secret ?? null),
@@ -52,7 +45,7 @@ export const sandboxSettings = async (
 ): Promise<SandboxSettings> =>
   sandboxSettingsSchema.parse({
     selection: await readSandboxSelection(db, orgId),
-    providers: sandboxProviders,
+    providers: [...sandboxProviderNames],
   });
 
 const requireProvider = (provider: string) => {
@@ -60,8 +53,8 @@ const requireProvider = (provider: string) => {
     throw new ApiError(
       400,
       'SANDBOX_PROVIDER_UNKNOWN',
-      `Harbor does not offer the ${provider} sandbox provider.`,
-      { hint: 'Run malm sandboxes list to see the providers this server offers.' },
+      `Malm offers only the docker and e2b sandboxes, not ${provider}.`,
+      { hint: 'Run malm sandboxes use docker or malm sandboxes use e2b --secret <name>.' },
     );
   }
   return provider;

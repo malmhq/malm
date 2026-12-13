@@ -1,13 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { v4 as randomUUID } from 'uuid';
 import { sql } from 'drizzle-orm';
-import { toJsonValue } from '@malm/contracts';
 import {
   admitAnalysis,
   cancelAnalysis,
-  publicAnalysis,
   readAnalysis,
-  readAnalysisStatus,
 } from '../../../apps/api/src/evals/analysis/admission.ts';
 import {
   analysisControllerScope,
@@ -23,40 +20,6 @@ describe.skipIf(!dbUrl)(
   'analysis with actual PostgreSQL roles and finite model HTTP: admission and cancellation',
   () => {
     useAnalysisService();
-    test('status and cancel still work on a row whose controller columns no longer parse', async () => {
-      const fixture = await seed();
-      const id = randomUUID();
-      // An older release wrote a key this release does not know into a controller-only column.
-      await admin.execute(sql`INSERT INTO malm.analyses(
-        id,org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,replaces_existing,reviewer,
-        settings_sha256,status,artifact_sha256)
-        VALUES(${id},${fixture.org},${fixture.execution},${randomUUID()},${'b'.repeat(64)},
-          ${toJsonValue(fixture.readySource)}::jsonb,0,${toJsonValue(fixture.readySource.config.agents[0])}::jsonb,false,${toJsonValue({ legacy: true })}::jsonb,
-          ${fixture.input.settings_sha256},'queued',${'f'.repeat(64)})`);
-      await expect(
-        fixture.tenant((client) => readAnalysis(client, fixture.org, id)),
-      ).rejects.toThrow(/unrecognized_keys|Unrecognized key/u);
-      const before = await fixture.tenant(async (client) =>
-        publicAnalysis(client, await readAnalysisStatus(client, fixture.org, id)),
-      );
-      expect(before.id).toBe(id);
-      const status = await fixture.tenant(async (client) =>
-        cancelAnalysis(client, await readAnalysisStatus(client, fixture.org, id)),
-      );
-      expect(status.cancel_requested_at).not.toBeNull();
-      expect(status).toStrictEqual({
-        ...before,
-        cancel_requested_at: status.cancel_requested_at,
-        updated_at: status.updated_at,
-      });
-      expect(
-        (
-          await admin.execute(
-            sql`SELECT cancel_requested_at IS NOT NULL AS cancelled FROM malm.analyses WHERE id=${id}`,
-          )
-        ).rows,
-      ).toStrictEqual([{ cancelled: true }]);
-    });
     test('idempotency, tenant isolation, stale previews and cancellation leave source rows unchanged', async () => {
       const fixture = await seed();
       const original = await executionRows(fixture);

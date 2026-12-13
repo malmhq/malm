@@ -75,7 +75,7 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0002 alters the controller policies to the missing-ok form of
       // the setting; apps/api policies.test.ts proves the snapshot matches it.
       // Migration 0005 adds execution_states.capacity_wait after the baseline; migration 0006
-      // adds executions.review_agents and analyses.reviewer_agent. Migration 0007 lets the
+      // adds analyses.reviewer_agent. Migration 0007 lets the
       // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
       // connections.use. Migration 0011 renames the connections table, constraints and policies
       // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0014 adds
@@ -83,6 +83,7 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
       // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
       // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
+      // Migration 0018 drops the reviewer columns and the recovery_required analysis status.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
@@ -90,7 +91,6 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
           .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
           .replace('\t"capacity_wait" jsonb,\n', '')
-          .replace('\t"review_agents" jsonb DEFAULT \'[]\'::jsonb NOT NULL,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(
@@ -121,6 +121,15 @@ describe('the baseline is generated from the next/ schemas', () => {
           )
           .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '')
           .replace('\t"plan" text,\n', '')
+          .replace('\t"outcome" jsonb,\n', '\t"outcome" jsonb,\n\t"reviewer" jsonb,\n')
+          .replace(
+            '\t"source" jsonb NOT NULL,\n\t"reviewer_index"',
+            '\t"source" jsonb NOT NULL,\n\t"reviewer" jsonb,\n\t"reviewer_index"',
+          )
+          .replace(
+            '\'cancelled\')),\n\tCONSTRAINT "analyses_reviewer_index_check"',
+            "'cancelled', 'recovery_required')),\n\tCONSTRAINT \"analyses_reviewer_index_check\"",
+          )
           .replace(
             '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n',
             '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n\t"uses_plan_auth" boolean DEFAULT false NOT NULL,\n',

@@ -4,7 +4,7 @@ import {
   type PlanAuth,
   type TrialRecord,
 } from '@malm/eval-contracts';
-import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { dockerSandboxProvider, isJsonObject } from '@malm/contracts';
@@ -262,7 +262,11 @@ const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
     const environment = join(task, 'environment');
     await mkdir(environment, { recursive: true, mode: 0o700 });
     await writeFile(join(environment, 'Dockerfile'), definition.dockerfile, { mode: 0o600 });
-    await cp(definition.readiness, join(environment, 'mcp-readiness-check'), { recursive: true });
+    const readiness = join(environment, 'mcp-readiness-check');
+    await cp(definition.readiness, readiness, { recursive: true });
+    // The sealed runtime ships this directory read-only; the controller must be
+    // able to remove the task copy on retry, and a read-only directory denies it.
+    await chmod(readiness, 0o700);
     await writeFile(join(environment, 'cli-recorder.mjs'), definition.recorder, { mode: 0o600 });
   }
 };
