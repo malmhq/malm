@@ -9,12 +9,15 @@ import {
   analysisSourceIdentity,
   analysisStatusSchema,
   analysisOverviewSchema,
+  agentExecutionsOnPlan,
+  planAuthSchema,
   resolveReviewAgent,
 } from '@malm/eval-contracts';
 import type {
   analysisInventorySchema,
   EvalAgent,
   hostedEvalConfigSchema,
+  PlanAuth,
 } from '@malm/eval-contracts';
 import { noReviewModelMessage } from '../executions/admission.ts';
 import type { z } from 'zod';
@@ -208,11 +211,11 @@ export const newerAnalysisStatuses = async (
 export const analysisReviewerFor = (
   config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
   reviewerIndex: number,
-  usesPlanAuth: boolean,
+  plan: PlanAuth | null,
   reviewModels: readonly string[] | undefined,
 ) => {
   const agent = analystAgent(config, reviewerIndex);
-  const reviewer = resolveReviewAgent(agent, reviewModels, usesPlanAuth && agent.kind === 'claude');
+  const reviewer = resolveReviewAgent(agent, reviewModels, agentExecutionsOnPlan(plan, agent));
   if (!reviewer) {
     throw new ApiError(400, 'TRIAL_PLAN_REVIEW_UNSUPPORTED', noReviewModelMessage('analysis'));
   }
@@ -229,10 +232,15 @@ export const analysisReviewer = async (
 ) => {
   const [row] = (
     await client.execute(
-      sql`SELECT uses_plan_auth FROM malm.executions WHERE org_id=${org}::uuid AND id=${execution}::uuid`,
+      sql`SELECT plan FROM malm.executions WHERE org_id=${org}::uuid AND id=${execution}::uuid`,
     )
   ).rows;
-  return analysisReviewerFor(config, reviewerIndex, row?.['uses_plan_auth'] === true, reviewModels);
+  return analysisReviewerFor(
+    config,
+    reviewerIndex,
+    planAuthSchema.nullish().parse(row?.['plan']) ?? null,
+    reviewModels,
+  );
 };
 
 /** Serialize on the organization before checking bounds and idempotency. Never update execution heads. */

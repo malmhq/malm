@@ -3,6 +3,7 @@ import type {
   providerSandboxSettingsSchema,
   taskEnforcementSchema,
   EvalConfig,
+  PlanAuth,
   PreparedEvalCandidate,
   TrialRecord,
 } from '@malm/eval-contracts';
@@ -26,6 +27,8 @@ export type WriteJobInput = {
   securityProfile?: z.infer<typeof nativeSecurityProfileSchema>;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: z.infer<typeof providerSandboxSettingsSchema>;
+  /** The plan login a local Docker trial uploads into its sandbox. */
+  planLogin?: { plan: PlanAuth; file: string };
   agentIndexes?: number[];
   /** Harbor writes its job/trial evidence here directly, including while trials are active. */
   evidenceDirectory: string;

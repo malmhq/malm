@@ -88,10 +88,11 @@ const watchPreparationFields = (data: WatchData) => [
 
 export const registerExecutionWatch = (
   executions: Command,
-  { account, mode }: EvaluationCommandContext,
+  { account, mode, sweepAfter }: EvaluationCommandContext,
 ) => {
   executions
     .command('watch')
+    .hook('postAction', sweepAfter)
     .description('Watch execution and verify required grades before reporting success')
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .requiredOption('--execution <id>', 'Execution ID')

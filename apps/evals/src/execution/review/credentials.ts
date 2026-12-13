@@ -6,10 +6,10 @@ const providerKeys = new Map([
   ['deepseek', 'DEEPSEEK_API_KEY'],
 ]);
 
-/** A plan reviewer sends no key: the pod reads the plan token and the nonce travels only as the grant header. */
+/** A plan reviewer sends no key: it reads its own login and the nonce only redacts its output. */
 const planCredentials = (reviewer: EvalAgent, credential: string) => {
-  if (reviewer.kind !== 'claude') {
-    throw new Error('Only a Claude reviewer runs on the Claude plan.');
+  if (reviewer.kind !== 'claude' && reviewer.kind !== 'codex') {
+    throw new Error('Only a Claude Code or Codex reviewer runs on a plan login.');
   }
   return { environment: {}, secrets: [credential] };
 };

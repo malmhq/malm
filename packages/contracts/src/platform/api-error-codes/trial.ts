@@ -26,24 +26,20 @@ export const trialErrorCodes = {
   TRIAL_PLAN_REVIEW_UNSUPPORTED: {
     status: 400,
     meaning:
-      'Plan authentication cannot run AI analysis of a non-Claude agent when the server serves no review model. Add an Anthropic, OpenAI or DeepSeek provider key.',
+      'Plan authentication cannot run AI analysis of an agent the plan does not run when the server serves no review model. Add an Anthropic, OpenAI or DeepSeek provider key.',
   },
   TRIAL_PLAN_SECRET_INVALID: {
     status: 409,
-    meaning: 'The Claude plan Secret does not carry the exact CLI labels and one oauth-token key.',
+    meaning: 'The plan login is empty, too large, or not a private regular file.',
   },
   TRIAL_PLAN_SECRET_MISSING: {
     status: 409,
-    meaning: 'The CLI did not create the Claude plan Secret before the trial started.',
-  },
-  TRIAL_PLAN_SECRET_READ_FAILED: {
-    status: 409,
-    meaning: 'The controller could not read the Claude plan Secret.',
+    meaning: "The CLI did not write this execution's plan login before the trial started.",
   },
   TRIAL_PLAN_UNSUPPORTED: {
     status: 400,
     meaning:
-      'Claude plan authentication needs a local Malm server started by malm server up and a Claude Code agent.',
+      "Plan authentication needs a local Malm server started by malm server up and an agent of that plan's kind.",
   },
   TRIAL_RELEASE_CONFLICT: {
     status: 409,

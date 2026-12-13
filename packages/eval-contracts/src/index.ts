@@ -96,6 +96,7 @@ export {
   modelRouteSchema,
 } from './platform/model/route.schema.ts';
 export * from './platform/controller/saved.schema.ts';
+export * from './platform/plan.schema.ts';
 export * from './results/evaluation-analysis.schema.ts';
 export * from './platform/analysis.schema.ts';
 export * from './config/agent-versions.ts';

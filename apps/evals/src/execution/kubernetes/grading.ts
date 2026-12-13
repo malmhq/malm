@@ -97,6 +97,7 @@ try {
         {
           signal: stop.signal,
           environment: { MALM_REVIEWER_NONCE: input.model_nonce },
+          ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
           modelCredentials: [
             {
               trial_id: input.revision.trial_id,

@@ -119,7 +119,16 @@ describe('the baseline is generated from the next/ schemas', () => {
             `\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
             `\tCONSTRAINT "connections_org_id_name_key" UNIQUE("org_id","name"),\n`,
           )
-          .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, ''),
+          .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '')
+          .replace('\t"plan" text,\n', '')
+          .replace(
+            '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n',
+            '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n\t"uses_plan_auth" boolean DEFAULT false NOT NULL,\n',
+          )
+          .replace(
+            `,\n\tCONSTRAINT "executions_plan_check" CHECK (plan IS NULL OR plan IN ('claude-plan', 'chatgpt-plan'))`,
+            '',
+          ),
       );
       expect(baselineForm.trimEnd()).toBe(withoutDroppedTables(generatedSection(committed)));
     } finally {

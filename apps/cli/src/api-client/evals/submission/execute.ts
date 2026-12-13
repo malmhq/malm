@@ -1,9 +1,12 @@
 import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
-import { scopeFor } from '../setup/definition.ts';
+import { readDefinition, scopeFor } from '../setup/definition.ts';
+import { runProcess } from '../../../server/process.ts';
 import type { z } from 'zod';
+import type { PlanAuth } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
+import { readPlanLogin, resumedPlan, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
 import {
   createReceipt,
   loadSavedReceipt,
@@ -17,29 +20,117 @@ import type { executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
 
+/** Accept the submission and store the plan login the controller will read. */
+const acceptWithPlanLogin = async ({
+  accountOptions,
+  submission,
+  execution,
+  login,
+  run,
+}: {
+  accountOptions: z.infer<typeof accountOptionsSchema>;
+  submission: Parameters<typeof acceptExecution>[0];
+  execution: Awaited<ReturnType<typeof acceptExecution>>;
+  login: Awaited<ReturnType<typeof readPlanLogin>>;
+  run: typeof runProcess;
+}) => {
+  if (login === undefined) {
+    return execution;
+  }
+  await storePlanLogin({
+    accountOptions,
+    submission,
+    executionId: execution.id,
+    plan: login.plan,
+    content: login.content,
+    run,
+  });
+  return execution;
+};
+
+const announceWarnings = async (
+  dependencies: { onWarnings?: (plan: PlanAuth | undefined) => Promise<void> },
+  plan: PlanAuth | undefined,
+) => {
+  if (dependencies.onWarnings) {
+    await dependencies.onWarnings(plan);
+  }
+};
+
+/** The plan a request carries: its saved auth on resume, else this machine's login. */
+const requestPlan = async (
+  accountOptions: z.infer<typeof accountOptionsSchema>,
+  {
+    account,
+    evaluation,
+    saved,
+  }: {
+    account: Awaited<ReturnType<typeof loadAccount>>;
+    evaluation: string;
+    saved: Awaited<ReturnType<typeof loadSavedReceipt>> | undefined;
+  },
+): Promise<PlanAuth | undefined> => {
+  if (saved) {
+    return saved.receipt.request.auth
+      ? resumedPlan(accountOptions, saved.receipt.request)
+      : undefined;
+  }
+  const { config } = await readDefinition(account, evaluation);
+  return selectedPlan(accountOptions, config.agents);
+};
+
+/** The saved receipt a resume names, if this is a resume at all. */
+const savedReceipt = (
+  options: z.infer<typeof executeOptionsSchema>,
+  target: Parameters<typeof loadSavedReceipt>[1],
+) => (options.resume ? loadSavedReceipt(options.resume, target) : Promise.resolve(undefined));
+
 const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
+  dependencies: {
+    run?: typeof runProcess;
+    /** Called with the selected plan before the preview or the submit, so its warning precedes both. */
+    onWarnings?: (plan: PlanAuth | undefined) => Promise<void>;
+  } = {},
 ) => {
   const options = parseExecuteOptions(raw);
+  const run = dependencies.run ?? runProcess;
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
-  const claudePlan = false;
+  const saved = await savedReceipt(options, target);
+  // A resumed request reads its own saved auth; a new one reads this machine's login
+  // for the agent kinds the evaluation actually runs.
+  const plan = await requestPlan(accountOptions, {
+    account,
+    evaluation: options.evaluation,
+    saved,
+  });
+  await announceWarnings(dependencies, plan);
   if (options.dryRun) {
     return dryRunOutput(
       target,
       await requestPreview(target, selection),
-      await previewOnPlan(target, claudePlan),
+      await previewOnPlan(target, plan),
     );
   }
-  const saved = options.resume
-    ? await loadSavedReceipt(options.resume, target)
-    : await createReceipt(target, { ...options, claudePlan }, selection);
-  const submission = { ...target, ...saved };
+  const receipt = saved ?? (await createReceipt(target, { ...options, plan }, selection));
+  const login = await readPlanLogin(plan, receipt.receipt.request);
+  const submission = { ...target, ...receipt };
   try {
-    const execution = await acceptExecution(submission);
-    return submittedOutput(submission, execution, Boolean(options.resume));
+    const accepted = await acceptExecution(submission);
+    const execution = await acceptWithPlanLogin({
+      accountOptions,
+      submission,
+      execution: accepted,
+      login,
+      run,
+    });
+    return {
+      ...submittedOutput(submission, execution, Boolean(options.resume)),
+      ...(login ? { plan: login.plan } : {}),
+    };
   } catch (error) {
     if (isReportedAsIs(error)) {
       throw error;

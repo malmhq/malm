@@ -220,7 +220,7 @@ const reviewInvocationFor = async (
   launch: SavedLaunch,
 ) => {
   const { run } = site;
-  const { model } = launch;
+  const { model, planLogin } = launch;
   if (!model) {
     return { review: null, cleanup: noCleanup };
   }
@@ -238,6 +238,7 @@ const reviewInvocationFor = async (
       python: run.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,
       model_nonce: model.nonce,
+      ...(planLogin ? { plan_login_file: planLogin } : {}),
     });
     return { review, cleanup };
   } catch (error) {
