@@ -4,17 +4,27 @@ import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { prepareEvaluation } from '../../preparation/prepare.ts';
 
 /**
- * The controller's own container has the Docker socket: prepare here from the
- * request it passes, and record the candidate. The controller's SIGTERM must end
- * this child while a Docker build continues, so no signal handler is installed.
+ * The controller's own container prepares here from the request it passes, and
+ * records the candidate. On local Docker it uses the container's Docker socket; the
+ * controller's SIGTERM must end this child while a Docker build continues, so no
+ * signal handler is installed. On a provider no Docker call is made at all.
  */
 try {
   const input = await readBoundedStdin(1024 ** 2, 'Preparation invocation exceeds its allowance.');
-  const { request } = controllerPreparationInvocationSchema.parse(parseJson(input));
+  const { request, provider } = controllerPreparationInvocationSchema.parse(parseJson(input));
   if (request.frozen_baseline) {
     throw new Error('A local preparation cannot reuse a frozen baseline.');
   }
+  // A provider's helper deletes its sandbox on SIGTERM, so the controller's stop reaches it.
+  const stop = new AbortController();
+  if (provider) {
+    process.once('SIGTERM', () => {
+      stop.abort();
+    });
+  }
   const candidate = await prepareEvaluation(request.input_directory, request.config, {
+    provider,
+    signal: stop.signal,
     environment: request.environment ?? {},
     protectedAddresses: request.protected_addresses ?? [],
     onProgress: (stage) => {

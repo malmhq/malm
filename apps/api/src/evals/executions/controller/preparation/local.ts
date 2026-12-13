@@ -1,4 +1,5 @@
 import { parseJson } from '@malm/contracts';
+import type { ProviderPreparationSandbox } from '@malm/eval-contracts';
 import {
   controllerPreparationInvocationSchema,
   preparedEvalCandidateSchema,
@@ -10,6 +11,7 @@ import {
 import { controlStrippedText } from '../diagnostics.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import type { PreparationContext } from './context.ts';
+import { providerPreparation } from './provider.ts';
 import { localPreparationReplySchema } from './local.schema.ts';
 import { preparationUserCause, reportPreparationFailure } from './refusals.ts';
 
@@ -24,19 +26,22 @@ export type LocalPreparation = {
 type LocalRequest = PreparationContext['request'];
 
 /**
- * Run preparation in this controller's own container. It has the Docker socket,
- * so the sealed entry installs the candidate and checks it there; the request is
+ * Run preparation in this controller's own container. On local Docker it has the
+ * Docker socket, so the sealed entry installs the candidate and checks it there; on
+ * a provider the entry drives a sandbox of that provider and calls no Docker. The request is
  * the same one a builder pod would receive, plus the setup secrets only a local
  * check may see.
  */
 export const runLocalPreparation = (
   context: PreparationContext,
   request: LocalRequest,
+  provider?: ProviderPreparationSandbox,
 ): Promise<{ code: number | null; stdout: string; stderr: string }> => {
   const { runtime, unit, directory, signal } = context;
   const invocation = controllerPreparationInvocationSchema.parse({
     operation: 'prepare',
     request,
+    ...(provider ? { provider } : {}),
   });
   return runBoundedChild(
     runtime,
@@ -76,7 +81,13 @@ export const launchLocalPreparation = async (
     setupEnvironment && Object.keys(setupEnvironment).length
       ? { ...context.request, environment: setupEnvironment }
       : context.request;
-  const result = await runLocalPreparation(context, request);
+  const provider = await providerPreparation(context);
+  let result;
+  try {
+    result = await runLocalPreparation(context, request, provider?.sandbox);
+  } finally {
+    await provider?.cleanup();
+  }
   context.local = { ...result, candidate: undefined };
   if (result.code === 0) {
     context.local.candidate = preparedEvalCandidateSchema.parse(parseJson(result.stdout));

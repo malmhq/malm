@@ -1,10 +1,10 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
+import { CliError } from '../../errors.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { loadAccount } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
-import { dockerSandboxProvider } from '@malm/contracts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { planDisplayName } from '@malm/eval-contracts';
@@ -19,8 +19,8 @@ type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { executio
  * The warnings this run needs when its sandbox cannot hide the model key or the
  * plan login. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
- * fails is not a submit failure: execute reports its own API errors. A plan run
- * only proceeds on local Docker, so its warning does not depend on that read.
+ * fails stops the submit: a quiet fallback to local Docker would run the trials
+ * somewhere the user did not choose.
  */
 const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
@@ -32,9 +32,15 @@ const sandboxWarnings = async (
       modelKeyInSandboxWarning(settings.selection.provider),
       planLoginInSandboxWarning(settings.selection.provider, plan),
     ].filter((value): value is string => value !== null);
-  } catch {
-    const planWarning = planLoginInSandboxWarning(dockerSandboxProvider, plan);
-    return planWarning === null ? [] : [planWarning];
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    throw new CliError({
+      code: 'SANDBOX_SELECTION_UNREADABLE',
+      message: 'The organization sandbox could not be read, so no execution was submitted.',
+      hint: 'Run malm sandboxes list to check the selection and the server, then retry.',
+    });
   }
 };
 

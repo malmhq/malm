@@ -1,5 +1,9 @@
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import type { EvalConfig, PreparedEvalCandidate } from '@malm/eval-contracts';
+import type {
+  EvalConfig,
+  PreparedEvalCandidate,
+  ProviderPreparationSandbox,
+} from '@malm/eval-contracts';
 
 import { loadEvaluationEnvironment } from '../credentials.ts';
 import { createPreparationDirectory, savePreparedEvalCandidate } from '../storage/preparations.ts';
@@ -9,7 +13,7 @@ import {
   deferPodMcpDiscovery,
   inspectHttpMcp,
 } from './interfaces/mcp.ts';
-import { ensureRuntimeImage } from './runtime/build-image.ts';
+import { ensureRuntimeImage, providerRuntime } from './runtime/build-image.ts';
 import { preparationOptionsSchema } from './prepare.schema.ts';
 import type { PreparationProgress, PreparationOptions } from './prepare.schema.ts';
 import { buildInstallPlan } from './install/install-plan.ts';
@@ -22,6 +26,9 @@ type PreparationSettings = {
   environment?: NodeJS.ProcessEnv | undefined;
   options?: PreparationOptions | undefined;
   protectedAddresses?: readonly string[] | undefined;
+  /** A provider organization: install and check in its sandbox, never on local Docker. */
+  provider?: ProviderPreparationSandbox | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 type Scoped = ReturnType<typeof preparationOptionsSchema.parse> | undefined;
@@ -44,7 +51,7 @@ export const prepareEvaluation = async (
   config: EvalConfig,
   settings: PreparationSettings = {},
 ): Promise<PreparedEvalCandidate> => {
-  const { onProgress, options, protectedAddresses = [] } = settings;
+  const { onProgress, options, protectedAddresses = [], provider, signal } = settings;
   const scoped = options ? preparationOptionsSchema.parse(options) : undefined;
   if (scoped && scoped.owner.config_sha256 !== canonicalJson(toJsonValue(config)).hash) {
     throw new Error('Scoped preparation configuration changed.');
@@ -58,13 +65,17 @@ export const prepareEvaluation = async (
   const preparationDirectory = await createPreparationDirectory(config.evaluation_id, scoped);
   return withPreparationDocker(scoped, async () => {
     onProgress?.('building-image');
-    const runtime = await ensureRuntimeImage(preparationDirectory);
+    const runtime = provider
+      ? await providerRuntime()
+      : await ensureRuntimeImage(preparationDirectory);
     const staged = await stageSource({
       evaluationDirectory,
       config,
       preparationDirectory,
       environment,
       protectedAddresses,
+      provider,
+      signal,
     });
     const plan = buildInstallPlan({
       config,
@@ -77,9 +88,14 @@ export const prepareEvaluation = async (
       plan,
       directory: preparationDirectory,
       environment,
+      provider,
+      signal,
     });
     const install = plan.script.trim() ? { ...plan, checked: check.checked } : undefined;
-    const candidate = await candidateFor({ config, runtime, install, staged }, config.interface);
+    const candidate = await candidateFor(
+      { config, runtime, install, staged, local: provider === undefined },
+      config.interface,
+    );
     await saveCandidate(config, candidate, { scoped });
     onProgress?.('completed');
     return candidate;
@@ -91,6 +107,8 @@ type CandidateInput = {
   runtime: PreparedEvalCandidate['runtime'];
   install: PreparedEvalCandidate['install'];
   staged: Awaited<ReturnType<typeof stageSource>>;
+  /** False when a provider sandbox is the only place anything runs. */
+  local: boolean;
 };
 
 type Interface = EvalConfig['interface'];
@@ -101,9 +119,10 @@ const httpCandidate = async (
 ): Promise<PreparedEvalCandidate> => {
   const { install, runtime, staged } = input;
   // A credential never enters preparation: discovery waits for the trial.
-  const inspected = target.auth
-    ? deferPodMcpDiscovery()
-    : await inspectHttpMcp({ runtime, url: target.url });
+  const inspected =
+    target.auth || !input.local
+      ? deferPodMcpDiscovery()
+      : await inspectHttpMcp({ runtime, url: target.url });
   return {
     kind: 'mcp-http',
     runtime,

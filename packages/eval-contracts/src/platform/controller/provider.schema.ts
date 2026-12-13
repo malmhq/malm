@@ -50,6 +50,21 @@ export const providerReviewSandboxSchema = providerSandboxSettingsSchema
 export type ProviderReviewSandbox = z.infer<typeof providerReviewSandboxSchema>;
 
 /**
+ * The provider sandbox one preparation installs and checks the interface in. It holds
+ * no model key: preparation never calls a model. `python` is the interpreter that runs
+ * Harbor's provider environment.
+ */
+export const providerPreparationSandboxSchema = providerSandboxSettingsSchema
+  .omit({ model_secret: true })
+  .extend({
+    key_file: z.string().startsWith('/').max(4096),
+    session_id: z.uuid(),
+    python: z.string().startsWith('/').max(4096),
+  })
+  .strict();
+export type ProviderPreparationSandbox = z.infer<typeof providerPreparationSandboxSchema>;
+
+/**
  * One controller-to-adapter request. The intent and any created sandbox are stored
  * records; `key_file` names the root-only provider key the helper may read, never
  * the key itself.

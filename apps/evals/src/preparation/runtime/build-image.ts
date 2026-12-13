@@ -117,6 +117,29 @@ export const runtimeImageRecipe = async () => {
   return { image, recipe, readiness, recorder };
 };
 
+/**
+ * The runtime record for a provider organization. The provider builds its own image from
+ * `sandboxEnvironmentDefinition`, so nothing is built or inspected on the local Docker
+ * daemon; the identity is the hash of that definition.
+ */
+export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
+  const { dockerfile, readiness, recorder } = await sandboxEnvironmentDefinition();
+  const hash = createHash('sha256').update(dockerfile).update(digest(recorder));
+  for (const name of (await readdir(readiness)).sort()) {
+    hash.update(JSON.stringify([name, digest(await readFile(join(readiness, name)))]));
+  }
+  const id = `sha256:${hash.digest('hex')}`;
+  return {
+    kind: 'docker',
+    image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,
+    image_id: id,
+    platform: 'linux/amd64',
+    working_directory: '/workspace',
+    agent_installations: runtimeImageAgents,
+    runtime_digest: id,
+  };
+};
+
 /** The runtime image identity shared by every evaluation on this platform. */
 export const ensureRuntimeImage = async (directory: string): Promise<PreparedEvalRuntime> => {
   const { image, recipe, readiness, recorder } = await runtimeImageRecipe();

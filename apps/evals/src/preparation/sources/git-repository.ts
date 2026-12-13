@@ -4,6 +4,17 @@ import { runBuildCommand } from '../runtime/run-build-command.ts';
 import { ensureRuntimeImage } from '../runtime/build-image.ts';
 
 import { executePreparationDocker as execute } from '../docker/runner.ts';
+import { runProviderPreparation } from '../provider/sandbox.ts';
+import type { ProviderPreparationSandbox } from '@malm/eval-contracts';
+
+const verifiedCheckout = (checkout: string, fetched: string | undefined, expected: string) => {
+  if (fetched !== expected) {
+    throw new Error(
+      'Fetched Git commit does not match source.revision. No candidate was prepared. Use the exact public commit ID and retry setup.',
+    );
+  }
+  return checkout;
+};
 
 /**
  * Fetch a pinned public commit into a fresh checkout with no host Git config,
@@ -14,10 +25,26 @@ export const fetchPublicGitCheckout = async (input: {
   url: string;
   revision: string;
   preparationDirectory: string;
+  provider?: ProviderPreparationSandbox | undefined;
+  signal?: AbortSignal | undefined;
 }) => {
+  const checkout = join(input.preparationDirectory, 'checkout');
+  if (input.provider) {
+    // The provider's sandbox carries git; nothing runs on the local Docker daemon.
+    const fetched = await runProviderPreparation(
+      input.provider,
+      {
+        operation: 'fetch-git',
+        directory: input.preparationDirectory,
+        url: input.url,
+        revision: input.revision,
+      },
+      input.signal,
+    );
+    return verifiedCheckout(checkout, fetched.revision, input.revision);
+  }
   // The runtime image carries git; preparation never touches the host's Git.
   const base = await ensureRuntimeImage(input.preparationDirectory);
-  const checkout = join(input.preparationDirectory, 'checkout');
   await mkdir(checkout, { mode: 0o700 });
   const args = [
     'run',
@@ -54,10 +81,5 @@ export const fetchPublicGitCheckout = async (input: {
     join(input.preparationDirectory, 'git-fetch.log'),
   );
   const revision = await execute([...args, '-c', 'git rev-parse HEAD']);
-  if (revision.stdout.trim() !== input.revision) {
-    throw new Error(
-      'Fetched Git commit does not match source.revision. No candidate was prepared. Use the exact public commit ID and retry setup.',
-    );
-  }
-  return checkout;
+  return verifiedCheckout(checkout, revision.stdout.trim(), input.revision);
 };

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { extract } from 'tar';
 import { sha256 } from '@malm/contracts';
-import type { EvalConfig, EvalSource } from '@malm/eval-contracts';
+import type { EvalConfig, EvalSource, ProviderPreparationSandbox } from '@malm/eval-contracts';
 import { inspectLinuxExecutable } from '../sources/native-executable/inspect-linux-executable.ts';
 import { downloadHostedExecutable } from '../sources/native-executable/download/download.ts';
 import { commandNameSchema } from '../sources/native-executable/prepare-native-executable.schema.ts';
@@ -41,6 +41,8 @@ export type StageInput = {
   preparationDirectory: string;
   environment: NodeJS.ProcessEnv;
   protectedAddresses: readonly string[];
+  provider?: ProviderPreparationSandbox | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 const commandOf = (config: EvalConfig) => {
@@ -141,6 +143,8 @@ const stageGitProject = async (input: StageInput) => {
     url: pin.url,
     revision: pin.revision,
     preparationDirectory: input.preparationDirectory,
+    provider: input.provider,
+    signal: input.signal,
   });
   const folder =
     source.kind === 'marketplace'

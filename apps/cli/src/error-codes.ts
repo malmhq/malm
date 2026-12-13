@@ -152,6 +152,7 @@ export const cliErrorCodes = {
   RESULT_SCOPE_INVALID: 'The result evidence does not match the selected execution or attempt.',
   SANDBOX_CHANGE_UNCERTAIN: 'The sandbox change was not confirmed.',
   SANDBOX_INPUT_INVALID: 'The sandbox choice is invalid.',
+  SANDBOX_SELECTION_UNREADABLE: 'The organization sandbox could not be read.',
   SAVED_OPTIONS_INVALID: 'The saved-action options are invalid.',
   SAVED_SELECTION_INVALID: 'The selected trials are not valid for the frozen checkpoint.',
   SECRET_DESTINATION_INVALID:

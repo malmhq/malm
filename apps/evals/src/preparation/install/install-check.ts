@@ -1,11 +1,16 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { EvalConfig, PreparedEvalRuntime } from '@malm/eval-contracts';
+import type {
+  EvalConfig,
+  PreparedEvalRuntime,
+  ProviderPreparationSandbox,
+} from '@malm/eval-contracts';
 import { resolveEvaluationEnvironment } from '../../credentials.ts';
 import { currentPreparationDocker } from '../docker/context.ts';
 import { executePreparationDocker as execute } from '../docker/runner.ts';
 import { PreparationPodError } from '../pod-mode.ts';
+import { runProviderPreparation } from '../provider/sandbox.ts';
 import { execFailureStreamsSchema } from './install-check.schema.ts';
 import {
   INSTALL_DIRECTORY,
@@ -112,6 +117,11 @@ const probeReadiness = async (name: string, readiness: string[]) => {
   return `${probed.stdout}${probed.stderr}`;
 };
 
+const readinessCommand = (config: EvalConfig) =>
+  config.interface.kind === 'cli' && config.interface.readiness_args
+    ? [config.interface.command, ...config.interface.readiness_args]
+    : undefined;
+
 /**
  * The container the check drives: the install as root with the trial secrets,
  * then the readiness probe as the agent.
@@ -126,10 +136,7 @@ const checkContainer = async (input: {
   values: Record<string, string>;
 }) => {
   const { plan, runtime, config, directory, name, envNames, values } = input;
-  const readiness =
-    config.interface.kind === 'cli' && config.interface.readiness_args
-      ? [config.interface.command, ...config.interface.readiness_args]
-      : undefined;
+  const readiness = readinessCommand(config);
   const staging = join(directory, 'install');
   await stageUploads(plan, staging);
   await execute([
@@ -170,6 +177,31 @@ const checkContainer = async (input: {
   return redactValues(log, Object.values(values));
 };
 
+/** The same install and probe in a sandbox of the organization's provider. */
+const checkInProviderSandbox = async (input: {
+  config: EvalConfig;
+  plan: InstallPlan;
+  directory: string;
+  provider: ProviderPreparationSandbox;
+  signal?: AbortSignal | undefined;
+  values: Record<string, string>;
+}) => {
+  const { plan, directory, config, provider, values } = input;
+  const reply = await runProviderPreparation(
+    provider,
+    {
+      operation: 'install-check',
+      directory,
+      script: join(directory, 'install', INSTALL_SCRIPT_NAME),
+      uploads: plan.uploads,
+      env: values,
+      readiness: readinessCommand(config) ?? null,
+    },
+    input.signal,
+  );
+  return redactValues(reply.log ?? '', Object.values(values));
+};
+
 /**
  * Run the install script once in a real sandbox from the runtime image: the same
  * script, uploads and setup commands every trial runs. A failure stops setup with
@@ -183,6 +215,9 @@ export const checkInstallPlan = async (input: {
   plan: InstallPlan;
   directory: string;
   environment: NodeJS.ProcessEnv;
+  /** Set for a provider organization: the check runs in its sandbox, never on local Docker. */
+  provider?: ProviderPreparationSandbox | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<{ checked: boolean }> => {
   const { plan, directory } = input;
   if (!plan.script.trim()) {
@@ -201,7 +236,9 @@ export const checkInstallPlan = async (input: {
       : {};
   const name = `malm-install-check-${randomUUID()}`;
   try {
-    const log = await checkContainer({ ...input, name, envNames, values });
+    const log = input.provider
+      ? await checkInProviderSandbox({ ...input, provider: input.provider, values })
+      : await checkContainer({ ...input, name, envNames, values });
     await writeFile(join(directory, 'install-check.log'), log, { mode: 0o600 });
     return { checked: true };
   } catch (error) {
@@ -212,6 +249,8 @@ export const checkInstallPlan = async (input: {
       `Installing the interface failed in a sandbox. Check the source, the eval.json setup commands and network access, then retry setup. Install log: ${logTail(log)}`,
     );
   } finally {
-    await execute(['rm', '--force', name]).catch(() => undefined);
+    if (!input.provider) {
+      await execute(['rm', '--force', name]).catch(() => undefined);
+    }
   }
 };

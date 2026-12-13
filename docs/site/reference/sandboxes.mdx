@@ -149,17 +149,18 @@ malm sandboxes use e2b --secret e2b
 
 Choosing a sandbox and submitting a run use these codes:
 
-| Code                           | Meaning                                               |
-| ------------------------------ | ----------------------------------------------------- |
-| `SANDBOX_MODEL_SECRET_MISSING` | The run has no model secret for the agent's provider. |
-| `SANDBOX_PROVIDER_UNKNOWN`     | The server does not offer that provider.              |
-| `SANDBOX_SECRET_REQUIRED`      | A provider needs the name of its sandbox secret.      |
-| `SANDBOX_SECRET_UNEXPECTED`    | `docker` takes no secret.                             |
-| `SANDBOX_SECRET_USE_INVALID`   | The named secret's use is not `sandbox`.              |
-| `SANDBOX_SECRET_DISABLED`      | The named secret was deleted, so it cannot be chosen. |
-| `SECRET_NOT_FOUND`             | No secret with that name exists in the organization.  |
-| `SANDBOX_INPUT_INVALID`        | The `--secret` value is not a valid secret name.      |
-| `SANDBOX_CHANGE_UNCERTAIN`     | The change was not confirmed; read the selection.     |
+| Code                           | Meaning                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `SANDBOX_MODEL_SECRET_MISSING` | The run has no model secret for the agent's provider.                           |
+| `SANDBOX_PROVIDER_UNKNOWN`     | The server does not offer that provider.                                        |
+| `SANDBOX_SECRET_REQUIRED`      | A provider needs the name of its sandbox secret.                                |
+| `SANDBOX_SECRET_UNEXPECTED`    | `docker` takes no secret.                                                       |
+| `SANDBOX_SECRET_USE_INVALID`   | The named secret's use is not `sandbox`.                                        |
+| `SANDBOX_SECRET_DISABLED`      | The named secret was deleted, so it cannot be chosen.                           |
+| `SECRET_NOT_FOUND`             | No secret with that name exists in the organization.                            |
+| `SANDBOX_INPUT_INVALID`        | The `--secret` value is not a valid secret name.                                |
+| `SANDBOX_CHANGE_UNCERTAIN`     | The change was not confirmed; read the selection.                               |
+| `SANDBOX_SELECTION_UNREADABLE` | `malm evaluations execute` could not read the sandbox, so it submitted nothing. |
 
 A run that fails inside the sandbox records its cause in the execution's
 diagnostics, with the same recovery hint in the API and CLI:
