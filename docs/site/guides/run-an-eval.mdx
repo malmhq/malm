@@ -44,18 +44,12 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
   </Step>
 </Steps>
 
-## Run on a Claude plan
+## Plan logins
 
-On a local server you can use a Claude Pro or Max plan instead of an API key.
-
-```bash
-malm eval execute --evaluation EVAL_ID
-```
-
-A Claude Code agent uses a Claude plan the server operator saved when the server has no Anthropic
-model secret. Codex and OpenCode agents in the same eval use their provider API keys. AI reviews and the analysis of a Claude Code agent's run also use the plan and count against its limits, so they need no provider key. The dry run says so.
-
-A ChatGPT plan is not available: Codex on a ChatGPT plan needed Malm's model gateway, which this release removes. Codex runs on an OpenAI `model` secret, added with `malm secrets add openai --use model --from-env OPENAI_API_KEY`.
+Plan logins are not available on the local server in this release: every agent runs on the
+organization's `model` secret for its provider. On a hosted sandbox provider, a plan run is refused
+with `SANDBOX_FEATURE_UNSUPPORTED` and a hint to add an API key instead. See
+[Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Options
 

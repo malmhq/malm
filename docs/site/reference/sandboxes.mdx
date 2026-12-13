@@ -1,6 +1,6 @@
 ---
 title: 'Sandboxes'
-description: 'Choose where Malm runs trials: local Docker, or a Harbor sandbox provider.'
+description: 'Choose where Malm runs trials: local Docker (the default) or E2B.'
 sidebarTitle: 'Sandboxes'
 ---
 
@@ -8,16 +8,16 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to a provider such as e2b, first tell me the exact malm secrets add command to store its API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
+  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b, first tell me the exact malm secrets add command to store E2B's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
 />
 
-A sandbox is where one trial runs. Every sandbox is a Harbor environment. Malm
-supports Harbor's own local Docker environment, Harbor's providers, and its own
-Kubernetes sandbox, and the choice is one setting per organization, stored on
-the server.
+A sandbox is where one trial runs. Malm offers two: Harbor's local `docker`
+environment, which is the default, and the hosted provider `e2b`. Each is a
+Harbor environment; the choice is one setting per organization, stored on the
+server.
 
-The choice applies to trials, reviewers, analysis and image preparation
-together. `eval.json` has no sandbox field.
+The choice selects where trials run. Reviews and analysis run on the server's
+Docker daemon, whichever sandbox you choose. `eval.json` has no sandbox field.
 
 ## List the options
 
@@ -25,27 +25,17 @@ together. `eval.json` has no sandbox field.
 malm sandboxes list
 ```
 
-This shows the selected sandbox and every provider this server offers. A
-provider is marked **verified** once it passes Malm's shared sandbox test suite;
+This shows the selected sandbox and the providers this server offers. A provider
+is marked **verified** once it passes Malm's shared sandbox test suite;
 `malm sandboxes list` is the authority on which ones are. Local `docker` is
-verified today, and `e2b` is verified once it passes every check. Any other
-provider can still be selected; Malm says plainly what it cannot guarantee there.
+verified today, and `e2b` is verified once its run passes every check.
 
 ## What each sandbox can enforce
 
-Malm checks one eval against the selected sandbox before a run. When the sandbox
-cannot do something the eval needs, the run is refused with a stable code, or it
-warns when the trial can still run. `malm eval execute --dry-run` lists those
-warnings before you submit, and submitting an execution that needs a capability
-the sandbox lacks is refused with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` before any
-work starts.
-
-| Sandbox                   | Model key hidden                             | Network limits                                                | Candidate install                | Lifetime cap                |
-| ------------------------- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------- | --------------------------- |
-| `docker`                  | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, inside each trial via setup | No: the controller stops it |
-| `e2b`                     | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, inside each trial via setup | Yes, capped by Malm         |
-| `kubernetes`              | Yes                                          | Yes                                                           | Yes, inside each trial via setup | Yes                         |
-| any other Harbor provider | Not checked                                  | Not checked                                                   | Not checked                      | Not checked                 |
+| Sandbox  | Model key hidden                             | Network limits                                                | Candidate install                | Lifetime cap                |
+| -------- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------- | --------------------------- |
+| `docker` | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, inside each trial via setup | No: the controller stops it |
+| `e2b`    | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, inside each trial via setup | Yes, capped by Malm         |
 
 - **Model key hidden.** Where the provider has a proxy, the sandbox holds a
   placeholder and the provider adds the real key to the model host. Where it does
@@ -53,25 +43,19 @@ work starts.
   never enters evidence either way.
 - **Network limits.** An eval that sets `settings.network` to `sealed` needs a
   sandbox that can close its network. Harbor validates the same capability when a
-  trial starts; Malm checks it before the run.
+  trial starts; Malm checks it before the run and refuses with
+  `SANDBOX_NETWORK_POLICY_UNSUPPORTED` when the sandbox cannot.
 - **Candidate install.** Every sandbox starts from the same runtime definition:
   local Docker runs the shared runtime image, and a provider builds one image from
   the same recipe once and reuses it for every eval. Before the agent starts, Malm
-  installs the user's tool at the version recorded during setup (or runs the
-  eval's `setup` commands) inside that trial's sandbox, then re-runs it in every
-  trial. Nothing builds an image per eval; a compiled source installs each time,
-  so expect slower startup. E2B refuses multi-stage Dockerfiles, so its recipe has
-  no Go or Rust toolchain: a Go or Rust source fails its install in that sandbox.
+  installs the user's tool at the version recorded during setup (plus the eval's
+  [`setup`](/reference/eval-json) commands) inside that trial's sandbox, then
+  repeats it in every trial. Nothing builds an image per eval; a compiled source
+  installs each time, so expect slower startup. E2B refuses multi-stage
+  Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust source
+  fails its install in that sandbox.
 - **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
   crash until the controller finds it, which can cost money until it is removed.
-
-A provider whose capabilities Malm has not checked is still selectable: Malm
-does not promise these four there, warns you before the run, and refuses an eval
-that needs a sealed network. Kubernetes is Malm's own cluster sandbox and is
-retired once local Docker and a hosted provider pass every check.
-
-Candidates for the next verified sandbox are Modal and Daytona on a paid tier;
-Daytona's free tier refuses per-sandbox network allowlists.
 
 ## Run trials in local Docker
 
@@ -106,20 +90,17 @@ Malm warns about the Docker access when `malm server up` runs and about the key
 when a run is submitted on this sandbox. The key is still redacted from evidence
 like every other secret.
 
-## Run trials on Kubernetes
+## Plan logins
 
-A server that still runs Malm's own Kubernetes sandbox offers it as a choice:
+Plan logins are not available in this release. Every agent runs on the
+organization's `model` secret for its provider. A plan run on a hosted provider
+is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a
+hint to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
-```bash
-malm sandboxes use kubernetes
-```
+## Run trials on E2B
 
-Kubernetes takes no secret either.
-
-## Run trials on a provider
-
-A provider hosts only the sandbox and runs the trial there. Store the provider's
-API key as a `sandbox` secret first:
+The provider hosts only the sandbox and runs the trial there. Store E2B's API key
+as a `sandbox` secret first:
 
 ```bash
 malm secrets add e2b --use sandbox --from-env E2B_API_KEY
@@ -134,34 +115,44 @@ malm sandboxes use e2b --secret e2b
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.
 
-Providers come from the Harbor release Malm pins. Every provider that release
-ships can be selected, but only verified ones are guaranteed to start a trial and
-finish it; another may fail to launch or lack a feature an eval needs.
+## What changes on E2B
 
-## What changes on a provider
-
-- The provider isolates the sandbox, so Malm's Kubernetes pod hardening does not
+- E2B isolates the sandbox, so local Docker's access to your machine does not
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
 - The network is open by default, like a developer's own laptop.
-- On `e2b`, Malm stores the organization's `model` secret in E2B's own secret
-  store before the first run, under a name derived from the organization and
-  provider. The sandbox's network rule only names it, and replacing the secret
-  replaces the stored value on the next run. The key itself never enters the
-  sandbox or evidence. Deleting or disabling the model secret does not remove
-  E2B's copy; replace it with a value you are willing to keep before deleting.
+- Malm stores the organization's `model` secret in E2B's own secret store before
+  the first run, under a name derived from the organization and provider. The
+  sandbox's network rule only names it, and replacing the secret replaces the
+  stored value on the next run. The key itself never enters the sandbox or
+  evidence; the sandbox gets a placeholder. Deleting or disabling the model
+  secret does not remove E2B's copy; replace it with a value you are willing to
+  keep before deleting.
+- A model secret is required: a run with none fails with
+  `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
 
 ## Errors
+
+Choosing a sandbox and submitting a run use these codes:
 
 | Code                                 | Meaning                                               |
 | ------------------------------------ | ----------------------------------------------------- |
 | `SANDBOX_NETWORK_POLICY_UNSUPPORTED` | The selected sandbox cannot close the eval's network. |
-| `SANDBOX_PROVIDER_UNKNOWN`           | Harbor does not offer that provider on this server.   |
+| `SANDBOX_MODEL_SECRET_MISSING`       | The run has no model secret for the agent's provider. |
+| `SANDBOX_PROVIDER_UNKNOWN`           | The server does not offer that provider.              |
 | `SANDBOX_SECRET_REQUIRED`            | A provider needs the name of its sandbox secret.      |
-| `SANDBOX_SECRET_UNEXPECTED`          | `docker` and `kubernetes` take no secret.             |
+| `SANDBOX_SECRET_UNEXPECTED`          | `docker` takes no secret.                             |
 | `SANDBOX_SECRET_USE_INVALID`         | The named secret's use is not `sandbox`.              |
 | `SANDBOX_SECRET_DISABLED`            | The named secret was deleted, so it cannot be chosen. |
 | `SECRET_NOT_FOUND`                   | No secret with that name exists in the organization.  |
 | `SANDBOX_INPUT_INVALID`              | The `--secret` value is not a valid secret name.      |
 | `SANDBOX_CHANGE_UNCERTAIN`           | The change was not confirmed; read the selection.     |
+
+A run that fails inside the sandbox records its cause in the execution's
+diagnostics, with the same recovery hint in the API and CLI:
+`SANDBOX_PROVIDER_KEY_REJECTED`, `SANDBOX_START_TIMEOUT`,
+`SANDBOX_FEATURE_UNSUPPORTED` (including a plan login on a provider),
+`SANDBOX_ORPHAN_REMOVED`, `SANDBOX_RECORD_INVALID` and
+`SANDBOX_PROVIDER_UNREACHABLE`. [Error codes](/reference/error-codes) has every
+public code.
