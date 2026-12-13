@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { taskEnforcementSchema } from './task-admission/resources/profile.schema.ts';
 import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
 import { executionResourcesSchema, trialSelectionSchema } from './execution.schema.ts';
-import { sandboxWarningSchema } from '@malm/contracts';
 
 export const executionPreviewSchema = z
   .object({
@@ -18,7 +17,6 @@ export const executionPreviewSchema = z
     task_enforcement: taskEnforcementSchema.nullable(),
     preparation_timeout_seconds: z.number().int().nonnegative(),
     blockers: z.array(z.object({ code: z.string(), message: z.string() }).strict()),
-    warnings: z.array(sandboxWarningSchema).default([]),
     credentials: z.array(
       z
         .object({
