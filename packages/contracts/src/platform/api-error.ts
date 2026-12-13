@@ -253,8 +253,6 @@ export const apiRecoveryHint = (status: number, code?: string): string => {
     case 'TRIAL_PLAN_SECRET_INVALID':
     case 'TRIAL_PLAN_SECRET_MISSING':
       return 'Submit the evaluation again from this machine, or add a model secret and run on an API key.';
-    case 'TRIAL_PLAN_SECRET_READ_FAILED':
-      return 'Retry the attempt. If it repeats, check that the local Malm server and its cluster are healthy.';
     case 'PLAN_RATE_LIMITED':
       return 'The Claude plan limit was reached. Wait before retrying; do not switch credentials to bypass it.';
     case undefined:

@@ -36,10 +36,6 @@ export const trialErrorCodes = {
     status: 409,
     meaning: "The CLI did not write this execution's plan login before the trial started.",
   },
-  TRIAL_PLAN_SECRET_READ_FAILED: {
-    status: 409,
-    meaning: 'The controller could not read the Claude plan Secret.',
-  },
   TRIAL_PLAN_UNSUPPORTED: {
     status: 400,
     meaning:

@@ -1,6 +1,6 @@
 import type { Database } from '../../../../database/connection.ts';
 import { dockerSandboxProvider } from '@malm/contracts';
-import { planDisplayName } from '@malm/eval-contracts';
+import { agentRunsOnPlan, planDisplayName } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
@@ -102,8 +102,8 @@ const deliveredModelKey = async ({
   if (modelKey !== 'delivered') {
     return '';
   }
-  // A plan run carries its own login; the provider secret is not its credential.
-  if (member.work.plan) {
+  // An agent of the plan kind carries its own login; every other agent still needs its key.
+  if (agentRunsOnPlan(member.work.plan, member.agent)) {
     return '';
   }
   const secret = await controllerModelSecret({

@@ -9,9 +9,3 @@ test.each(['TRIAL_PLAN_SECRET_INVALID', 'TRIAL_PLAN_SECRET_MISSING'])(
     );
   },
 );
-
-test('TRIAL_PLAN_SECRET_READ_FAILED is a server-side read failure, not a reconnect', () => {
-  expect(apiRecoveryHint(409, 'TRIAL_PLAN_SECRET_READ_FAILED')).toStrictEqual(
-    'Retry the attempt. If it repeats, check that the local Malm server and its cluster are healthy.',
-  );
-});
