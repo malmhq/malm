@@ -20,7 +20,6 @@ export const executionReviewerReleaseSchema = z.object({
   placement_requested: controllerSavedReviewerSchema.shape.placement_requested.optional(),
   launch_requested: controllerSavedReviewerSchema.shape.launch_requested.optional(),
   identity: controllerSavedReviewerSchema.shape.identity.optional(),
-  stop_proof: controllerSavedReviewerSchema.shape.stop_proof.optional(),
   release_proof: controllerSavedReviewerSchema.shape.release_proof.optional(),
 });
 
@@ -58,7 +57,6 @@ export const executionAttemptStatusRowSchema = z.object({
   checkpoint_sha256: z.string().nullable(),
   capture_state: z.string().nullable(),
   capture_sha256: z.string().nullable(),
-  stop_proof: z.unknown(),
   release_proof: z.unknown(),
   release_receipt_pending: z.string().nullable(),
   capture_outcome: z.unknown(),

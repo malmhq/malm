@@ -1,11 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
-import {
-  sandboxProofSchema,
-  controllerNoStartProofSchema,
-  controllerRuntimeGroupId,
-} from '@malm/eval-contracts';
+import { controllerNoStartProofSchema, controllerRuntimeGroupId } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { attempts, executions } from '../../database/tables/index.ts';
 import {
@@ -16,34 +12,19 @@ import type { z } from 'zod';
 import { scopeControllerConnections } from './credential-gates.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
 import { attemptKey, lockAttempt, withControllerAttempt } from './ownership.ts';
-import { sandbox as adapter } from './sandbox/adapter.ts';
 
 type AttemptRow = z.infer<typeof controllerAttemptRowSchema>;
 
 type NoStartProof = z.infer<typeof controllerNoStartProofSchema>;
 
-/** A stop proof must name the recorded runtime and be freshly observed. */
-const stopProofStale = (row: AttemptRow, proof: z.infer<typeof sandboxProofSchema>) =>
-  !row.sandbox ||
-  !adapter.stopped(proof, row.sandbox) ||
-  Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000;
-
 /** Finalization remains held until the evidence acknowledgement/release protocol completes. */
 export const holdTrialFinalization = (
   pool: Database,
   scope: ControllerScope,
-  finalization: { proof: z.infer<typeof sandboxProofSchema>; uncertain?: boolean },
+  finalization: { uncertain?: boolean },
 ) =>
   withControllerAttempt(pool, scope, async (client, row) => {
     const uncertain = finalization.uncertain ?? false;
-    const proof = sandboxProofSchema.parse(finalization.proof);
-    if (stopProofStale(row, proof)) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_STOP_UNCONFIRMED',
-        'Current runtime stop proof is required before finalization.',
-      );
-    }
     await client
       .update(attempts)
       .set({
@@ -54,7 +35,6 @@ export const holdTrialFinalization = (
               failure: {
                 protocol: 'controller_interrupted_runtime_v1' as const,
                 scope,
-                proof,
               },
             }
           : {}),

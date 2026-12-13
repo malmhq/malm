@@ -194,7 +194,7 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     attempts.length,
   );
   const unmaterialized = classifyUnmaterialized(total - attempts.length, input.unmaterialized);
-  const { trials, capture, stop, release, wait, times } = countAttempts(attempts, unmaterialized);
+  const { trials, capture, release, wait, times } = countAttempts(attempts, unmaterialized);
   const { review_release, automatic_reviews, times: reviewTimes } = countReviews(input);
   const verdicts = verdictCounts(attempts, total);
   const waitExplanation = cleanupWaitExplanation(wait, release, review_release);
@@ -210,7 +210,6 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     observed_at: latest([
       ...times.claimedAt,
       ...times.startedAt,
-      ...times.stoppedAt,
       ...times.capturedAt,
       ...times.releasedAt,
       ...reviewTimes.reviewClaimedAt,
@@ -230,14 +229,12 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     automatic_reviews,
     verdicts,
     capture,
-    stop,
     release,
     review_release,
     report,
     timings: {
       requested_at: earliest(times.claimedAt),
       started_at: earliest(times.startedAt),
-      stopped_at: latest(times.stoppedAt),
       captured_at: latest(times.capturedAt),
       released_at: latest(times.releasedAt),
       review_requested_at: earliest(reviewTimes.reviewClaimedAt),

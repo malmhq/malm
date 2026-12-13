@@ -8,7 +8,6 @@ import type {
   EvalAgent,
   ProviderControlRequest,
   SandboxIntent,
-  SandboxProof,
 } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerModelCredential } from '../model.ts';
@@ -37,7 +36,7 @@ export type RuntimeMember = {
   /** The provider sandbox intent recorded before Harbor started it. */
   launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
   granted?: Awaited<ReturnType<typeof grantProviderTrial>>;
-  stopping?: Promise<SandboxProof>;
+  stopping?: Promise<void>;
 };
 
 type MemberSetup = {

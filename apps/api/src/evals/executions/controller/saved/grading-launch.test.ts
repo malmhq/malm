@@ -142,8 +142,8 @@ test('a local review runs the reviewer in the controller with no reviewer sandbo
   expect(seen().find((entry) => entry.startsWith('child '))).toMatch(
     /^child <target> controller-.* nonce local$/u,
   );
-  // The local stop proof replaces the pod confirm; the action still finishes and commits.
-  expect(seen().at(-1)).toBe('finish <unit>');
+  // The action still finishes and commits.
+  expect(seen().at(-1)).toBe('finish');
   expect(host.commit).toHaveBeenCalledTimes(1);
 });
 
@@ -178,8 +178,7 @@ test('an automatic review that lost its eligibility recovers its verified grade'
     'confirm <unit>',
     `recover-grade ${verifiedGrade.grade_sha256.slice(0, 8)} bbbbbbbb`,
     `release-reviewer ${queuedTrialId}`,
-    'confirm <unit> ["<unit>"]',
-    `finish <unit> ${queuedTrialId}`,
+    `finish ${queuedTrialId}`,
   ]);
 });
 
@@ -274,8 +273,7 @@ test('an ineligible automatic review spends transfer budget only from its origin
     'read-work automatic',
     'read-work automatic',
     `close ${queuedTrialId} failed`,
-    'confirm <unit> ["<unit>"]',
-    `finish <unit> ${queuedTrialId}`,
+    `finish ${queuedTrialId}`,
   ]);
 });
 

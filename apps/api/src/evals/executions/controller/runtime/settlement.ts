@@ -84,18 +84,14 @@ const settleGrantedMember = async (
   if (!granted) {
     return;
   }
-  const proof = await stopPlacement(session, member, granted);
+  await stopPlacement(session, member, granted);
   const confirmed = confirmedResult(session, member, settled);
   await saveControllerFact(join(member.root, 'outcome.json'), {
     scope: member.scope,
     result: confirmed ?? { execution_id: scope.execution_id, status: 'unknown' },
-    proof,
     directory: session.assignment.assignment.directory,
   });
-  await holdTrialFinalization(pool, member.scope, {
-    proof,
-    uncertain: confirmed === null,
-  });
+  await holdTrialFinalization(pool, member.scope, { uncertain: confirmed === null });
 };
 
 const settleMember = async (

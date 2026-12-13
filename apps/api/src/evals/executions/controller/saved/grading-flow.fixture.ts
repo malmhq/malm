@@ -169,7 +169,7 @@ export const published = (kind: 'grade' | 'judge', own = scope) => {
     `put-checkpoint ${body.hash.slice(0, 8)}`,
   ];
 };
-export const finished = [`confirm <unit> ["<unit>"]`, 'finish <unit>'];
+export const finished = ['finish'];
 /** A private state tree for the trial, as an earlier attempt left it. */
 export const spool = () => {
   runtimeHost().seed(siteOf(serialAction).root, 'directory', { mode: 0o750 });

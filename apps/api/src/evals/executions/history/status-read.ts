@@ -32,7 +32,6 @@ const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
       a.checkpoint->>'sha256' AS checkpoint_sha256,
       a.capture->>'state' AS capture_state,
       a.capture->>'sha256' AS capture_sha256,
-      a.capture->'stop_proof' AS stop_proof,
       a.capture->'release_proof' AS release_proof,
       a.capture->>'release_receipt_pending' AS release_receipt_pending,
       a.capture->'outcome' AS capture_outcome,

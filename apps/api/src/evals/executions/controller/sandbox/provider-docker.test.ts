@@ -7,6 +7,7 @@ import {
 } from '@malm/eval-contracts';
 import type * as ProviderProfile from './provider-profile.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
+import { plannedFor, releaseProves } from './identity.ts';
 import { providerSandbox } from './provider.ts';
 
 const host = vi.hoisted(() => ({
@@ -74,7 +75,7 @@ describe('a Docker sandbox', () => {
 
     expect(intent.kind).toStrictEqual('docker');
     expect(intent.labels).toStrictEqual(intentLabels);
-    expect(providerSandbox.plannedFor(intent, operation())).toBe(true);
+    expect(plannedFor(intent, operation())).toBe(true);
     expect(host.find).not.toHaveBeenCalled();
     expect(host.kill).not.toHaveBeenCalled();
   });
@@ -88,13 +89,12 @@ describe('a Docker sandbox', () => {
     expect(observed.state).toStrictEqual('ready');
   });
 
-  test('is stopped by the identity the restart found, and the stop is proved', async () => {
+  test('is stopped by the identity the restart found, with no proof awaited', async () => {
     host.kill.mockResolvedValue(true);
 
-    const proof = await providerSandbox.stop(config, operation(), recorded);
+    await providerSandbox.stop(config, operation(), recorded);
 
     expect(host.kill).toHaveBeenCalledWith(config, { provider: 'docker', sandboxId: project });
-    expect(providerSandbox.stopped(proof, recorded)).toBe(true);
   });
 
   test('is not recorded as stopped when Docker did not confirm the removal', async () => {
@@ -103,25 +103,38 @@ describe('a Docker sandbox', () => {
     await expect(providerSandbox.stop(config, operation(), recorded)).rejects.toThrow();
   });
 
-  test('is proved absent only when nothing carries the attempt labels', async () => {
-    host.find.mockResolvedValueOnce(null);
-    expect(
-      providerSandbox.absent(await providerSandbox.confirmAbsent(config, operation(), null), null),
-    ).toBe(true);
-
+  test('is stopped by its attempt labels when no identity was recorded', async () => {
     host.find.mockResolvedValueOnce({ sandbox_id: project, labels: intentLabels });
-    await expect(providerSandbox.confirmAbsent(config, operation(), null)).rejects.toMatchObject({
-      code: 'SANDBOX_ORPHAN_REMOVED',
+    host.kill.mockResolvedValue(true);
+
+    await providerSandbox.stop(config, operation());
+
+    expect(host.find).toHaveBeenCalledWith(config, { provider: 'docker', labels: intentLabels });
+    expect(host.kill).toHaveBeenCalledWith(config, { provider: 'docker', sandboxId: project });
+  });
+
+  test('is released by its labels with nothing to find, and the release is proved', async () => {
+    host.find.mockResolvedValueOnce(null);
+
+    const proof = await providerSandbox.release(config, operation(), {
+      sandbox: null,
+      acknowledgementSha256: null,
     });
+
+    expect(host.kill).not.toHaveBeenCalled();
+    expect(releaseProves(proof, null, null)).toBe(true);
   });
 
   test('is removed when it never started and nothing is left behind', async () => {
     host.find.mockResolvedValue({ sandbox_id: project, labels: intentLabels });
     host.kill.mockResolvedValue(true);
 
-    const proof = await providerSandbox.removeUnstarted(config, operation(), recorded);
+    const proof = await providerSandbox.release(config, operation(), {
+      sandbox: recorded,
+      acknowledgementSha256: null,
+    });
 
     expect(host.kill).toHaveBeenCalledTimes(1);
-    expect(providerSandbox.released(proof, recorded, null)).toBe(true);
+    expect(releaseProves(proof, recorded, null)).toBe(true);
   });
 });

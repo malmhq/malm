@@ -238,11 +238,7 @@ test('queued work resumes an unknown action before it runs, and waits when the h
 
   await run();
 
-  expect(seen().slice(0, 3)).toStrictEqual([
-    'read-work',
-    'confirm <unit> ["<unit>"]',
-    'resume <unit>',
-  ]);
+  expect(seen().slice(0, 2)).toStrictEqual(['read-work', 'resume']);
 
   state.trace.length = 0;
   state.work = savedWork();

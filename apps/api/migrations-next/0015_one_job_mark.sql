@@ -16,15 +16,13 @@ ALTER FUNCTION malm.pending_controller_stale_attempts(integer) OWNER TO malm_dis
 REVOKE ALL ON FUNCTION malm.pending_controller_stale_attempts(integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION malm.pending_controller_stale_attempts(integer) TO malm_controller;
 --> statement-breakpoint
--- Repair: the squashed 0014 lost the FORCE row-level security and grants of sandbox_selections.
-ALTER TABLE "malm"."sandbox_selections" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
-GRANT SELECT, INSERT ON "malm"."sandbox_selections" TO "malm_api";--> statement-breakpoint
-GRANT UPDATE ("provider", "secret_id", "updated_at") ON "malm"."sandbox_selections" TO "malm_api";--> statement-breakpoint
-GRANT SELECT ON "malm"."sandbox_selections" TO "malm_controller";
---> statement-breakpoint
--- Repair: the squashed 0014 replaced the pod_identity rename with an add and a drop, which lost the controller's column grant.
-GRANT UPDATE ("sandbox") ON "malm"."attempts" TO "malm_controller";
---> statement-breakpoint
 -- Parent actions no longer carry a lease; strip it from stored actions so they still parse.
 UPDATE "malm"."execution_states" SET "action" = "action" - 'lease_expires_at' WHERE "action" ? 'lease_expires_at';--> statement-breakpoint
-UPDATE "malm"."trial_actions" SET "automatic_action" = "automatic_action" - 'lease_expires_at' WHERE "automatic_action" ? 'lease_expires_at';
+UPDATE "malm"."trial_actions" SET "automatic_action" = "automatic_action" - 'lease_expires_at' WHERE "automatic_action" ? 'lease_expires_at';--> statement-breakpoint
+-- Stop proofs are gone: cleanup stops sandboxes by label and waits for no proof. Strip them from stored state so it still parses.
+UPDATE "malm"."attempts" SET "capture" = "capture" - 'stop_proof' WHERE "capture" ? 'stop_proof';--> statement-breakpoint
+UPDATE "malm"."attempts" SET "failure" = "failure" - 'proof' WHERE "failure"->>'protocol' = 'controller_interrupted_runtime_v1';--> statement-breakpoint
+UPDATE "malm"."execution_states" SET "result_head" = "result_head" - 'stop_proof' WHERE "result_head" ? 'stop_proof';--> statement-breakpoint
+UPDATE "malm"."execution_states" SET "action" = "action" - 'stop_proof' WHERE "action" ? 'stop_proof';--> statement-breakpoint
+UPDATE "malm"."trial_actions" SET "reviewer" = "reviewer" - 'stop_proof' WHERE "reviewer" ? 'stop_proof';--> statement-breakpoint
+UPDATE "malm"."analyses" SET "reviewer" = "reviewer" - 'stop_proof' WHERE "reviewer" ? 'stop_proof';

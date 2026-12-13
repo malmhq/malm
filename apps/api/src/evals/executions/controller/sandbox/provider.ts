@@ -1,4 +1,3 @@
-import { sameJson } from '@malm/contracts';
 import {
   providerControlRequestSchema,
   sandboxIntentLabel as intentLabel,
@@ -13,12 +12,9 @@ import { controllerProviderKeyFile, removeProviderKeyFile } from './provider-pro
 import {
   foundSandbox,
   invalid,
-  proofOf,
   proofOfState,
   providerIntentRecord,
-  providerSandboxName,
   providerSandboxOf,
-  providerSpecOf,
 } from './provider-record.ts';
 
 /** Only the controller's own private state may be read as the provider key. */
@@ -87,15 +83,6 @@ const findFor = (
   });
 };
 
-/** Proof that the provider holds nothing for the request, which may name no sandbox. */
-const absentProof = (request: ProviderControlRequest, sandboxId: string | null) =>
-  proofOfState({
-    state: 'absent',
-    provider: request.provider,
-    sandbox_id: sandboxId,
-    observed_at: new Date().toISOString(),
-  });
-
 /** Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop. */
 export const stopSandboxesByLabel = async (
   config: ExecutionControllerConfig,
@@ -119,8 +106,6 @@ export const providerSandbox: SandboxAdapter = {
         createdAt: new Date().toISOString(),
       }),
     ),
-  // Harbor creates the sandbox inside the run; the controller only observes what it may hold.
-  place: (config, operation) => providerSandbox.observe(config, operation),
   observe: async (config, operation, sandbox) => {
     const request = providerControlRequestSchema.parse(operation);
     const found = await findFor(config, request, sandbox ?? null);
@@ -130,122 +115,34 @@ export const providerSandbox: SandboxAdapter = {
   },
   stop: async (config, operation, sandbox) => {
     const request = providerControlRequestSchema.parse(operation);
-    const known = knownSandbox(request, sandbox);
-    await kill(config, request, known.id);
-    // The key stays for the later release, which may need one more provider call.
-    return proofOfState({
-      state: 'stopped',
-      provider: request.provider,
-      sandbox_id: known.id,
-      observed_at: new Date().toISOString(),
-    });
-  },
-  release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
-    const request = providerControlRequestSchema.parse(operation);
-    const known = knownSandbox(request, sandbox);
-    if (await remaining(config, request, known)) {
-      await kill(config, request, known.id);
-    }
-    await removeProviderKeyFile(config, request.key_file);
-    return proofOfState({
-      state: 'released',
-      provider: request.provider,
-      sandbox_id: known.id,
-      acknowledgement_sha256: acknowledgementSha256,
-      observed_at: new Date().toISOString(),
-    });
-  },
-  removeUnstarted: async (config, operation, sandbox) => {
-    const request = providerControlRequestSchema.parse(operation);
-    const known = knownSandbox(request, sandbox);
-    if (await remaining(config, request, known)) {
-      await kill(config, request, known.id);
-    }
-    await removeProviderKeyFile(config, request.key_file);
-    return proofOfState({
-      state: 'released',
-      provider: request.provider,
-      sandbox_id: known.id,
-      observed_at: new Date().toISOString(),
-    });
-  },
-  confirmAbsent: async (config, operation, sandbox) => {
-    const request = providerControlRequestSchema.parse(operation);
     if (!sandbox) {
-      const found = await findFor(config, request, null);
-      if (found) {
-        throw new ControllerOperationError(
-          'SANDBOX_ORPHAN_REMOVED',
-          `A sandbox labelled for this attempt still exists (${found.sandbox_id}) and was not removed; retry its confirmed stop before releasing evidence.`,
-        );
-      }
-      return absentProof(request, null);
+      await stopSandboxesByLabel(config, request);
+      return;
     }
-    const known = knownSandbox(request, sandbox);
-    const found = await findFor(config, request, sandbox);
-    if (found) {
-      throw new ControllerOperationError(
-        'SANDBOX_ORPHAN_REMOVED',
-        `The sandbox ${known.id} still exists and was not removed; retry its confirmed stop before releasing evidence.`,
-      );
-    }
-    return absentProof(request, known.id);
+    // The key stays for the later release, which may need one more provider call.
+    await kill(config, request, knownSandbox(request, sandbox).id);
   },
-  captureReviewer: () => {
+  collect: () => {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
       'Reviewers still run on Malm’s Kubernetes sandbox; provider reviewers arrive with step 7.',
     );
   },
-
-  plannedFor: (intent, operation) => {
+  release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
     const request = providerControlRequestSchema.parse(operation);
-    const spec = providerSpecOf(intent);
-    return (
-      intent.kind === request.provider &&
-      intent.name === providerSandboxName(request.scope) &&
-      spec.provider === request.provider &&
-      spec.sandbox_timeout_sec === request.sandbox_timeout_sec &&
-      intent.labels[intentLabel] === request.intent_id
-    );
-  },
-  artifact: (intent) => providerSpecOf(intent).artifact_sha256,
-  refines: (recorded, observed) =>
-    recorded.kind === observed.kind &&
-    recorded.id === observed.id &&
-    sameJson(recorded.labels, observed.labels),
-  names: (intent, sandbox) =>
-    intent.kind === sandbox.kind &&
-    intent.labels[intentLabel] !== undefined &&
-    intent.labels[intentLabel] === sandbox.labels[intentLabel],
-  placed: (sandbox) => sandbox.id.length > 0,
-  startable: (sandbox) => sandbox.id.length > 0,
-  stopped: (value, sandbox) => {
-    const known = providerSandboxOf(sandbox);
-    const parsed = proofOf(value, known.kind);
-    return parsed.state === 'stopped' && parsed.sandbox_id === known.id;
-  },
-  released: (value, sandbox, acknowledgementSha256) => {
-    const known = providerSandboxOf(sandbox);
-    const parsed = proofOf(value, known.kind);
-    return (
-      parsed.state === 'released' &&
-      parsed.sandbox_id === known.id &&
-      (acknowledgementSha256 === null
-        ? parsed.acknowledgement_sha256 === undefined
-        : parsed.acknowledgement_sha256 === acknowledgementSha256)
-    );
-  },
-  absent: (value, sandbox) => {
-    const known = sandbox ? providerSandboxOf(sandbox) : null;
-    const parsed = proofOf(value, known?.kind ?? value.kind);
-    return parsed.state === 'absent' && parsed.sandbox_id === (known?.id ?? null);
-  },
-  capturedFrom: () => false,
-  grant: () => {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'A provider sandbox has no placement grant; reviewers and pods still run on Malm’s Kubernetes sandbox.',
-    );
+    const known = sandbox ? knownSandbox(request, sandbox) : null;
+    if (known && (await remaining(config, request, known))) {
+      await kill(config, request, known.id);
+    } else if (!known) {
+      await stopSandboxesByLabel(config, request);
+    }
+    await removeProviderKeyFile(config, request.key_file);
+    return proofOfState({
+      state: 'released',
+      provider: request.provider,
+      sandbox_id: known?.id ?? null,
+      ...(acknowledgementSha256 ? { acknowledgement_sha256: acknowledgementSha256 } : {}),
+      observed_at: new Date().toISOString(),
+    });
   },
 };

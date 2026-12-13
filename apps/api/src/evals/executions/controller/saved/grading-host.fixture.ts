@@ -189,12 +189,8 @@ wire(host.recoverGrade, 'recover-grade', {
   ],
 });
 wire(host.close, 'close', { show: (args) => [field(args[1], 'trial'), args[2]] });
-wire(host.finish, 'finish', {
-  show: (args) => [field(field(args[2], 'host'), 'unit'), field(args[1], 'trial')],
-});
-wire(host.resume, 'resume', {
-  show: (args) => [field(field(args[2], 'host'), 'unit'), field(args[1], 'trial')],
-});
+wire(host.finish, 'finish', { show: (args) => [field(args[1], 'trial')] });
+wire(host.resume, 'resume', { show: (args) => [field(args[1], 'trial')] });
 wire(host.observation, 'stage-observation', {
   show: (args) => [field(args[0], 'target'), field(field(args[0], 'trial'), 'trial_id')],
   answer: () => ({ staged: true }),

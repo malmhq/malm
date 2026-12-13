@@ -56,7 +56,6 @@ export const controllerSavedReviewerSchema = z
     identity: sandboxSchema.nullable(),
     placement_requested: z.boolean(),
     launch_requested: z.boolean(),
-    stop_proof: sandboxProofSchema.nullable(),
     /** A release after capture, a release without one, or proof that it never existed. */
     release_proof: sandboxProofSchema.nullable(),
   })

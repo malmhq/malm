@@ -48,7 +48,7 @@ export const sandboxSchema = z
   .strict();
 export type Sandbox = z.infer<typeof sandboxSchema>;
 
-/** An adapter's proof that a sandbox stopped, was released or never existed. */
+/** An adapter's proof that a sandbox's workspace was released. */
 export const sandboxProofSchema = z
   .object({ kind: sandboxKindSchema, observed_at: z.iso.datetime(), detail: z.json() })
   .strict();

@@ -71,11 +71,6 @@ const released = {
     completed: [],
     active: null,
     verified: null,
-    stop_proof: {
-      identity: proof.identity,
-      node_runtime_absent: true,
-      observed_at: proof.observed_at,
-    },
     release_proof: proof,
     release_receipt_pending: true,
   },

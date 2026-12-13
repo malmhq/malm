@@ -12,6 +12,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
 import { readControllerFact, optionalControllerFact, saveControllerFact } from '../state.ts';
 import { sandbox } from '../sandbox/adapter.ts';
+import { releaseProves } from '../sandbox/identity.ts';
 import { readTrialReleaseReceipt, acknowledgeTrialReleaseReceipt } from './receipts.ts';
 import { controllerReleaseReceiptSchema } from './capture.schema.ts';
 import { observeAfterRelease } from '../observation-lifecycle.ts';
@@ -25,7 +26,7 @@ const retainDiskRelease = async (root: string, released: CommittedRelease) => {
     await saveControllerFact(join(root, 'disk-released.json'), released.proof);
     return;
   }
-  if (!sandbox.released(disk, released.sandbox, released.acknowledgementSha256)) {
+  if (!releaseProves(disk, released.sandbox, released.acknowledgementSha256)) {
     throw new Error('Retained disk release differs from its committed identity.');
   }
 };
@@ -132,7 +133,7 @@ const releaseWorkspaceDisk = async (
   );
   if (!previous) {
     await saveControllerFact(join(root, 'disk-released.json'), proof);
-  } else if (!sandbox.released(previous, acknowledged.sandbox, acknowledged.capture.sha256)) {
+  } else if (!releaseProves(previous, acknowledged.sandbox, acknowledged.capture.sha256)) {
     throw new Error('Workspace release identity changed.');
   }
   return proof;

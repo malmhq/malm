@@ -463,11 +463,10 @@ test('an automatic review out of attempts closes its trial as failed and finishe
     { scope, trial: queuedTrialId },
     'failed',
   );
-  expect(host.finishControllerSavedAction).toHaveBeenCalledWith(
-    pool,
-    { scope, trial: queuedTrialId },
-    { protocol: 'controller_saved_stop_v1', scope, host: stopProof },
-  );
+  expect(host.finishControllerSavedAction).toHaveBeenCalledWith(pool, {
+    scope,
+    trial: queuedTrialId,
+  });
 });
 
 test('an automatic review out of attempts closes its grade, then discards its held reviewer', async () => {

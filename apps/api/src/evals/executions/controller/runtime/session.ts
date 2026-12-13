@@ -81,7 +81,7 @@ export const stopMember = (session: RuntimeSession, member: RuntimeMember) => {
   member.cancel.abort();
   session.abort();
   if (member.granted) {
-    // Settlement awaits the same stop proof and retains the attempt on failure.
+    // Settlement awaits the same stop request and retains the attempt on failure.
     void stopPlacement(session, member, member.granted).catch(() => {});
   }
 };

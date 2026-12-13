@@ -138,7 +138,6 @@ export const insertAttempt = async (fixture: Seeded, input: AttemptFixture) => {
           completed: [],
           active: null,
           verified: { key: `fixture/${sha}`, bytes: 128, sha256: sha },
-          stop_proof: null,
           release_receipt_pending: false,
         };
   const released = value.released;

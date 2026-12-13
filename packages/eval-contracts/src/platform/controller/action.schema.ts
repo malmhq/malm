@@ -4,8 +4,6 @@ import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { sha256Schema, checkpointReferenceSchema } from '../inputs.schema.ts';
 import { executionResourcesSchema } from '../execution.schema.ts';
 import {
-  controllerChildPodHostSchema,
-  controllerLocalChildHostSchema,
   controllerPreparationPodAbsentHostSchema,
   controllerPreparationPodHostSchema,
   controllerSystemdHostSchema,
@@ -102,31 +100,6 @@ export const controllerPreparationBeforeLaunchSchema = z
   })
   .strict();
 
-export const controllerPreparationClosureSchema = z.union([
-  controllerPreparationStopSchema,
-  controllerPreparationNoStartSchema,
-  controllerPreparationBeforeLaunchSchema,
-]);
-
-export const controllerSavedStopSchema = z
-  .object({
-    protocol: z.literal('controller_saved_stop_v1'),
-    scope: controllerActionClaimSchema,
-    host: z.union([
-      controllerSystemdHostSchema.extend({
-        unit: z.string().regex(/^malm-saved-grade-[a-f0-9]{32}$/u),
-        group: z.string().startsWith('/system.slice/malm-saved-grade-'),
-      }),
-      controllerChildPodHostSchema.extend({
-        unit: z.string().regex(/^malm-saved-grade-[a-f0-9]{32}$/u),
-      }),
-      controllerLocalChildHostSchema.extend({
-        unit: z.string().regex(/^malm-saved-grade-[a-f0-9]{32}(?:-[a-f0-9]{32})?$/u),
-      }),
-    ]),
-  })
-  .strict();
-
 export const controllerReportCursorSchema = z
   .object({
     before_ordinal: z.number().int().nonnegative(),
@@ -155,7 +128,6 @@ export const controllerExecutionActionSchema = z
     state: z.enum(['claimed', 'requested', 'finished', 'unknown']),
     artifact_sha256: sha256Schema,
     request_sha256: sha256Schema.optional(),
-    stop_proof: z.union([controllerPreparationClosureSchema, controllerSavedStopSchema]).optional(),
     failure: z
       .enum([
         'preparation_failed',

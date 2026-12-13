@@ -17,7 +17,7 @@ import {
 import type { z } from 'zod';
 import { initialTrialCapture } from './capture/reservation.ts';
 import { controllerCredentialsLive, scopeControllerConnections } from './credential-gates.ts';
-import { sandbox as adapter } from './sandbox/adapter.ts';
+import { names, refines } from './sandbox/identity.ts';
 
 /**
  * Lock organization, execution and attempt in that order; no external I/O runs here. The
@@ -192,8 +192,8 @@ export const recordTrialSandbox = async (
   return withControllerAttempt(pool, scope, async (client, row) => {
     if (
       !row.launch_intent ||
-      !adapter.names(row.launch_intent, identity) ||
-      (row.sandbox && !adapter.refines(row.sandbox, identity))
+      !names(row.launch_intent, identity) ||
+      (row.sandbox && !refines(row.sandbox, identity))
     ) {
       throw new ApiError(
         409,
@@ -216,7 +216,6 @@ const launchGrantRefused = (
 ) =>
   row.status !== 'preparing' ||
   row.task_may_have_started ||
-  !adapter.startable(identity) ||
   !row.sandbox ||
   canonicalJson(toJsonValue(row.sandbox)).hash !== canonicalJson(toJsonValue(identity)).hash;
 

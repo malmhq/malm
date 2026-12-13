@@ -80,7 +80,7 @@ const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
   return new CliError({
     code: uncertain ? 'CANCELLATION_UNCERTAIN' : 'EXECUTION_UNAVAILABLE',
     message: uncertain
-      ? 'The API may have recorded cancellation. Process stop is unverified.'
+      ? 'The API may have recorded cancellation.'
       : `Could not ${action} the selected execution securely.`,
     hint: uncertain
       ? 'Read status with malm execution watch --once. Repeat cancellation only explicitly; do not create a replacement execution.'
@@ -209,7 +209,6 @@ export const cancelExecution = async (
     return {
       execution,
       cancellation_recorded: execution.cancel_requested_at !== null,
-      process_stop: 'unverified',
     };
   } catch (error) {
     throw normalize(error instanceof Error ? error : new Error(), 'cancel');

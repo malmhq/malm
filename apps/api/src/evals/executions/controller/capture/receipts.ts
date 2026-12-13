@@ -6,7 +6,7 @@ import type { ControllerScope } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { trialReleaseReceiptRowSchema } from './trial-capture.schema.ts';
 import { trialCaptureKey } from './verify.ts';
-import { sandbox } from '../sandbox/adapter.ts';
+import { releaseProves } from '../sandbox/identity.ts';
 import { scopeControllerConnections } from '../credential-gates.ts';
 
 /**
@@ -70,7 +70,7 @@ const releasedEvidenceDiffers = (
   verified.key !== trialCaptureKey(manifest, sha256) ||
   verified.sha256 !== sha256 ||
   canonicalJson(toJsonValue(verified)).hash !== canonicalJson(toJsonValue(checkpoint)).hash ||
-  !sandbox.released(proof, identity, sha256) ||
+  !releaseProves(proof, identity, sha256) ||
   state.reserved_bytes !== 0 ||
   state.reserved_operations !== 0;
 

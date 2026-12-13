@@ -94,10 +94,8 @@ const after = (value: MtestObservedIssue = issue(), overrides: Record<string, un
     observed_at: '2026-11-01T11:01:00.000Z',
     committed_at: '2026-11-01T11:01:01.000Z',
     capture_sha256: digest('d'),
-    stop_proof_sha256: digest('e'),
     sandbox_sha256: digest('f'),
     release_acknowledgement_sha256: digest('a'),
-    stopped_at: '2026-11-01T11:00:00.000Z',
     released_at: '2026-11-01T11:00:05.000Z',
     issue: value,
     ...overrides,
@@ -307,12 +305,12 @@ test('provenance differences never produce a verdict', () => {
   ]);
 });
 
-test('a before read that does not precede the committed stop is never graded', () => {
+test('a before read that does not precede the after read is never graded', () => {
   expect(
     gradeMtestObservation({
       issue_id: issueId,
       scope,
-      before: before(issue(), { observed_at: '2026-11-01T11:00:00.000Z' }),
+      before: before(issue(), { observed_at: '2026-11-01T11:02:00.000Z' }),
       after: after(),
     }),
   ).toStrictEqual({ status: 'invalid', reason: 'BINDING_MISMATCH' });

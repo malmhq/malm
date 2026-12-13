@@ -11,7 +11,6 @@ import {
   sandboxSchema,
   trialRetentionStateSchema,
   checkpointReferenceSchema,
-  sandboxProofSchema,
 } from '@malm/eval-contracts';
 import { trialCaptureStateSchema } from './capture/trial-capture.schema.ts';
 
@@ -20,7 +19,6 @@ export const controllerInterruptionSchema = z
   .object({
     protocol: z.literal('controller_interrupted_runtime_v1'),
     scope: controllerScopeSchema,
-    proof: sandboxProofSchema,
   })
   .strict();
 export const controllerAttemptRowSchema = z.object({

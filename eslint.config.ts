@@ -502,6 +502,21 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: step 14 only removes the stop proof from these files
+    // (tracked in #359).
+    files: [
+      'apps/api/src/evals/executions/history/trials.ts',
+      'apps/cli/src/api-client/evals/execution/access.ts',
+      'packages/eval-contracts/src/platform/controller/observation-grading.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-params': 'off',
+      'max-lines-per-function': 'off',
+      'no-restricted-syntax': 'off',
+    },
+  },
+  {
     ...vitest.configs.recommended,
     files: testFiles,
     rules: {

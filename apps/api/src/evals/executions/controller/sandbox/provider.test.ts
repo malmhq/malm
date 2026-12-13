@@ -7,6 +7,7 @@ import {
 } from '@malm/eval-contracts';
 import type * as ProviderProfile from './provider-profile.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
+import { intentArtifact, names, plannedFor, refines, releaseProves } from './identity.ts';
 import { providerSandbox, stopSandboxesByLabel } from './provider.ts';
 
 const host = vi.hoisted(() => ({
@@ -85,10 +86,10 @@ describe('the provider intent', () => {
 
   test('matches only the same provider, name, timeout and intent', async () => {
     const intent = await providerSandbox.plan(config, operation());
-    expect(providerSandbox.plannedFor(intent, operation())).toBe(true);
-    expect(providerSandbox.plannedFor(intent, operation({ sandbox_timeout_sec: 901 }))).toBe(false);
-    expect(providerSandbox.plannedFor(intent, operation({ provider: 'docker' }))).toBe(false);
-    expect(providerSandbox.artifact(intent)).toStrictEqual(config.CONTROLLER_RUNTIME_SHA256);
+    expect(plannedFor(intent, operation())).toBe(true);
+    expect(plannedFor(intent, operation({ sandbox_timeout_sec: 901 }))).toBe(false);
+    expect(plannedFor(intent, operation({ provider: 'docker' }))).toBe(false);
+    expect(intentArtifact(intent)).toStrictEqual(config.CONTROLLER_RUNTIME_SHA256);
   });
 });
 
@@ -128,7 +129,7 @@ describe('observing a provider sandbox', () => {
       throw new Error('The adopted sandbox is missing.');
     }
     expect(observed.sandbox.labels).toStrictEqual(recorded().labels);
-    expect(providerSandbox.refines(recorded(), observed.sandbox)).toBe(true);
+    expect(refines(recorded(), observed.sandbox)).toBe(true);
   });
 
   test('looks a recorded sandbox up by id, not by labels', async () => {
@@ -168,17 +169,15 @@ describe('observing a provider sandbox', () => {
 });
 
 describe('stopping and releasing a provider sandbox', () => {
-  test('confirms the kill with the provider and records the stop', async () => {
+  test('confirms the kill with the provider and waits for no proof', async () => {
     host.kill.mockResolvedValue(true);
-    const stopped = await providerSandbox.stop(config, operation(), recorded());
+    await providerSandbox.stop(config, operation(), recorded());
     expect(host.kill).toHaveBeenCalledWith(config, {
       provider: 'e2b',
       sandboxId: 'e2b-sandbox-1',
       keyFile,
     });
-    expect(providerSandbox.stopped(stopped, recorded())).toBe(true);
-    expect(providerSandbox.released(stopped, recorded(), null)).toBe(false);
-    // Release still needs the key to prove the sandbox absent.
+    // Release still needs the key.
     expect(host.removeKey).not.toHaveBeenCalled();
   });
 
@@ -190,7 +189,7 @@ describe('stopping and releasing a provider sandbox', () => {
     expect(host.removeKey).not.toHaveBeenCalled();
   });
 
-  test('does not record a stop the provider did not confirm', async () => {
+  test('fails a stop the provider did not confirm', async () => {
     host.kill.mockResolvedValue(false);
     await expect(providerSandbox.stop(config, operation(), recorded())).rejects.toMatchObject({
       code: 'SANDBOX_PROVIDER_UNREACHABLE',
@@ -210,8 +209,8 @@ describe('stopping and releasing a provider sandbox', () => {
       labels: recorded().labels,
       keyFile,
     });
-    expect(providerSandbox.released(proof, recorded(), 'c'.repeat(64))).toBe(true);
-    expect(providerSandbox.released(proof, recorded(), null)).toBe(false);
+    expect(releaseProves(proof, recorded(), 'c'.repeat(64))).toBe(true);
+    expect(releaseProves(proof, recorded(), null)).toBe(false);
     expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
   });
 
@@ -227,53 +226,49 @@ describe('stopping and releasing a provider sandbox', () => {
 
   test('removes a sandbox whose task never started', async () => {
     host.find.mockResolvedValue(null);
-    const proof = await providerSandbox.removeUnstarted(config, operation(), recorded());
+    const proof = await providerSandbox.release(config, operation(), {
+      sandbox: recorded(),
+      acknowledgementSha256: null,
+    });
     expect(proof.kind).toStrictEqual('e2b');
-    expect(providerSandbox.released(proof, recorded(), null)).toBe(true);
+    expect(releaseProves(proof, recorded(), null)).toBe(true);
     expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
   });
 
-  test('proves absence only when the provider holds nothing for the intent', async () => {
-    host.find.mockResolvedValue(null);
-    const proof = await providerSandbox.confirmAbsent(config, operation(), recorded());
-    expect(providerSandbox.absent(proof, recorded())).toBe(true);
-    expect(providerSandbox.absent(proof, null)).toBe(false);
-  });
-
-  test('refuses to prove absence while the sandbox exists', async () => {
+  test('releases by labels when no sandbox identity was recorded', async () => {
     host.find.mockResolvedValue({ sandbox_id: 'e2b-sandbox-1', labels: recorded().labels });
-    await expect(
-      providerSandbox.confirmAbsent(config, operation(), recorded()),
-    ).rejects.toMatchObject({ code: 'SANDBOX_ORPHAN_REMOVED' });
+    host.kill.mockResolvedValue(true);
+    const proof = await providerSandbox.release(config, operation(), {
+      sandbox: null,
+      acknowledgementSha256: null,
+    });
+    expect(host.kill).toHaveBeenCalledTimes(1);
+    expect(releaseProves(proof, null, null)).toBe(true);
+    expect(releaseProves(proof, recorded(), null)).toBe(false);
   });
 });
 
 describe('provider records', () => {
   test('refine only when the identity and labels are unchanged', async () => {
     const intent = await providerSandbox.plan(config, operation());
-    expect(providerSandbox.names(intent, recorded())).toBe(true);
-    expect(providerSandbox.names(intent, recorded({ labels: {} }))).toBe(false);
-    expect(providerSandbox.refines(recorded(), recorded())).toBe(true);
-    expect(providerSandbox.refines(recorded(), recorded({ labels: { other: 'x' } }))).toBe(false);
-    expect(providerSandbox.startable(recorded())).toBe(true);
+    expect(names(intent, recorded())).toBe(true);
+    expect(names(intent, recorded({ labels: {} }))).toBe(false);
+    expect(refines(recorded(), recorded())).toBe(true);
+    expect(refines(recorded(), recorded({ labels: { other: 'x' } }))).toBe(false);
   });
 
   test('refuse a malformed stored intent or proof', async () => {
     const intent = await providerSandbox.plan(config, operation());
+    expect(() => plannedFor({ ...intent, spec: { provider: 'e2b' } }, operation())).toThrow(
+      /invalid/u,
+    );
     expect(() =>
-      providerSandbox.plannedFor({ ...intent, spec: { provider: 'e2b' } }, operation()),
-    ).toThrow(/invalid/u);
-    expect(() =>
-      providerSandbox.stopped(
+      releaseProves(
         { kind: 'e2b', observed_at: new Date().toISOString(), detail: null },
         recorded(),
+        null,
       ),
     ).toThrow();
-  });
-
-  test('a provider grant is not a placement', async () => {
-    const intent = await providerSandbox.plan(config, operation());
-    expect(() => providerSandbox.grant(scope, intent, recorded())).toThrow(/no placement grant/u);
   });
 });
 

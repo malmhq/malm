@@ -110,12 +110,10 @@ export const listObservationFacts = async (directory: string) => {
   return entries.filter((name) => name.startsWith('observation-') && name.endsWith('.json'));
 };
 
-export type LinearObservationStopBinding = {
+export type LinearObservationReleaseBinding = {
   capture_sha256: string;
-  stop_proof_sha256: string;
   sandbox_sha256: string;
   release_acknowledgement_sha256: string;
-  stopped_at: string;
   released_at: string;
 };
 
@@ -140,7 +138,7 @@ export const recordObservationRequest = async (
 export const observationReceipt = (
   request: LinearObservationRequest,
   reply: LinearObservationReply,
-  binding: LinearObservationStopBinding | undefined,
+  binding: LinearObservationReleaseBinding | undefined,
 ) =>
   linearObservationReceiptSchema.parse({
     protocol: 'linear_mtest_observation_v2',
@@ -161,10 +159,8 @@ export const observationReceipt = (
     ...(binding
       ? {
           capture_sha256: binding.capture_sha256,
-          stop_proof_sha256: binding.stop_proof_sha256,
           sandbox_sha256: binding.sandbox_sha256,
           release_acknowledgement_sha256: binding.release_acknowledgement_sha256,
-          stopped_at: binding.stopped_at,
           released_at: binding.released_at,
         }
       : {}),

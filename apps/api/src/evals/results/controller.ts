@@ -13,16 +13,10 @@ import {
   controllerTrialCheckpointSchema,
   nativeCheckpointLimits,
 } from '@malm/eval-contracts';
-import type {
-  controllerActionClaimSchema,
-  controllerResultHeadSchema,
-  Sandbox,
-  SandboxProof,
-} from '@malm/eval-contracts';
+import type { controllerActionClaimSchema, controllerResultHeadSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { controllerResultRowSchema } from './controller.schema.ts';
 import { trialCaptureKey, trialCapturePrefix } from '../executions/controller/capture/verify.ts';
-import { sandbox } from '../executions/controller/sandbox/adapter.ts';
 
 const unavailable = () =>
   new ApiError(409, 'TRIAL_CHECKPOINT_UNAVAILABLE', 'Verified trial evidence is unavailable.');
@@ -41,15 +35,6 @@ class ControllerResultShapeUnavailable extends ApiError {
 export const isControllerResultShapeUnavailable = (error: unknown) =>
   error instanceof ControllerResultShapeUnavailable;
 
-/** A sandbox record the deployed adapter cannot read is schema drift, not lost evidence. */
-const stoppedSandbox = (proof: SandboxProof, recorded: Sandbox) => {
-  try {
-    return sandbox.stopped(proof, recorded);
-  } catch {
-    throw new ControllerResultShapeUnavailable();
-  }
-};
-
 export type ExecutionScope = Pick<
   z.infer<typeof controllerActionClaimSchema>,
   'org_id' | 'evaluation_id' | 'execution_id'
@@ -59,14 +44,10 @@ type Capture = ControllerResultRow['capture'];
 type VerifiedCapture = Capture & {
   manifest: NonNullable<Capture['manifest']>;
   verified: NonNullable<Capture['verified']>;
-  stop_proof: NonNullable<Capture['stop_proof']>;
 };
 
 const captureIsApplied = (capture: Capture): capture is VerifiedCapture =>
-  capture.manifest !== null &&
-  capture.state === 'applied' &&
-  capture.verified !== null &&
-  capture.stop_proof !== null;
+  capture.manifest !== null && capture.state === 'applied' && capture.verified !== null;
 
 /** The sealed manifest names this execution's scope, config, preparation and inputs. */
 const manifestDiffersFromExecution = (
@@ -80,9 +61,8 @@ const manifestDiffersFromExecution = (
   manifest.preparation_sha256 !== canonicalJson(toJsonValue(row.preparation)).hash ||
   manifest.input_sha256 !== row.input_manifest.sha256;
 
-/** The verified reference is the attempt's checkpoint and the stop proof is for its sandbox. */
+/** The verified reference is the attempt's checkpoint. */
 const captureDiffersFromCheckpoint = (row: ControllerResultRow, capture: VerifiedCapture) =>
-  !stoppedSandbox(capture.stop_proof, row.sandbox) ||
   canonicalJson(toJsonValue(row.checkpoint)).hash !==
     canonicalJson(toJsonValue(capture.verified)).hash ||
   capture.verified.sha256 !== capture.sha256 ||
@@ -111,9 +91,7 @@ const resultHeadDiffersFromCapture = (
   head.sequence !== capture.manifest.sequence ||
   head.status !== capture.manifest.status ||
   canonicalJson(toJsonValue(head.checkpoint)).hash !==
-    canonicalJson(toJsonValue(capture.verified)).hash ||
-  canonicalJson(toJsonValue(head.stop_proof)).hash !==
-    canonicalJson(toJsonValue(capture.stop_proof)).hash;
+    canonicalJson(toJsonValue(capture.verified)).hash;
 
 const requireResultHead = (row: ControllerResultRow, capture: VerifiedCapture) => {
   const head = row.result_head;

@@ -1,4 +1,3 @@
-import { sameJson } from '@malm/contracts';
 import type { z } from 'zod';
 import {
   executionReviewerReleaseSchema,
@@ -8,14 +7,12 @@ import {
   type ExecutionReviewStatusRow,
 } from './status.schema.ts';
 import { attemptKey, proves } from './status-attempts.ts';
-import { sandbox as adapter } from '../controller/sandbox/adapter.ts';
+import { releaseProves } from '../controller/sandbox/identity.ts';
 
 type Review = ExecutionReviewStatusRow;
 type ReviewState = ExecutionReviewState;
 type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
 type ReviewerRelease = z.infer<typeof executionReviewerReleaseSchema>;
-type ReviewerReleaseProof = NonNullable<ReviewerRelease['release_proof']>;
-type Sandbox = NonNullable<ReviewerRelease['identity']>;
 
 const reviewState = (review: Review): ReviewState => {
   if (review.state === 'verified' || review.state === 'failed' || review.state === 'cancelled') {
@@ -32,65 +29,27 @@ const reviewState = (review: Review): ReviewState => {
 
 type ReviewReleaseState = 'verified' | 'pending' | 'not_started';
 
-// A never-launched reviewer may have no sandbox; its absence proof settles the cleanup.
-const placementReleaseState = (reviewer: ReviewerRelease): ReviewReleaseState =>
-  reviewer.launch_requested !== true && sameJson(reviewer.stop_proof ?? null, null)
-    ? 'verified'
-    : 'pending';
-
-const stoppedReviewerReleased = (
-  review: Review,
-  {
-    stop,
-    identity,
-    proof,
-  }: {
-    stop: ReviewerReleaseProof | null | undefined;
-    identity: Sandbox;
-    proof: ReviewerReleaseProof;
-  },
-) => {
-  const acknowledgement = review.checkpoint_sha256;
-  return (
-    stop !== undefined &&
-    stop !== null &&
-    proves(() => adapter.stopped(stop, identity)) &&
-    review.state === 'verified' &&
-    acknowledgement !== null &&
-    proves(() => adapter.released(proof, identity, acknowledgement))
-  );
-};
-
-const launchedReleaseState = (
-  review: Review,
-  reviewer: ReviewerRelease,
-  proof: ReviewerReleaseProof,
-): ReviewReleaseState => {
-  const { identity } = reviewer;
-  if (identity === undefined || identity === null) {
-    return 'pending';
-  }
+/** A launched reviewer needs its verified output's acknowledgement; a never-launched one none. */
+const releaseAcknowledgement = (review: Review, reviewer: ReviewerRelease) => {
   if (reviewer.launch_requested !== true) {
-    return proves(() => adapter.released(proof, identity, null)) ? 'verified' : 'pending';
+    return null;
   }
-  return stoppedReviewerReleased(review, { stop: reviewer.stop_proof, identity, proof })
-    ? 'verified'
-    : 'pending';
+  return review.state === 'verified' ? review.checkpoint_sha256 : undefined;
 };
 
 const reviewReleaseState = (review: Review): ReviewReleaseState => {
-  const reviewer = executionReviewerReleaseSchema.safeParse(review.reviewer);
-  if (!reviewer.success || reviewer.data.placement_requested !== true) {
+  const parsed = executionReviewerReleaseSchema.safeParse(review.reviewer);
+  if (!parsed.success || parsed.data.placement_requested !== true) {
     return 'not_started';
   }
-  const proof = reviewer.data.release_proof;
-  if (proof === undefined || proof === null) {
+  const { release_proof: proof, identity } = parsed.data;
+  const acknowledgement = releaseAcknowledgement(review, parsed.data);
+  if (!proof || acknowledgement === undefined) {
     return 'pending';
   }
-  if (proves(() => adapter.absent(proof, reviewer.data.identity ?? null))) {
-    return placementReleaseState(reviewer.data);
-  }
-  return launchedReleaseState(review, reviewer.data, proof);
+  return proves(() => releaseProves(proof, identity ?? null, acknowledgement))
+    ? 'verified'
+    : 'pending';
 };
 
 const automaticReviewCounts = (

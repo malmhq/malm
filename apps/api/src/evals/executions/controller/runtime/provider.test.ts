@@ -3,6 +3,7 @@ import { providerControlRequestSchema, sandboxIntentLabel } from '@malm/eval-con
 import type * as ProviderProfile from '../sandbox/provider-profile.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
+import { names, releaseProves } from '../sandbox/identity.ts';
 import { grantProviderTrial, prepareProviderLaunch } from './provider.ts';
 
 import { openDatabase } from '../../../../database/connection.ts';
@@ -172,7 +173,7 @@ test('a crash before the start hook adopts the sandbox by its intent labels', as
   if (observed.state === 'absent') {
     throw new Error('The adopted sandbox is missing.');
   }
-  expect(sandbox.names(intent, observed.sandbox)).toBe(true);
+  expect(names(intent, observed.sandbox)).toBe(true);
 });
 
 test('a crash with an unstarted sandbox removes it and proves the release', async () => {
@@ -194,13 +195,16 @@ test('a crash with an unstarted sandbox removes it and proves the release', asyn
     labels: intent.labels,
     detail: { provider: 'e2b' },
   };
-  const proof = await sandbox.removeUnstarted(config, operation, identity);
+  const proof = await sandbox.release(config, operation, {
+    sandbox: identity,
+    acknowledgementSha256: null,
+  });
   expect(host.kill).toHaveBeenCalledWith(config, {
     provider: 'e2b',
     sandboxId: 'e2b-sandbox-9',
     keyFile,
   });
-  expect(sandbox.released(proof, identity, null)).toBe(true);
+  expect(releaseProves(proof, identity, null)).toBe(true);
   expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
 });
 
@@ -222,7 +226,11 @@ test('a cancel mid-trial stops the sandbox the provider holds', async () => {
     labels: intent.labels,
     detail: { provider: 'e2b' },
   };
-  const proof = await sandbox.stop(config, operation, identity);
-  expect(sandbox.stopped(proof, identity)).toBe(true);
+  await sandbox.stop(config, operation, identity);
+  expect(host.kill).toHaveBeenCalledWith(config, {
+    provider: 'e2b',
+    sandboxId: 'e2b-sandbox-9',
+    keyFile,
+  });
   expect(providerControlRequestSchema.parse(operation).provider).toStrictEqual('e2b');
 });

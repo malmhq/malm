@@ -1,11 +1,9 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../../database/connection.ts';
-import { ApiError, sameJson, toJsonValue } from '@malm/contracts';
+import { ApiError, toJsonValue } from '@malm/contracts';
 import {
   type controllerActionClaimSchema,
   controllerExecutionActionSchema,
-  controllerSavedIdentity,
-  controllerSavedStopSchema,
   trialForId,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -21,8 +19,6 @@ import { scopeControllerConnections } from '../credential-gates.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
-type Action = z.infer<typeof controllerExecutionActionSchema>;
-type StopProof = z.infer<typeof controllerSavedStopSchema>;
 export const staleSavedAction = () =>
   new ApiError(
     409,
@@ -30,34 +26,14 @@ export const staleSavedAction = () =>
     'Preserve the original saved action and its allocated revisions.',
   );
 
-const savedStop = (action: Action, proof: StopProof) => {
-  const stopped = controllerSavedStopSchema.parse(proof);
-  const { unit } = controllerSavedIdentity(action);
-  const hostGroup = 'group' in stopped.host ? stopped.host.group : undefined;
-  if (
-    !sameJson(stopped.scope, action.scope) ||
-    stopped.host.unit !== unit ||
-    (hostGroup !== undefined && hostGroup !== `/system.slice/${unit}.service`) ||
-    Math.abs(Date.now() - Date.parse(stopped.host.observed_at)) > 60000
-  ) {
-    throw staleSavedAction();
-  }
-  return stopped;
-};
-
 const resumable = ({ row, action }: SavedActionHold) =>
   action.phase === 'saved' && action.state === 'unknown' && !row.cancelled && row.organization_live;
 
 /** Only never-granted revisions can continue after all original children have closed. */
-export const resumeControllerSavedAction = (
-  pool: Database,
-  target: SavedActionTarget,
-  proof: StopProof,
-) =>
+export const resumeControllerSavedAction = (pool: Database, target: SavedActionTarget) =>
   withSavedControllerAction(pool, target, async (hold) => {
     const { client, action, owner } = hold;
     const { scope } = target;
-    const stopped = savedStop(action, proof);
     if (!resumable(hold)) {
       return;
     }
@@ -71,7 +47,6 @@ export const resumeControllerSavedAction = (
     const next = {
       ...action,
       state: 'requested' as const,
-      stop_proof: stopped,
       saved: { active: false },
     };
     if (action.automatic_trial_id && owner.source !== 'action') {
@@ -243,8 +218,8 @@ const savedFailure = async (client: Transaction, scope: Scope, cancelled: boolea
 
 /**
  * End an exhausted automatic review whose child a failed export retained. The retained pod
- * is operator-owned evidence and can never be proven stopped, so the review is released
- * without a stop proof instead of retrying a stop that always refuses.
+ * is operator-owned evidence, so the review is released instead of retrying a stop that
+ * always refuses.
  */
 export const releaseRetainedAutomaticReview = (pool: Database, target: SavedActionTarget) =>
   withSavedControllerAction(pool, target, async ({ client, action, owner }) => {
@@ -254,14 +229,9 @@ export const releaseRetainedAutomaticReview = (pool: Database, target: SavedActi
     await persistSavedAction(client, target.scope, { owner, action: null });
   });
 
-export const finishControllerSavedAction = (
-  pool: Database,
-  target: SavedActionTarget,
-  proof: StopProof,
-) =>
+export const finishControllerSavedAction = (pool: Database, target: SavedActionTarget) =>
   withSavedControllerAction(pool, target, async ({ client, row, action, owner }) => {
     const { scope } = target;
-    const stopped = savedStop(action, proof);
     if (action.phase !== 'saved') {
       throw staleSavedAction();
     }
@@ -283,7 +253,6 @@ export const finishControllerSavedAction = (
       ...action,
       state: 'finished',
       saved: { active: false },
-      stop_proof: stopped,
       ...(failure ? { failure } : {}),
     });
     await client.execute(

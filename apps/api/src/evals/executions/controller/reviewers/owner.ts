@@ -18,18 +18,15 @@ export type ReviewerAllocation = {
   reviewer: Reviewer | null;
 };
 /**
- * How a reviewer's workspace ended: deleted after its output was acknowledged, deleted
- * without an acknowledgement (`null`), or proven never placed.
+ * How a reviewer's workspace ended: deleted after its output was acknowledged, or deleted
+ * without an acknowledgement (`null`), including when nothing was ever placed.
  */
-export type ReviewerRelease =
-  | { proof: SandboxProof; acknowledgementSha256: string | null }
-  | { proof: SandboxProof; absent: true };
+export type ReviewerRelease = { proof: SandboxProof; acknowledgementSha256: string | null };
 /** Grading and advisory analysis retain separate ownership while sharing the pod lifecycle. */
 export type ReviewerOwner = {
   pin: (scope: Scope, trial: string, value: Reviewer) => Promise<Reviewer>;
   requestPlacement: (scope: Scope, trial: string) => Promise<boolean>;
   recordSandbox: (scope: Scope, trial: string, sandbox: Sandbox) => Promise<unknown>;
-  stop: (scope: Scope, trial: string, proof: SandboxProof) => Promise<unknown>;
   release: (scope: Scope, trial: string, release: ReviewerRelease) => Promise<unknown>;
   uncertain: (scope: Scope, trial: string) => Promise<unknown>;
   read: (

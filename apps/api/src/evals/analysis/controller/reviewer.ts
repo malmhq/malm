@@ -3,7 +3,6 @@ import {
   pinAnalysisReviewer,
   requestAnalysisPlacement,
   recordAnalysisSandbox,
-  stopAnalysisReviewer,
   releaseAnalysisReviewer,
 } from '../reviewer.ts';
 import { withAnalysisController, finishAnalysis } from '../controller.ts';
@@ -13,7 +12,6 @@ export const analysisReviewerOwner = (pool: Database): ReviewerOwner => ({
   pin: (scope, trial, value) => pinAnalysisReviewer(pool, scope, { trial, reviewer: value }),
   requestPlacement: (scope, trial) => requestAnalysisPlacement(pool, scope, trial),
   recordSandbox: (scope, trial, sandbox) => recordAnalysisSandbox(pool, scope, { trial, sandbox }),
-  stop: (scope, trial, proof) => stopAnalysisReviewer(pool, scope, { trial, proof }),
   release: (scope, trial, release) => releaseAnalysisReviewer(pool, scope, { trial, release }),
   uncertain: (scope) =>
     finishAnalysis(pool, scope, {
