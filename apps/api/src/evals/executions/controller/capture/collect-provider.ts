@@ -1,3 +1,4 @@
+import { selectedAgent } from '../runtime/members.ts';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
@@ -115,7 +116,7 @@ const sealProviderCapture = async (
   const work = await readControllerCaptureWork(subject.pool, scope);
   const { identity } = await captureIdentity(config, subject, outcome.result.status);
   const redaction = await readCaptureSecrets(config, root, undefined);
-  const agent = work.config.agents[work.selected.coding_agent_index];
+  const agent = selectedAgent(work.config.agents, work.selected);
   if (!agent) {
     throw new Error('Controller selected an unavailable agent.');
   }
