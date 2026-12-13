@@ -98,7 +98,7 @@ export const attemptFixture = async (status: 'failed' | 'completed' | 'unknown' 
   const controllerDirectory = join(root, controllerId);
   const attempt = join(controllerDirectory, 'runs', executionId, trialId, '1');
   const directory = join(attempt, 'runtime', 'run');
-  const spool = join(attempt, 'capture-runtime', 'checkpoint');
+  const spool = join(attempt, 'capture', 'sealed');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await mkdir(dirname(spool), { mode: 0o700 });
   const write = async (path: string, body: Buffer | string, base = directory) => {
