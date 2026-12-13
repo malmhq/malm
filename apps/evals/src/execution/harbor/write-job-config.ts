@@ -138,10 +138,16 @@ const providerJobEnvironment = (input: WriteJobInput) => {
   if (!input.provider) {
     throw new Error('A provider job environment requires its provider settings.');
   }
+  // The environment type names the provider; its settings carry only what the class reads.
   return {
     type: input.provider.provider,
     delete: true,
-    kwargs: { malm_provider: providerSandboxSettingsSchema.parse(input.provider) },
+    kwargs: {
+      malm_provider: providerSandboxSettingsSchema
+        .omit({ provider: true })
+        .strip()
+        .parse(input.provider),
+    },
   };
 };
 

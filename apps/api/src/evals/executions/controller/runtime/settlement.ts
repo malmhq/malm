@@ -213,8 +213,9 @@ export const settleRuntime = async (session: RuntimeSession, child: ChildExit) =
       settleMember(session, member, { child, outcome, memberResults, redact }),
     ),
   );
-  if (settlements.some((settlement) => settlement.status === 'rejected')) {
-    throw new Error('One or more original runtime members require recovery.');
+  const rejected = settlements.find((settlement) => settlement.status === 'rejected');
+  if (rejected) {
+    throw rejected.reason;
   }
   if (session.controlFailure) {
     throw session.controlFailure;

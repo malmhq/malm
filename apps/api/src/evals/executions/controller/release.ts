@@ -166,9 +166,13 @@ export const verifyControllerRuntime = async (directory: string, expected: strin
   }
   for (const name of [
     'dist/kubernetes.js',
+    'dist/provider.js',
     'dist/trial-capture.js',
     'dist/eval-runtime/execution/kubernetes/kubernetes-control.py',
     'dist/eval-runtime/execution/harbor/harbor-kubernetes-environment.py',
+    'dist/eval-runtime/execution/harbor/harbor-e2b-environment.py',
+    'dist/eval-runtime/execution/harbor/harbor-sandbox-control.py',
+    'dist/eval-runtime/execution/harbor/harbor-model-secret.py',
   ]) {
     if (!manifest.files[name]) {
       throw new Error('Controller runtime is missing its execution/control entry.');

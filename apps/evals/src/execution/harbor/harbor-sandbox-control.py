@@ -50,10 +50,20 @@ def compose_project(labels):
     return re.sub(r'[^a-z0-9_-]', '-', name)
 
 
+def docker_matches(request):
+    """The compose project plus the execution label that keeps one organization's sandbox apart."""
+    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    filters = ['--filter', f'label=com.docker.compose.project={project}']
+    execution = (request.get('labels') or {}).get('malm.io/execution')
+    if execution:
+        filters.extend(['--filter', f'label=com.malm.evaluation-run={execution}'])
+    return ['docker', 'ps', '-aq', *filters]
+
+
 def docker_find(request):
     project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
     listed = subprocess.run(
-        ['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}'],
+        docker_matches(request),
         capture_output=True,
         text=True,
         timeout=20,
@@ -69,7 +79,7 @@ def docker_find(request):
 def docker_kill(request):
     project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
     listed = subprocess.run(
-        ['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}'],
+        docker_matches(request),
         capture_output=True,
         text=True,
         timeout=20,

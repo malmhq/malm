@@ -101,15 +101,26 @@ export const providerSandboxRecord = (report: {
   detail: toJsonValue({ provider: report.kind }),
 });
 
+/** The provider's extra metadata is not part of Malm's record; keep only Malm's labels. */
+const malmLabels = (operation: ProviderControlRequest) => ({
+  ...operation.labels,
+  [intentLabel]: operation.intent_id,
+});
+
 export const foundSandbox = (
   operation: ProviderControlRequest,
   found: { sandbox_id: string; labels: Record<string, string> },
-) =>
-  providerSandboxRecord({
+) => {
+  const expected = malmLabels(operation);
+  const labels = Object.fromEntries(
+    Object.entries(found.labels).filter(([name]) => name in expected),
+  );
+  return providerSandboxRecord({
     kind: operation.provider,
     id: found.sandbox_id,
-    labels: found.labels,
+    labels,
   });
+};
 
 export const proofOfState = (
   value: Parameters<typeof providerProofSchema.parse>[0],

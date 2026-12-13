@@ -29,6 +29,19 @@ class SandboxReportTest(unittest.TestCase):
             {'kind': 'e2b', 'id': 'e2b-sandbox-1', 'labels': {'malm.io/trial': 'trial-1'}},
         )
 
+    def test_local_docker_reports_the_compose_project_harbor_names(self):
+        report = module.trial_sandbox_report(
+            None, 'local', 'trial-1__a1', {'labels': {'malm.io/org': 'org'}}
+        )
+        self.assertEqual(
+            report,
+            {
+                'kind': 'docker',
+                'id': module._sanitize_compose_project('trial-1__a1__env'),
+                'labels': {'malm.io/org': 'org'},
+            },
+        )
+
     def test_docker_reports_the_compose_project_harbor_names(self):
         report = module.trial_sandbox_report(
             SimpleNamespace(), 'docker', 'Scenario-1__a2', {'labels': {'malm.io/attempt': '2'}}

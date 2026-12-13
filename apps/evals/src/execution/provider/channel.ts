@@ -132,8 +132,11 @@ export const providerChannel = (
         harbor_directory: event.harbor_directory,
         sandbox: providerSandboxReportSchema.parse(event.sandbox),
       });
-      // A denial is the controller's own path for an aborted or refused launch.
-      await sendRequest(state, request.request_id, request);
+      const reply = await sendRequest(state, request.request_id, request);
+      if (reply.status === 'denied') {
+        // Harbor must delete the sandbox it already created rather than run it ungranted.
+        throw new Error('Controller denied the provider sandbox; the launch is stopping.');
+      }
       return null;
     },
     complete: async (

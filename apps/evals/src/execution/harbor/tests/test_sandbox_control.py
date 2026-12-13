@@ -163,8 +163,22 @@ class DockerFindTest(unittest.TestCase):
                 },
             )
         empty = SimpleNamespace(returncode=0, stdout='', stderr='')
-        with patch.object(module.subprocess, 'run', return_value=empty):
-            self.assertEqual(module.docker_find({'sandbox_id': 'scenario-1__a1__env'}), {'found': False})
+        with patch.object(module.subprocess, 'run', return_value=empty) as run:
+            self.assertEqual(
+                module.docker_find({'sandbox_id': 'scenario-1__a1__env'}), {'found': False}
+            )
+            module.docker_find(
+                {
+                    'labels': {
+                        'malm.io/trial': 'scenario-1',
+                        'malm.io/attempt': '1',
+                        'malm.io/execution': 'execution-1',
+                    }
+                }
+            )
+            self.assertIn(
+                'label=com.malm.evaluation-run=execution-1', run.call_args.args[0]
+            )
             self.assertEqual(module.docker_kill({'sandbox_id': 'scenario-1__a1__env'}), {'stopped': True})
         removed = SimpleNamespace(returncode=0, stdout='', stderr='')
         with patch.object(module.subprocess, 'run', side_effect=[listed, removed]):

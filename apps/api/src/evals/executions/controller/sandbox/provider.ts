@@ -52,12 +52,13 @@ const kill = async (
 const remaining = (
   config: ExecutionControllerConfig,
   operation: ProviderControlRequest,
-  id: string,
+  sandbox: Pick<Sandbox, 'id' | 'labels'>,
 ) => {
   const keyFile = keyFileOf(config, operation);
   return providerControl.find(config, {
     provider: operation.provider,
-    sandboxId: id,
+    sandboxId: sandbox.id,
+    labels: sandbox.labels,
     ...(keyFile ? { keyFile } : {}),
   });
 };
@@ -118,7 +119,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
     const request = providerControlRequestSchema.parse(operation);
     const known = knownSandbox(request, sandbox);
     await kill(config, request, known.id);
-    await removeProviderKeyFile(config, request.key_file);
+    // The key stays for the later release, which may need one more provider call.
     return proofOfState({
       state: 'stopped',
       provider: request.provider,
@@ -129,7 +130,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
   release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
     const request = providerControlRequestSchema.parse(operation);
     const known = knownSandbox(request, sandbox);
-    if (await remaining(config, request, known.id)) {
+    if (await remaining(config, request, known)) {
       await kill(config, request, known.id);
     }
     await removeProviderKeyFile(config, request.key_file);
@@ -144,7 +145,7 @@ export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
   removeUnstarted: async (config, operation, sandbox) => {
     const request = providerControlRequestSchema.parse(operation);
     const known = knownSandbox(request, sandbox);
-    if (await remaining(config, request, known.id)) {
+    if (await remaining(config, request, known)) {
       await kill(config, request, known.id);
     }
     await removeProviderKeyFile(config, request.key_file);

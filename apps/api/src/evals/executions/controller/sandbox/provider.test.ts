@@ -118,6 +118,19 @@ describe('observing a provider sandbox', () => {
     });
   });
 
+  test('ignores provider metadata outside the intent labels', async () => {
+    host.find.mockResolvedValue({
+      sandbox_id: 'e2b-sandbox-1',
+      labels: { ...recorded().labels, environment_name: 'malm', session_id: 'trial__env' },
+    });
+    const observed = await providerSandbox.observe(config, operation(), recorded());
+    if (observed.state === 'absent') {
+      throw new Error('The adopted sandbox is missing.');
+    }
+    expect(observed.sandbox.labels).toStrictEqual(recorded().labels);
+    expect(providerSandbox.refines(recorded(), observed.sandbox)).toBe(true);
+  });
+
   test('looks a recorded sandbox up by id, not by labels', async () => {
     host.find.mockResolvedValue({ sandbox_id: 'e2b-sandbox-1', labels: recorded().labels });
     const observed = await providerSandbox.observe(config, operation(), recorded());
@@ -165,7 +178,8 @@ describe('stopping and releasing a provider sandbox', () => {
     });
     expect(providerSandbox.stopped(stopped, recorded())).toBe(true);
     expect(providerSandbox.released(stopped, recorded(), null)).toBe(false);
-    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
+    // Release still needs the key to prove the sandbox absent.
+    expect(host.removeKey).not.toHaveBeenCalled();
   });
 
   test('refuses to stop with a key file outside the controller state', async () => {
@@ -193,10 +207,12 @@ describe('stopping and releasing a provider sandbox', () => {
     expect(host.find).toHaveBeenCalledWith(config, {
       provider: 'e2b',
       sandboxId: 'e2b-sandbox-1',
+      labels: recorded().labels,
       keyFile,
     });
     expect(providerSandbox.released(proof, recorded(), 'c'.repeat(64))).toBe(true);
     expect(providerSandbox.released(proof, recorded(), null)).toBe(false);
+    expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
   });
 
   test('kills a sandbox still alive when it releases the workspace', async () => {

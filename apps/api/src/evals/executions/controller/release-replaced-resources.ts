@@ -17,6 +17,7 @@ import {
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { controllerKubernetesKubeconfig, controllerKubectl, kubernetesControl } from './control.ts';
 import { sandbox } from './sandbox/adapter.ts';
+import { removeProviderSandbox } from './release-replaced-provider.ts';
 import { launchOf, podOf } from './sandbox/kubernetes.ts';
 import { ControllerOperationError, reportControllerError } from './diagnostics.ts';
 import { controllerReleaseReplacedCause, liveObjectSchema } from './release-replaced.schema.ts';
@@ -87,8 +88,9 @@ const ownedOrAbsent = async (
 };
 
 const launchMatches = (held: HeldAttempt, fact: LaunchFact) =>
+  held.launch_intent !== null &&
   sameHash(fact.scope, held.scope) &&
-  sameHash(fact.intent, held.launch_intent ?? fact.intent) &&
+  sameHash(fact.intent, held.launch_intent) &&
   (fact.operation.protocol === 'controller_provider_v1' ||
     fact.operation.environment.namespace === launchOf(fact.intent).namespace);
 
@@ -124,24 +126,6 @@ const trialProven = async (
   );
 };
 
-/** Remove a provider sandbox by the identity it reported, or by the intent's own labels. */
-const removeProviderSandbox = async (
-  config: ExecutionControllerConfig,
-  held: HeldAttempt,
-  fact: LaunchFact,
-) => {
-  if (held.sandbox) {
-    await sandbox.removeUnstarted(config, fact.operation, held.sandbox);
-    return held.sandbox.id;
-  }
-  const observed = await sandbox.observe(config, fact.operation);
-  if (observed.state === 'absent') {
-    return null;
-  }
-  await sandbox.removeUnstarted(config, fact.operation, observed.sandbox);
-  return observed.sandbox.id;
-};
-
 /** Delete one attempt's trial pod and disk by their recorded UIDs with this release's helper. */
 export const removeTrialPod = async (config: ExecutionControllerConfig, held: HeldAttempt) => {
   const fact = await launchRecord(config, held);
@@ -150,7 +134,7 @@ export const removeTrialPod = async (config: ExecutionControllerConfig, held: He
   }
   if (fact.operation.protocol === 'controller_provider_v1') {
     // A provider failure leaves the attempt unpinned and retries the sweep.
-    return removeProviderSandbox(config, held, fact);
+    return removeProviderSandbox(config, fact.operation, held.sandbox);
   }
   if (!held.sandbox) {
     // Nothing was recorded, so only an absence proof by the launch labels is safe.

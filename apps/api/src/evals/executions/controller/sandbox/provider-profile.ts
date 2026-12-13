@@ -120,14 +120,14 @@ export const controllerProviderKeyFile = (
   return full;
 };
 
+/** The root-only key file's path, recorded before the value exists so no orphan key remains. */
+export const providerKeyPath = (root: string) => join(root, 'control', 'provider-key');
+
 /** The root-only key file the sealed helper reads; never a value in a stored record. */
 export const writeProviderKeyFile = async (root: string, value: string) => {
-  if (!value) {
-    return undefined;
-  }
   const directory = join(root, 'control');
   await mkdir(directory, { mode: 0o700, recursive: true });
-  const path = join(directory, 'provider-key');
+  const path = providerKeyPath(root);
   await writeFile(path, value, { mode: 0o600 });
   await chmod(path, 0o600);
   return path;

@@ -95,6 +95,62 @@ test('the assignment writer keeps the shape the Harbor launcher reads', async ()
   }
 });
 
+test('a controller e2b run writes only the settings its environment reads', async () => {
+  const config = evalConfigSchema.parse(
+    JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),
+  );
+  const candidate = preparedEvalCandidateSchema.parse({
+    kind: 'mcp-http',
+    name: 'semver',
+    url: 'https://example.invalid/mcp',
+    identity: { name: 'semver' },
+    inspection: { kind: 'mcp', tools: [] },
+    runtime: {
+      kind: 'docker',
+      image: 'saved-image',
+      image_id: 'sha256:' + 'a'.repeat(64),
+      platform: 'linux/arm64',
+      agent_installations: ['claude'],
+      working_directory: '/workspace',
+    },
+  });
+  const directory = await mkdtemp(join(tmpdir(), 'malm-e2b-provider-'));
+  try {
+    const attempts = enumerateTrials(config.evaluation_id, config);
+    const task = join(directory, 'tasks', 'task');
+    await mkdir(task, { recursive: true });
+    const modelSecret = {
+      name: 'malm-model-0000000000000000000000000000000000000000',
+      host: 'api.anthropic.com',
+      header: 'x-api-key',
+    };
+    await writeJobConfig({
+      directory,
+      workspaceDirectory: '/malm/workspace',
+      attempts,
+      evidenceDirectory: join(directory, 'evidence'),
+      executionId: config.evaluation_id,
+      config,
+      candidate,
+      taskDirectories: [task],
+      concurrency: 1,
+      taskEnforcement: profile,
+      provider: { provider: 'e2b', sandbox_timeout_sec: 3600, labels, model_secret: modelSecret },
+    });
+    const job = harborEvaluationJobSchema.parse(
+      JSON.parse(await readFile(join(directory, 'harbor-job.json'), 'utf8')),
+    );
+    if (!('type' in job.environment) || job.environment.type !== 'e2b') {
+      throw new Error('A controller e2b run writes an e2b job environment.');
+    }
+    expect(job.environment.kwargs).toStrictEqual({
+      malm_provider: { sandbox_timeout_sec: 3600, labels, model_secret: modelSecret },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('a controller docker run keeps its bounded profile and Malm labels', async () => {
   const config = evalConfigSchema.parse(
     JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),

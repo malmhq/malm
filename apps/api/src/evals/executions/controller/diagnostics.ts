@@ -142,6 +142,8 @@ const nextSteps: Record<string, string> = {
     'Retry the execution; if it repeats, check the provider’s limits with malm sandboxes list.',
   SANDBOX_MODEL_SECRET_MISSING:
     'Add a model secret with malm secrets add <name> --use model, then retry the execution.',
+  SANDBOX_PROVIDER_UNREACHABLE:
+    'Retry the execution; if the provider stays unreachable, keep the sandbox identity and check the provider’s status before releasing its evidence.',
 };
 
 const nextStepFallbacks: [string, string][] = [
@@ -158,6 +160,10 @@ const nextStepFallbacks: [string, string][] = [
     'Inspect the controller diagnostic receipt for the preparation conflict, then retry the execution.',
   ],
 ];
+
+/** An ApiError carries its own recovery hint; otherwise the code's stable one applies. */
+const failureHint = (error: unknown, code: string) =>
+  boundedControllerText(error instanceof ApiError ? error.hint : nextStep(code));
 
 const nextStep = (code: string) =>
   nextSteps[code] ??
@@ -183,7 +189,7 @@ export const describeControllerFailure = (
   return controllerFailureCauseSchema.parse({
     code,
     message: message || 'The launch failed without a usable explanation.',
-    next: nextStep(code),
+    next: failureHint(error, code),
   });
 };
 

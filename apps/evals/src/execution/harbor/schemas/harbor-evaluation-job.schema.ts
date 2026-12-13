@@ -67,13 +67,13 @@ export const harborEvaluationJobSchema = z
         .object({
           type: providerSandboxSettingsSchema.shape.provider,
           delete: z.literal(true),
-          kwargs: z.object({ malm_provider: providerSandboxSettingsSchema }).strict(),
+          kwargs: z
+            .object({
+              malm_provider: providerSandboxSettingsSchema.omit({ provider: true }).strip(),
+            })
+            .strict(),
         })
-        .strict()
-        .refine(
-          (value) => value.type === value.kwargs.malm_provider.provider,
-          'The job environment names the same sandbox provider as its settings.',
-        ),
+        .strict(),
     ]),
     verifier: z.object({ disable: z.literal(true) }).strict(),
     agents: z.array(harborAgentConfigurationSchema).min(1),

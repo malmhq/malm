@@ -95,7 +95,8 @@ export const providerControl: ProviderSandboxControl = {
         action: 'find',
         provider: request.provider,
         key_file: request.keyFile,
-        ...(request.sandboxId ? { sandbox_id: request.sandboxId } : { labels: request.labels }),
+        ...(request.sandboxId ? { sandbox_id: request.sandboxId } : {}),
+        ...(request.labels ? { labels: request.labels } : {}),
       }),
     );
     if (!parsed.success) {

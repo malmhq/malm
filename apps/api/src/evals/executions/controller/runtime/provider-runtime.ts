@@ -2,10 +2,11 @@ import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { controllerModelSecret } from '../model-secret.ts';
+import { controllerModelSecret, modelProviderOrigin } from '../model-secret.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import {
+  providerKeyPath,
   readSandboxProviderKey,
   sandboxProviderProfile,
   writeProviderKeyFile,
@@ -35,6 +36,12 @@ const providerModelRule = async ({
   providerKey: string;
   signal: AbortSignal;
 }): Promise<ProviderRuntime['modelSecret']> => {
+  if (member.work.plan_auth === true) {
+    throw new ControllerOperationError(
+      'SANDBOX_FEATURE_UNSUPPORTED',
+      'A Claude plan run needs Malm’s Kubernetes sandbox; a provider run is not supported yet.',
+    );
+  }
   const secret = await controllerModelSecret({
     pool,
     keysFile: config.CONNECTION_KEYS_FILE,
@@ -55,7 +62,7 @@ const providerModelRule = async ({
     providerKey,
     signal,
   });
-  return { name, host: 'api.anthropic.com', header: 'x-api-key' };
+  return { name, host: new URL(modelProviderOrigin.anthropic).host, header: 'x-api-key' };
 };
 
 /**
@@ -100,7 +107,7 @@ export const prepareProviderRuntime = async ({
     // The provider key enters the runtime child's environment, so redact it from any exit.
     launchSecretValues.push(key);
   }
-  const keyFile = await writeProviderKeyFile(member.root, key);
+  const keyFile = key ? providerKeyPath(member.root) : undefined;
   const launch = await prepareProviderLaunch({
     config,
     pool,
@@ -111,6 +118,10 @@ export const prepareProviderRuntime = async ({
     keyFile,
     work: member.work,
   });
+  if (key) {
+    // The intent names the path first, so a crash never leaves an unreferenced key.
+    await writeProviderKeyFile(member.root, key);
+  }
   member.launch = launch;
   return {
     name: selection.provider,

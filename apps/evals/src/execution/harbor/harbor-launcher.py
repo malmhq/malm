@@ -122,7 +122,7 @@ def trial_sandbox_report(environment_module, kind, trial_name, provider_settings
     report = getattr(environment_module, 'sandbox_report', None)
     if report is not None:
         return report(session_id)
-    if kind == 'docker':
+    if kind in ('docker', 'local'):
         settings = provider_settings or {'labels': {}}
         return {
             'kind': 'docker',
