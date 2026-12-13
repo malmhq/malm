@@ -9,9 +9,28 @@ import type { RetainedTaskUsage } from './components/render-trial-summary.ts';
 import { renderAnalysis } from './components/render-analysis.ts';
 import { evaluationRuntimeFile, evaluationRuntimeProgram } from '../../runtime-file.ts';
 import type { EvaluationTraceArtifact } from '@malm/eval-contracts';
+import { secretValueForms, minimumRedactedKnownValueLength } from '@malm/contracts';
 import { renderPublicTrace } from './trace/render-public-trace.ts';
 
 const assetPath = (name: string): string => evaluationRuntimeFile(`results/html/${name}`);
+
+/** Known values the report replaces; a shorter value is recorded as a limitation instead. */
+export const reportRedactionSecrets = (secrets: readonly string[]): string[] =>
+  secrets.filter((secret) => secret.length >= minimumRedactedKnownValueLength);
+
+/** Replace known credential values in report content, never in the page's assets. */
+const knownValueRedactor = (secrets: readonly string[]) => {
+  const values = [
+    ...new Set(
+      reportRedactionSecrets(secrets).flatMap((secret) => [
+        html(secret),
+        ...secretValueForms(secret),
+      ]),
+    ),
+  ].sort((left, right) => right.length - left.length);
+  return (text: string): string =>
+    values.reduce((result, value) => result.replaceAll(value, '[REDACTED]'), text);
+};
 
 const names = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' };
 const logos = { codex: 'codex', claude: 'claude', opencode: 'opencode' };
@@ -92,6 +111,13 @@ export const renderHtmlReport = async (
     }),
   );
   const criticalWarnings = [
+    ...((options.secrets ?? []).some(
+      (secret) => secret.length > 0 && secret.length < minimumRedactedKnownValueLength,
+    )
+      ? [
+          `Known credential values shorter than ${String(minimumRedactedKnownValueLength)} characters are not replaced in this report; review it before sharing.`,
+        ]
+      : []),
     ...(execution.status === 'running'
       ? ['This execution is still active. Results may change.']
       : []),
@@ -185,8 +211,12 @@ export const renderHtmlReport = async (
       : '',
   };
   // Replace once: user content containing {{TOKENS}} is never interpreted as a template.
-  return template.replaceAll(
-    /\{\{([A-Z]+)\}\}/gu,
-    (placeholder, key: string) => parts[key] ?? placeholder,
-  );
+  const redact = knownValueRedactor(options.secrets ?? []);
+  return template.replaceAll(/\{\{([A-Z]+)\}\}/gu, (placeholder, key: string) => {
+    const value = parts[key];
+    if (value === undefined) {
+      return placeholder;
+    }
+    return key === 'STYLE' || key === 'SCRIPT' ? value : redact(value);
+  });
 };

@@ -3,6 +3,7 @@ import { dirname, basename } from 'node:path';
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { frozenChecksSchema } from '../../grading/independent/frozen-checks.schema.ts';
+import { configuredRequirements } from '../../grading/shared/configured-requirements.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { parseJson } from '@malm/contracts';
 import {
@@ -80,7 +81,7 @@ export const prepareAssignedReviews = async (
       evidenceDigest(checkBytes) !== source.data.checks.sha256 ||
       frozen.task_execution_id !== trial.harbor_trial_id ||
       frozen.evidence_sha256 !== source.data.snapshot.sha256 ||
-      !isDeepStrictEqual(frozen.checks.requirements, scenario.requirements)
+      !isDeepStrictEqual(frozen.checks.requirements, configuredRequirements(scenario))
     ) {
       throw new Error('Frozen checks changed or belong to different task inputs.');
     }

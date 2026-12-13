@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { v4 as randomUUID } from 'uuid';
 import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { parseJson, secretValueForms } from '@malm/contracts';
 import { judgeEvidenceManifestSchema, type JudgeEvidenceSource } from '@malm/eval-contracts';
 import { readRunRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { resolveEvidencePath } from '../utils/read-evidence-file.ts';
 import { harborEvidenceLayout } from '../harbor/evidence-layout.ts';
-import { createDiagnosticRedactor } from '../utils/diagnostic-redactor.ts';
+import { createDiagnosticRedactor, sensitiveKeyPattern } from '../utils/diagnostic-redactor.ts';
 import { artifactCaptureGaps } from './artifact-capture.ts';
 import type { ReviewEvidenceInput } from './review-evidence.schema.ts';
 import { readScenarioHandoff } from './read-scenario-handoff.ts';
@@ -19,8 +19,6 @@ export const evidenceDigest = (value: string | Buffer): string =>
 export const credentialFile =
   /^(?:auth|credentials|secrets)\.json$|^\.env(?:\.|$)|\.(?:pem|key|p12)$/iu;
 const binaryNative = /\.(?:db|sqlite|sqlite3)(?:-wal|-shm)?$/iu;
-const sensitiveKey =
-  /(?:token|password|secret|api.*key|credential|private.*key|[_-]pat)$|^(?:authorization|cookie|pat)$/iu;
 
 /** Freeze task-only saved sources; unavailable exports remain explicit rather than reconstructed. */
 export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
@@ -84,7 +82,13 @@ export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
       role === 'task'
         ? 'task.json'
         : `source-${String(sources.length)}${binary ? '.bin' : extname(path) || '.txt'}`;
-    if (binary && input.secrets.some((secret) => secret && data.includes(Buffer.from(secret)))) {
+    if (
+      binary &&
+      input.secrets.some(
+        (secret) =>
+          secret && secretValueForms(secret).some((form) => data.includes(Buffer.from(form))),
+      )
+    ) {
       unavailable(
         path,
         role,
@@ -101,7 +105,7 @@ export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
           parseJson(text),
           (key, value: string | number | boolean | null | object) => {
             sanitization.unsafeKey ||= redact(key) !== key;
-            if (sensitiveKey.test(key)) {
+            if (sensitiveKeyPattern.test(key)) {
               redacted ||= value !== '[REDACTED]';
               return '[REDACTED]';
             }
@@ -136,10 +140,7 @@ export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
     if (
       input.secrets.some(
         (secret) =>
-          secret &&
-          [secret, JSON.stringify(secret).slice(1, -1), encodeURIComponent(secret)].some((value) =>
-            body.includes(Buffer.from(value)),
-          ),
+          secret && secretValueForms(secret).some((value) => body.includes(Buffer.from(value))),
       )
     ) {
       unavailable(

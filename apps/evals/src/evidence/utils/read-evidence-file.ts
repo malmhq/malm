@@ -26,6 +26,9 @@ export const resolveEvidencePath = async (
   return target;
 };
 
+/** Evidence bodies above this size are not read into memory at all. */
+const maximumEvidenceBytes = 64 * 1024 * 1024;
+
 /** Private evidence bytes: callers must not print raw artifacts as safe CLI diagnostics. */
 export const readArtifact = async (
   executionDirectory: string,
@@ -34,8 +37,12 @@ export const readArtifact = async (
 ): Promise<EvidenceSource<Buffer>> => {
   try {
     const target = await resolveEvidencePath(executionDirectory, path);
-    if (!(await stat(target)).isFile()) {
+    const metadata = await stat(target);
+    if (!metadata.isFile()) {
       return { status: 'unavailable', path, reason: 'not_file' };
+    }
+    if (metadata.size > maximumEvidenceBytes) {
+      return { status: 'unavailable', path, reason: 'too_large' };
     }
     return { status: 'available', path, data: await readFile(target) };
   } catch (error) {
