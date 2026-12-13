@@ -67,10 +67,13 @@ the provider or stop work already running.
 
 ## Configuration
 
-Helm: `secretKeys.existingSecret` or `secretKeys.key`, and
-`api.secretOauthRedirectUri` (`https://…/v1/secrets/oauth/callback`).
-The local server (`api.localPlanSecrets`) may instead use a loopback
-`http://127.0.0.1:<port>` callback (RFC 8252); `malm server up` sets it. The API
-refuses http on any other deployment, and a loopback callback registers a native
-client dynamically instead of publishing a client metadata document.
+The Compose project mounts `secret-keys.json` as `CONNECTION_KEYS_FILE` for the
+API, report publisher and controller. OAuth sign-in needs
+`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
+API accepts a loopback `http://127.0.0.1:<port>` callback only in its local
+mode (`LOCAL_PLAN_SECRETS=1`), and it registers a native client dynamically
+(RFC 8252) instead of publishing a client metadata document. It accepts an
+`https` callback anywhere. With no callback configured, `malm secrets authorize`
+fails with `SECRET_OAUTH_CALLBACK_UNAVAILABLE`.
+
 The API, report publisher and controller each need the key file.

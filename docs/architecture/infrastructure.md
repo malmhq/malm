@@ -1,91 +1,105 @@
 # Infrastructure
 
-Malm ships as one Helm chart, `charts/malm` (Kubernetes 1.27 or later).
-`malm server up` installs the same chart into a local k3d cluster. Malm Cloud
-runs this same code; its hosts and deploy pipeline live in a private repo.
+Malm runs as one Docker Compose project, and `malm server up` is the only way
+to run it. Malm Cloud runs this same code; its hosts and deploy pipeline live in
+a private repo.
 
-## Helm chart
+## The Compose project
 
-| Templates | Installs |
+`infra/compose/compose.yaml` ships in the CLI package and is copied to
+`~/.malm/server/compose/` on every `up`. It starts these services:
+
+| Service | What it runs |
 | --- | --- |
-| `product/` | API (public and private Services), report publisher |
-| `stateful/` | Postgres and SeaweedFS object storage, each replaceable through `external.*` |
-| `controller/` | Execution controller Deployment, state volume, RBAC, NetworkPolicy (off by default) |
-| `trials/` | The trials namespace: restricted pod security, default-deny network, `malm-trial-disk` StorageClass |
-| `preparation/` | Builder namespace, admission policies, BuildKit service account, NetworkPolicies |
-| `jobs/` | The pre-upgrade migration Job |
-| `validate.yaml` | Install-time checks: distinct buckets, a separate trials namespace, a pinned runtime and compute image when the controller is on |
+| `postgresql` | The product database, in a named volume |
+| `object-store` | SeaweedFS, S3-compatible storage for inputs, evidence and reports |
+| `migrate` | One-shot: applies the migrations, then exits |
+| `database-roles` | One-shot: gives every role its login once migrations created it |
+| `api` | The API and its `/health` and `/metrics` listeners |
+| `report-publisher` | Renders and publishes reports |
+| `controller-state` | One-shot: creates the controller's state root and coordinator id |
+| `controller` | The execution controller, with Harbor beside it |
 
-## Images
+Every image is pinned by digest. Postgres and SeaweedFS keep their data in named
+volumes, so `up` again keeps it. Source builds are for a checkout only: a release
+install pulls the images.
 
-- `apps/api/Dockerfile`: API, report publisher and migrations.
-- `apps/api/controller.Dockerfile`: the execution controller.
-- `infra/kubernetes/trials/runtime/Dockerfile`: the compute image trials run in.
-- `infra/kubernetes/preparation/Dockerfile`: the preparation builder.
+### Images
+
+- `apps/api/Dockerfile`: the API, report publisher and migrations.
+- `apps/api/controller.Dockerfile`: the execution controller, with a static
+  Docker CLI and the Compose plugin so it can start trial containers.
+- `apps/evals/src/preparation/runtime/`: one runtime image, `malm-eval-runtime`,
+  that every trial starts from. It carries the three agent CLIs, the language
+  toolchains, the call recorder and the MCP readiness check.
 
 ## `malm server up`
 
-Code: `apps/cli/src/server/`. It needs only Docker with at least 6 GiB of
-memory; k3d, k3s, Helm, kubectl and skopeo run as pinned containers.
+Code: `apps/cli/src/server/compose/`. It needs Docker Desktop, OrbStack or
+Colima with at least 6 GiB of memory.
 
-1. Check Docker, the checkout and ports.
-2. Create the k3d cluster `malm` (one server, two agents, one for preparation).
-3. Build the four images and push them to a local registry on port 5001.
-4. Install the chart with `controller.localInstall` and serve the API on
-   `127.0.0.1:3100`.
-5. Create the first admin and save a CLI profile.
+1. Check Docker, the images and the port.
+2. Write the values to `malm.env` (0600) and the secret encryption key to
+   `secret-keys.json` (0600), keeping both on a later `up`.
+3. Start the project with `docker compose up --detach`.
+4. Wait for the API, create the first admin and save a CLI profile.
 
-The controller starts only when the trial runtime is installed. Model keys are
-organization `model` secrets, not server environment variables. Related
-commands: `malm server down|status|logs|reset`.
+The controller mounts the Docker socket the CLI resolved and `MALM_HOME` at the
+same absolute path, because the daemon resolves bind sources on its own host. It
+needs no cluster: admission uses the per-organization sandbox cap
+(`CONTROLLER_SANDBOXES_PER_ORG`) and every attempt starts through Harbor.
+
+Related commands: `malm server down|status|logs|reset`.
 
 ## Execution boundaries
 
-The controller starts a child pod per attempt. The child starts the trial pod
-in the trials namespace through Harbor
-(`apps/evals/src/execution/harbor/harbor-kubernetes-environment.py`). The trial
-pod runs as non-root on a read-only root filesystem with all capabilities
-dropped and no service account token. Its NetworkPolicy allows only DNS, the
-model provider and the interface's allowed endpoints. A child pod gets a
-Kubernetes token only when its profile needs one, and then only for an hour.
+Every sandbox is a Harbor environment. The organization's
+[`sandbox_selections`](database.md) row picks `docker` (Harbor's local Docker
+environment, and the default) or a hosted provider, and the controller has one
+path for all of them.
 
-Offline children (report, grading, analysis preparation, and recovering review
-and analysis) and the Linear inspector run in pods that the same Harbor
-environment builds with its `child` profile. The controller drives it through
-`kubernetes-control.py` (`controller/sandbox/kubernetes-child.ts`). Each pod is
-tokenless, runs on the child node pool and gets a deny-all NetworkPolicy; the
-inspector may reach only its pinned IPv4 on TCP 443. The invocation reaches the
-helper on stdin and the pod as an uploaded file. The environment publishes an
-output only after its byte count and declared SHA-256 match. The controller
-still checks the node's pid limit and the greeting, and stops the pod by UID.
+- **Intent first.** The controller names the sandbox and records
+  `launch-intent.json` before Harbor creates anything. The start hook reports
+  `{kind, id, labels}`, which the controller records and grants once.
+- **Local Docker.** Harbor starts the trial in its own container on the user's
+  Docker daemon through the socket the controller mounts. The container runs the
+  agent as an unprivileged user, keeps the pids, memory and CPU limits, and is
+  removed when the trial ends. The root filesystem is writable so the install
+  can run as root before the agent starts.
+- **Provider.** Harbor creates the sandbox through the provider's own
+  environment. The provider key comes from the organization's `sandbox` secret;
+  the controller reads it, writes it root-only for the helper and keeps it out
+  of records and evidence.
+- **A crash.** Recovery finds the sandbox by its id or labels and adopts it, or
+  removes it. Stops are only "stopped" once the provider or Docker confirms the
+  kill; a short sandbox timeout is the backstop.
+- **Evidence.** Harbor writes the evidence onto the controller's disk, and
+  capture seals it there into object storage. It never passes through a sandbox.
 
-### Provider sandboxes
+### The model key
 
-When the organization selected a Harbor provider instead of Kubernetes, the
-controller runs one attempt per Harbor job in its own container (Compose, or
-the controller pod) and creates no pods. It records the attempt's sandbox name
-and labels before Harbor starts anything, then records the identity Harbor
-reports on the trial start. A crash finds that sandbox by its id or labels and
-adopts or removes it through `harbor-sandbox-control.py`, which calls the
-provider environment's own classmethods and confirms every kill. The provider
-key is read from the organization's `sandbox` secret, written root-only for the
-helper and never stored in a record or evidence. Harbor writes the trial
-evidence straight onto the controller's disk, and capture seals it there.
-A provider run's admission is the per-organization sandbox cap
-(`CONTROLLER_SANDBOXES_PER_ORG`) instead of the host memory check.
+There is no model gateway. On a provider whose proxy can hold the key (`e2b`),
+the controller stores the organization's `model` secret in the provider's own
+secret store and the sandbox only names it, so the key never enters the sandbox.
+Local Docker has no proxy, so the controller delivers the key into the sandbox
+after a warning; it is the user's own key on their own machine. The key is
+redacted from evidence either way. A missing model secret fails the run with
+`SANDBOX_MODEL_SECRET_MISSING`.
 
-### Reviews and analysis without Kubernetes
+### Reviews and analysis
 
-A review or an analysis needs a reviewer sandbox only on Kubernetes. With a
-Docker or provider sandbox, the controller runs the same `controller-judge.js` /
-`controller-analysis.js` entries as children of its own container and never
-plans, places, grants or releases a reviewer through the Kubernetes adapter.
+Reviews and analysis use the same controller path. A review or an analysis
+needs a reviewer sandbox only on Kubernetes. With a Docker or provider sandbox,
+the controller runs the same `controller-judge.js` / `controller-analysis.js`
+entries as children of its own container and never plans, places, grants or
+releases a reviewer through the Kubernetes adapter.
 
 - **Docker** starts the reviewer or analyst in a hardened container on the
   controller's Docker daemon. This needs the daemon and `MALM_HOME` mounted at
   the same path, which the Compose controller has.
-- **A provider** builds the reviewer sandbox from the pinned review recipe and
-  starts it through Harbor, like a trial. The model key is pushed to the
+- **A provider** builds the reviewer sandbox from the pinned reviewer base and
+  the same agent CLI, then starts it through Harbor, like a trial. The model key
+  is pushed to the
   provider's secret store and the proxy adds it at the model host, so the sandbox
   only holds a placeholder. Provider reviews are refused for a provider that
   cannot hide the key, and the controller touches the Docker daemon only for
@@ -99,12 +113,12 @@ Kubernetes until it moves to the sandbox.
 ## Cancellation and recovery
 
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the
-execution; the controller reads it and stops that execution's work. After a restart,
-`recoverControllerAttempt` (`controller/recovery.ts`) recovers only the recorded
-resource and never restarts the agent's work. A trial's resources are released
-only after its capture is verified and acknowledged in Postgres.
+execution; the controller reads it and stops that execution's work. After a
+restart, `recoverControllerAttempt` (`controller/recovery.ts`) recovers only the
+recorded sandbox and never restarts the agent's work. A trial's sandbox is
+released only after its capture is verified and acknowledged in Postgres.
 
 ## Other folders
 
-`infra/kubernetes` holds the trial runtime and builder images. `infra/images`
-builds the runtime image bundle that `malm server up` loads.
+`infra/compose` holds the project, its init scripts and the database roles.
+`infra/images` builds the runtime image bundle that a release ships.

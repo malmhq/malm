@@ -14,7 +14,7 @@ Always:
 - Never substitute SSH, direct database or bucket access, or credential exposure for a missing command.
 
 1. Preview: `malm --json eval execute --evaluation <evaluation-id> --dry-run`. Read the selected trials, effective concurrency, blockers and credential metadata. `not_checked` is not proof of live access or provider balance. Preview spends nothing and writes no receipt. A run needs the organization's `model` secret named after each agent's model provider; when one is missing, see `malm-cli-management`.
-2. After the user says yes, run: `malm --json eval execute --evaluation <evaluation-id>`. Pass `--receipt <new-private-file>` and keep that receipt with the returned execution and request IDs. Repeat `--trial <id>` to run only some trials. Claude Code agents run on the Claude plan by themselves when the server operator saved a plan token and the server has no Anthropic model secret. AI reviews, and analysis of Claude Code agents, then also use the plan and count against its limits. `PLAN_RATE_LIMITED` is the plan's own rate limit.
+2. After the user says yes, run: `malm --json eval execute --evaluation <evaluation-id>`. Pass `--receipt <new-private-file>` and keep that receipt with the returned execution and request IDs. Repeat `--trial <id>` to run only some trials. Every agent runs on the organization's `model` secret for its provider; plan logins are not available on the local server in this release, and a hosted sandbox provider refuses one with `SANDBOX_FEATURE_UNSUPPORTED`.
 3. Follow the result's `next_action`, or watch: `malm --json execution watch --evaluation <evaluation-id> --execution <execution-id> --request <request-id>`.
 4. Read results: `malm --json execution results --evaluation <evaluation-id> --execution <execution-id>`. Add `--check` for a pass/fail exit code. Download evidence with `execution download --output <new-private-directory>`; a verified interactive report opens at `report.html`. `execution download --trial <id> --attempt <number>` fetches one finalized historical attempt. `execution render` regenerates only the report.
 5. Independent review starts automatically once a completed trial's evidence is saved and released. Keep watching the same request until the report is ready.
@@ -22,7 +22,7 @@ Always:
 
 ## Interpret state and continue safely
 
-- Requested concurrency is an upper bound. Queued work may wait for organization, model, compute or evidence capacity. Don't raise limits or submit replacement executions to get around that.
+- Requested concurrency is an upper bound. Queued work may wait for the organization's trial limit, the sandbox cap or evidence capacity. Don't raise limits or submit replacement executions to get around that.
 - Preparation progress shows a stage and when it was last observed. Old progress is not proof that work is healthy. No percentage or finish time is promised.
 - Timeout or Ctrl-C stops watching and never resubmits. Neither cancels, except Ctrl-C on a Claude plan run submitted from this machine, which cancels it. Exit codes: timeout 1, interruption 130, uncertain or changed current action 3.
 - Unknown means uncertain, not failed. Read the server explanation; never treat it as retry permission.
