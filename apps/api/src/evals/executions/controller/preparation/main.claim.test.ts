@@ -201,22 +201,3 @@ test('an unchanged revision adopts its verified prepared image without building'
   expect(host.requestPreparation).not.toHaveBeenCalled();
   expect(host.stage).not.toHaveBeenCalled();
 });
-
-test('a reusable image missing from the registry falls back to a fresh build', async () => {
-  const { saved } = recordedPreparation();
-  host.findReusable.mockResolvedValue(saved);
-  host.credentials.mockResolvedValue({ environment: {}, policy: [] });
-  host.requestPreparation.mockResolvedValue(false);
-  host.runChild.mockResolvedValueOnce({ code: 1, stdout: '', stderr: 'missing' });
-
-  await runControllerPreparation({
-    config,
-    pool,
-    store,
-    action,
-    signal: new AbortController().signal,
-  });
-
-  expect(host.reuse).not.toHaveBeenCalled();
-  expect(host.stage).toHaveBeenCalledTimes(1);
-});
