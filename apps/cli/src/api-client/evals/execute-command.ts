@@ -6,6 +6,7 @@ import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
+import { planDisplayName } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
@@ -98,7 +99,9 @@ const previewFields = (result: Preview) => [
   ...previewLimitFields(result),
   ...previewModelFields(result),
   ...previewAccessFields(result),
-  ...(result.reviews ? [['Claude plan', result.reviews] as const] : []),
+  ...(result.reviews && result.plan
+    ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
+    : []),
 ];
 
 const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warnings: string[]) => {

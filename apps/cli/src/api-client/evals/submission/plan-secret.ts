@@ -155,9 +155,12 @@ export const removePlanLoginFiles = async (executionId: string): Promise<void> =
 /** The execution ids with a local metadata record, as the sweep lists them. */
 const recordedPlanExecutionIds = async (): Promise<string[]> => {
   try {
-    return (await readdir(planSecretDirectory()))
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => name.slice(0, -'.json'.length));
+    return (
+      (await readdir(planSecretDirectory()))
+        // A login file shares this directory; only `<execution>.json` is a record.
+        .filter((name) => name.endsWith('.json') && !name.endsWith('.chatgpt-auth.json'))
+        .map((name) => name.slice(0, -'.json'.length))
+    );
   } catch {
     return [];
   }

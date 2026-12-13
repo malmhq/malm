@@ -9,7 +9,7 @@ import type { z } from 'zod';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
-import { readPlanLogin, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
+import { readPlanLogin, resumedPlan, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
 import {
   createReceipt,
   loadSavedReceipt,
@@ -88,6 +88,35 @@ const announceWarnings = async (
   }
 };
 
+/** The plan a request carries: its saved auth on resume, else this machine's login. */
+const requestPlan = async (
+  accountOptions: z.infer<typeof accountOptionsSchema>,
+  run: typeof runProcess,
+  {
+    account,
+    evaluation,
+    saved,
+  }: {
+    account: Awaited<ReturnType<typeof loadAccount>>;
+    evaluation: string;
+    saved: Awaited<ReturnType<typeof loadSavedReceipt>> | undefined;
+  },
+): Promise<PlanAuth | undefined> => {
+  if (saved) {
+    return saved.receipt.request.auth
+      ? resumedPlan(accountOptions, saved.receipt.request)
+      : undefined;
+  }
+  const { config } = await readDefinition(account, evaluation);
+  return selectedPlan(accountOptions, { run, agents: config.agents });
+};
+
+/** The saved receipt a resume names, if this is a resume at all. */
+const savedReceipt = (
+  options: z.infer<typeof executeOptionsSchema>,
+  target: Parameters<typeof loadSavedReceipt>[1],
+) => (options.resume ? loadSavedReceipt(options.resume, target) : Promise.resolve(undefined));
+
 const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
@@ -102,7 +131,14 @@ const submitEvaluation = async (
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
-  const plan = await selectedPlan(accountOptions, { resume: options.resume, run });
+  const saved = await savedReceipt(options, target);
+  // A resumed request reads its own saved auth; a new one reads this machine's login
+  // for the agent kinds the evaluation actually runs.
+  const plan = await requestPlan(accountOptions, run, {
+    account,
+    evaluation: options.evaluation,
+    saved,
+  });
   await announceWarnings(dependencies, plan);
   if (options.dryRun) {
     return dryRunOutput(
@@ -112,11 +148,9 @@ const submitEvaluation = async (
     );
   }
   await awaitLocalRuntimeImages(account, options.evaluation, run);
-  const saved = options.resume
-    ? await loadSavedReceipt(options.resume, target)
-    : await createReceipt(target, { ...options, plan }, selection);
-  const login = await readPlanLogin(plan, saved.receipt.request);
-  const submission = { ...target, ...saved };
+  const receipt = saved ?? (await createReceipt(target, { ...options, plan }, selection));
+  const login = await readPlanLogin(plan, receipt.receipt.request);
+  const submission = { ...target, ...receipt };
   try {
     const accepted = await acceptExecution(submission);
     const execution = await acceptWithPlanLogin({

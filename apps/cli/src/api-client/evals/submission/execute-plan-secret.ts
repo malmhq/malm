@@ -45,24 +45,27 @@ type Cluster = { target: ReturnType<typeof k3dTarget>; namespace: string };
  * itself. A k3d server records the plan as an operator Secret; a Compose server
  * keeps it as this machine's saved login file.
  */
-/** The saved login on this machine is the plan on Compose; nothing server-side records it. */
-const composePlan = async (): Promise<PlanAuth | undefined> => {
-  if (await claudeTokenFileExists(claudePlanProfile)) {
+/** The saved login of an agent kind this eval runs is the plan on Compose. */
+const composePlan = async (agents: readonly { kind: string }[]): Promise<PlanAuth | undefined> => {
+  const kinds = new Set(agents.map((agent) => agent.kind));
+  if (kinds.has('claude') && (await claudeTokenFileExists(claudePlanProfile))) {
     return 'claude-plan';
   }
-  return (await chatgptPlanAvailable()) ? 'chatgpt-plan' : undefined;
+  return kinds.has('codex') && (await chatgptPlanAvailable()) ? 'chatgpt-plan' : undefined;
 };
+
+/** Kinds an evaluation runs, so a Codex-only eval never selects the Claude login. */
+type AgentKind = { kind: string };
 
 export const selectedPlan = async (
   accountOptions: AccountOptions,
-  { resume, run }: { resume: string | undefined; run: typeof runProcess },
+  { run, agents }: { run: typeof runProcess; agents: readonly AgentKind[] },
 ): Promise<PlanAuth | undefined> => {
-  // A resumed request keeps its saved auth and never writes a plan login again.
-  if (resume !== undefined || !(await selectedLocalServer(accountOptions))) {
+  if (!(await selectedLocalServer(accountOptions))) {
     return undefined;
   }
   if ((await readServerState())?.runtime === 'compose') {
-    return composePlan();
+    return composePlan(agents);
   }
   // The server-side Claude plan Secret lives in a k3d cluster, so no other
   // runtime probes for one; a Compose plan login is a file on this machine.
@@ -71,6 +74,21 @@ export const selectedPlan = async (
   }
   // The cluster Secret, not the token file, says the plan is added.
   return (await claudePlanSecretExists(run)) ? 'claude-plan' : undefined;
+};
+
+/**
+ * A resumed request keeps its saved plan on a Compose server, where writing the
+ * login file again is idempotent. A k3d Secret is created once and never
+ * overwritten, so a resume never retries it.
+ */
+export const resumedPlan = async (
+  accountOptions: AccountOptions,
+  request: { auth?: { method: PlanAuth } | undefined },
+): Promise<PlanAuth | undefined> => {
+  if (!request.auth || !(await selectedLocalServer(accountOptions))) {
+    return undefined;
+  }
+  return (await readServerState())?.runtime === 'compose' ? request.auth.method : undefined;
 };
 
 /**
@@ -151,18 +169,20 @@ const recordPlan = (upload: PlanLoginUpload) =>
 /** Copy a k3d execution's plan token into the cluster Secret, as before. */
 const storeClusterPlanLogin = async (upload: PlanLoginUpload, cluster: Cluster): Promise<void> => {
   const { submission, executionId, run, content } = upload;
-  await recordPlan(upload);
-  await createPlanSecret({
-    run,
-    ...cluster,
-    executionId,
-    orgId: submission.binding.organization_id,
-    token: content,
-  }).catch(async () => {
+  try {
+    await recordPlan(upload);
+    await createPlanSecret({
+      run,
+      ...cluster,
+      executionId,
+      orgId: submission.binding.organization_id,
+      token: content,
+    });
+  } catch {
     throw await planLoginFailure(upload, () =>
       deletePlanSecret({ run, ...cluster, executionId }).catch(() => false),
     );
-  });
+  }
 };
 
 /** Store the execution's plan login where the controller will read it. */
@@ -180,8 +200,8 @@ export const storePlanLogin = async (upload: PlanLoginUpload): Promise<void> => 
   }
   if ((await readServerState())?.runtime === 'compose') {
     // The controller reads this file under the same MALM_HOME it mounts.
-    await recordPlan(upload);
     try {
+      await recordPlan(upload);
       await writePlanLoginFile(plan, executionId, upload.content);
     } catch {
       throw await planLoginFailure(upload, async () => {
