@@ -120,7 +120,7 @@ test('a Git build installs from the uploaded project folder', () => {
   });
   const plan = buildInstallPlan({
     config,
-    project: { path: '/prepared/project', install: { kind: 'node', package_manager: 'npm' } },
+    project: { path: '/prepared/project' },
   });
   expect(plan.uploads).toStrictEqual([
     { source: '/prepared/project', target: `${UPLOAD_DIRECTORY}/project` },
@@ -140,7 +140,7 @@ test('a plugin folder loads the packaged files for the selected agent', () => {
   });
   const plan = buildInstallPlan({
     config,
-    project: { path: '/prepared/project', install: 'plugin', format: 'codex' },
+    project: { path: '/prepared/project', format: 'codex' },
   });
   expect(plan.uploads).toStrictEqual([
     { source: '/prepared/project', target: `${UPLOAD_DIRECTORY}/project` },

@@ -26,7 +26,12 @@ try {
     JSON.stringify(
       error instanceof PreparationPodError
         ? { error: error.code, message: error.message }
-        : { error: 'PREPARATION_FAILED' },
+        : {
+            error: 'PREPARATION_FAILED',
+            // Keep the actionable cause (a checksum mismatch, a missing source
+            // file); the CLI shows it instead of a bare retry hint.
+            ...(error instanceof Error ? { message: error.message } : {}),
+          },
     ),
   );
   process.exitCode = 1;

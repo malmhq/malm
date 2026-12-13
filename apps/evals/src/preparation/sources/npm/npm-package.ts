@@ -13,7 +13,6 @@ const execute = promisify(execFile);
 export const packNpmPackage = async (input: {
   preparationDirectory: string;
   config: EvalConfig;
-  environment?: NodeJS.ProcessEnv;
 }) => {
   if (input.config.source?.kind !== 'npm') {
     throw new Error('Expected an npm registry source.');

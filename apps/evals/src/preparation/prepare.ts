@@ -1,7 +1,7 @@
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { EvalConfig, PreparedEvalCandidate } from '@malm/eval-contracts';
 
-import { loadEvaluationEnvironment, resolveEvaluationEnvironment } from '../credentials.ts';
+import { loadEvaluationEnvironment } from '../credentials.ts';
 import { createPreparationDirectory, savePreparedEvalCandidate } from '../storage/preparations.ts';
 import { withPreparationDocker } from './docker/context.ts';
 import {
@@ -40,24 +40,6 @@ const saveCandidate = async (
     await retainPreparedImage(run.scoped, candidate);
   }
   await savePreparedEvalCandidate(config.evaluation_id, candidate, run.scoped);
-};
-
-type HttpMcpInterface = Extract<EvalConfig['interface'], { kind: 'mcp-http' }>;
-
-const httpMcpAuth = (
-  config: EvalConfig,
-  mcp: HttpMcpInterface,
-  run: { deferred: boolean; environment: NodeJS.ProcessEnv },
-) => {
-  const { auth } = mcp;
-  const credentialName = auth?.key_env;
-  const credentialValue =
-    credentialName && !run.deferred
-      ? resolveEvaluationEnvironment(config, [credentialName], run.environment)[credentialName]
-      : undefined;
-  return auth && credentialValue
-    ? { auth: { header: auth.header, value: `${auth.prefix ?? ''}${credentialValue}` } }
-    : {};
 };
 
 /**
@@ -105,10 +87,7 @@ export const prepareEvaluation = async (
       environment,
     });
     const install = plan.script.trim() ? { ...plan, checked: check.checked } : undefined;
-    const candidate = await candidateFor(
-      { config, runtime, install, staged, environment },
-      config.interface,
-    );
+    const candidate = await candidateFor({ config, runtime, install, staged }, config.interface);
     await saveCandidate(config, candidate, { scoped, imageExport });
     onProgress?.('completed');
     return candidate;
@@ -120,7 +99,6 @@ type CandidateInput = {
   runtime: PreparedEvalCandidate['runtime'];
   install: PreparedEvalCandidate['install'];
   staged: Awaited<ReturnType<typeof stageSource>>;
-  environment: NodeJS.ProcessEnv;
 };
 
 type Interface = EvalConfig['interface'];
@@ -129,15 +107,11 @@ const httpCandidate = async (
   input: CandidateInput,
   target: Extract<Interface, { kind: 'mcp-http' }>,
 ): Promise<PreparedEvalCandidate> => {
-  const { config, install, runtime, staged } = input;
-  const deferred = target.auth !== undefined;
-  const inspected = deferred
+  const { install, runtime, staged } = input;
+  // A credential never enters preparation: discovery waits for the trial.
+  const inspected = target.auth
     ? deferPodMcpDiscovery()
-    : await inspectHttpMcp({
-        runtime,
-        url: target.url,
-        ...httpMcpAuth(config, target, { deferred: true, environment: input.environment }),
-      });
+    : await inspectHttpMcp({ runtime, url: target.url });
   return {
     kind: 'mcp-http',
     runtime,

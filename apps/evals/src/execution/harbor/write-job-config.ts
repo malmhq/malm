@@ -1,5 +1,4 @@
 import {
-  evalAgentCredentialEnv,
   providerSandboxSettingsSchema,
   taskEnforcementSchema,
   type TrialRecord,
@@ -16,6 +15,7 @@ import {
 } from './schemas/harbor-evaluation-job.schema.ts';
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
+import { setupEnvironmentNames } from '../../preparation/install/install-plan.ts';
 import { requireCliRecorderRuntime } from '../../preparation/runtime/cli-recorder.ts';
 import { configureEvaluationPlugin } from '../../agents/configure-plugin.ts';
 import { assertBoundedJob, assertLaunchable, jobSecurityProfile } from './job-config-validation.ts';
@@ -46,6 +46,14 @@ const CLAUDE_PLAN_BLOCKED_ENV_NAMES = new Set([
  */
 const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 
+/** The trial's own secret names: never an agent or per-trial model credential name. */
+const trialSecretNames = (input: WriteJobInput) => {
+  const modelCredentials = new Set(
+    input.modelCredentials?.map((binding) => binding.credential_env) ?? [],
+  );
+  return setupEnvironmentNames(input.config).filter((name) => !modelCredentials.has(name));
+};
+
 /** The plugin wiring and candidate install every configured agent receives. */
 const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScriptPath: string) =>
   input.config.agents.map((agent, index) => {
@@ -66,7 +74,7 @@ const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScri
           target: upload.target,
         })),
         // The trial's own secrets reach setup; model and sandbox secrets never do.
-        env_names: Object.keys(input.config.env ?? {}),
+        env_names: trialSecretNames(input),
       };
     }
     if (input.candidate.kind === 'plugin') {
@@ -103,18 +111,10 @@ const forwarderRoute = (input: WriteJobInput): MccpRoute | undefined => {
 
 /** Names only: each value reaches the trial through its selected credentials. */
 const candidateEnvironment = (input: WriteJobInput, planSecret: boolean) => {
-  const credentialNames = new Set([
-    ...input.config.agents.map(evalAgentCredentialEnv),
-    ...(input.modelCredentials?.map((binding) => binding.credential_env) ?? []),
-  ]);
-  return Object.fromEntries(
-    Object.keys(input.config.env ?? {})
-      .filter(
-        (name) =>
-          !credentialNames.has(name) && !(planSecret && CLAUDE_PLAN_BLOCKED_ENV_NAMES.has(name)),
-      )
-      .map((name) => [name, `\${${name}:?}`]),
+  const names = trialSecretNames(input).filter(
+    (name) => !(planSecret && CLAUDE_PLAN_BLOCKED_ENV_NAMES.has(name)),
   );
+  return Object.fromEntries(names.map((name) => [name, `\${${name}:?}`]));
 };
 
 const annotateAgents = (

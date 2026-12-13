@@ -152,18 +152,12 @@ const stageGitProject = async (input: StageInput) => {
     source.kind === 'git-repository' ? source.include : undefined,
     project,
   );
-  const format = config.interface.kind === 'plugin' ? config.interface.format : undefined;
-  const install =
-    config.interface.kind === 'plugin'
-      ? ('plugin' as const)
-      : source.kind === 'git-repository'
-        ? source.build
-        : undefined;
-  if (install === undefined) {
+  if (config.interface.kind !== 'plugin' && source.kind === 'git-repository' && !source.build) {
     throw new Error('A Git command source requires source.build.');
   }
+  const format = config.interface.kind === 'plugin' ? config.interface.format : undefined;
   return {
-    project: { path: project, install, ...(format ? { format } : {}) } satisfies StagedProject,
+    project: { path: project, ...(format ? { format } : {}) } satisfies StagedProject,
     commit: pin.revision,
     sha256: snapshot.sha256,
   };
@@ -176,11 +170,7 @@ const stageNpmPlugin = async (input: StageInput) => {
   if (source?.kind !== 'npm' || config.interface.kind !== 'plugin') {
     throw new Error('An npm plugin source is required.');
   }
-  await packNpmPackage({
-    config,
-    preparationDirectory: input.preparationDirectory,
-    environment: input.environment,
-  });
+  await packNpmPackage({ config, preparationDirectory: input.preparationDirectory });
   const archive = join(input.preparationDirectory, 'candidate.tgz');
   const project = join(input.preparationDirectory, 'project');
   await mkdir(project, { mode: 0o700 });
@@ -188,7 +178,6 @@ const stageNpmPlugin = async (input: StageInput) => {
   return {
     project: {
       path: project,
-      install: 'plugin',
       ...(config.interface.format ? { format: config.interface.format } : {}),
     } satisfies StagedProject,
     sha256: sha256(await readFile(archive)),
@@ -234,7 +223,6 @@ const stageLocalPlugin = async (input: StageInput) => {
   return {
     project: {
       path: project,
-      install: 'plugin',
       ...(target.kind === 'plugin' && target.format ? { format: target.format } : {}),
     } satisfies StagedProject,
     sha256: snapshot.sha256,

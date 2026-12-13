@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  evalAgentCredentialEnv,
   executableName,
   type EvalConfig,
   type EvalSource,
@@ -16,36 +17,40 @@ export const INSTALL_SCRIPT_NAME = 'install.sh';
 
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
-/** Commands the recorder wraps once every setup step has finished. */
-export const recordedCommands = (
-  config: Pick<EvalConfig, 'interface'>,
-  command?: string,
-): string[] => {
-  const commands =
-    config.interface.kind === 'cli'
-      ? [command ?? config.interface.command]
-      : config.interface.kind === 'plugin'
-        ? (config.interface.commands ?? [])
-        : [];
-  for (const entry of commands) {
-    executableName.parse(entry);
-  }
-  if (new Set(commands).size !== commands.length) {
-    throw new Error('CLI recorder commands must be unique.');
-  }
-  return commands;
+/**
+ * The trial's own secret names a setup step may read. An agent's credential is
+ * delivered to the agent by its own binding, so setup never reads it.
+ */
+export const setupEnvironmentNames = (config: Pick<EvalConfig, 'env' | 'agents'>) => {
+  const credentialNames = new Set(config.agents.map(evalAgentCredentialEnv));
+  return Object.keys(config.env ?? {}).filter((name) => !credentialNames.has(name));
 };
+
+/** Commands the recorder wraps once every setup step has finished. */ export const recordedCommands =
+  (config: Pick<EvalConfig, 'interface'>, command?: string): string[] => {
+    const commands =
+      config.interface.kind === 'cli'
+        ? [command ?? config.interface.command]
+        : config.interface.kind === 'plugin'
+          ? (config.interface.commands ?? [])
+          : [];
+    for (const entry of commands) {
+      executableName.parse(entry);
+    }
+    if (new Set(commands).size !== commands.length) {
+      throw new Error('CLI recorder commands must be unique.');
+    }
+    return commands;
+  };
 
 /** One uploaded file or folder: where the host keeps it and where the sandbox reads it. */
 export type InstallUpload = { source: string; target: string };
 
 export type InstallPlan = PreparedInstall & { uploads: InstallUpload[] };
 
-/** A folder preparation staged, with what the sandbox must run to install it. */
+/** A folder preparation staged, with the plugin format when the interface is one. */
 export type StagedProject = {
   path: string;
-  /** How the project turns into the interface: a plugin folder or a build kind. */
-  install: 'plugin' | Extract<EvalSource, { kind: 'git-repository' }>['build'];
   format?: PluginFormat | undefined;
 };
 

@@ -28,6 +28,14 @@ MALM_INSTALL_LOG = '/logs/agent/setup-install.log'
 MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
 
 
+def _redact(text, secrets):
+    """Keep trial secret values out of the setup log the trial record carries."""
+    for value in secrets:
+        if isinstance(value, str) and len(value) >= 4:
+            text = text.replace(value, '[redacted]')
+    return text
+
+
 def plan_agent_binding(planned_agent, binding, environ=None):
     """Point a planned Claude plan agent at the gateway without saving its grant."""
     source = os.environ if environ is None else environ
@@ -133,41 +141,52 @@ class DirectModelCredential:
             raise RuntimeError(
                 f'{MALM_SETUP_FAILED}: prepared install script missing; run malm eval setup again'
             )
-        await environment.exec(
-            command=f'mkdir -p {MALM_INSTALL_DIRECTORY} {MALM_UPLOAD_DIRECTORY}',
-            user='root',
-        )
-        await environment.upload_file(Path(script), f'{MALM_INSTALL_DIRECTORY}/install.sh')
-        for upload in uploads:
-            source = Path(str(upload.get('source')))
-            target = str(upload.get('target'))
-            if not source.exists():
-                raise RuntimeError(
-                    f'{MALM_SETUP_FAILED}: prepared upload {target} is missing; run malm eval setup again'
-                )
-            if source.is_dir():
-                await environment.exec(command=f'mkdir -p {shlex.quote(target)}', user='root')
-                await environment.upload_dir(source, target)
-            else:
-                await environment.exec(
-                    command=f'mkdir -p {shlex.quote(os.path.dirname(target))}', user='root'
-                )
-                await environment.upload_file(source, target)
         env = {name: os.environ[name] for name in env_names if os.environ.get(name)}
-        result = await environment.exec(
-            command=(
-                f'mkdir -p {os.path.dirname(log_path)} && '
-                f'sh {MALM_INSTALL_DIRECTORY}/install.sh > {log_path} 2>&1; code=$?; '
-                f'tail -c 4096 {log_path}; '
-                f'chmod a+r {log_path} 2>/dev/null || true; exit $code'
-            ),
-            user='root',
-            env=env,
-            timeout_sec=None,
-        )
+        try:
+            await environment.exec(
+                command=f'mkdir -p {MALM_INSTALL_DIRECTORY} {MALM_UPLOAD_DIRECTORY}',
+                user='root',
+            )
+            await environment.upload_file(Path(script), f'{MALM_INSTALL_DIRECTORY}/install.sh')
+            for upload in uploads:
+                source = Path(str(upload.get('source')))
+                target = str(upload.get('target'))
+                if not source.exists():
+                    raise RuntimeError(
+                        f'{MALM_SETUP_FAILED}: prepared upload {target} is missing; run malm eval setup again'
+                    )
+                if source.is_dir():
+                    await environment.exec(command=f'mkdir -p {shlex.quote(target)}', user='root')
+                    await environment.upload_dir(source, target)
+                else:
+                    await environment.exec(
+                        command=f'mkdir -p {shlex.quote(os.path.dirname(target))}', user='root'
+                    )
+                    await environment.upload_file(source, target)
+            result = await environment.exec(
+                command=(
+                    f'mkdir -p {os.path.dirname(log_path)} && '
+                    f'sh {MALM_INSTALL_DIRECTORY}/install.sh > {log_path} 2>&1; code=$?; '
+                    f'tail -c 4096 {log_path}; '
+                    f'chmod a+r {log_path} 2>/dev/null || true; exit $code'
+                ),
+                user='root',
+                env=env,
+                timeout_sec=None,
+            )
+        except RuntimeError as exc:
+            if MALM_SETUP_FAILED in str(exc):
+                raise
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
+        except Exception as exc:  # noqa: BLE001 - re-raised with the setup marker
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
         if result.return_code != 0:
             log = ((result.stdout or '') + (result.stderr or '')).strip()
-            raise RuntimeError(f'{MALM_SETUP_FAILED}: {log[-4096:]}')
+            raise RuntimeError(f'{MALM_SETUP_FAILED}: {_redact(log[-4096:], env.values())}')
 
     async def _upload_config_text(self, environment, *, content, remote_path, filename):
         # The Kubernetes sandbox runs the agent as an unprivileged user with no

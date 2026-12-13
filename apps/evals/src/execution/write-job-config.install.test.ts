@@ -25,7 +25,10 @@ const config = evalConfigSchema.parse({
   },
   source: { kind: 'npm', package: 'tool-cli', version: '1.4.2' },
   interface: { kind: 'cli', command: 'tool', readiness_args: ['--version'] },
-  env: { TOOL_TOKEN: { secret: 'customer' } },
+  env: {
+    TOOL_TOKEN: { secret: 'customer' },
+    OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+  },
   agents: [
     { kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'OPENAI_API_KEY' } },
   ],
@@ -79,16 +82,24 @@ test('every trial uploads the exact install script and runs setup as root before
     await rm(directory, { recursive: true, force: true });
   });
   const task = join(directory, 'task');
+  const attempts = enumerateTrials('install-at-start', config);
   await writeJobConfig({
     directory,
     workspaceDirectory: directory,
-    attempts: enumerateTrials('install-at-start', config),
+    attempts,
     evidenceDirectory: directory,
     executionId: 'install-at-start',
     config,
     candidate,
     taskDirectories: [task],
     taskEnforcement: profile,
+    // The per-trial model key reaches the agent through its own binding, never setup.
+    modelCredentials: attempts.map((trial) => ({
+      trial_id: trial.trial_id,
+      attempt: trial.attempt,
+      credential_env: 'MALM_MODEL_KEY',
+      base_url: 'https://gateway.example/v1',
+    })),
   });
   expect(await readFile(join(directory, 'install.sh'), 'utf8')).toBe(script);
   const job = harborEvaluationJobSchema.parse(

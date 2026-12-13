@@ -3,7 +3,9 @@ import { pluginSourceKinds } from './eval-source.schema.ts';
 
 const evalConfigRefineInputSchema = z.object({
   agents: z.array(z.object({ auth: z.object({ key_env: z.string() }) })),
-  env: z.record(z.string(), z.object({ kind: z.string() })).optional(),
+  env: z
+    .record(z.string(), z.union([z.object({ kind: z.string() }), z.object({ secret: z.string() })]))
+    .optional(),
   settings: z.object({ repetitions: z.number() }),
   interface: z.object({ kind: z.string(), commands: z.array(z.string()).optional() }),
   setup: z.array(z.string()).optional(),
@@ -42,14 +44,14 @@ const missingSourceMessage = (kind: RefineInput['interface']['kind']) => {
     return 'CLI evaluations require source or setup: declare the CLI package or executable, or the shell commands that install it.';
   }
   if (kind === 'plugin') {
-    return 'Plugin evaluations require source or setup: declare a pinned npm package, Git commit, marketplace plugin or local folder, or the shell commands that install it.';
+    return 'Plugin evaluations require source: declare a pinned npm package, Git commit, marketplace plugin or local folder.';
   }
   return 'Stdio MCP requires a source or setup so Malm can install its server in the evaluation sandbox.';
 };
 
-/** Setup commands install the interface when no source is declared. */
-const installsInterface = ({ source, setup }: RefineInput) =>
-  source !== undefined || (setup?.length ?? 0) > 0;
+/** Setup commands install a CLI or stdio MCP server; a plugin loads a staged folder. */
+const installsInterface = ({ interface: target, source, setup }: RefineInput) =>
+  source !== undefined || (target.kind !== 'plugin' && (setup?.length ?? 0) > 0);
 
 const sourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
   const { interface: target, source } = config;
