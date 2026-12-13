@@ -10,7 +10,6 @@ export const bundleOptions = (root: string): BuildOptions => ({
   target: 'node22',
   format: 'esm',
   packages: 'external',
-  define: { MALM_CONTROLLER_REGISTRY_HELPER: JSON.stringify('./registry.py') },
   alias: {
     '@malm/os-compat': resolve(root, 'packages/os-compat/src/index.ts'),
     '@malm/http-client/public-destination': resolve(
