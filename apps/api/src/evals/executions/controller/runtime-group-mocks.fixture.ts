@@ -75,9 +75,7 @@ vi.mock('./telemetry.ts', () => ({
   measureControllerPhase: (_phase: string, work: () => Promise<unknown>) => work(),
   observeControllerAgent: vi.fn(),
 }));
-vi.mock('./ownership.ts', () => ({
-  renewTrialLease: host.renewTrialLease,
-}));
+vi.mock('./ownership.ts', () => ({}));
 vi.mock('./ownership-release.ts', () => ({
   holdTrialFinalization: host.holdTrialFinalization,
   markTrialUncertain: host.markTrialUncertain,

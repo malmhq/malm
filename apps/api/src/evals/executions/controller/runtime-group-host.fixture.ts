@@ -46,7 +46,6 @@ export const host: {
   controllerModelCredential: Mock<(request: { owner: ControllerScope }) => Promise<unknown>>;
   holdTrialFinalization: Mock<(...args: unknown[]) => Promise<void>>;
   markTrialUncertain: Mock<(...args: unknown[]) => Promise<void>>;
-  renewTrialLease: Mock<(pool: unknown, scope: ControllerScope) => Promise<boolean>>;
 } = {
   place: vi.fn(),
   runBoundedChild: vi.fn(),
@@ -57,5 +56,4 @@ export const host: {
   controllerModelCredential: vi.fn(),
   holdTrialFinalization: vi.fn(),
   markTrialUncertain: vi.fn(),
-  renewTrialLease: vi.fn(),
 };
