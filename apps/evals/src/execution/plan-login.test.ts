@@ -86,7 +86,7 @@ const write = async (config: EvalConfig, plan: PlanAuth) => {
 
 test('a local Docker Claude plan trial uploads its login and carries no API key', async () => {
   const job = await write(await claudeConfig(), 'claude-plan');
-  expect(job.environment.type).toBe('docker');
+  expect(job.environment).toMatchObject({ type: 'docker' });
   expect(job.agents[0]?.env).toStrictEqual({});
   expect(job.agents[0]?.kwargs['mounted_oauth_token_path']).toStrictEqual(
     '/run/malm-plan/claude/oauth-token',
@@ -97,7 +97,7 @@ test('a local Docker Claude plan trial uploads its login and carries no API key'
 
 test('a local Docker ChatGPT plan trial uploads its login and carries no API key', async () => {
   const job = await write(await codexConfig(), 'chatgpt-plan');
-  expect(job.environment.type).toBe('docker');
+  expect(job.environment).toMatchObject({ type: 'docker' });
   expect(job.agents[0]?.env).toStrictEqual({});
   expect(job.agents[0]?.kwargs['mounted_auth_json_path']).toStrictEqual(
     '/run/malm-plan/chatgpt/auth.json',

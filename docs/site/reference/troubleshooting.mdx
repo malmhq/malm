@@ -74,10 +74,15 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
-    Plan logins are not available on the local server in this release. Add the organization's
-    `model` secret for each agent's provider with `malm secrets add <anthropic|openai|deepseek> --use
-    model --from-env <VARIABLE>`, then run the eval again. On a hosted sandbox provider the refusal
-    is `SANDBOX_FEATURE_UNSUPPORTED`, with the same fix.
+    A plan login runs on the local server only. On a hosted sandbox provider the refusal is
+    `SANDBOX_FEATURE_UNSUPPORTED`: add the organization's `model` secret for each agent's provider
+    with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
+    the eval again.
+
+    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with
+    `malm eval execute` from this machine, or run on an API key. `CHATGPT_PLAN_LOGIN_STALE` means the
+    saved Codex login expires too soon: run `codex login` again.
+
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.

@@ -59,7 +59,7 @@ export const copyAnalysisPlanSecret = async ({ config, analysisId, orgId }: Plan
     throw new ApiError(
       409,
       'TRIAL_PLAN_UNSUPPORTED',
-      'This controller does not allow Claude plan Secrets; start the local server with malm server up or connect an API key.',
+      'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
   await sweepLeftovers(config);

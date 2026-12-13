@@ -10,7 +10,7 @@ export const cliErrorCodes = {
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
   AI_PROVIDER_CLI_FAILED: 'The Claude Code CLI could not be started.',
   AI_PROVIDER_CLI_MISSING: 'The Claude Code CLI is not installed or not on PATH.',
-  AI_PROVIDER_SECRET_FAILED: 'A Claude plan Secret could not be checked, saved or removed.',
+  AI_PROVIDER_SECRET_FAILED: 'A plan login or Secret could not be checked, saved or removed.',
   AI_PROVIDER_SETUP_FAILED: 'claude setup-token did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',
   AI_PROVIDER_TOKEN_MISSING: 'No Claude plan token is saved on this machine.',
@@ -32,6 +32,8 @@ export const cliErrorCodes = {
   ATTEMPT_PAGE_INVALID: 'The attempt page does not match the requested scope or order.',
   CANCELLATION_UNCERTAIN:
     'The API may have recorded cancellation, but the process stop is unverified.',
+  CHATGPT_PLAN_LOGIN_MISSING: 'No ChatGPT login for Codex was found on this machine.',
+  CHATGPT_PLAN_LOGIN_STALE: 'The ChatGPT login on this machine expires too soon for a plan run.',
   CLUSTER_CREATE_FAILED: 'The local server k3d cluster could not be created.',
   CLUSTER_DELETE_FAILED: 'The local server cluster could not be deleted.',
   CLUSTER_EXISTS: 'A k3d cluster named malm exists that this CLI did not create.',

@@ -252,7 +252,7 @@ export const apiRecoveryHint = (status: number, code?: string): string => {
       return 'Reconnect the Claude plan with malm plan connect claude --container-token, then retry the attempt.';
     case 'TRIAL_PLAN_SECRET_INVALID':
     case 'TRIAL_PLAN_SECRET_MISSING':
-      return 'Reconnect the Claude plan with malm plan connect claude --container-token, then retry the attempt.';
+      return 'Submit the evaluation again from this machine, or add a model secret and run on an API key.';
     case 'TRIAL_PLAN_SECRET_READ_FAILED':
       return 'Retry the attempt. If it repeats, check that the local Malm server and its cluster are healthy.';
     case 'PLAN_RATE_LIMITED':

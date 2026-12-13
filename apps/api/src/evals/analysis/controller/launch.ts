@@ -18,6 +18,7 @@ import {
   localAnalystPlanLogin,
   localLaunchRefusal,
   placedAnalystReviewer,
+  type AnalystRoute,
 } from './route.ts';
 import type { AnalysisJob } from './job.ts';
 import { runtimeRecord } from './runtime.ts';

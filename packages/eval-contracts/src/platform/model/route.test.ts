@@ -56,3 +56,7 @@ test('on the ChatGPT plan a Codex agent reviews itself and no other agent runs o
   expect(planReviewAgent(codex, 'chatgpt-plan')).toStrictEqual(codex);
   expect(planReviewAgent(claude, 'chatgpt-plan')).toBeUndefined();
 });
+
+test('without a plan no agent has a plan reviewer', () => {
+  expect(planReviewAgent(claude, null)).toBeUndefined();
+});

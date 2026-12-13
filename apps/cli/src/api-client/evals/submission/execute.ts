@@ -6,6 +6,7 @@ import { runProcess } from '../../../server/process.ts';
 import { ensureEvalRuntimeImages } from '../../../server/runtime-images.ts';
 import { readyLocalServerOrigin } from '../../origin.ts';
 import type { z } from 'zod';
+import type { PlanAuth } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
 import { readPlanLogin, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
@@ -78,10 +79,23 @@ const acceptWithPlanLogin = async ({
   return execution;
 };
 
+const announceWarnings = async (
+  dependencies: { onWarnings?: (plan: PlanAuth | undefined) => Promise<void> },
+  plan: PlanAuth | undefined,
+) => {
+  if (dependencies.onWarnings) {
+    await dependencies.onWarnings(plan);
+  }
+};
+
 const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
-  dependencies: { run?: typeof runProcess } = {},
+  dependencies: {
+    run?: typeof runProcess;
+    /** Called with the selected plan before the preview or the submit, so its warning precedes both. */
+    onWarnings?: (plan: PlanAuth | undefined) => Promise<void>;
+  } = {},
 ) => {
   const options = parseExecuteOptions(raw);
   const run = dependencies.run ?? runProcess;
@@ -89,6 +103,7 @@ const submitEvaluation = async (
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
   const plan = await selectedPlan(accountOptions, { resume: options.resume, run });
+  await announceWarnings(dependencies, plan);
   if (options.dryRun) {
     return dryRunOutput(
       target,

@@ -89,10 +89,16 @@ like every other secret.
 
 ## Plan logins
 
-Plan logins are not available in this release. Every agent runs on the
-organization's `model` secret for its provider. A plan run on a hosted provider
-is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a
-hint to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
+A Claude plan or ChatGPT plan login runs on the local server. The CLI writes the
+execution's login under `MALM_HOME` (mode 0600), the controller stages it for the
+run, and a trial on local Docker uploads it into its container. The trial can
+read that login, as it can read a delivered model key, so Malm warns about it
+when a plan run is submitted on Docker: run code you do not trust on a hosted
+provider instead.
+
+A hosted provider cannot deliver a plan login. A plan run on a provider is
+refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
+to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
 ## Run trials on E2B
 

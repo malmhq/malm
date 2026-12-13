@@ -11,12 +11,11 @@ import {
   readChatgptLogin,
 } from '../../../chatgpt-plan/login.ts';
 import { controllerNamespace, k3dTarget } from '../../../server/lifecycle.ts';
-import { readK3dServerState } from '../../../server/state.ts';
+import { readK3dServerState, readServerState } from '../../../server/state.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountArguments } from '../../account.ts';
 import { selectedLocalServer } from '../../origin.ts';
-import { readServerState } from '../../../server/state.ts';
 import { cancelExecution } from '../execution/access.ts';
 import type { z } from 'zod';
 import type { PlanAuth } from '@malm/eval-contracts';
@@ -46,6 +45,14 @@ type Cluster = { target: ReturnType<typeof k3dTarget>; namespace: string };
  * itself. A k3d server records the plan as an operator Secret; a Compose server
  * keeps it as this machine's saved login file.
  */
+/** The saved login on this machine is the plan on Compose; nothing server-side records it. */
+const composePlan = async (): Promise<PlanAuth | undefined> => {
+  if (await claudeTokenFileExists(claudePlanProfile)) {
+    return 'claude-plan';
+  }
+  return (await chatgptPlanAvailable()) ? 'chatgpt-plan' : undefined;
+};
+
 export const selectedPlan = async (
   accountOptions: AccountOptions,
   { resume, run }: { resume: string | undefined; run: typeof runProcess },
@@ -54,19 +61,13 @@ export const selectedPlan = async (
   if (resume !== undefined || !(await selectedLocalServer(accountOptions))) {
     return undefined;
   }
-  const state = await readServerState();
-  if (state?.runtime === 'compose') {
-    // The saved login on this machine is the plan; nothing server-side records it.
-    if (await claudeTokenFileExists(claudePlanProfile)) {
-      return 'claude-plan';
-    }
-    return (await chatgptPlanAvailable()) ? 'chatgpt-plan' : undefined;
+  if ((await readServerState())?.runtime === 'compose') {
+    return composePlan();
   }
-  // The server-side Claude plan Secret lives in a k3d cluster. A Compose server
-  // has none, and on local Docker the plan login is delivered into the trial
-  // container by its own step, so an API-key run must not probe for a cluster.
+  // The server-side Claude plan Secret lives in a k3d cluster, so no other
+  // runtime probes for one; a Compose plan login is a file on this machine.
   if ((await readK3dServerState()) === undefined) {
-    return false;
+    return undefined;
   }
   // The cluster Secret, not the token file, says the plan is added.
   return (await claudePlanSecretExists(run)) ? 'claude-plan' : undefined;

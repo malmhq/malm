@@ -270,9 +270,9 @@ export const submitExecution = async (request: SubmissionRequest) => {
   await requireVerifiedManifest(request, definition, ref);
   const id = randomUUID();
   const { selection, trials } = selectTrials(id, definition.config, body.trials);
+  // A plan reviews its own agent kind; any other agent keeps its provider route.
   const reviewAgents = definition.config.agents.map(
-    (agent) =>
-      (plan ? planReviewAgent(agent, plan) : resolveReviewAgent(agent, undefined, false)) ?? null,
+    (agent) => planReviewAgent(agent, plan) ?? resolveReviewAgent(agent, undefined, false) ?? null,
   );
   return insertAdmission(request, {
     id,

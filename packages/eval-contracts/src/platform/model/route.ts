@@ -68,15 +68,21 @@ export const resolveReviewAgent = (
  * every trial with Claude Code on the plan; a ChatGPT plan reviews Codex trials
  * with Codex on the plan and leaves every other agent to its own resolution.
  */
-export const planReviewAgent = (agent: EvalAgent, plan: PlanAuth): EvalAgent | undefined =>
-  plan === 'chatgpt-plan'
-    ? agent.kind === 'codex'
-      ? agent
-      : undefined
-    : agent.kind === 'claude'
-      ? agent
-      : evalAgentSchema.parse({
-          kind: 'claude',
-          model: 'claude-sonnet-5-5',
-          auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
-        });
+export const planReviewAgent = (
+  agent: EvalAgent,
+  plan: PlanAuth | null | undefined,
+): EvalAgent | undefined => {
+  if (!plan) {
+    return undefined;
+  }
+  if (plan === 'chatgpt-plan') {
+    return agent.kind === 'codex' ? agent : undefined;
+  }
+  return agent.kind === 'claude'
+    ? agent
+    : evalAgentSchema.parse({
+        kind: 'claude',
+        model: 'claude-sonnet-5-5',
+        auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
+      });
+};

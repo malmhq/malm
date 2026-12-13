@@ -146,13 +146,17 @@ export const registerEvaluationExecute = (
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
-      const result = await executeEvaluation(account(), query);
-      // The result names the plan login this run actually carries, so the warning
-      // is printed before the controller starts any trial.
-      const warnings = await sandboxWarnings(account(), result.plan);
-      for (const warning of warnings) {
-        process.stderr.write(`Warning: ${warning}\n`);
-      }
+      let warnings: string[] = [];
+      // The run names the plan login it carries before the preview or the submit,
+      // so its warning reaches the user before any trial can start.
+      const result = await executeEvaluation(account(), query, {
+        onWarnings: async (plan) => {
+          warnings = await sandboxWarnings(account(), plan);
+          for (const warning of warnings) {
+            process.stderr.write(`Warning: ${warning}\n`);
+          }
+        },
+      });
       printResult(
         'execution' in result
           ? { ...result, execution: executionSummary(result.execution) }
