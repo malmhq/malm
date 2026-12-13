@@ -31,11 +31,12 @@ const secretMigrationPaths = [
   '0011_rename_connections_to_secrets.sql',
 ].map((name) => fileURLToPath(new URL(`../../apps/api/migrations-next/${name}`, import.meta.url)));
 /**
- * Migration 0003 drops these baseline tables and migration 0009 drops the model budget columns
- * and their indexes, so the current schema no longer generates them.
+ * Migration 0003 drops these baseline tables, migration 0009 drops the model budget columns and
+ * their indexes, and migration 0016 drops the model gateway's tables and policies, so the current
+ * schema no longer generates them.
  */
 export const droppedTable =
-  /"malm"\."(?:controller_fleets|node_holds)"|"[a-z_]+_model_allocation"/u;
+  /"malm"\."(?:controller_fleets|node_holds|model_grants|model_calls|model_prices|model_price_syncs)"|"[a-z_]+_model_allocation"|^CREATE POLICY "[a-z_]+" ON "malm"\."[a-z_]+" [^\n]*TO "malm_gateway"/mu;
 export const withoutDroppedTables = (sqlText: string) =>
   sqlText
     .split('--> statement-breakpoint\n')

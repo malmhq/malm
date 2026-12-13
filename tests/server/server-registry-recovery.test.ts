@@ -444,7 +444,7 @@ describe('secret keys Secret', () => {
     for (const argv of calls) {
       expect(argv.join('\n')).not.toContain(key);
     }
-    expect(calls.find((argv) => argv.includes(helmImage))).toContain(
+    expect(calls.find((argv) => argv.includes(helmImage) && argv.includes('upgrade'))).toContain(
       `secretKeys.existingSecret=${secretKeysSecretName}`,
     );
   });
@@ -459,7 +459,7 @@ describe('secret keys Secret', () => {
     // A new key would make every stored secret unreadable, so no manifest
     // written after the reuse carries a key file either.
     expect(inputs.some((input) => input?.includes('secret-keys.json'))).toBe(false);
-    expect(calls.find((argv) => argv.includes(helmImage))).toContain(
+    expect(calls.find((argv) => argv.includes(helmImage) && argv.includes('upgrade'))).toContain(
       `secretKeys.existingSecret=${secretKeysSecretName}`,
     );
   });
@@ -484,7 +484,7 @@ describe('secret keys Secret', () => {
     });
     // The refusal names the Secret, never its contents, and no install ran.
     expect(JSON.stringify(failure)).not.toContain(broken);
-    expect(calls.some((argv) => argv.includes(helmImage))).toBe(false);
+    expect(calls.some((argv) => argv.includes(helmImage) && argv.includes('upgrade'))).toBe(false);
     expect(secretCreateCall(calls)).toBe(-1);
   });
 
@@ -499,6 +499,6 @@ describe('secret keys Secret', () => {
     await expect(
       serverUp({ source }, { run, portInUse: () => Promise.resolve(true) }),
     ).rejects.toMatchObject({ code: 'SECRET_KEYS_INVALID' });
-    expect(calls.some((argv) => argv.includes(helmImage))).toBe(false);
+    expect(calls.some((argv) => argv.includes(helmImage) && argv.includes('upgrade'))).toBe(false);
   });
 });

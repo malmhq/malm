@@ -253,6 +253,7 @@ describe('server reset', () => {
         '-o',
         'json',
       ]),
+      [...helmBase(), 'list', '--namespace', 'malm', '--output', 'json', '--all'],
       [...kubectlBase(), 'get', 'namespace', 'malm', '--ignore-not-found', '--output', 'name'],
       [...kubectlBase(), 'create', 'namespace', 'malm'],
       [...kubectlStdinBase(), 'apply', '-f', '-'],

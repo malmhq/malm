@@ -198,7 +198,7 @@ test('a Claude 402 result maps to no credit even when stderr follows it', () => 
   expect(cause).toStrictEqual({
     code: 'MODEL_PROVIDER_CREDIT_EXHAUSTED',
     message: `The model provider account has no credit left: "api_error_status":402,"result":"Credit balance is too low","type":"result","duration_ms":128,"uuid":"00000000-0000-4000-8000-000000000402","queued_turn_count":0,"result_index":0} stderr: ${'x'.repeat(213)}`,
-    next: 'Add credit to the provider account and run the execution again, or export another key and run malm server up.',
+    next: 'Add credit to the provider account and run the execution again, or replace the model secret.',
   });
 });
 

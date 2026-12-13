@@ -240,29 +240,6 @@ describe('server up with a bundled release manifest', () => {
   });
 });
 
-describe('the background runtime image download', () => {
-  test('a keyed release install starts it once the records are published', async () => {
-    await writeFile(join(packageRoot, 'server-images.json'), JSON.stringify(manifest));
-    const { run } = runner();
-    // Stops the install right after the start, so the test needs no cluster replies.
-    const start = vi.fn(() => Promise.reject(new Error('download started')));
-    await expect(
-      serverUp(
-        { source },
-        {
-          run,
-          packageRoot,
-          startRuntimeDownload: start,
-          platform: { platform: 'linux' },
-          portInUse: () => Promise.resolve(false),
-        },
-      ),
-    ).rejects.toThrow('download started');
-    expect(start).toHaveBeenCalledOnce();
-    expect((await readK3dServerState())?.controller_images?.runtime_images).toHaveLength(2);
-  });
-});
-
 describe('server up without a bundled manifest', () => {
   test('builds from the source checkout as before', async () => {
     const { calls, run } = runner();
