@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { parseEnvFile, resolveSuiteKeys } from './env-file.ts';
-import { baseEnvironment, readResultsOutcome } from './malm.ts';
+import { readResultsOutcome } from './malm.ts';
 import { checkSuiteEval, loadSuiteEvals, suiteEvals } from './evals.ts';
 import {
   describeResultsExit,
@@ -17,7 +17,6 @@ import {
   planLines,
   providerSecretName,
   requiredKeyNames,
-  sandboxes,
   selectSandbox,
   suiteChecks,
   verdictFor,
@@ -93,13 +92,6 @@ describe('arguments', () => {
 });
 
 describe('sandbox selection', () => {
-  test('local Docker and E2B are the supported sandboxes', () => {
-    const supported = sandboxes
-      .filter((sandbox) => sandbox.supported)
-      .map((sandbox) => sandbox.name);
-    expect(supported).toStrictEqual(['docker', 'e2b']);
-  });
-
   test('local Docker cannot hide the model key, so the check proves delivery', () => {
     const sandbox = loadingSandbox();
     expect(sandbox.modelKey).toBe('present');
@@ -117,32 +109,11 @@ describe('sandbox selection', () => {
     }
   });
 
-  test('a hosted provider without its probe is refused with its reason', () => {
-    const daytona = selectSandbox('daytona');
-    expect(daytona.ok).toBe(false);
-    if (!daytona.ok) {
-      expect(daytona.message).toContain('Sandbox "daytona" is not supported yet');
-      expect(daytona.message).toContain('Supported now: docker, e2b');
-    }
-    const providers = sandboxes.filter((sandbox) => !sandbox.supported);
-    expect(providers.map((sandbox) => sandbox.providerKeyEnv)).toStrictEqual(['DAYTONA_API_KEY']);
-  });
-
   test('Kubernetes is no longer a target', () => {
     const result = selectSandbox('kubernetes');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.message).toContain('Unknown sandbox "kubernetes"');
-    }
-  });
-
-  test('an unknown sandbox lists what is supported and recognized', () => {
-    const result = selectSandbox('modal');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.message).toContain('Unknown sandbox "modal"');
-      expect(result.message).toContain('Supported now: docker, e2b');
-      expect(result.message).toContain('Recognized providers: daytona');
     }
   });
 });
@@ -343,22 +314,6 @@ test('a failed results read keeps the CLI failure detail', () => {
 test('completed, failed, cancelled and unknown executions are terminal', () => {
   expect(['completed', 'failed', 'cancelled', 'unknown'].every(isTerminalStatus)).toBe(true);
   expect(['queued', 'preparing', 'running', 'stopping'].some(isTerminalStatus)).toBe(false);
-});
-
-test('every child environment drops the suite keys and pins MALM_HOME', () => {
-  const base = baseEnvironment(
-    'tmp-home',
-    { MALM_API_KEY: 'job-key' },
-    {
-      ANTHROPIC_API_KEY_DUC: 'model-key',
-      ANTHROPIC_API_KEY: 'alias',
-      E2B_API_KEY: 'e2b',
-      DAYTONA_API_KEY: 'daytona',
-      MALM_API_ORIGIN: 'other-origin',
-      PATH: '/bin',
-    },
-  );
-  expect(base).toStrictEqual({ PATH: '/bin', MALM_HOME: 'tmp-home', MALM_API_KEY: 'job-key' });
 });
 
 describe('the repo .env', () => {

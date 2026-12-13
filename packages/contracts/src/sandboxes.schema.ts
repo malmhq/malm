@@ -7,27 +7,17 @@ export const dockerSandboxProvider = 'docker';
 export const localSandboxProviders: readonly SandboxProvider[] = [dockerSandboxProvider];
 
 /**
- * The sandboxes this release offers: Harbor's local `docker` environment and
- * E2B. A stored provider this release no longer offers reads back as `docker`.
+ * The only sandboxes Malm offers: Harbor's local `docker` environment and E2B.
  */
 export const sandboxProviderNames = ['docker', 'e2b'] as const;
 export const sandboxProviderSchema = z.enum(sandboxProviderNames);
 export type SandboxProvider = z.infer<typeof sandboxProviderSchema>;
-/** A sandbox passes the shared sandbox test suite before it is marked verified. */
-export const verifiedSandboxProviders: readonly SandboxProvider[] = [dockerSandboxProvider, 'e2b'];
 export const isSandboxProvider = (value: string): value is SandboxProvider =>
   sandboxProviderSchema.safeParse(value).success;
 
-/** One selectable sandbox and whether the shared test suite has passed on it. */
-export const sandboxProviderEntrySchema = z.strictObject({
-  provider: sandboxProviderSchema,
-  verified: z.boolean(),
-});
-export type SandboxProviderEntry = z.infer<typeof sandboxProviderEntrySchema>;
-
 /** The organization's choice, with the name of the secret that holds a provider's API key. */
 export const sandboxSelectionSchema = z.strictObject({
-  provider: z.string().min(1),
+  provider: sandboxProviderSchema,
   secret: secretNameSchema.nullable(),
 });
 export type SandboxSelection = z.infer<typeof sandboxSelectionSchema>;
@@ -35,7 +25,7 @@ export type SandboxSelection = z.infer<typeof sandboxSelectionSchema>;
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettingsSchema = z.strictObject({
   selection: sandboxSelectionSchema,
-  providers: z.array(sandboxProviderEntrySchema),
+  providers: z.array(sandboxProviderSchema),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 
