@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { join } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
@@ -88,49 +88,64 @@ const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
 };
 
 /**
- * A plan agent sends a placeholder that the controller's plan token replaces; it
- * has no provider key, so it only needs a per-attempt dummy value to redact.
+ * A per-attempt placeholder the runtime contract requires (43 base64url
+ * characters, unique per attempt). It is derived from the owner, so a retry or a
+ * restarted controller keeps the same value without storing a provider key.
  */
-const planModelNonce = async (directory: string) => {
-  const path = join(directory, 'model-nonce.json');
+const modelNonce = (owner: Owner) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        owner.org_id,
+        owner.execution_id,
+        owner.request_id,
+        owner.trial_id,
+        owner.attempt,
+        owner.purpose,
+      ]),
+    )
+    .digest('base64url');
+
+const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) => {
+  const path = join(request.directory, 'model-nonce.json');
   const fact = await optionalControllerFact(path, controllerModelNonceFactSchema);
   if (fact) {
-    return fact.nonce;
+    if (fact.nonce !== nonce) {
+      throw new Error('The original model binding changed; retain its evidence.');
+    }
+    return;
   }
-  const nonce = randomBytes(32).toString('base64url');
+  if (request.existingOnly) {
+    throw new Error('Original model binding is unavailable; retain its evidence.');
+  }
   await saveControllerFact(path, { nonce });
-  return nonce;
 };
 
 /**
  * The single function the controller calls for a model credential. It reads the
  * organization's `model` secret named after the agent's provider instead of a
- * gateway grant; absent or disabled secrets refuse the run.
+ * gateway grant, so an absent or disabled secret refuses the run. Only a Claude
+ * Code agent on a plan execution skips the provider secret; every other agent
+ * keeps its provider route.
  */
 export const controllerModelCredential = async (request: ModelCredentialRequest) => {
   if (rehearsalModelFixture(request.config)) {
     return rehearsalModelCredential(request.config);
   }
-  if (request.planAuth) {
-    return {
-      base_url: modelProviderOrigin.anthropic,
-      nonce: await planModelNonce(request.directory),
-      network: {},
-    };
-  }
-  const secret = await controllerModelSecret({
-    pool: request.pool,
-    keysFile: request.config.CONNECTION_KEYS_FILE,
-    orgId: request.owner.org_id,
-    agent: request.agent,
-  });
-  const path = join(request.directory, 'model-nonce.json');
-  const fact = await optionalControllerFact(path, controllerModelNonceFactSchema);
-  if (fact && fact.nonce !== secret.value) {
-    throw new Error('The original model secret changed; retain its evidence without replacement.');
-  }
-  if (!fact) {
-    await saveControllerFact(path, { nonce: secret.value });
-  }
-  return { base_url: modelProviderOrigin[secret.provider], nonce: secret.value, network: {} };
+  const planAgent = request.planAuth === true && request.agent.kind === 'claude';
+  const secret = planAgent
+    ? undefined
+    : await controllerModelSecret({
+        pool: request.pool,
+        keysFile: request.config.CONNECTION_KEYS_FILE,
+        orgId: request.owner.org_id,
+        agent: request.agent,
+      });
+  const nonce = modelNonce(request.owner);
+  await storedModelNonce(request, nonce);
+  return {
+    base_url: secret ? modelProviderOrigin[secret.provider] : modelProviderOrigin.anthropic,
+    nonce,
+    network: {},
+  };
 };

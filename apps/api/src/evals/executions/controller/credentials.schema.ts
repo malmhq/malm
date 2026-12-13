@@ -41,9 +41,13 @@ export const controllerTargetCredentialsSchema = z
     'Target credentials exceed their private runtime allowance.',
   );
 
-/** The model value an attempt resolved, kept so its evidence can still be redacted after a restart. */
+/**
+ * The per-attempt model value, kept so its evidence can still be redacted after a
+ * restart. Older gateway attempts also wrote `scope`, `base_url` and `ca_sha256`;
+ * those fields are ignored rather than refused during an upgrade.
+ */
 export const controllerModelNonceFactSchema = z
   .object({
     nonce: z.string().min(1).max(65536),
   })
-  .strict();
+  .loose();
