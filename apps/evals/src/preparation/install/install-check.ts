@@ -195,7 +195,7 @@ const checkInProviderSandbox = async (input: {
       script: join(directory, 'install', INSTALL_SCRIPT_NAME),
       uploads: plan.uploads,
       env: values,
-      readiness: readinessCommand(config) ?? null,
+      probe: readinessCommand(config) ?? null,
     },
     input.signal,
   );

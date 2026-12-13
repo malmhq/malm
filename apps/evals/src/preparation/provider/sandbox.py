@@ -108,8 +108,8 @@ async def install_check(environment, request, directory):
         environment, f'sh {INSTALL_DIRECTORY}/install.sh 2>&1', user='root', env=env, timeout_sec=None
     )
     log = (installed.stdout or '') + (installed.stderr or '')
-    if request['readiness']:
-        probe = await exec_ok(environment, shlex.join(request['readiness']), cwd='/workspace')
+    if request['probe']:
+        probe = await exec_ok(environment, shlex.join(request['probe']), cwd='/workspace')
         log += (probe.stdout or '') + (probe.stderr or '')
     return {'log': log}
 

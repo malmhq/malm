@@ -127,9 +127,11 @@ malm sandboxes use e2b --secret e2b
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
-- Reviews and analysis run in an E2B sandbox too, built the same way and stopped
-  as soon as the reviewer exits. The controller does not touch this machine's
-  Docker daemon for them.
+- Setup, reviews and analysis run in an E2B sandbox too, built the same way and
+  stopped as soon as they exit: `malm eval setup` fetches a pinned Git source and
+  runs the install check there. The controller does not touch this machine's
+  Docker daemon for any of it. An MCP server over HTTP is not listed at setup but
+  when the first trial runs.
 - Malm stores the organization's `model` secret in E2B's own secret store before
   the first run, under a name derived from the organization and provider. The
   sandbox's network rule only names it, and replacing the secret replaces the
