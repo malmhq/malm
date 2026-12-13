@@ -64,7 +64,8 @@ export const providerReviewDefinition = async (agent: EvalAgent) => {
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
     && apt-get install -y --no-install-recommends nodejs \\
     && rm -rf /var/lib/apt/lists/*`,
-    'RUN useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash malm',
+    // E2B's base image already owns uid and gid 1000 (its `user`), so malm takes the next free ids.
+    'RUN useradd --create-home --shell /bin/bash malm',
     'RUN pip install --no-cache-dir harbor-rewardkit==0.2.3',
     'COPY review-adapter.py model-proxy.py opencode_backend.py /opt/malm/',
     ...agentSteps(installation),
