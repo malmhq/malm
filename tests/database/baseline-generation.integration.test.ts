@@ -65,7 +65,8 @@ describe('the baseline is generated from the next/ schemas', () => {
       // adds executions.review_agents and analyses.reviewer_agent. Migration 0007 lets the
       // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
       // connections.use. Migration 0011 renames the connections table, constraints and policies
-      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox.
+      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0015
+      // lets a disabled secret keep its name, so only active rows are unique.
       const baselineForm = regenerated
         .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
         .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
@@ -79,7 +80,12 @@ describe('the baseline is generated from the next/ schemas', () => {
           `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
           '',
         )
-        .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n');
+        .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')
+        .replace(
+          `\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
+          `\tCONSTRAINT "connections_org_id_name_key" UNIQUE("org_id","name"),\n\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
+        )
+        .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '');
       expect(baselineForm.trimEnd()).toBe(withoutDroppedTables(generatedSection(committed)));
     } finally {
       await rm(directory, { recursive: true, force: true });

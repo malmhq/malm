@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Transaction } from '../database/connection.ts';
 import {
@@ -59,16 +59,23 @@ export const readSecret = async (db: Transaction, orgId: string, id: string) => 
 };
 export const listSecrets = async (db: Transaction, orgId: string) => ({
   items: (
-    await db.select().from(secrets).where(eq(secrets.org_id, orgId)).orderBy(secrets.name).limit(64)
+    await db
+      .select()
+      .from(secrets)
+      .where(eq(secrets.org_id, orgId))
+      // Active secrets fill the page first, so a disabled row can never hide one.
+      .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`, secrets.name)
+      .limit(64)
   ).map(secretMetadata),
-  // The organization is capped at 64 secrets, so one page is complete.
+  // The organization is capped at 64 active secrets, so every active secret
+  // is on the page; disabled rows follow and may be cut off by the limit.
   next_cursor: null,
 });
 const requireSpace = async (db: Transaction, orgId: string) => {
   const [count] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(secrets)
-    .where(eq(secrets.org_id, orgId));
+    .where(and(eq(secrets.org_id, orgId), eq(secrets.status, 'active')));
   if (!count || count.total >= 64) {
     throw new ApiError(
       429,
@@ -155,7 +162,9 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
   const [duplicate] = await db
     .select({ id: secrets.id })
     .from(secrets)
-    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, input.name)));
+    .where(
+      and(eq(secrets.org_id, orgId), eq(secrets.name, input.name), eq(secrets.status, 'active')),
+    );
   if (duplicate) {
     throw conflict();
   }
@@ -199,7 +208,43 @@ const replacedValue = (
   }
   const value = 'value' in input ? input.value : undefined;
   validateValue(current.auth, value);
-  return cipher.encrypt(JSON.stringify({ value, history: [] }), { org_id: orgId, id, revision });
+  const previous = readCredentialsPayload(cipher, current);
+  // A publication redacts the evidence of every run that used this secret by
+  // reading the current row, so a replacement keeps the values earlier runs
+  // may have sent instead of dropping them.
+  const history = [
+    ...new Set([
+      ...previous.history,
+      ...(previous.value === undefined ? [] : [previous.value]),
+      ...(previous.oauth?.access_token === undefined ? [] : [previous.oauth.access_token]),
+    ]),
+  ].slice(-128);
+  return cipher.encrypt(JSON.stringify({ value, history }), { org_id: orgId, id, revision });
+};
+
+/** Reviving a disabled row must not duplicate a live secret that inherited its name. */
+const requireNameFree = async (
+  db: Transaction,
+  orgId: string,
+  current: typeof secrets.$inferSelect,
+) => {
+  const [taken] = await db
+    .select({ id: secrets.id })
+    .from(secrets)
+    .where(
+      and(
+        eq(secrets.org_id, orgId),
+        eq(secrets.name, current.name),
+        eq(secrets.status, 'active'),
+        ne(secrets.id, current.id),
+      ),
+    )
+    .limit(1);
+  if (taken) {
+    throw new ApiError(409, 'SECRET_EXISTS', 'An active secret already uses this name.', {
+      hint: 'Replace the active secret, or add the replacement under another name.',
+    });
+  }
 };
 
 export const changeSecret = async (db: Transaction, change: SecretChange) => {
@@ -211,6 +256,9 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
   }
   if (current.revision !== input.expected_revision) {
     throw conflict();
+  }
+  if (replacing && current.status === 'disabled') {
+    await requireNameFree(db, orgId, current);
   }
   const revision = current.revision + 1;
   const [row] = await db

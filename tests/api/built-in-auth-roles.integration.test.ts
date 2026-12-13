@@ -8,6 +8,7 @@ import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   useBuiltInAuthServer,
   url,
+  origin,
   baseUrl,
   secret,
   suffix,
@@ -124,6 +125,33 @@ test.skipIf(!dbUrl)(
     expect(organization).toStrictEqual({ id: org.id, status: 'active' });
   },
 );
+
+test.skipIf(!dbUrl)('the auth library cannot delete an organization over HTTP', async () => {
+  const { db } = fixture();
+  const owner = await signUp('org-delete');
+  const organization = await createOrganizationFor(
+    owner.user.id,
+    `Found230a Delete ${suffix}`,
+    `found230a-delete-${suffix}`,
+  );
+  await setActiveOrganization(owner.token, organization.id);
+
+  const deleted = await fetch(`${origin}/api/auth/organization/delete`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${owner.token}`,
+      'content-type': 'application/json',
+      origin: baseUrl,
+    },
+    body: JSON.stringify({ organizationId: organization.id }),
+  });
+  expect({ status: deleted.status }).toStrictEqual({ status: 404 });
+
+  const rows = await db.execute<{ id: string }>(
+    sql`SELECT id FROM malm.organizations WHERE id = ${organization.id}::uuid`,
+  );
+  expect(rows.rows).toStrictEqual([{ id: organization.id }]);
+});
 
 test.skipIf(!dbUrl)(
   'the API reads only the principal organization through inOrganization',

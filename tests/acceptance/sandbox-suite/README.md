@@ -1,9 +1,11 @@
 # Shared sandbox suite
 
-One command runs the same checks against a chosen sandbox. Kubernetes is the
-only sandbox it can drive today; `e2b` and `daytona` stop with the step that
-lands the provider path. It is a manual, local suite: it spends model tokens,
-builds a k3d cluster and must never run in CI.
+One command runs the same checks against a chosen sandbox. Local Docker is the
+sandbox it drives today: Harbor starts the trial containers in the Docker daemon
+on this machine, so every check can be observed with the Docker CLI. A hosted
+provider (`e2b`, `daytona`) is recognized and refused with the probe it still
+needs. It is a manual, local suite: it spends model tokens, starts the Compose
+server and must never run in CI.
 
 ## What it checks
 
@@ -14,36 +16,35 @@ builds a k3d cluster and must never run in CI.
 - **MCP trial.** The canary `claude-mcp-stdio-npm`; `--check` must exit `0`.
 - **Cancel mid-trial.** `claude-cli-npm` again, cancelled once its execution is
   running; the settled status must be `cancelled`.
-- **Model key.** Every process environment in the trial sandbox is hashed in
+- **Model key.** Every process environment in the trial container is hashed in
   place. Only a SHA-256 digest of the key enters the sandbox, and the check
-  reads back one word. On Kubernetes the expected answer is `absent`: the model
-  gateway holds the key and gives the trial a per-trial grant.
+  reads back one word. Local Docker has no model proxy, so the expected answer
+  is `present`: the key Malm holds for the trial is delivered into the container
+  and the check proves the delivery.
 - **Evidence complete.** `execution download` must write a complete controller
   receipt for the trial, its inventory must include `result.json`, the task
   trajectory and CLI invocation records, and every listed file must be on disk
   at its recorded size.
-- **Nothing left running.** No trial, reviewer or child sandbox pod (anything
-  carrying the `malm-runtime` label) may remain in the trials namespace.
+- **Nothing left running.** No trial, reviewer or child container carrying
+  Malm's `com.malm.evaluation-run` label may remain.
 
-The model-key expectation is per sandbox, never a constant in the check. Step 8
-of #144 delivers the key into the trial pod; when that lands, change the
-Kubernetes entry in `suite.ts` to `present`. A sandbox that cannot hide the key
-is then checked for delivery instead. The probe reads delivered process
-environments, which is how Malm delivers model secrets.
+The model-key expectation is per sandbox, never a constant in the check. A
+sandbox that cannot hide the key is checked for delivery instead; a hosted
+provider is checked for absence once its own probe lands.
 
 ## Keys
 
 The suite reads only these names, from the environment first and the repo `.env`
 second. It maps them in the command and never prints, logs or writes a value:
 
-| Name                    | Used for                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Name                    | Used for                                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm ai-providers add anthropic --from-env` only. |
-| `E2B_API_KEY`           | The `e2b` sandbox, once step 4 lands.                                                            |
-| `DAYTONA_API_KEY`       | The `daytona` sandbox, once step 4 lands.                                                        |
+| `E2B_API_KEY`           | The `e2b` provider, once its sandbox probe lands.                                               |
+| `DAYTONA_API_KEY`       | The `daytona` provider, once its sandbox probe lands.                                           |
 
-The evals declare their model key under `env`; the controller replaces that value
-with a per-trial grant, so the real key never enters a trial from the eval.
+The evals declare their model key under `env`; the controller delivers it to the
+trial on local Docker.
 
 ## Run it
 
@@ -53,49 +54,32 @@ exists, and `malm` on `PATH` otherwise; set `MALM_BIN` to choose another binary.
 
 ```sh
 pnpm build
-pnpm suite:sandbox --sandbox kubernetes
+pnpm suite:sandbox --sandbox docker
 ```
+
+A run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
+`claude-sonnet-5-5` tokens. The estimates come from the canary evals' size and
+the repo price snapshot; they are not measured runs.
 
 Print the plan first. It starts nothing, spends nothing and does not require a
 key:
 
 ```sh
-pnpm suite:sandbox --sandbox kubernetes --plan
+pnpm suite:sandbox --sandbox docker --plan
 ```
 
-| Flag        | Meaning                                                                 |
-| ----------- | ----------------------------------------------------------------------- |
-| `--sandbox` | Required. `kubernetes` today; `e2b` and `daytona` are refused clearly.  |
-| `--plan`    | Show the sandbox, the keys it will read and every check, then exit.     |
-| `--timeout` | Bound each execution watch in seconds. Default `1800`.                  |
-| `--output`  | Put the run's evidence and logs in a new directory under this path.     |
-| `--help`    | Print usage.                                                            |
+| Flag        | Meaning                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| `--sandbox` | Required. `docker` today; a provider name is refused with its reason.      |
+| `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
+| `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
+| `--output`  | Put the run's evidence and logs in a new directory under this path.        |
+| `--help`    | Print usage.                                                               |
 
 The suite starts its own local server with a temporary `MALM_HOME`, adds the
-Anthropic provider, runs the checks with a progress line each, then runs
-`malm server down` and removes the temporary home. It prints the run directory
-holding the evidence, the command logs and the table, plus the next step. Exit
-codes: `0` every check passed, `1` a check failed, `2` usage, an unsupported
-sandbox or a missing key. Plan mode is exempt from the missing-key check.
-
-The suite also tears down on Ctrl-C: it stops starting new checks, aborts the
-child command in flight, and a second Ctrl-C exits immediately. A hard kill can
-leave the `malm` k3d cluster behind; remove it before the next run.
-
-## Time and model cost
-
-These are estimates, not measured runs:
-
-- **Duration:** roughly 15–30 minutes on a warm machine. Starting the k3d server
-  and preparing three evals dominates; the canary, with over twenty evals, takes
-  30+ minutes.
-- **Model spend:** four trials on `claude-sonnet-5-5`, about 100k–150k input and
-  5k–10k output tokens, so roughly **$0.25–$0.50** at the price snapshot's $2
-  input and $10 output per million tokens. The cancelled trial spends less.
-
-## Adding a sandbox
-
-Step 4 adds a server-side sandbox setting. When it lands: select the provider
-before the checks, add the sandbox to `sandboxes` in `suite.ts` with its
-provider key name and model-key expectation, and mark it supported. The checks
-themselves stay the same.
+Anthropic provider, chooses the sandbox with `malm sandboxes use`, runs the
+checks with a progress line each, then runs `malm server down` and removes the
+temporary home. It prints the run directory holding the evidence, the command
+logs and the table, plus the next step. Exit codes: `0` every check passed, `1` a
+check failed, `2` usage, an unsupported sandbox or a missing key. Plan mode is
+exempt from the missing-key check.

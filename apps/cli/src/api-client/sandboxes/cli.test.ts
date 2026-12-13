@@ -39,7 +39,7 @@ const settings = (provider: string, secret: string | null) =>
   sandboxSettingsSchema.parse({
     selection: { provider, secret },
     providers: [
-      { provider: 'kubernetes', verified: true },
+      { provider: 'docker', verified: true },
       { provider: 'e2b', verified: false },
     ],
   });
@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 test('list reads the organization sandbox and names the next step', async () => {
-  boundary.request.mockResolvedValue(settings('kubernetes', null));
+  boundary.request.mockResolvedValue(settings('e2b', 'e2b'));
   const { result } = await run('list');
   expect(boundary.request).toHaveBeenCalledWith(
     origin,
@@ -81,9 +81,17 @@ test('list reads the organization sandbox and names the next step', async () => 
   );
   expect(result).toMatchObject({
     ok: true,
-    data: { selection: { provider: 'kubernetes', secret: null } },
+    data: { selection: { provider: 'e2b', secret: 'e2b' } },
   });
   expect(result['next']).toContain('malm sandboxes use <provider>');
+  expect(result['next']).not.toContain('Warning');
+});
+
+test('list warns that local Docker shows the model key to the trial', async () => {
+  boundary.request.mockResolvedValue(settings('docker', null));
+  const { result } = await run('list');
+  expect(result['next']).toContain('Warning: Local Docker runs trials in Docker on this machine');
+  expect(result['next']).toContain('hosted sandbox provider');
 });
 
 test('use sends the provider and its secret', async () => {
@@ -101,6 +109,20 @@ test('use sends the provider and its secret', async () => {
     data: { selection: { provider: 'e2b', secret: 'e2b' } },
   });
   expect(result['next']).toContain('e2b');
+});
+
+test('use sends local Docker without a secret and warns before the run', async () => {
+  boundary.request.mockResolvedValue(settings('docker', null));
+  const { result } = await run('use', 'docker');
+  expect(boundary.request).toHaveBeenCalledWith(
+    origin,
+    account.key,
+    `/v1/orgs/${org}/sandbox`,
+    expect.anything(),
+    { method: 'PUT', json: { provider: 'docker' } },
+  );
+  expect(result).toMatchObject({ ok: true, data: { selection: { provider: 'docker' } } });
+  expect(result['next']).toContain('Warning: Local Docker runs trials in Docker on this machine');
 });
 
 test('use sends Kubernetes without a secret', async () => {
