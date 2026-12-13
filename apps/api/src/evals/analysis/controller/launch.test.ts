@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { analystChildInput, analystRoute, analysisPlanRefused } from './launch.ts';
+import { analystChildInput, analystRoute, analysisPlanRefused } from './route.ts';
 
 /**
  * Where one analyst runs. A Kubernetes organization places a reviewer sandbox; every
@@ -47,5 +47,6 @@ test('a launched analyst resumes offline from its captured output', () => {
 test('a plan analyst is refused on a Docker or provider sandbox before launch', () => {
   expect(analysisPlanRefused('local', true)).toBe(true);
   expect(analysisPlanRefused('local', false)).toBe(false);
-  expect(analysisPlanRefused('kubernetes', true)).toBe(false);
+  expect(analysisPlanRefused('placed', true)).toBe(false);
+  expect(analysisPlanRefused('recovery', true)).toBe(false);
 });

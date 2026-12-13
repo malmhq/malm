@@ -7,7 +7,6 @@ import {
 } from '../diagnostics.ts';
 import { controllerModelCredential } from '../model.ts';
 import { planControllerReviewer } from '../reviewers/plan.ts';
-import { readControllerSandboxMode } from '../sandbox/selection.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 
@@ -119,8 +118,9 @@ export const planSavedReviewer = async (site: SavedTrialSite) => {
     return { agent, model: null, reviewer: null, local: false };
   }
   const owned = site.trial.reviewer;
-  const local =
-    !owned && (await readControllerSandboxMode(site.run.pool, site.run.scope.org_id)) === 'local';
+  // The mode captured when the action started owns the route; a live re-read could disagree
+  // with the stop proof the action records.
+  const local = !owned && site.run.sandboxMode === 'local';
   if (local && usesPlan(site, agent)) {
     return revokeUnplannableTrial(
       site,
