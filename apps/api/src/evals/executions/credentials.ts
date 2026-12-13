@@ -87,20 +87,19 @@ export const environmentCredentials = (config: EvalConfig) => {
       ),
     ),
   ].sort();
-  return references.map((reference) => {
-    const model = modelReferences.has(reference);
-    // A stored credential is a Secret now; a named environment reference
-    // has no organization-wide binding record to resolve against.
-    return {
+  // A model key comes from the organization's `model` secret, so its env entry
+  // is not a trial credential and never blocks a preview.
+  return references
+    .filter((reference) => !modelReferences.has(reference))
+    .map((reference) => ({
       reference,
       source: 'organization_binding' as const,
       configured: false,
       enabled: false,
-      purpose: model ? 'model-provider' : null,
+      purpose: null,
       configured_destination: null,
       destination_authorization: 'not_checked' as const,
       live_access: 'not_checked' as const,
       delivery: 'not_checked' as const,
-    };
-  });
+    }));
 };
