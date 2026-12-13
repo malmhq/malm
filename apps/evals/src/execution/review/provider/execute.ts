@@ -119,6 +119,10 @@ const transportFailure = async ({
   };
 };
 
+/** A cancel that arrives while the helper finishes still settles the review as cancelled. */
+const settledByCancel = (result: ReviewBackendResult, signal?: AbortSignal): ReviewBackendResult =>
+  signal?.aborted ? { ...result, status: 'cancelled', error: 'Reviewing was cancelled.' } : result;
+
 /** The adapter's result, with every value redacted before it leaves this process. */
 const redactedResult = async (
   parsed: ReviewBackendResult,
@@ -173,5 +177,10 @@ export const executeProviderReview = async (
   if (input.submissions) {
     await publishSubmissions(review, input.submissions);
   }
-  return redactedResult(reviewBackendResultSchema.parse(parseJson(stdout.trim())), review, redact);
+  const result = await redactedResult(
+    reviewBackendResultSchema.parse(parseJson(stdout.trim())),
+    review,
+    redact,
+  );
+  return settledByCancel(result, input.signal);
 };
