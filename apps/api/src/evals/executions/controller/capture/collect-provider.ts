@@ -115,7 +115,7 @@ const sealProviderCapture = async (
     protocol: 'controller_capture_v1',
     collection: {
       directory: outcome.directory,
-      controller_directory: outcome.directory,
+      controller_directory: config.CONTROLLER_STATE_DIRECTORY,
       spool_directory: join(root, 'capture', 'sealed'),
       identity,
       selected_trials: [work.selected],

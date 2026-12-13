@@ -57,8 +57,8 @@ const expectedSpool = (request: Request) => {
         request.identity.execution_id,
         request.identity.trial_id,
         String(request.identity.attempt),
-        'capture-runtime',
-        'checkpoint',
+        'capture',
+        'sealed',
       );
 };
 
@@ -71,7 +71,8 @@ const foreignControllerDirectory = (request: Request) => {
   }
   return (
     resolve(request.controller_directory) !== request.controller_directory ||
-    (request.controller_directory !== '/var/lib/malm-controller' &&
+    // The Compose controller's state directory is named `controller`.
+    (basename(request.controller_directory) !== 'controller' &&
       basename(request.controller_directory) !== request.identity.controller_id)
   );
 };
