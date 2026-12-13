@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { submissionReceiptSchema } from '../../../apps/cli/src/api-client/evals/submission/submission.schema.ts';
 import type { z } from 'zod';
 import {
+  cliDockerWarning,
   evaluation,
   id,
   otherKey,
@@ -35,7 +36,10 @@ export const rejectedSubmissionTests = (
       '--resume',
       conflictPath,
     ]);
-    expect({ code: rejected.code, stderr: rejected.stderr }).toStrictEqual({ code: 1, stderr: '' });
+    expect({ code: rejected.code, stderr: rejected.stderr }).toStrictEqual({
+      code: 1,
+      stderr: `${cliDockerWarning}\n`,
+    });
     const { output, correlation } = failureOf(rejected.stdout);
     expect(output).toStrictEqual({
       schema_version: '2.0.0',
@@ -79,7 +83,10 @@ export const rejectedSubmissionTests = (
     const path = await writeReceipt(`${field}.json`, receiptFor(request));
     const before = (await admin.execute(sql`SELECT * FROM malm.executions ORDER BY id`)).rows;
     const result = await cli(['eval', 'execute', '--evaluation', evaluation, '--resume', path]);
-    expect({ code: result.code, stderr: result.stderr }).toStrictEqual({ code: 1, stderr: '' });
+    expect({ code: result.code, stderr: result.stderr }).toStrictEqual({
+      code: 1,
+      stderr: `${cliDockerWarning}\n`,
+    });
     const { output: failed, correlation } = failureOf(result.stdout);
     expect(failed).toStrictEqual({
       schema_version: '2.0.0',
@@ -113,7 +120,10 @@ export const rejectedSubmissionTests = (
     const { admin } = server;
     const before = (await admin.execute(sql`SELECT * FROM malm.executions ORDER BY id`)).rows;
     const result = await cli(['eval', 'execute', '--evaluation', evaluation], otherKey);
-    expect({ code: result.code, stderr: result.stderr }).toStrictEqual({ code: 1, stderr: '' });
+    expect({ code: result.code, stderr: result.stderr }).toStrictEqual({
+      code: 1,
+      stderr: `${cliDockerWarning}\n`,
+    });
     const { output: failed, correlation } = failureOf(result.stdout);
     expect(failed).toStrictEqual({
       schema_version: '2.0.0',

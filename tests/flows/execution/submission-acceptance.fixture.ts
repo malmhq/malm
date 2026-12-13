@@ -24,7 +24,14 @@ import {
   pendingControllerMaterializations,
 } from '../../../apps/api/src/evals/executions/controller/materialization.ts';
 import { submissionReceiptSchema } from '../../../apps/cli/src/api-client/evals/submission/submission.schema.ts';
-import { config, evaluation, org, reference, type SubmissionServer } from './submission.fixture.ts';
+import {
+  cliDockerWarning,
+  config,
+  evaluation,
+  org,
+  reference,
+  type SubmissionServer,
+} from './submission.fixture.ts';
 
 /** Registers the accepted-submission tests, which run in order, and returns the accepted receipt. */
 export const acceptedSubmissionTests = (server: SubmissionServer) => {
@@ -46,7 +53,7 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
     const submitted = await cli(['eval', 'execute', '--evaluation', evaluation]);
     expect({ code: submitted.code, stderr: submitted.stderr }).toStrictEqual({
       code: 0,
-      stderr: '',
+      stderr: `${cliDockerWarning}\n`,
     });
     const output = jsonObjectSchema.parse(parseJson(submitted.stdout));
     const data = jsonObjectSchema.parse(output['data']);
@@ -123,7 +130,7 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
           actor: 'agent',
         },
       },
-      next: `${watchArgv.join(' ')}. Keep receipt: ${receiptPath}`,
+      next: `${watchArgv.join(' ')}. Keep receipt: ${receiptPath}\n${cliDockerWarning}`,
     });
 
     const [row] = (
@@ -249,7 +256,10 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
       '--resume',
       replayPath,
     ]);
-    expect({ code: replay.code, stderr: replay.stderr }).toStrictEqual({ code: 0, stderr: '' });
+    expect({ code: replay.code, stderr: replay.stderr }).toStrictEqual({
+      code: 0,
+      stderr: `${cliDockerWarning}\n`,
+    });
     expect(jsonObjectSchema.parse(parseJson(replay.stdout))).toStrictEqual({
       ...output,
       data: { ...jsonObjectSchema.parse(output['data']), receipt_path: replayPath, resumed: true },
