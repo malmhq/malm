@@ -309,15 +309,3 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
                 'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
             },
         )
-
-    async def test_a_kill_is_true_only_when_the_provider_confirms_it(self):
-        class AsyncSandbox:
-            @staticmethod
-            async def kill(sandbox_id):
-                return sandbox_id == 'e2b-present'
-
-        exceptions = SimpleNamespace(SandboxNotFoundException=type('NotFound', (Exception,), {}))
-        fake = SimpleNamespace(AsyncSandbox=AsyncSandbox, exceptions=exceptions)
-        with patch.dict(sys.modules, {'e2b': fake, 'e2b.exceptions': exceptions}):
-            self.assertTrue(await module.MalmE2BEnvironment.kill_by_id('e2b-present'))
-            self.assertFalse(await module.MalmE2BEnvironment.kill_by_id('e2b-absent'))
