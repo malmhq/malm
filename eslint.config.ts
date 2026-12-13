@@ -412,6 +412,27 @@ export default tseslint.config(
     rules: { 'unicorn/prefer-string-replace-all': 'off' },
   },
   {
+    // Lint debt allowed during #144: the main merge brings these files back to their
+    // pre-#306 shape, so they carry their old size and complexity debt
+    // (tracked in #359).
+    files: [
+      'apps/api/src/evals/analysis/admission.ts',
+      'apps/api/src/evals/analysis/routes.ts',
+      'apps/api/src/evals/executions/controller/work.ts',
+      'apps/api/src/evals/inputs/service.ts',
+      'packages/contracts/src/platform/api-error.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-depth': 'off',
+      'max-params': 'off',
+      'max-nested-callbacks': 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'unicorn/prefer-string-replace-all': 'off',
+    },
+  },
+  {
     ...vitest.configs.recommended,
     files: testFiles,
     rules: {
