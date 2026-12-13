@@ -167,7 +167,14 @@ async def run(request):
             raise RuntimeError('The reviewer sandbox could not seal its evidence.')
         result = await environment.exec(
             'python /opt/malm/review-adapter.py',
-            env=request['model_environment'],
+            # E2B does not carry the template's ENV into an exec; the reviewer's Claude settings live in HOME.
+            env={
+                **request['model_environment'],
+                'HOME': '/review/home',
+                'REWARDKIT_LOG_DIR': '/review/logs',
+                'LITELLM_LOCAL_MODEL_COST_MAP': 'True',
+                'LANG': 'C.UTF-8',
+            },
             user='malm',
             cwd='/review',
         )
