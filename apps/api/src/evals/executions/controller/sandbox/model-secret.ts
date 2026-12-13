@@ -1,18 +1,12 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { sql } from 'drizzle-orm';
-import type { SQLWrapper } from 'drizzle-orm';
 import { parseJson } from '@malm/contracts';
-import {
-  loadSecretCipher,
-  readCredentialsPayload,
-  secretKeyUnavailable,
-} from '../../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { modelSecretRowSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
+import type { ControllerModelSecret } from '../model-secret.ts';
+import { providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { ProviderSecretAnswer } from './model-secret.schema.ts';
 
 /**
@@ -23,21 +17,14 @@ const HELPER = 'dist/eval-runtime/execution/harbor/harbor-model-secret.py';
 const SECRET_ID_METADATA = 'malm_secret_id';
 const SECRET_REVISION_METADATA = 'malm_secret_revision';
 
-/** The controller database, narrowed to the one read this module makes. */
-export type ModelSecretStore = {
-  transaction: <T>(
-    work: (client: { execute: (query: SQLWrapper) => Promise<{ rows: unknown[] }> }) => Promise<T>,
-  ) => Promise<T>;
-};
-
 export type ProviderSecretRunner = (request: object) => Promise<unknown>;
 
-/** The model secret as Malm stores it: one value, replaced in place at a new revision. */
-export type ModelSecretRecord = { id: string; revision: number; value: string };
+/** What the provider store records about the pushed model secret, beyond its value. */
+export type ModelSecretRecord = Pick<ControllerModelSecret, 'id' | 'revision' | 'value'>;
 
 /**
  * The provider-side name for one organization's model key. It is opaque and
- * stable per organization, sandbox provider and model provider, so two model
+ * stable per organization, sandbox provider and model secret, so two model
  * providers never overwrite each other's key in the same project. Harbor's
  * `model_secret` setting caps the name at 64 characters; 51 stays inside it.
  */
@@ -50,12 +37,6 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
 
 const rejectedKey = (message: string) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message);
-
-const missingModelSecret = (modelSecret: string) =>
-  new ControllerOperationError(
-    'SANDBOX_MODEL_SECRET_MISSING',
-    `A provider run needs the organization’s model secret so the provider’s proxy can add the key; add it with malm secrets add ${modelSecret} --use model --from-env <VAR>.`,
-  );
 
 const unsupportedProvider = (provider: string) =>
   new ControllerOperationError(
@@ -222,42 +203,6 @@ const runProviderSecret = ({
     child.stdin?.end(JSON.stringify(request));
   });
 
-/** The organization's model secret, decrypted under the controller's own tenant scope. */
-export const readProviderModelSecretValue = async ({
-  config,
-  pool,
-  orgId,
-  name,
-}: {
-  config: ExecutionControllerConfig;
-  pool: ModelSecretStore;
-  orgId: string;
-  name: string;
-}): Promise<ModelSecretRecord> => {
-  const rows = await pool.transaction(async (client) => {
-    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
-    const result = await client.execute(
-      sql`SELECT org_id,id,revision,key_id,encrypted_token FROM malm.secrets
-        WHERE org_id=${orgId}::uuid AND name=${name}
-        AND "use"='model' AND status='active' LIMIT 1`,
-    );
-    return modelSecretRowSchema.parse(result.rows);
-  });
-  const [row] = rows;
-  if (!row) {
-    throw missingModelSecret(name);
-  }
-  const cipher = await loadSecretCipher(config.CONNECTION_KEYS_FILE);
-  if (!cipher) {
-    throw secretKeyUnavailable();
-  }
-  const value = readCredentialsPayload(cipher, row).value;
-  if (!value) {
-    throw missingModelSecret(name);
-  }
-  return { id: row.id, revision: row.revision, value };
-};
-
 /**
  * Push the model secret to the provider before a run and return the name the
  * provider's proxy rule references. The stored metadata records which model
@@ -265,19 +210,17 @@ export const readProviderModelSecretValue = async ({
  */
 export const ensureProviderModelSecret = async ({
   config,
-  pool,
   orgId,
   provider,
-  modelSecret,
+  secret,
   providerKey,
   run,
   signal,
 }: {
   config: ExecutionControllerConfig;
-  pool: ModelSecretStore;
   orgId: string;
   provider: string;
-  modelSecret: string;
+  secret: ControllerModelSecret;
   providerKey: string;
   run?: ProviderSecretRunner;
   signal?: AbortSignal;
@@ -285,12 +228,11 @@ export const ensureProviderModelSecret = async ({
   signal?.throwIfAborted();
   requireProvider(provider);
   requireProviderKey(provider, providerKey);
-  const record = await readProviderModelSecretValue({ config, pool, orgId, name: modelSecret });
   return ensureProviderSecret({
     provider,
     orgId,
-    modelSecret,
-    record,
+    modelSecret: secret.name,
+    record: { id: secret.id, revision: secret.revision, value: secret.value },
     providerKey,
     run:
       run ??

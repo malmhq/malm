@@ -1,15 +1,5 @@
 import { z } from 'zod';
 
-export const modelSecretRowSchema = z.array(
-  z.object({
-    org_id: z.uuid(),
-    id: z.uuid(),
-    revision: z.number().int().positive(),
-    key_id: z.string().min(1),
-    encrypted_token: z.string().min(1),
-  }),
-);
-
 /** The helper answers a read with the stored metadata, and a write with the new version. */
 export const providerSecretAnswerSchema = z.union([
   z

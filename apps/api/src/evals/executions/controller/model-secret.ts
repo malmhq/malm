@@ -39,6 +39,8 @@ export const modelSecretMissing = (provider: ModelProvider) =>
 
 export type ControllerModelSecret = {
   provider: ModelProvider;
+  id: string;
+  revision: number;
   name: string;
   value: string;
 };
@@ -98,5 +100,5 @@ export const controllerModelSecret = async ({
       },
     );
   }
-  return { provider, name: row.name, value };
+  return { provider, id: row.id, revision: row.revision, name: row.name, value };
 };

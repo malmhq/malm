@@ -1,17 +1,13 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import type { Database } from '../../../../database/connection.ts';
-import { secretCipher } from '../../../../secrets/encryption.ts';
-import { executionControllerConfigSchema } from '../config.schema.ts';
 import { production } from '../control.fixture.ts';
+import { executionControllerConfigSchema } from '../config.schema.ts';
+import type { ControllerModelSecret } from '../model-secret.ts';
 import {
   ensureProviderModelSecret,
   ensureProviderSecret,
   providerModelSecretName,
 } from './model-secret.ts';
-import type { ModelSecretStore } from './model-secret.ts';
 
 const execFileMock = vi.hoisted(() => {
   type Callback = (error: Error | null, stdout: string, stderr: string) => void;
@@ -22,13 +18,20 @@ const execFileMock = vi.hoisted(() => {
 vi.mock('node:child_process', () => ({ execFile: execFileMock }));
 
 const orgId = '40000000-0000-4000-8000-000000000001';
-const record = { id: '70000000-0000-4000-8000-000000000001', revision: 2, value: 'sk-model' };
-const stored = { malm_secret_id: record.id, malm_secret_revision: String(record.revision) };
+const secret: ControllerModelSecret = {
+  provider: 'anthropic',
+  id: '70000000-0000-4000-8000-000000000001',
+  revision: 2,
+  name: 'anthropic',
+  value: 'sk-model',
+};
+const stored = { malm_secret_id: secret.id, malm_secret_revision: String(secret.revision) };
+const config = () => executionControllerConfigSchema.parse(production);
 const base = {
   provider: 'e2b',
   orgId,
-  modelSecret: 'anthropic',
-  record,
+  modelSecret: secret.name,
+  record: { id: secret.id, revision: secret.revision, value: secret.value },
   providerKey: 'e2b-key',
 };
 
@@ -37,11 +40,6 @@ const failing = () => {
 };
 
 describe('providerModelSecretName', () => {
-  test('the controller database is the model secret store', () => {
-    const store = (pool: Database): ModelSecretStore => pool;
-    expect(store).toBeTypeOf('function');
-  });
-
   test('is stable per organization, sandbox and model provider', () => {
     const name = providerModelSecretName(orgId, 'e2b', 'anthropic');
     expect(name).toBe(providerModelSecretName(orgId, 'e2b', 'anthropic'));
@@ -73,7 +71,7 @@ describe('ensureProviderSecret', () => {
     expect(name).toBe(providerModelSecretName(orgId, 'e2b', 'anthropic'));
     expect(requests).toStrictEqual([
       { action: 'get', name },
-      { action: 'create', name, value: record.value, metadata: stored },
+      { action: 'create', name, value: secret.value, metadata: stored },
     ]);
   });
 
@@ -99,7 +97,7 @@ describe('ensureProviderSecret', () => {
     const requests: object[] = [];
     await ensureProviderSecret({
       ...base,
-      record: { ...record, revision: 3, value: 'sk-replaced' },
+      record: { ...base.record, revision: 3, value: 'sk-replaced' },
       run: (request) => {
         requests.push(request);
         return Promise.resolve(
@@ -118,7 +116,7 @@ describe('ensureProviderSecret', () => {
       action: 'update',
       name: providerModelSecretName(orgId, 'e2b', 'anthropic'),
       value: 'sk-replaced',
-      metadata: { malm_secret_id: record.id, malm_secret_revision: '3' },
+      metadata: { malm_secret_id: secret.id, malm_secret_revision: '3' },
     });
   });
 
@@ -145,114 +143,37 @@ describe('ensureProviderSecret', () => {
 });
 
 describe('ensureProviderModelSecret', () => {
-  const keyFile = async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'malm-model-secret-'));
-    const path = join(directory, 'keys.json');
-    await writeFile(path, JSON.stringify({ active: 'a', keys: { a: '11'.repeat(32) } }), {
-      mode: 0o600,
-    });
-    return { path, directory };
-  };
-
-  const config = (path: string) =>
-    executionControllerConfigSchema.parse({
-      ...production,
-      CONNECTION_KEYS_FILE: path,
-    });
-
-  const pool = (rows: object[]): ModelSecretStore => ({
-    transaction: (work) => work({ execute: () => Promise.resolve({ rows }) }),
-  });
-
-  test('reads the stored model key and pushes it to the provider', async () => {
-    const file = await keyFile();
-    const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
-    const row = {
-      org_id: orgId,
-      id: record.id,
-      revision: record.revision,
-      ...cipher.encrypt(JSON.stringify({ value: record.value, history: [] }), {
-        org_id: orgId,
-        id: record.id,
-        revision: record.revision,
-      }),
-    };
-    const requests: object[] = [];
-    const name = await ensureProviderModelSecret({
-      config: config(file.path),
-      pool: pool([row]),
-      orgId,
-      provider: 'e2b',
-      modelSecret: 'anthropic',
-      providerKey: 'e2b-key',
-      run: (request) => {
-        requests.push(request);
-        return Promise.resolve(
-          requests.length === 1
-            ? { action: 'get', found: false }
-            : { action: 'write', secret_id: 'sec_1', version: 1 },
-        );
-      },
-    });
-    expect(name).toBe(providerModelSecretName(orgId, 'e2b', 'anthropic'));
-    expect(requests[1]).toStrictEqual({
-      action: 'create',
-      name,
-      value: record.value,
-      metadata: stored,
-    });
-  });
-
-  test('fails with the model secret code when the organization has none', async () => {
-    const file = await keyFile();
+  test('refuses a provider or sandbox key the path cannot use before spawning', async () => {
     await expect(
       ensureProviderModelSecret({
-        config: config(file.path),
-        pool: pool([]),
+        config: config(),
         orgId,
-        provider: 'e2b',
-        modelSecret: 'anthropic',
+        provider: 'docker',
+        secret,
         providerKey: 'e2b-key',
-        run: failing,
       }),
-    ).rejects.toMatchObject({ code: 'SANDBOX_MODEL_SECRET_MISSING' });
-  });
-
-  test('refuses a provider or sandbox key the path cannot use before reading the secret', async () => {
-    const unread: ModelSecretStore = {
-      transaction: () => {
-        throw new Error('The database must not be read.');
-      },
-    };
-    const base = {
-      config: config('/unused'),
-      pool: unread,
-      orgId,
-      modelSecret: 'anthropic',
-      run: failing,
-    };
-    await expect(
-      ensureProviderModelSecret({ ...base, provider: 'docker', providerKey: 'e2b-key' }),
     ).rejects.toMatchObject({ code: 'SANDBOX_FEATURE_UNSUPPORTED' });
     await expect(
-      ensureProviderModelSecret({ ...base, provider: 'e2b', providerKey: '' }),
+      ensureProviderModelSecret({
+        config: config(),
+        orgId,
+        provider: 'e2b',
+        secret,
+        providerKey: '',
+      }),
     ).rejects.toMatchObject({ code: 'SANDBOX_PROVIDER_KEY_REJECTED' });
+    expect(execFileMock).not.toHaveBeenCalled();
   });
 
-  test('stops before reading or spawning when the run was cancelled', async () => {
+  test('stops before spawning when the run was cancelled', async () => {
     const controller = new AbortController();
     controller.abort();
     await expect(
       ensureProviderModelSecret({
-        config: config('/unused'),
-        pool: {
-          transaction: () => {
-            throw new Error('The database must not be read.');
-          },
-        },
+        config: config(),
         orgId,
         provider: 'e2b',
-        modelSecret: 'anthropic',
+        secret,
         providerKey: 'e2b-key',
         signal: controller.signal,
       }),
@@ -261,18 +182,6 @@ describe('ensureProviderModelSecret', () => {
   });
 
   test('the sealed helper receives the key only in its environment and on stdin', async () => {
-    const file = await keyFile();
-    const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
-    const row = {
-      org_id: orgId,
-      id: record.id,
-      revision: record.revision,
-      ...cipher.encrypt(JSON.stringify({ value: record.value, history: [] }), {
-        org_id: orgId,
-        id: record.id,
-        revision: record.revision,
-      }),
-    };
     const stdin = { on: vi.fn(), end: vi.fn() };
     execFileMock
       .mockImplementationOnce((...call) => {
@@ -284,11 +193,10 @@ describe('ensureProviderModelSecret', () => {
         return { stdin };
       });
     const name = await ensureProviderModelSecret({
-      config: config(file.path),
-      pool: pool([row]),
+      config: config(),
       orgId,
       provider: 'e2b',
-      modelSecret: 'anthropic',
+      secret,
       providerKey: 'e2b-key',
     });
     const [, args, options] = execFileMock.mock.calls[1] ?? [];
@@ -302,30 +210,17 @@ describe('ensureProviderModelSecret', () => {
     expect(JSON.parse(String(stdin.end.mock.calls[1]?.[0]))).toStrictEqual({
       action: 'create',
       name,
-      value: record.value,
+      value: secret.value,
       metadata: stored,
     });
   });
 
   test('a rejected provider key and a runtime without the SDK are distinct codes', async () => {
-    const file = await keyFile();
-    const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
-    const row = {
-      org_id: orgId,
-      id: record.id,
-      revision: record.revision,
-      ...cipher.encrypt(JSON.stringify({ value: record.value, history: [] }), {
-        org_id: orgId,
-        id: record.id,
-        revision: record.revision,
-      }),
-    };
-    const rejectedRun = {
-      config: config(file.path),
-      pool: pool([row]),
+    const request = {
+      config: config(),
       orgId,
       provider: 'e2b',
-      modelSecret: 'anthropic',
+      secret,
       providerKey: 'e2b-key',
     };
     execFileMock.mockImplementationOnce((...call) => {
@@ -336,14 +231,14 @@ describe('ensureProviderModelSecret', () => {
       );
       return { stdin: { on: vi.fn(), end: vi.fn() } };
     });
-    await expect(ensureProviderModelSecret(rejectedRun)).rejects.toMatchObject({
+    await expect(ensureProviderModelSecret(request)).rejects.toMatchObject({
       code: 'SANDBOX_PROVIDER_KEY_REJECTED',
     });
     execFileMock.mockImplementationOnce((...call) => {
       call[3](Object.assign(new Error('exited'), { code: 4, killed: false }), '', '');
       return { stdin: { on: vi.fn(), end: vi.fn() } };
     });
-    await expect(ensureProviderModelSecret(rejectedRun)).rejects.toMatchObject({
+    await expect(ensureProviderModelSecret(request)).rejects.toMatchObject({
       code: 'SANDBOX_FEATURE_UNSUPPORTED',
     });
   });
