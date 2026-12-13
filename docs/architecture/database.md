@@ -41,12 +41,15 @@ Each process connects with its own role (`next/roles.ts`):
 | `malm_auth` | the `auth` schema |
 | `malm_operator` | organizations; reads executions and publications |
 
-The controller marks a trial attempt as taken with `attempts.controller_id`
-under `FOR UPDATE SKIP LOCKED`, so several controllers can
-share one database. The mark is stale when its controller no longer holds its
-session advisory lock (`malm-controller:<id>`); a stale mark, or a mark left by
-a controller that restarted, has its sandboxes stopped by label and the attempt
-requeued from the start. Nothing resumes and nothing renews. `one_live_attempt` allows only one live attempt per trial.
+The controller marks a trial attempt, a preparation, a saved action, a report
+or an analysis as taken with its `controller_id` (or the action's scope) under
+`FOR UPDATE SKIP LOCKED`, so several controllers can share one database. The
+mark is stale when its controller no longer holds its session advisory lock
+(`malm-controller:<id>`); a stale mark, or a mark left by a controller that
+restarted, has its sandboxes stopped by label and its work directory deleted,
+and the row is reset in place and requeued from the start. A report that was
+already published stays published. Nothing resumes and nothing renews.
+`one_live_attempt` allows only one live attempt per trial.
 
 ## Sandbox records
 

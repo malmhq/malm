@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../../database/connection.ts';
-import { ApiError, sameJson, toJsonValue } from '@malm/contracts';
-import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
+import { ApiError, sameJson } from '@malm/contracts';
+import { controllerActionClaimSchema } from '@malm/eval-contracts';
+import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { controllerActionWorkRowSchema } from './actions.schema.ts';
-import { ensureControllerExecutionState } from '../execution-state.ts';
 import { scopeControllerConnections } from '../credential-gates.ts';
 import {
   controllerPreparationCredentialsLive,
@@ -100,63 +100,12 @@ export const readControllerActionWork = (pool: Database, scope: Scope) =>
     }),
   );
 
-// A report action's trial evidence is frozen once it is claimed. When a terminal execution's
-// report has already recorded its failure (`unknown`), re-running it can only fail again, so it is
-// settled. Only the terminal status is a safe test: any report error records `unknown` — including
-// the stop signal on graceful restart — and a cancelled execution then moves to `stopping`, so a
-// cancel-request clause would strand that execution in `stopping`. Live executions keep retrying.
-export const pendingControllerActionRecoveries = async (
-  pool: Database,
-  controllerId: string,
-  after?: string,
-) => {
-  const candidates = await pool.execute(sql`SELECT * FROM malm.pending_controller_action_recoveries(
-    ${controllerId}::uuid, ${after ?? null}::uuid, 32)`);
-  const rows = await Promise.all(
-    candidates.rows.map(async (candidate) => {
-      const orgId = String(candidate['org_id']);
-      const executionId = String(candidate['execution_id']);
-      return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
-        return client.execute(sql`SELECT s.action AS controller_action FROM malm.execution_states s
-        JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
-        WHERE s.org_id=${orgId}::uuid AND s.execution_id=${executionId}::uuid AND s.action IS NOT NULL
-          AND s.action->'scope'->>'request_id'=e.current_request_id::text
-          AND s.action->'scope'->>'controller_id'=${controllerId} AND s.action->>'phase'<>'trials'
-          AND s.action->>'state'<>'finished'
-          AND NOT (s.action->>'phase'='report' AND s.action->>'state'='unknown' AND e.status IN ('completed','failed','cancelled'))`);
-      });
-    }),
-  );
-  return controllerExecutionActionSchema
-    .array()
-    .parse(rows.flatMap((result) => result.rows.map((row) => row['controller_action'])));
-};
-
-export const markControllerActionUncertain = (pool: Database, scope: Scope) =>
-  withControllerAction(pool, scope, async (client, _row, action) => {
-    if (action.state === 'finished' || action.state === 'unknown') {
-      return;
-    }
-    const next = { ...action, state: 'unknown' as const };
-    await ensureControllerExecutionState(client, scope);
-    await client.execute(
-      sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
-    await client.execute(
-      sql`UPDATE malm.executions SET status=CASE WHEN cancel_requested_at IS NULL THEN 'unknown' ELSE 'stopping' END,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
-    );
-  });
-
 export const checkControllerAction = (
   pool: Database,
   scope: Scope,
   credentialPolicy: readonly ControllerPreparationCredentialPolicy[] = [],
 ) =>
   withControllerAction(pool, scope, async (client, row, action) => {
-    if (action.phase === 'saved' && action.state === 'unknown') {
-      return row.organization_live && !row.cancelled;
-    }
     if (
       !controllerActionEligible(row, action) ||
       (action.phase === 'preparation' &&

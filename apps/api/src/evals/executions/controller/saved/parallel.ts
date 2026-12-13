@@ -1,17 +1,15 @@
-/** Free a slot only after the failed reviewer has been confirmed stopped. */
+/** Run each trial on a free slot; the first failure stops the rest from starting. */
 export const runSavedReviewers = async <Trial>(
   trials: readonly Trial[],
-  concurrency: number,
-  signal: AbortSignal,
+  { concurrency, signal }: { concurrency: number; signal: AbortSignal },
   review: (trial: Trial) => Promise<void>,
-  stop: (trial: Trial) => Promise<void>,
 ) => {
   const pending = trials.values();
   const failures: unknown[] = [];
-  let stopFailed = false;
+  let failed = false;
   await Promise.all(
     Array.from({ length: Math.min(concurrency, trials.length) }, async () => {
-      while (!stopFailed && !signal.aborted) {
+      while (!failed && !signal.aborted) {
         const next = pending.next();
         if (next.done) {
           return;
@@ -20,13 +18,8 @@ export const runSavedReviewers = async <Trial>(
         try {
           await review(trial);
         } catch (error) {
+          failed = true;
           failures.push(error);
-          try {
-            await stop(trial);
-          } catch (stopError) {
-            stopFailed = true;
-            failures.push(stopError);
-          }
         }
       }
     }),

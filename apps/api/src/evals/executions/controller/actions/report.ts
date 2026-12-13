@@ -3,11 +3,7 @@ import type { Database, Transaction } from '../../../../database/connection.ts';
 import { ApiError, toJsonValue } from '@malm/contracts';
 import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import {
-  withControllerAction,
-  lockControllerActionWork,
-  markControllerActionUncertain,
-} from './ownership.ts';
+import { withControllerAction, lockControllerActionWork } from './ownership.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import { readTrialProgress } from '../../history/trials.ts';
 import { isControllerResultShapeUnavailable } from '../../../results/controller.ts';
@@ -57,7 +53,7 @@ export const pendingControllerReports = async (pool: Database, controllerId: str
           AND jsonb_typeof(e.selection->'manifest')='object'
           AND NOT EXISTS(SELECT 1 FROM malm.trial_actions t WHERE t.org_id=e.org_id AND t.execution_id=e.id
             AND (t.automatic_action IS NOT NULL OR (t.request_id=e.current_request_id AND
-              (t.state IN ('queued','requested','unknown') OR (t.reviewer->>'placement_requested'='true' AND t.reviewer->'release_proof'='null'::jsonb)))))
+              t.state IN ('queued','requested'))))
           AND ((s.action IS NOT NULL AND s.action->'scope'->>'request_id'=r.id::text
               AND s.action->'scope'->>'controller_id'=${controllerId}
               AND s.action->>'state'='finished' AND s.action->>'phase' IN ('trials','saved','preparation'))
@@ -109,7 +105,7 @@ const settleControllerReportUnavailable = (pool: Database, scope: Scope) =>
     );
   });
 
-/** The report action's catch: settle permanent evidence loss once; retry everything else. */
+/** The report action's catch: settle permanent evidence loss once; every other failure reruns the report. */
 export const handleControllerReportFailure = async (
   pool: Database,
   scope: Scope,
@@ -117,8 +113,6 @@ export const handleControllerReportFailure = async (
 ) => {
   if (controllerReportFailureIsPermanent(error)) {
     await settleControllerReportUnavailable(pool, scope);
-  } else {
-    await markControllerActionUncertain(pool, scope);
   }
 };
 
@@ -126,8 +120,7 @@ export const handleControllerReportFailure = async (
 export const requireReviewObligations = async (client: Transaction, scope: Scope) => {
   const held = await client.execute(
     sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid
-      AND (automatic_action IS NOT NULL OR state IN ('queued','requested','unknown')
-        OR (reviewer->>'placement_requested'='true' AND reviewer->'release_proof'='null'::jsonb)) LIMIT 1`,
+      AND (automatic_action IS NOT NULL OR state IN ('queued','requested')) LIMIT 1`,
   );
   if (held.rows.length) {
     throw conflict();

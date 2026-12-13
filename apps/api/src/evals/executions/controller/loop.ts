@@ -2,7 +2,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole } from '../../../database/connection.ts';
 import type { DatabaseSession } from '../../../database/connection.ts';
-import { pendingControllerActionRecoveries } from './actions/ownership.ts';
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
 import type { ControllerLoop } from './loop-state.ts';
@@ -15,7 +14,12 @@ import { controllerGateRowSchema } from './ownership.schema.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
-import { requeueOwnAttempts, requeueStaleAttempts } from './requeue.ts';
+import {
+  requeueOwnAttempts,
+  requeueOwnJobs,
+  requeueStaleAttempts,
+  requeueStaleJobs,
+} from './requeue.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
@@ -58,34 +62,20 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
 const runControllerIteration = async (loop: ControllerLoop) => {
-  const { config, pool, shutdown, retryAfter, parentJobs } = loop;
+  const { config, pool, shutdown, retryAfter } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
   if (!loop.ownAttemptsRequeued) {
     await requeueOwnAttempts(config, pool);
+    await requeueOwnJobs(config, pool);
     loop.ownAttemptsRequeued = true;
   }
   await requeueStaleAttempts(config, pool);
+  await requeueStaleJobs(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
   const admitting = config.CONTROLLER_ADMISSION_ENABLED === '1';
-  const held = await pendingControllerActionRecoveries(
-    pool,
-    config.CONTROLLER_ID,
-    loop.parentRecoveryAfter,
-  );
-  // Reviews on the same execution don't hold these back: the database refuses report claims
-  // while any review action exists and manual saved work is never an automatic review.
-  let parent = held.find(
-    (action) =>
-      ['preparation', 'saved', 'report'].includes(action.phase) &&
-      !parentJobs.has('parent:' + action.scope.execution_id) &&
-      !retryAfter.has('parent:' + action.scope.execution_id),
-  );
-  loop.parentRecoveryAfter = held.length === 32 ? held.at(-1)?.scope.execution_id : undefined;
-  if (!parent) {
-    parent = await claimNewParentAction(loop, admitting);
-  }
+  const parent = await claimNewParentAction(loop, admitting);
   if (parent) {
     launchParentAction(loop, parent);
   }

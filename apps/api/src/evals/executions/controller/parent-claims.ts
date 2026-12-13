@@ -28,8 +28,8 @@ const claimAutomaticReview = async (loop: ControllerLoop, admitting: boolean) =>
   const { config, pool, report } = loop;
   let parent;
   for (const candidate of await automaticReviewCandidates(loop)) {
-    const { trial_id: trial, recovering, ...scope } = candidate;
-    if (!recovering && !admitting && config.CONTROLLER_ADMISSION_ENABLED !== '1') {
+    const { trial_id: trial, ...scope } = candidate;
+    if (!admitting && config.CONTROLLER_ADMISSION_ENABLED !== '1') {
       continue;
     }
     try {

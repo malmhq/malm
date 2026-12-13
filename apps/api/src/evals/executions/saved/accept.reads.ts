@@ -53,8 +53,7 @@ export const readAdmissionWorkRow = async (
           AND (live.released_at IS NULL OR live.capture->>'release_receipt_pending'='true'))`,
       saved_actions_held: sql<boolean>`EXISTS(SELECT 1 FROM malm.trial_actions held
         WHERE held.org_id=${executions.org_id} AND held.execution_id=${executions.id}
-          AND (held.state IN ('queued','requested','unknown') OR held.automatic_action IS NOT NULL
-            OR (held.reviewer->>'placement_requested'='true' AND held.reviewer->'release_proof'='null'::jsonb)))`,
+          AND (held.state IN ('queued','requested') OR held.automatic_action IS NOT NULL))`,
       automatic_actions: sql<boolean>`EXISTS(SELECT 1 FROM malm.trial_actions automatic
         WHERE automatic.org_id=${executions.org_id} AND automatic.execution_id=${executions.id}
           AND automatic.automatic_action IS NOT NULL)`,

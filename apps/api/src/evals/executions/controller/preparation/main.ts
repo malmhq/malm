@@ -5,7 +5,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../../database/connection.ts';
 import { controllerPreparationRequest } from '@malm/eval-contracts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
-import { readControllerActionWork, markControllerActionUncertain } from '../actions/ownership.ts';
+import { readControllerActionWork } from '../actions/ownership.ts';
 import type { z } from 'zod';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { pinnedControllerRuntime } from '../release.ts';
@@ -20,17 +20,7 @@ const preparationOpen = (work: ActionWork) =>
   work.controller_action.phase === 'preparation' &&
   work.controller_action.state !== 'finished';
 
-/** The controller's own container prepares the candidate and records it, or closes with a cause. */
-const closeFailedGrant = async (context: PreparationContext, error: unknown) => {
-  try {
-    await finishLocalPreparation(context, error);
-  } catch (closeError) {
-    await markControllerActionUncertain(context.pool, context.action.scope);
-    throw closeError;
-  }
-};
-
-/** One durable preparation grant. */
+/** One preparation: the controller's own container prepares the candidate and records it, or closes with a cause. */
 export const runControllerPreparation = async ({
   config,
   pool,
@@ -93,7 +83,7 @@ export const runControllerPreparation = async ({
     }
     await finishLocalPreparation(context);
   } catch (error) {
-    await closeFailedGrant(context, error);
+    await finishLocalPreparation(context, error);
   } finally {
     lifetime.abort();
     await lease;

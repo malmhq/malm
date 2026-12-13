@@ -5,12 +5,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../database/connection.ts';
 import { analysisSourceIdentity } from '@malm/eval-contracts';
 import type { analysisRowSchema } from '../analysis.schema.ts';
-import {
-  analysisControllerScope,
-  withAnalysisController,
-  analysisRestartInterimMessage,
-} from '../controller.ts';
-import { analysisReviewerOwner } from './reviewer.ts';
+import { analysisControllerScope, withAnalysisController } from '../controller.ts';
 import { resolveAnalysisRuntime, analysisStateRoot } from './runtime.ts';
 import { readControllerSandboxRoute } from '../../executions/controller/sandbox/selection.ts';
 import type { ExecutionControllerConfig } from '../../executions/controller/config.schema.ts';
@@ -60,19 +55,12 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     sandboxMode: sandboxRoute.mode,
     /** The provider the analyst runs in; null for local Docker. */
     sandboxProvider: sandboxRoute.provider,
-    owner: analysisReviewerOwner(pool),
     lifetime,
     heartbeatLifetime,
     heartbeatSignal: AbortSignal.any([signal, heartbeatLifetime.signal]),
     workSignal,
-    // Preparation launches no model, so shutdown stops it at once and leaves the row resumable.
+    // Preparation launches no model, so shutdown stops it at once; a restart reruns the row.
     prepareSignal: AbortSignal.any([workSignal, shutdown]),
-    // A previous controller died before its own catch left the row `running`, or a drain expiry
-    // left the interim restart marker. Only those describe a platform restart: a normal analyst
-    // failure is recovered without that explanation.
-    restartInterrupted:
-      (row.status === 'running' && row.reviewer?.launch_requested === true) ||
-      (row.status === 'recovery_required' && row.message === analysisRestartInterimMessage),
   };
 };
 

@@ -120,6 +120,13 @@
       "when": 1797180000000,
       "tag": "0016_plan_login",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797184786256,
+      "tag": "0017_requeue_parent_jobs",
+      "breakpoints": true
     }
   ]
 }
