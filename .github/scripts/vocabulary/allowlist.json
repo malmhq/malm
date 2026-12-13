@@ -175,6 +175,9 @@
   "apps/api/src/evals/executions/controller/runtime.ts": {
     "runs-path": 1
   },
+  "apps/api/src/evals/executions/controller/runtime/assignment.environment.test.ts": {
+    "coding-agent": 1
+  },
   "apps/api/src/evals/executions/controller/runtime/capacity.test.ts": {
     "coding-agent": 2
   },
