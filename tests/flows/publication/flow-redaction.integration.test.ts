@@ -147,6 +147,51 @@ describe.skipIf(!dbUrl)('publication secret redaction over real PostgreSQL', () 
     expect(parseBody(publicPublicationSchema, publicReport)).toStrictEqual(expectedPublic(report));
   });
 
+  test('publishes an older execution after its secret is replaced', async () => {
+    const { evaluationId, evaluationConfig } = await seedEvaluation();
+    const secretId = randomUUID();
+    const secretName = `replaced-${secretId.slice(0, 8)}`;
+    const value = `secret-value-${randomUUID()}`;
+    const created = await flow.connected.publicApi.inject({
+      method: 'POST',
+      url: `/v1/orgs/${flow.orgA}/secrets`,
+      headers: { authorization: 'Bearer malm_test-a' },
+      payload: {
+        id: secretId,
+        name: secretName,
+        use: 'trial',
+        auth: { type: 'static' },
+        destinations: ['https://example.invalid'],
+        value,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const replaced = await flow.connected.publicApi.inject({
+      method: 'PUT',
+      url: `/v1/orgs/${flow.orgA}/secrets/${secretId}`,
+      headers: { authorization: 'Bearer malm_test-a' },
+      payload: { expected_revision: 1, value: `secret-value-${randomUUID()}` },
+    });
+    expect(replaced.statusCode).toBe(200);
+
+    // The report was produced with revision 1; the replaced row must still
+    // supply the value that run sent to its target.
+    const report = await seedReportExecution(evaluationId, evaluationConfig, {
+      secret: { id: secretId, name: secretName, revision: 1, value },
+    });
+    const published = await flow.connected.publicApi.inject({
+      method: 'POST',
+      url: reportUrl(flow.orgA, 'publish'),
+      headers: { authorization: 'Bearer malm_test-a' },
+      payload: { subject_kind: 'execution', subject_id: report.executionId, ...report.approval },
+    });
+    expect(published.statusCode).toBe(200);
+    expect(parseBody(promotionResponseSchema, published)).toStrictEqual({
+      request_id: report.approval.request_id,
+      phase: 'published',
+    });
+  });
+
   test('refuses frozen secret values the publisher cannot read', async () => {
     const { evaluationId, evaluationConfig } = await seedEvaluation();
     const secretId = randomUUID();

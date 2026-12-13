@@ -1,51 +1,60 @@
 /**
- * Kubernetes probes for one run: which sandboxes exist, whether a trial's
+ * Docker probes for one run: which trial containers exist, whether a trial's
  * processes carry the real model key, and whether anything was left running.
  *
- * The key probe sends only a SHA-256 digest into the pod and reads back one
- * word, so the key value never enters the sandbox and is never printed.
+ * Malm's trial containers carry the evaluation-run label, so only containers
+ * from Malm runs are observed. The key probe sends only a SHA-256 digest into
+ * the container and reads back one word, so the key value never enters the
+ * sandbox and is never printed.
  */
 import { createHash } from 'node:crypto';
 
 import { runProcess } from './malm.ts';
-import { sleep } from './suite.ts';
-
-/** The local server's own container, where the CLI's kubeconfig lives. */
-const serverContainer = 'k3d-malm-server-0';
-const trialsNamespace = 'malm-trials';
-export const trialSandboxSelector = 'malm-runtime=trial';
-/** Any pod carrying the runtime label, so a new runtime value is still caught. */
-export const leftoverSandboxSelector = 'malm-runtime';
+import { sleep, trialContainerLabel } from './suite.ts';
 
 export const keyDigest = (key: string): string =>
   createHash('sha256').update(key, 'utf8').digest('hex');
 
-const kubectl = async (cwd: string, args: readonly string[]) => {
-  const outcome = await runProcess('docker', ['exec', serverContainer, 'kubectl', ...args], {
+const docker = async (cwd: string, args: readonly string[]) => {
+  const outcome = await runProcess('docker', [...args], {
     cwd,
     environment: process.env,
     timeoutMs: 60_000,
   });
   if (outcome.code !== 0) {
     throw new Error(
-      `Reading sandboxes failed (docker exec ${serverContainer} kubectl exited ${String(outcome.code)}). Check that the local server is up.`,
+      `Reading sandboxes failed (docker ${args[0] ?? 'command'} exited ${String(outcome.code)}). Check that Docker is running and the local server is up.`,
     );
   }
   return outcome.stdout.trim();
 };
 
-export const listSandboxes = async (cwd: string, selector: string): Promise<readonly string[]> => {
-  const output = await kubectl(cwd, [
-    'get',
-    'pods',
-    '-n',
-    trialsNamespace,
-    '-l',
-    selector,
-    '-o',
-    'jsonpath={.items[*].metadata.name}',
+/** `docker ps --format {{.Names}}` prints one name per line. */
+export const parseContainerNames = (output: string): readonly string[] =>
+  output
+    .split(/\s+/u)
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+
+/** `docker ps` label filter for one execution, so another run's containers never match. */
+export const executionFilter = (executionId: string): string =>
+  `label=${trialContainerLabel}=${executionId}`;
+
+/** Running containers of one Malm execution run, by name. */
+export const listSandboxes = async (
+  cwd: string,
+  executionId: string,
+): Promise<readonly string[]> => {
+  const output = await docker(cwd, [
+    'ps',
+    '--filter',
+    executionFilter(executionId),
+    '--filter',
+    'status=running',
+    '--format',
+    '{{.Names}}',
   ]);
-  return output.split(/\s+/u).filter((name) => name !== '');
+  return parseContainerNames(output);
 };
 
 export type KeyProbe =
@@ -94,28 +103,12 @@ echo clear`;
 
 export const probeModelKey = async (
   cwd: string,
-  pod: string,
+  container: string,
   digest: string,
 ): Promise<KeyProbe> => {
   const outcome = await runProcess(
     'docker',
-    [
-      'exec',
-      serverContainer,
-      'kubectl',
-      'exec',
-      '-n',
-      trialsNamespace,
-      pod,
-      '-c',
-      'main',
-      '--',
-      'sh',
-      '-c',
-      keyProbeScript,
-      'malm-probe',
-      digest,
-    ],
+    ['exec', container, 'sh', '-c', keyProbeScript, 'malm-probe', digest],
     { cwd, environment: process.env, timeoutMs: 60_000 },
   );
   const answer = outcome.stdout.trim();
@@ -123,21 +116,28 @@ export const probeModelKey = async (
     return { kind: 'measured', found: answer === 'found' };
   }
   const reason =
-    answer === 'no-sha256sum' ? 'the sandbox has no sha256sum' : `exit ${String(outcome.code)}`;
-  return { kind: 'error', message: `Could not inspect ${pod} (${reason}).` };
+    answer === 'no-sha256' ? 'the sandbox has no sha256sum' : `exit ${String(outcome.code)}`;
+  return { kind: 'error', message: `Could not inspect ${container} (${reason}).` };
 };
 
-/** Wait until no trial or reviewer sandbox is left, then report the final count. */
+/** Wait until none of the suite's executions has a container left, then report the count. */
 export const waitForNoSandboxes = async (
   cwd: string,
+  executionIds: readonly string[],
   timeoutMs: number,
-  intervalMs = 5_000,
 ): Promise<number> => {
+  const intervalMs = 5_000;
   const deadline = Date.now() + timeoutMs;
-  let names = await listSandboxes(cwd, leftoverSandboxSelector);
-  while (names.length > 0 && Date.now() < deadline) {
+  const remaining = async () => {
+    const counts = await Promise.all(
+      executionIds.map(async (executionId) => (await listSandboxes(cwd, executionId)).length),
+    );
+    return counts.reduce((total, count) => total + count, 0);
+  };
+  let count = await remaining();
+  while (count > 0 && Date.now() < deadline) {
     await sleep(intervalMs);
-    names = await listSandboxes(cwd, leftoverSandboxSelector);
+    count = await remaining();
   }
-  return names.length;
+  return count;
 };

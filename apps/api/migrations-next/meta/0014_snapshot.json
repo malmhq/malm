@@ -1643,7 +1643,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'kubernetes'"
+          "default": "'docker'"
         },
         "secret_id": {
           "name": "secret_id",

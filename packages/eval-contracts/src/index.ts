@@ -1,4 +1,5 @@
 export * from './config/eval-config.schema.ts';
+export { sandboxRequirementsFor } from './config/sandbox-requirements.ts';
 export * from './platform/model-usage.schema.ts';
 export * from './preparation/prepared-eval-candidate.schema.ts';
 export * from './execution/run-record.schema.ts';

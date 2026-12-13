@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { secretAuthSchema, secretUseSchema, type SecretUse } from '@malm/contracts';
@@ -57,7 +58,9 @@ export const secrets = malm
         .notNull(),
     },
     (table) => [
-      unique('secrets_org_id_name_key').on(table.org_id, table.name),
+      uniqueIndex('secrets_org_id_name_active_key')
+        .on(table.org_id, table.name)
+        .where(sql`${table.status} = 'active'`),
       // A selection points at a secret of its own organization, so the pair is the reference.
       unique('secrets_org_id_id_key').on(table.org_id, table.id),
       check('secrets_revision_check', sql`${table.revision} > 0`),

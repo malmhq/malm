@@ -28,7 +28,7 @@ import {
 const canaryDirectory = fileURLToPath(new URL('../canary/evals', import.meta.url));
 
 const loadingSandbox = (): Sandbox => {
-  const result = selectSandbox('kubernetes');
+  const result = selectSandbox('docker');
   if (!result.ok) {
     throw new Error(result.message);
   }
@@ -45,12 +45,12 @@ const checkFor = (id: SuiteCheckId, sandbox: Sandbox): SuiteCheck => {
 
 describe('arguments', () => {
   test('a sandbox and the plan flag parse with the documented defaults', () => {
-    const result = parseSuiteArguments(['--sandbox', 'kubernetes', '--plan']);
+    const result = parseSuiteArguments(['--sandbox', 'docker', '--plan']);
     if (!result.ok) {
       throw new Error(result.message);
     }
     expect(result.options).toStrictEqual({
-      sandbox: 'kubernetes',
+      sandbox: 'docker',
       plan: true,
       timeoutSeconds: 1800,
       output: null,
@@ -61,7 +61,7 @@ describe('arguments', () => {
   test('a timeout and output directory are read as written', () => {
     const result = parseSuiteArguments([
       '--sandbox',
-      'kubernetes',
+      'docker',
       '--timeout',
       '600',
       '--output',
@@ -78,8 +78,8 @@ describe('arguments', () => {
     for (const argv of [
       [],
       ['--plan'],
-      ['--sandbox', 'kubernetes', '--nope'],
-      ['--sandbox', 'kubernetes', '--timeout', '5'],
+      ['--sandbox', 'docker', '--nope'],
+      ['--sandbox', 'docker', '--timeout', '5'],
     ]) {
       const result = parseSuiteArguments(argv);
       expect(result.ok, argv.join(' ')).toBe(false);
@@ -91,39 +91,47 @@ describe('arguments', () => {
 });
 
 describe('sandbox selection', () => {
-  test('kubernetes is the only supported sandbox', () => {
+  test('local Docker is the only supported sandbox', () => {
     const supported = sandboxes
       .filter((sandbox) => sandbox.supported)
       .map((sandbox) => sandbox.name);
-    expect(supported).toStrictEqual(['kubernetes']);
+    expect(supported).toStrictEqual(['docker']);
   });
 
-  test('kubernetes hides the model key today and records the step 8 change', () => {
+  test('local Docker cannot hide the model key, so the check proves delivery', () => {
     const sandbox = loadingSandbox();
-    expect(sandbox.modelKey).toBe('absent');
-    expect(sandbox.modelKeyReason).toContain('Step 8');
+    expect(sandbox.modelKey).toBe('present');
+    expect(sandbox.modelKeyReason).toContain('delivers the key into the trial container');
   });
 
-  test('a planned provider fails with the step that lands it and its key name', () => {
+  test('a hosted provider fails with the probe it needs and its key name', () => {
     const e2b = selectSandbox('e2b');
     expect(e2b.ok).toBe(false);
     if (!e2b.ok) {
-      expect(e2b.message).toContain('step 4');
-      expect(e2b.message).toContain('Supported now: kubernetes');
+      expect(e2b.message).toContain('provider’s own probe');
+      expect(e2b.message).toContain('Supported now: docker');
     }
-    const planned = sandboxes.filter((sandbox) => !sandbox.supported);
-    expect(planned.map((sandbox) => sandbox.providerKeyEnv)).toStrictEqual([
+    const providers = sandboxes.filter((sandbox) => !sandbox.supported);
+    expect(providers.map((sandbox) => sandbox.providerKeyEnv)).toStrictEqual([
       'E2B_API_KEY',
       'DAYTONA_API_KEY',
     ]);
   });
 
-  test('an unknown sandbox lists what is supported and planned', () => {
+  test('Kubernetes is no longer a target', () => {
+    const result = selectSandbox('kubernetes');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toContain('Unknown sandbox "kubernetes"');
+    }
+  });
+
+  test('an unknown sandbox lists what is supported and recognized', () => {
     const result = selectSandbox('modal');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.message).toContain('Unknown sandbox "modal"');
-      expect(result.message).toContain('Planned: e2b, daytona');
+      expect(result.message).toContain('Recognized providers: e2b, daytona');
     }
   });
 });
@@ -144,7 +152,7 @@ describe('checks', () => {
 
   test('the model-key check states the sandbox expectation', () => {
     const sandbox = loadingSandbox();
-    expect(checkFor('model-key', sandbox).expected).toBe('absent in the sandbox');
+    expect(checkFor('model-key', sandbox).expected).toBe('present in the sandbox');
   });
 
   test('the checks name exactly the evals the suite runs', () => {
@@ -156,7 +164,7 @@ describe('checks', () => {
     expect([...names]).toStrictEqual(suiteEvals.map((pick) => pick.name));
   });
 
-  test('only the model key is required before a provider sandbox lands', () => {
+  test('local Docker needs only the model key', () => {
     expect(requiredKeyNames(loadingSandbox())).toStrictEqual([modelKeyEnv]);
   });
 
@@ -205,37 +213,39 @@ describe('checks', () => {
     expect(verdictFor(checkFor('cancel', sandbox), emptyObservation(), sandbox)).toBe('bad');
   });
 
-  test('the model key must be seen clear where the sandbox hides it', () => {
-    const hiding = loadingSandbox();
+  test('the model key must be seen in a delivering sandbox and clear in a hiding one', () => {
+    const delivering = loadingSandbox();
     expect(
       verdictFor(
-        checkFor('model-key', hiding),
-        { ...emptyObservation(), modelKeyFound: false },
-        hiding,
+        checkFor('model-key', delivering),
+        { ...emptyObservation(), modelKeyFound: true },
+        delivering,
       ),
     ).toBe('ok');
     expect(
       verdictFor(
-        checkFor('model-key', hiding),
-        { ...emptyObservation(), modelKeyFound: true },
-        hiding,
+        checkFor('model-key', delivering),
+        { ...emptyObservation(), modelKeyFound: false },
+        delivering,
       ),
     ).toBe('bad');
-    expect(verdictFor(checkFor('model-key', hiding), emptyObservation(), hiding)).toBe('bad');
+    expect(verdictFor(checkFor('model-key', delivering), emptyObservation(), delivering)).toBe(
+      'bad',
+    );
 
-    const delivering: Sandbox = { ...hiding, modelKey: 'present' };
+    const hiding: Sandbox = { ...delivering, modelKey: 'absent' };
     expect(
       verdictFor(
-        checkFor('model-key', delivering),
-        { ...emptyObservation(), modelKeyFound: true },
-        delivering,
+        checkFor('model-key', hiding),
+        { ...emptyObservation(), modelKeyFound: false },
+        hiding,
       ),
     ).toBe('ok');
     expect(
       verdictFor(
-        checkFor('model-key', delivering),
-        { ...emptyObservation(), modelKeyFound: false },
-        delivering,
+        checkFor('model-key', hiding),
+        { ...emptyObservation(), modelKeyFound: true },
+        hiding,
       ),
     ).toBe('bad');
   });

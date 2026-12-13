@@ -3,8 +3,10 @@
  * a check result reads. Everything here is pure, so the plan mode and the unit
  * tests exercise the same selection and result logic the real suite uses.
  *
- * Issue #144 step 3. Kubernetes is the only sandbox until the provider path lands
- * in step 4; a sandbox that is not supported yet fails before any server starts.
+ * Issue #144 step 3. Local Docker is the target this suite drives: its sandboxes
+ * are containers on this machine, so every check can be observed through the
+ * Docker daemon. A hosted provider needs its own sandbox probe and is refused
+ * with that reason rather than reported as checked.
  */
 import { parseArgs } from 'node:util';
 
@@ -16,14 +18,16 @@ export const localOrigin = 'http://127.0.0.1:3100';
 export const defaultTimeoutSeconds = 1800;
 /** The CLI's own per-watch maximum. */
 export const maxTimeoutSeconds = 2_147_483;
+/** Harbor and Malm label every trial container with the run it belongs to. */
+export const trialContainerLabel = 'com.malm.evaluation-run';
 
 /** The only names the suite may read from the repo `.env` or the environment. */
 export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY', 'DAYTONA_API_KEY'] as const;
 export type SuiteKeyName = (typeof suiteKeyNames)[number];
 
 /**
- * Where the model key is expected while a trial runs. `absent` is the normal
- * case: the sandbox sees a per-trial grant, never the key. `present` is for a
+ * Where the model key is expected while a trial runs. `absent` is the provider
+ * case: the sandbox sees a placeholder the proxy fills in. `present` is for a
  * sandbox that cannot hide it; the suite then proves delivery instead.
  */
 export type ModelKeyExpectation = 'absent' | 'present';
@@ -41,18 +45,19 @@ export type Sandbox = {
 
 export const sandboxes: readonly Sandbox[] = [
   {
-    name: 'kubernetes',
+    name: 'docker',
     supported: true,
     unsupportedReason: null,
     providerKeyEnv: null,
-    modelKey: 'absent',
+    modelKey: 'present',
     modelKeyReason:
-      'The model gateway holds the key and gives the trial a per-trial grant. Step 8 delivers the key into the trial pod; change this expectation when it does.',
+      'Local Docker has no model proxy, so Malm delivers the key into the trial container and the check proves delivery.',
   },
   {
     name: 'e2b',
     supported: false,
-    unsupportedReason: 'The provider path lands in step 4 of #144.',
+    unsupportedReason:
+      'A hosted sandbox is not on this machine, so its key and leftover checks need the provider’s own probe.',
     providerKeyEnv: 'E2B_API_KEY',
     modelKey: 'absent',
     modelKeyReason: 'The provider proxy adds the key to model calls, so the sandbox holds nothing.',
@@ -61,7 +66,7 @@ export const sandboxes: readonly Sandbox[] = [
     name: 'daytona',
     supported: false,
     unsupportedReason:
-      'The provider path lands in step 4 of #144, and its free tier fails image builds.',
+      'A hosted sandbox needs the provider’s own probe, and its free tier fails image builds.',
     providerKeyEnv: 'DAYTONA_API_KEY',
     modelKey: 'absent',
     modelKeyReason: 'The provider proxy swaps a placeholder for the key on the paid tier.',
@@ -73,7 +78,7 @@ const supportedNames = () =>
     .filter((sandbox) => sandbox.supported)
     .map((sandbox) => sandbox.name)
     .join(', ');
-const plannedNames = () =>
+const recognizedProviderNames = () =>
   sandboxes
     .filter((sandbox) => !sandbox.supported)
     .map((sandbox) => sandbox.name)
@@ -88,7 +93,7 @@ export const selectSandbox = (name: string): SandboxSelection => {
   if (sandbox === undefined) {
     return {
       ok: false,
-      message: `Unknown sandbox "${name}". Supported now: ${supportedNames()}. Planned: ${plannedNames()}.`,
+      message: `Unknown sandbox "${name}". Supported now: ${supportedNames()}. Recognized providers: ${recognizedProviderNames()}.`,
     };
   }
   if (!sandbox.supported) {
@@ -118,8 +123,8 @@ type ParsedArguments =
 
 export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
 
-Runs the shared sandbox checks with one command. Supported now: kubernetes.
-Planned: e2b, daytona.
+Runs the shared sandbox checks with one command. Supported now: docker.
+Recognized providers: e2b, daytona.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})

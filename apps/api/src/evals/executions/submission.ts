@@ -20,6 +20,7 @@ import {
 import { readInitialSubmissionReplay } from './history/replay.ts';
 import { definitionRowSchema, inputVersionRowSchema } from './records.schema.ts';
 import { recordAdmittedExecution } from './records.ts';
+import { requireSandboxCapabilities } from './sandbox-capabilities.ts';
 import { v4 as randomUUID } from 'uuid';
 
 import type { ObjectStore } from '@malm/object-storage';
@@ -118,6 +119,7 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
   const { tenant, body, options } = request;
   requireSupportedProfile(definition.config);
+  await tenant((client) => requireSandboxCapabilities(client, request.orgId, definition.config));
   const planAuth = assertPlanAuthSubmission({
     body,
     localPlanSecrets: options?.localPlanSecrets === true,

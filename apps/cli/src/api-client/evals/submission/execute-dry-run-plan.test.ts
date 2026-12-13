@@ -62,6 +62,7 @@ beforeEach(async () => {
   });
   boundary.request.mockResolvedValue({
     blockers: [],
+    warnings: [],
     credentials: [],
     trials: [],
     resources: { cpu_millis: 1, memory_mib: 1, disk_mib: 1, pids: 1, timeout_seconds: 0 },
@@ -115,4 +116,24 @@ test('a dry run that would not use the plan says nothing about it', async () => 
     expect(parseJson(await dryRun('json', planAdded, agent))).not.toHaveProperty('data.reviews');
     expect(await dryRun('human', planAdded, agent)).not.toContain('Claude plan');
   }
+});
+
+test('a dry run shows what the selected sandbox cannot enforce', async () => {
+  boundary.request.mockResolvedValue({
+    blockers: [],
+    warnings: [
+      {
+        code: 'SANDBOX_MODEL_KEY_EXPOSED',
+        message: 'The docker sandbox cannot keep the model key out of the sandbox.',
+        hint: 'Run untrusted evaluations on a sandbox that keeps the key out.',
+      },
+    ],
+    credentials: [],
+    trials: [],
+    resources: { cpu_millis: 1, memory_mib: 1, disk_mib: 1, pids: 1, timeout_seconds: 0 },
+    preparation_timeout_seconds: 0,
+  });
+  expect(await dryRun('human', false, 'codex')).toContain(
+    'The docker sandbox cannot keep the model key out of the sandbox. Run untrusted evaluations on a sandbox that keeps the key out.',
+  );
 });
