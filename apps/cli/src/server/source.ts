@@ -7,14 +7,14 @@ const isFile = (path: string): Promise<boolean> =>
     .then((entry) => entry.isFile())
     .catch(() => false);
 
-const sourceMarkers = ['charts/malm/Chart.yaml', 'apps/api/Dockerfile'];
+const sourceMarkers = ['apps/api/Dockerfile', 'apps/cli/build.ts'];
 
 const missingMarkers = async (directory: string): Promise<string[]> => {
   const present = await Promise.all(sourceMarkers.map((path) => isFile(join(directory, path))));
   return sourceMarkers.filter((_path, index) => !present[index]);
 };
 
-/** A Malm source checkout has both the chart and the API Dockerfile. */
+/** A Malm source checkout has the API Dockerfile and the CLI build. */
 export const isServerSource = async (directory: string): Promise<boolean> =>
   (await missingMarkers(directory)).length === 0;
 

@@ -13,7 +13,6 @@ export const prepareRuntimeCredentials = async ({
   scope,
   shutdown,
   member,
-  providerExecution,
   launchSecretValues,
 }: {
   config: ExecutionControllerConfig;
@@ -21,22 +20,19 @@ export const prepareRuntimeCredentials = async ({
   scope: ControllerScope;
   shutdown: AbortSignal;
   member: RuntimeMember;
-  providerExecution: boolean;
   launchSecretValues: string[];
 }) => {
-  const provider = providerExecution
-    ? await prepareProviderRuntime({
-        config,
-        pool,
-        scope,
-        shutdown,
-        member,
-        launchSecretValues,
-      })
-    : undefined;
+  const provider = await prepareProviderRuntime({
+    config,
+    pool,
+    scope,
+    shutdown,
+    member,
+    launchSecretValues,
+  });
   const planLogin = await deliveredPlanLogin({
     plan: member.work.plan,
-    provider: provider?.name,
+    provider: provider.name,
     executionId: scope.execution_id,
     directory: join(member.root, 'plan-login'),
   });

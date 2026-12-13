@@ -46,7 +46,6 @@ const unchecked: SandboxCapabilities = {
  * provider is selectable but unchecked until it passes the shared suite.
  */
 const capabilitiesByProvider = new Map<string, SandboxCapabilities>([
-  ['kubernetes', supported],
   ['e2b', supported],
   [
     'docker',

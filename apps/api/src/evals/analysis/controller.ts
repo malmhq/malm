@@ -1,4 +1,3 @@
-import { v5 } from 'uuid';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
@@ -43,17 +42,6 @@ export const readyAnalysisBlocked = (
   launched: boolean,
   executionCancelled: boolean,
 ) => 'kind' in source && executionCancelled && !launched;
-
-export const analysisReviewerContext = (
-  scope: Pick<
-    z.infer<typeof controllerActionClaimSchema>,
-    'org_id' | 'execution_id' | 'request_id'
-  >,
-) =>
-  v5(
-    `https://malmhq.com/orgs/${scope.org_id}/executions/${scope.execution_id}/analyses/${scope.request_id}`,
-    v5.URL,
-  );
 
 export const analysisControllerScope = (
   row: z.infer<typeof analysisRowSchema>,

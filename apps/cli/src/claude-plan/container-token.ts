@@ -34,7 +34,7 @@ const tokenMissing = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_MISSING',
     message: 'No Claude plan token is saved on this machine.',
-    hint: 'Ask the server operator to save the Claude plan token, then retry.',
+    hint: 'Save the Claude plan token on this machine, then retry.',
   });
 
 /** The stdin surface the token reader needs. */

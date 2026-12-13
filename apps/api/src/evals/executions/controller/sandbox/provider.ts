@@ -97,7 +97,7 @@ const absentProof = (request: ProviderControlRequest, sandboxId: string | null) 
   });
 
 /** A provider sandbox: Harbor creates it, the start hook reports it, and its provider stops it. */
-export const providerSandbox: SandboxAdapter<ProviderControlRequest> = {
+export const providerSandbox: SandboxAdapter = {
   plan: (config, operation) =>
     Promise.resolve(
       providerIntentRecord({

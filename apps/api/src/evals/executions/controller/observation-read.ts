@@ -34,8 +34,6 @@ import {
   type LinearObservationStopBinding,
 } from './observation.ts';
 
-/** The inspector writes nothing; its pod workspace is only a bounded emptyDir. */
-const observationChildDiskMiB = 16;
 const maxDiagnosticBytes = 64 * 1024;
 
 const readChildFailure = (stderr: string): LinearObservationErrorCode | undefined => {
@@ -152,7 +150,7 @@ const runObservationInspector = async (
       unit: 'malm-observe-' + request.identity.replaceAll('-', ''),
       directory: scratch,
       entry: 'linear-inspector.js',
-      diskMiB: observationChildDiskMiB,
+      local: true as const,
       invocation,
     },
     signal,

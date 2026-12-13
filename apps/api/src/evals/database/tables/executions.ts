@@ -45,7 +45,6 @@ export const executions = malm
       inputs: typedJson(inputReferenceSchema, 'executions.inputs'),
       selection: typedJson(storedExecutionSelectionSchema, 'executions.selection').notNull(),
       status: text('status').$type<ExecutionStatus>().notNull(),
-      uses_plan_auth: boolean('uses_plan_auth').default(false).notNull(),
       /** The plan login this execution runs on; null means every agent uses a provider API key. */
       plan: text('plan').$type<PlanAuth>(),
       /** Per config agent, the agent that reviews its trials, resolved once at submission; null when no review model is served. */
@@ -98,10 +97,6 @@ export const executions = malm
       check(
         'executions_plan_check',
         sql.raw(`plan IS NULL OR plan IN (${enumValues(planAuthSchema)})`),
-      ),
-      check(
-        'executions_plan_auth_check',
-        sql`(${table.plan} IS NULL) = (${table.uses_plan_auth} = false)`,
       ),
       foreignKey({
         name: 'executions_org_id_fkey',

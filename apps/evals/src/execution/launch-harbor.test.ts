@@ -110,6 +110,37 @@ test('known LiteLLM noise is dropped and the runtime sees the local cost map', a
   expect(stderr.mock.calls).toStrictEqual([['runtime job exited 3: cost map=True\n']]);
 });
 
+test('the runtime child always has a PATH and HOME so it can start a container', async () => {
+  const python = join(root, 'malm-home', 'runtime', 'harbor-0.22.0', '.venv', 'bin', 'python');
+  await mkdir(join(python, '..'), { recursive: true });
+  await writeFile(
+    python,
+    '#!/bin/sh\nprintf \'PATH=%s HOME=%s\\n\' "$PATH" "$HOME" >&2\nexit 4\n',
+    {
+      mode: 0o755,
+    },
+  );
+  await chmod(python, 0o755);
+  process.env['MALM_TEST_RUNTIME_FILE'] = python;
+  const workspace = join(root, 'workspace');
+  const directory = join(workspace, 'execution');
+  await mkdir(directory, { recursive: true });
+  vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+  // An assignment carries the trial's secrets and nothing else, but Harbor runs
+  // `docker compose` itself, and the controller image installs the CLI outside
+  // Python's default /bin:/usr/bin fallback.
+  await expect(
+    launchHarbor({
+      directory,
+      workspaceDirectory: workspace,
+      environment: { TRIAL_MODEL_KEY: 'synthetic-trial-nonce' },
+      handleRequest: () => Promise.resolve({}),
+      cancelRequests: () => undefined,
+    }),
+  ).rejects.toThrow('(runtime job exited 4: PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp).');
+});
+
 test('a killed runtime job names the signal instead of "unknown"', async () => {
   const python = join(root, 'malm-home', 'runtime', 'harbor-0.22.0', '.venv', 'bin', 'python');
   await mkdir(join(python, '..'), { recursive: true });

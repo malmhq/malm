@@ -1,6 +1,5 @@
 import { CliError } from '../../../errors.ts';
 import { claudePlanProfile } from '../../../claude-plan/connection.ts';
-import { claudePlanSecretExists } from '../../../claude-plan/server-secret.ts';
 import {
   readClaudeContainerTokenForRun,
   tokenFileExists as claudeTokenFileExists,
@@ -10,8 +9,6 @@ import {
   chatgptPlanAvailable,
   readChatgptLogin,
 } from '../../../chatgpt-plan/login.ts';
-import { controllerNamespace, k3dTarget } from '../../../server/lifecycle.ts';
-import { readK3dServerState, readServerState } from '../../../server/state.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountArguments } from '../../account.ts';
@@ -21,8 +18,6 @@ import type { z } from 'zod';
 import type { PlanAuth } from '@malm/eval-contracts';
 import type { Submission } from './execute-request.ts';
 import {
-  createPlanSecret,
-  deletePlanSecret,
   removePlanLoginFiles,
   removePlanSecretRecord,
   writePlanLoginFile,
@@ -38,14 +33,8 @@ type PlanLoginUpload = {
   content: string;
   run: typeof runProcess;
 };
-type Cluster = { target: ReturnType<typeof k3dTarget>; namespace: string };
 
-/**
- * The plan login this request would use, when this machine runs the local server
- * itself. A k3d server records the plan as an operator Secret; a Compose server
- * keeps it as this machine's saved login file.
- */
-/** The saved login of an agent kind this eval runs is the plan on Compose. */
+/** The saved login of an agent kind this eval runs is the plan. */
 const composePlan = async (agents: readonly { kind: string }[]): Promise<PlanAuth | undefined> => {
   const kinds = new Set(agents.map((agent) => agent.kind));
   if (kinds.has('claude') && (await claudeTokenFileExists(claudePlanProfile))) {
@@ -59,37 +48,20 @@ type AgentKind = { kind: string };
 
 export const selectedPlan = async (
   accountOptions: AccountOptions,
-  { run, agents }: { run: typeof runProcess; agents: readonly AgentKind[] },
+  { agents }: { run: typeof runProcess; agents: readonly AgentKind[] },
 ): Promise<PlanAuth | undefined> => {
   if (!(await selectedLocalServer(accountOptions))) {
     return undefined;
   }
-  if ((await readServerState())?.runtime === 'compose') {
-    return composePlan(agents);
-  }
-  // The server-side Claude plan Secret lives in a k3d cluster, so no other
-  // runtime probes for one; a Compose plan login is a file on this machine.
-  if ((await readK3dServerState()) === undefined) {
-    return undefined;
-  }
-  // The cluster Secret, not the token file, says the plan is added.
-  return (await claudePlanSecretExists(run)) ? 'claude-plan' : undefined;
+  return composePlan(agents);
 };
 
-/**
- * A resumed request keeps its saved plan on a Compose server, where writing the
- * login file again is idempotent. A k3d Secret is created once and never
- * overwritten, so a resume never retries it.
- */
+/** A resumed request keeps its saved plan: writing the login file again is idempotent. */
 export const resumedPlan = async (
   accountOptions: AccountOptions,
   request: { auth?: { method: PlanAuth } | undefined },
-): Promise<PlanAuth | undefined> => {
-  if (!request.auth || !(await selectedLocalServer(accountOptions))) {
-    return undefined;
-  }
-  return (await readServerState())?.runtime === 'compose' ? request.auth.method : undefined;
-};
+): Promise<PlanAuth | undefined> =>
+  request.auth && (await selectedLocalServer(accountOptions)) ? request.auth.method : undefined;
 
 /**
  * The login content only for a new request that runs on the plan, so an eval
@@ -166,28 +138,9 @@ const recordPlan = (upload: PlanLoginUpload) =>
     plan: upload.plan,
   });
 
-/** Copy a k3d execution's plan token into the cluster Secret, as before. */
-const storeClusterPlanLogin = async (upload: PlanLoginUpload, cluster: Cluster): Promise<void> => {
-  const { submission, executionId, run, content } = upload;
-  try {
-    await recordPlan(upload);
-    await createPlanSecret({
-      run,
-      ...cluster,
-      executionId,
-      orgId: submission.binding.organization_id,
-      token: content,
-    });
-  } catch {
-    throw await planLoginFailure(upload, () =>
-      deletePlanSecret({ run, ...cluster, executionId }).catch(() => false),
-    );
-  }
-};
-
 /** Store the execution's plan login where the controller will read it. */
 export const storePlanLogin = async (upload: PlanLoginUpload): Promise<void> => {
-  const { accountOptions, submission, executionId, plan, run } = upload;
+  const { accountOptions, submission, executionId, plan } = upload;
   if (submission.receipt.request.auth === undefined) {
     return;
   }
@@ -198,20 +151,14 @@ export const storePlanLogin = async (upload: PlanLoginUpload): Promise<void> => 
       hint: 'Run malm server up again, then cancel the execution or let it fail without a plan login.',
     });
   }
-  if ((await readServerState())?.runtime === 'compose') {
-    // The controller reads this file under the same MALM_HOME it mounts.
-    try {
-      await recordPlan(upload);
-      await writePlanLoginFile(plan, executionId, upload.content);
-    } catch {
-      throw await planLoginFailure(upload, async () => {
-        await removePlanLoginFiles(executionId);
-        return true;
-      });
-    }
-    return;
+  // The controller reads this file under the same MALM_HOME it mounts.
+  try {
+    await recordPlan(upload);
+    await writePlanLoginFile(plan, executionId, upload.content);
+  } catch {
+    throw await planLoginFailure(upload, async () => {
+      await removePlanLoginFiles(executionId);
+      return true;
+    });
   }
-  const target = k3dTarget();
-  const cluster = { target, namespace: await controllerNamespace(run, target) };
-  await storeClusterPlanLogin(upload, cluster);
 };

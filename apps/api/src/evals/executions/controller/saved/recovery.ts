@@ -1,22 +1,11 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import {
-  controllerSavedJudgeInvocationSchema,
-  controllerReviewerPlacementSchema,
-} from '@malm/eval-contracts';
-import { readControllerSavedWork } from '../actions/saved.ts';
-import { controllerInClusterTokenPath } from '../control.ts';
-import { saveControllerFact } from '../state.ts';
-import { sandbox } from '../sandbox/adapter.ts';
-import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { captureSavedReviewer } from '../reviewers/capture.ts';
 import { stopSavedReviewer } from '../reviewers/runtime.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
-import { stageControllerSavedFiles } from './files.ts';
 import { savedOutput, type SavedReviewer, type SavedTrialSite } from './context.ts';
-import type { SavedInputs, SavedLaunch } from './launch.ts';
 
 /** The offline attempt to adopt or start: at most one may hold a finished checkpoint. */
 const recoveryTarget = async (directory: string) => {
@@ -62,64 +51,4 @@ export const inspectLaunchedReviewer = async (site: SavedTrialSite, reviewer: Sa
   site.target = await recoveryTarget(site.directory);
 };
 
-/** Rerun the reviewer offline on a captured reviewer unless its attempt already finished. */
-export const rerunOfflineReviewer = async (
-  site: SavedTrialSite,
-  inputs: SavedInputs,
-  launch: SavedLaunch,
-) => {
-  const { run, recovery, target } = site;
-  const { reviewer, model } = launch;
-  // A reviewer plan always carries the model credential it was frozen with.
-  if (!recovery || !reviewer?.identity || !model) {
-    return;
-  }
-  await reclaimTreeFromRuntime(target);
-  if (await savedOutput(target)) {
-    return;
-  }
-  await stageControllerSavedFiles(
-    run,
-    { directory: target, files: inputs.staged, authorization: site.authorization },
-    run.signal,
-  );
-  await inputs.observe();
-  const { cancelled } = await readControllerSavedWork(
-    run.pool,
-    run.scope,
-    run.action.automatic_trial_id,
-  );
-  const invocation = controllerSavedJudgeInvocationSchema.parse({
-    ...inputs.invocation,
-    protocol: 'controller_saved_judge_v1',
-    reviewer: launch.agent,
-    directory: target,
-    placement: controllerReviewerPlacementSchema.parse({
-      ...sandbox.grant(reviewer.operation.scope, reviewer.intent, reviewer.identity),
-      context_id: reviewer.operation.context_id,
-      environment: { ...reviewer.operation.environment, kubeconfig: controllerInClusterTokenPath },
-    }),
-    python: run.config.CONTROLLER_PYTHON,
-    model_base_url: model.base_url,
-    model_nonce: model.nonce,
-    recovery: { capture: recovery, status: cancelled ? 'cancelled' : 'unknown' },
-  });
-  await saveControllerFact(join(site.directory, 'recovery-requested-' + randomUUID() + '.json'), {
-    directory: target,
-    capture: recovery,
-    scope: run.scope,
-  });
-  const result = await runBoundedChild(
-    run.runtime,
-    {
-      unit: site.unit,
-      directory: target,
-      entry: 'controller-judge.js',
-      diskMiB: run.action.resources.disk_mib,
-      invocation,
-    },
-    run.signal,
-  );
-  await saveControllerFact(join(site.directory, 'recovery-exit-' + randomUUID() + '.json'), result);
-  await run.confirm(site.unit);
-};
+/** A controller-local reviewer has no sandbox to recover; nothing is replayed. */

@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { open, lstat, mkdir, readdir, rename } from 'node:fs/promises';
+import { open, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { inputPathSchema } from '@malm/eval-contracts';
 
@@ -47,17 +47,6 @@ export const openCaptureFile = async (directory: string, path: string, bytes: nu
   }
 };
 
-/** The vault prevents runtime users from changing files after the collector stops. */
-export const captureVault = async (root: string) => {
-  const vault = join(root, 'capture');
-  await mkdir(vault, { mode: 0o700, recursive: true });
-  const owner = await lstat(vault);
-  if (!owner.isDirectory() || owner.isSymbolicLink() || owner.uid !== 0 || owner.mode & 0o077) {
-    throw new Error('Capture vault is not privately owned.');
-  }
-  return vault;
-};
-
 /** Makes a staged capture tree read-only and durable before it takes custody. */
 export const sealCaptureTree = async (path: string): Promise<void> => {
   for (const entry of await readdir(path, { withFileTypes: true })) {
@@ -72,21 +61,4 @@ export const sealCaptureTree = async (path: string): Promise<void> => {
   } finally {
     await handle.close();
   }
-};
-
-export const takeCaptureCustody = async (root: string, source: string, owner = 2000) => {
-  const vault = await captureVault(root);
-  const info = await lstat(source);
-  if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== owner || info.mode & 0o222) {
-    throw new Error('Capture output is not a sealed runtime directory.');
-  }
-  const destination = join(vault, 'sealed');
-  await rename(source, destination);
-  const directory = await open(vault, directoryFlags);
-  try {
-    await directory.sync();
-  } finally {
-    await directory.close();
-  }
-  return destination;
 };

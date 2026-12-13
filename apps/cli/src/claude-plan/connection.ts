@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { malmHome } from '../home.ts';
 
-/** The one token file `eval execute` copies into each plan execution's Secret. */
+/** The saved Claude plan login this machine keeps. */
 export const claudePlanProfile = 'default';
 
 export const claudePlanConfigDir = (profile: string) =>

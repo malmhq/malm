@@ -7,8 +7,8 @@ export const planSecretRecordSchema = z.strictObject({
   execution_id: z.uuid(),
   evaluation_id: z.uuid(),
   org_id: z.uuid(),
-  /** The plan login this machine wrote for the execution; absent for an older record. */
-  plan: planAuthSchema.optional(),
+  /** The plan login this machine wrote for the execution. */
+  plan: planAuthSchema,
 });
 export type PlanSecretRecord = z.infer<typeof planSecretRecordSchema>;
 

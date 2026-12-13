@@ -82,7 +82,7 @@ test('deleting a recorded Compose plan removes its login files without kubectl',
   await record();
   await writePlanLoginFile('claude-plan', executionId, token);
   const run = vi.fn();
-  expect(await deleteRecordedPlanSecret(accountOptions, executionId, { run })).toStrictEqual(true);
+  expect(await deleteRecordedPlanSecret(executionId)).toStrictEqual(true);
   expect(run).not.toHaveBeenCalled();
   expect(await readPlanSecretRecord(executionId)).toBeUndefined();
   await expect(readFile(planLoginFilePath('claude-plan', executionId), 'utf8')).rejects.toThrow();

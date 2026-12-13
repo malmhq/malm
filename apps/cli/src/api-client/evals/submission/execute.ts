@@ -1,10 +1,7 @@
 import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { readDefinition, scopeFor } from '../setup/definition.ts';
-import { serverError } from '../../../server/failures.ts';
 import { runProcess } from '../../../server/process.ts';
-import { ensureEvalRuntimeImages } from '../../../server/runtime-images.ts';
-import { readyLocalServerOrigin } from '../../origin.ts';
 import type { z } from 'zod';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
@@ -22,34 +19,6 @@ import { acceptExecution } from './execute-response.ts';
 import type { executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
-
-/** A local server downloads runtime images in the background; wait only for this eval's. */
-const awaitLocalRuntimeImages = async (
-  account: Awaited<ReturnType<typeof loadAccount>>,
-  evaluation: string,
-  run: typeof runProcess,
-) => {
-  if (account.origin !== (await readyLocalServerOrigin())) {
-    return;
-  }
-  const { config } = await readDefinition(account, evaluation);
-  try {
-    await ensureEvalRuntimeImages(
-      run,
-      config.agents.map((agent) => agent.kind),
-      (message) => process.stderr.write(`${message}\n`),
-    );
-  } catch (error) {
-    if (error instanceof CliError) {
-      throw error;
-    }
-    throw serverError(
-      'SERVER_IMAGE_PULL_FAILED',
-      `The runtime images this eval needs could not be prepared: ${error instanceof Error ? error.message : String(error)}`,
-      'Check that Docker is installed and running and that ~/.malm is writable, then run malm eval run again.',
-    );
-  }
-};
 
 /** Accept the submission and store the plan login the controller will read. */
 const acceptWithPlanLogin = async ({
@@ -147,7 +116,6 @@ const submitEvaluation = async (
       await previewOnPlan(target, plan),
     );
   }
-  await awaitLocalRuntimeImages(account, options.evaluation, run);
   const receipt = saved ?? (await createReceipt(target, { ...options, plan }, selection));
   const login = await readPlanLogin(plan, receipt.receipt.request);
   const submission = { ...target, ...receipt };

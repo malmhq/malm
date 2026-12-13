@@ -47,7 +47,7 @@ const providerModelRule = async ({
   if (secret.provider !== 'anthropic') {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or a Kubernetes sandbox.`,
+      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or the local Docker sandbox.`,
     );
   }
   const name = await ensureProviderModelSecret({
@@ -79,6 +79,40 @@ export const requireProviderPlanSupport = (
       hint: `Plan logins work on the local Docker sandbox only. Add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then retry the execution on an API key.`,
     },
   );
+};
+
+/**
+ * A delivered sandbox has no proxy to swap a placeholder for the real key, so the
+ * organization's model secret itself travels in the trial's credential variable.
+ * The value is redacted from every recorded output like a trial secret.
+ */
+const deliveredModelKey = async ({
+  config,
+  pool,
+  scope,
+  member,
+  modelKey,
+}: {
+  config: ExecutionControllerConfig;
+  pool: Database;
+  scope: ControllerScope;
+  member: RuntimeMember;
+  modelKey: string;
+}) => {
+  if (modelKey !== 'delivered') {
+    return '';
+  }
+  // A plan run carries its own login; the provider secret is not its credential.
+  if (member.work.plan) {
+    return '';
+  }
+  const secret = await controllerModelSecret({
+    pool,
+    keysFile: config.CONNECTION_KEYS_FILE,
+    orgId: scope.org_id,
+    agent: member.agent,
+  });
+  return secret.value;
 };
 
 /**
@@ -120,10 +154,15 @@ export const prepareProviderRuntime = async ({
           signal: shutdown,
         })
       : undefined;
-  if (key) {
-    // The provider key enters the runtime child's environment, so redact it from any exit.
-    launchSecretValues.push(key);
-  }
+  const delivered = await deliveredModelKey({
+    config,
+    pool,
+    scope,
+    member,
+    modelKey: profile.modelKey,
+  });
+  // Both keys enter the runtime child's environment, so redact them from any exit.
+  launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));
   const keyFile = key ? providerKeyPath(member.root) : undefined;
   const launch = await prepareProviderLaunch({
     config,
@@ -147,6 +186,7 @@ export const prepareProviderRuntime = async ({
     key,
     labels: launch.intent.labels,
     ...(modelSecret ? { modelSecret } : {}),
+    ...(delivered ? { deliveredModelKey: delivered } : {}),
   };
 };
 

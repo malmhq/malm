@@ -3,13 +3,6 @@ import { parseJson } from '@malm/contracts';
 import type { JsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { OwnedContainerError, containerEngineVersionSchema } from './containers.schema.ts';
-
-export const dockerEnvironment = {
-  PATH: '/usr/local/bin:/usr/bin:/bin',
-  HOME: '/var/lib/malm',
-  LANG: 'C.UTF-8',
-  LC_ALL: 'C.UTF-8',
-};
 const rawEngineJson = async <T extends z.ZodType>(
   method: 'GET' | 'POST' | 'DELETE',
   path: string,

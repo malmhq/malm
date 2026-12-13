@@ -1,6 +1,5 @@
 import { removeServerApiKey } from '../api-key-file.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
-import { removeK3dServer } from '../lifecycle/down.ts';
 import { runProcess } from '../process.ts';
 import type { runProcess as runProcessType } from '../process.ts';
 import type { ComposeServerState } from '../server.schema.ts';
@@ -25,8 +24,6 @@ export type ComposeDownResult = {
   images?: { removed: number; bytes: number };
   warnings: string[];
 };
-
-export type K3dDownResult = Awaited<ReturnType<typeof removeK3dServer>> & { runtime: 'k3d' };
 
 const imageReferences = (record: ComposeServerState | undefined): string[] =>
   record?.images === undefined
@@ -141,26 +138,16 @@ const removeComposeServer = async (
 };
 
 /**
- * Remove whichever local server this machine recorded: the Compose project this
- * version installs, or the Kubernetes install an older version left behind.
- * The caller holds the local server mutation lock, so `reset` can reuse it.
+ * Remove the Compose local server this machine recorded. The caller holds the
+ * local server mutation lock, so `reset` can reuse it.
  */
-export const removeLocalServer = async (
+export const removeLocalServer = (
   options: { removeImages?: boolean },
   run: Run,
-): Promise<ComposeDownResult | K3dDownResult> => {
-  const record = await readServerState();
-  if (record?.runtime === 'k3d') {
-    return {
-      runtime: 'k3d',
-      ...(await removeK3dServer({ run, removeImages: options.removeImages === true })),
-    };
-  }
-  return removeComposeServer(options, run);
-};
+): Promise<ComposeDownResult> => removeComposeServer(options, run);
 
 export const serverDown = async (
   options: { removeImages?: boolean } = {},
   dependencies: { run?: Run } = {},
-): Promise<ComposeDownResult | K3dDownResult> =>
+): Promise<ComposeDownResult> =>
   withServerMutationLock(() => removeLocalServer(options, dependencies.run ?? runProcess));

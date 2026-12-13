@@ -6,6 +6,6 @@ export type EvaluationCommandContext = {
   account: () => z.infer<typeof accountOptionsSchema>;
   mode: () => OutputMode;
   packageRoot: string;
-  /** Cleans up plan Secrets whose execution already ended, after the commands that start or end one. */
+  /** Cleans up plan logins whose execution already ended, after the commands that start or end one. */
   sweepAfter: () => Promise<void>;
 };

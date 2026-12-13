@@ -5,7 +5,7 @@ import type { executionSchema } from '@malm/eval-contracts';
 import { loadAccount, accountArguments } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { apiClientError } from '../../client.ts';
-import { executionReadError, readExecution, executionSummary, cancelExecution } from './access.ts';
+import { executionReadError, readExecution, executionSummary } from './access.ts';
 import { watchOptionsSchema } from './execution.schema.ts';
 import { readResults } from '../results/results.ts';
 import { deleteRecordedPlanSecret, readPlanSecretRecord } from '../submission/plan-secret.ts';
@@ -100,13 +100,6 @@ const watchResult = (state: WatchState, end: WatchEnd) => {
   };
 };
 
-const cleanupPlanSecret = async (state: WatchState) => {
-  if (!(await readPlanSecretRecord(state.options.execution))) {
-    return;
-  }
-  await deleteRecordedPlanSecret(state.accountOptions, state.options.execution).catch(() => false);
-};
-
 // A terminal top-level status can still report cleanup that is explicitly
 // pending; keep observing until the acknowledgement or reviewer cleanup clears.
 const releasePending = (status: Execution['kubernetes_status']) =>
@@ -122,8 +115,15 @@ const cleanupPending = (execution: Execution) => {
   );
 };
 
+const cleanupPlanLogin = async (state: WatchState) => {
+  if (!(await readPlanSecretRecord(state.options.execution))) {
+    return;
+  }
+  await deleteRecordedPlanSecret(state.options.execution).catch(() => false);
+};
+
 const completedResult = async (state: WatchState, execution: Execution) => {
-  await cleanupPlanSecret(state);
+  await cleanupPlanLogin(state);
   const result = await readResults(
     state.accountOptions,
     { evaluation: state.options.evaluation, execution: state.options.execution, check: true },
@@ -145,7 +145,7 @@ const settledResult = async (state: WatchState, execution: Execution) => {
     return await completedResult(state, execution);
   }
   if (!pending && ['failed', 'cancelled'].includes(execution.status)) {
-    await cleanupPlanSecret(state);
+    await cleanupPlanLogin(state);
     return watchResult(state, { reason: 'terminal', exitCode: 3 });
   }
   return null;
@@ -172,7 +172,7 @@ const watchStep = async (
   onUpdate?.(current);
   if (options.once) {
     if (['completed', 'failed', 'cancelled'].includes(current.status)) {
-      await cleanupPlanSecret(state);
+      await cleanupPlanLogin(state);
     }
     return watchResult(state, { reason: 'once', exitCode: 0 });
   }
@@ -182,25 +182,15 @@ const watchStep = async (
   return await settledResult(state, current);
 };
 
-const abortedResult = async (state: WatchState) => {
-  const { options } = state;
-  if (state.signal?.aborted && (await readPlanSecretRecord(options.execution))) {
-    // A CLI-owned plan Secret dies with its local observation.
-    await cancelExecution(state.accountOptions, {
-      evaluation: options.evaluation,
-      execution: options.execution,
-    }).catch(() => undefined);
-    await cleanupPlanSecret(state);
-  }
-  return watchResult(state, {
+const abortedResult = (state: WatchState) =>
+  watchResult(state, {
     reason: state.signal?.aborted ? 'interrupted' : 'timeout',
     exitCode: state.signal?.aborted ? 130 : 1,
   });
-};
 
-const watchFailure = async (state: WatchState, error: unknown) => {
+const watchFailure = (state: WatchState, error: unknown) => {
   if (state.observation.aborted) {
-    return await abortedResult(state);
+    return abortedResult(state);
   }
   if (error instanceof CliError) {
     if (error.code === 'RESULT_CHANGED') {
@@ -255,6 +245,6 @@ export const watchExecution = async (
       await setTimeout(options.interval * 1000, undefined, { signal: observation });
     }
   } catch (error) {
-    return await watchFailure(state, error);
+    return watchFailure(state, error);
   }
 };

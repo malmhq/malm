@@ -62,10 +62,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   await writeServerState({
     schema_version: 2,
-    runtime: 'k3d',
-    cluster: 'malm',
-    registry: 'malm-registry',
-    registry_created: false,
+    runtime: 'compose',
     status: 'ready',
     port: 3100,
     origin: 'http://127.0.0.1:3100',

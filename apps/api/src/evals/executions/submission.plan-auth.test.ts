@@ -78,16 +78,6 @@ test('a ChatGPT plan needs a Codex agent and stores its own kind', () => {
   ).toStrictEqual('TRIAL_PLAN_UNSUPPORTED');
 });
 
-test('the stored row carries only a plan flag and kind, never a credential', () => {
-  expect(executions.uses_plan_auth.columnType).toStrictEqual('PgBoolean');
-  expect(executions.uses_plan_auth.notNull).toStrictEqual(true);
-  expect(executions.plan.columnType).toStrictEqual('PgText');
-  expect(executions.plan.notNull).toStrictEqual(false);
-  expect(
-    Object.keys(executions).filter((name) => /token|secret|credential/iu.test(name)),
-  ).toStrictEqual([]);
-});
-
 test('plan auth needs a Claude agent but allows others beside it, repeated or not', () => {
   const codex = { ...agent, kind: 'codex' as const };
   const opencode = { ...agent, kind: 'opencode' as const };

@@ -19,7 +19,6 @@ export const controllerWorkRowSchema = z.object({
   candidate: preparedEvalCandidateSchema,
   selection: z.array(trialSelectionSchema),
   selection_manifest: trialSelectionManifestSchema.nullable(),
-  plan_auth: z.boolean().nullable(),
   plan: planAuthSchema.nullable(),
   resources: executionResourcesSchema,
   work_request: workRequestSchema,

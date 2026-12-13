@@ -71,12 +71,17 @@ describe('the compose project the CLI renders', () => {
     expect(parsed.services['object-store'].command[0]).toBe('mini');
   });
 
-  test('mounts the Docker socket and MALM_HOME into the controller', async () => {
+  test('mounts the Docker socket, MALM_HOME and the local preparation root into the controller', async () => {
     const parsed = await composeTemplate();
     expect(parsed.services.controller.volumes).toContain(
       '${MALM_DOCKER_SOCKET}:/var/run/docker.sock',
     );
     expect(parsed.services.controller.volumes).toContain('${MALM_HOME}:${MALM_HOME}');
+    // Local preparation stages and bind-mounts its install check here, so the
+    // one-shot controller-state service creates the fixed work root.
+    expect(parsed.services.controller.volumes).toContain(
+      '${MALM_HOME}/server/controller/work:/var/lib/malm/work',
+    );
   });
 
   test('boots from its shipped environment without Kubernetes settings', async () => {
@@ -92,8 +97,8 @@ describe('the compose project the CLI renders', () => {
       CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/eval',
     });
     expect(config.CONTROLLER_ADMISSION_ENABLED).toBe('1');
-    expect(config.CONTROLLER_COMPUTE_IMAGE).toBeUndefined();
-    expect(config.CONTROLLER_KUBECONFIG).toBeUndefined();
+    expect(environment).not.toHaveProperty('CONTROLLER_COMPUTE_IMAGE');
+    expect(environment).not.toHaveProperty('CONTROLLER_KUBECONFIG');
   });
   test('keeps the database init script readable by the Postgres container', async () => {
     const script = join(template, 'postgres-init/010-runtime-role.sh');
