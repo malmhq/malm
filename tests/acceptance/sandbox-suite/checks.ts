@@ -19,8 +19,15 @@ import {
   type MalmLoop,
   type TrialIds,
 } from './malm.ts';
-import { listSandboxes, probeModelKey, waitForNoSandboxes } from './sandbox-probe.ts';
 import {
+  crashController,
+  listAttemptProjects,
+  listSandboxes,
+  probeModelKey,
+  waitForNoSandboxes,
+} from './sandbox-probe.ts';
+import {
+  describeAttempts,
   describeEvidence,
   describeKey,
   describeLeftovers,
@@ -372,6 +379,55 @@ const rowsForCancel = async (
   });
 };
 
+const rememberAttempts = async (run: SuiteContext, trial: TrialIds, seen: Set<string>) => {
+  for (const project of await listAttemptProjects(run.loop.repoRoot, trial.execution)) {
+    seen.add(project);
+  }
+};
+
+/** Poll until the execution ends, remembering every attempt that ever had a sandbox. */
+const watchAttempts = async (
+  run: SuiteContext,
+  trial: TrialIds,
+  seen: Set<string>,
+): Promise<string> => {
+  const deadline = Date.now() + run.loop.timeoutMs;
+  let status = await executionStatus(run.loop, trial);
+  while (!isTerminalStatus(status) && Date.now() < deadline) {
+    await rememberAttempts(run, trial, seen);
+    await sleep(pollIntervalMs);
+    status = await executionStatus(run.loop, trial);
+  }
+  assertFinished(status, run.loop.timeoutMs / 1000);
+  return status;
+};
+
+/** Real-trial only: the controller dies mid-trial, and the trial reruns once, never resumes. */
+const rowsForRerun = async (run: SuiteContext, prepared: PreparedEval): Promise<readonly Row[]> => {
+  const trial = track(run, await startTrial(run.loop, prepared));
+  return await withTrial(run.loop, trial, async () => {
+    const seen = new Set<string>();
+    const deadline = Date.now() + Math.min(run.loop.timeoutMs, 600_000);
+    while (seen.size === 0 && Date.now() < deadline) {
+      await rememberAttempts(run, trial, seen);
+      await sleep(pollIntervalMs);
+    }
+    if (seen.size === 0) {
+      throw new Error('The trial never started a sandbox, so the controller was not stopped.');
+    }
+    await crashController(run.loop.repoRoot);
+    const status = await watchAttempts(run, trial, seen);
+    await waitForSettled(run.loop, trial);
+    return [
+      toRow(run, {
+        check: checkOf(run, 'rerun'),
+        observed: { ...emptyObservation(), status, attemptsSeen: seen.size },
+        actual: describeAttempts(status, seen.size),
+      }),
+    ];
+  });
+};
+
 const rowsForLeftovers = async (run: SuiteContext): Promise<readonly Row[]> => {
   const count = await waitForNoSandboxes(
     run.loop.repoRoot,
@@ -429,6 +485,8 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   );
   run.notify(`Cancel mid-trial ${passing.pick.name}`);
   rows.push(...(await attempt(run, ['cancel'], () => rowsForCancel(run, passing))));
+  run.notify(`Controller stopped mid-trial ${passing.pick.name}`);
+  rows.push(...(await attempt(run, ['rerun'], () => rowsForRerun(run, passing))));
   run.notify('Waiting for sandboxes to stop');
   rows.push(...(await attempt(run, ['leftovers'], () => rowsForLeftovers(run))));
   const order = new Map(run.checks.map((check, index) => [check.id, index]));
