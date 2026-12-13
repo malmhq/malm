@@ -93,9 +93,9 @@ export const environmentCredentials = (config: EvalConfig) => {
     // has no organization-wide binding record to resolve against.
     return {
       reference,
-      source: model ? ('operator_model_gateway' as const) : ('organization_binding' as const),
-      configured: model ? null : false,
-      enabled: model ? null : false,
+      source: 'organization_binding' as const,
+      configured: false,
+      enabled: false,
       purpose: model ? 'model-provider' : null,
       configured_destination: null,
       destination_authorization: 'not_checked' as const,

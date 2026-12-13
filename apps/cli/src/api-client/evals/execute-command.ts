@@ -33,7 +33,6 @@ const previewLimitFields = (result: Preview) =>
 
 const previewModelFields = (result: Preview) =>
   [
-    ['Models served', result.gateway_models?.join(', ') ?? 'Not declared by this server'],
     [
       'Timeouts',
       `Preparation ${result.preparation_timeout_seconds === 0 ? 'no fixed deadline' : `${String(result.preparation_timeout_seconds)}s`} · task execution ${result.resources.timeout_seconds === 0 ? 'no fixed deadline' : `${String(result.resources.timeout_seconds)}s`}`,
@@ -41,7 +40,7 @@ const previewModelFields = (result: Preview) =>
   ] as const;
 
 const credentialState = (item: Preview['credentials'][number]) =>
-  `${item.reference}: ${item.source === 'operator_model_gateway' ? 'operator gateway, unchecked' : !item.configured ? 'missing' : !item.enabled ? 'disabled' : 'configured, delivery unchecked'}`;
+  `${item.reference}: ${!item.configured ? 'missing' : !item.enabled ? 'disabled' : 'configured, delivery unchecked'}`;
 
 const previewAccessFields = (result: Preview) =>
   [

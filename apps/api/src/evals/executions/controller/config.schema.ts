@@ -11,8 +11,6 @@ import {
   controllerRuntimeGroupSchema,
 } from '@malm/eval-contracts';
 
-const privateIpv4 = (a?: number, b?: number) =>
-  a === 10 || (a === 172 && b !== undefined && b >= 16 && b <= 31) || (a === 192 && b === 168);
 const noCredentialsQueryOrHash = (url: URL) =>
   !url.username && !url.password && !url.search && !url.hash;
 const absolute = z
@@ -118,31 +116,6 @@ export const executionControllerConfigSchema = z
       .max(1024)
       .regex(/^[^\s@]+@sha256:[a-f0-9]{64}$/u)
       .optional(),
-    CONTROLLER_MODEL_BASE_URL: z
-      .url()
-      .refine((value) => {
-        const url = new URL(value);
-        const [a, b] = url.hostname.split('.').map(Number);
-        return (
-          url.protocol === 'https:' &&
-          value === url.origin &&
-          z.ipv4().safeParse(url.hostname).success &&
-          Number(url.port) >= 1024 &&
-          privateIpv4(a, b)
-        );
-      })
-      .optional(),
-    CONTROLLER_MODEL_CA_FILE: absolute.optional(),
-    /**
-     * The chart-managed model gateway's namespace. The controller names the
-     * gateway pods' namespace in the per-trial egress policy because a Service
-     * ClusterIP never matches after DNAT.
-     */
-    CONTROLLER_MODEL_GATEWAY_NAMESPACE: z
-      .string()
-      .regex(/^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/u)
-      .max(63)
-      .optional(),
     CONTROLLER_PROTECTED_ADDRESSES: jsonEnv(
       z
         .array(z.union([z.ipv4(), z.ipv6()]))
@@ -209,9 +182,9 @@ export type ExecutionControllerConfig = z.infer<typeof executionControllerConfig
 export const computeNamespace = (config: ExecutionControllerConfig) =>
   config.CONTROLLER_REHEARSAL === '1' ? 'malm-rehearsal' : config.CONTROLLER_NAMESPACE;
 
-/** A rehearsal without a real model endpoint serves models from its fixture. */
+/** A rehearsal serves models from its fixture instead of a real provider. */
 export const rehearsalModelFixture = (config: ExecutionControllerConfig) =>
-  config.CONTROLLER_REHEARSAL === '1' && !config.CONTROLLER_MODEL_BASE_URL;
+  config.CONTROLLER_REHEARSAL === '1';
 
 export const controllerStateOwnerSchema = z
   .object({

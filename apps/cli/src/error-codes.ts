@@ -4,19 +4,12 @@
  * that boundary and are not declared here.
  */
 export const cliErrorCodes = {
-  ACTIVE_EXECUTIONS_QUERY_FAILED:
-    'The local server could not list its running executions before changing the controller or AI providers.',
   ADMIN_CREATE_FAILED: 'Creating the first local server admin failed.',
   ADMIN_ENTRY_MISSING: 'The local server API image does not contain the built-in admin command.',
   ADMIN_RESPONSE_INVALID: 'The local server admin command did not report the created admin.',
-  AI_PROVIDER_ACTIVE_EXECUTIONS: 'Executions are active, so the AI providers were not changed.',
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
   AI_PROVIDER_CLI_FAILED: 'The Claude Code CLI could not be started.',
   AI_PROVIDER_CLI_MISSING: 'The Claude Code CLI is not installed or not on PATH.',
-  AI_PROVIDER_CONFIRMATION_REQUIRED: 'Removing an AI provider needs confirmation.',
-  AI_PROVIDER_MISSING: 'No AI provider credential is set for the models this evaluation needs.',
-  AI_PROVIDER_MODEL_UNKNOWN: 'The model is not one the local server prices for that provider.',
-  AI_PROVIDER_REMOTE_UNSUPPORTED: 'AI providers can be managed only on the local server.',
   AI_PROVIDER_SECRET_FAILED: 'A Claude plan Secret could not be checked, saved or removed.',
   AI_PROVIDER_SETUP_FAILED: 'claude setup-token did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',
@@ -137,23 +130,6 @@ export const cliErrorCodes = {
   LOGIN_REFRESH_UNAVAILABLE: 'Could not refresh the saved sign-in.',
   LOGS_UNAVAILABLE: 'Streaming local server logs stopped with an error.',
   LOW_MEMORY: 'Docker has too little memory for the local server.',
-  MODEL_CONFIG_INVALID: 'This CLI built a model gateway configuration the gateway would reject.',
-  MODEL_CONFIG_QUERY_FAILED: 'kubectl could not check the local server model gateway Secret.',
-  MODEL_CONFIG_SECRET_EXISTS:
-    'A model gateway Secret already exists on the local server but this CLI did not create it.',
-  MODEL_CONFIG_WRITE_FAILED: 'The local server model gateway Secret could not be created.',
-  MODEL_FILTER_INVALID: 'The model-list filter or cursor is invalid.',
-  MODEL_GATEWAY_ADDRESS_INVALID:
-    'The local server model gateway Service address is not a private IPv4 address.',
-  MODEL_GATEWAY_QUERY_FAILED: 'kubectl could not read the local server model gateway address.',
-  MODEL_GATEWAY_TLS_DELETE_FAILED:
-    'The local server model gateway TLS Secret could not be reissued.',
-  MODEL_GATEWAY_TLS_NOT_OWNED:
-    "The model gateway TLS Secret does not carry this release's model gateway labels.",
-  MODEL_GATEWAY_TLS_QUERY_FAILED:
-    'kubectl could not check the local server model gateway TLS Secret.',
-  MODEL_ID_INVALID: 'The model ID is not in provider/model form.',
-  MODEL_PRICE_UNAVAILABLE: 'No stored price exists for this exact model.',
   NAMESPACE_CREATE_FAILED: 'The local server malm namespace could not be created.',
   NAMESPACE_QUERY_FAILED: 'kubectl could not check the local server malm namespace.',
   NETWORK_DELETE_FAILED: 'The local server k3d Docker network could not be deleted.',
@@ -286,9 +262,6 @@ export const cliErrorCodes = {
   UPDATE_FAILED: 'The Malm CLI could not be updated.',
   UPLOAD_CONFLICT: 'The saved upload plan is missing, changed or belongs to another revision.',
   UPLOAD_INVALID: 'The upload acknowledgement differs from its file.',
-  USAGE_CURSOR_PERIOD_REQUIRED:
-    'Following a usage cursor requires the original since and until timestamps.',
-  USAGE_RANGE_INVALID: 'The usage range or page options are invalid.',
 } as const satisfies Record<string, string>;
 
 export type CliErrorCode = keyof typeof cliErrorCodes;

@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { required } from '../failures.ts';
 import { apiImageRepository, helmImage } from '../images.ts';
 import { secretKeysSecretName } from '../secret-keys.ts';
-import { modelConfigSecretName, modelGatewayOrigin } from '../model-gateway.ts';
 import type { runProcess } from '../process.ts';
 import { serverDirectory, serverKubeconfigPath } from '../state.ts';
 import {
   apiNodePort,
   kubeconfigMount,
-  modelGatewayTlsSecretName,
   network,
   serverContext,
   serverNamespace,
@@ -17,19 +15,7 @@ import {
   serverRelease,
 } from './names.ts';
 
-/** What the second install phase adds once the gateway Service has an address. */
-export type ModelGatewayChartValues = {
-  /** The gateway Service ClusterIP the controller calls. */
-  address?: string;
-  /** Names the provider routes in the config Secret; a change rolls the gateway, which reads the Secret only at startup. */
-  configRevision?: string;
-};
-
-const chartValues = (options: {
-  port: number;
-  tag: string;
-  modelGateway?: ModelGatewayChartValues;
-}): string[] => [
+const chartValues = (options: { port: number; tag: string }): string[] => [
   '--set',
   `image.repository=${apiImageRepository}`,
   '--set',
@@ -50,42 +36,10 @@ const chartValues = (options: {
   // chart mounts its file; key material never enters Helm values.
   '--set',
   `secretKeys.existingSecret=${secretKeysSecretName}`,
-  ...(options.modelGateway
-    ? [
-        '--set',
-        'modelGateway.enabled=true',
-        '--set',
-        `modelGateway.modelConfig.existingSecret=${modelConfigSecretName}`,
-        '--set',
-        `controller.model.ca.existingSecret=${modelGatewayTlsSecretName}`,
-        ...(options.modelGateway.address === undefined
-          ? []
-          : [
-              '--set',
-              `controller.model.baseUrl=${modelGatewayOrigin(options.modelGateway.address)}`,
-              '--set',
-              `modelGateway.tls.ipAddresses[0]=${options.modelGateway.address}`,
-              // The escaped dot makes `malm.io/gateway-address` one Helm key. It
-              // changes the pod template, so the gateway restarts and its init
-              // container copies the reissued certificate.
-              '--set',
-              `modelGateway.podAnnotations.malm\\.io/gateway-address=${options.modelGateway.address}`,
-            ]),
-        ...(options.modelGateway.configRevision === undefined
-          ? []
-          : [
-              '--set',
-              `modelGateway.podAnnotations.malm\\.io/model-config-revision=${options.modelGateway.configRevision}`,
-            ]),
-      ]
-    : []),
   // Every local server sets this, with or without a plan: it allows a Claude plan token
   // in a Secret and the loopback OAuth redirect above. Malm Cloud never does.
   '--set',
   'api.localPlanSecrets=true',
-  // No models until the controller is on; `localControllerValues` names them.
-  '--set-json',
-  'api.executionModels=[]',
 ];
 
 export const installChart = async (
@@ -94,9 +48,8 @@ export const installChart = async (
     source: string;
     port: number;
     tag: string;
-    /** `upgrade` is the second phase, after the gateway Service address is known. */
+    /** `upgrade` is the second phase, after the first install. */
     phase?: 'replace' | 'upgrade';
-    modelGateway?: ModelGatewayChartValues;
     controllerValues?: string[];
   },
 ): Promise<void> => {

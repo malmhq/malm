@@ -10,7 +10,7 @@ import {
   controllerKubectl,
 } from '../../executions/controller/control.ts';
 
-/** The server-side token `malm ai-providers add claude-plan` keeps in the release namespace. */
+/** The server-side Claude plan token the operator keeps in the release namespace. */
 const serverPlanSecret = { name: 'malm-claude-plan', key: 'oauth-token' } as const;
 const managedBy = 'malm-controller';
 
@@ -23,7 +23,7 @@ const planSecretError = (action: string) =>
   new ApiError(
     409,
     'TRIAL_PLAN_SECRET_READ_FAILED',
-    `The analysis copy of the Claude plan token could not be ${action}. Check that the plan is added with malm ai-providers add claude-plan, then retry the analysis.`,
+    `The analysis copy of the Claude plan token could not be ${action}. Check that the server operator saved the plan, then retry the analysis.`,
   );
 
 let swept: Promise<void> | undefined;

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, pgPolicy, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { api, malm, authRole, executionController, gateway, operator } from './roles.ts';
+import { api, malm, authRole, executionController, operator } from './roles.ts';
 import { organization } from './auth.ts';
 import { enumValues } from './typed-json.ts';
 import { organizationStatusSchema, type OrganizationStatus } from './schemas.schema.ts';
@@ -47,21 +47,6 @@ export const organizations = malm
         for: 'all',
         to: executionController,
         using: sql`${table.id} = current_setting('malm.org_id', true)::uuid`,
-        withCheck: sql`${table.id} = current_setting('malm.org_id')::uuid`,
-      }),
-      pgPolicy('organizations_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.id} = current_setting('malm.org_id')::uuid`,
-      }),
-      // Row locking under RLS needs an UPDATE policy; the gateway only holds
-      // `FOR SHARE` before authorizing a live model call.
-      pgPolicy('organizations_gateway_lock', {
-        as: 'permissive',
-        for: 'update',
-        to: gateway,
-        using: sql`${table.id} = current_setting('malm.org_id')::uuid`,
         withCheck: sql`${table.id} = current_setting('malm.org_id')::uuid`,
       }),
       // The operator suspends and resumes one organization by id.

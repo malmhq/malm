@@ -15,7 +15,6 @@ import { authenticateRequests } from './auth/request-auth.ts';
 import { identityRoute } from './auth/identity-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import { evaluationRoutes } from './evals/definitions/routes.ts';
-import { modelUsageRoutes } from './evals/model-gateway/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
 import { analysisRoutes } from './evals/analysis/routes.ts';
@@ -68,8 +67,6 @@ type ServerOptions = {
     resolveSecrets?: NonNullable<Parameters<typeof publicationRoutes>[2]['resolveSecrets']>;
   };
   localPlanSecrets?: boolean;
-  executionModels?: readonly string[];
-  reviewModels?: readonly string[];
   browserReport?: BrowserReportAccess;
 };
 
@@ -118,24 +115,13 @@ const storageRoutes = (
       },
     });
   }
-  analysisRoutes(
-    publicApi,
-    withTenant,
-    storage.store,
-    storage.bucket,
-    options.browserReport,
-    options.reviewModels,
-  );
+  analysisRoutes(publicApi, withTenant, storage.store, storage.bucket, options.browserReport);
   executionRoutes(publicApi, {
     withTenant,
     store: storage.store,
     bucket: storage.bucket,
     traceparent,
-    options: {
-      localPlanSecrets: options.localPlanSecrets === true,
-      ...(options.executionModels ? { executionModels: options.executionModels } : {}),
-      ...(options.reviewModels ? { reviewModels: options.reviewModels } : {}),
-    },
+    options: { localPlanSecrets: options.localPlanSecrets === true },
   });
   savedActionRoutes(publicApi, withTenant, { ...storage, traceparent });
 };
@@ -201,7 +187,6 @@ export const buildServers = async (options: ServerOptions) => {
     requireAdmin: options.builtInCli.requireAdmin,
   });
   evaluationRoutes(publicApi, withTenant);
-  modelUsageRoutes(publicApi, withTenant);
   attemptHistoryRoutes(publicApi, withTenant);
   storageRoutes(publicApi, options, {
     withTenant,

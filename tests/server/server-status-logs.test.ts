@@ -37,16 +37,6 @@ describe('server status', () => {
       })),
     });
 
-  // A server with no provider: nothing served, reviews off.
-  const noProviders = {
-    providers: ['anthropic', 'openai', 'deepseek', 'claude-plan'].map((provider) => ({
-      provider,
-      state: 'not_configured',
-      models: [],
-    })),
-    review_models: [],
-  };
-
   const releaseList = JSON.stringify([
     {
       name: 'malm',
@@ -126,15 +116,9 @@ describe('server status', () => {
       api: { origin: 'http://127.0.0.1:3100', reachable: true },
       readiness: {
         admin_created: { ready: true, next: null },
-        trials_enabled: {
-          ready: false,
-          reason: 'AI_PROVIDER_MISSING',
-          next: ['malm', 'ai-providers', 'add', '<provider>'],
-        },
+        trials_enabled: { ready: false, next: null },
         node_image: { image: 'not-ready', apparmor: 'not-ready', next: ['malm', 'server', 'up'] },
-        claude_plan: { connected: false, next: ['malm', 'ai-providers', 'add', 'claude-plan'] },
       },
-      ai_providers: noProviders,
     });
   });
 
@@ -149,7 +133,6 @@ describe('server status', () => {
       pods: [],
       api: { origin: null, reachable: false },
       readiness: null,
-      ai_providers: null,
     });
     expect(calls).toStrictEqual([inspectContainer('k3d-malm-server-0')]);
   });
@@ -164,7 +147,6 @@ describe('server status', () => {
       pods: [],
       api: { origin: null, reachable: false },
       readiness: null,
-      ai_providers: null,
     });
   });
 
@@ -195,15 +177,9 @@ describe('server status', () => {
       },
       readiness: {
         admin_created: { ready: true, next: null },
-        trials_enabled: {
-          ready: false,
-          reason: 'AI_PROVIDER_MISSING',
-          next: ['malm', 'ai-providers', 'add', '<provider>'],
-        },
+        trials_enabled: { ready: false, next: null },
         node_image: { image: 'not-ready', apparmor: 'not-ready', next: ['malm', 'server', 'up'] },
-        claude_plan: { connected: false, next: ['malm', 'ai-providers', 'add', 'claude-plan'] },
       },
-      ai_providers: noProviders,
     });
     expect(serverStatusResultSchema.parse(result)).toStrictEqual(result);
   });

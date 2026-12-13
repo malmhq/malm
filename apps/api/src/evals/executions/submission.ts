@@ -13,7 +13,6 @@ import {
 import {
   executionResourcesFor,
   executionCredentialReadiness,
-  modelAccessBlockers,
   requireDeclaredSource,
   requireSupportedProfile,
 } from './admission.ts';
@@ -71,8 +70,6 @@ export type SubmissionRequest = {
   acceptedTrace?: string | undefined;
   options?: {
     localPlanSecrets?: boolean;
-    executionModels?: readonly string[];
-    reviewModels?: readonly string[];
   };
 };
 
@@ -126,10 +123,7 @@ const requireAdmissible = async (request: SubmissionRequest, definition: Definit
   const { blockers: credentialBlockers } = await tenant((client) =>
     executionCredentialReadiness(client, definition.config),
   );
-  const blockers = [
-    ...modelAccessBlockers(options?.executionModels, definition.config),
-    ...credentialBlockers,
-  ];
+  const blockers = credentialBlockers;
   if (blockers[0]) {
     throw new ApiError(409, blockers[0].code, blockers[0].message);
   }
@@ -256,7 +250,7 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
 
 /** Accept once in SQL before the transport sends a best-effort queue notice. */
 export const submitExecution = async (request: SubmissionRequest) => {
-  const { tenant, evaluationId, body, options } = request;
+  const { tenant, evaluationId, body } = request;
   const hash = submissionHash(body);
   const previous = await tenant((client, org) =>
     readInitialSubmissionReplay(client, org.id, body.request_id, hash),
@@ -272,9 +266,7 @@ export const submitExecution = async (request: SubmissionRequest) => {
   const { selection, trials } = selectTrials(id, definition.config, body.trials);
   const reviewAgents = definition.config.agents.map(
     (agent) =>
-      (planAuth
-        ? planReviewAgent(agent)
-        : resolveReviewAgent(agent, options?.reviewModels, false)) ?? null,
+      (planAuth ? planReviewAgent(agent) : resolveReviewAgent(agent, undefined, false)) ?? null,
   );
   return insertAdmission(request, {
     id,

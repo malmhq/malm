@@ -21,7 +21,9 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 
     Shows the trial count and anything blocking. Starts nothing.
 
-    The preview fails with `AI_PROVIDER_MISSING` if the server has no API key or Claude plan for your agents' models: run `malm ai-providers` to add one. It blocks with `MODEL_NOT_ALLOWED` if an agent's model isn't one the server serves: pick a model the preview lists, run `malm eval setup` and preview again.
+    A run needs the organization's `model` secret named after each agent's model provider; add it
+    with `malm secrets add <anthropic|openai|deepseek> --use model`. The model itself is the one in
+    `eval.json`, and Malm no longer blocks other models.
 
   </Step>
   <Step title="Run">
@@ -47,11 +49,11 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 On a local server you can use a Claude Pro or Max plan instead of an API key.
 
 ```bash
-malm ai-providers add claude-plan   # runs claude setup-token, then asks you to paste the token
 malm eval execute --evaluation EVAL_ID
 ```
 
-A Claude Code agent uses the plan when the server has no Anthropic key. To skip the prompt, set `CLAUDE_CODE_OAUTH_TOKEN` and add `--from-env`; in a script with no terminal, that is the only way. Codex and OpenCode agents in the same eval use their provider API keys. AI reviews and the analysis of a Claude Code agent's run also use the plan and count against its limits, so they need no provider key. The dry run says so.
+A Claude Code agent uses a Claude plan the server operator saved when the server has no Anthropic
+model secret. Codex and OpenCode agents in the same eval use their provider API keys. AI reviews and the analysis of a Claude Code agent's run also use the plan and count against its limits, so they need no provider key. The dry run says so.
 
 ## Options
 

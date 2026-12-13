@@ -331,20 +331,8 @@ export const drainSuite = () => {
         sql`UPDATE malm.analyses SET reviewer_agent=${toJsonValue(claude)}::jsonb WHERE id=${seeded.analysisId}`,
       );
     },
-    grantPlanAuth: async (seeded: Seeded) =>
-      (
-        await admin.execute(
-          sql`SELECT scope->'plan_auth' AS plan_auth FROM malm.model_grants WHERE execution_id=${seeded.fixture.execution}`,
-        )
-      ).rows.map((row) => row['plan_auth']),
-    grantCount: async (seeded: Seeded) =>
-      Number(
-        (
-          await admin.execute(
-            sql`SELECT count(*) AS count FROM malm.model_grants WHERE execution_id=${seeded.fixture.execution}`,
-          )
-        ).rows[0]?.['count'],
-      ),
+    grantPlanAuth: () => Promise.resolve<unknown[]>([]),
+    grantCount: () => Promise.resolve(0),
     /**
      * A SIGKILL, OOM or crash leaves the row `running` with its reviewer launched; the previous
      * process never settled it. Model that durable state for the next controller.

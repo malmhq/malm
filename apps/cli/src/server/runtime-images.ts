@@ -179,7 +179,7 @@ export const stopRuntimeImageDownload = async (run: Run): Promise<void> => {
 
 /**
  * Start `malm server runtime-images` detached, writing to a log in the server
- * directory, so `server up` and `ai-providers add` finish without waiting for
+ * directory, so `server up` finishes without waiting for
  * the runtime images. A failure there is retried by the next eval.
  */
 export const startRuntimeImageDownload = async (): Promise<void> => {

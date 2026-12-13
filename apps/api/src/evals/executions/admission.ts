@@ -208,46 +208,6 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
   return blockers;
 };
 
-/** `models` is undefined when the server does not declare its gateway models. */
-export const modelAccessBlockers = (
-  models: readonly string[] | undefined,
-  config: Pick<EvalConfig, 'agents'>,
-): CredentialBlocker[] => {
-  if (models === undefined) {
-    return [];
-  }
-  if (models.length === 0) {
-    const providers = [
-      ...new Set(
-        config.agents.flatMap((agent) => {
-          try {
-            return [modelRouteForAgent(agent).provider];
-          } catch {
-            return []; // requireSupportedProfile reports an unsupported agent
-          }
-        }),
-      ),
-    ];
-    return [
-      {
-        code: 'AI_PROVIDER_MISSING',
-        message: `No AI provider credential is set${providers.length ? ` for ${providers.join(', ')}` : ''}, so this server cannot run trials. Run malm ai-providers to add an API key or a Claude plan.`,
-      },
-    ];
-  }
-  let wireModels: string[];
-  try {
-    wireModels = [...new Set(config.agents.map((agent) => modelRouteForAgent(agent).model))];
-  } catch {
-    return []; // requireSupportedProfile reports an unsupported agent
-  }
-  const unserved = wireModels.filter((model) => !models.includes(model));
-  return unserved.map((model) => ({
-    code: 'MODEL_NOT_ALLOWED',
-    message: `This server's model gateway does not serve ${model}. It serves: ${models.join(', ')}. Change the agent model in eval.json and run malm eval setup again.`,
-  }));
-};
-
 /** Plan agents never review themselves: reviews and analysis use any served review model. */
 export const noReviewModelMessage = (subject: 'expectations' | 'analysis') =>
   `Claude plan authentication cannot run AI-reviewed ${subject} on a server with no review model. ${subject === 'expectations' ? 'Remove the expectations, or run' : 'Run'} malm server up with ANTHROPIC_API_KEY, OPENAI_API_KEY or DEEPSEEK_API_KEY set.`;
@@ -274,9 +234,7 @@ const credentialBlockers = (
   }[],
 ) =>
   credentials
-    .filter(
-      (item) => item.source !== 'operator_model_gateway' && (!item.configured || !item.enabled),
-    )
+    .filter((item) => !item.configured || !item.enabled)
     .map((item): CredentialBlocker => ({
       code: item.source === 'customer_secret' ? 'SECRET_NOT_READY' : 'SECRET_REFERENCE_UNAVAILABLE',
       message:

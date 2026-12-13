@@ -70,7 +70,7 @@ describe.skipIf(drainServicesMissing)('an analysis runs on the auth of its execu
       pod_plan_auth: placements,
       secrets_while_running: mounted,
       secrets_after: cluster.live,
-      grant_plan_auth: await drain.grantPlanAuth(seeded),
+      grant_plan_auth: await drain.grantPlanAuth(),
       ids: {
         execution_id: seeded.fixture.execution,
         org_id: seeded.fixture.org,
@@ -111,7 +111,7 @@ describe.skipIf(drainServicesMissing)('an analysis runs on the auth of its execu
         pod_plan_auth: [ids],
         secrets_while_running: [analystSecret(ids, tokens[index] ?? '')],
         secrets_after: [],
-        grant_plan_auth: [true],
+        grant_plan_auth: [],
         ids,
       })),
     );
@@ -151,7 +151,7 @@ describe.skipIf(drainServicesMissing)('an analysis runs on the auth of its execu
       pod_plan_auth: [undefined],
       secrets_while_running: [],
       secrets_after: [],
-      grant_plan_auth: [null],
+      grant_plan_auth: [],
       ids: result.ids,
     });
     expect(cluster.argv).toStrictEqual([]);

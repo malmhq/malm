@@ -38,7 +38,7 @@ second. It maps them in the command and never prints, logs or writes a value:
 
 | Name                    | Used for                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm ai-providers add anthropic --from-env` only. |
+| `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
 | `E2B_API_KEY`           | The `e2b` sandbox, once step 4 lands.                                                            |
 | `DAYTONA_API_KEY`       | The `daytona` sandbox, once step 4 lands.                                                        |
 

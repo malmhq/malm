@@ -218,14 +218,23 @@ export const stopServer = async (loop: MalmLoop): Promise<number> => {
 
 export const addModelProvider = async (loop: MalmLoop, key: string): Promise<void> => {
   const outcome = await malmCommand(loop, {
-    label: 'ai-providers-add',
-    args: ['--json', 'ai-providers', 'add', 'anthropic', '--from-env'],
+    label: 'model-secret-add',
+    args: [
+      '--json',
+      'secrets',
+      'add',
+      'anthropic',
+      '--use',
+      'model',
+      '--from-env',
+      modelProviderKeyEnv,
+    ],
     cwd: loop.repoRoot,
     useApiKey: false,
     environment: { [modelProviderKeyEnv]: key },
   });
   if (outcome.code !== 0) {
-    throw new Error(`malm ai-providers add anthropic failed (${describeFailure(outcome)}).`);
+    throw new Error(`malm secrets add anthropic --use model failed (${describeFailure(outcome)}).`);
   }
 };
 

@@ -30,51 +30,6 @@ These options apply to every command.
 | `--org <id>`            | No       | Require this organization ID                                                                                      |             |
 | `--allow-loopback-http` | No       | Allow synthetic HTTP on a literal loopback origin only                                                            |             |
 
-## `malm ai-providers`
-
-Manage the AI provider API keys and Claude plan of the local server without running malm server up
-
-Subcommands: `malm ai-providers add`, `malm ai-providers list`, `malm ai-providers remove`.
-
-### `malm ai-providers add`
-
-Add or replace an AI provider API key or the Claude plan token; the value is never printed
-
-Arguments:
-
-| Argument     | Required | Description                              |
-| ------------ | -------- | ---------------------------------------- |
-| `<provider>` | Yes      | anthropic, openai, deepseek, claude-plan |
-
-Options:
-
-| Option                  | Required | Description                                                                                                                                             | Default |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--from-env [variable]` | No       | Read the key from this environment variable (default: &lt;PROVIDER&gt;\_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN for claude-plan) instead of a hidden prompt |         |
-| `--model <id>`          | No       | Also serve this priced model (API key providers only); repeat for more                                                                                  | `[]`    |
-
-### `malm ai-providers list`
-
-List each AI provider, whether it is configured and the models it serves
-
-No arguments or options.
-
-### `malm ai-providers remove`
-
-Remove an AI provider API key, or the Claude plan token from the server and this machine
-
-Arguments:
-
-| Argument     | Required | Description                              |
-| ------------ | -------- | ---------------------------------------- |
-| `<provider>` | Yes      | anthropic, openai, deepseek, claude-plan |
-
-Options:
-
-| Option  | Required | Description                  | Default |
-| ------- | -------- | ---------------------------- | ------- |
-| `--yes` | No       | Skip the confirmation prompt |         |
-
 ## `malm analysis`
 
 Start, read and cancel advisory analyses
@@ -449,40 +404,6 @@ A built-in sign-in is revoked with the server before the local profile is remove
 
 No arguments or options.
 
-## `malm models`
-
-Inspect catalog prices; listing does not enable execution
-
-Subcommands: `malm models list`, `malm models show`.
-
-### `malm models list`
-
-List current direct-provider prices, in USD per token
-
-Options:
-
-| Option                  | Required | Description                            | Default |
-| ----------------------- | -------- | -------------------------------------- | ------- |
-| `--provider <provider>` | No       | anthropic, openai or deepseek          |         |
-| `--limit <number>`      | No       | Page size, 1–100                       | `"25"`  |
-| `--cursor <id>`         | No       | Continue with the returned page cursor |         |
-
-### `malm models show`
-
-Inspect exact provider/model pricing and source
-
-Arguments:
-
-| Argument  | Required | Description |
-| --------- | -------- | ----------- |
-| `<model>` | Yes      |             |
-
-Options:
-
-| Option           | Required | Description                                       | Default |
-| ---------------- | -------- | ------------------------------------------------- | ------- |
-| `--version <id>` | No       | Read a retained price version from a usage record |         |
-
 ## `malm sandboxes`
 
 Choose where trials run: Kubernetes or a Harbor sandbox provider
@@ -685,20 +606,6 @@ Options:
 | Option                      | Required | Description                 | Default |
 | --------------------------- | -------- | --------------------------- | ------- |
 | `--project-dir <directory>` | No       | Project directory to update |         |
-
-## `malm usage`
-
-Read organization AI usage; estimates are not invoices or credit balances
-
-Options:
-
-| Option                | Required | Description                                                   | Default |
-| --------------------- | -------- | ------------------------------------------------------------- | ------- |
-| `--since <timestamp>` | No       | UTC ISO timestamp; default: start of current UTC month        |         |
-| `--until <timestamp>` | No       | Exclusive UTC ISO timestamp; default: now                     |         |
-| `--execution <id>`    | No       | Filter one execution                                          |         |
-| `--limit <number>`    | No       | Call page size, 1–100                                         | `"25"`  |
-| `--cursor <id>`       | No       | Next call page; preserve the same period and execution filter |         |
 
 ## `malm whoami`
 

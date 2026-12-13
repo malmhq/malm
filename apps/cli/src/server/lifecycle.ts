@@ -1,15 +1,12 @@
 export { redactToolOutput, required, serverError } from './failures.ts';
 export { assertRegistryIdentity, clusterOwned, containerStatus } from './lifecycle/docker.ts';
 export { chartPvcNames, serverDown } from './lifecycle/down.ts';
-export {
-  localBootstrapPrerequisites,
-  verifyLocalControllerTeardown,
-} from './lifecycle/install/bootstrap.ts';
+export { verifyLocalControllerTeardown } from './lifecycle/install/bootstrap.ts';
 export { installServer, serverUp } from './lifecycle/install/install.ts';
+
 export {
   k3dApiPort,
   k3dTarget,
-  modelGatewayTlsSecretName,
   registryPort,
   serverCluster,
   serverNamespace,

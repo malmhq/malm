@@ -38,8 +38,7 @@ Each process connects with its own role (`next/roles.ts`):
 | Role | Writes |
 | --- | --- |
 | `malm_api` | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses, model grants |
-| `malm_gateway` | model calls |
+| `malm_controller` | execution states, attempts, trial actions, analyses |
 | `malm_auth` | the `auth` schema |
 | `malm_operator` | organizations; reads executions and publications |
 
