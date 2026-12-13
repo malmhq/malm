@@ -21,7 +21,7 @@ const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
     await client.execute(sql`SELECT
       e.org_id,e.id AS execution_id,s.trial_id,s.attempt,
       COALESCE(a.request_id,e.current_request_id) AS request_id,
-      a.controller_id,COALESCE(a.controller_epoch,0) AS controller_epoch,
+      a.controller_id,
       COALESCE(a.status,'queued') AS status,
       to_char(a.claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(a.started_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS start_granted_at,
@@ -32,7 +32,6 @@ const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
       a.checkpoint->>'sha256' AS checkpoint_sha256,
       a.capture->>'state' AS capture_state,
       a.capture->>'sha256' AS capture_sha256,
-      a.capture->'stop_proof' AS stop_proof,
       a.capture->'release_proof' AS release_proof,
       a.capture->>'release_receipt_pending' AS release_receipt_pending,
       a.capture->'outcome' AS capture_outcome,

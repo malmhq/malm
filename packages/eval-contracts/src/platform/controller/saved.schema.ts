@@ -8,9 +8,9 @@ import { savedCheckpointLimits } from '../capture/limits.ts';
 import {
   controllerRuntimeResultSchema,
   controllerReviewerPlacementSchema,
-  kubernetesControlRequestSchema,
 } from './runtime.schema.ts';
 import { kubernetesPodIdentitySchema } from './kubernetes-pod.schema.ts';
+import { providerControlRequestSchema } from './provider.schema.ts';
 import { sandboxIntentSchema, sandboxProofSchema, sandboxSchema } from './ownership.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
@@ -51,12 +51,11 @@ export const controllerSavedGradeReplySchema = z
 export const controllerSavedReviewerSchema = z
   .object({
     protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: kubernetesControlRequestSchema,
+    operation: providerControlRequestSchema,
     intent: sandboxIntentSchema,
     identity: sandboxSchema.nullable(),
     placement_requested: z.boolean(),
     launch_requested: z.boolean(),
-    stop_proof: sandboxProofSchema.nullable(),
     /** A release after capture, a release without one, or proof that it never existed. */
     release_proof: sandboxProofSchema.nullable(),
   })
@@ -197,7 +196,6 @@ const reviewerPlacementForeign = (
   placement.scope.execution_id !== scope.execution_id ||
   placement.scope.request_id !== scope.request_id ||
   placement.scope.controller_id !== scope.controller_id ||
-  placement.scope.controller_epoch !== scope.action_revision ||
   placement.scope.trial_id !== revision.trial_id ||
   placement.scope.attempt !== revision.attempt ||
   placement.context_id !== revision.grade_id;

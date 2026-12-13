@@ -69,8 +69,6 @@ const providerOutcomeMatches = (
     exited: z.infer<typeof controllerRuntimeExitSchema> | null;
   },
 ) =>
-  launch.operation.protocol === 'controller_provider_v1' &&
-  !requested.compute_name &&
   attemptsShareOneScope(scope, [launch.scope, outcome.scope, requested.scope, exited?.scope]) &&
   savedExecutionMatches(config, requested, runtime) &&
   outcomeConfirmed(outcome, exited) &&
@@ -96,11 +94,7 @@ const readProviderOutcome = async (
     join(root, 'runtime-exit.json'),
     controllerRuntimeExitSchema,
   );
-  const runtime = controllerRuntimeLocation(
-    config.CONTROLLER_STATE_DIRECTORY,
-    scope,
-    requested.runtime_group,
-  );
+  const runtime = controllerRuntimeLocation(config.CONTROLLER_STATE_DIRECTORY, scope);
   if (!providerOutcomeMatches(config, scope, { launch, outcome, requested, runtime, exited })) {
     throw new Error('Provider capture requires the original acknowledged runtime outcome.');
   }

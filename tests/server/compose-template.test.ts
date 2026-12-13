@@ -97,8 +97,8 @@ describe('the compose project the CLI renders', () => {
       CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/eval',
     });
     expect(config.CONTROLLER_ADMISSION_ENABLED).toBe('1');
-    expect(config.CONTROLLER_COMPUTE_IMAGE).toBeUndefined();
-    expect(config.CONTROLLER_KUBECONFIG).toBeUndefined();
+    expect(environment).not.toHaveProperty('CONTROLLER_COMPUTE_IMAGE');
+    expect(environment).not.toHaveProperty('CONTROLLER_KUBECONFIG');
   });
   test('keeps the database init script readable by the Postgres container', async () => {
     const script = join(template, 'postgres-init/010-runtime-role.sh');

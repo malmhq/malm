@@ -1,18 +1,13 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
 import { ApiError } from '@malm/contracts';
-import { controllerReviewerPlacementSchema } from '@malm/eval-contracts';
 import type { controllerSavedReviewerSchema, Sandbox } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerInClusterTokenPath } from '../control.ts';
 import { sandbox } from '../sandbox/adapter.ts';
-import type { ReviewerAllocation, ReviewerCall } from './owner.ts';
+import type { ReviewerCall } from './owner.ts';
 
 type Reviewer = z.infer<typeof controllerSavedReviewerSchema>;
 /** One trial's saved reviewer. */
 type ReviewerTarget = { trial: string; reviewer: Reviewer };
-/** A queued trial's planned reviewer, before placement. */
-type PlacementTarget = { trial: ReviewerAllocation; reviewer: Reviewer };
 
 /** A place child stops at 120 s, plus margin for the API server request deadline. */
 const REVIEWER_PLACEMENT_WINDOW_MS = 180_000;
@@ -21,98 +16,11 @@ const processStartedAt = Date.now();
 /** The latest place or observe attempt for each reviewer context in this process. */
 const placementAttempts = new Map<string, number>();
 
-const observeReviewer = async (
-  config: ExecutionControllerConfig,
-  reviewer: Reviewer,
-  request: { operation: 'place' | 'observe'; sandbox?: Sandbox },
-) => {
-  placementAttempts.set(reviewer.operation.context_id, Date.now());
-  return request.operation === 'place'
-    ? sandbox.place(config, reviewer.operation)
-    : sandbox.observe(config, reviewer.operation, request.sandbox);
-};
-
-/** Wait for this process to own the placement request, or for an earlier one to be recorded. */
-const requestReviewerPlacement = async (
-  { owner, scope }: ReviewerCall,
-  { trial, reviewer }: PlacementTarget,
-  signal: AbortSignal,
-) => {
-  if (reviewer.launch_requested || reviewer.stop_proof || reviewer.release_proof) {
-    throw new Error('An existing reviewer launch must be recovered, never repeated.');
+export const stopSavedReviewer = async ({ config }: ReviewerCall, { reviewer }: ReviewerTarget) => {
+  if (!reviewer.identity) {
+    throw new Error('Reviewer stop needs its original placed sandbox identity.');
   }
-  let create = false;
-  while (!reviewer.placement_requested && !create) {
-    signal.throwIfAborted();
-    create = await owner.requestPlacement(scope, trial.trial_id);
-    if (!create) {
-      await delay(1000, undefined, { signal });
-    }
-  }
-  return create;
-};
-
-/** Request placement once, or observe the request an earlier attempt already recorded. */
-const startReviewerPlacement = async (
-  call: ReviewerCall,
-  target: PlacementTarget,
-  signal: AbortSignal,
-) => {
-  const { config } = call;
-  const { reviewer } = target;
-  const create = await requestReviewerPlacement(call, target, signal);
-  try {
-    return await observeReviewer(config, reviewer, { operation: create ? 'place' : 'observe' });
-  } catch {
-    return observeReviewer(config, reviewer, { operation: 'observe' });
-  }
-};
-
-export const placeControllerReviewer = async (
-  call: ReviewerCall,
-  target: PlacementTarget,
-  signal: AbortSignal,
-) => {
-  const { config, owner, scope } = call;
-  const { trial, reviewer } = target;
-  let observed = await startReviewerPlacement(call, target, signal);
-  for (;;) {
-    signal.throwIfAborted();
-    if (observed.state === 'absent') {
-      throw new Error('Reviewer placement is uncertain; retain its original intent.');
-    }
-    await owner.recordSandbox(scope, trial.trial_id, observed.sandbox);
-    // The init container waits for evidence; main readiness would deadlock staging.
-    if (sandbox.startable(observed.sandbox)) {
-      return controllerReviewerPlacementSchema.parse({
-        ...sandbox.grant(reviewer.operation.scope, reviewer.intent, observed.sandbox),
-        context_id: reviewer.operation.context_id,
-        environment: {
-          ...reviewer.operation.environment,
-          kubeconfig: controllerInClusterTokenPath,
-        },
-      });
-    }
-    if (observed.ended) {
-      throw new Error('Reviewer placement failed; retain its original identity.');
-    }
-    await delay(1000, undefined, { signal });
-    observed = await observeReviewer(config, reviewer, {
-      operation: 'observe',
-      sandbox: observed.sandbox,
-    });
-  }
-};
-
-export const stopSavedReviewer = async (
-  { config, owner, scope }: ReviewerCall,
-  { trial, reviewer }: ReviewerTarget,
-) => {
-  if (!reviewer.identity || !sandbox.startable(reviewer.identity)) {
-    throw new Error('Reviewer stop needs its original placed sandbox and workspace identity.');
-  }
-  const stopped = await sandbox.stop(config, reviewer.operation, reviewer.identity);
-  await owner.stop(scope, trial, stopped);
+  await sandbox.stop(config, reviewer.operation, reviewer.identity);
 };
 
 /** Release only after the saved checkpoint acknowledgement is durable in PostgreSQL. */
@@ -126,7 +34,6 @@ export const releaseSavedReviewer = async (call: ReviewerCall, trial: string) =>
   if (!reviewer.identity || !reviewer.launch_requested || !current.checkpoint) {
     throw new Error('Retain reviewer storage until its original checkpoint is acknowledged.');
   }
-  await stopSavedReviewer(call, { trial, reviewer });
   const released = await sandbox.release(config, reviewer.operation, {
     sandbox: reviewer.identity,
     acknowledgementSha256: current.checkpoint.sha256,
@@ -143,21 +50,24 @@ const discardReviewerSandbox = async (
   { trial, reviewer }: ReviewerTarget,
   identity: Sandbox,
 ) => {
-  const proof = await sandbox.removeUnstarted(config, reviewer.operation, identity);
+  const proof = await sandbox.release(config, reviewer.operation, {
+    sandbox: identity,
+    acknowledgementSha256: null,
+  });
   await owner.release(scope, trial, { proof, acknowledgementSha256: null });
 };
 
 /** A timed-out place child, or one from a lost lease, may still persist a create request. */
 const placementMayPersist = (reviewer: Reviewer) => {
-  const attempt = placementAttempts.get(reviewer.operation.context_id);
+  const attempt = placementAttempts.get(reviewer.operation.scope.trial_id);
   return (
-    (reviewer.identity !== null && sandbox.placed(reviewer.identity)) ||
+    reviewer.identity !== null ||
     Date.now() - processStartedAt < REVIEWER_PLACEMENT_WINDOW_MS ||
     (attempt !== undefined && Date.now() - attempt < REVIEWER_PLACEMENT_WINDOW_MS)
   );
 };
 
-/** Nothing was placed before the controller restarted, so prove the workspace absent instead. */
+/** Nothing was placed before the controller restarted, so release whatever carries its labels instead. */
 const releaseAbsentReviewer = async (
   { owner, scope }: ReviewerCall,
   { trial, reviewer }: ReviewerTarget,
@@ -167,8 +77,11 @@ const releaseAbsentReviewer = async (
     throw new Error('Uncertain reviewer creation requires inspection of its original workspace.');
   }
   // Only this read-only probe uses the installed release; pinned releases may predate it.
-  const proof = await sandbox.confirmAbsent(installed, reviewer.operation, reviewer.identity);
-  await owner.release(scope, trial, { proof, absent: true });
+  const proof = await sandbox.release(installed, reviewer.operation, {
+    sandbox: reviewer.identity,
+    acknowledgementSha256: null,
+  });
+  await owner.release(scope, trial, { proof, acknowledgementSha256: null });
   console.log(
     JSON.stringify({
       event: 'controller_reviewer_not_placed',
@@ -225,9 +138,6 @@ export const discardExhaustedReviewer = async (
   if (!reviewer.launch_requested || !reviewer.identity) {
     await recoverUnstartedReviewer(call, target, installed);
     return;
-  }
-  if (!reviewer.stop_proof) {
-    await stopSavedReviewer(call, target);
   }
   await discardReviewerSandbox(call, target, reviewer.identity);
 };

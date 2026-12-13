@@ -10,9 +10,6 @@ import { optionalControllerFact, saveControllerFact } from '../../executions/con
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 
-/** Input evidence is capped at 128 MiB and the declared output at 192 MiB, with headroom. */
-export const analysisChildDiskMiB = 384;
-
 type AnalysisIntent = z.infer<typeof analysisIntentSchema>;
 
 const assertOriginalInput = (job: AnalysisJob, frozen: AnalysisIntent) => {
@@ -62,13 +59,11 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
       directory: job.directory,
       entry: 'controller-analysis-prepare.js',
       invocation: frozen.invocation,
-      ...(job.sandboxMode === 'local'
-        ? { local: true as const }
-        : { diskMiB: analysisChildDiskMiB }),
+      local: true as const,
     },
     job.prepareSignal,
   );
-  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const prepared = await runtimeRecord(job.directory, 'prepared.json', analysisPreparedSchema);
   const first = frozen.invocation.trials[0];
   const anchor =

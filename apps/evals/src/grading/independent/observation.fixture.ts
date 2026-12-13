@@ -132,7 +132,6 @@ const observationReceipts = (executionId: string, trialId: string) => {
     attempt: 1,
     request_id: '33333333-3333-4333-8333-333333333333',
     controller_id: '44444444-4444-4444-8444-444444444444',
-    controller_epoch: 1,
   };
   const binding = {
     source_sha256: digest('a'),
@@ -171,10 +170,8 @@ const observationReceipts = (executionId: string, trialId: string) => {
     observed_at: '2026-11-01T12:09:00.000Z',
     committed_at: '2026-11-01T12:09:01.000Z',
     capture_sha256: digest('d'),
-    stop_proof_sha256: digest('e'),
     sandbox_sha256: digest('f'),
     release_acknowledgement_sha256: digest('a'),
-    stopped_at: '2026-11-01T12:08:00.000Z',
     released_at: '2026-11-01T12:08:05.000Z',
     ...overrides,
     issue: value,

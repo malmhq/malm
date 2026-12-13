@@ -5,18 +5,17 @@ import type { DatabaseSession } from '../../../database/connection.ts';
 import { pendingControllerActionRecoveries } from './actions/ownership.ts';
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
-import { watchTrialPlacements } from './control.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import {
   materializeControllerExecution,
   pendingControllerMaterializations,
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
-import { expireControllerAttempts } from './ownership-release.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
+import { requeueOwnAttempts, requeueStaleAttempts } from './requeue.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
@@ -58,14 +57,15 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 };
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
-const runControllerIteration = async (
-  loop: ControllerLoop,
-  placementWatch: ReturnType<typeof watchTrialPlacements>,
-) => {
+const runControllerIteration = async (loop: ControllerLoop) => {
   const { config, pool, shutdown, retryAfter, parentJobs } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
-  await expireControllerAttempts(pool);
+  if (!loop.ownAttemptsRequeued) {
+    await requeueOwnAttempts(config, pool);
+    loop.ownAttemptsRequeued = true;
+  }
+  await requeueStaleAttempts(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
   const admitting = config.CONTROLLER_ADMISSION_ENABLED === '1';
@@ -87,7 +87,7 @@ const runControllerIteration = async (
     parent = await claimNewParentAction(loop, admitting);
   }
   if (parent) {
-    await launchParentAction(loop, parent, held);
+    launchParentAction(loop, parent);
   }
   await startNextAnalysis(loop, admitting);
   for (const item of admitting ? await pendingControllerMaterializations(pool) : []) {
@@ -95,7 +95,7 @@ const runControllerIteration = async (
     await materializeControllerExecution(pool, item.org_id, item.execution_id);
   }
   await resumePendingRecoveries(loop);
-  await admitTrialAttempts(loop, admitting, placementWatch);
+  await admitTrialAttempts(loop, admitting);
 };
 
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
@@ -111,7 +111,6 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   if (!locked.live) {
     throw new Error('Another host already owns this execution controller.');
   }
-  const placementWatch = watchTrialPlacements(config, shutdown.signal);
   const connectionWatch = (async () => {
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
@@ -134,7 +133,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     );
     while (running()) {
       try {
-        await runControllerIteration(loop, placementWatch);
+        await runControllerIteration(loop);
       } catch (error) {
         await report(error);
       }
@@ -144,6 +143,5 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
     await connectionWatch;
-    await placementWatch.closed;
   }
 };

@@ -92,12 +92,11 @@ const registerExecutionShow = (
 
 const registerExecutionCancel = (
   executions: Command,
-  { account, mode, sweepAfter }: EvaluationCommandContext,
+  { account, mode }: EvaluationCommandContext,
 ) => {
   executions
     .command('cancel')
-    .hook('postAction', sweepAfter)
-    .description('Explicitly request cancellation; does not prove worker/process stop')
+    .description('Explicitly request cancellation')
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .requiredOption('--execution <id>', 'Execution ID')
     .action(async (query: z.input<typeof executionIdsSchema>) => {
@@ -106,11 +105,8 @@ const registerExecutionCancel = (
         title: result.cancellation_recorded
           ? 'Cancellation recorded'
           : 'Execution already terminal',
-        fields: [
-          ['Status', result.execution.status],
-          ['Process stop', 'Unverified'],
-        ],
-        next: 'Read status using execution watch --once with the same IDs. Require acknowledged resource release; cancellation alone does not prove stop.',
+        fields: [['Status', result.execution.status]],
+        next: 'Read status using execution watch --once with the same IDs until the execution is terminal.',
       });
     });
 };

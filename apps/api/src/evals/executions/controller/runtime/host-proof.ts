@@ -1,7 +1,5 @@
-import type { ExecutionControllerConfig } from '../config.schema.ts';
-import type { ControllerSandboxMode } from '../sandbox/selection.ts';
 import { controllerLocalChildHostSchema } from '@malm/eval-contracts';
-import { childHostProof } from './child-pod.ts';
+import type { ControllerSandboxMode } from '../sandbox/selection.ts';
 import { assertLocalChildAbsent } from './child-local.ts';
 
 /**
@@ -22,15 +20,8 @@ export const localChildHostProof = (unit: string, units: string[] = []) => {
   });
 };
 
-/** The stop proof of the route this organization's sandbox choice takes. */
-export const controllerHostProof = async (
-  config: ExecutionControllerConfig,
+/** The stop proof of a controller-local child; every sandbox now runs locally in Harbor. */
+export const controllerHostProof = (
+  _config: unknown,
   proof: { mode: ControllerSandboxMode; unit: string; units?: string[] },
-) => {
-  if (proof.mode === 'local') {
-    return localChildHostProof(proof.unit, proof.units);
-  }
-  return proof.units
-    ? childHostProof(config, proof.unit, proof.units)
-    : childHostProof(config, proof.unit);
-};
+) => localChildHostProof(proof.unit, proof.units);

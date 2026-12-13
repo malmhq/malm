@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toJsonValue } from '@malm/contracts';
@@ -10,19 +11,15 @@ import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
-import {
-  recordedCompute,
-  removeActionPods,
-  removeCompute,
-  removeTrialPod,
-  type RecordedCompute,
-} from './release-replaced-resources.ts';
+import { controllerLaunchFactSchema } from './config.schema.ts';
+import { controllerAttemptDirectory } from './runtime.ts';
+import { optionalControllerFact } from './state.ts';
+import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
   controllerReleaseReplacedCause,
   heldAttemptRowSchema,
   releasedAttemptRowSchema,
 } from './release-replaced.schema.ts';
-import { revokeComputeTrialAccess } from './runtime/compute-access.ts';
 import { pendingControllerRecoveries } from './work.ts';
 
 type Action = z.infer<typeof controllerExecutionActionSchema>;
@@ -32,7 +29,7 @@ const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action)
   pool.transaction(async (client) => {
     await scopeControllerConnections(client, scope.org_id);
     const rows = await client.execute(sql`SELECT org_id,execution_id,trial_id,attempt,request_id,
-      controller_id,controller_epoch,sandbox,launch_intent FROM malm.attempts
+      controller_id,sandbox,launch_intent FROM malm.attempts
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
         AND controller_id=${scope.controller_id}::uuid
         AND (released_at IS NULL OR capture->>'release_receipt_pending'='true')
@@ -55,7 +52,7 @@ const releaseQueuedAttempts = (client: Transaction, scope: Action['scope'], stat
 
 /** Release each held attempt with the cause and return its capture reservation. */
 const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], status: string) => {
-  const held = await client.execute(sql`SELECT trial_id,attempt,controller_epoch,
+  const held = await client.execute(sql`SELECT trial_id,attempt,
     COALESCE((capture->>'reserved_bytes')::bigint,0) AS bytes,
     COALESCE((capture->>'reserved_operations')::int,0) AS operations
     FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
@@ -70,7 +67,6 @@ const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], 
         attempt: attempt.attempt,
         request_id: scope.request_id,
         controller_id: scope.controller_id,
-        controller_epoch: attempt.controller_epoch,
       },
       cause: controllerReleaseReplacedCause,
     };
@@ -120,25 +116,18 @@ const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =
     );
   });
 
-/** Delete every pod and disk the execution provably owns; leave and report the rest. */
+/** Remove every provider sandbox the execution provably owns; leave and report the rest. */
 const removeExecutionResources = async (loop: ControllerLoop, action: Action) => {
   const { config, pool } = loop;
-  const computes = new Map<string, RecordedCompute>();
   for (const held of await readHeldAttempts(pool, action)) {
-    const compute = await recordedCompute(config, held.scope);
-    const pod = await removeTrialPod(config, held);
-    if (compute && pod) {
-      await revokeComputeTrialAccess(config, compute.allocation, pod);
+    const root = controllerAttemptDirectory(config, held.scope);
+    const fact = await optionalControllerFact(
+      join(root, 'launch-intent.json'),
+      controllerLaunchFactSchema,
+    );
+    if (fact) {
+      await removeProviderSandbox(config, fact.operation, held.sandbox);
     }
-    if (compute) {
-      computes.set(compute.allocation.name, compute);
-    }
-  }
-  for (const compute of computes.values()) {
-    await removeCompute(config, compute);
-  }
-  if (action.phase !== 'trials') {
-    await removeActionPods(config, action);
   }
 };
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { kubernetesSandboxProvider, sandboxProviderSchema } from '@malm/contracts';
+import { sandboxProviderSchema } from '@malm/contracts';
 import { sha256Schema } from '../inputs.schema.ts';
 import { preparationImageExportSchema } from './image.schema.ts';
 
@@ -15,9 +15,9 @@ const providerName = z.string().regex(/^[\x21-\x7e]+$/u);
 export const providerPreparedImageSchema = z
   .object({
     protocol: z.literal('provider_prepared_image_v1'),
-    provider: sandboxProviderSchema
-      .refine((kind) => kind !== kubernetesSandboxProvider, "Kubernetes builds in Malm's cluster.")
-      .describe('The sandbox provider whose build service produced the image.'),
+    provider: sandboxProviderSchema.describe(
+      'The sandbox provider whose build service produced the image.',
+    ),
     image: providerName
       .max(512)
       .describe('The provider image reference a sandbox for this candidate starts from.'),

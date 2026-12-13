@@ -14,9 +14,6 @@ on:
       - apps/api/package.json
       - apps/api/tsconfig.json
       - apps/evals/**
-      - infra/kubernetes/preparation/Dockerfile*
-      - infra/kubernetes/preparation/smoke-test-builder.sh
-      - infra/kubernetes/trials/runtime/**
       - packages/**
       - package.json
       - pnpm-lock.yaml
@@ -36,9 +33,6 @@ on:
       - apps/api/package.json
       - apps/api/tsconfig.json
       - apps/evals/**
-      - infra/kubernetes/preparation/Dockerfile*
-      - infra/kubernetes/preparation/smoke-test-builder.sh
-      - infra/kubernetes/trials/runtime/**
       - packages/**
       - package.json
       - pnpm-lock.yaml
@@ -87,28 +81,3 @@ jobs:
 
       - name: Smoke-test the controller image
         run: apps/api/scripts/smoke-test-controller-image.sh malm/controller:dev
-
-      - name: Build the preparation builder image
-        run: >-
-          docker build --file infra/kubernetes/preparation/Dockerfile
-          --tag malm/preparation-builder:ci "$RUNNER_TEMP/controller-artifacts/.local/eval-artifact"
-
-      - name: Smoke-test the preparation builder image
-        run: |
-          docker run --rm --entrypoint /bin/sh malm/preparation-builder:ci -ec '
-            test "$(id -u):$(id -g)" = 1000:1000
-            test "$(node --version)" = v22.23.5
-            python3 --version
-            buildctl --version
-            rootlesskit --version
-            git --version
-            printf "%s  build-manifest.json\n" "$(cat build-manifest.sha256)" | sha256sum -c -
-            test ! -w dist
-            test -z "$(find /opt/malm/eval -writable -print -quit)"
-            # fusermount3 (fuse-overlayfs) is the only setuid binary; newuidmap/newgidmap are setcap cap_setuid/cap_setgid.
-            test "$(find / -xdev -perm -4000 -type f 2>/dev/null | sort)" = "/usr/bin/fusermount3"
-            node --check dist/controller-prepare.js
-          '
-
-      - name: Exercise the preparation builder
-        run: bash infra/kubernetes/preparation/smoke-test-builder.sh malm/preparation-builder:ci

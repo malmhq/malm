@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { supervisorPackageSchema } from './build.schema.ts';
@@ -53,14 +53,10 @@ for (const entry of await readdir(output)) {
   await rm(resolve(output, entry), { recursive: true, force: true });
 }
 const entries = Object.entries({
-  kubernetes: 'execution/kubernetes/main',
   provider: 'execution/provider/main',
-  'harbor-launch': 'execution/kubernetes/harbor-launch-main',
   prepare: 'preparation/main',
-  'disk-mount': 'runtime/disk/kernel-main',
-  'trial-capture': 'execution/kubernetes/capture',
   'controller-prepare': 'execution/kubernetes/preparation',
-  'preparation-builder': 'preparation/docker/build/preparation-builder',
+  'trial-capture': 'execution/kubernetes/capture',
   'controller-report': 'execution/kubernetes/report',
   'controller-grade': 'execution/kubernetes/grading',
   'controller-judge': 'execution/kubernetes/grading',
@@ -90,7 +86,6 @@ await build({
   define: {
     MALM_EVAL_RUNTIME_URL: JSON.stringify('./eval-runtime/'),
     MALM_SHELL_GRAMMAR: JSON.stringify('./eval-runtime/evidence/tree-sitter-bash.wasm'),
-    MALM_KERNEL_DISK_HELPER_URL: JSON.stringify('./disk-mount.js'),
   },
   banner: {
     js: "import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);",
@@ -102,7 +97,6 @@ const runtimeFiles = [
   'grading/review/review-skill.md',
   'execution/review/runtime/review.Dockerfile',
   'execution/review/review-adapter.py',
-  'execution/review/kubernetes/execute.py',
   'execution/review/backends/opencode_backend.py',
   'execution/review/runtime/model-proxy.py',
   'execution/admission/file-lock.py',
@@ -110,19 +104,11 @@ const runtimeFiles = [
   'execution/harbor/harbor-assignment.py',
   'execution/harbor/harbor-launcher.py',
   'execution/harbor/harbor-sandbox-control.py',
-  'execution/harbor/harbor-kubernetes-environment.py',
   'execution/harbor/harbor-e2b-environment.py',
   'execution/harbor/harbor-model-secret.py',
-  'execution/harbor/harbor-model-gateway.py',
-  'execution/kubernetes/kubernetes-control.py',
-  'execution/kubernetes/reviewer-capture.py',
   'execution/harbor/handoff/harbor-task-handoff.py',
   'preparation/runtime/runtime-base.Dockerfile',
   'preparation/runtime/agents.Dockerfile',
-  'preparation/docker/build/export_image.py',
-  'preparation/docker/build/oci_archive.py',
-  'preparation/docker/build/stage_base.py',
-  'preparation/docker/build/rootless-seccomp.json',
   'preparation/sources/python-package.Dockerfile',
   'preparation/interfaces/mcp-readiness/Dockerfile',
   'preparation/interfaces/mcp-readiness/package.json',
@@ -192,13 +178,6 @@ for (const [source, name] of [
 for (const file of ['package.json', 'package-lock.json']) {
   await copyFile(resolve(root, `apps/evals/deployment/${file}`), resolve(output, file));
 }
-// The compute image's builder stage compiles and tests the static run helper
-// from its own sources; the compute build context is this artifact only.
-await cp(
-  resolve(evaluationRunnerSource, 'preparation/docker/pods/helper'),
-  resolve(output, 'helper'),
-  { recursive: true },
-);
 const files = await readdir(output, { recursive: true, withFileTypes: true });
 const inventory = Object.fromEntries(
   await Promise.all(

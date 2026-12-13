@@ -7,7 +7,7 @@ import {
   type PreparedInstall,
   type PluginFormat,
 } from '@malm/eval-contracts';
-import { npmIsolationFlags } from '../docker/build/npm-isolation.ts';
+import { npmIsolationFlags } from './npm-isolation.ts';
 
 /** Where the sandbox keeps the install script and the uploaded files. */
 export const INSTALL_DIRECTORY = '/opt/malm/install';

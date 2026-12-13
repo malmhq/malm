@@ -1,16 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["codex", "helm", "where.exe", "xattr"],
+  "ignoreBinaries": ["codex", "where.exe"],
   "workspaces": {
     ".": {
-      "entry": [
-        "tests/**/*.test.ts",
-        "infra/**/*.test.ts",
-        ".github/**/*.test.ts",
-        ".github/scripts/*.ts",
-        "tests/kubernetes/scheduling/materialize-process.ts"
-      ],
+      "entry": ["tests/**/*.test.ts", "infra/**/*.test.ts", ".github/scripts/*.ts"],
       "project": ["eslint/**/*.ts", "tests/**/*.ts", "infra/**/*.ts", ".github/**/*.ts"]
     },
     "apps/api": {
@@ -30,12 +24,10 @@
     "apps/evals": {
       "entry": [
         "build*.ts",
-        "src/execution/kubernetes/{main,harbor-launch-main,capture,preparation,report,grading,analysis,linear-inspector}.ts",
+        "src/execution/kubernetes/{capture,preparation,report,grading,analysis,linear-inspector}.ts",
         "src/execution/provider/main.ts",
         "src/preparation/main.ts",
-        "src/preparation/docker/build/preparation-builder.ts",
         "src/preparation/projects/snapshot-public-git-main.ts",
-        "src/runtime/disk/kernel-main.ts",
         "src/results/html/report.ts",
         "src/results/html/report-app/report-views.ts",
         "src/agents/codex/mcp-readiness.ts",

@@ -25,10 +25,11 @@ import { describeExecutionError, evalErrors, EvaluationError, RuntimeExitError }
 import type { ExecutionProgress } from './execute.schema.ts';
 import { assignedAttempts, executionConcurrency } from './assigned/work.ts';
 import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-run.ts';
+import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
 import type { KubernetesEnvironment } from './harbor/schemas/harbor-evaluation-job.schema.ts';
-import type { JsonValue } from '@malm/contracts';
+import { dockerSandboxProvider, type JsonValue } from '@malm/contracts';
 import {
   finalizeExecution,
   persistExecution,
@@ -53,6 +54,8 @@ export type ExecuteOptions = {
   provider?: ProviderSandboxSettings;
   onAgentActivity?: (event: ControllerAgentActivity) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
+  /** A provider reports the sandbox it created, so the controller can grant it. */
+  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>;
   onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
 };
 
@@ -160,6 +163,8 @@ const writeExecutionJob = async (run: ExecutionState) => {
   run.stage = 'task-preparation';
   run.progress('writing-job');
   const executionDirectory = join(execution.directory, 'execution', randomUUID());
+  const providerSandbox =
+    options.provider !== undefined && options.provider.provider !== dockerSandboxProvider;
   const taskDirectories = await writeScenarioTasks({
     directory: executionDirectory,
     evaluationDirectory,
@@ -167,6 +172,15 @@ const writeExecutionJob = async (run: ExecutionState) => {
     config,
     candidate,
     directMcp: Boolean(options.kubernetes) && !options.mcpForwardingUrl,
+    provider: providerSandbox,
+    ...(providerSandbox
+      ? {
+          environmentNames: setupEnvironmentNames(
+            config,
+            options.modelCredentials?.map((binding) => binding.credential_env) ?? [],
+          ),
+        }
+      : {}),
   });
   run.checkCancellation();
   await writeJobConfig({
@@ -276,6 +290,7 @@ const startHarbor = async (
     handleRequest: review.handleRequest,
     cancelRequests: review.stop,
     ...(options.onTrialStart ? { onTrialStart: options.onTrialStart } : {}),
+    ...(options.onTrialSandbox ? { onTrialSandbox: options.onTrialSandbox } : {}),
     onTrialCompleted: (trial: TrialRecord) => queueTrialCompletion(run, trial),
     signal: review.signal,
   });

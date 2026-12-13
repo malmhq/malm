@@ -239,15 +239,56 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
 };
 
 /** Choose the sandbox the checks observe, so a run never relies on the server default. */
-export const useSandbox = async (loop: MalmLoop, provider: string): Promise<void> => {
+export const useSandbox = async (
+  loop: MalmLoop,
+  provider: string,
+  secret: string | null = null,
+): Promise<void> => {
   const outcome = await malmCommand(loop, {
     label: `sandboxes-use-${provider}`,
-    args: [...accountArguments(), 'sandboxes', 'use', provider],
+    args: [
+      ...accountArguments(),
+      'sandboxes',
+      'use',
+      provider,
+      ...(secret === null ? [] : ['--secret', secret]),
+    ],
     cwd: loop.repoRoot,
     useApiKey: true,
   });
   if (outcome.code !== 0) {
     throw new Error(`malm sandboxes use ${provider} failed (${describeFailure(outcome)}).`);
+  }
+};
+
+/**
+ * Store the provider's key as a sandbox secret. The value reaches the command
+ * only through its environment and is never an argument or a log line.
+ */
+export const addSandboxSecret = async (
+  loop: MalmLoop,
+  secret: { readonly name: string; readonly keyEnv: string; readonly key: string },
+): Promise<void> => {
+  const outcome = await malmCommand(loop, {
+    label: `sandbox-secret-${secret.name}`,
+    args: [
+      '--json',
+      'secrets',
+      'add',
+      secret.name,
+      '--use',
+      'sandbox',
+      '--from-env',
+      secret.keyEnv,
+    ],
+    cwd: loop.repoRoot,
+    useApiKey: false,
+    environment: { [secret.keyEnv]: secret.key },
+  });
+  if (outcome.code !== 0) {
+    throw new Error(
+      `malm secrets add ${secret.name} --use sandbox failed (${describeFailure(outcome)}).`,
+    );
   }
 };
 

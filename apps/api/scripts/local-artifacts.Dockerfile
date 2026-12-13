@@ -17,8 +17,6 @@ COPY --from=api-build /workspace/.local/api-artifact /api-artifact
 
 FROM workspace AS controller-build
 ARG WITH_RUNTIME_IMAGES=0
-# The compute runtime verifies the helper inventory as an unprivileged user.
-RUN chmod -R a+rX apps/evals/src/preparation/docker/pods/helper
 RUN --mount=type=secret,id=runtime-images \
     if [ "$WITH_RUNTIME_IMAGES" = 1 ]; then \
       test -f /run/secrets/runtime-images || exit 1; \

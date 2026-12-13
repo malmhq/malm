@@ -13,7 +13,6 @@ export const releaseDigests = {
   api: ghcr('api', '1'),
   controller: ghcr('controller', '2'),
   compute: ghcr('compute', '3'),
-  builder: ghcr('preparation-builder', '4'),
   runtime_sha256: hex('5'),
   runtime_catalog_sha256: hex('6'),
 };

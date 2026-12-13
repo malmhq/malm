@@ -10,7 +10,7 @@ import {
   type kubernetesExecutionStatusSchema,
 } from '@malm/eval-contracts';
 import { controllerInterruptionSchema } from '../controller/ownership.schema.ts';
-import { sandbox as adapter } from '../controller/sandbox/adapter.ts';
+import { releaseProves } from '../controller/sandbox/identity.ts';
 import type { z } from 'zod';
 import type { ExecutionAttemptStatusRow } from './status.schema.ts';
 import type { classifyUnmaterialized } from './trials.ts';
@@ -20,10 +20,8 @@ type Status = z.infer<typeof kubernetesExecutionStatusSchema>;
 type Classification = {
   stage: Status['stage'];
   capture: keyof Status['capture'];
-  stop: keyof Status['stop'];
   release: keyof Status['release'];
-  wait: 'missing' | 'capture' | 'release' | null;
-  stoppedAt: string | null;
+  wait: 'capture' | 'release' | null;
   capturedAt: string | null;
 };
 type NoStartScope = z.infer<typeof controllerNoStartProofSchema>['scope'];
@@ -37,8 +35,7 @@ const noStartScopeMatches = (scope: NoStartScope, attempt: Attempt) =>
   scope.trial_id === attempt.trial_id &&
   scope.attempt === attempt.attempt &&
   scope.request_id === attempt.request_id &&
-  scope.controller_id === attempt.controller_id &&
-  scope.controller_epoch === attempt.controller_epoch;
+  scope.controller_id === attempt.controller_id;
 
 const noStart = (attempt: Attempt) => {
   const proof = controllerNoStartProofSchema.safeParse(attempt.safe_failure);
@@ -59,17 +56,6 @@ export const proves = (check: () => boolean) => {
   }
 };
 
-const verifiedStop = (attempt: Attempt) => {
-  const identity = sandboxSchema.safeParse(attempt.sandbox);
-  const proof = sandboxProofSchema.safeParse(attempt.stop_proof);
-  return (
-    attempt.task_may_have_started &&
-    identity.success &&
-    proof.success &&
-    proves(() => adapter.stopped(proof.data, identity.data))
-  );
-};
-
 const verifiedRelease = (attempt: Attempt, pending: boolean) => {
   const identity = sandboxSchema.safeParse(attempt.sandbox);
   const proof = sandboxProofSchema.safeParse(attempt.release_proof);
@@ -81,7 +67,7 @@ const verifiedRelease = (attempt: Attempt, pending: boolean) => {
     identity.success &&
     proof.success &&
     acknowledgement !== null &&
-    proves(() => adapter.released(proof.data, identity.data, acknowledgement))
+    proves(() => releaseProves(proof.data, identity.data, acknowledgement))
   );
 };
 
@@ -137,29 +123,24 @@ const releaseState = (
           ? 'not_started'
           : 'unverified';
 
-const waitState = (attempt: Attempt, applied: boolean, stopped: boolean): Classification['wait'] =>
+const waitState = (attempt: Attempt, applied: boolean): Classification['wait'] =>
   attempt.controller_id === null || attempt.released_at !== null
     ? null
     : applied
       ? 'release'
-      : stopped
+      : attempt.task_may_have_started && !['preparing', 'running'].includes(attempt.status)
         ? 'capture'
-        : ['preparing', 'running'].includes(attempt.status)
-          ? null
-          : 'missing';
+        : null;
 
 const classified = (attempt: Attempt): Classification => {
   const notStarted = noStart(attempt);
-  const stopped = verifiedStop(attempt);
   const pending = attempt.release_receipt_pending === 'true';
   const applied = attempt.capture_state === 'applied';
   return {
     stage: trialStage(attempt),
-    capture: applied ? 'complete' : stopped ? 'pending' : 'unavailable',
-    stop: stopped ? 'verified' : notStarted ? 'not_started' : 'unverified',
+    capture: applied ? 'complete' : attempt.task_may_have_started ? 'pending' : 'unavailable',
     release: releaseState(attempt, pending, notStarted),
-    wait: waitState(attempt, applied, stopped),
-    stoppedAt: stopped ? sandboxProofSchema.parse(attempt.stop_proof).observed_at : null,
+    wait: waitState(attempt, applied),
     capturedAt: applied ? attempt.capture_checkpoint_applied_at : null,
   };
 };
@@ -182,7 +163,6 @@ export const countAttempts = (
     unknown: 0,
   };
   const capture: Status['capture'] = { complete: 0, pending: 0, unavailable: 0 };
-  const stop: Status['stop'] = { verified: 0, not_started: 0, unverified: 0 };
   const release: Status['release'] = {
     verified: 0,
     pending_receipt: 0,
@@ -190,19 +170,16 @@ export const countAttempts = (
     unreleased: 0,
     unverified: 0,
   };
-  const wait = { missing: 0, capture: 0, release: 0 };
+  const wait = { capture: 0, release: 0 };
   const unmaterializedTotal =
     unmaterialized.queued + unmaterialized.failed + unmaterialized.cancelled;
-  const unmaterializedStopped = unmaterialized.failed + unmaterialized.cancelled;
+  const unmaterializedEnded = unmaterialized.failed + unmaterialized.cancelled;
   trials.queued += unmaterialized.queued;
   trials.failed += unmaterialized.failed;
   trials.cancelled += unmaterialized.cancelled;
   capture.unavailable += unmaterializedTotal;
-  stop.unverified += unmaterialized.queued;
-  stop.not_started += unmaterializedStopped;
   release.unreleased += unmaterialized.queued;
-  release.not_started += unmaterializedStopped;
-  const stoppedAt: (string | null)[] = [];
+  release.not_started += unmaterializedEnded;
   const capturedAt: (string | null)[] = [];
   const releasedAt: (string | null)[] = [];
   const claimedAt: (string | null)[] = [];
@@ -211,24 +188,21 @@ export const countAttempts = (
     const value = classified(attempt);
     trials[value.stage] += 1;
     capture[value.capture] += 1;
-    stop[value.stop] += 1;
     release[value.release] += 1;
     if (value.wait) {
       wait[value.wait] += 1;
     }
     claimedAt.push(attempt.claimed_at);
     startedAt.push(attempt.start_granted_at);
-    stoppedAt.push(value.stoppedAt);
     capturedAt.push(value.capturedAt);
     releasedAt.push(attempt.released_at);
   }
   return {
     trials,
     capture,
-    stop,
     release,
     wait,
-    times: { stoppedAt, capturedAt, releasedAt, claimedAt, startedAt },
+    times: { capturedAt, releasedAt, claimedAt, startedAt },
   };
 };
 

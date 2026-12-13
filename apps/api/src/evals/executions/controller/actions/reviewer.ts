@@ -10,7 +10,7 @@ import type { controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { withSavedControllerAction, type SavedReviewTarget as Target } from './automatic-judge.ts';
 import { controllerReviewerRowSchema } from './saved.schema.ts';
-import { sandbox as adapter } from '../sandbox/adapter.ts';
+import { names, plannedFor, refines, releaseProves } from '../sandbox/identity.ts';
 import type { ReviewerRelease } from '../reviewers/owner.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -55,12 +55,9 @@ const foreignReviewer = (reviewer: Reviewer, { scope, trial }: Target, row: Revi
     execution_id: scope.execution_id,
     request_id: scope.request_id,
     controller_id: scope.controller_id,
-    controller_epoch: scope.action_revision,
     trial_id: trial,
     attempt: row.attempt,
-  }) ||
-  reviewer.operation.context_id !== row.grade_id ||
-  !adapter.plannedFor(reviewer.intent, reviewer.operation);
+  }) || !plannedFor(reviewer.intent, reviewer.operation);
 
 /** A first pin starts from a queued, eligible review with no progress recorded. */
 const unpinnable = (reviewer: Reviewer, { row, eligible }: ReviewerHold) =>
@@ -69,7 +66,6 @@ const unpinnable = (reviewer: Reviewer, { row, eligible }: ReviewerHold) =>
   reviewer.identity ||
   reviewer.placement_requested ||
   reviewer.launch_requested ||
-  reviewer.stop_proof ||
   reviewer.release_proof;
 
 export const pinControllerReviewer = (pool: Database, target: Target, input: Reviewer) =>
@@ -118,8 +114,8 @@ export const recordControllerReviewerSandbox = (
       reviewer = row.reviewer;
     if (
       !reviewer?.placement_requested ||
-      !adapter.names(reviewer.intent, identity) ||
-      (reviewer.identity && !adapter.refines(reviewer.identity, identity))
+      !names(reviewer.intent, identity) ||
+      (reviewer.identity && !refines(reviewer.identity, identity))
     ) {
       throw stale();
     }
@@ -127,67 +123,14 @@ export const recordControllerReviewerSandbox = (
     return identity;
   });
 
-/** Launch needs a placed, identified reviewer that was never stopped or released. */
-const unlaunchable = (reviewer: Reviewer) =>
-  !reviewer.placement_requested ||
-  !reviewer.identity ||
-  !adapter.startable(reviewer.identity) ||
-  reviewer.stop_proof ||
-  reviewer.release_proof;
-
-export const grantControllerReviewerLaunch = (pool: Database, scope: Scope, trial: string) =>
-  withReviewer(pool, { scope, trial }, async ({ client, row, eligible }) => {
-    const reviewer = row.reviewer;
-    if (!eligible || row.state !== 'requested' || !reviewer || unlaunchable(reviewer)) {
-      throw stale();
-    }
-    if (reviewer.launch_requested) {
-      return false;
-    }
-    await client.execute(
-      sql`UPDATE malm.trial_actions SET reviewer=${toJsonValue({ ...reviewer, launch_requested: true })}::jsonb,launch_granted_at=COALESCE(launch_granted_at,clock_timestamp()) WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial}`,
-    );
-    return true;
-  });
-
-export const stopControllerReviewer = (
-  pool: Database,
-  target: Target,
-  input: z.infer<typeof sandboxProofSchema>,
-) =>
-  withReviewer(pool, target, async ({ client, row }) => {
-    const reviewer = row.reviewer,
-      proof = sandboxProofSchema.parse(input);
-    if (
-      !reviewer?.identity ||
-      !adapter.stopped(proof, reviewer.identity) ||
-      Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000
-    ) {
-      throw stale();
-    }
-    if (reviewer.stop_proof) {
-      return reviewer.stop_proof;
-    }
-    await save(client, target, { ...reviewer, stop_proof: proof });
-    return proof;
-  });
-
-/** A never-launched reviewer may be settled only once its exact absence is proven. */
-const unprovenAbsence = (reviewer: Reviewer, input: ReviewerRelease) =>
-  !reviewer.placement_requested ||
-  reviewer.launch_requested ||
-  reviewer.stop_proof !== null ||
-  !adapter.absent(input.proof, reviewer.identity);
-
+/** The proof must be for this reviewer's sandbox (or, if none was placed, for none). */
 const wrongReleaseSandbox = (reviewer: Reviewer, input: ReviewerRelease) =>
-  'absent' in input
-    ? unprovenAbsence(reviewer, input)
-    : !reviewer.identity ||
-      !adapter.released(input.proof, reviewer.identity, input.acknowledgementSha256);
+  !releaseProves(input.proof, reviewer.identity, input.acknowledgementSha256);
 
 /**
- * A launched reviewer is released only after its stop, and either its acknowledged verified
- * output or, without an acknowledgement, a grade already closed so its output is abandoned.
+ * A launched reviewer is released only with its acknowledged verified output or, without an
+ * acknowledgement, a grade already closed so its output is abandoned. A never-launched one
+ * is released without an acknowledgement.
  */
 const unacknowledgedLaunch = (
   reviewer: Reviewer,
@@ -195,17 +138,18 @@ const unacknowledgedLaunch = (
   input: ReviewerRelease,
 ) =>
   reviewer.launch_requested &&
-  (!reviewer.stop_proof ||
-    'absent' in input ||
-    (input.acknowledgementSha256 !== null
-      ? row.state !== 'verified' || input.acknowledgementSha256 !== row.checkpoint?.sha256
-      : row.state !== 'failed' && row.state !== 'cancelled'));
+  (input.acknowledgementSha256 !== null
+    ? row.state !== 'verified' || input.acknowledgementSha256 !== row.checkpoint?.sha256
+    : row.state !== 'failed' && row.state !== 'cancelled');
 
 export const releaseControllerReviewer = (pool: Database, target: Target, input: ReviewerRelease) =>
   withReviewer(pool, target, async ({ client, row }) => {
     const reviewer = row.reviewer;
     const proof = sandboxProofSchema.parse(input.proof);
-    if (!reviewer || Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000) {
+    if (
+      !reviewer?.placement_requested ||
+      Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000
+    ) {
       throw stale();
     }
     if (wrongReleaseSandbox(reviewer, input) || unacknowledgedLaunch(reviewer, row, input)) {

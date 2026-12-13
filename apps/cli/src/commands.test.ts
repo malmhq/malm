@@ -7,7 +7,6 @@ import type * as Account from './api-client/account.ts';
 import { loadAccount, saveAccount } from './api-client/account.ts';
 import type * as Definition from './api-client/evals/setup/definition.ts';
 import { readDefinition } from './api-client/evals/setup/definition.ts';
-import type * as PlanSecret from './api-client/evals/submission/plan-secret.ts';
 import { createCli } from './cli.ts';
 import { printError } from './presentation.ts';
 
@@ -20,12 +19,6 @@ vi.mock('./api-client/evals/setup/definition.ts', async (original) => ({
   ...(await original<typeof Definition>()),
   readDefinition: vi.fn(),
 }));
-const planSecret = vi.hoisted(() => ({ sweep: vi.fn(() => Promise.resolve({ deleted: 0 })) }));
-vi.mock('./api-client/evals/submission/plan-secret.ts', async (original) => ({
-  ...(await original<typeof PlanSecret>()),
-  sweepTerminalPlanSecrets: planSecret.sweep,
-}));
-
 const saved = vi.mocked(saveAccount);
 const loaded = vi.mocked(loadAccount);
 const definition = vi.mocked(readDefinition);
@@ -81,8 +74,6 @@ afterEach(() => {
   saved.mockReset();
   loaded.mockReset();
   definition.mockReset();
-  planSecret.sweep.mockReset();
-  planSecret.sweep.mockResolvedValue({ deleted: 0 });
 });
 
 test('--version reports the version under a version key', async () => {
@@ -94,19 +85,6 @@ test('--version reports the version under a version key', async () => {
     data: { version: 'fixture' },
     next: 'Run malm <command> --help for a command’s options.',
   });
-});
-
-test('analysis commands leave terminal plan Secrets to execute, watch and cancel', async () => {
-  loaded.mockRejectedValueOnce(new Error('stop before the network'));
-  await runCli([
-    'analysis',
-    'list',
-    '--evaluation',
-    organization.id,
-    '--execution',
-    organization.id,
-  ]);
-  expect(planSecret.sweep).not.toHaveBeenCalled();
 });
 
 test('login --api-key-env refuses a malformed environment variable name', async () => {

@@ -45,12 +45,15 @@ verified today, and `e2b` is verified once its run passes every check.
   sandbox that can close its network. Harbor validates the same capability when a
   trial starts; Malm checks it before the run and refuses with
   `SANDBOX_NETWORK_POLICY_UNSUPPORTED` when the sandbox cannot.
-- **Candidate install.** Every sandbox starts from the same published runtime
-  image, pinned by digest. Before the agent starts, Malm installs the user's tool
-  at the version recorded during setup (plus the eval's [`setup`](/reference/eval-json)
-  commands) inside that trial's sandbox, then repeats it in every trial. Nothing
-  builds an image per eval; a compiled source installs each time, so expect
-  slower startup.
+- **Candidate install.** Every sandbox starts from the same runtime definition:
+  local Docker runs the shared runtime image, and a provider builds one image from
+  the same recipe once and reuses it for every eval. Before the agent starts, Malm
+  installs the user's tool at the version recorded during setup (plus the eval's
+  [`setup`](/reference/eval-json) commands) inside that trial's sandbox, then
+  repeats it in every trial. Nothing builds an image per eval; a compiled source
+  installs each time, so expect slower startup. E2B refuses multi-stage
+  Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust source
+  fails its install in that sandbox.
 - **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
   crash until the controller finds it, which can cost money until it is removed.
 
@@ -128,6 +131,9 @@ malm sandboxes use e2b --secret e2b
   keep before deleting.
 - A model secret is required: a run with none fails with
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
+- An authenticated HTTP MCP server does not run on E2B yet: the sandbox has no
+  local MCP forwarder, and an authenticated interface is wired through one. Run
+  those evals in local Docker for now.
 
 ## Errors
 

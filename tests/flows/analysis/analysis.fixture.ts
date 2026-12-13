@@ -146,8 +146,6 @@ export const analysisFixture = async (directory: string) => {
   const stateFile = await save(`judgments/${trialId}/state.json`, state);
   const native = controllerTrialCheckpointSchema.parse({
     ...scope,
-    controller_epoch: 1,
-    owner_epoch: 1,
     trial_id: trialId,
     attempt: 2,
     protocol: 'trial_capture_v1',

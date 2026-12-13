@@ -3,10 +3,10 @@
  * a check result reads. Everything here is pure, so the plan mode and the unit
  * tests exercise the same selection and result logic the real suite uses.
  *
- * Issue #144 step 3. Local Docker is the target this suite drives: its sandboxes
- * are containers on this machine, so every check can be observed through the
- * Docker daemon. A hosted provider needs its own sandbox probe and is refused
- * with that reason rather than reported as checked.
+ * Issue #144 step 3. Local Docker and E2B are the sandboxes this suite drives:
+ * Docker's sandboxes are containers on this machine, and E2B's are listed and
+ * inspected through the provider's own API. Any other hosted provider needs its
+ * own probe and is refused with that reason rather than reported as checked.
  */
 import { parseArgs } from 'node:util';
 
@@ -20,6 +20,11 @@ export const defaultTimeoutSeconds = 1800;
 export const maxTimeoutSeconds = 2_147_483;
 /** Harbor and Malm label every trial container with the run it belongs to. */
 export const trialContainerLabel = 'com.malm.evaluation-run';
+/**
+ * The label Malm records before a provider sandbox exists, so the provider can
+ * find it again. One execution is one provider run.
+ */
+export const providerExecutionLabel = 'malm.io/execution';
 
 /** The only names the suite may read from the repo `.env` or the environment. */
 export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY', 'DAYTONA_API_KEY'] as const;
@@ -55,9 +60,8 @@ export const sandboxes: readonly Sandbox[] = [
   },
   {
     name: 'e2b',
-    supported: false,
-    unsupportedReason:
-      'A hosted sandbox is not on this machine, so its key and leftover checks need the provider’s own probe.',
+    supported: true,
+    unsupportedReason: null,
     providerKeyEnv: 'E2B_API_KEY',
     modelKey: 'absent',
     modelKeyReason: 'The provider proxy adds the key to model calls, so the sandbox holds nothing.',
@@ -109,6 +113,10 @@ export const selectSandbox = (name: string): SandboxSelection => {
 export const requiredKeyNames = (sandbox: Sandbox): readonly SuiteKeyName[] =>
   sandbox.providerKeyEnv === null ? [modelKeyEnv] : [modelKeyEnv, sandbox.providerKeyEnv];
 
+/** The sandbox secret name the suite stores a provider's key under; never the key itself. */
+export const providerSecretName = (sandbox: Sandbox): string | null =>
+  sandbox.providerKeyEnv === null ? null : sandbox.name;
+
 export type SuiteOptions = {
   readonly sandbox: string;
   readonly plan: boolean;
@@ -123,8 +131,8 @@ type ParsedArguments =
 
 export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
 
-Runs the shared sandbox checks with one command. Supported now: docker.
-Recognized providers: e2b, daytona.
+Runs the shared sandbox checks with one command. Supported now: docker, e2b.
+Recognized providers: daytona.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})

@@ -3,6 +3,7 @@ import { providerControlRequestSchema, sandboxIntentLabel } from '@malm/eval-con
 import type * as ProviderProfile from '../sandbox/provider-profile.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
+import { names, releaseProves } from '../sandbox/identity.ts';
 import { grantProviderTrial, prepareProviderLaunch } from './provider.ts';
 
 import { openDatabase } from '../../../../database/connection.ts';
@@ -45,7 +46,6 @@ const scope = {
   attempt: 1,
   request_id: '00000000-0000-4000-8000-000000000003',
   controller_id: '60000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const root = '/var/lib/malm-controller/executions/execution/trial/1';
 const keyFile = `${root}/control/provider-key`;
@@ -114,7 +114,7 @@ test('a reported sandbox is recorded and granted exactly once', async () => {
     scope,
     launch,
     report,
-    assertLease: () => undefined,
+    assertLive: () => undefined,
   });
 
   expect(host.record).toHaveBeenCalledWith(pool, scope, {
@@ -143,7 +143,7 @@ test('a report from another provider is refused before anything is recorded', as
       scope,
       launch,
       report: { kind: 'docker', id: 'other', labels: launch.intent.labels },
-      assertLease: () => undefined,
+      assertLive: () => undefined,
     }),
   ).rejects.toMatchObject({ code: 'ATTEMPT_RUNTIME_CONFLICT' });
   expect(host.record).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ test('a crash before the start hook adopts the sandbox by its intent labels', as
   if (observed.state === 'absent') {
     throw new Error('The adopted sandbox is missing.');
   }
-  expect(sandbox.names(intent, observed.sandbox)).toBe(true);
+  expect(names(intent, observed.sandbox)).toBe(true);
 });
 
 test('a crash with an unstarted sandbox removes it and proves the release', async () => {
@@ -194,13 +194,16 @@ test('a crash with an unstarted sandbox removes it and proves the release', asyn
     labels: intent.labels,
     detail: { provider: 'e2b' },
   };
-  const proof = await sandbox.removeUnstarted(config, operation, identity);
+  const proof = await sandbox.release(config, operation, {
+    sandbox: identity,
+    acknowledgementSha256: null,
+  });
   expect(host.kill).toHaveBeenCalledWith(config, {
     provider: 'e2b',
     sandboxId: 'e2b-sandbox-9',
     keyFile,
   });
-  expect(sandbox.released(proof, identity, null)).toBe(true);
+  expect(releaseProves(proof, identity, null)).toBe(true);
   expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);
 });
 
@@ -222,7 +225,11 @@ test('a cancel mid-trial stops the sandbox the provider holds', async () => {
     labels: intent.labels,
     detail: { provider: 'e2b' },
   };
-  const proof = await sandbox.stop(config, operation, identity);
-  expect(sandbox.stopped(proof, identity)).toBe(true);
+  await sandbox.stop(config, operation, identity);
+  expect(host.kill).toHaveBeenCalledWith(config, {
+    provider: 'e2b',
+    sandboxId: 'e2b-sandbox-9',
+    keyFile,
+  });
   expect(providerControlRequestSchema.parse(operation).provider).toStrictEqual('e2b');
 });

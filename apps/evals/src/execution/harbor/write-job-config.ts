@@ -3,20 +3,18 @@ import {
   taskEnforcementSchema,
   type TrialRecord,
 } from '@malm/eval-contracts';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { dockerSandboxProvider, isJsonObject } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
-import {
-  harborEvaluationJobSchema,
-  kubernetesEnvironmentSchema,
-} from './schemas/harbor-evaluation-job.schema.ts';
+import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
 import { setupEnvironmentNames } from '../../preparation/install/install-plan.ts';
 import { requireCliRecorderRuntime } from '../../preparation/runtime/cli-recorder.ts';
+import { sandboxEnvironmentDefinition } from '../../preparation/runtime/build-image.ts';
 import { configureEvaluationPlugin } from '../../agents/configure-plugin.ts';
 import { assertBoundedJob, assertLaunchable, jobSecurityProfile } from './job-config-validation.ts';
 import type {
@@ -119,7 +117,7 @@ const annotateAgents = (
   }: { input: WriteJobInput; mcpRoute: MccpRoute | undefined; environment: Record<string, string> },
 ) => {
   for (const { agent } of agents) {
-    if (input.kubernetes && !input.mcpForwardingUrl && mcpRoute) {
+    if (!input.mcpForwardingUrl && mcpRoute) {
       // Names only: the value reaches the agent through candidate_env.
       agent.kwargs['mcp_http_auth'] = {
         header: mcpRoute.header,
@@ -132,22 +130,6 @@ const annotateAgents = (
     }
   }
 };
-
-/** A Kubernetes environment names its task in the pod, not a compose service. */
-const kubernetesEnvironment = (input: WriteJobInput, environment: Record<string, string>) =>
-  kubernetesEnvironmentSchema.parse({
-    ...input.kubernetes,
-    resources: taskEnforcementSchema.parse(input.taskEnforcement).main,
-    candidate_env: Object.keys(environment),
-    ...(input.candidate.kind === 'mcp-stdio'
-      ? {
-          stdio_probe: {
-            command: input.candidate.command,
-            args: input.candidate.args,
-          },
-        }
-      : {}),
-  });
 
 const providerJobEnvironment = (input: WriteJobInput) => {
   if (!input.provider) {
@@ -205,6 +187,10 @@ const dockerJobEnvironment = (
   };
 };
 
+/** A hosted provider builds its own image; local Docker runs Harbor's Docker environment. */
+const providerJob = (input: WriteJobInput): boolean =>
+  input.provider !== undefined && input.provider.provider !== dockerSandboxProvider;
+
 /** The job environment: a Kubernetes pod, a Harbor provider, or a direct docker trial. */
 const jobEnvironment = (
   input: WriteJobInput,
@@ -215,17 +201,41 @@ const jobEnvironment = (
     environment: Record<string, string>;
   },
 ) => {
-  if (input.kubernetes) {
-    return {
-      import_path: 'malm_kubernetes:KubernetesEnvironment',
-      delete: true,
-      kwargs: { malm_kubernetes: kubernetesEnvironment(input, shape.environment) },
-    };
-  }
-  if (input.provider && input.provider.provider !== dockerSandboxProvider) {
+  if (providerJob(input)) {
     return providerJobEnvironment(input);
   }
   return dockerJobEnvironment(input, shape);
+};
+
+/**
+ * A provider builds one image from this definition: no compose file and no
+ * per-evaluation bytes, so every evaluation reuses the same template. Local
+ * Docker writes its bounded compose file beside each task instead.
+ */
+const writeTaskEnvironment = async (
+  input: WriteJobInput,
+  shape: {
+    profile: TaskEnforcement | undefined;
+    securityProfile: SecurityProfile;
+    environment: Record<string, string>;
+  },
+) => {
+  if (!providerJob(input)) {
+    await writeComposeFiles(input, shape);
+    return;
+  }
+  await writeProviderTaskEnvironment(input);
+};
+
+const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
+  const definition = await sandboxEnvironmentDefinition();
+  for (const task of input.taskDirectories) {
+    const environment = join(task, 'environment');
+    await mkdir(environment, { recursive: true, mode: 0o700 });
+    await writeFile(join(environment, 'Dockerfile'), definition.dockerfile, { mode: 0o600 });
+    await cp(definition.readiness, join(environment, 'mcp-readiness-check'), { recursive: true });
+    await writeFile(join(environment, 'cli-recorder.mjs'), definition.recorder, { mode: 0o600 });
+  }
 };
 
 /** The per-trial model credential binding the Python launcher reads. */
@@ -264,11 +274,11 @@ const assignmentDocument = (input: WriteJobInput) => ({
 });
 
 export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
-  const planSecret = input.kubernetes?.plan_auth !== undefined;
+  const planSecret = false;
   const profile = input.taskEnforcement
     ? taskEnforcementSchema.parse(input.taskEnforcement)
     : undefined;
-  assertLaunchable(input, planSecret, profile);
+  assertLaunchable(input, planSecret);
   const securityProfile = await jobSecurityProfile(input, profile);
   assertBoundedJob(input, profile);
   await requireCliRecorderRuntime(input.config, input.candidate);
@@ -283,14 +293,13 @@ export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
   // Compose saves references only; the trial receives its selected credentials at startup.
   const environment = candidateEnvironment(input, planSecret);
   annotateAgents(agents, { input, mcpRoute, environment });
-  await writeComposeFiles(input, { profile, securityProfile, environment });
+  await writeTaskEnvironment(input, { profile, securityProfile, environment });
   const job = harborEvaluationJobSchema.parse({
     job_name: 'malm-evaluation',
     jobs_dir: input.evidenceDirectory,
-    n_attempts:
-      input.kubernetes || input.provider
-        ? input.attempts.length
-        : (input.repetitions ?? input.config.settings.repetitions),
+    n_attempts: input.provider
+      ? input.attempts.length
+      : (input.repetitions ?? input.config.settings.repetitions),
     n_concurrent_trials: input.concurrency ?? input.config.settings.concurrency,
     quiet: true,
     retry: { max_retries: 0 },

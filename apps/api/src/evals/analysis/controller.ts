@@ -1,4 +1,3 @@
-import { v5 } from 'uuid';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
@@ -44,17 +43,6 @@ export const readyAnalysisBlocked = (
   executionCancelled: boolean,
 ) => 'kind' in source && executionCancelled && !launched;
 
-export const analysisReviewerContext = (
-  scope: Pick<
-    z.infer<typeof controllerActionClaimSchema>,
-    'org_id' | 'execution_id' | 'request_id'
-  >,
-) =>
-  v5(
-    `https://malmhq.com/orgs/${scope.org_id}/executions/${scope.execution_id}/analyses/${scope.request_id}`,
-    v5.URL,
-  );
-
 export const analysisControllerScope = (
   row: z.infer<typeof analysisRowSchema>,
   controllerId: string,
@@ -94,14 +82,12 @@ export const withAnalysisController = <T>(
       row.controller_id !== scope.controller_id ||
       row.execution_id !== scope.execution_id ||
       analysisSourceIdentity(row.source).evaluation_id !== scope.evaluation_id ||
-      scope.action_revision !== 1 ||
-      !row.lease_expires_at ||
-      row.lease_expires_at.getTime() <= Date.now()
+      scope.action_revision !== 1
     ) {
       throw new ApiError(
         409,
         'ANALYSIS_OWNER_LOST',
-        'Analysis ownership expired. Retain its original reviewer and model allocation.',
+        'Analysis ownership changed. Retain its original reviewer and model allocation.',
       );
     }
     return work(client, row);
@@ -159,7 +145,6 @@ export const claimAnalysis = async (
       .set({
         controller_id: controllerId,
         artifact_sha256: row.artifact_sha256 ?? artifact,
-        lease_expires_at: sql`clock_timestamp()+interval '60 seconds'`,
         ...(row.status === 'queued'
           ? { claimed_at: sql`COALESCE(claimed_at,clock_timestamp())` }
           : {}),
@@ -212,21 +197,11 @@ export const analysisExecutionCancelled = async (
   return result.rows[0]?.['cancelled'] === true;
 };
 
-export const renewAnalysis = async (
+/** Read the claimed row, refusing it once another controller owns it. */
+export const readOwnedAnalysis = async (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
-) =>
-  withAnalysisController(pool, scope, async (client, row) => {
-    const renewed = await client
-      .update(analyses)
-      .set({
-        lease_expires_at: sql`clock_timestamp()+interval '60 seconds'`,
-        updated_at: new Date(),
-      })
-      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)))
-      .returning();
-    return analysisRowSchema.parse(renewed[0]);
-  });
+) => withAnalysisController(pool, scope, (_client, row) => Promise.resolve(row));
 
 export const reserveAnalysisPublication = (
   pool: Database,

@@ -16,7 +16,7 @@ describe('requireServerSource', () => {
     const root = await staleClone();
     const expected = {
       code: 'SOURCE_NOT_FOUND',
-      message: `${root} looks like a Malm repository but is missing charts/malm/Chart.yaml and apps/api/Dockerfile.`,
+      message: `${root} looks like a Malm repository but is missing apps/api/Dockerfile and apps/cli/build.ts.`,
       hint: 'Re-clone the repository (git clone https://github.com/themalmicompany/malm.git): its history was rewritten for 0.1.0, so git pull cannot update an older clone.',
     };
 

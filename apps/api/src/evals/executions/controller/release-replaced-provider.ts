@@ -3,7 +3,6 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import { sandbox } from './sandbox/adapter.ts';
 import { removeProviderKeyFile } from './sandbox/provider-profile.ts';
 
-/** Remove a provider sandbox by the identity it reported, or by the intent's own labels. */
 /** Remove a provider sandbox by its reported identity, or by the intent's own labels. */
 export const removeProviderSandbox = async (
   config: ExecutionControllerConfig,
@@ -11,7 +10,7 @@ export const removeProviderSandbox = async (
   recorded: Sandbox | null,
 ) => {
   if (recorded) {
-    await sandbox.removeUnstarted(config, operation, recorded);
+    await sandbox.release(config, operation, { sandbox: recorded, acknowledgementSha256: null });
     return recorded.id;
   }
   const observed = await sandbox.observe(config, operation);
@@ -19,6 +18,9 @@ export const removeProviderSandbox = async (
     await removeProviderKeyFile(config, operation.key_file);
     return null;
   }
-  await sandbox.removeUnstarted(config, operation, observed.sandbox);
+  await sandbox.release(config, operation, {
+    sandbox: observed.sandbox,
+    acknowledgementSha256: null,
+  });
   return observed.sandbox.id;
 };

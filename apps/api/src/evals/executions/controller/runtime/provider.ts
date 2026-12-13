@@ -100,13 +100,13 @@ export const grantProviderTrial = async ({
   scope,
   launch,
   report,
-  assertLease,
+  assertLive,
 }: {
   pool: Database;
   scope: ControllerScope;
   launch: { operation: ProviderControlRequest; intent: SandboxIntent };
   report: { kind: string; id: string; labels: Record<string, string> };
-  assertLease: () => void;
+  assertLive: () => void;
 }) => {
   if (report.kind !== launch.operation.provider) {
     throw new ApiError(
@@ -117,7 +117,7 @@ export const grantProviderTrial = async ({
   }
   const identity = providerSandboxRecord(report);
   await recordTrialSandbox(pool, scope, identity);
-  assertLease();
-  await grantTrialStart(pool, scope, { identity, assertLease });
+  assertLive();
+  await grantTrialStart(pool, scope, { identity, assertLive });
   return { operation: launch.operation, intent: launch.intent, sandbox: identity };
 };

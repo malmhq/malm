@@ -71,7 +71,6 @@ test('CLI download rejects changed result bytes and leaves the bundle incomplete
         timeout_seconds: 60,
       },
       worker_id: null,
-      owner_epoch: 0,
       cancel_requested_at: null,
       created_at: timestamp,
       updated_at: timestamp,
