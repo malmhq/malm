@@ -6,17 +6,17 @@ import { organizations } from './organizations.ts';
 import { secrets } from './secrets.ts';
 
 /**
- * One row per organization that runs trials somewhere other than Kubernetes; no
- * row means `kubernetes`. `secret_id` names the active `sandbox` secret holding
- * the provider's API key. The provider is a plain string so a Harbor upgrade
- * widens the choices without a migration; the API validates it on write.
+ * One row per organization that chose a sandbox; no row means local `docker`.
+ * `secret_id` names the active `sandbox` secret holding a provider's API key.
+ * The provider is a plain string so a Harbor upgrade widens the choices without
+ * a migration; the API validates it on write.
  */
 export const sandboxSelections = malm
   .table(
     'sandbox_selections',
     {
       org_id: uuid('org_id').primaryKey(),
-      provider: text('provider').default('kubernetes').notNull(),
+      provider: text('provider').default('docker').notNull(),
       secret_id: uuid('secret_id'),
       updated_at: timestamp('updated_at', { withTimezone: true, precision: 3 })
         .defaultNow()

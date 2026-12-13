@@ -116,10 +116,13 @@ export const builtInAuthConfig = ({
     // through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
     // list, get, delete or update a key over HTTP. The server-side
     // `auth.api.createApiKey` still runs for the product API.
+    // Organization deletion is off too: every tenant row cascades from the
+    // organization, so no session may delete one over HTTP.
     disabledPaths: [
       '/device/token',
       '/device/approve',
       '/device/deny',
+      '/organization/delete',
       '/api-key/create',
       '/api-key/list',
       '/api-key/get',

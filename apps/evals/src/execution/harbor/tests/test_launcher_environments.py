@@ -5,6 +5,7 @@ import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
+from harbor.models.environment_type import EnvironmentType
 from harbor.models.job.config import JobConfig
 from harbor.models.trial.config import AgentConfig
 
@@ -66,6 +67,19 @@ class EnvironmentSelectionTest(unittest.TestCase):
             config.environment.kwargs['malm_provider']['model_secret']['host'],
             'api.anthropic.com',
         )
+
+    def test_a_stock_docker_environment_runs_harbors_own_class(self):
+        config = job_config(
+            {
+                'type': 'docker',
+                'delete': True,
+                'kwargs': {'malm_http_probe': 'http://127.0.0.1:8788/mcp'},
+            }
+        )
+        self.assertEqual(module.configure_environment(config), ('local', None, None))
+        self.assertIsNone(config.environment.import_path)
+        self.assertEqual(config.environment.type, EnvironmentType.DOCKER)
+        self.assertEqual(config.environment.kwargs['malm_http_probe'], 'http://127.0.0.1:8788/mcp')
 
     def test_malms_kubernetes_environment_stays_the_same(self):
         config = job_config(

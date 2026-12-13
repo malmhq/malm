@@ -9,6 +9,7 @@ DROP POLICY "model_calls_gateway" ON "malm"."model_calls" CASCADE;--> statement-
 DROP POLICY "model_calls_gateway_insert" ON "malm"."model_calls" CASCADE;--> statement-breakpoint
 DROP POLICY "model_calls_gateway_update" ON "malm"."model_calls" CASCADE;--> statement-breakpoint
 DROP TABLE "malm"."model_calls" CASCADE;--> statement-breakpoint
+ALTER TABLE "malm"."sandbox_selections" ALTER COLUMN "provider" SET DEFAULT 'docker';--> statement-breakpoint
 DROP POLICY "organizations_gateway" ON "malm"."organizations" CASCADE;--> statement-breakpoint
 DROP POLICY "organizations_gateway_lock" ON "malm"."organizations" CASCADE;--> statement-breakpoint
 DROP POLICY "executions_gateway" ON "malm"."executions" CASCADE;--> statement-breakpoint

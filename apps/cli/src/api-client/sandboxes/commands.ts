@@ -7,6 +7,7 @@ import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
 import { CliError } from '../../errors.ts';
 import { chooseSandbox, listSandboxes } from './client.ts';
+import { modelKeyInSandboxWarning } from './model-key-warning.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
@@ -32,6 +33,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
       const selected = result.selection.provider;
+      const warning = modelKeyInSandboxWarning(selected);
       printResult(result, mode(), {
         title: 'Sandbox providers',
         fields: [
@@ -50,8 +52,13 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
                   : `not verified${provider === selected ? ' · selected' : ''}`,
               ] as const,
           ),
+          ...(warning === null ? [] : [['Warning', warning] as const]),
         ],
-        next: 'Run malm sandboxes use <provider> to choose where this organization’s trials run.',
+        next: [
+          'Run malm sandboxes use <provider> to choose where this organization’s trials run.',
+          ...(warning === null ? [] : [`Warning: ${warning}`]),
+        ].join('\n'),
+        ...(warning === null ? {} : { tone: 'warning' as const }),
       });
     });
 };
@@ -59,7 +66,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
 const registerUse = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('use')
-    .argument('<provider>', 'kubernetes, or a provider from malm sandboxes list')
+    .argument('<provider>', 'docker, or a provider from malm sandboxes list')
     .description('Choose where this organization’s trials run')
     .option(
       '--secret <name>',
@@ -78,10 +85,18 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
         'Verified',
         entry?.verified === true ? 'yes' : 'no; the shared sandbox test suite has not passed on it',
       ]);
+      const warning = modelKeyInSandboxWarning(result.selection.provider);
+      if (warning !== null) {
+        fields.push(['Warning', warning]);
+      }
       printResult(result, mode(), {
         title: `Sandbox set to ${result.selection.provider}`,
         fields,
-        next: `Run malm eval execute --evaluation <id> to run trials on ${result.selection.provider}.`,
+        next: [
+          `Run malm eval execute --evaluation <id> to run trials on ${result.selection.provider}.`,
+          ...(warning === null ? [] : [`Warning: ${warning}`]),
+        ].join('\n'),
+        ...(warning === null ? {} : { tone: 'warning' as const }),
       });
     });
 };
@@ -93,7 +108,7 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: Kubernetes or a Harbor sandbox provider');
+    .description('Choose where trials run: local Docker, or a Harbor sandbox provider');
   registerList(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
 };

@@ -159,6 +159,7 @@ export const usePublicationFlow = () => {
       pool: api,
       verifyBuiltInApiKey: verify,
       storage: { store: s3().store, bucket: privateBucket },
+      secrets: cipher,
       publication: {
         bucket: publicationBucket,
         resolveSecrets: publicationSecretResolver({

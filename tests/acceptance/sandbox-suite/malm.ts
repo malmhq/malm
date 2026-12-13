@@ -238,6 +238,19 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
   }
 };
 
+/** Choose the sandbox the checks observe, so a run never relies on the server default. */
+export const useSandbox = async (loop: MalmLoop, provider: string): Promise<void> => {
+  const outcome = await malmCommand(loop, {
+    label: `sandboxes-use-${provider}`,
+    args: [...accountArguments(), 'sandboxes', 'use', provider],
+    cwd: loop.repoRoot,
+    useApiKey: true,
+  });
+  if (outcome.code !== 0) {
+    throw new Error(`malm sandboxes use ${provider} failed (${describeFailure(outcome)}).`);
+  }
+};
+
 export const setupEvaluation = async (loop: MalmLoop, directory: string): Promise<string> => {
   const outcome = await malmCommand(loop, {
     label: `eval-setup-${basename(directory)}`,

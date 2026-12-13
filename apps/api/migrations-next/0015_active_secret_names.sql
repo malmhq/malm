@@ -1,0 +1,2 @@
+ALTER TABLE "malm"."secrets" DROP CONSTRAINT "secrets_org_id_name_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "secrets_org_id_name_active_key" ON "malm"."secrets" USING btree ("org_id","name") WHERE "malm"."secrets"."status" = 'active';

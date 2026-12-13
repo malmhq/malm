@@ -101,7 +101,7 @@ describe.skipIf(drainServicesMissing)('an analysis runs on the auth of its execu
     cluster.live = [JSON.stringify(analystSecret({ org_id: '-', analysis_id: 'left' }, 'stale'))];
     const results = [];
     for (const token of tokens) {
-      // A new `malm ai-providers add claude-plan` replaces the server token between analyses.
+      // A new server-side Claude plan token replaces the previous one between analyses.
       cluster.serverToken = token;
       results.push(await analyse(true));
     }
