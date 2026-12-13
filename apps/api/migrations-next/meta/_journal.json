@@ -120,13 +120,6 @@
       "when": 1797180000000,
       "tag": "0016_plan_login",
       "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1797183418778,
-      "tag": "0017_happy_moira_mactaggert",
-      "breakpoints": true
     }
   ]
 }

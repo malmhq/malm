@@ -2471,6 +2471,10 @@
         "executions_materialized_count_check": {
           "name": "executions_materialized_count_check",
           "value": "\"malm\".\"executions\".\"materialized_count\" >= 0"
+        },
+        "executions_plan_check": {
+          "name": "executions_plan_check",
+          "value": "plan IS NULL OR plan IN ('claude-plan', 'chatgpt-plan')"
         }
       },
       "isRLSEnabled": true
