@@ -16,7 +16,7 @@ import { trialRecordSchema } from '../execution/trial-record.schema.ts';
 import {
   executionStatusSchema,
   executionTrialProgressSchema,
-  kubernetesExecutionStatusSchema,
+  executionStatusDetailSchema,
 } from './execution-status.schema.ts';
 
 export const executionSelectionSchema = z
@@ -210,7 +210,7 @@ export const executionSchema = z
   .object({
     id: resourceIdSchema,
     progress: executionTrialProgressSchema.optional(),
-    kubernetes_status: kubernetesExecutionStatusSchema.optional(),
+    status_detail: executionStatusDetailSchema.optional(),
     org_id: resourceIdSchema,
     evaluation_id: resourceIdSchema,
     config_snapshot: hostedEvalConfigSchema,

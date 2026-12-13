@@ -429,10 +429,10 @@ export default tseslint.config(
     // Lint debt allowed during #144: the review and analysis children gain the Docker and
     // provider path without a structural rewrite (tracked in #359).
     files: [
-      'apps/evals/src/execution/kubernetes/analysis.ts',
-      'apps/evals/src/execution/kubernetes/bounded-scope.ts',
-      'apps/evals/src/execution/kubernetes/child-profile.ts',
-      'apps/evals/src/execution/kubernetes/grading.ts',
+      'apps/evals/src/execution/children/analysis.ts',
+      'apps/evals/src/execution/children/bounded-scope.ts',
+      'apps/evals/src/execution/children/child-profile.ts',
+      'apps/evals/src/execution/children/grading.ts',
       'packages/eval-contracts/src/platform/analysis.schema.ts',
     ],
     rules: {

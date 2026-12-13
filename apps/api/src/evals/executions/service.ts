@@ -19,7 +19,7 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
-import { readKubernetesStatus } from './history/status-read.ts';
+import { readStatusDetail } from './history/status-read.ts';
 import { readTrialProgress } from './history/trials.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
@@ -98,7 +98,7 @@ export const readExecution = async (
     }),
     ...(context.includeStatus
       ? {
-          kubernetes_status: await readKubernetesStatus(client, {
+          status_detail: await readStatusDetail(client, {
             org: org.id,
             evaluation: params.evaluationId,
             execution,

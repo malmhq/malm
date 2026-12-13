@@ -24,7 +24,7 @@
     "apps/evals": {
       "entry": [
         "build*.ts",
-        "src/execution/kubernetes/{capture,preparation,report,grading,analysis,linear-inspector}.ts",
+        "src/execution/children/{capture,preparation,report,grading,analysis,linear-inspector}.ts",
         "src/execution/provider/main.ts",
         "src/preparation/main.ts",
         "src/preparation/projects/snapshot-public-git-main.ts",

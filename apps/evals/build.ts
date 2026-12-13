@@ -55,14 +55,14 @@ for (const entry of await readdir(output)) {
 const entries = Object.entries({
   provider: 'execution/provider/main',
   prepare: 'preparation/main',
-  'controller-prepare': 'execution/kubernetes/preparation',
-  'trial-capture': 'execution/kubernetes/capture',
-  'controller-report': 'execution/kubernetes/report',
-  'controller-grade': 'execution/kubernetes/grading',
-  'controller-judge': 'execution/kubernetes/grading',
-  'controller-analysis-prepare': 'execution/kubernetes/analysis',
-  'controller-analysis': 'execution/kubernetes/analysis',
-  'linear-inspector': 'execution/kubernetes/linear-inspector',
+  'controller-prepare': 'execution/children/preparation',
+  'trial-capture': 'execution/children/capture',
+  'controller-report': 'execution/children/report',
+  'controller-grade': 'execution/children/grading',
+  'controller-judge': 'execution/children/grading',
+  'controller-analysis-prepare': 'execution/children/analysis',
+  'controller-analysis': 'execution/children/analysis',
+  'linear-inspector': 'execution/children/linear-inspector',
 }).map(([out, entry]) => ({ in: resolve(root, `apps/evals/src/${entry}.ts`), out }));
 
 await build({

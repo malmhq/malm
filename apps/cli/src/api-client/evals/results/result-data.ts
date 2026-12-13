@@ -84,12 +84,12 @@ const firstIncompleteTrial = async (
 
 /** The controller-recorded launch causes for failed or incomplete trials, when any exist. */
 const failureCauses = (execution: z.infer<typeof executionSchema>) =>
-  execution.kubernetes_status?.trial_failures.length
-    ? execution.kubernetes_status.trial_failures
+  execution.status_detail?.trial_failures.length
+    ? execution.status_detail.trial_failures
     : undefined;
 
 const preparationFailure = (execution: z.infer<typeof executionSchema>) =>
-  execution.kubernetes_status?.preparation_failure ?? undefined;
+  execution.status_detail?.preparation_failure ?? undefined;
 
 const failureFields = (execution: z.infer<typeof executionSchema>) => ({
   ...(failureCauses(execution) ? { trial_failures: failureCauses(execution) } : {}),

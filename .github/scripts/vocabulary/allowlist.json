@@ -349,11 +349,11 @@
   "apps/evals/src/execution/harbor/write-job-config.ts": {
     "coding-agent": 3
   },
-  "apps/evals/src/execution/kubernetes/grading.ts": {
+  "apps/evals/src/execution/children/grading.ts": {
     "judge": 16,
     "judge-type": 2
   },
-  "apps/evals/src/execution/kubernetes/observation-copies.test.ts": {
+  "apps/evals/src/execution/children/observation-copies.test.ts": {
     "coding-agent": 1,
     "judge": 1
   },

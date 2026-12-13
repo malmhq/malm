@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { watchExecution } from './execution/watch.ts';
-import { kubernetesProgressLine, kubernetesStatusFields } from './execution/status.ts';
+import { statusProgressLine, statusDetailFields } from './execution/status.ts';
 import type { watchOptionsSchema } from './execution/execution.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
@@ -36,8 +36,8 @@ const observationUpdate = (execution: WatchedExecution) => {
 
 /** One progress line per state change; `key` decides when the state changed. */
 const progressUpdate = (execution: WatchedExecution) => {
-  if (execution.kubernetes_status) {
-    const line = kubernetesProgressLine(execution.kubernetes_status);
+  if (execution.status_detail) {
+    const line = statusProgressLine(execution.status_detail);
     return { key: line, line };
   }
   if (execution.progress) {
@@ -54,17 +54,17 @@ const watchTone = (data: WatchData) =>
     ? 'warning'
     : 'info';
 
-const watchKubernetesFields = (data: WatchData) =>
-  data.execution?.kubernetes_status ? kubernetesStatusFields(data.execution.kubernetes_status) : [];
+const watchDetailFields = (data: WatchData) =>
+  data.execution?.status_detail ? statusDetailFields(data.execution.status_detail) : [];
 
 const watchWaitFields = (data: WatchData) =>
-  !data.execution?.kubernetes_status && data.execution?.progress?.wait
+  !data.execution?.status_detail && data.execution?.progress?.wait
     ? [['Waiting', data.execution.progress.wait.message] as const]
     : [];
 
 const watchStateFields = (data: WatchData) => [
   ['Status', data.execution?.status ?? 'Not read'] as const,
-  ...watchKubernetesFields(data),
+  ...watchDetailFields(data),
   ['Observation', data.observation.reason] as const,
   ['Resource release', data.observation.resource_release] as const,
   ...watchWaitFields(data),
