@@ -20,43 +20,38 @@ The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
 chose. `eval.json` has no sandbox field.
 
+A reviewer runs like the trial it reviews: it is that trial's own agent, with the
+same model and the same credential (a plan login on Docker, or the `model` secret
+named after the model's provider). The analyst is the agent you pick, with its own
+credential. No other model is used as a fallback.
+
 ## List the options
 
 ```bash
 malm sandboxes list
 ```
 
-This shows the selected sandbox and the providers this server offers. A provider
-is marked **verified** once it passes Malm's shared sandbox test suite;
-`malm sandboxes list` is the authority on which ones are. Local `docker` is
-verified today, and `e2b` is verified once its run passes every check.
+This shows which of the two this organization runs trials on.
 
-## What each sandbox can enforce
+## How the two differ
 
-| Sandbox  | Model key hidden                             | Network limits                                                | Candidate install                | Lifetime cap                |
-| -------- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------- | --------------------------- |
-| `docker` | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, inside each trial via setup | No: the controller stops it |
-| `e2b`    | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, inside each trial via setup | Yes, capped by Malm         |
-
-- **Model key hidden.** Where the provider has a proxy, the sandbox holds a
-  placeholder and the provider adds the real key to the model host. Where it does
-  not, the key is delivered into the sandbox, and Malm says so first. The key
-  never enters evidence either way.
-- **Network limits.** An eval that sets `settings.network` to `sealed` needs a
-  sandbox that can close its network. Harbor validates the same capability when a
-  trial starts; Malm checks it before the run and refuses with
-  `SANDBOX_NETWORK_POLICY_UNSUPPORTED` when the sandbox cannot.
-- **Candidate install.** Every sandbox starts from the same runtime definition:
-  local Docker runs the shared runtime image, and a provider builds one image from
-  the same recipe once and reuses it for every eval. Before the agent starts, Malm
-  installs the user's tool at the version recorded during setup (plus the eval's
-  [`setup`](/reference/eval-json) commands) inside that trial's sandbox, then
-  repeats it in every trial. Nothing builds an image per eval; a compiled source
-  installs each time, so expect slower startup. E2B refuses multi-stage
-  Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust source
-  fails its install in that sandbox.
-- **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
-  crash until the controller finds it, which can cost money until it is removed.
+- **Model key.** E2B has a proxy: the sandbox holds a placeholder and E2B adds the
+  real key to calls to the model host. Local Docker has no proxy, so the key is
+  delivered into the sandbox, and Malm says so first. The key never enters
+  evidence either way.
+- **Network.** Both sandboxes have an open network. `settings.network` in
+  `eval.json` is accepted but not enforced yet.
+- **Installing the tool under test.** Every sandbox starts from the same runtime
+  definition: local Docker runs the shared runtime image, and E2B builds one
+  template from the same recipe once and reuses it for every eval. Before the
+  agent starts, Malm installs the user's tool at the version recorded during setup
+  (plus the eval's [`setup`](/reference/eval-json) commands) inside that trial's
+  sandbox, then repeats it in every trial. Nothing builds an image per eval; a
+  compiled source installs each time, so expect slower startup. E2B refuses
+  multi-stage Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust
+  source fails its install there.
+- **Lifetime.** E2B caps a sandbox's life. Local Docker has no such cap: a
+  container left by a crash keeps running until the controller finds it.
 
 ## Run trials in local Docker
 
@@ -100,8 +95,10 @@ read that login, as it can read a delivered model key, so Malm warns about it
 when a plan run is submitted on Docker: run code you do not trust on a hosted
 provider instead.
 
-A hosted provider cannot deliver a plan login. A plan run on a provider is
-refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
+Reviews and analysis follow the same rule: on Docker, a reviewer of a plan agent
+uses the saved login (Claude Code on the Claude plan, Codex on the ChatGPT plan).
+A hosted provider cannot deliver a plan login. A plan run, review or analysis on
+a provider is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
 to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
 ## Run trials on E2B
@@ -131,7 +128,6 @@ malm sandboxes use e2b --secret e2b
 - Reviews and analysis run in an E2B sandbox too, built the same way and stopped
   as soon as the reviewer exits. The controller does not touch this machine's
   Docker daemon for them.
-- The network is open by default, like a developer's own laptop.
 - Malm stores the organization's `model` secret in E2B's own secret store before
   the first run, under a name derived from the organization and provider. The
   sandbox's network rule only names it, and replacing the secret replaces the
@@ -149,18 +145,17 @@ malm sandboxes use e2b --secret e2b
 
 Choosing a sandbox and submitting a run use these codes:
 
-| Code                                 | Meaning                                               |
-| ------------------------------------ | ----------------------------------------------------- |
-| `SANDBOX_NETWORK_POLICY_UNSUPPORTED` | The selected sandbox cannot close the eval's network. |
-| `SANDBOX_MODEL_SECRET_MISSING`       | The run has no model secret for the agent's provider. |
-| `SANDBOX_PROVIDER_UNKNOWN`           | The server does not offer that provider.              |
-| `SANDBOX_SECRET_REQUIRED`            | A provider needs the name of its sandbox secret.      |
-| `SANDBOX_SECRET_UNEXPECTED`          | `docker` takes no secret.                             |
-| `SANDBOX_SECRET_USE_INVALID`         | The named secret's use is not `sandbox`.              |
-| `SANDBOX_SECRET_DISABLED`            | The named secret was deleted, so it cannot be chosen. |
-| `SECRET_NOT_FOUND`                   | No secret with that name exists in the organization.  |
-| `SANDBOX_INPUT_INVALID`              | The `--secret` value is not a valid secret name.      |
-| `SANDBOX_CHANGE_UNCERTAIN`           | The change was not confirmed; read the selection.     |
+| Code                           | Meaning                                               |
+| ------------------------------ | ----------------------------------------------------- |
+| `SANDBOX_MODEL_SECRET_MISSING` | The run has no model secret for the agent's provider. |
+| `SANDBOX_PROVIDER_UNKNOWN`     | The server does not offer that provider.              |
+| `SANDBOX_SECRET_REQUIRED`      | A provider needs the name of its sandbox secret.      |
+| `SANDBOX_SECRET_UNEXPECTED`    | `docker` takes no secret.                             |
+| `SANDBOX_SECRET_USE_INVALID`   | The named secret's use is not `sandbox`.              |
+| `SANDBOX_SECRET_DISABLED`      | The named secret was deleted, so it cannot be chosen. |
+| `SECRET_NOT_FOUND`             | No secret with that name exists in the organization.  |
+| `SANDBOX_INPUT_INVALID`        | The `--secret` value is not a valid secret name.      |
+| `SANDBOX_CHANGE_UNCERTAIN`     | The change was not confirmed; read the selection.     |
 
 A run that fails inside the sandbox records its cause in the execution's
 diagnostics, with the same recovery hint in the API and CLI:

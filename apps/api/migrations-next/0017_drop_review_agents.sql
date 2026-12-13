@@ -1,0 +1,1 @@
+ALTER TABLE "malm"."executions" DROP COLUMN "review_agents";

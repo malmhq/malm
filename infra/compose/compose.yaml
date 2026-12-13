@@ -198,8 +198,7 @@ services:
       CONTROLLER_CHILD_HOME: ${MALM_HOME}/server/controller/runtime-user
       CONTROLLER_LOCAL_INSTALL: '1'
       CONTROLLER_TRIAL_APPARMOR: local-unavailable
-      # No Kubernetes settings here: a Compose controller admits work and starts
-      # every sandbox through Harbor on the user's Docker daemon.
+      # A Compose controller admits work and starts every sandbox through Harbor.
       CONTROLLER_ADMISSION_ENABLED: '1'
       # The CLI writes each plan login under MALM_HOME; this controller reads it.
       MALM_HOME: ${MALM_HOME}

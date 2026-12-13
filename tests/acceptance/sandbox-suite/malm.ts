@@ -228,7 +228,7 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
       '--from-env',
       modelProviderKeyEnv,
     ],
-    cwd: loop.repoRoot,
+    cwd: loop.runDirectory,
     useApiKey: true,
     environment: { [modelProviderKeyEnv]: key },
   });
@@ -280,7 +280,7 @@ export const addSandboxSecret = async (
       '--from-env',
       secret.keyEnv,
     ],
-    cwd: loop.repoRoot,
+    cwd: loop.runDirectory,
     useApiKey: true,
     environment: { [secret.keyEnv]: secret.key },
   });

@@ -50,7 +50,8 @@ retry of a trial is a new **attempt** with the same trial ID.
 6. **Grade.** `apps/evals/src/grading/grade-trial.ts` applies each requirement.
    A verdict is `pass`, `fail`, `ungradable` or `error`.
 7. **Review.** `controller/reviews.ts` schedules a reviewer
-   (`controller/reviewers/`, `apps/evals/src/review/`) that decides each
+   (`controller/reviewers/`, `apps/evals/src/review/`), the trial's own agent
+   with its model and credential, that decides each
    expectation from the evidence. The controller runs the judge as a child of
    its own container. On local Docker it starts the reviewer in a hardened
    container on the Docker daemon it mounts; on a provider it runs in a sandbox
@@ -71,9 +72,9 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 ## Models
 
 The model is set in the agent's configuration in `eval.json`. Malm no longer
-routes model calls through a gateway: on a provider, the provider's proxy adds
-the organization's `model` secret named after the model's provider; on local
-Docker the controller delivers the key into the sandbox. Reports show each
+sends model calls straight from the sandbox to the model provider: on a provider,
+the provider's proxy adds the organization's `model` secret named after the
+model's provider; on local Docker the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
 ## Recovery

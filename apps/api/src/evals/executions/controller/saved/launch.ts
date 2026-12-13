@@ -28,7 +28,7 @@ import { prepareProviderReview } from '../reviewers/provider.ts';
 export type SavedInputs = Awaited<ReturnType<typeof readSavedInputs>>;
 export type SavedLaunch = NonNullable<Awaited<ReturnType<typeof planSavedLaunch>>>;
 
-/** Grant transfer budget: from the live lease, or from the original grant of a recovered review. */
+/** Grant transfer budget: from the live owner, or from the original grant of a recovered review. */
 export const grantSavedTransfer = async (site: SavedTrialSite, bytes: number, operations = 1) => {
   const { run, work, trial, intent } = site;
   if (work.eligible || !run.action.automatic_trial_id) {
@@ -43,7 +43,7 @@ export const grantSavedTransfer = async (site: SavedTrialSite, bytes: number, op
     throw new ApiError(
       409,
       'EXECUTION_OWNERSHIP_STALE',
-      'Fresh saved work requires its live owner and lease.',
+      'Fresh saved work requires its live owner.',
     );
   }
   await recoverControllerSavedTransfer(
