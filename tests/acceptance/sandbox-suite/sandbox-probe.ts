@@ -64,7 +64,7 @@ export const listSandboxes = async (
   return parseContainerNames(output);
 };
 
-/** The attempts of one execution that have a sandbox right now, by their Compose project name. */
+/** The attempts of one execution that have a sandbox right now, by container id: a rerun reuses the Compose project name. */
 export const listAttemptProjects = async (
   cwd: string,
   executionId: string,
@@ -76,7 +76,7 @@ export const listAttemptProjects = async (
       '--filter',
       executionFilter(executionId),
       '--format',
-      '{{.Label "com.docker.compose.project"}}',
+      '{{.ID}}',
     ]),
   );
 
