@@ -25,6 +25,7 @@ import {
   opencodeVersion,
 } from '../../apps/evals/src/agents/opencode/installation.ts';
 import { executePreparationDocker } from '../../apps/evals/src/preparation/docker/runner.ts';
+import { runtimeImageAgents } from '../../apps/evals/src/preparation/runtime/build-image.ts';
 import { buildLocalRuntimeImages } from './local-runtime-images.ts';
 import { exportImage } from './runtime-images.ts';
 
@@ -105,7 +106,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test('builds one agent runtime per kind, an all-agents runtime and one reviewer image per kind beside their archives', async () => {
+test('builds one shared agent runtime and one reviewer image per kind beside their archives', async () => {
   await buildLocalRuntimeImages(destination);
   const builds = vi
     .mocked(executePreparationDocker)
@@ -116,11 +117,12 @@ test('builds one agent runtime per kind, an all-agents runtime and one reviewer 
     expect(args[4]).toMatch(/^malm-eval-runtime:[a-f0-9]{64}$/u);
   }
   const agentImages = builds.map((args) => args[4]);
-  expect(new Set(agentImages).size).toBe(4);
+  // The one agent runtime carries every CLI, so every evaluation shares it.
+  expect(agentImages).toHaveLength(1);
   const exported = vi.mocked(exportImage).mock.calls.map(([name]) => name);
-  expect(exported.slice(0, 4)).toStrictEqual(agentImages);
-  expect(exported).toHaveLength(7);
-  for (const name of exported.slice(4)) {
+  expect(exported.slice(0, agentImages.length)).toStrictEqual(agentImages);
+  expect(exported).toHaveLength(4);
+  for (const name of exported.slice(agentImages.length)) {
     expect(name).toMatch(/^malm-judge:[a-f0-9]{64}$/u);
   }
   const catalogPath = join(destination, 'runtime-images.json');
@@ -144,23 +146,18 @@ test('builds one agent runtime per kind, an all-agents runtime and one reviewer 
       JSON.stringify({ platform, references: exported, image_identity: 'oci-manifest-v1' }),
     ),
     images: [
-      ...[
-        [claudeInstallation.id],
-        [codexInstallation.id],
-        [opencodeInstallation.id],
-        [claudeInstallation.id, codexInstallation.id, opencodeInstallation.id],
-      ].map((installations, index) => ({
+      {
         kind: 'agent',
-        installations,
-        reference: exported[index],
-        ...archiveEntry(exported[index]),
-      })),
+        installations: runtimeImageAgents,
+        reference: exported[0],
+        ...archiveEntry(exported[0]),
+      },
       ...[claudeInstallation, codexInstallation, opencodeInstallation].map(
         (installation, index) => ({
           kind: 'judge',
           installations: [installation.id],
-          reference: exported[index + 4],
-          ...archiveEntry(exported[index + 4]),
+          reference: exported[index + 1],
+          ...archiveEntry(exported[index + 1]),
         }),
       ),
     ],

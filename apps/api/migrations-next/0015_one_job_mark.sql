@@ -1,7 +1,8 @@
 ALTER TABLE "malm"."attempts" DROP CONSTRAINT "attempts_controller_owner_check";--> statement-breakpoint
 DROP INDEX "malm"."attempts_lease";--> statement-breakpoint
 ALTER TABLE "malm"."attempts" DROP COLUMN "lease_expires_at";--> statement-breakpoint
-ALTER TABLE "malm"."attempts" ADD CONSTRAINT "attempts_controller_owner_check" CHECK ("malm"."attempts"."controller_id" IS NULL OR "malm"."attempts"."controller_epoch" > 0);--> statement-breakpoint
+ALTER TABLE "malm"."attempts" ADD CONSTRAINT "attempts_controller_owner_check" CHECK ("malm"."attempts"."controller_id" IS NULL OR "malm"."attempts"."controller_epoch" > 0);
+--> statement-breakpoint
 DROP FUNCTION malm.controller_held_attempts(uuid);--> statement-breakpoint
 DROP FUNCTION malm.pending_controller_expired_executions(integer);--> statement-breakpoint
 -- A job's mark is stale when its controller no longer holds the session advisory lock
@@ -13,3 +14,12 @@ AS $$ SELECT a.org_id,a.execution_id,a.trial_id,a.attempt FROM malm.attempts a W
 ALTER FUNCTION malm.pending_controller_stale_attempts(integer) OWNER TO malm_discovery;--> statement-breakpoint
 REVOKE ALL ON FUNCTION malm.pending_controller_stale_attempts(integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION malm.pending_controller_stale_attempts(integer) TO malm_controller;
+--> statement-breakpoint
+-- Repair: the squashed 0014 lost the FORCE row-level security and grants of sandbox_selections.
+ALTER TABLE "malm"."sandbox_selections" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+GRANT SELECT, INSERT ON "malm"."sandbox_selections" TO "malm_api";--> statement-breakpoint
+GRANT UPDATE ("provider", "secret_id", "updated_at") ON "malm"."sandbox_selections" TO "malm_api";--> statement-breakpoint
+GRANT SELECT ON "malm"."sandbox_selections" TO "malm_controller";
+--> statement-breakpoint
+-- Repair: the squashed 0014 replaced the pod_identity rename with an add and a drop, which lost the controller's column grant.
+GRANT UPDATE ("sandbox") ON "malm"."attempts" TO "malm_controller";

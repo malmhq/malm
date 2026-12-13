@@ -97,35 +97,21 @@
       "idx": 13,
       "version": "7",
       "when": 1797092959253,
-      "tag": "0013_opaque_sandbox_records",
+      "tag": "0013_chatgpt_plan",
       "breakpoints": true
     },
     {
       "idx": 14,
       "version": "7",
-      "when": 1797092960253,
-      "tag": "0014_sandbox_selections",
+      "when": 1797174203260,
+      "tag": "0014_squashed_sandboxes",
       "breakpoints": true
     },
     {
       "idx": 15,
       "version": "7",
-      "when": 1797152348485,
-      "tag": "0015_active_secret_names",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1797154436515,
-      "tag": "0016_wise_vanisher",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1797175962232,
-      "tag": "0017_bouncy_captain_america",
+      "when": 1797176460298,
+      "tag": "0015_one_job_mark",
       "breakpoints": true
     }
   ]

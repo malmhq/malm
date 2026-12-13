@@ -57,6 +57,39 @@ export const listSandboxes = async (
   return parseContainerNames(output);
 };
 
+/** The attempts of one execution that have a sandbox right now, by their Compose project name. */
+export const listAttemptProjects = async (
+  cwd: string,
+  executionId: string,
+): Promise<readonly string[]> =>
+  parseContainerNames(
+    await docker(cwd, [
+      'ps',
+      '-a',
+      '--filter',
+      executionFilter(executionId),
+      '--format',
+      '{{.Label "com.docker.compose.project"}}',
+    ]),
+  );
+
+/** Kill the Malm controller container as a crash would, then start it again. */
+export const crashController = async (cwd: string): Promise<void> => {
+  const id = await docker(cwd, [
+    'ps',
+    '-q',
+    '--filter',
+    'label=com.docker.compose.project=malm-server',
+    '--filter',
+    'label=com.docker.compose.service=controller',
+  ]);
+  if (id === '') {
+    throw new Error('The controller container is not running.');
+  }
+  await docker(cwd, ['kill', id]);
+  await docker(cwd, ['start', id]);
+};
+
 export type KeyProbe =
   | { readonly kind: 'measured'; readonly found: boolean }
   | { readonly kind: 'error'; readonly message: string };

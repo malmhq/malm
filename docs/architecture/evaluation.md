@@ -11,7 +11,8 @@ and its neighbours).
 
 | Field | Meaning |
 | --- | --- |
-| `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`, with a `source` (npm, PyPI, Go, Cargo, local, download or git repository) except for `mcp-http`. |
+| `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`, with a `source` (npm, PyPI, local, download, git repository or marketplace) except for `mcp-http`. |
+| `setup` | Optional shell commands that install or configure the interface inside every trial, after Malm installs `source` and before the agent starts. |
 | `agents[]` | `kind` `claude`, `codex` or `opencode`, a `model` and its auth. Each kind and model pair appears once. |
 | `scenarios[]` | `id`, `prompt`, optional `preparation`, and at least one requirement or expectation. |
 | `requirements[]` | Deterministic rules on what the agent did: `cli`, `mcp`, `tool`, `file`, `call-limit`, `sequence`. |
@@ -32,28 +33,32 @@ retry of a trial is a new **attempt** with the same trial ID.
 2. **Claim.** The controller (`apps/api/src/evals/executions/controller/main.ts`)
    polls Postgres and claims work through
    `apps/api/src/evals/executions/controller/`.
-3. **Prepare.** `controller/preparation/` starts a preparation pod.
-   `apps/evals/src/preparation/` installs or builds the interface into an image
-   and checks that it is ready.
-4. **Run trials.** `controller/runtime.ts` places a child pod per attempt. The
-   child (`apps/evals/src/execution/`) uses Harbor to start the trial pod, where
-   the agent adapter (`apps/evals/src/agents/`) runs the agent on the scenario.
-   Proxies record every CLI and MCP call.
+3. **Prepare.** `controller/preparation/` records an install plan from the
+   source kind and the `setup` commands and hashes its script. Before any trial,
+   preparation runs that script once in a sandbox-like container and refuses a
+   failed install with `PREPARATION_INSTALL_FAILED` and its log. Nothing builds
+   an image per eval.
+4. **Run trials.** `controller/runtime/` runs one attempt per Harbor job in its
+   own container (`apps/evals/src/execution/provider.js`), after recording the
+   sandbox name and intent. Harbor starts the sandbox from the shared runtime
+   image; the agent's setup runs the install script as root, then the agent
+   adapter (`apps/evals/src/agents/`) runs the agent on the scenario. Proxies
+   record every CLI and MCP call. A failed install is a setup failure for that
+   trial, never a failed grade.
 5. **Capture.** `controller/capture/` saves one immutable copy of the evidence
    to object storage and records it in `attempts`.
 6. **Grade.** `apps/evals/src/grading/grade-trial.ts` applies each requirement.
    A verdict is `pass`, `fail`, `ungradable` or `error`.
 7. **Review.** `controller/reviews.ts` schedules a reviewer
    (`controller/reviewers/`, `apps/evals/src/review/`) that decides each
-   expectation from the evidence. On Kubernetes it is a placed reviewer pod; on
-   Docker or a provider the controller runs the same judge in its own container
-   against that Docker daemon.
+   expectation from the evidence. The controller runs the judge as a child of
+   its own container and starts the reviewer in a hardened container on the
+   Docker daemon it mounts.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis (optional).** `malm analysis start` asks a model for a
    report-level summary (`apps/api/src/evals/analysis/`). The analyst follows
-   the review rule: a placed pod on Kubernetes, a controller-local child on
-   Docker or a provider.
+   the same rule as a review: a controller-local child.
 
 ## Saved actions
 

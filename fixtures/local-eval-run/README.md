@@ -8,13 +8,13 @@ Synthetic evaluation inputs for the evaluation tests and for local server runs.
 - `claude-pass/` and `claude-fail/` use a static Linux executable and one Claude Code agent for a
   local server run on a connected Claude plan.
 - `semver-pass/` installs npm `semver` 7.8.6; one Claude Code trial checks that `semver 1.2.3`
-  exits 0 and prints `1.2.3`. It is the fixture for a local server eval that installs
-  a package from a registry.
+  exits 0 and prints `1.2.3`. It is the fixture for
+  [`linux-clean-clone.sh`](../../.github/scripts/linux-clean-clone.sh).
 
-Change `model` in an `eval.json` to a provider your organization holds a `model` secret for. The
+Change `model` in an `eval.json` to a model your provider key supports. The
 [local server guide](../../docs/site/guides/local-server.mdx) covers keys and the Claude plan.
 
-To run the Claude fixtures on a local Docker Compose server, build their executables with Docker, copy both
+To run the Claude fixtures on a local server, build their executables with Docker, copy both
 folders to scratch space so the relative paths still resolve, then set up and submit each one:
 
 ```bash

@@ -64,16 +64,16 @@ Generic code reads only `kind`, `id`, `labels` and `observed_at`. Only the
 kind's adapter (`apps/api/src/evals/executions/controller/sandbox/`) reads
 `spec`, `detail` or a proof's contents. It validates them and rejects a
 malformed or foreign record with `SANDBOX_RECORD_INVALID`, keeping the
-sandbox and its workspace. For Kubernetes, `id` is the pod UID and `detail`
-holds the namespace, pod name, and the disk, volume and node it is bound to.
-For a provider, `id` is the provider's own sandbox id, `labels` are the Malm
+sandbox and its workspace. For local Docker, `id` is the trial's Compose
+project, which the Docker CLI finds by its `com.docker.compose.project` label;
+for a provider, `id` is the provider's own sandbox id, `labels` are the Malm
 labels set when it was created, and `detail` names the provider.
 
 Which kind a sandbox is comes from one setting per organization.
 `malm.sandbox_selections` holds at most one row per organization: `provider`
-(`docker`, `kubernetes` or a Harbor provider name) and `secret_id`, the
-`sandbox` secret with the provider's API key, referencing `secrets (org_id, id)`.
-No row means `docker`, Harbor's local environment. `readSandboxSelection` in
+(`docker` or a Harbor provider name) and `secret_id`, the `sandbox` secret with
+the provider's API key, referencing `secrets (org_id, id)`. No row means
+`docker`, Harbor's local environment. `readSandboxSelection` in
 `apps/api/src/sandboxes/service.ts` is the one reader for the controller; the
 API checks the provider name and the secret's use on write.
 
@@ -83,7 +83,8 @@ Migrations are SQL files in `apps/api/migrations-next/`, listed in
 `meta/_journal.json`. `pnpm --filter @malm/api db:migrate` runs
 `src/database/migrate.ts` with `MIGRATION_DATABASE_URL`. It takes an advisory
 lock, records a SHA-256 per file in `public.malm_migrations`, and refuses
-changed or unlisted files. The Helm chart runs it as a pre-upgrade Job.
+changed or unlisted files. The Compose project runs it in its one-shot
+`migrate` service before any other service reads the schema.
 
 To add one, change the tables, run
 `drizzle-kit generate --config drizzle.next.config.ts` in `apps/api`, and commit

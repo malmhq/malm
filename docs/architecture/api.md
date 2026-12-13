@@ -26,8 +26,8 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 - **Secrets** (`src/secrets`): `/v1/orgs/:orgId/secrets` and the
   OAuth callback. See [Secrets](customer-secrets.md).
 - **Evaluations** (`src/evals`): evaluations, input uploads, executions, trial
-  and attempt history, saved actions, results and reports, analyses,
-  publications and the model list and usage.
+  and attempt history, saved actions, results and reports, analyses and
+  publications. Sandbox selection is `src/sandboxes`.
 - **Operations** (`src/operations`): readiness and dependency metrics behind
   the private listener.
 

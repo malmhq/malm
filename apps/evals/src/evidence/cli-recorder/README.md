@@ -4,7 +4,7 @@ The CLI recorder tells Malm which commands of the evaluated CLI actually ran and
 returned. One shell call such as `example list --json || example projects` can run several
 commands, and its combined result cannot say which one produced the output.
 
-For a CLI evaluation, Malm adds a layer to the prepared image. It moves the real executable to a
+For a CLI evaluation, Malm wraps the executable in the trial sandbox. It moves the real executable to a
 private name and puts the recorder at the original `PATH` location. The recorder starts the real
 CLI with the same arguments, directory, environment and stdin, forwards output and signals, and
 saves a copy.

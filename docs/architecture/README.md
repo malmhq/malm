@@ -11,7 +11,7 @@ Topic pages:
 - [Storage](storage.md): object storage, key layout and publication.
 - [Secrets](customer-secrets.md): stored customer secrets and how trials use them.
 - [Observability](observability.md): logs, metrics and traces.
-- [Infrastructure](infrastructure.md): the Helm chart, images and `malm server up`.
+- [Infrastructure](infrastructure.md): the Docker Compose project, images and `malm server up`.
 
 ## Components and request flow
 
@@ -20,9 +20,9 @@ flowchart LR
     CLI["malm CLI<br/>apps/cli"] -->|HTTPS + bearer token| API["API<br/>apps/api"]
     API --> PG[(Postgres)]
     Controller["Execution controller<br/>apps/api/src/evals/executions/controller"] -->|polls and claims work| PG
-    Controller -->|child pod| Child["Trial runner<br/>apps/evals"]
-    Child -->|trial pod| Trial["Agent + interface"]
-    Trial -->|model calls| Provider["Model provider"]
+    Controller -->|one attempt per job| Child["Trial runtime<br/>apps/evals"]
+    Child -->|Harbor creates the sandbox| Sandbox["Sandbox<br/>Docker container or provider"]
+    Sandbox -->|model calls| Provider["Model provider"]
     Controller -->|evidence, reports| S3[(Object storage)]
     API --> S3
 ```
@@ -35,16 +35,17 @@ flowchart LR
    rows, then returns 202. It does not call the controller.
 3. **Execution controller** (`apps/api/src/evals/executions/controller`). A
    long-lived process that polls Postgres and marks the work it takes (one
-   database mark per job, no leases): preparations, trial attempts, saved actions (grade, review, rerun),
-   reports and analyses.
-4. **Trials** (`apps/evals`). For each attempt the controller starts a child
-   pod that runs `apps/evals`. The child uses Harbor to create the trial pod,
-   where the agent works on the scenario against the interface. The
-   controller then captures the evidence to object storage and records the
-   outcome in Postgres. The CLI reads results back through the API.
+   database mark per job, no leases): preparations, trial attempts, saved actions (grade, review, rerun), reports and analyses.
+4. **Trials** (`apps/evals`). For each attempt the controller names a sandbox,
+   records the intent, and runs `apps/evals` in its own container. Harbor then
+   creates the sandbox — a local Docker container or a hosted provider sandbox —
+   where the agent works on the scenario against the interface. The controller
+   captures the evidence to object storage and records the outcome in Postgres.
+   The CLI reads results back through the API.
 
-The same API image also runs the report publisher
-(`apps/api/src/evals/publication/runtime`) and database migrations.
+Reviews and analysis run the same way: the controller runs the judge or analyst
+as a child of its own container. The same API image also runs the report
+publisher (`apps/api/src/evals/publication/runtime`) and database migrations.
 
 ## Packages
 
@@ -58,14 +59,13 @@ The same API image also runs the report publisher
 
 ## Deployment
 
-The Helm chart in `charts/malm` installs the whole stack: the API, report
-publisher, controller, Postgres, S3-compatible object storage (SeaweedFS) and
-the isolated trial and preparation namespaces. Each
-data store can be swapped for an external one through `external.*` values.
+Malm runs as one Docker Compose project (`infra/compose/compose.yaml`): the API,
+report publisher, controller, Postgres and an S3-compatible object store
+(SeaweedFS). Each data store keeps its data in a named Docker volume.
 
-`malm server up` runs the same chart on your machine. It needs only Docker:
-it starts a k3d cluster, builds the images, installs the chart and creates the
-first admin. See [Infrastructure](infrastructure.md).
+`malm server up` starts that project on your machine. It needs only Docker with
+6 GiB of memory, and it creates the first admin. See
+[Infrastructure](infrastructure.md).
 
 ## Data stores
 
@@ -84,16 +84,16 @@ uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 
 Each process uses its own Postgres role (`malm_api`, `malm_controller`,
-`malm_auth`). The controller holds the database, object-storage and
-Kubernetes credentials it needs to run trials.
+`malm_auth`, `malm_operator`). The controller holds the database, object-storage
+and sandbox credentials it needs to run trials; on the Compose install it also
+mounts the user's Docker socket, so anything it runs can reach that daemon.
 
-Trial pods hold none of those. A trial pod gets:
+A sandbox holds none of those. It gets:
 
-- no service account token, database URL, object-storage keys or cloud-management credentials;
-- a non-root, read-only, capability-free container;
-- a default-deny network, opened only to DNS, the model provider and the
-  interface's allowed endpoints;
-- a model connection whose key the provider's proxy supplies, or the user's
-  own key on local Docker;
-- only the secret values the evaluation names, sent only to that
+- no database URL, object-storage keys or cloud-management credentials;
+- a container or provider sandbox with Malm's labels, so a crash can find it;
+- the open network a developer's own laptop has by default;
+- a model key the provider's proxy supplies, or the user's own key on local
+  Docker after a warning;
+- only the `trial` secret values the evaluation names, sent only to that
   secret's allowed origins.

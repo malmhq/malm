@@ -31,7 +31,7 @@ hold model provider keys.
 
 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SERVICE_VERSION`,
 `OTEL_DEPLOYMENT_ENVIRONMENT` and `OTEL_TRACES_SAMPLER_ARG`
-(`telemetry.schema.ts`). The Helm chart sets them from `telemetry.*` values.
+(`telemetry.schema.ts`). The Compose project sets them from its environment.
 With no endpoint, traces are not exported.
 
 Malm Cloud runs this same code; its dashboards and alerts live in a private repo.

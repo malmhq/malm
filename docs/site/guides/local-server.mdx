@@ -83,6 +83,23 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 - The value is read from the environment variable you name, or from an approved stdin pipe. It never appears in arguments, logs or output, and Malm never shows it again.
 - `malm secrets list` shows each secret's use without its value. `malm secrets replace <name>` changes one and `malm secrets delete <name>` removes it.
 
+## Where trials run
+
+Trials run in local Docker on this machine by default: the controller mounts the Docker socket, and Harbor starts one container per trial on that daemon. That is the whole setup for a machine with no provider account.
+
+To run trials in a hosted sandbox instead, store its key as a `sandbox` secret and select it:
+
+```bash
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
+
+`malm sandboxes use docker` goes back to local Docker. See [Sandboxes](/reference/sandboxes).
+
+## Plan logins
+
+A Claude plan or ChatGPT plan login is not available on the local server in this release: every agent runs on a `model` secret, and a hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
+
 ## Sign in with an API key
 
 Instead of `malm login`, the CLI can use an organization API key from the environment, for example on a host with no credential store:
@@ -106,6 +123,6 @@ An admin creates keys after `malm login` with `malm api-keys create`, and manage
 
 `down` stops the Compose project with its volumes, so nothing keeps running and the data is gone. It removes only what Malm created: the project, the files under `~/.malm/server/`, and the saved API key.
 
-`down` keeps the Docker images `up` pulled, which can take several GB. `malm server down --remove-images` also deletes the API, controller and compute images; the Postgres and object-store images stay, because other projects may use them. An image Docker still needs stays, with a warning.
+`down` keeps the Docker images `up` pulled, which can take several GB. `malm server down --remove-images` also deletes the images Malm pulled or built; the Postgres and object-store images stay, because other projects may use them. An image Docker still needs stays, with a warning.
 
 Error codes are in [Error codes](/reference/error-codes).
