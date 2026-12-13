@@ -328,7 +328,7 @@ export const admitAnalysis = async (
       and(
         eq(analyses.org_id, org),
         eq(analyses.execution_id, scope.execution),
-        sql`(${analyses.status} IN ('queued','preparing','running','recovery_required') OR (${analyses.reviewer} IS NOT NULL AND ${analyses.released_at} IS NULL))`,
+        sql`${analyses.status} IN ('queued','preparing','running')`,
       ),
     )
     .limit(1);
@@ -380,7 +380,7 @@ export const cancelAnalysis = async (
   client: Transaction,
   row: z.infer<typeof analysisStatusRowSchema>,
 ) => {
-  if (['queued', 'preparing', 'running', 'recovery_required'].includes(row.status)) {
+  if (['queued', 'preparing', 'running'].includes(row.status)) {
     await client
       .update(analyses)
       .set({ cancel_requested_at: new Date(), updated_at: new Date() })
@@ -388,7 +388,7 @@ export const cancelAnalysis = async (
         and(
           eq(analyses.org_id, row.org_id),
           eq(analyses.id, row.id),
-          sql`${analyses.status} IN ('queued','preparing','running','recovery_required')`,
+          sql`${analyses.status} IN ('queued','preparing','running')`,
         ),
       );
   }

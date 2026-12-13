@@ -24,12 +24,7 @@ export const executionWaitSchema = z
   })
   .strict();
 const executionDetailWaitSchema = executionWaitSchema.extend({
-  code: z.enum([
-    ...executionWaitCodes,
-    'awaiting_receipt',
-    'awaiting_reviewer_cleanup',
-    'machine_capacity',
-  ] as const),
+  code: z.enum([...executionWaitCodes, 'awaiting_receipt', 'machine_capacity'] as const),
 });
 /** Why the controller holds queued trials: the binding resource and one trial's reservation. */
 export const executionCapacityWaitSchema = z
@@ -68,7 +63,6 @@ const statusCountsMatch = (status: z.infer<typeof statusDetailCountsSchema>) => 
   const exact = [status.trials, status.capture, status.release, status.verdicts];
   return (
     exact.every((counts) => countTotal(counts) === status.total) &&
-    countTotal(status.review_release) <= status.total &&
     countTotal(reviewCounts) === reviews &&
     reviews <= status.total
   );
@@ -145,14 +139,6 @@ const statusDetailCountsSchema = z
         unverified: executionCount,
       })
       .strict(),
-    review_release: z
-      .object({
-        verified: executionCount,
-        pending: executionCount,
-        not_started: executionCount,
-      })
-      .strict()
-      .default({ verified: 0, pending: 0, not_started: 0 }),
     report: z
       .object({
         ready: z.boolean(),

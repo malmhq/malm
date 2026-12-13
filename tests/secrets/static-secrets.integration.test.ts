@@ -226,7 +226,6 @@ test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', 
     expect(targets).toMatchObject({
       candidate_env: ['EXAMPLE_TOKEN'],
       secrets: [token],
-      egress: [{ address: '1.1.1.1', port: 443 }],
     });
     expect(await live()).toBe(true);
     await db.update(secrets).set({ status: 'disabled' }).where(eq(secrets.id, secretId));

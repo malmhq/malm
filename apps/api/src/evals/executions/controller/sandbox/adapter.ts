@@ -1,6 +1,4 @@
-import type { z } from 'zod';
 import type {
-  controllerReviewerCaptureSchema,
   ProviderControlRequest,
   Sandbox,
   SandboxIntent,
@@ -36,12 +34,6 @@ export type SandboxAdapter<Operation = SandboxOperation> = {
     operation: Operation,
     sandbox?: Sandbox,
   ) => Promise<void>;
-  /** Read a reviewer's output. */
-  collect: (
-    config: ExecutionControllerConfig,
-    operation: Operation,
-    sandbox: Sandbox | null,
-  ) => Promise<z.infer<typeof controllerReviewerCaptureSchema>>;
   /**
    * Delete the sandbox's workspace once its evidence is acknowledged, or with `null` for the
    * sandbox and the acknowledgement when nothing was captured. Returns the release proof.

@@ -1,67 +1,23 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { z } from 'zod';
 import { analysisCheckpointSchema } from '@malm/eval-contracts';
-import type { analysisRowSchema } from '../analysis.schema.ts';
-import {
-  finishAnalysis,
-  grantAnalysisTransfer,
-  analysisRestartInterimMessage,
-  analysisOutputRecoveryMessage,
-} from '../controller.ts';
+import { finishAnalysis, grantAnalysisTransfer } from '../controller.ts';
 import { analysisPreparationMessage } from '../selection.ts';
 import { analysisPrefix } from '../artifacts.ts';
-import { ControllerAnalysisDrainError } from './drain.ts';
 import { publishAnalysisOutput } from './output.ts';
-import { analysisLaunchSchema } from './controller.schema.ts';
 import type { AnalystResult } from './launch.ts';
-import type { PreparedAnalysis } from './prepare.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
-import { optionalControllerFact } from '../../executions/controller/state.ts';
-import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
-import {
-  stopSavedReviewer,
-  releaseSavedReviewer,
-  recoverUnstartedReviewer,
-} from '../../executions/controller/reviewers/runtime.ts';
 
-type RestartRow = Pick<
-  z.infer<typeof analysisRowSchema>,
-  'evaluation_id' | 'execution_id' | 'source' | 'reviewer_index'
->;
 type AnalysisManifest = z.infer<typeof analysisCheckpointSchema>;
 
-/**
- * Explain a terminal stop that a platform restart caused, not a user cancellation. It names the
- * exact resubmit command with the row's ids, source and analyst, ready to authorize.
- */
-export const analysisRestartMessage = (row: RestartRow) =>
-  'Interrupted by a platform restart before the analyst finished. Resubmitting is safe: ' +
-  `malm analysis start --evaluation ${row.evaluation_id} --execution ${row.execution_id}` +
-  ('kind' in row.source ? ' --source ready' : '') +
-  (row.reviewer_index === 0 ? '' : ` --reviewer ${String(row.reviewer_index)}`) +
-  ' --yes (use --dry-run instead of --yes to preview first).';
-
-/** Release a reviewer that never launched, then settle the row. */
-export const releaseUnstartedAnalysis = async (
+/** Settle a row that ends without running its analyst. */
+export const settleUnstartedAnalysis = (
   job: AnalysisJob,
-  observed: ObservedAnalysis,
   settlement: { status: 'cancelled' | 'error'; message: string },
-) => {
-  if (observed.reviewer && observed.anchor) {
-    await recoverUnstartedReviewer(
-      { config: job.runtime, owner: job.owner, scope: job.scope },
-      { trial: observed.anchor.trial_id, reviewer: observed.reviewer },
-      job.config,
-    );
-  }
-  await finishAnalysis(job.pool, job.scope, { ...settlement, released: true });
-};
+) => finishAnalysis(job.pool, job.scope, settlement);
 
 const outputDirectoryOwned = (directory: string, output: string) =>
-  output === join(directory, 'output') ||
-  (dirname(dirname(output)) === directory &&
-    output.endsWith('/report') &&
-    /^recovered-[A-Za-z0-9]+$/u.test(dirname(output).slice(directory.length + 1)));
+  output === join(directory, 'output');
 
 const manifestMatchesGrant = (
   job: AnalysisJob,
@@ -77,41 +33,9 @@ const manifestMatchesGrant = (
   manifest.settings_sha256 === job.row.settings_sha256 &&
   manifest.input_sha256 === observed.input_sha256;
 
-/**
- * A drain deadline records `cancelled` in the child because the analyst was stopped on TERM;
- * nobody actually cancelled, so a restart-interrupted analysis settles `error`.
- */
-const settledStatus = (job: AnalysisJob, cancelled: boolean, manifest: AnalysisManifest) => {
-  if (cancelled) {
-    return 'cancelled';
-  }
-  return job.restartInterrupted && manifest.status === 'cancelled' ? 'error' : manifest.status;
-};
-
-const restartExplanation = (job: AnalysisJob, cancelled: boolean, manifest: AnalysisManifest) =>
-  job.restartInterrupted && !cancelled && manifest.status !== 'completed'
-    ? { message: analysisRestartMessage(job.row) }
-    : {};
-
-/** Verify and publish the analyst's output, settle the row and release the reviewer. */
-export const publishAnalysis = async (
-  job: AnalysisJob,
-  prepared: PreparedAnalysis,
-  { output, resumingPublication }: AnalystResult,
-) => {
-  const trialId = prepared.anchor.trial_id;
+/** Verify and publish the analyst's output, then settle the row. */
+export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) => {
   const observed = await currentAnalysis(job);
-  if (observed.reviewer?.launch_requested && !observed.reviewer.release_proof) {
-    await stopSavedReviewer(
-      { config: job.runtime, owner: job.owner, scope: job.scope },
-      { trial: trialId, reviewer: observed.reviewer },
-    );
-  }
-  if (!output) {
-    throw new Error(
-      'Analysis output requires recovery of the original analyst. No new model launch is authorized.',
-    );
-  }
   const manifest = analysisCheckpointSchema.parse(output.manifest);
   if (
     !outputDirectoryOwned(job.directory, output.directory) ||
@@ -122,95 +46,28 @@ export const publishAnalysis = async (
   const ref = await publishAnalysisOutput({
     store: job.store,
     bucket: job.config.S3_BUCKET,
-    root: job.root,
     prefix: analysisPrefix(job.row, job.row.id),
     output: { directory: output.directory, manifest },
     grant: (bytes, operations) =>
       grantAnalysisTransfer(job.pool, job.scope, bytes, operations, true),
-    resuming: resumingPublication,
     signal: job.signal,
   });
-  const cancelled = Boolean(observed.cancel_requested_at);
   await finishAnalysis(job.pool, job.scope, {
-    status: settledStatus(job, cancelled, manifest),
+    status: observed.cancel_requested_at ? 'cancelled' : manifest.status,
     output: ref,
-    // A local analysis owns no reviewer sandbox, so nothing else releases its row.
-    ...(observed.reviewer ? {} : { released: true }),
-    ...restartExplanation(job, cancelled, manifest),
-  });
-  await releaseSavedReviewer({ config: job.runtime, owner: job.owner, scope: job.scope }, trialId);
-};
-
-/** Hold a launched analyst for original-pod recovery; it is never replayed. */
-const holdLaunchedAnalysis = async (
-  job: AnalysisJob,
-  observed: ObservedAnalysis,
-  reviewer: NonNullable<ObservedAnalysis['reviewer']>,
-) => {
-  if (observed.output) {
-    return;
-  }
-  const restartExpired =
-    job.signal.aborted && job.signal.reason instanceof ControllerAnalysisDrainError;
-  await stopSavedReviewer(
-    { config: job.runtime, owner: job.owner, scope: job.scope },
-    { trial: observed.anchor?.trial_id ?? '', reviewer },
-  );
-  await finishAnalysis(job.pool, job.scope, {
-    status: 'recovery_required',
-    message:
-      restartExpired || job.restartInterrupted
-        ? analysisRestartInterimMessage
-        : analysisOutputRecoveryMessage,
   });
 };
 
 /**
- * A shutdown before the analyst launched is not an analysis failure: leave the claimed
- * preparation resumable for the next controller and launch no model.
+ * A shutdown is not an analysis failure: leave the claimed row for the next start, which reruns
+ * it. Any other failure ends the row with its cause; the analyst is never replayed on its own.
  */
-const resumableAfterShutdown = (
-  job: AnalysisJob,
-  observed: ObservedAnalysis,
-  launched: z.infer<typeof analysisLaunchSchema> | null,
-) => job.shutdown.aborted && !observed.reviewer?.launch_requested && !launched;
-
-/** A local analyst cannot be inspected after its container is gone, so hold it without replay. */
-const holdLocalAnalysis = async (
-  job: AnalysisJob,
-  observed: ObservedAnalysis,
-  launched: z.infer<typeof analysisLaunchSchema> | null,
-) => {
-  if (observed.reviewer || !launched) {
-    return false;
-  }
-  await finishAnalysis(job.pool, job.scope, {
-    status: 'recovery_required',
-    message: analysisOutputRecoveryMessage,
-  });
-  return true;
-};
-
-/** Settle a failed job: hold a launched analyst, release an unlaunched one. */
 export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) => {
-  // The stop confirmation runs before the launch record is read (FOUND-208).
-  controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  if (job.shutdown.aborted) {
+    return;
+  }
   const observed = await currentAnalysis(job);
-  const launched = await optionalControllerFact(
-    join(job.root, 'launch.json'),
-    analysisLaunchSchema,
-  );
-  if (resumableAfterShutdown(job, observed, launched)) {
-    return;
-  }
-  if (await holdLocalAnalysis(job, observed, launched)) {
-    return;
-  }
-  if (observed.reviewer && (observed.reviewer.launch_requested || launched)) {
-    await holdLaunchedAnalysis(job, observed, observed.reviewer);
-    return;
-  }
-  await releaseUnstartedAnalysis(job, observed, {
+  await settleUnstartedAnalysis(job, {
     status: observed.cancel_requested_at ? 'cancelled' : 'error',
     message: analysisPreparationMessage(error),
   });

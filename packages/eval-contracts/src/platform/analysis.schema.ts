@@ -8,10 +8,7 @@ import {
   controllerExecutionCheckpointSchema,
   controllerResultEntrySchema,
 } from './controller/results.schema.ts';
-import {
-  controllerSavedTrialCheckpointSchema,
-  controllerSavedJudgeInvocationSchema,
-} from './controller/saved.schema.ts';
+import { controllerSavedTrialCheckpointSchema } from './controller/saved.schema.ts';
 import { planLoginFileSchema } from './plan.schema.ts';
 import { providerReviewSandboxSchema } from './controller/provider.schema.ts';
 import { evalAgentSchema } from '../config/eval-agent.schema.ts';
@@ -233,7 +230,6 @@ export const analysisExecutionSchema = analysisPreparationSchema
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
     plan_login_file: planLoginFileSchema.optional(),
-    recovery: controllerSavedJudgeInvocationSchema.shape.recovery,
   })
   .strict()
   .refine((input) => !input.provider || !input.plan_login_file, {
@@ -273,15 +269,7 @@ export const analysisStatusSchema = z
     is_settings_current: z.boolean(),
     settings_sha256: sha256Schema,
     reviewer: analysisReviewerSchema,
-    status: z.enum([
-      'queued',
-      'preparing',
-      'running',
-      'completed',
-      'error',
-      'cancelled',
-      'recovery_required',
-    ]),
+    status: z.enum(['queued', 'preparing', 'running', 'completed', 'error', 'cancelled']),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     finished_at: z.iso.datetime().nullable(),

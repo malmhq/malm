@@ -104,7 +104,7 @@ export const analyzeBundleEvidence = async (
       parseJson(prepared.redact(JSON.stringify(response.usage))),
     );
     if (unsafe) {
-      record.status = 'recovery_required';
+      record.status = 'error';
       record.message =
         'Reviewer termination or credential recovery is unconfirmed. Preserve the private attempt before retrying.';
     } else if (response.status !== 'completed' || options.signal?.aborted) {
@@ -132,7 +132,7 @@ export const analyzeBundleEvidence = async (
       };
     }
   } catch (error) {
-    record.status = unsafe ? 'recovery_required' : options.signal?.aborted ? 'cancelled' : 'error';
+    record.status = options.signal?.aborted && !unsafe ? 'cancelled' : 'error';
     record.message =
       'Analysis failed. Inspect private attempt diagnostics; no source grades changed.';
     await writeAnalysisFile(

@@ -36,7 +36,6 @@ type StatusDetailInput = {
 type ResultHead =
   z.infer<typeof controllerExecutionResultHeadSchema> | z.infer<typeof controllerResultHeadSchema>;
 type AttemptCounts = ReturnType<typeof countAttempts>;
-type ReviewCounts = ReturnType<typeof countReviews>;
 
 const iso = (value: string) => new Date(value).toISOString();
 const latest = (values: (string | null)[]) =>
@@ -59,11 +58,7 @@ const trialHeadAttempt = (head: z.infer<typeof controllerResultHeadSchema>, atte
       attempt.checkpoint_sha256 === head.manifest_sha256,
   );
 
-const cleanupWaitExplanation = (
-  wait: AttemptCounts['wait'],
-  release: AttemptCounts['release'],
-  reviewRelease: ReviewCounts['review_release'],
-) =>
+const cleanupWaitExplanation = (wait: AttemptCounts['wait'], release: AttemptCounts['release']) =>
   captureWaitExplanation(wait) ??
   (release.pending_receipt > 0
     ? {
@@ -72,13 +67,7 @@ const cleanupWaitExplanation = (
           'Trial release is committed; the release acknowledgement receipt is still pending.',
         trials: release.pending_receipt,
       }
-    : reviewRelease.pending > 0
-      ? {
-          code: 'awaiting_reviewer_cleanup' as const,
-          message: 'Reviewer workspace cleanup is still pending.',
-          trials: reviewRelease.pending,
-        }
-      : null);
+    : null);
 
 // Only queued trials wait on capacity; a recorded wait on a stopped execution is stale.
 const capacityExplanation = (
@@ -194,11 +183,11 @@ export const buildStatusDetail = (input: StatusDetailInput): Status => {
   );
   const unmaterialized = classifyUnmaterialized(total - attempts.length, input.unmaterialized);
   const { trials, capture, release, wait, times } = countAttempts(attempts, unmaterialized);
-  const { review_release, automatic_reviews, times: reviewTimes } = countReviews(input);
+  const { automatic_reviews, times: reviewTimes } = countReviews(input);
   const verdicts = verdictCounts(attempts, total);
-  const waitExplanation = cleanupWaitExplanation(wait, release, review_release);
+  const waitExplanation = cleanupWaitExplanation(wait, release);
   const reviewActive = automatic_reviews.queued + automatic_reviews.requested > 0;
-  const cleanupPending = release.pending_receipt > 0 || review_release.pending > 0;
+  const cleanupPending = release.pending_receipt > 0;
   const report = reportState(input, cleanupPending);
   const activeFinalization = finalizationActive(
     execution,
@@ -229,7 +218,6 @@ export const buildStatusDetail = (input: StatusDetailInput): Status => {
     verdicts,
     capture,
     release,
-    review_release,
     report,
     timings: {
       requested_at: earliest(times.claimedAt),

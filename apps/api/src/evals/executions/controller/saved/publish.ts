@@ -1,7 +1,6 @@
 import { chmod, chown } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { z } from 'zod';
-import { ApiError, canonicalJson, parseJson, sameJson, sha256, toJsonValue } from '@malm/contracts';
+import { canonicalJson, parseJson, sameJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   controllerSavedTrialCheckpointSchema,
   controllerSavedTrialHeadSchema,
@@ -9,78 +8,33 @@ import {
   savedCheckpointLimits,
   trialForId,
 } from '@malm/eval-contracts';
-import { markControllerReviewerUncertain } from '../actions/reviewer.ts';
 import { readControllerSavedWork } from '../actions/saved.ts';
 import { controllerSavedKey } from '../../../results/controller-saved.ts';
 import { verifyNativeFiles } from '../../../execution-workers/evidence/native/files.ts';
-import { saveControllerFact } from '../state.ts';
 import { openCaptureFile } from '../capture/files.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
-import {
-  recoverUnstartedReviewer,
-  releaseSavedReviewer,
-  stopSavedReviewer,
-} from '../reviewers/runtime.ts';
 import { verifyControllerObservation } from '../observation-grading.ts';
-import { savedReviewerOwner } from './reviewer-owner.ts';
 import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
-import {
-  closeSavedTrial,
-  recordSavedGrade,
-  savedOutput,
-  type SavedReviewer,
-  type SavedTrialSite,
-} from './context.ts';
-import { grantSavedTransfer, type SavedInputs, type SavedLaunch } from './launch.ts';
+import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
+import { grantSavedTransfer, type SavedInputs } from './launch.ts';
 
 type SavedManifest = z.infer<typeof controllerSavedTrialCheckpointSchema>;
 
-/** A child that left no output: keep a launched reviewer for recovery, else close the trial. */
-const closeSilentTrial = async (site: SavedTrialSite, reviewer: SavedReviewer | undefined) => {
-  const { run, trial } = site;
-  if (reviewer?.launch_requested) {
-    await markControllerReviewerUncertain(run.pool, run.scope, trial.trial_id);
-    throw new ApiError(
-      409,
-      'REVIEW_RECOVERY_REQUIRED',
-      'Reviewer output is uncertain; preserve its workspace without replay.',
-    );
-  }
-  if (reviewer) {
-    await recoverUnstartedReviewer(
-      { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-      { trial: trial.trial_id, reviewer },
-      run.config,
-    );
-  }
-  const observed = await readControllerSavedWork(
-    run.pool,
-    run.scope,
-    run.action.automatic_trial_id,
-  );
-  await closeSavedTrial(run, trial.trial_id, observed.cancelled);
-};
-
-/** Stop the trial's reviewer and find its checkpoint; null once a silent trial is closed. */
+/** The grading child stopped; find its checkpoint. Null once a silent trial is closed. */
 const collectOutput = async (site: SavedTrialSite) => {
   const { run, trial } = site;
   run.confirm(site.unit);
-  const observedTrial = (
-    await readControllerSavedWork(run.pool, run.scope, run.action.automatic_trial_id)
-  ).trials.find((item) => item.trial_id === trial.trial_id);
-  const reviewer = observedTrial?.reviewer ?? undefined;
-  if (reviewer?.launch_requested && !reviewer.release_proof) {
-    await stopSavedReviewer(
-      { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-      { trial: trial.trial_id, reviewer },
-    );
-  }
   // The grading child has stopped. Reclaim its tree before reading the 0600
   // checkpoint and staging any output files.
   await reclaimTreeFromRuntime(site.target);
   const output = await savedOutput(site.target);
   if (!output) {
-    await closeSilentTrial(site, reviewer);
+    const observed = await readControllerSavedWork(
+      run.pool,
+      run.scope,
+      run.action.automatic_trial_id,
+    );
+    await closeSavedTrial(run, trial.trial_id, observed.cancelled);
   }
   return output;
 };
@@ -129,7 +83,7 @@ const uploadNewFiles = async (
           directory: site.target,
           file: item,
           staging: run.parallel ? sha256(Buffer.from(trial.trial_id)) : undefined,
-          authorization: site.authorization,
+          trial: trial.trial_id,
         },
         run.signal,
       );
@@ -144,10 +98,7 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
     throw new Error('Saved trial is outside its frozen matrix.');
   }
   const { outcomes } = await verifyNativeFiles({
-    store: controllerSavedStore(run, {
-      files: manifest.files,
-      authorization: site.authorization,
-    }),
+    store: controllerSavedStore(run, { files: manifest.files, trial: trial.trial_id }),
     bucket: run.config.S3_BUCKET,
     row: {
       id: run.scope.execution_id,
@@ -190,11 +141,7 @@ const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) 
  * Verify the stopped child's checkpoint against its sealed inputs, publish its new evidence and
  * checkpoint, then record the verified grade before committing it.
  */
-export const publishSavedGrade = async (
-  site: SavedTrialSite,
-  inputs: SavedInputs,
-  expected: SavedLaunch['expected'],
-) => {
+export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInputs) => {
   const { run, trial } = site;
   const output = await collectOutput(site);
   if (!output) {
@@ -218,10 +165,5 @@ export const publishSavedGrade = async (
     verdict: outcome.verdict,
     ...(manifest.attempt.judge_state ? { judge_state: manifest.attempt.judge_state } : {}),
   });
-  await saveControllerFact(join(site.directory, 'grade-verified.json'), { ...expected, head });
-  await recordSavedGrade(site, head, expected.invocation_sha256);
-  await releaseSavedReviewer(
-    { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-    trial.trial_id,
-  );
+  await recordSavedGrade(site, head);
 };

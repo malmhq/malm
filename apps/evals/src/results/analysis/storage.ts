@@ -84,9 +84,7 @@ export const readAnalysisView = async (
         reason:
           latest.status === 'running'
             ? 'Analysis is unfinished. Check its owner before retrying.'
-            : latest.status === 'recovery_required'
-              ? 'Reviewer recovery is required before another analysis.'
-              : 'Analysis did not complete. Inspect the saved attempt.',
+            : 'Analysis did not complete. Inspect the saved attempt.',
         result: null,
         last_attempt,
       };

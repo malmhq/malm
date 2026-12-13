@@ -471,6 +471,25 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: these controller files lose the prepared-image branch and
+    // keep their existing size and parameter counts (tracked in #359).
+    files: [
+      'apps/api/src/evals/executions/controller/preparation/inputs.ts',
+      'apps/api/src/evals/results/controller-execution.ts',
+    ],
+    rules: { complexity: 'off', 'max-params': 'off' },
+  },
+  {
+    // Lint debt allowed during #144: the analysis result readers lose the retired recovery
+    // status; their existing complexity and raw JSON reads are fixed separately (tracked in #359).
+    files: [
+      'apps/api/src/evals/results/http/analysis-state.ts',
+      'apps/evals/src/results/analysis/storage.ts',
+      'apps/evals/src/results/analysis/tests/analyze.integration.test.ts',
+    ],
+    rules: { complexity: 'off', 'no-restricted-properties': 'off' },
+  },
+  {
     // Lint debt allowed during #144: the provider review route is added to the existing saved
     // launch and analysis launch without splitting them (tracked in #359).
     files: [
@@ -488,6 +507,12 @@ export default tseslint.config(
     // Lint debt allowed during #144: only the encoded-value list is added to this file.
     files: ['packages/contracts/src/observability/redact.ts'],
     rules: { 'unicorn/prefer-string-replace-all': 'off' },
+  },
+  {
+    // Lint debt allowed during #144: only the seal order is changed in this checkpoint writer
+    // (tracked in #359).
+    files: ['apps/evals/src/supervision/capture/files.ts'],
+    rules: { complexity: 'off', 'max-lines-per-function': 'off' },
   },
   {
     // Lint debt allowed during #144: the main merge brings these files back to their

@@ -1,6 +1,5 @@
 import {
   controllerFailureCauseSchema,
-  controllerSavedReviewerSchema,
   executionCapacityWaitSchema,
   executionSchema,
 } from '@malm/eval-contracts';
@@ -15,12 +14,6 @@ export const statusDetailExecutionSchema = z.object(executionSchema.shape).pick(
   selected_trials: true,
   selection_manifest: true,
   work_request: true,
-});
-export const executionReviewerReleaseSchema = z.object({
-  placement_requested: controllerSavedReviewerSchema.shape.placement_requested.optional(),
-  launch_requested: controllerSavedReviewerSchema.shape.launch_requested.optional(),
-  identity: controllerSavedReviewerSchema.shape.identity.optional(),
-  release_proof: controllerSavedReviewerSchema.shape.release_proof.optional(),
 });
 
 const timestamp = z
@@ -73,7 +66,6 @@ export const executionReviewStatusRowSchema = z.object({
   claimed_at: timestamp,
   launch_granted_at: timestamp,
   grade_committed_at: timestamp,
-  reviewer: z.unknown(),
 });
 export const unmaterializedDispositionSchema = z.enum(['failed', 'cancelled']).nullable();
 export const executionStatusMetadataRowSchema = z.object({

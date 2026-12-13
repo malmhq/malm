@@ -1,4 +1,4 @@
-import { readFile, readdir, mkdtemp } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
@@ -70,15 +70,7 @@ try {
     process.once('SIGINT', () => {
       stop.abort();
     });
-    if (
-      input.recovery &&
-      (await readdir(input.directory)).filter((name) => name.startsWith('recovered-')).length >= 64
-    ) {
-      throw new Error('Offline recovery spool is full; retain original output.');
-    }
-    const destination = input.recovery
-      ? join(await mkdtemp(join(input.directory, 'recovered-')), 'report')
-      : join(input.directory, 'output');
+    const destination = join(input.directory, 'output');
     const result = await analyzeBundleEvidence(prepared, reviewer, input.model_nonce, destination, {
       analysisId: input.analysis_id,
       ...('kind' in input.source

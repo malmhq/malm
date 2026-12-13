@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { toJsonValue } from '@malm/contracts';
 import { controllerExecutionActionSchema, type ControllerScope } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
-import { pendingControllerActionRecoveries, withControllerAction } from './actions/ownership.ts';
+import { withControllerAction } from './actions/ownership.ts';
 import { scopeControllerConnections } from './credential-gates.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
@@ -166,15 +166,9 @@ const releaseMissing = async (config: ExecutionControllerConfig, artifact: strin
   }
 };
 
-/** Every execution with an unfinished action or a held attempt owned by this controller. */
+/** Every execution with a held attempt owned by this controller. */
 const ownedExecutions = async ({ config, pool }: ControllerLoop) => {
   const owned = new Map<string, string>();
-  for (let after: string | undefined, more = true; more;) {
-    const page = await pendingControllerActionRecoveries(pool, config.CONTROLLER_ID, after);
-    page.forEach(({ scope }) => owned.set(scope.execution_id, scope.org_id));
-    after = page.at(-1)?.scope.execution_id;
-    more = page.length === 32;
-  }
   for (let after: ControllerScope | undefined, more = true; more;) {
     const page = await pendingControllerRecoveries(pool, config.CONTROLLER_ID, after);
     page.forEach((scope) => owned.set(scope.execution_id, scope.org_id));

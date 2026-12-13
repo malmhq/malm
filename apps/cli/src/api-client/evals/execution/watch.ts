@@ -46,7 +46,7 @@ const resourceRelease = (execution: Execution) => {
   const { verified, not_started, pending_receipt, unreleased, unverified } = status.release;
   return !status.wait &&
     verified + not_started === status.total &&
-    pending_receipt + unreleased + unverified + status.review_release.pending === 0
+    pending_receipt + unreleased + unverified === 0
     ? 'acknowledged'
     : 'unverified';
 };
@@ -100,18 +100,14 @@ const watchResult = (state: WatchState, end: WatchEnd) => {
 };
 
 // A terminal top-level status can still report cleanup that is explicitly
-// pending; keep observing until the acknowledgement or reviewer cleanup clears.
+// pending; keep observing until the acknowledgement clears.
 const releasePending = (status: Execution['status_detail']) =>
-  (status?.release.pending_receipt ?? 0) > 0 || (status?.review_release.pending ?? 0) > 0;
+  (status?.release.pending_receipt ?? 0) > 0;
 
 const cleanupPending = (execution: Execution) => {
   const status = execution.status_detail;
   const waitCode = status?.wait?.code;
-  return (
-    waitCode === 'awaiting_receipt' ||
-    waitCode === 'awaiting_reviewer_cleanup' ||
-    releasePending(status)
-  );
+  return waitCode === 'awaiting_receipt' || releasePending(status);
 };
 
 const completedResult = async (state: WatchState, execution: Execution) => {

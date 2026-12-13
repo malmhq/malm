@@ -1,18 +1,15 @@
 import type { z } from 'zod';
 import {
-  executionReviewerReleaseSchema,
   type statusDetailExecutionSchema,
   type ExecutionAttemptStatusRow,
   type ExecutionReviewState,
   type ExecutionReviewStatusRow,
 } from './status.schema.ts';
-import { attemptKey, proves } from './status-attempts.ts';
-import { releaseProves } from '../controller/sandbox/identity.ts';
+import { attemptKey } from './status-attempts.ts';
 
 type Review = ExecutionReviewStatusRow;
 type ReviewState = ExecutionReviewState;
 type Execution = z.infer<typeof statusDetailExecutionSchema>;
-type ReviewerRelease = z.infer<typeof executionReviewerReleaseSchema>;
 
 const reviewState = (review: Review): ReviewState => {
   if (review.state === 'verified' || review.state === 'failed' || review.state === 'cancelled') {
@@ -25,31 +22,6 @@ const reviewState = (review: Review): ReviewState => {
     return 'unknown';
   }
   return review.state;
-};
-
-type ReviewReleaseState = 'verified' | 'pending' | 'not_started';
-
-/** A launched reviewer needs its verified output's acknowledgement; a never-launched one none. */
-const releaseAcknowledgement = (review: Review, reviewer: ReviewerRelease) => {
-  if (reviewer.launch_requested !== true) {
-    return null;
-  }
-  return review.state === 'verified' ? review.checkpoint_sha256 : undefined;
-};
-
-const reviewReleaseState = (review: Review): ReviewReleaseState => {
-  const parsed = executionReviewerReleaseSchema.safeParse(review.reviewer);
-  if (!parsed.success || parsed.data.placement_requested !== true) {
-    return 'not_started';
-  }
-  const { release_proof: proof, identity } = parsed.data;
-  const acknowledgement = releaseAcknowledgement(review, parsed.data);
-  if (!proof || acknowledgement === undefined) {
-    return 'pending';
-  }
-  return proves(() => releaseProves(proof, identity ?? null, acknowledgement))
-    ? 'verified'
-    : 'pending';
 };
 
 const automaticReviewCounts = (
@@ -96,12 +68,7 @@ export const countReviews = (input: {
       review.request_id === execution.work_request.request_id &&
       selected.has(attemptKey(review.trial_id, review.attempt)),
   );
-  const review_release = { verified: 0, pending: 0, not_started: 0 };
-  for (const review of currentReviews) {
-    review_release[reviewReleaseState(review)] += 1;
-  }
   return {
-    review_release,
     automatic_reviews: automaticReviewCounts(reviews, execution.work_request, selected),
     times: {
       reviewClaimedAt: currentReviews.map((review) => review.claimed_at),

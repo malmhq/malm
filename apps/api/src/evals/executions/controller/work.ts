@@ -106,35 +106,13 @@ export const pendingControllerAttempts = async (
 
 const controllerWork = async (client: Transaction, scope: ControllerScope) => {
   const result = await client.execute(
-    sql`SELECT e.evaluation_id,e.inputs AS input_manifest,s.prepared_image,e.config AS config,s.preparation AS candidate,e.selection->'trials' AS selection,e.selection->'manifest' AS selection_manifest,e.plan AS plan,r.resources AS resources,r.request AS work_request FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id LEFT JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id WHERE e.id=${scope.execution_id}::uuid AND e.org_id=${scope.org_id}::uuid`,
+    sql`SELECT e.evaluation_id,e.inputs AS input_manifest,e.config AS config,s.preparation AS candidate,e.selection->'trials' AS selection,e.selection->'manifest' AS selection_manifest,e.plan AS plan,r.resources AS resources,r.request AS work_request FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id LEFT JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id WHERE e.id=${scope.execution_id}::uuid AND e.org_id=${scope.org_id}::uuid`,
   );
   const row = controllerWorkRowSchema.parse(result.rows[0]);
-  if (row.prepared_image) {
-    const saved = row.prepared_image;
-    const original = saved.preparation.candidate;
-    const expected = {
-      ...original,
-      runtime: { ...original.runtime, image: saved.registry.image },
-    };
-    if (
-      canonicalJson(toJsonValue(expected)).hash !==
-        canonicalJson(toJsonValue(row.candidate)).hash ||
-      saved.preparation.image_export.owner.config_sha256 !==
-        canonicalJson(toJsonValue(row.config)).hash ||
-      saved.preparation.image_export.owner.input_sha256 !== row.input_manifest.sha256
-    ) {
-      throw new ApiError(
-        409,
-        'EXECUTION_PREPARATION_CONFLICT',
-        'Frozen portable runtime differs from its accepted image.',
-      );
-    }
-  }
   const selected = selectedControllerTrial(row, scope);
   return {
     evaluation_id: row.evaluation_id,
     input_manifest: row.input_manifest,
-    prepared_image: row.prepared_image,
     config: row.config,
     candidate: row.candidate,
     plan: row.plan,

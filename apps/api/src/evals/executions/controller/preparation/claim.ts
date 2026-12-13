@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ApiError } from '@malm/contracts';
-import { markControllerActionUncertain, checkControllerAction } from '../actions/ownership.ts';
+import { checkControllerAction } from '../actions/ownership.ts';
 import { failControllerPreparation } from '../actions/preparation.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { secretUnavailable } from '../../../../secrets/policy.ts';
@@ -38,17 +38,13 @@ export const claimCredentials = async (
         error instanceof ApiError &&
         (error.code === 'SECRET_VERSION_UNAVAILABLE' || error.code === 'SECRET_CHANGED')
       ) {
-        if (work.controller_action.request_sha256) {
-          await markControllerActionUncertain(pool, scope);
-        } else {
-          const status = await failControllerPreparation(pool, scope);
-          if (status === 'failed') {
-            await reportPreparationFailure(config, scope, {
-              code: error.code,
-              reason: 'Preparation could not resolve its secrets.',
-              error,
-            });
-          }
+        const status = await failControllerPreparation(pool, scope);
+        if (status === 'failed') {
+          await reportPreparationFailure(config, scope, {
+            code: error.code,
+            reason: 'Preparation could not resolve its secrets.',
+            error,
+          });
         }
       }
       throw error;

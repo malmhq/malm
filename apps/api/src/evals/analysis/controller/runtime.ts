@@ -16,27 +16,23 @@ import { reclaimTreeFromRuntime } from '../../executions/controller/runtime-dire
 
 type AnalysisScope = ReturnType<typeof analysisControllerScope>;
 
-/** Settle a row whose runtime is gone, unless its placed reviewer still needs that runtime. */
+/** Settle a row whose runtime is gone. */
 const settleUnavailableRuntime = async (pool: Database, scope: AnalysisScope) => {
   const observed = await withAnalysisController(pool, scope, (_client, value) =>
     Promise.resolve(value),
   );
-  if (!observed.reviewer?.placement_requested || observed.reviewer.release_proof) {
-    await finishAnalysis(pool, scope, {
-      status: observed.cancel_requested_at ? 'cancelled' : 'error',
-      released: true,
-      message: observed.cancel_requested_at
-        ? 'Analysis cancelled before model launch.'
-        : analysisRuntimeUnavailableMessage,
-    });
-  }
+  await finishAnalysis(pool, scope, {
+    status: observed.cancel_requested_at ? 'cancelled' : 'error',
+    message: observed.cancel_requested_at
+      ? 'Analysis cancelled before model launch.'
+      : analysisRuntimeUnavailableMessage,
+  });
 };
 
 /**
  * Resolve the analysis's pinned runtime exactly like executions do. Without its sealed runtime
- * nothing can prepare or release the row, so settle it instead of retrying forever. A cancel
- * request wins over the failure. A row with an unreleased reviewer stays held: its release needs
- * the runtime.
+ * nothing can prepare the row, so settle it instead of retrying forever. A cancel request wins
+ * over the failure.
  */
 export const resolveAnalysisRuntime = async ({
   config,
