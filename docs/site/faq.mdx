@@ -33,10 +33,10 @@ sidebarTitle: 'FAQ'
     OpenCode a DeepSeek key. List several agents in one eval to compare them.
   </Accordion>
   <Accordion title="Can I use my Claude subscription instead of an API key?">
-    On a server whose operator has saved a Claude plan token, a Claude Code agent uses the plan when
-    the server has no Anthropic model secret. Codex and OpenCode agents keep using their API keys.
-    AI reviews and the analysis of a Claude Code agent's run use the plan too and count against its
-    limits. A ChatGPT plan for Codex is not available in this release. See [Run an eval](/guides/run-an-eval).
+    Not on the local server in this release: every agent runs on the organization's `model` secret
+    for its provider, added with `malm secrets add <provider> --use model`. A plan run on a hosted
+    sandbox provider is refused with `SANDBOX_FEATURE_UNSUPPORTED` and asks for an API key. See
+    [Run an eval](/guides/run-an-eval).
   </Accordion>
   <Accordion title="What is the admin password?">
     `malm server up` creates the admin `admin@malm.local` with a generated password and prints the

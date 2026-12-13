@@ -53,7 +53,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
     - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` and then `up` with the new port.
-    - `SERVER_RUNTIME_REPLACED`: this machine records a Kubernetes local server from an older Malm release. Run `malm server down`, which removes it and its data, then `malm server up`.
+    - `SERVER_RUNTIME_REPLACED`: this machine records a local server from an older Malm release that this version cannot upgrade. Run `malm server down`, which removes it and its data, then `malm server up`.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
     - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` and `malm server up` to start again.
     - `SERVER_MUTATION_BUSY`: another `malm server` command is running. Wait for it, then retry.
@@ -73,10 +73,11 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `ORIGIN_REQUIRED`: no server is chosen. Run `malm server up`, or pass `--api-origin`.
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
-  <Accordion title="A Claude plan run fails">
-    - `AI_PROVIDER_TOKEN_MISSING`: no Claude plan token is saved for this machine. Ask the server
-      operator to save one, then retry.
-    - `AI_PROVIDER_TOKEN_PERMISSIONS`: run `chmod 600` on the token file the error names.
+  <Accordion title="A plan login is refused">
+    Plan logins are not available on the local server in this release. Add the organization's
+    `model` secret for each agent's provider with `malm secrets add <anthropic|openai|deepseek> --use
+    model --from-env <VARIABLE>`, then run the eval again. On a hosted sandbox provider the refusal
+    is `SANDBOX_FEATURE_UNSUPPORTED`, with the same fix.
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.

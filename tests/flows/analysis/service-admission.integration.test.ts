@@ -19,7 +19,7 @@ import {
   pendingAnalyses,
 } from '../../../apps/api/src/evals/analysis/controller.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
-import { admin, api, controller, model, useAnalysisService } from './service.fixture.ts';
+import { admin, api, controller, operator, useAnalysisService } from './service.fixture.ts';
 import { seed, executionRows } from './service.seed.fixture.ts';
 
 describe.skipIf(!dbUrl)(
@@ -169,7 +169,7 @@ describe.skipIf(!dbUrl)(
         ).rows,
       ).toStrictEqual([]);
       await expect(
-        model.transaction(async (tx) => {
+        operator.transaction(async (tx) => {
           await tx.execute(sql`SELECT set_config('malm.org_id', ${fixture.org}, true)`);
           await tx.execute(sql`UPDATE malm.analyses SET status='running'`);
         }),
@@ -203,7 +203,7 @@ describe.skipIf(!dbUrl)(
         ),
       ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
       await expect(
-        model.transaction(async (client) => {
+        operator.transaction(async (client) => {
           await client.execute(sql`SELECT set_config('malm.org_id', ${randomUUID()}, true)`);
           return admitAnalysis(
             client,

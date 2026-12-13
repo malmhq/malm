@@ -1,6 +1,7 @@
 # 3. Run every evaluation on Kubernetes
 
-**Status:** accepted, November 2026
+**Status:** accepted, November 2026. Superseded by
+[5](0005-harbor-sandboxes-and-compose.md).
 
 ## Context
 
