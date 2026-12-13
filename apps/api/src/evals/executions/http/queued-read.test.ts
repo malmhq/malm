@@ -86,7 +86,6 @@ test('the status watch reads a queued execution before the controller observes i
             unknown: 0,
             retained: 0,
           },
-          wait_missing: '0',
           wait_capture: '0',
           wait_release: '0',
         },

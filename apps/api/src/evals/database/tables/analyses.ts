@@ -73,7 +73,6 @@ export const analyses = malm
       launch_granted_at: timestamp('launch_granted_at', { withTimezone: true, precision: 3 }),
       output_committed_at: timestamp('output_committed_at', { withTimezone: true, precision: 3 }),
       released_at: timestamp('released_at', { withTimezone: true, precision: 3 }),
-      lease_expires_at: timestamp('lease_expires_at', { withTimezone: true, precision: 3 }),
       finished_at: timestamp('finished_at', { withTimezone: true, precision: 3 }),
       cancel_requested_at: timestamp('cancel_requested_at', { withTimezone: true, precision: 3 }),
       created_at: timestamp('created_at', { withTimezone: true, precision: 3 })

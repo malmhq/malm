@@ -118,12 +118,7 @@ while IFS= read -r -d '' path; do
     */.*/*|*/node_modules/*|*/runtime-images.json/*|*.pem/*|*.key/*) continue ;;
   esac
   case "$path" in
-    apps/evals/src/preparation/docker/pods/helper/go.mod|\
-      apps/evals/src/preparation/docker/pods/helper/main.go|\
-      apps/evals/src/preparation/docker/pods/helper/main_test.go) ;;
-    apps/evals/src/preparation/docker/pods/helper/*) continue ;;
-    apps/evals/src/preparation/docker/build/rootless-seccomp.json|\
-      apps/evals/src/preparation/interfaces/mcp-readiness/package.json) ;;
+    apps/evals/src/preparation/interfaces/mcp-readiness/package.json) ;;
     apps/evals/src/*.ts|apps/evals/src/*.py|apps/evals/src/*.md|apps/evals/src/*.svg|\
       apps/evals/src/*.css|apps/evals/src/*.html|apps/evals/src/*Dockerfile) ;;
     apps/api/src/*.ts|apps/api/src/evals/executions/controller/preparation/registry.py|\

@@ -73,10 +73,10 @@ export const providerObservationSchema = z.discriminatedUnion('state', [
 ]);
 export type ProviderObservation = z.infer<typeof providerObservationSchema>;
 
-/** The provider's own answer that a sandbox stopped, was released or never existed. */
+/** Proof that a sandbox's workspace was deleted, or that none existed to delete. */
 export const providerProofSchema = z
   .object({
-    state: z.enum(['stopped', 'released', 'absent']),
+    state: z.literal('released'),
     provider: providerNameSchema,
     sandbox_id: z.string().min(1).max(256).nullable(),
     acknowledgement_sha256: sha256Schema.optional(),

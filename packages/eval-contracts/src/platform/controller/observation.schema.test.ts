@@ -17,7 +17,6 @@ const scope = {
   attempt: 1,
   request_id: '30000000-0000-4000-8000-000000000001',
   controller_id: '40000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const issueId = '08b9022e-c2a9-4777-9673-02fd3179ca57';
 const sha = 'a'.repeat(64);
@@ -70,10 +69,8 @@ const after = {
   ...receipt,
   phase: 'after' as const,
   capture_sha256: 'd'.repeat(64),
-  stop_proof_sha256: 'e'.repeat(64),
   sandbox_sha256: 'f'.repeat(64),
   release_acknowledgement_sha256: 'd'.repeat(64),
-  stopped_at: '2026-11-01T23:59:59.000Z',
   released_at: '2026-11-02T00:00:00.500Z',
 };
 
@@ -99,19 +96,17 @@ test('the before receipt is phase-discriminated and refuses credential-shaped fi
     linearObservationReceiptSchema.safeParse({ ...receipt, read_token: 'secret' }).success,
   ).toBe(false);
   expect(
-    linearObservationReceiptSchema.safeParse({ ...after, stopped_at: undefined }).success,
+    linearObservationReceiptSchema.safeParse({ ...after, stopped_at: after.released_at }).success,
   ).toBe(false);
 });
 
-test('the final receipt requires every stop and release reference', () => {
+test('the final receipt requires every release reference', () => {
   expect(linearObservationReceiptSchema.parse(after)).toStrictEqual(after);
 
   for (const field of [
     'capture_sha256',
-    'stop_proof_sha256',
     'sandbox_sha256',
     'release_acknowledgement_sha256',
-    'stopped_at',
     'released_at',
   ] as const) {
     const missing: Record<string, unknown> = {};
@@ -133,15 +128,6 @@ test('a before receipt cannot carry final stop evidence and vice versa', () => {
   ).toBe(false);
   expect(
     linearObservationReceiptSchema.safeParse({ ...after, capture_sha256: undefined }).success,
-  ).toBe(false);
-});
-
-test('the final observation must not predate its committed stop', () => {
-  expect(
-    linearObservationReceiptSchema.safeParse({
-      ...after,
-      observed_at: '2026-11-01T23:00:00.000Z',
-    }).success,
   ).toBe(false);
 });
 

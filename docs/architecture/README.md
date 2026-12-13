@@ -34,8 +34,8 @@ flowchart LR
    validates the request and writes the `executions` and `execution_requests`
    rows, then returns 202. It does not call the controller.
 3. **Execution controller** (`apps/api/src/evals/executions/controller`). A
-   long-lived process that polls Postgres and claims work: preparations, trial
-   attempts, saved actions (grade, review, rerun), reports and analyses.
+   long-lived process that polls Postgres and marks the work it takes (one
+   database mark per job, no leases): preparations, trial attempts, saved actions (grade, review, rerun), reports and analyses.
 4. **Trials** (`apps/evals`). For each attempt the controller names a sandbox,
    records the intent, and runs `apps/evals` in its own container. Harbor then
    creates the sandbox — a local Docker container or a hosted provider sandbox —

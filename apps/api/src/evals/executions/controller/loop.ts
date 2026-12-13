@@ -11,11 +11,11 @@ import {
   pendingControllerMaterializations,
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
-import { expireControllerAttempts } from './ownership-release.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
+import { requeueOwnAttempts, requeueStaleAttempts } from './requeue.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
@@ -61,7 +61,11 @@ const runControllerIteration = async (loop: ControllerLoop) => {
   const { config, pool, shutdown, retryAfter, parentJobs } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
-  await expireControllerAttempts(pool);
+  if (!loop.ownAttemptsRequeued) {
+    await requeueOwnAttempts(config, pool);
+    loop.ownAttemptsRequeued = true;
+  }
+  await requeueStaleAttempts(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
   const admitting = config.CONTROLLER_ADMISSION_ENABLED === '1';
@@ -83,7 +87,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     parent = await claimNewParentAction(loop, admitting);
   }
   if (parent) {
-    await launchParentAction(loop, parent, held);
+    launchParentAction(loop, parent);
   }
   await startNextAnalysis(loop, admitting);
   for (const item of admitting ? await pendingControllerMaterializations(pool) : []) {

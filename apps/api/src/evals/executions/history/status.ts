@@ -56,7 +56,6 @@ const trialHeadAttempt = (head: z.infer<typeof controllerResultHeadSchema>, atte
       attempt.trial_id === head.trial_id &&
       attempt.attempt === head.attempt &&
       attempt.controller_id === head.controller_id &&
-      attempt.controller_epoch === head.controller_epoch &&
       attempt.checkpoint_sha256 === head.manifest_sha256,
   );
 
@@ -194,7 +193,7 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     attempts.length,
   );
   const unmaterialized = classifyUnmaterialized(total - attempts.length, input.unmaterialized);
-  const { trials, capture, stop, release, wait, times } = countAttempts(attempts, unmaterialized);
+  const { trials, capture, release, wait, times } = countAttempts(attempts, unmaterialized);
   const { review_release, automatic_reviews, times: reviewTimes } = countReviews(input);
   const verdicts = verdictCounts(attempts, total);
   const waitExplanation = cleanupWaitExplanation(wait, release, review_release);
@@ -210,7 +209,6 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     observed_at: latest([
       ...times.claimedAt,
       ...times.startedAt,
-      ...times.stoppedAt,
       ...times.capturedAt,
       ...times.releasedAt,
       ...reviewTimes.reviewClaimedAt,
@@ -230,14 +228,12 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     automatic_reviews,
     verdicts,
     capture,
-    stop,
     release,
     review_release,
     report,
     timings: {
       requested_at: earliest(times.claimedAt),
       started_at: earliest(times.startedAt),
-      stopped_at: latest(times.stoppedAt),
       captured_at: latest(times.capturedAt),
       released_at: latest(times.releasedAt),
       review_requested_at: earliest(reviewTimes.reviewClaimedAt),
