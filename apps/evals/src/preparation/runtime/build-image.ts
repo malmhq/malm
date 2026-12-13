@@ -26,6 +26,71 @@ const agentInstallations = [claudeInstallation, codexInstallation, opencodeInsta
 
 export const runtimeImageAgents = agentInstallations.map(({ id }) => id);
 
+const FROM_RUNTIME_BASE = /^FROM (\S+) AS runtime-base$/u;
+
+/**
+ * The same runtime as one Dockerfile stage. A sandbox provider that builds its
+ * own image from a Dockerfile (E2B) refuses multi-stage Dockerfiles, so the
+ * pinned base, the agent install commands and the readiness files appear
+ * inline and every evaluation writes the same bytes. The Go and Rust toolchains
+ * are copied from their own stages and so are absent here: a source that needs
+ * one fails its own install with its log, named as a limitation in the docs.
+ */
+export const sandboxDockerfile = (base: string, agent: string): string => {
+  const baseLines = base.split('\n');
+  const baseStart = baseLines.findIndex((line) => FROM_RUNTIME_BASE.test(line));
+  if (baseStart === -1) {
+    throw new Error('The runtime base recipe has no runtime-base stage.');
+  }
+  // A single-stage provider image keeps no stage alias: nothing can copy from it.
+  const baseImage = FROM_RUNTIME_BASE.exec(baseLines[baseStart] ?? '')?.[1];
+  if (baseImage === undefined) {
+    throw new Error('The runtime base recipe has no runtime-base image.');
+  }
+  const baseFrom = `FROM ${baseImage}`;
+  const agentStart = agent.split('\n').findIndex((line) => line === 'FROM runtime-base');
+  if (agentStart === -1) {
+    throw new Error('The agent recipe does not start from runtime-base.');
+  }
+  const agentBody = agent
+    .split('\n')
+    .slice(agentStart + 1)
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
+  return [
+    baseFrom,
+    ...baseLines.slice(baseStart + 1).filter((line) => !line.startsWith('COPY --from=')),
+    ...agentInstallations.flatMap(({ id, stage, setup }) => {
+      const kind = id.split('@')[0] ?? id;
+      // The agent image copies the CLI directory and links it onto PATH in a
+      // second stage; a single-stage image must do both here or `claude
+      // --version` and the agent run fail on a missing command.
+      return [
+        ...stage.split('\n').slice(1),
+        `RUN ln -sf /opt/malm/agents/${kind}/bin/${kind} /usr/local/bin/${kind}`,
+        ...(setup === '' ? [] : [setup]),
+      ];
+    }),
+    ...agentBody,
+    'USER malm',
+    'WORKDIR /workspace',
+    '',
+  ].join('\n');
+};
+
+/** The one environment definition a sandbox provider builds once and reuses for every evaluation. */
+export const sandboxEnvironmentDefinition = async () => {
+  const [base, agent, recorder] = await Promise.all([
+    readFile(evaluationRuntimeFile('preparation/runtime/runtime-base.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('preparation/runtime/agents.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
+  ]);
+  return {
+    dockerfile: sandboxDockerfile(base, agent),
+    readiness: evaluationRuntimeFile('preparation/interfaces/mcp-readiness'),
+    recorder,
+  };
+};
+
 export const runtimeImageRecipe = async () => {
   const [base, agent] = await Promise.all(
     ['runtime-base.Dockerfile', 'agents.Dockerfile'].map((file) =>

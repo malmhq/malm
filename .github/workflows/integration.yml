@@ -250,11 +250,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Pinned to the Harbor runtime the evaluation images run.
+      # Pinned to the Harbor runtime the evaluation images run, including the
+      # E2B extra, or the E2B adapter tests fail on import.
       - name: Install the pinned Harbor runtime
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
-          "$RUNNER_TEMP/harbor/bin/pip" install harbor==0.22.0 kubernetes==37.0.1
+          "$RUNNER_TEMP/harbor/bin/pip" install harbor==0.22.0 kubernetes==37.0.1 e2b==2.67.1 dockerfile-parse==2.0.1
       - name: Test the Harbor adapters
         run: >-
           "$RUNNER_TEMP/harbor/bin/python" -m unittest discover

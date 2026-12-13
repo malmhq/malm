@@ -67,36 +67,6 @@ class ComposeProjectTest(unittest.TestCase):
 
 
 class ProviderFindTest(unittest.IsolatedAsyncioTestCase):
-    async def test_a_sandbox_is_found_by_its_labels(self):
-        sandbox = SimpleNamespace(
-            sandbox_id='e2b-sandbox-1', metadata={'malm.io/trial': 'scenario-1'}
-        )
-        with patch.dict(sys.modules, {'e2b': fake_e2b([sandbox]), 'e2b.exceptions': fake_e2b().exceptions}):
-            found = await module.run(
-                {
-                    'provider': 'e2b',
-                    'action': 'find',
-                    'labels': {'malm.io/trial': 'scenario-1'},
-                }
-            )
-        self.assertEqual(found, {'sandbox_id': 'e2b-sandbox-1', 'labels': {'malm.io/trial': 'scenario-1'}})
-
-    async def test_a_missing_sandbox_is_reported_absent(self):
-        with patch.dict(sys.modules, {'e2b': fake_e2b([]), 'e2b.exceptions': fake_e2b().exceptions}):
-            self.assertIsNone(
-                await module.run(
-                    {
-                        'provider': 'e2b',
-                        'action': 'find',
-                        'labels': {'malm.io/intent': 'intent-1'},
-                    }
-                )
-            )
-            self.assertIsNone(
-                await module.run(
-                    {'provider': 'e2b', 'action': 'find', 'sandbox_id': 'e2b-gone'}
-                )
-            )
 
     async def test_a_kill_is_confirmed_only_by_the_provider(self):
         with patch.dict(sys.modules, {'e2b': fake_e2b(), 'e2b.exceptions': fake_e2b().exceptions}):

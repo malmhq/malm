@@ -29,9 +29,7 @@ const runtimeFiles: [string, string][] = [
   ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
   ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],
   ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],
-  ['execution/harbor/harbor-kubernetes-environment.py', 'harbor-kubernetes-environment.py'],
   ['execution/harbor/harbor-e2b-environment.py', 'harbor-e2b-environment.py'],
-  ['execution/harbor/harbor-model-gateway.py', 'harbor-model-gateway.py'],
   ['execution/harbor/handoff/harbor-task-handoff.py', 'harbor-task-handoff.py'],
   ['execution/harbor/harbor-agents.py', 'harbor-agents.py'],
   ['agents/codex/mcp-readiness.mjs', 'codex-mcp-readiness.mjs'],
@@ -48,6 +46,7 @@ type HarborLaunchInput = {
   handleRequest: (value: JsonValue, requestId: string) => Promise<JsonValue>;
   cancelRequests: (error: Error) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
+  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>;
   onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
 };
 
@@ -155,6 +154,7 @@ const openLifecycle = (
         abort();
       },
       input.onTrialStart,
+      input.onTrialSandbox,
     );
   };
   // Attach rejection handlers immediately. A bad event stops Harbor, but we

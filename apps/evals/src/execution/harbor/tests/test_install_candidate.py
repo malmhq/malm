@@ -99,6 +99,22 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
             await self.install(environment, [])
         self.assertIn(module.MALM_SETUP_FAILED, str(raised.exception))
 
+    async def test_the_agent_config_is_made_private_as_the_sandbox_user(self):
+        # E2B names users, so a hardcoded numeric id would fail its exec.
+        environment = FakeEnvironment()
+        environment.default_user = 'malm'
+        agent = object.__new__(module.DirectModelCredential)
+        await module.DirectModelCredential._upload_config_text(
+            agent,
+            environment,
+            content='{}',
+            remote_path='/home/malm/.claude.json',
+            filename='config.json',
+        )
+        chmod = [call for call in environment.calls if call['kind'] == 'exec'][-1]
+        self.assertEqual(chmod['user'], 'malm')
+        self.assertEqual(chmod['command'], "chmod 600 /home/malm/.claude.json")
+
     async def test_a_sandbox_exec_failure_is_a_setup_failure(self):
         environment = FakeEnvironment(fail_exec=True)
         with self.assertRaises(RuntimeError) as raised:

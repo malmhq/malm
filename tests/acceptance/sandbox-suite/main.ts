@@ -20,17 +20,19 @@ import { resolveSuiteKeys, type SuiteKeys } from './env-file.ts';
 import { loadSuiteEvals } from './evals.ts';
 import {
   addModelProvider,
+  addSandboxSecret,
   readApiKey,
   startServer,
   stopServer,
   useSandbox,
   type MalmLoop,
 } from './malm.ts';
-import { keyDigest } from './sandbox-probe.ts';
+import { keyDigest, sandboxProbe } from './sandbox-probe.ts';
 import {
   modelKeyEnv,
   parseSuiteArguments,
   planLines,
+  providerSecretName,
   requiredKeyNames,
   selectSandbox,
   suiteChecks,
@@ -89,6 +91,8 @@ type SuiteRequest = {
   readonly sandbox: Sandbox;
   readonly checks: readonly SuiteCheck[];
   readonly modelKey: string;
+  /** The provider API key, when the chosen sandbox needs one; null for Docker. */
+  readonly providerKey: string | null;
 };
 
 const readModelKey = (keys: SuiteKeys): string => {
@@ -105,7 +109,7 @@ const nextStep = (runDirectory: string, failed: boolean): string =>
     : 'Next: keep the run directory for reference, or remove it when done.';
 
 const runSuite = async (request: SuiteRequest): Promise<number> => {
-  const { options, sandbox, checks, modelKey } = request;
+  const { options, sandbox, checks, modelKey, providerKey } = request;
   const loaded = await loadSuiteEvals(canaryDirectory);
   const runDirectory = await createSuiteDirectory(options.output);
   const home = await mkdtemp(join(tmpdir(), 'malm-sandbox-suite-home-'));
@@ -154,11 +158,20 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
     await startServer(baseLoop);
     await addModelProvider(baseLoop, modelKey);
     const loop: MalmLoop = { ...baseLoop, apiKey: await readApiKey(home) };
-    await useSandbox(loop, sandbox.name);
+    const secret = providerSecretName(sandbox);
+    if (secret !== null && sandbox.providerKeyEnv !== null && providerKey !== null) {
+      await addSandboxSecret(loop, {
+        name: secret,
+        keyEnv: sandbox.providerKeyEnv,
+        key: providerKey,
+      });
+    }
+    await useSandbox(loop, sandbox.name, secret);
     const evals = await prepareEvals(loaded, runDirectory);
     const rows = await executeChecks({
       loop,
       sandbox,
+      probe: sandboxProbe(sandbox, { cwd: repoRoot, providerKey }),
       checks,
       evals,
       runDirectory,
@@ -227,7 +240,13 @@ const main = async (): Promise<number> => {
     );
     return 2;
   }
-  return runSuite({ options, sandbox, checks, modelKey: readModelKey(keys) });
+  return runSuite({
+    options,
+    sandbox,
+    checks,
+    modelKey: readModelKey(keys),
+    providerKey: sandbox.providerKeyEnv === null ? null : (keys[sandbox.providerKeyEnv] ?? null),
+  });
 };
 
 const invoked = process.argv[1];
