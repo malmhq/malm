@@ -72,7 +72,7 @@ Never run them in CI.
 
 - **Shared sandbox suite:** `pnpm suite:sandbox --sandbox docker` runs one
   passing, failing, MCP, cancel, model-key, evidence and cleanup check against
-  the chosen sandbox. Local Docker is the sandbox it drives today; a hosted
-  provider name is refused with the probe it still needs. `--plan` prints every
-  check without starting a server. See the
+  the chosen sandbox. Local Docker and E2B are the sandboxes it drives; another
+  hosted provider name is refused with the probe it still needs. `--plan` prints
+  every check without starting a server. See the
   [suite README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/sandbox-suite).

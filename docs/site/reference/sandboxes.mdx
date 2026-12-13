@@ -54,11 +54,14 @@ work starts.
 - **Network limits.** An eval that sets `settings.network` to `sealed` needs a
   sandbox that can close its network. Harbor validates the same capability when a
   trial starts; Malm checks it before the run.
-- **Candidate install.** Every sandbox starts from the same published runtime
-  image, pinned by digest. Before the agent starts, Malm installs the user's tool
-  at the version recorded during setup (or runs the eval's `setup` commands)
-  inside that trial's sandbox, then re-runs it in every trial. Nothing builds an
-  image per eval; a compiled source installs each time, so expect slower startup.
+- **Candidate install.** Every sandbox starts from the same runtime definition:
+  local Docker runs the shared runtime image, and a provider builds one image from
+  the same recipe once and reuses it for every eval. Before the agent starts, Malm
+  installs the user's tool at the version recorded during setup (or runs the
+  eval's `setup` commands) inside that trial's sandbox, then re-runs it in every
+  trial. Nothing builds an image per eval; a compiled source installs each time,
+  so expect slower startup. E2B refuses multi-stage Dockerfiles, so its recipe has
+  no Go or Rust toolchain: a Go or Rust source fails its install in that sandbox.
 - **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
   crash until the controller finds it, which can cost money until it is removed.
 

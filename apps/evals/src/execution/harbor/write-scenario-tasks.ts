@@ -12,11 +12,17 @@ import { writeScenarioPreparation } from '../scenarios/scenario-preparation.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
-const taskToml = (
-  candidate: PreparedEvalCandidate,
-  scenario: EvalScenario,
-  directMcp: boolean,
-): string => {
+const taskToml = ({
+  candidate,
+  scenario,
+  directMcp,
+  provider,
+}: {
+  candidate: PreparedEvalCandidate;
+  scenario: EvalScenario;
+  directMcp: boolean;
+  provider: boolean;
+}): string => {
   const mcp =
     candidate.kind === 'mcp-stdio'
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "stdio"\ncommand = ${quote(candidate.command)}\nargs = ${JSON.stringify(candidate.args)}\n`
@@ -41,7 +47,7 @@ const taskToml = (
     candidate.kind === 'mcp-http'
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth && !directMcp ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
       : '';
-  return `[task]\nname = "malm/eval"\n\n[environment]\ndocker_image = ${quote(runtime)}\nworkdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
+  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? '' : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
 export const writeScenarioTasks = async (input: {
@@ -53,6 +59,8 @@ export const writeScenarioTasks = async (input: {
   retainPreparation?: boolean;
   /** Kubernetes has no forwarder: the agent sends the MCP auth header itself. */
   directMcp?: boolean;
+  /** A hosted provider builds the image from the shared definition, not from a task image. */
+  provider?: boolean;
 }): Promise<string[]> => {
   const tasks: string[] = [];
   const debriefTemplate = await readFile(
@@ -71,7 +79,7 @@ export const writeScenarioTasks = async (input: {
       task_prompt: JSON.stringify(scenario.prompt),
     };
     // Replace once: task text containing template markers must remain literal text.
-    const debriefInstruction = debriefTemplate.replace(
+    const debriefInstruction = debriefTemplate.replaceAll(
       /\{\{(evaluated_interface|task_prompt)\}\}/gu,
       (match, name: string) => debriefContext[name] ?? match,
     );
@@ -92,7 +100,12 @@ export const writeScenarioTasks = async (input: {
     });
     await writeFile(
       join(task, 'task.toml'),
-      taskToml(input.candidate, scenario, input.directMcp ?? false),
+      taskToml({
+        candidate: input.candidate,
+        scenario,
+        directMcp: input.directMcp ?? false,
+        provider: input.provider === true,
+      }),
       { mode: 0o600 },
     );
     await writeFile(join(task, 'steps', 'task', 'instruction.md'), scenario.prompt, {

@@ -29,6 +29,60 @@ const agentInstallations = [claudeInstallation, codexInstallation, opencodeInsta
 
 export const runtimeImageAgents = agentInstallations.map(({ id }) => id);
 
+const FROM_RUNTIME_BASE = /^FROM \S+ AS runtime-base$/u;
+
+/**
+ * The same runtime as one Dockerfile stage. A sandbox provider that builds its
+ * own image from a Dockerfile (E2B) refuses multi-stage Dockerfiles, so the
+ * pinned base, the agent install commands and the readiness files appear
+ * inline and every evaluation writes the same bytes. The Go and Rust toolchains
+ * are copied from their own stages and so are absent here: a source that needs
+ * one fails its own install with its log, named as a limitation in the docs.
+ */
+export const sandboxDockerfile = (base: string, agent: string): string => {
+  const baseLines = base.split('\n');
+  const baseStart = baseLines.findIndex((line) => FROM_RUNTIME_BASE.test(line));
+  const baseFrom = baseLines[baseStart];
+  if (baseFrom === undefined) {
+    throw new Error('The runtime base recipe has no runtime-base stage.');
+  }
+  const agentStart = agent.split('\n').findIndex((line) => line === 'FROM runtime-base');
+  if (agentStart === -1) {
+    throw new Error('The agent recipe does not start from runtime-base.');
+  }
+  const agentBody = agent
+    .split('\n')
+    .slice(agentStart + 1)
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
+  return [
+    baseFrom,
+    ...baseLines.slice(baseStart + 1).filter((line) => !line.startsWith('COPY --from=')),
+    ...agentInstallations.flatMap(({ stage, layer, setup }) => [
+      ...stage.split('\n').slice(1),
+      ...layer.split('\n').filter((line) => line.startsWith('RUN ')),
+      ...(setup === '' ? [] : [setup]),
+    ]),
+    ...agentBody,
+    'USER malm',
+    'WORKDIR /workspace',
+    '',
+  ].join('\n');
+};
+
+/** The one environment definition a sandbox provider builds once and reuses for every evaluation. */
+export const sandboxEnvironmentDefinition = async () => {
+  const [base, agent, recorder] = await Promise.all([
+    readFile(evaluationRuntimeFile('preparation/runtime/runtime-base.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('preparation/runtime/agents.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
+  ]);
+  return {
+    dockerfile: sandboxDockerfile(base, agent),
+    readiness: evaluationRuntimeFile('preparation/interfaces/mcp-readiness'),
+    recorder,
+  };
+};
+
 export const runtimeImageRecipe = async () => {
   const [base, agent] = await Promise.all(
     ['runtime-base.Dockerfile', 'agents.Dockerfile'].map((file) =>

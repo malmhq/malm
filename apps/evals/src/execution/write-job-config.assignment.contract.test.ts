@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   enumerateTrials,
   evalConfigSchema,
@@ -10,6 +10,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { writeJobConfig } from './harbor/write-job-config.ts';
+import { writeScenarioTasks } from './harbor/write-scenario-tasks.ts';
 import { harborEvaluationJobSchema } from './harbor/schemas/harbor-evaluation-job.schema.ts';
 
 const fixtures = join(import.meta.dirname, '../../../../fixtures/local-eval-run');
@@ -95,6 +96,41 @@ test('the assignment writer keeps the shape the Harbor launcher reads', async ()
   }
 });
 
+/**
+ * The provider writes one image definition per task. A source test run has no
+ * compiled runtime assets, so the helper supplies the two recipes and the files
+ * the definition copies, exactly as a sealed release ships them.
+ */
+const withProviderRuntime = async <T>(action: () => Promise<T>): Promise<T> => {
+  const runtime = await mkdtemp(join(tmpdir(), 'malm-provider-runtime-'));
+  vi.stubEnv('MALM_EVAL_RUNTIME_DIR', runtime);
+  try {
+    await mkdir(join(runtime, 'preparation', 'runtime'), { recursive: true });
+    for (const file of ['runtime-base.Dockerfile', 'agents.Dockerfile']) {
+      await copyFile(
+        join(import.meta.dirname, '../preparation/runtime', file),
+        join(runtime, 'preparation', 'runtime', file),
+      );
+    }
+    await mkdir(join(runtime, 'evidence', 'cli-recorder'), { recursive: true });
+    await writeFile(join(runtime, 'evidence', 'cli-recorder', 'cli-recorder.mjs'), '// recorder\n');
+    await mkdir(join(runtime, 'execution', 'debrief'), { recursive: true });
+    await copyFile(
+      join(import.meta.dirname, '../execution/debrief/feedback-prompt.md'),
+      join(runtime, 'execution', 'debrief', 'feedback-prompt.md'),
+    );
+    await mkdir(join(runtime, 'preparation', 'interfaces', 'mcp-readiness'), { recursive: true });
+    await writeFile(
+      join(runtime, 'preparation', 'interfaces', 'mcp-readiness', 'inspect-http.mjs'),
+      '// readiness\n',
+    );
+    return await action();
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(runtime, { recursive: true, force: true });
+  }
+};
+
 test('a controller e2b run writes only the settings its environment reads', async () => {
   const config = evalConfigSchema.parse(
     JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),
@@ -124,19 +160,21 @@ test('a controller e2b run writes only the settings its environment reads', asyn
       host: 'api.anthropic.com',
       header: 'x-api-key',
     };
-    await writeJobConfig({
-      directory,
-      workspaceDirectory: '/malm/workspace',
-      attempts,
-      evidenceDirectory: join(directory, 'evidence'),
-      executionId: config.evaluation_id,
-      config,
-      candidate,
-      taskDirectories: [task],
-      concurrency: 1,
-      taskEnforcement: profile,
-      provider: { provider: 'e2b', sandbox_timeout_sec: 3600, labels, model_secret: modelSecret },
-    });
+    await withProviderRuntime(() =>
+      writeJobConfig({
+        directory,
+        workspaceDirectory: '/malm/workspace',
+        attempts,
+        evidenceDirectory: join(directory, 'evidence'),
+        executionId: config.evaluation_id,
+        config,
+        candidate,
+        taskDirectories: [task],
+        concurrency: 1,
+        taskEnforcement: profile,
+        provider: { provider: 'e2b', sandbox_timeout_sec: 3600, labels, model_secret: modelSecret },
+      }),
+    );
     const job = harborEvaluationJobSchema.parse(
       JSON.parse(await readFile(join(directory, 'harbor-job.json'), 'utf8')),
     );
@@ -151,7 +189,7 @@ test('a controller e2b run writes only the settings its environment reads', asyn
   }
 });
 
-test('a controller docker run keeps its bounded profile and Malm labels', async () => {
+test('an e2b task carries the one shared image definition and no task image', async () => {
   const config = evalConfigSchema.parse(
     JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),
   );
@@ -170,36 +208,52 @@ test('a controller docker run keeps its bounded profile and Malm labels', async 
       working_directory: '/workspace',
     },
   });
-  const directory = await mkdtemp(join(tmpdir(), 'malm-docker-provider-'));
+  const directory = await mkdtemp(join(tmpdir(), 'malm-e2b-environment-'));
   try {
-    const attempts = enumerateTrials(config.evaluation_id, config);
-    const task = join(directory, 'tasks', 'task');
-    await mkdir(task, { recursive: true });
-    await writeJobConfig({
-      directory,
-      workspaceDirectory: '/malm/workspace',
-      attempts,
-      evidenceDirectory: join(directory, 'evidence'),
-      executionId: config.evaluation_id,
-      config,
-      candidate,
-      taskDirectories: [task],
-      concurrency: 1,
-      taskEnforcement: profile,
-      provider: { provider: 'docker', sandbox_timeout_sec: 3600, labels },
+    await withProviderRuntime(async () => {
+      const [task] = await writeScenarioTasks({
+        directory,
+        evaluationDirectory: directory,
+        preparationEvidenceDirectory: join(directory, 'evidence'),
+        config,
+        candidate,
+        provider: true,
+      });
+      expect.assert(task);
+      await writeJobConfig({
+        directory,
+        workspaceDirectory: '/malm/workspace',
+        attempts: enumerateTrials(config.evaluation_id, config),
+        evidenceDirectory: join(directory, 'evidence'),
+        executionId: config.evaluation_id,
+        config,
+        candidate,
+        taskDirectories: [task],
+        concurrency: 1,
+        taskEnforcement: profile,
+        provider: {
+          provider: 'e2b',
+          sandbox_timeout_sec: 3600,
+          labels,
+          model_secret: { name: 'malm-model', host: 'api.anthropic.com', header: 'x-api-key' },
+        },
+      });
+      // One definition for every evaluation: the provider builds this image once.
+      const dockerfile = await readFile(join(task, 'environment', 'Dockerfile'), 'utf8');
+      expect(dockerfile.startsWith('FROM mirror.gcr.io/library/node:')).toBe(true);
+      expect(dockerfile).not.toContain('COPY --from=');
+      expect(await readFile(join(task, 'environment', 'cli-recorder.mjs'), 'utf8')).toBe(
+        '// recorder\n',
+      );
+      // No compose file: it carries the run's labels, which would give every
+      // evaluation its own image.
+      await expect(
+        readFile(join(task, 'environment', 'docker-compose.yaml'), 'utf8'),
+      ).rejects.toThrow('ENOENT');
+      const taskToml = await readFile(join(task, 'task.toml'), 'utf8');
+      expect(taskToml).not.toContain('docker_image');
+      expect(taskToml).toContain('workdir = "/workspace"');
     });
-    const job = harborEvaluationJobSchema.parse(
-      JSON.parse(await readFile(join(directory, 'harbor-job.json'), 'utf8')),
-    );
-    if (!('type' in job.environment) || job.environment.type !== 'docker') {
-      throw new Error('A controller docker run writes a docker job environment.');
-    }
-    expect(job.environment.kwargs).toMatchObject({
-      malm_task_enforcement: profile,
-      malm_http_probe: 'https://example.invalid/mcp',
-      malm_provider: { labels },
-    });
-    expect(job.environment.kwargs && 'malm_mcp_route' in job.environment.kwargs).toBe(false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

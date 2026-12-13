@@ -391,6 +391,8 @@ export default tseslint.config(
       'apps/evals/src/preparation/install/install-plan.ts',
       'apps/evals/src/preparation/install/stage.ts',
       'apps/evals/src/preparation/projects/build-project.ts',
+      // The provider job writes its tasks from the same loop as Docker's.
+      'apps/evals/src/execution/harbor/write-scenario-tasks.ts',
       'apps/evals/src/preparation/runtime/cli-recorder.ts',
       'apps/evals/src/results/analysis/preparation/prepare.ts',
       'apps/evals/src/results/html/components/render-scenario-table.ts',

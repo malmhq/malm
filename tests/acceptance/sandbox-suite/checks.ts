@@ -19,7 +19,7 @@ import {
   type MalmLoop,
   type TrialIds,
 } from './malm.ts';
-import { listSandboxes, probeModelKey, waitForNoSandboxes } from './sandbox-probe.ts';
+import type { SandboxProbe } from './sandbox-probe.ts';
 import {
   describeEvidence,
   describeKey,
@@ -48,6 +48,7 @@ export type PreparedEval = {
 export type SuiteContext = {
   readonly loop: MalmLoop;
   readonly sandbox: Sandbox;
+  readonly probe: SandboxProbe;
   readonly checks: readonly SuiteCheck[];
   readonly evals: readonly PreparedEval[];
   readonly runDirectory: string;
@@ -148,11 +149,11 @@ type ProbeRequest = {
   readonly digest: string;
 };
 
-const probeNewSandboxes = async (loop: MalmLoop, request: ProbeRequest): Promise<ProbeMerge> => {
+const probeNewSandboxes = async (run: SuiteContext, request: ProbeRequest): Promise<ProbeMerge> => {
   let found: boolean | null = null;
   let problem: string | null = null;
-  for (const container of await listSandboxes(loop.repoRoot, request.execution)) {
-    const probe = await probeModelKey(loop.repoRoot, container, request.digest);
+  for (const sandbox of await run.probe.list(request.execution)) {
+    const probe = await run.probe.key(sandbox, request.digest);
     if (probe.kind === 'error') {
       problem ??= probe.message;
       continue;
@@ -172,16 +173,17 @@ type WatchedTrial = {
 };
 
 const watchWithProbe = async (
-  loop: MalmLoop,
+  run: SuiteContext,
   trial: TrialIds,
   request: ProbeRequest,
 ): Promise<WatchedTrial> => {
+  const { loop } = run;
   const deadline = Date.now() + loop.timeoutMs;
   let keyFound: boolean | null = null;
   let keyProblem: string | null = null;
   let status = await executionStatus(loop, trial);
   while (!isTerminalStatus(status) && Date.now() < deadline) {
-    const probe = await probeNewSandboxes(loop, request);
+    const probe = await probeNewSandboxes(run, request);
     if (probe.found === true) {
       keyFound = true;
       keyProblem = null;
@@ -257,7 +259,7 @@ const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<
     execution: await executeEvaluation(run.loop, evaluation),
   });
   return await withTrial(run.loop, trial, async () => {
-    const watched = await watchWithProbe(run.loop, trial, {
+    const watched = await watchWithProbe(run, trial, {
       execution: trial.execution,
       digest: run.modelKeyDigest,
     });
@@ -373,11 +375,7 @@ const rowsForCancel = async (
 };
 
 const rowsForLeftovers = async (run: SuiteContext): Promise<readonly Row[]> => {
-  const count = await waitForNoSandboxes(
-    run.loop.repoRoot,
-    [...run.startedExecutions],
-    cleanupTimeoutMs,
-  );
+  const count = await run.probe.waitForNone([...run.startedExecutions], cleanupTimeoutMs);
   return [
     toRow(run, {
       check: checkOf(run, 'leftovers'),

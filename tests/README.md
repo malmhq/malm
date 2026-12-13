@@ -30,7 +30,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Auth and tenant isolation             | `api/built-in-auth-*.integration.test.ts`, `api/cli-login.integration.test.ts`, `secrets/workflow.integration.test.ts`                                                                             | CA    |
 | Cancel, interrupt and recover         | `kubernetes/controller-ownership-*.integration.test.ts`, `kubernetes/controller-restart.integration.test.ts`, `flows/execution/actions.integration.test.ts`                                | CA    |
 | Secrets                           | `secrets/workflow.integration.test.ts`, `apps/evals/src/execution/connections/files.integration.test.ts`                                                                                         | CA    |
-| Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker and model tokens)                                                                                                                        | —     |
+| Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B key, and model tokens)                                                                                                        | —     |
 
 Known gaps: the trial downloads suite needs a live input and runs in no workflow, and delivery of a
 resolved secret into a real Kubernetes trial pod is not tested in CI; only the clean-clone k3d run

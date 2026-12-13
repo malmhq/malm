@@ -28,7 +28,7 @@ import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
 import type { KubernetesEnvironment } from './harbor/schemas/harbor-evaluation-job.schema.ts';
-import type { JsonValue } from '@malm/contracts';
+import { dockerSandboxProvider, type JsonValue } from '@malm/contracts';
 import {
   finalizeExecution,
   persistExecution,
@@ -167,6 +167,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
     config,
     candidate,
     directMcp: Boolean(options.kubernetes) && !options.mcpForwardingUrl,
+    provider: options.provider !== undefined && options.provider.provider !== dockerSandboxProvider,
   });
   run.checkCancellation();
   await writeJobConfig({

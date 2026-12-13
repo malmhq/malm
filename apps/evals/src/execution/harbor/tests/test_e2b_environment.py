@@ -38,6 +38,14 @@ def synthetic_environment(*, timeout=None, labels=None, model_secret=None, netwo
     return environment
 
 
+class EnvironmentUserTest(unittest.TestCase):
+    def test_the_agent_runs_as_the_image_user_while_setup_stays_root(self):
+        with patch.object(module.E2BEnvironment, '__init__', lambda self, *args, **kwargs: None):
+            environment = module.MalmE2BEnvironment(malm_provider=None)
+        # The candidate install asks for root explicitly; everything else is malm.
+        self.assertEqual(environment.default_user, 'malm')
+
+
 class ProviderSettingsTest(unittest.TestCase):
     def test_defaults_cap_the_lifetime(self):
         self.assertEqual(

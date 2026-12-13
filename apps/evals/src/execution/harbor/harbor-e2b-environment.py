@@ -161,6 +161,9 @@ class MalmE2BEnvironment(E2BEnvironment):
         self._labels = settings['labels']
         self._model_secret = settings['model_secret']
         super().__init__(*args, **kwargs)
+        # The candidate install runs as root; the agent runs as the image's own
+        # user, and E2B names users rather than numeric ids.
+        self.default_user = 'malm'
 
     def _model_key_rules(self):
         if self._model_secret is None:
