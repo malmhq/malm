@@ -139,6 +139,15 @@ const helperFailure = (code: number | string | null, stderr: string) => {
       'The sandbox provider rejected the organization’s sandbox key; replace it before retrying.',
     );
   }
+  if (code === 5) {
+    return new ControllerOperationError(
+      'SANDBOX_PROVIDER_SECRET_LIMIT',
+      'The sandbox provider project holds its maximum number of secrets, so the model key could not be stored.',
+      {
+        hint: 'Delete unused secrets in the provider project (Malm model keys are named malm-model-*), then retry the execution.',
+      },
+    );
+  }
   if (code === 4) {
     return new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
@@ -154,7 +163,7 @@ const helperFailure = (code: number | string | null, stderr: string) => {
 };
 
 /** Run the sealed helper beside the controller runtime; the key crosses on stdin only. */
-const runProviderSecret = ({
+export const runProviderSecret = ({
   config,
   providerKey,
   request,
@@ -228,7 +237,7 @@ export const ensureProviderModelSecret = async ({
   signal?.throwIfAborted();
   requireProvider(provider);
   requireProviderKey(provider, providerKey);
-  return ensureProviderSecret({
+  const name = await ensureProviderSecret({
     provider,
     orgId,
     modelSecret: secret.name,
@@ -239,4 +248,40 @@ export const ensureProviderModelSecret = async ({
       ((request) =>
         runProviderSecret({ config, providerKey, request, ...(signal ? { signal } : {}) })),
   });
+  heldProviderSecrets.set(name, { orgId, secretId: secret.id, providerKey });
+  return name;
+};
+
+/** What this controller process pushed to the provider and must take back. */
+const heldProviderSecrets = new Map<
+  string,
+  { orgId: string; secretId: string; providerKey: string }
+>();
+
+/**
+ * Delete the provider-side copies of model keys this controller pushed: the ones whose
+ * model secret is no longer active (`stillActive` says so), or all of them on shutdown.
+ * The next run pushes the key again, so deleting too much is safe; leaking is not, as
+ * the provider caps the live secrets per project.
+ */
+export const deleteHeldProviderSecrets = async ({
+  config,
+  stillActive,
+}: {
+  config: ExecutionControllerConfig;
+  stillActive?: (held: { orgId: string; secretId: string }) => Promise<boolean>;
+}) => {
+  for (const [name, held] of [...heldProviderSecrets]) {
+    if (stillActive && (await stillActive(held))) {
+      continue;
+    }
+    providerSecretAnswerSchema.parse(
+      await runProviderSecret({
+        config,
+        providerKey: held.providerKey,
+        request: { action: 'delete', name },
+      }),
+    );
+    heldProviderSecrets.delete(name);
+  }
 };

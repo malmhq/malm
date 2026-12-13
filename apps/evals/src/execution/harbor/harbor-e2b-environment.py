@@ -10,6 +10,7 @@ provider's host.
 
 import re
 
+from e2b import AsyncTemplate, TemplateBuildStatus, TemplateNotFoundException
 from tenacity import retry, stop_after_attempt, wait_exponential
 from harbor.environments.e2b import E2BEnvironment
 from harbor.models.task.config import NetworkMode
@@ -211,6 +212,20 @@ class MalmE2BEnvironment(E2BEnvironment):
             ),
             network=self._sandbox_create_network_options(),
         )
+
+    async def _does_template_exist(self):
+        """An alias whose build errored is no template: remove it so this run rebuilds it."""
+        if not await super()._does_template_exist():
+            return False
+        try:
+            info = await AsyncTemplate.get_info(self._template_name)
+        except TemplateNotFoundException:
+            return False
+        if info.build_status == TemplateBuildStatus.ERROR:
+            self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
+            await AsyncTemplate.delete(self._template_name)
+            return False
+        return True
 
     async def start(self, force_build):
         """Create the sandbox, then report its identity before the agent may run."""

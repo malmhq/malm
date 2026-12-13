@@ -11,6 +11,7 @@ import {
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
+import { modelSecretActive } from './model-secret.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
@@ -20,6 +21,7 @@ import {
   requeueStaleAttempts,
   requeueStaleJobs,
 } from './requeue.ts';
+import { deleteHeldProviderSecrets } from './sandbox/model-secret.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
@@ -85,6 +87,13 @@ const runControllerIteration = async (loop: ControllerLoop) => {
   }
   await resumePendingRecoveries(loop);
   await admitTrialAttempts(loop);
+  if (!retryAfter.has('provider-secrets')) {
+    retryAfter.set('provider-secrets', Date.now() + 60_000);
+    await deleteHeldProviderSecrets({
+      config,
+      stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
+    });
+  }
 };
 
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
@@ -130,6 +139,8 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   } finally {
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
+    // A stopped controller leaves no key in the provider project; the next run pushes it again.
+    await deleteHeldProviderSecrets({ config }).catch(report);
     await connectionWatch;
   }
 };

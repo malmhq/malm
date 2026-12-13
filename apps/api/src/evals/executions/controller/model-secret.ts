@@ -108,3 +108,16 @@ export const controllerModelSecret = async ({
   }
   return { provider, id: row.id, revision: row.revision, name: row.name, value };
 };
+
+/** Whether the model secret a provider copy was made from is still active in its organization. */
+export const modelSecretActive = (pool: Database, orgId: string, secretId: string) =>
+  pool.transaction(async (client) => {
+    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+    const [found] = await client
+      .select({ id: secrets.id })
+      .from(secrets)
+      .where(
+        and(eq(secrets.org_id, orgId), eq(secrets.id, secretId), eq(secrets.status, 'active')),
+      );
+    return found !== undefined;
+  });
