@@ -13,8 +13,10 @@ export const composeDatabaseRolesFile = (): string =>
 /**
  * The Compose project name. It is fixed so `down` finds what `up` started, and
  * specific enough that it cannot collide with a project a person wrote.
+ * MALM_COMPOSE_PROJECT lets a second server (with its own MALM_HOME and port)
+ * run beside the first on one machine.
  */
-export const composeProject = 'malm-server';
+export const composeProject = process.env['MALM_COMPOSE_PROJECT'] ?? 'malm-server';
 
 /** The only origin the local server publishes: loopback, on the recorded port. */
 export const composeOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`;
