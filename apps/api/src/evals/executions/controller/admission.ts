@@ -10,7 +10,7 @@ import { recordControllerLaunchFailure } from './launch-failure.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { claimTrialWithinBudget } from './execution-budget.ts';
 import { runControllerTrials } from './runtime.ts';
-import { controllerBlockingLimit, recordCapacityWait } from './runtime/capacity.ts';
+import { recordCapacityWait } from './runtime/capacity.ts';
 import { measureControllerPhase } from './telemetry.ts';
 import { pendingControllerAttempts } from './work.ts';
 
@@ -46,45 +46,6 @@ const selectionFor = async (loop: ControllerLoop, orgId: string) => {
 
 export const resetSandboxSelections = () => {
   selections.clear();
-};
-
-/** Record the capacity wait on the execution; true while the host lacks headroom. */
-const admissionBlocked = async (
-  loop: ControllerLoop,
-  pending: { org_id: string; execution_id: string },
-) => {
-  const { config, pool, scopes, parentActions } = loop;
-  const blockingLimit = await controllerBlockingLimit(config, pool, {
-    scopes: scopes.values(),
-    admission: true,
-    actions: parentActions.values(),
-  });
-  if (blockingLimit !== null) {
-    if (loop.capacityWaitOn && loop.capacityWaitOn.execution_id !== pending.execution_id) {
-      await recordCapacityWait(pool, loop.capacityWaitOn, null);
-    }
-    loop.capacityWaitOn = pending;
-    await recordCapacityWait(pool, pending, blockingLimit);
-    if (!loop.waitingForHeadroom) {
-      console.log(
-        JSON.stringify({
-          event: 'controller_admission_waiting',
-          reason: 'host_headroom',
-        }),
-      );
-    }
-    loop.waitingForHeadroom = true;
-    return true;
-  }
-  if (loop.waitingForHeadroom) {
-    console.log(JSON.stringify({ event: 'controller_admission_resumed' }));
-    loop.waitingForHeadroom = false;
-  }
-  if (loop.capacityWaitOn) {
-    await recordCapacityWait(pool, loop.capacityWaitOn, null);
-    loop.capacityWaitOn = undefined;
-  }
-  return false;
 };
 
 /** True while this organization already holds its allowed sandboxes. */
@@ -158,14 +119,11 @@ const admitPending = async (
   loop: ControllerLoop,
   pending: Awaited<ReturnType<typeof pendingControllerAttempts>>[number],
   pass: AdmissionPass,
-): Promise<'admitted' | 'skipped' | 'waiting' | 'blocked'> => {
+): Promise<'admitted' | 'skipped' | 'waiting'> => {
   const { admission } = pass;
   await selectionFor(loop, pending.org_id);
   if (await organizationAtSandboxCap(loop, pending)) {
     return 'waiting';
-  }
-  if (await admissionBlocked(loop, pending)) {
-    return 'blocked';
   }
   const claimedAt = performance.now();
   const scope = await claimTrialWithinBudget(loop.pool, pending);
@@ -178,7 +136,7 @@ const admitPending = async (
 };
 
 const clearStaleCapacityWait = async (loop: ControllerLoop, waiting: boolean) => {
-  if (waiting || !loop.capacityWaitOn || loop.waitingForHeadroom) {
+  if (waiting || !loop.capacityWaitOn) {
     return;
   }
   await recordCapacityWait(loop.pool, loop.capacityWaitOn, null);
@@ -193,9 +151,9 @@ const admitTrialRound = async (loop: ControllerLoop, pass: AdmissionPass) => {
   for (const pending of await pendingControllerAttempts(pool, config.CONTROLLER_ID)) {
     shutdown.signal.throwIfAborted();
     const action = await admitPending(loop, pending, pass);
-    waiting ||= action === 'waiting' || action === 'blocked';
+    waiting ||= action === 'waiting';
     progress ||= action === 'admitted';
-    if (action === 'blocked' || pass.admission.admitted >= 32) {
+    if (pass.admission.admitted >= 32) {
       break;
     }
   }

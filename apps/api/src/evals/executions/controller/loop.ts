@@ -83,7 +83,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     parent = await claimNewParentAction(loop, admitting);
   }
   if (parent) {
-    await launchParentAction(loop, parent, held);
+    launchParentAction(loop, parent);
   }
   await startNextAnalysis(loop, admitting);
   for (const item of admitting ? await pendingControllerMaterializations(pool) : []) {

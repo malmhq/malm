@@ -494,6 +494,14 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: step 14 only removes the headroom metric from this file
+    // (tracked in #359).
+    files: ['apps/api/src/evals/executions/controller/telemetry.ts'],
+    rules: {
+      'max-params': 'off',
+    },
+  },
+  {
     ...vitest.configs.recommended,
     files: testFiles,
     rules: {
