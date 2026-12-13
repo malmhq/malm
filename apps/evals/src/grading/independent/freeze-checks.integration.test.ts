@@ -258,6 +258,11 @@ test('freezing checks redacts findings without rewriting requirement values', as
   );
   expect(raw.grade.checks.findings.map((entry) => entry.verdict)).toStrictEqual(['pass']);
   expect(frozen.checks.requirements).toStrictEqual(raw.grade.checks.requirements);
+  const findings = JSON.stringify(frozen.checks.findings);
+  expect({
+    redacted: findings.includes('[REDACTED]'),
+    leaked: findings.includes('fixture-only'),
+  }).toStrictEqual({ redacted: true, leaked: false });
 });
 
 const workspace = {

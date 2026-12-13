@@ -19,13 +19,12 @@ export const reportRedactionSecrets = (secrets: readonly string[]): string[] =>
   secrets.filter((secret) => secret.length >= minimumRedactedKnownValueLength);
 
 /** Replace known credential values in report content, never in the page's assets. */
-const knownValueRedactor = (secrets: readonly string[]) => {
+export const knownValueRedactor = (secrets: readonly string[]) => {
   const values = [
     ...new Set(
-      reportRedactionSecrets(secrets).flatMap((secret) => [
-        html(secret),
-        ...secretValueForms(secret),
-      ]),
+      reportRedactionSecrets(secrets).flatMap((secret) =>
+        secretValueForms(secret).flatMap((form) => [form, html(form)]),
+      ),
     ),
   ].sort((left, right) => right.length - left.length);
   return (text: string): string =>
