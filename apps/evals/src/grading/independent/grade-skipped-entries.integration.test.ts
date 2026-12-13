@@ -14,7 +14,7 @@ const paths = ['.claude/skills/eval/SKILL.md', '.agents/skills/eval/SKILL.md', '
 
 /**
  * Freeze file checks through the automatic review queue for a workspace copy laid out as
- * the Kubernetes download writes it: `.claude/skills` was a symlink, so only its target
+ * a sandbox download writes it: `.claude/skills` was a symlink, so only its target
  * was copied and the skip is recorded beside the copy.
  */
 const freezeFileChecks = async (skipRecord: string) => {

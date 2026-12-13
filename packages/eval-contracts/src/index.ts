@@ -23,7 +23,6 @@ export * from './platform/controller/runtime.schema.ts';
 export * from './platform/controller/runtime-host.schema.ts';
 export * from './platform/runtime/release.schema.ts';
 export * from './platform/runtime/images.schema.ts';
-export * from './platform/runtime/registry.ts';
 export * from './platform/history/attempts.schema.ts';
 export * from './platform/history/executions.schema.ts';
 export * from './platform/history/grades.schema.ts';

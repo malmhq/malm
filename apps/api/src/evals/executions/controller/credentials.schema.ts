@@ -41,8 +41,7 @@ export const controllerTargetCredentialsSchema = z
 
 /**
  * The per-attempt model value, kept so its evidence can still be redacted after a
- * restart. Older gateway attempts also wrote `scope`, `base_url` and `ca_sha256`;
- * those fields are ignored rather than refused during an upgrade.
+ * restart.
  */
 export const controllerModelNonceFactSchema = z
   .object({

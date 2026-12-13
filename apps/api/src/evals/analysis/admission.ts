@@ -308,7 +308,11 @@ export const admitAnalysis = async (
     }
     // Recheck cancellation and new evidence inside the allocation transaction; the stored
     // source must equal the selection this caller previewed.
-    const current = await selectReadyAnalysis(client, org, scope.evaluation, scope.execution);
+    const current = await selectReadyAnalysis(client, {
+      org,
+      evaluation: scope.evaluation,
+      execution: scope.execution,
+    });
     if (
       current.scope.request_id !== source.scope.request_id ||
       current.selection.sha256 !== source.selection.sha256
@@ -319,7 +323,7 @@ export const admitAnalysis = async (
         'Evidence changed. Preview again; no analysis was submitted.',
       );
     }
-    stored = storedReadySource(current.config, current.selection, current.rows, current.scope);
+    stored = storedReadySource(current);
   } else {
     if (
       !selection ||

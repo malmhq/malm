@@ -206,7 +206,7 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint grades and resul
       ),
     );
     await attempt.write(`${harbor}/trial.log`, `token ${secret}`);
-    await attempt.write(`${harbor}/kubernetes-launch.json`, '{}');
+    await attempt.write(`${harbor}/stdio-readiness.json`, '{}');
     await attempt.write(
       `${harbor}/steps/task/malm-outcome.json`,
       JSON.stringify({
@@ -238,7 +238,7 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint grades and resul
       files: paths(captured).filter((path) => path.startsWith(harbor)),
     }).toStrictEqual({
       failure: 'TRIAL_TASK_EXECUTION_FAILED',
-      files: [`${harbor}/kubernetes-launch.json`, `${harbor}/steps/task/malm-outcome.json`],
+      files: [`${harbor}/stdio-readiness.json`, `${harbor}/steps/task/malm-outcome.json`],
     });
   });
 
@@ -249,7 +249,7 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint grades and resul
       recordPath,
       json(trialRecord({ harbor_directory: join(attempt.directory, harbor) })),
     );
-    await attempt.write(`${harbor}/kubernetes-launch.json`, '{}');
+    await attempt.write(`${harbor}/stdio-readiness.json`, '{}');
     const captured = await collectTrialCheckpoint(attempt.collection);
     expect({ raw: captured.raw_diagnostics, files: paths(captured) }).toStrictEqual({
       raw: 'omitted_missing_redaction_values',

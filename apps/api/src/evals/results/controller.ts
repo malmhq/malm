@@ -138,7 +138,6 @@ export const readControllerResultRow = async (
     requireResultHead(row, capture);
   }
   return {
-    runtime: 'kubernetes_v1' as const,
     prefix: trialCapturePrefix(manifest),
     ref: capture.verified,
     manifest,

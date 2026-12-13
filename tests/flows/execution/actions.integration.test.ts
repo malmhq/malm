@@ -589,7 +589,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       trials: [{ trial_id: trial.trial_id, attempt: 1 }],
     });
 
-    test('grades a saved Kubernetes execution and replays the same request idempotently', async () => {
+    test('grades a saved execution and replays the same request idempotently', async () => {
       const execution = id(20),
         request = id(120),
         executeRequest = id(220);
@@ -679,7 +679,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       expect(await stored(execution)).toStrictEqual(accepted);
     });
 
-    test('renders a saved Kubernetes execution and replays the same request idempotently', async () => {
+    test('renders a saved execution and replays the same request idempotently', async () => {
       const execution = id(21),
         request = id(121),
         executeRequest = id(221);

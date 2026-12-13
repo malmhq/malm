@@ -122,7 +122,11 @@ export const analysisRoutes = (
     if (query.source === 'ready') {
       const params = await executionParams(request);
       const ready = await withTenant(request, (client, org) =>
-        selectReadyAnalysis(client, org.id, params.evaluationId, params.executionId),
+        selectReadyAnalysis(client, {
+          org: org.id,
+          evaluation: params.evaluationId,
+          execution: params.executionId,
+        }),
       );
       const analyst = await withTenant(request, (client, org) =>
         analysisReviewer(
@@ -213,7 +217,11 @@ export const analysisRoutes = (
         let ready: Awaited<ReturnType<typeof selectReadyAnalysis>>;
         try {
           ready = await withTenant(request, (client, org) =>
-            selectReadyAnalysis(client, org.id, params.evaluationId, params.executionId),
+            selectReadyAnalysis(client, {
+              org: org.id,
+              evaluation: params.evaluationId,
+              execution: params.executionId,
+            }),
           );
         } catch (candidate) {
           if (
@@ -253,7 +261,7 @@ export const analysisRoutes = (
             analysisInventoryErrorMessage.noCaptured,
           );
         }
-        selected = storedReadySource(ready.config, ready.selection, ready.rows, ready.scope);
+        selected = storedReadySource(ready);
       }
     }
     const result = await withTenant(request, async (client, org) =>

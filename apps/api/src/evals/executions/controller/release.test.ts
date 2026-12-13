@@ -31,11 +31,8 @@ const recordedDirectory = '/var/lib/malm-controller/runtime';
 const absent = () => Object.assign(new Error('Absent'), { code: 'ENOENT' });
 
 const releaseContents = {
-  'dist/kubernetes.js': 'kubernetes',
   'dist/provider.js': 'provider',
   'dist/trial-capture.js': 'trial-capture',
-  'dist/eval-runtime/execution/kubernetes/kubernetes-control.py': 'kubernetes-control',
-  'dist/eval-runtime/execution/harbor/harbor-kubernetes-environment.py': 'harbor',
   'dist/eval-runtime/execution/harbor/harbor-e2b-environment.py': 'e2b',
   'dist/eval-runtime/execution/harbor/harbor-sandbox-control.py': 'sandbox-control',
   'dist/eval-runtime/execution/harbor/harbor-model-secret.py': 'model-secret',
