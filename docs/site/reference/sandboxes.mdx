@@ -1,6 +1,6 @@
 ---
 title: 'Sandboxes'
-description: 'Choose where Malm runs trials: Kubernetes on your own server, or a Harbor sandbox provider.'
+description: 'Choose where Malm runs trials: local Docker, or a Harbor sandbox provider.'
 sidebarTitle: 'Sandboxes'
 ---
 
@@ -8,12 +8,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. If I ask to move trials to a provider such as e2b, first tell me the exact malm secrets add command to store its API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
+  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to a provider such as e2b, first tell me the exact malm secrets add command to store its API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
 />
 
 A sandbox is where one trial runs. Every sandbox is a Harbor environment. Malm
-supports Harbor's own providers beside its Kubernetes sandbox, and the choice is
-one setting per organization, stored on the server.
+supports Harbor's own local Docker environment, Harbor's providers, and its own
+Kubernetes sandbox, and the choice is one setting per organization, stored on
+the server.
 
 The choice applies to trials, reviewers, analysis and image preparation
 together. `eval.json` has no sandbox field.
@@ -25,20 +26,52 @@ malm sandboxes list
 ```
 
 This shows the selected sandbox and every provider this server offers. A
-provider is marked **verified** once it passes Malm's shared sandbox test suite.
-Only `kubernetes` is verified today. An unverified provider can still be
+sandbox is marked **verified** once it passes Malm's shared sandbox test suite.
+Only local `docker` is verified today. An unverified provider can still be
 selected; Malm says plainly that it cannot guarantee the same behaviour there.
+
+## Run trials in local Docker
+
+Local Docker is the default, and the choice when nothing is set:
+
+```bash
+malm sandboxes use docker
+```
+
+Docker takes no secret. Harbor starts the trial containers in the Docker daemon
+on the machine running Malm, so it needs no provider account and reuses the
+images you already have.
+
+Local Docker is for evaluations of code you trust. Harbor 0.22.0's Docker
+environment shells out to `docker` and `docker compose`: it starts each trial in
+its own container, bind-mounts the evidence, agent and verifier directories from
+this machine, applies the resource limits Malm writes, and removes the trial's
+containers when it ends. It adds no security layer of its own:
+
+- On macOS, Docker Desktop, OrbStack and Colima run the containers in a virtual
+  machine, and your home directory is shared with it by default. On Linux the
+  Docker daemon is root-level access to the host.
+- The trial has the open network a laptop has. A task that declares a privileged
+  service or a host mount gets it.
+- Malm's controller controls the Docker daemon of this machine, so a trial can
+  reach anything else running there.
+- The trial can read the model key Malm delivers to it: local Docker has no
+  provider proxy to hold the key out of the sandbox. Run evaluations of code you
+  do not trust on a hosted sandbox provider instead.
+
+Malm warns about the Docker access when `malm server up` runs and about the key
+when a run is submitted on this sandbox. The key is still redacted from evidence
+like every other secret.
 
 ## Run trials on Kubernetes
 
-Kubernetes is the default, and the choice when nothing is set:
+A server that still runs Malm's own Kubernetes sandbox offers it as a choice:
 
 ```bash
 malm sandboxes use kubernetes
 ```
 
-Kubernetes takes no secret. It runs trials as pods on the server's own cluster,
-with Malm's pod hardening, and needs no provider account.
+Kubernetes takes no secret either.
 
 ## Run trials on a provider
 
@@ -67,7 +100,7 @@ updates it.
 - The provider isolates the sandbox, so Malm's Kubernetes pod hardening does not
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
-  on Kubernetes.
+  in local Docker.
 - The network is open by default, like a developer's own laptop.
 
 ## Errors
@@ -76,7 +109,7 @@ updates it.
 | ---------------------------- | ----------------------------------------------------- |
 | `SANDBOX_PROVIDER_UNKNOWN`   | Harbor does not offer that provider on this server.   |
 | `SANDBOX_SECRET_REQUIRED`    | A provider needs the name of its sandbox secret.      |
-| `SANDBOX_SECRET_UNEXPECTED`  | `kubernetes` takes no secret.                         |
+| `SANDBOX_SECRET_UNEXPECTED`  | `docker` and `kubernetes` take no secret.             |
 | `SANDBOX_SECRET_USE_INVALID` | The named secret's use is not `sandbox`.              |
 | `SANDBOX_SECRET_DISABLED`    | The named secret was deleted, so it cannot be chosen. |
 | `SECRET_NOT_FOUND`           | No secret with that name exists in the organization.  |

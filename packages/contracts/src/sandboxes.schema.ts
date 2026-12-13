@@ -1,16 +1,25 @@
 import { z } from 'zod';
 import { secretNameSchema } from './secrets.schema.ts';
 
-/** Malm's own Kubernetes sandbox: the default, and the only verified provider so far. */
+/** Harbor's own local Docker environment: the default, and the only verified sandbox so far. */
+export const dockerSandboxProvider = 'docker';
+/** Malm's own Kubernetes sandbox, kept selectable until it is removed in step 12. */
 export const kubernetesSandboxProvider = 'kubernetes';
+/** Sandboxes that run on the server's own machine and take no provider secret. */
+export const localSandboxProviders: readonly SandboxProvider[] = [
+  dockerSandboxProvider,
+  kubernetesSandboxProvider,
+];
 
 /**
- * Harbor 0.22.0's sandbox environments plus Malm's `kubernetes`, sorted after the
- * default. Local environments (`docker`, `apple-container`, `singularity`) are left
- * out: a provider hosts only the sandbox, and a local Docker option is out of scope.
- * A stored provider this release no longer offers reads back as `kubernetes`.
+ * Harbor 0.22.0's sandbox environments plus Malm's local `docker` and
+ * `kubernetes`, sorted after the default. Harbor's other local environments
+ * (`apple-container`, `singularity`) are left out: they cannot host a trial the
+ * way Malm writes it. A stored provider this release no longer offers reads back
+ * as `docker`.
  */
 export const sandboxProviderNames = [
+  'docker',
   'kubernetes',
   'ack',
   'beam',
@@ -38,8 +47,8 @@ export const sandboxProviderNames = [
 ] as const;
 export const sandboxProviderSchema = z.enum(sandboxProviderNames);
 export type SandboxProvider = z.infer<typeof sandboxProviderSchema>;
-/** A provider passes the shared sandbox test suite before it is marked verified. */
-export const verifiedSandboxProviders: readonly SandboxProvider[] = [kubernetesSandboxProvider];
+/** A sandbox passes the shared sandbox test suite before it is marked verified. */
+export const verifiedSandboxProviders: readonly SandboxProvider[] = [dockerSandboxProvider];
 export const isSandboxProvider = (value: string): value is SandboxProvider =>
   sandboxProviderSchema.safeParse(value).success;
 
@@ -65,8 +74,8 @@ export const sandboxSettingsSchema = z.strictObject({
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 
 /**
- * Choose the organization's sandbox. `kubernetes` takes no secret; every other
- * provider needs the name of an active `sandbox` secret.
+ * Choose the organization's sandbox. Local `docker` and `kubernetes` take no
+ * secret; every other provider needs the name of an active `sandbox` secret.
  */
 export const sandboxSelectSchema = z.strictObject({
   provider: z.string().min(1).max(64),

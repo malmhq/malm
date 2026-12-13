@@ -19,12 +19,7 @@ import {
   type MalmLoop,
   type TrialIds,
 } from './malm.ts';
-import {
-  listSandboxes,
-  probeModelKey,
-  trialSandboxSelector,
-  waitForNoSandboxes,
-} from './sandbox-probe.ts';
+import { listSandboxes, probeModelKey, waitForNoSandboxes } from './sandbox-probe.ts';
 import {
   describeEvidence,
   describeKey,
@@ -143,17 +138,16 @@ type ProbeMerge = {
 type ProbeRequest = {
   readonly initial: ReadonlySet<string>;
   readonly digest: string;
-  readonly selector: string;
 };
 
 const probeNewSandboxes = async (loop: MalmLoop, request: ProbeRequest): Promise<ProbeMerge> => {
   let found: boolean | null = null;
   let problem: string | null = null;
-  for (const pod of await listSandboxes(loop.repoRoot, request.selector)) {
-    if (request.initial.has(pod)) {
+  for (const container of await listSandboxes(loop.repoRoot)) {
+    if (request.initial.has(container)) {
       continue;
     }
-    const probe = await probeModelKey(loop.repoRoot, pod, request.digest);
+    const probe = await probeModelKey(loop.repoRoot, container, request.digest);
     if (probe.kind === 'error') {
       problem ??= probe.message;
       continue;
@@ -253,14 +247,13 @@ type PassingOutcome = {
 
 const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<PassingOutcome> => {
   const evaluation = await setupEvaluation(run.loop, prepared.directory);
-  // Record existing sandboxes before the execution exists, so the trial's own pod is always new.
-  const initial = new Set(await listSandboxes(run.loop.repoRoot, trialSandboxSelector));
+  // Record existing containers before the execution exists, so the trial's own container is always new.
+  const initial = new Set(await listSandboxes(run.loop.repoRoot));
   const trial = { evaluation, execution: await executeEvaluation(run.loop, evaluation) };
   return await withTrial(run.loop, trial, async () => {
     const watched = await watchWithProbe(run.loop, trial, {
       initial,
       digest: run.modelKeyDigest,
-      selector: trialSandboxSelector,
     });
     await waitForSettled(run.loop, trial);
     const results = await resultsCheck(run.loop, trial);

@@ -4,7 +4,8 @@ import {
   sandboxProviderNames,
   sandboxSettingsSchema,
   verifiedSandboxProviders,
-  kubernetesSandboxProvider,
+  dockerSandboxProvider,
+  localSandboxProviders,
   isSandboxProvider,
   type SandboxProviderEntry,
   type SandboxSelect,
@@ -20,8 +21,11 @@ export const sandboxProviders: readonly SandboxProviderEntry[] = sandboxProvider
   (provider) => ({ provider, verified: verifiedSandboxProviders.includes(provider) }),
 );
 
+const isLocalSandbox = (provider: string) =>
+  localSandboxProviders.some((local) => local === provider);
+
 /**
- * The organization's sandbox. It is `kubernetes` when nothing is stored or when the
+ * The organization's sandbox. It is `docker` when nothing is stored or when the
  * stored provider is one this release no longer offers. The secret is its name and
  * may have been disabled since it was chosen; a caller that uses it must check.
  */
@@ -34,11 +38,10 @@ export const readSandboxSelection = async (
     .from(sandboxSelections)
     .leftJoin(secrets, and(eq(secrets.id, sandboxSelections.secret_id), eq(secrets.org_id, orgId)))
     .where(eq(sandboxSelections.org_id, orgId));
-  const provider =
-    row && isSandboxProvider(row.provider) ? row.provider : kubernetesSandboxProvider;
+  const provider = row && isSandboxProvider(row.provider) ? row.provider : dockerSandboxProvider;
   return {
     provider,
-    secret: provider === kubernetesSandboxProvider ? null : (row?.secret ?? null),
+    secret: isLocalSandbox(provider) ? null : (row?.secret ?? null),
   };
 };
 
@@ -64,18 +67,23 @@ const requireProvider = (provider: string) => {
   return provider;
 };
 
-/** The id of the active `sandbox` secret a provider needs, or none for Kubernetes. */
+/** The id of the active `sandbox` secret a hosted provider needs, or none for a local sandbox. */
 const sandboxSecret = async (
   db: Transaction,
   { orgId, provider, name }: { orgId: string; provider: string; name: string | undefined },
 ) => {
-  if (provider === kubernetesSandboxProvider) {
+  if (isLocalSandbox(provider)) {
     if (name !== undefined) {
       throw new ApiError(
         400,
         'SANDBOX_SECRET_UNEXPECTED',
-        'Kubernetes is Malm’s own sandbox, so it takes no secret.',
-        { hint: 'Run malm sandboxes use kubernetes without --secret.' },
+        `${provider} is a local sandbox choice and takes no secret.`,
+        {
+          hint:
+            provider === dockerSandboxProvider
+              ? 'Run malm sandboxes use docker without --secret.'
+              : 'Run malm sandboxes use kubernetes without --secret.',
+        },
       );
     }
     return null;

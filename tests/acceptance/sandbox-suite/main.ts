@@ -1,12 +1,13 @@
 /**
  * One command runs the shared sandbox checks against a chosen sandbox:
  *
- *   pnpm suite:sandbox --sandbox kubernetes
+ *   pnpm suite:sandbox --sandbox docker
  *
  * `--plan` prints the sandbox, the keys it will read and every check without
- * starting a server. A real run builds the local k3d server, runs the canary
- * evals, then tears the server down. Keys come from the environment or the repo
- * `.env`, in the three names the suite needs, and are never printed.
+ * starting a server. A real run starts the local Compose server, writes the
+ * shared Docker suite's checks, runs the canary evals, then stops the server.
+ * Keys come from the environment or the repo `.env`, in the only names the
+ * suite reads, and are never printed.
  */
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -17,7 +18,14 @@ import { fileURLToPath } from 'node:url';
 import { executeChecks, prepareEvals, type Row } from './checks.ts';
 import { resolveSuiteKeys, type SuiteKeys } from './env-file.ts';
 import { loadSuiteEvals } from './evals.ts';
-import { addModelProvider, readApiKey, startServer, stopServer, type MalmLoop } from './malm.ts';
+import {
+  addModelProvider,
+  readApiKey,
+  startServer,
+  stopServer,
+  useSandbox,
+  type MalmLoop,
+} from './malm.ts';
 import { keyDigest } from './sandbox-probe.ts';
 import {
   modelKeyEnv,
@@ -142,10 +150,11 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
   const startedAt = Date.now();
   try {
     writeOut(`Run directory ${runDirectory}`);
-    writeOut('Starting the local server; this rebuilds the k3d cluster and takes a few minutes.');
+    writeOut('Starting the local server with Docker Compose; the first build takes a few minutes.');
     await startServer(baseLoop);
     await addModelProvider(baseLoop, modelKey);
     const loop: MalmLoop = { ...baseLoop, apiKey: await readApiKey(home) };
+    await useSandbox(loop, sandbox.name);
     const evals = await prepareEvals(loaded, runDirectory);
     const rows = await executeChecks({
       loop,

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { keyProbeScript } from './sandbox-probe.ts';
+import { keyProbeScript, parseContainerNames } from './sandbox-probe.ts';
 
 const digestOf = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -47,6 +47,14 @@ test('the probe reports clear when no process carries the value', async () => {
   await withEnviron(['PATH=/bin'], (root) => {
     expect(runProbe(digestOf('s3cret'), root)).toBe('clear');
   });
+});
+
+test('one container name per line, and no names at all when nothing runs', () => {
+  expect(parseContainerNames('malm-trial-one\nmalm-trial-two\n')).toStrictEqual([
+    'malm-trial-one',
+    'malm-trial-two',
+  ]);
+  expect(parseContainerNames('  \n\n')).toStrictEqual([]);
 });
 
 test('the probe fails rather than reporting clear when it can read no environment', async () => {

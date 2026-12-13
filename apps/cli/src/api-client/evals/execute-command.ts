@@ -1,12 +1,33 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { printResult, shellArgument } from '../../presentation.ts';
+import { loadAccount } from '../account.ts';
+import { listSandboxes } from '../sandboxes/client.ts';
+import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
+
+/**
+ * Say before the run that its sandbox cannot hide the model key. A settings
+ * read that fails is not a submit failure: execute reports its own API errors.
+ */
+const warnModelKeyInSandbox = async (
+  accountOptions: Parameters<typeof loadAccount>[0],
+): Promise<void> => {
+  try {
+    const settings = await listSandboxes(await loadAccount(accountOptions));
+    const warning = modelKeyInSandboxWarning(settings.selection.provider);
+    if (warning !== null) {
+      process.stderr.write(`Warning: ${warning}\n`);
+    }
+  } catch {
+    return;
+  }
+};
 
 const previewLimitFields = (result: Preview) =>
   [
@@ -87,6 +108,7 @@ export const registerEvaluationExecute = (
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
+      await warnModelKeyInSandbox(account());
       const result = await executeEvaluation(account(), query);
       printResult(
         'execution' in result

@@ -75,21 +75,21 @@ const createSecret = async (org: string, name: string, use: 'trial' | 'model' | 
   return id;
 };
 
-test.skipIf(!dbUrl)('a fresh organization lists a verified Kubernetes selection', async () => {
+test.skipIf(!dbUrl)('a fresh organization lists a verified local Docker selection', async () => {
   const { cli, exitCode } = await malm(['sandboxes', 'list']);
   expect(cli).toMatchObject({
     ok: true,
-    data: { selection: { provider: 'kubernetes', secret: null } },
+    data: { selection: { provider: 'docker', secret: null } },
   });
   const providers = sandboxSettingsSchema.parse(cli['data']).providers;
-  expect(providers).toContainEqual({ provider: 'kubernetes', verified: true });
+  expect(providers).toContainEqual({ provider: 'docker', verified: true });
   expect(providers).toContainEqual({ provider: 'e2b', verified: false });
   expect(cli['next']).toContain('malm sandboxes use');
   expect(exitCode).toBeUndefined();
 });
 
 test.skipIf(!dbUrl)(
-  'using a provider stores it with its sandbox secret, and Kubernetes clears it',
+  'using a provider stores it with its sandbox secret, and Docker clears it',
   async () => {
     await createSecret(orgA, 'e2b-sandbox', 'sandbox');
     const chosen = await malm(['sandboxes', 'use', 'e2b', '--secret', 'e2b-sandbox']);
@@ -99,11 +99,12 @@ test.skipIf(!dbUrl)(
     });
     expect(chosen.cli['next']).toContain('e2b');
 
-    const back = await malm(['sandboxes', 'use', 'kubernetes']);
+    const back = await malm(['sandboxes', 'use', 'docker']);
     expect(back.cli).toMatchObject({
       ok: true,
-      data: { selection: { provider: 'kubernetes', secret: null } },
+      data: { selection: { provider: 'docker', secret: null } },
     });
+    expect(back.cli['next']).toContain('Warning: Local Docker runs trials');
   },
 );
 
@@ -122,6 +123,11 @@ test.skipIf(!dbUrl)(
 test.skipIf(!dbUrl)('a provider without --secret is refused by the local API', async () => {
   const { cli } = await malm(['sandboxes', 'use', 'e2b']);
   expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_REQUIRED' });
+});
+
+test.skipIf(!dbUrl)('local Docker with --secret is refused by the local API', async () => {
+  const { cli } = await malm(['sandboxes', 'use', 'docker', '--secret', 'e2b-sandbox']);
+  expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_UNEXPECTED' });
 });
 
 test.skipIf(!dbUrl)('Kubernetes with --secret is refused by the local API', async () => {
@@ -157,6 +163,6 @@ test.skipIf(!dbUrl)('another organization cannot choose a secret by name', async
   expect(other.cli['error']).toMatchObject({ code: 'SECRET_NOT_FOUND' });
   const listed = await malm(['sandboxes', 'list'], 'malm_synthetic-b');
   expect(listed.cli).toMatchObject({
-    data: { selection: { provider: 'kubernetes', secret: null } },
+    data: { selection: { provider: 'docker', secret: null } },
   });
 });
