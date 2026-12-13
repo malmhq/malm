@@ -58,7 +58,7 @@ test('a launched reviewer that left no output is captured and its judge rerun of
     `stage-observation ${recoveryTarget} ${queuedTrialId}`,
     'read-work',
     `save-fact recovery-requested-<id>.json ${recoveryTarget}`,
-    `child ${recoveryTarget} controller-judge.js <unit> false controller_saved_judge_v1 nonce unknown`,
+    `child ${recoveryTarget} controller-judge.js <unit> false controller_saved_judge_v1 nonce unknown placed`,
     'save-fact recovery-exit-<id>.json',
     'confirm <unit>',
     'confirm <unit>',
@@ -85,7 +85,7 @@ test('a captured reviewer of a cancelled execution reruns offline as cancelled',
   await run();
 
   expect(seen()).toContain(
-    `child ${recoveryTarget} controller-judge.js <unit> false controller_saved_judge_v1 nonce cancelled`,
+    `child ${recoveryTarget} controller-judge.js <unit> false controller_saved_judge_v1 nonce cancelled placed`,
   );
 });
 

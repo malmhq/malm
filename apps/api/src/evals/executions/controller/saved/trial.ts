@@ -133,7 +133,8 @@ const admitQueuedTrial = async (site: SavedTrialSite) => {
 
 /** Plan, launch and publish one trial; its reviewer's plan token copy lives only that long. */
 const launchWithPlanSecret = async (site: SavedTrialSite, inputs: SavedInputs) => {
-  const planSecret = savedPlanSecret(site);
+  // A local reviewer never mounts the plan token; the plan refusal closes the trial instead.
+  const planSecret = site.run.sandboxMode === 'local' ? undefined : savedPlanSecret(site);
   if (planSecret) {
     await copyAnalysisPlanSecret(planSecret);
   }

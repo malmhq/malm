@@ -11,6 +11,7 @@ import type { KubernetesControlRequest } from '@malm/eval-contracts';
 import { ApiError, parseJson } from '@malm/contracts';
 import { computeNamespace } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
+import { controllerKubernetesWork } from './config.kubernetes.ts';
 import { saveControllerFact } from './state.ts';
 import { computeControlSchema } from './runtime/compute.schema.ts';
 import type { ComputeControlRequest } from './runtime/compute.schema.ts';
@@ -167,48 +168,51 @@ export const kubernetesControl = (
 export const watchTrialPlacements = (config: ExecutionControllerConfig, shutdown: AbortSignal) => {
   const changes = new EventEmitter();
   const namespace = computeNamespace(config);
-  const closed = (async () => {
-    while (!shutdown.aborted) {
-      const watcher = spawn(
-        config.CONTROLLER_KUBECTL,
-        [
-          ...controllerKubectlArgs(config),
-          '-n',
-          namespace,
-          'get',
-          'pods',
-          '-l',
-          'malm-runtime in (trial,compute)',
-          '--watch',
-          '--output-watch-events',
-          '--request-timeout=60s',
-          '-o',
-          String.raw`jsonpath={.object.metadata.name}{"\n"}`,
-        ],
-        {
-          env: controllerChildEnvironment(config),
-          stdio: ['ignore', 'pipe', 'ignore'],
-          signal: shutdown,
-        },
-      );
-      // Abort and spawn errors are followed by close. Pending attempts still reconcile.
-      watcher.on('error', () => {});
-      const ended = new Promise<void>((resolve) => {
-        watcher.once('close', () => {
-          resolve();
-        });
-      });
-      const lines = createInterface({ input: watcher.stdout, crlfDelay: Infinity });
-      lines.on('line', (name: string) => {
-        if (/^(?:trial|runtime)-[a-f0-9]{32}$/u.test(name)) {
-          changes.emit(name);
+  // A controller that places no pods (Compose, providers) never runs kubectl.
+  const closed = !controllerKubernetesWork(config)
+    ? Promise.resolve()
+    : (async () => {
+        while (!shutdown.aborted) {
+          const watcher = spawn(
+            config.CONTROLLER_KUBECTL,
+            [
+              ...controllerKubectlArgs(config),
+              '-n',
+              namespace,
+              'get',
+              'pods',
+              '-l',
+              'malm-runtime in (trial,compute)',
+              '--watch',
+              '--output-watch-events',
+              '--request-timeout=60s',
+              '-o',
+              String.raw`jsonpath={.object.metadata.name}{"\n"}`,
+            ],
+            {
+              env: controllerChildEnvironment(config),
+              stdio: ['ignore', 'pipe', 'ignore'],
+              signal: shutdown,
+            },
+          );
+          // Abort and spawn errors are followed by close. Pending attempts still reconcile.
+          watcher.on('error', () => {});
+          const ended = new Promise<void>((resolve) => {
+            watcher.once('close', () => {
+              resolve();
+            });
+          });
+          const lines = createInterface({ input: watcher.stdout, crlfDelay: Infinity });
+          lines.on('line', (name: string) => {
+            if (/^(?:trial|runtime)-[a-f0-9]{32}$/u.test(name)) {
+              changes.emit(name);
+            }
+          });
+          await ended;
+          lines.close();
+          await delay(1000, undefined, { signal: shutdown }).catch(() => {});
         }
-      });
-      await ended;
-      lines.close();
-      await delay(1000, undefined, { signal: shutdown }).catch(() => {});
-    }
-  })();
+      })();
   return {
     closed,
     wait: async (pod: string, signal: AbortSignal) => {

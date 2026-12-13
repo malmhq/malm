@@ -24,7 +24,9 @@ const execute = promisify(execFile);
 /** Execute one fresh reviewer; retain only redacted protocol output and selected native logs. */
 export const executeReview = async (input: ReviewExecutionInput): Promise<ReviewBackendResult> => {
   const forwarded = parseForwardedReviewer(input);
-  const scratch = await mkdtemp(join(tmpdir(), 'malm-review-attempt-'));
+  const scratchRoot = input.scratchRoot ?? tmpdir();
+  await mkdir(scratchRoot, { recursive: true, mode: 0o700 });
+  const scratch = await mkdtemp(join(scratchRoot, 'malm-review-attempt-'));
   const container = `malm-reviewer-${randomUUID()}`;
   const lifecycle = forwardedReviewerLifecycle(input, container, forwarded !== undefined);
   let credentials: Awaited<ReturnType<typeof acquireReviewCredentials>> | undefined;
@@ -104,8 +106,8 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
       '--mount',
       `type=bind,src=${join(scratch, 'review')},dst=/review`,
     ];
-    if (input.runId) {
-      args.push('--label', `com.malm.evaluation-run=${input.runId}`);
+    if (input.executionId) {
+      args.push('--label', `com.malm.evaluation-run=${input.executionId}`);
     }
     if (forwarded) {
       Object.assign(

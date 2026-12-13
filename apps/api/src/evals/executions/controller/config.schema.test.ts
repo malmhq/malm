@@ -432,3 +432,59 @@ test('a local install still requires the sealed compute image from its own regis
     }).CONTROLLER_COMPUTE_IMAGE,
   ).toBe('malm-registry:5000/malm/eval/compute@sha256:' + 'b'.repeat(64));
 });
+
+/** The exact environment `infra/compose/compose.yaml` gives the controller. */
+const compose = {
+  CONTROLLER_ID: '60000000-0000-4000-8000-000000000001',
+  CONTROLLER_DATABASE_URL: 'postgresql://malm_controller:fixture-db-password@postgresql:5432/malm',
+  CONTROLLER_STATE_DIRECTORY: '/Users/person/.malm/server/controller',
+  CONTROLLER_CHILD_HOME: '/Users/person/.malm/server/controller/runtime-user',
+  CONTROLLER_LOCAL_INSTALL: '1',
+  CONTROLLER_TRIAL_APPARMOR: 'local-unavailable',
+  CONTROLLER_ADMISSION_ENABLED: '1',
+  CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/eval',
+  CONTROLLER_RUNTIME_SHA256: 'a'.repeat(64),
+  CONTROLLER_PYTHON: '/opt/malm/runtime/harbor-0.22.0/.venv/bin/python',
+  CONTROLLER_METRICS_PORT: '3115',
+  S3_ENDPOINT: 'http://object-store:8333',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'malm-local-evidence',
+  S3_ACCESS_KEY_ID: 'fixture-access-key',
+  S3_SECRET_ACCESS_KEY: 'fixture-storage-password',
+};
+
+test('a Compose install admits work without any Kubernetes configuration', () => {
+  expect(executionControllerConfigSchema.parse(compose)).toStrictEqual({
+    CONTROLLER_DATABASE_URL: compose.CONTROLLER_DATABASE_URL,
+    CONTROLLER_DATABASE_CA_PATH: '/var/lib/malm-controller/postgres-ca.crt',
+    CONTROLLER_ID: compose.CONTROLLER_ID,
+    CONTROLLER_METRICS_PORT: 3115,
+    CONTROLLER_TRIALS_PER_RUNTIME: 1,
+    CONTROLLER_SANDBOXES_PER_ORG: 4,
+    CONTROLLER_SANDBOX_TIMEOUT_SEC: 3600,
+    CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 300,
+    CONTROLLER_ADMISSION_ENABLED: '1',
+    CONTROLLER_TRIAL_STAGING_CLEANUP: '0',
+    LOCAL_PLAN_SECRETS: '0',
+    CONTROLLER_STATE_DIRECTORY: compose.CONTROLLER_STATE_DIRECTORY,
+    CONTROLLER_RUNTIME_DIRECTORY: compose.CONTROLLER_RUNTIME_DIRECTORY,
+    CONTROLLER_RUNTIME_SHA256: compose.CONTROLLER_RUNTIME_SHA256,
+    CONTROLLER_PYTHON: compose.CONTROLLER_PYTHON,
+    CONTROLLER_KUBECTL: '/usr/local/bin/kubectl',
+    CONTROLLER_COMPUTE_POOL: 'trials',
+    CONTROLLER_KUBE_API_EGRESS: [],
+    CONTROLLER_CHILD_HOME: compose.CONTROLLER_CHILD_HOME,
+    CONTROLLER_REHEARSAL: '0',
+    CONTROLLER_LOCAL_INSTALL: '1',
+    CONTROLLER_TRIAL_APPARMOR: 'local-unavailable',
+    CONTROLLER_NAMESPACE: 'malm-trials',
+    CONTROLLER_PREPARATION_COORDINATOR: 'malm-preparation-coordinator',
+    CONTROLLER_PREPARATION_BUILDER: 'malm-preparation-builder',
+    CONTROLLER_PROTECTED_ADDRESSES: [],
+    S3_ENDPOINT: compose.S3_ENDPOINT,
+    S3_REGION: compose.S3_REGION,
+    S3_ACCESS_KEY_ID: compose.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: compose.S3_SECRET_ACCESS_KEY,
+    S3_BUCKET: compose.S3_BUCKET,
+  });
+});

@@ -23,8 +23,11 @@ import { submissionReceiptSchema } from '../../../apps/cli/src/api-client/evals/
 import { openDisposablePostgres, runCli } from '../../support/disposable-postgres.fixture.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { modelKeyInSandboxWarning } from '../../../apps/cli/src/api-client/sandboxes/model-key-warning.ts';
 
 export const id = (number: number) => `70000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+/** The warning `eval execute` prints before every submit while local Docker is selected. */
+export const cliDockerWarning = `Warning: ${modelKeyInSandboxWarning('docker') ?? ''}`;
 export const org = id(1);
 const other = id(2);
 export const evaluation = id(3);

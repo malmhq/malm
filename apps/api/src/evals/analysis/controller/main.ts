@@ -17,7 +17,7 @@ import {
   type ObservedAnalysis,
 } from './job.ts';
 import { publishAnalysis, releaseUnstartedAnalysis, settleAnalysisFailure } from './settle.ts';
-import { childHostProof } from '../../executions/controller/runtime/child-pod.ts';
+import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { releaseSavedReviewer } from '../../executions/controller/reviewers/runtime.ts';
 
 /** Renew the claim; stop the work when the row is cancelled or its organization is gone. */
@@ -83,7 +83,7 @@ const driveAnalysis = async (job: AnalysisJob) => {
   if (await settledBeforeStart(job, observed)) {
     return;
   }
-  await childHostProof(job.config, job.unit);
+  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   // A shutdown before the analyst launches must not prepare or start a model session. Leave the
   // claimed row for the next controller instead of settling it.
   if (job.shutdown.aborted && !observed.reviewer?.launch_requested) {

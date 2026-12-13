@@ -409,6 +409,51 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the review and analysis children gain the Docker and
+    // provider path without a structural rewrite (tracked in #359).
+    files: [
+      'apps/evals/src/execution/kubernetes/analysis.ts',
+      'apps/evals/src/execution/kubernetes/bounded-scope.ts',
+      'apps/evals/src/execution/kubernetes/child-profile.ts',
+      'apps/evals/src/execution/kubernetes/grading.ts',
+      'packages/eval-contracts/src/platform/analysis.schema.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-depth': 'off',
+      'max-lines': 'off',
+    },
+  },
+  {
+    // Lint debt allowed during #144: the reviewer scratch root is added without rewriting
+    // the local review runner (tracked in #359).
+    files: [
+      'apps/evals/src/execution/review/execute-review.ts',
+      'apps/evals/src/execution/review/forwarding/lifecycle.ts',
+      'apps/evals/src/review/run-trial-attempts.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-depth': 'off',
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
+    },
+  },
+  {
+    // Lint debt allowed during #144: the analysis controller gains the local route without
+    // a structural rewrite of these files (tracked in #359).
+    files: [
+      'apps/api/src/evals/analysis/selection.ts',
+      'apps/evals/src/results/analysis/bundles/analyze.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-params': 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+    },
+  },
+  {
     // Lint debt allowed during #144: the size check is added without rewriting this reader.
     files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
     rules: { 'no-restricted-properties': 'off' },
@@ -417,6 +462,27 @@ export default tseslint.config(
     // Lint debt allowed during #144: only the encoded-value list is added to this file.
     files: ['packages/contracts/src/observability/redact.ts'],
     rules: { 'unicorn/prefer-string-replace-all': 'off' },
+  },
+  {
+    // Lint debt allowed during #144: the main merge brings these files back to their
+    // pre-#306 shape, so they carry their old size and complexity debt
+    // (tracked in #359).
+    files: [
+      'apps/api/src/evals/analysis/admission.ts',
+      'apps/api/src/evals/analysis/routes.ts',
+      'apps/api/src/evals/executions/controller/work.ts',
+      'apps/api/src/evals/inputs/service.ts',
+      'packages/contracts/src/platform/api-error.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-depth': 'off',
+      'max-params': 'off',
+      'max-nested-callbacks': 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'unicorn/prefer-string-replace-all': 'off',
+    },
   },
   {
     ...vitest.configs.recommended,

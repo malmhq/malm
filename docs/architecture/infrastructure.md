@@ -74,6 +74,20 @@ evidence straight onto the controller's disk, and capture seals it there.
 A provider run's admission is the per-organization sandbox cap
 (`CONTROLLER_SANDBOXES_PER_ORG`) instead of the host memory check.
 
+### Reviews and analysis without Kubernetes
+
+A review or an analysis needs a reviewer sandbox only on Kubernetes. When the
+organization selected a Docker or provider sandbox, the controller runs the same
+`controller-judge.js` / `controller-analysis.js` entries as children of its own
+container and starts the reviewer or analyst in a hardened container on that
+Docker daemon. Nothing is planned, placed, granted or released through the
+Kubernetes adapter. A saved action records a controller-local stop proof
+(`controller_local_child_v1`) instead of a pod proof: the child cannot outlive
+the controller's container, and a crashed review is closed failed rather than
+replayed. This needs the Docker daemon and `MALM_HOME` mounted at the same path,
+which the Compose controller has. Preparation still runs on Kubernetes until it
+moves to the sandbox.
+
 ## Cancellation and recovery
 
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the

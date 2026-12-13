@@ -40,11 +40,12 @@ const assertAnalysisUnit = ({ entry, unit }: BoundedChildInput) => {
   }
 };
 
-const isRecoveringReview = ({ entry, invocation }: BoundedChildInput) =>
-  (entry === 'controller-judge.js' &&
+const isRecoveringReview = ({ entry, invocation, local }: BoundedChildInput) =>
+  !local &&
+  ((entry === 'controller-judge.js' &&
     controllerSavedJudgeInvocationSchema.parse(invocation).recovery !== undefined) ||
-  (entry === 'controller-analysis.js' &&
-    analysisExecutionSchema.parse(invocation).recovery !== undefined);
+    (entry === 'controller-analysis.js' &&
+      analysisExecutionSchema.parse(invocation).recovery !== undefined));
 
 const savedGradeUnit = {
   pattern: /^malm-saved-grade-[a-f0-9]{32}(?:-[a-f0-9]{32})?$/u,
@@ -99,12 +100,26 @@ const assertComputeChannels = (input: BoundedChildInput) => {
   }
 };
 
-const localEntries = new Set(['provider.js', 'trial-capture.js']);
+// Every sealed entry may run in the controller's own container except these pod-only ones.
+const podOnlyEntries = new Set([
+  'kubernetes.js',
+  'controller-grade.js',
+  'controller-report.js',
+  'controller-prepare.js',
+  'linear-inspector.js',
+]);
 
 const assertLocalChannels = (input: BoundedChildInput) => {
   if (input.local) {
-    if (!localEntries.has(input.entry) || input.compute || input.computeCapture || input.reviewer) {
-      throw new Error('A local child must be the provider runtime or its offline capture.');
+    if (
+      podOnlyEntries.has(input.entry) ||
+      input.compute ||
+      input.computeCapture ||
+      input.reviewer
+    ) {
+      throw new Error(
+        'A local child must be a sealed controller-local entry without a reviewer sandbox.',
+      );
     }
     if (input.entry === 'provider.js' && !input.dispatch) {
       throw new Error('The provider runtime requires its controller channel.');

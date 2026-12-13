@@ -154,6 +154,15 @@ class ProviderCredentialTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'supported API-key agent'):
             module.provider_agent_binding(unsupported)
 
+    def test_a_chatgpt_plan_agent_is_refused_on_a_provider(self):
+        plan = AgentConfig(
+            import_path='malm_agents:PreparedCodex',
+            model_name='gpt-5.5',
+            kwargs={'mounted_auth_json_path': '/run/malm-plan/chatgpt/auth.json'},
+        )
+        with self.assertRaisesRegex(RuntimeError, 'ChatGPT plan run needs'):
+            module.provider_agent_binding(plan)
+
 
 class StopTest(unittest.TestCase):
     def test_sigterm_interrupts_the_job_so_harbor_stops_the_sandbox(self):

@@ -1,4 +1,5 @@
 import type { Database } from '../../../../database/connection.ts';
+import { kubernetesSandboxProvider } from '@malm/contracts';
 import { readSandboxSelection } from '../../../../sandboxes/service.ts';
 import type { SandboxSelection } from '@malm/contracts';
 import { scopeControllerConnections } from '../credential-gates.ts';
@@ -15,3 +16,14 @@ export const readControllerSandboxSelection = (
     await scopeControllerConnections(client, orgId);
     return readSandboxSelection(client, orgId);
   });
+
+/** Where a saved review or an analysis runs: a placed Kubernetes sandbox or a controller-local child. */
+export type ControllerSandboxMode = 'kubernetes' | 'local';
+
+export const readControllerSandboxMode = async (
+  pool: Database,
+  orgId: string,
+): Promise<ControllerSandboxMode> => {
+  const selection = await readControllerSandboxSelection(pool, orgId);
+  return selection.provider === kubernetesSandboxProvider ? 'kubernetes' : 'local';
+};

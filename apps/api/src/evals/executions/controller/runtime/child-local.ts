@@ -3,6 +3,27 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import type { BoundedChildInput } from './child-input.ts';
 import { attachChildFraming, spawnProcessStream, waitForChildStream } from './child-stream.ts';
 
+/** How many local children this controller process is running per unit. */
+const running = new Map<string, number>();
+
+/** Refuse a proof while this process still runs a local child for the unit. */
+export const assertLocalChildAbsent = (unit: string) => {
+  if (localChildRunning(unit)) {
+    throw new Error(
+      'A controller-local child is still running; retain its journal before proving it stopped.',
+    );
+  }
+};
+
+/** Whether this controller process still runs a local child for the unit. */
+export const localChildRunning = (unit: string) => (running.get(unit) ?? 0) > 0;
+
+/** Review and analysis entries read one invocation and print plain JSON; only the runtime is framed. */
+export const localChildFraming = (entry: BoundedChildInput['entry']) => {
+  const framed = entry === 'provider.js';
+  return { pod: !framed, singleShot: !framed };
+};
+
 /** The local entry runs in this controller container, from its sealed runtime directory. */
 export const localChild = async (
   config: ExecutionControllerConfig,
@@ -21,16 +42,29 @@ export const localChild = async (
     { file: process.execPath, args },
     { ready: false, signal },
   );
-  attachChildFraming(stream, {
-    pod: false,
-    local: true,
-    singleShot: input.entry === 'trial-capture.js',
-    greeting: undefined,
-    invocation: input.invocation,
-    dispatch: input.dispatch,
-    observe: input.observe,
-    signal,
-  });
-  const code = await waitForChildStream(stream);
-  return { code, stdout: stream.stdout, stderr: stream.stderr };
+  running.set(input.unit, (running.get(input.unit) ?? 0) + 1);
+  try {
+    attachChildFraming(stream, {
+      ...localChildFraming(input.entry),
+      local: true,
+      greeting: undefined,
+      invocation: input.invocation,
+      dispatch: input.dispatch,
+      observe: input.observe,
+      signal,
+    });
+    const code = await waitForChildStream(stream);
+    return { code, stdout: stream.stdout, stderr: stream.stderr };
+  } catch (error) {
+    stream.stop();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', stream.stop);
+    const remaining = (running.get(input.unit) ?? 1) - 1;
+    if (remaining > 0) {
+      running.set(input.unit, remaining);
+    } else {
+      running.delete(input.unit);
+    }
+  }
 };

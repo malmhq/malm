@@ -22,7 +22,8 @@ export const state: {
   work: unknown;
   facts: Facts;
   lost: boolean;
-} = { trace: [], queue: [], work: undefined, facts: {}, lost: false };
+  sandboxMode: 'kubernetes' | 'local';
+} = { trace: [], queue: [], work: undefined, facts: {}, lost: false, sandboxMode: 'kubernetes' };
 
 const mock = () => vi.fn<Call>();
 export const host = {
@@ -62,6 +63,7 @@ export const host = {
   ownerRead: mock(),
   delay: mock(),
   openFile: mock(),
+  sandboxMode: mock(),
 };
 
 export const pool = openDatabase(config.CONTROLLER_DATABASE_URL);
@@ -111,6 +113,7 @@ const childExit = (args: unknown[]) => {
 };
 const childShow = (args: unknown[]) => {
   const input = field(args[1], 'invocation');
+  const placement = field(input, 'placement');
   return [
     field(args[1], 'directory'),
     field(args[1], 'entry'),
@@ -120,6 +123,7 @@ const childShow = (args: unknown[]) => {
     field(input, 'protocol'),
     field(input, 'model_nonce') ? 'nonce' : null,
     field(field(input, 'recovery'), 'status'),
+    field(input, 'model_nonce') ? (placement === null ? 'local' : 'placed') : null,
   ];
 };
 
@@ -266,7 +270,7 @@ const leaseDelay = (_ms: unknown, _value: unknown, options: unknown) =>
 export const resetHost = (work: unknown) => {
   vi.resetAllMocks();
   state.trace.length = 0;
-  Object.assign(state, { queue: [], work, facts: {}, lost: false });
+  Object.assign(state, { queue: [], work, facts: {}, lost: false, sandboxMode: 'kubernetes' });
   runtimeHost().reset();
   runtimeHost().seed('/controller', 'directory', { mode: 0o750 });
   runtimeHost().seed('/controller/saved', 'directory', { mode: 0o750 });
@@ -281,6 +285,7 @@ export const resetHost = (work: unknown) => {
     });
   }
   host.delay.mockImplementation(leaseDelay);
+  host.sandboxMode.mockImplementation(() => Promise.resolve(state.sandboxMode));
   vi.spyOn(store, 'putJson').mockImplementation((reference, value) => {
     const encoded = canonicalJson(toJsonValue(value));
     state.trace.push(['put-checkpoint', eight(encoded.hash)]);

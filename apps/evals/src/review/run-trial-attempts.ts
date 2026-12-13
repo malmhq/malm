@@ -192,7 +192,7 @@ export const runTrialAttempts = async (
       await options.onStarted?.(started);
     }
     response = await (options.execute ?? executeReview)({
-      runId: first.record.execution_id,
+      executionId: first.record.execution_id,
       runtime,
       reviewer: first.record.reviewer,
       credential,

@@ -12,6 +12,7 @@ import {
 } from '../controller.ts';
 import { analysisReviewerOwner } from './reviewer.ts';
 import { resolveAnalysisRuntime, analysisStateRoot } from './runtime.ts';
+import { readControllerSandboxMode } from '../../executions/controller/sandbox/selection.ts';
 import type { ExecutionControllerConfig } from '../../executions/controller/config.schema.ts';
 
 export type AnalysisRequest = {
@@ -53,6 +54,8 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     root,
     directory: join(root, 'runtime'),
     unit: 'malm-analysis-' + hash,
+    /** A non-Kubernetes organization runs every analysis child inside this controller. */
+    sandboxMode: await readControllerSandboxMode(pool, row.org_id),
     owner: analysisReviewerOwner(pool),
     lifetime,
     heartbeatLifetime,

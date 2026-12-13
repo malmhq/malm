@@ -1,6 +1,10 @@
 import { trialForId } from '@malm/eval-contracts';
 import { readControllerSavedWork } from '../actions/saved.ts';
-import { isUnrecoverableControllerError, reportControllerError } from '../diagnostics.ts';
+import {
+  ControllerOperationError,
+  isUnrecoverableControllerError,
+  reportControllerError,
+} from '../diagnostics.ts';
 import { controllerModelCredential } from '../model.ts';
 import { planControllerReviewer } from '../reviewers/plan.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
@@ -34,6 +38,21 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   });
 };
 
+/** End a trial whose reviewer can never be planned, so its execution can settle. */
+const revokeUnplannableTrial = async (site: SavedTrialSite, error: unknown) => {
+  const { run, trial } = site;
+  // No reviewer pod exists yet, so ending the trial leaves nothing to release.
+  await reportControllerError(run.config, error, { scope: run.scope });
+  await run.confirm(site.unit);
+  const { cancelled } = await readControllerSavedWork(
+    run.pool,
+    run.scope,
+    run.action.automatic_trial_id,
+  );
+  await closeSavedTrial(run, trial.trial_id, cancelled);
+  return undefined;
+};
+
 /** Plan the reviewer pod. Undefined once an unrecoverable plan error closed the trial. */
 const planReviewer = (
   site: SavedTrialSite,
@@ -63,16 +82,7 @@ const planReviewer = (
     if (!isUnrecoverableControllerError(error)) {
       throw error;
     }
-    // No reviewer pod exists yet, so ending the trial leaves nothing to release.
-    await reportControllerError(run.config, error, { scope: run.scope });
-    await run.confirm(site.unit);
-    const { cancelled } = await readControllerSavedWork(
-      run.pool,
-      run.scope,
-      run.action.automatic_trial_id,
-    );
-    await closeSavedTrial(run, trial.trial_id, cancelled);
-    return undefined;
+    return revokeUnplannableTrial(site, error);
   });
 };
 
@@ -99,17 +109,34 @@ const assertModelNonce = (
 
 /**
  * Resolve a reviewed trial's reviewer agent, model credential and reviewer plan; a graded trial
- * has none. Undefined once the trial is closed.
+ * has none. A non-Kubernetes organization runs the reviewer as a controller-local child, so it
+ * plans no reviewer sandbox. Undefined once the trial is closed.
  */
 export const planSavedReviewer = async (site: SavedTrialSite) => {
   const agent = frozenAgent(site);
-  const model = site.run.reviewing && agent ? await reviewerModel(site, agent) : null;
-  const reviewer = model && agent ? await planReviewer(site, model, agent) : null;
+  if (!site.run.reviewing || !agent) {
+    return { agent, model: null, reviewer: null, local: false };
+  }
+  const owned = site.trial.reviewer;
+  // The mode captured when the action started owns the route; a live re-read could disagree
+  // with the stop proof the action records.
+  const local = !owned && site.run.sandboxMode === 'local';
+  if (local && usesPlan(site, agent)) {
+    return revokeUnplannableTrial(
+      site,
+      new ControllerOperationError(
+        'SANDBOX_FEATURE_UNSUPPORTED',
+        'A Claude plan review needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+      ),
+    );
+  }
+  const model = await reviewerModel(site, agent);
+  const reviewer = local ? null : await planReviewer(site, model, agent);
   if (reviewer === undefined) {
     return undefined;
   }
   assertModelNonce(site, model);
-  return { agent, model, reviewer };
+  return { agent, model, reviewer, local };
 };
 
 /**

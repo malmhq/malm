@@ -95,7 +95,7 @@ test('a queued review places its reviewer, grants the launch, then publishes lik
     `save-fact launch-requested.json ${fingerprint}`,
     `place-reviewer ${queuedTrialId}`,
     `grant-launch ${queuedTrialId}`,
-    'child <target> controller-judge.js <unit> trial-a false controller_saved_judge_v1 nonce',
+    'child <target> controller-judge.js <unit> trial-a false controller_saved_judge_v1 nonce placed',
     'save-fact grade-exit-<id>.json',
     'confirm <unit>',
     'confirm <unit>',
@@ -127,6 +127,24 @@ test('a queued review of a plan execution runs on its own copy of the plan token
     expect.stringMatching(/^child /u),
     `remove-plan ${gradeId}`,
   ]);
+});
+
+test('a local review runs the reviewer in the controller with no reviewer sandbox', async () => {
+  state.sandboxMode = 'local';
+  reviewed();
+
+  await run();
+
+  expect(
+    seen().filter((entry) => /^(plan-reviewer|place-reviewer|grant-launch|child)\b/u.test(entry)),
+  ).toHaveLength(1);
+  // The local child runs the sealed review entry with no placed reviewer and no nonce label.
+  expect(seen().find((entry) => entry.startsWith('child '))).toMatch(
+    /^child <target> controller-.* nonce local$/u,
+  );
+  // The local stop proof replaces the pod confirm; the action still finishes and commits.
+  expect(seen().at(-1)).toBe('finish <unit>');
+  expect(host.commit).toHaveBeenCalledTimes(1);
 });
 
 test('a verified acknowledgement is committed, its reviewer released, and nothing is replayed', async () => {

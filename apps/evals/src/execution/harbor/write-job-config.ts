@@ -56,11 +56,9 @@ const trialSecretNames = (input: WriteJobInput, planSecret: boolean) =>
 /** The plugin wiring and candidate install every configured agent receives. */
 const configuredAgents = (input: WriteJobInput, planSecret: boolean, installScriptPath: string) =>
   input.config.agents.map((agent, index) => {
-    const configured = configureEvaluationAgent(
-      agent,
-      index,
-      planSecret ? CLAUDE_PLAN_SECRET_TOKEN_PATH : undefined,
-    );
+    const configured = configureEvaluationAgent(agent, index, {
+      ...(planSecret ? { claude: CLAUDE_PLAN_SECRET_TOKEN_PATH } : {}),
+    });
     // Malm runs no setup timeout: a source install may compile for a long time,
     // and the sandbox lifetime is the only backstop. Harbor otherwise caps agent
     // setup at 360s, and the candidate install runs inside setup.

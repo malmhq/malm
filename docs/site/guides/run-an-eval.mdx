@@ -55,6 +55,8 @@ malm eval execute --evaluation EVAL_ID
 A Claude Code agent uses a Claude plan the server operator saved when the server has no Anthropic
 model secret. Codex and OpenCode agents in the same eval use their provider API keys. AI reviews and the analysis of a Claude Code agent's run also use the plan and count against its limits, so they need no provider key. The dry run says so.
 
+A ChatGPT plan is not available: Codex on a ChatGPT plan needed Malm's model gateway, which this release removes. Codex runs on an OpenAI `model` secret, added with `malm secrets add openai --use model --from-env OPENAI_API_KEY`.
+
 ## Options
 
 | Command or option           | What it does                                         |

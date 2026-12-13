@@ -17,7 +17,7 @@ import type { AnalystResult } from './launch.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
 import { optionalControllerFact } from '../../executions/controller/state.ts';
-import { childHostProof } from '../../executions/controller/runtime/child-pod.ts';
+import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import {
   stopSavedReviewer,
   releaseSavedReviewer,
@@ -134,6 +134,8 @@ export const publishAnalysis = async (
   await finishAnalysis(job.pool, job.scope, {
     status: settledStatus(job, cancelled, manifest),
     output: ref,
+    // A local analysis owns no reviewer sandbox, so nothing else releases its row.
+    ...(observed.reviewer ? {} : { released: true }),
     ...restartExplanation(job, cancelled, manifest),
   });
   await releaseSavedReviewer({ config: job.runtime, owner: job.owner, scope: job.scope }, trialId);
@@ -173,16 +175,35 @@ const resumableAfterShutdown = (
   launched: z.infer<typeof analysisLaunchSchema> | null,
 ) => job.shutdown.aborted && !observed.reviewer?.launch_requested && !launched;
 
+/** A local analyst cannot be inspected after its container is gone, so hold it without replay. */
+const holdLocalAnalysis = async (
+  job: AnalysisJob,
+  observed: ObservedAnalysis,
+  launched: z.infer<typeof analysisLaunchSchema> | null,
+) => {
+  if (observed.reviewer || !launched || job.sandboxMode !== 'local') {
+    return false;
+  }
+  await finishAnalysis(job.pool, job.scope, {
+    status: 'recovery_required',
+    message: analysisOutputRecoveryMessage,
+  });
+  return true;
+};
+
 /** Settle a failed job: hold a launched analyst, release an unlaunched one. */
 export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) => {
   // The stop confirmation runs before the launch record is read (FOUND-208).
-  await childHostProof(job.config, job.unit);
+  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const observed = await currentAnalysis(job);
   const launched = await optionalControllerFact(
     join(job.root, 'launch.json'),
     analysisLaunchSchema,
   );
   if (resumableAfterShutdown(job, observed, launched)) {
+    return;
+  }
+  if (await holdLocalAnalysis(job, observed, launched)) {
     return;
   }
   if (observed.reviewer && (observed.reviewer.launch_requested || launched)) {

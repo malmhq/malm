@@ -43,7 +43,6 @@ export const environmentFor = (context: ComposeContext, images: ComposeImages): 
   return {
     MALM_API_IMAGE: images.api,
     MALM_CONTROLLER_IMAGE: images.controller,
-    MALM_COMPUTE_IMAGE: images.compute,
     MALM_POSTGRES_IMAGE: images.postgres,
     MALM_OBJECT_STORE_IMAGE: images.objectStore,
     MALM_PORT: context.port,

@@ -1,5 +1,45 @@
 import { expect, test } from 'vitest';
 import { controllerChildPodRoute } from './child.ts';
+import { assertBoundedChildInput } from './child-input.ts';
+import type { BoundedChildInput } from './child-input.ts';
+import { localChildFraming } from './child-local.ts';
+
+const localEntries: { entry: BoundedChildInput['entry']; unit: string }[] = [
+  { entry: 'controller-analysis.js', unit: 'malm-analysis-' + 'b'.repeat(32) },
+  { entry: 'controller-analysis-prepare.js', unit: 'malm-analysis-' + 'c'.repeat(32) },
+  { entry: 'trial-capture.js', unit: 'malm-capture-' + 'd'.repeat(32) },
+];
+
+test('a local review or analysis child reads one invocation and prints plain JSON', () => {
+  for (const { entry } of localEntries) {
+    expect(localChildFraming(entry), entry).toStrictEqual({ pod: true, singleShot: true });
+  }
+  expect(localChildFraming('provider.js')).toStrictEqual({ pod: false, singleShot: false });
+});
+
+test('a local child accepts the sealed review and analysis entries without a reviewer sandbox', () => {
+  for (const { entry, unit } of localEntries) {
+    expect(() =>
+      assertBoundedChildInput({
+        unit,
+        directory: '/controller/runtime',
+        entry,
+        invocation: {},
+        local: true,
+      }),
+    ).not.toThrow();
+  }
+  expect(() =>
+    assertBoundedChildInput({
+      unit: localEntries[0]?.unit ?? '',
+      directory: '/controller/runtime',
+      entry: 'controller-analysis.js',
+      invocation: {},
+      local: true,
+      reviewer: { name: 'reviewer-a', node: 'node-1' },
+    }),
+  ).toThrow('without a reviewer sandbox');
+});
 
 test('pod mode routes only the admitted kinds to pods', () => {
   const routes: Array<[string, boolean, string | undefined]> = [

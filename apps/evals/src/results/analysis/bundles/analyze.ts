@@ -84,6 +84,7 @@ export const analyzeBundleEvidence = async (
     );
     await writeAnalysisFile(join(directory, 'runtime.json'), JSON.stringify(runtime));
     const response = await (options.execute ?? executeReview)({
+      executionId: record.analysis_id,
       runtime,
       reviewer,
       credential,

@@ -4,6 +4,7 @@ import { readControllerSavedWork } from '../actions/saved.ts';
 import { markControllerActionUncertain } from '../actions/ownership.ts';
 import { markAutomaticJudgeUncertain } from '../actions/automatic-judge.ts';
 import { recoverUnstartedReviewer, stopSavedReviewer } from '../reviewers/runtime.ts';
+import { localChildRunning } from '../runtime/child-local.ts';
 import { savedReviewerOwner } from './reviewer-owner.ts';
 import type { SavedActionContext, SavedTrialRow } from './context.ts';
 
@@ -47,6 +48,27 @@ const settleRetainedReviewer = async (run: FailedAction, trial: SavedTrialRow) =
   }
 };
 
+/**
+ * Prove every retained unit stopped. A sibling local child may still be running while
+ * this slot fails; its own slot proves its stop, so the rest still settle.
+ */
+const settleStoppedUnits = async (run: FailedAction, units: string[]) => {
+  for (const unit of units) {
+    if (localChildRunning(unit)) {
+      console.error(
+        JSON.stringify({
+          event: 'controller_saved_stop_unproven',
+          execution_id: run.scope.execution_id,
+          unit,
+          message: 'A controller-local child is still running for this unit.',
+        }),
+      );
+      continue;
+    }
+    await run.confirm(unit);
+  }
+};
+
 /** Lease loss stops original reviewer processes but never authorizes replacement or deletion. */
 export const settleFailedAction = async (run: FailedAction) => {
   const { pool, scope, action } = run;
@@ -59,9 +81,9 @@ export const settleFailedAction = async (run: FailedAction) => {
       await markControllerReviewerUncertain(pool, scope, trial.trial_id);
     }
   }
-  for (const unit of new Set(retained.trials.map((trial) => run.trialUnit(trial.trial_id)))) {
-    await run.confirm(unit);
-  }
+  await settleStoppedUnits(run, [
+    ...new Set(retained.trials.map((trial) => run.trialUnit(trial.trial_id))),
+  ]);
   for (const trial of retained.trials) {
     await settleRetainedReviewer(run, trial);
   }
