@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 import socket
+from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 
@@ -121,12 +122,9 @@ def _sanitize_compose_project(name):
     return re.sub(r'[^a-z0-9_-]', '-', name)
 
 
-def trial_sandbox_report(environment_module, kind, trial_name, provider_settings):
-    """The sandbox Harbor created for a trial, as the controller's opaque record needs it."""
+def trial_sandbox_report(kind, trial_name, provider_settings):
+    """A local Docker sandbox at its start; a provider reports later, after creation."""
     session_id = f'{trial_name}__env'
-    report = getattr(environment_module, 'sandbox_report', None)
-    if report is not None:
-        return report(session_id)
     if kind in ('docker', 'local'):
         settings = provider_settings or {'labels': {}}
         return {
@@ -135,6 +133,19 @@ def trial_sandbox_report(environment_module, kind, trial_name, provider_settings
             'labels': settings.get('labels', {}),
         }
     return None
+
+
+def sandbox_report_message(scope, report, timestamp):
+    """The trial identity a provider report rides on; the controller grants it here."""
+    return {
+        'event': 'trial_sandbox',
+        'timestamp': timestamp,
+        'harbor_trial_id': scope['harbor_trial_id'],
+        'trial_id': scope['trial_id'],
+        'attempt': scope['attempt'],
+        'harbor_directory': scope['harbor_directory'],
+        'sandbox': report,
+    }
 
 
 def install_sigterm_handler():
@@ -264,6 +275,28 @@ async def main():
     bridge = handoff_module.HostBridge(reader, writer)
     handoff_module.install_task_handoff(bridge)
 
+    # Harbor emits its start hook before it creates a sandbox, so a provider's
+    # identity arrives here after creation and the controller grants it then.
+    trial_scopes = {}
+
+    async def report_sandbox(report, session_id):
+        scope = trial_scopes.get(session_id)
+        if scope is None:
+            raise RuntimeError('A provider sandbox was reported before its trial started.')
+        message = sandbox_report_message(
+            scope,
+            report,
+            datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        )
+        reply = await bridge.request(message)
+        if reply.get('status') != 'recorded':
+            raise RuntimeError(
+                'The controller denied the provider sandbox; the trial is stopping.'
+            )
+
+    if provider:
+        environment_module.set_sandbox_reporter(report_sandbox)
+
     async def record_trial(event):
         message = {
             'harbor_trial_id': str(event.trial_id),
@@ -271,6 +304,13 @@ async def main():
         }
         if event.event == TrialEvent.START:
             selected_trial = names[event.config.trial_name]
+            if provider:
+                trial_scopes[f'{event.config.trial_name}__env'] = {
+                    'harbor_trial_id': str(event.trial_id),
+                    'trial_id': selected_trial['trial_id'],
+                    'attempt': selected_trial['attempt'],
+                    'harbor_directory': str(event.config.trials_dir / event.config.trial_name),
+                }
             message.update(
                 event='trial_started',
                 trial_id=selected_trial['trial_id'],
@@ -279,9 +319,7 @@ async def main():
                 scenario_id=Path(event.config.task.path).name,
                 harbor_directory=str(event.config.trials_dir / event.trial_name),
             )
-            report = trial_sandbox_report(
-                environment_module, kind, event.config.trial_name, provider_settings
-            )
+            report = trial_sandbox_report(kind, event.config.trial_name, provider_settings)
             if report is not None:
                 message['sandbox'] = report
         elif event.event == TrialEvent.CANCEL:

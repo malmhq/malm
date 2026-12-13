@@ -41,6 +41,7 @@ type HarborLaunchInput = {
   handleRequest: (value: JsonValue, requestId: string) => Promise<JsonValue>;
   cancelRequests: (error: Error) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
+  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>;
   onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
 };
 
@@ -147,6 +148,7 @@ const openLifecycle = (
         abort();
       },
       input.onTrialStart,
+      input.onTrialSandbox,
     );
   };
   // Attach rejection handlers immediately. A bad event stops Harbor, but we

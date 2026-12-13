@@ -189,7 +189,7 @@ test('a controller e2b run writes only the settings its environment reads', asyn
   }
 });
 
-test('an e2b task carries the one shared image definition and no task image', async () => {
+test('an e2b task carries the one shared image and the trial secret names', async () => {
   const config = evalConfigSchema.parse(
     JSON.parse(await readFile(join(fixtures, 'semver-pass/eval.json'), 'utf8')),
   );
@@ -218,6 +218,7 @@ test('an e2b task carries the one shared image definition and no task image', as
         config,
         candidate,
         provider: true,
+        environmentNames: ['EVAL_TOKEN'],
       });
       if (task === undefined) {
         throw new Error('The provider task was not written.');
@@ -255,6 +256,9 @@ test('an e2b task carries the one shared image definition and no task image', as
       const taskToml = await readFile(join(task, 'task.toml'), 'utf8');
       expect(taskToml).not.toContain('docker_image');
       expect(taskToml).toContain('workdir = "/workspace"');
+      // The sandbox resolves these names from the launcher's environment, so
+      // every command the agent runs holds the trial's own secrets.
+      expect(taskToml).toContain('env = { "EVAL_TOKEN" = "${EVAL_TOKEN}" }');
     });
   } finally {
     await rm(directory, { recursive: true, force: true });

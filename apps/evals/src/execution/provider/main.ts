@@ -89,7 +89,7 @@ const run = async (stdio: ControllerStdio) => {
       signal: cancellation.signal,
       effectiveConcurrency: 1,
       onAgentActivity: reportAgentActivity,
-      onTrialStart: async (value) => controller.start(value),
+      onTrialSandbox: async (value) => controller.sandbox(value),
       onTrialCompleted: async (trial) => controller.complete(trial, await readResources()),
     });
     const resources = await readResources();

@@ -14,7 +14,7 @@ import type {
   TrialRecord,
 } from '@malm/eval-contracts';
 import type { JsonValue } from '@malm/contracts';
-import { trialStartedSchema } from '../harbor/schemas/trial-lifecycle-event.schema.ts';
+import { trialSandboxSchema } from '../harbor/schemas/trial-lifecycle-event.schema.ts';
 
 type Transport = {
   replies: AsyncIterator<string>;
@@ -114,13 +114,10 @@ export const providerChannel = (
   }
   const consume = consumeReplies(state);
   return {
-    start: async (value: JsonValue): Promise<JsonValue> => {
-      const event = trialStartedSchema.parse(value);
+    sandbox: async (value: JsonValue): Promise<JsonValue> => {
+      const event = trialSandboxSchema.parse(value);
       if (event.trial_id !== scope.trial_id || event.attempt !== scope.attempt) {
-        throw new Error('Runtime requested a trial outside its controller scope.');
-      }
-      if (!event.sandbox) {
-        throw new Error('The provider sandbox was not reported with its trial start.');
+        throw new Error('Runtime reported a sandbox outside its controller scope.');
       }
       const request = controllerProviderTrialStartSchema.parse({
         protocol: 'controller_provider_v1',
@@ -133,11 +130,9 @@ export const providerChannel = (
         sandbox: providerSandboxReportSchema.parse(event.sandbox),
       });
       const reply = await sendRequest(state, request.request_id, request);
-      if (reply.status === 'denied') {
-        // Harbor must delete the sandbox it already created rather than run it ungranted.
-        throw new Error('Controller denied the provider sandbox; the launch is stopping.');
-      }
-      return null;
+      // A denial travels back to the launcher, which fails the trial so Harbor
+      // deletes the sandbox it created; the controller never runs it ungranted.
+      return { status: reply.status };
     },
     complete: async (
       trial: TrialRecord,

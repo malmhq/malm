@@ -25,8 +25,10 @@ SECRET_KEYS = {'name', 'host', 'header'}
 # E2B sandbox metadata keys are free text; Malm's intent label carries dots and a slash.
 LABEL_KEY = re.compile(r'[a-z0-9][a-z0-9._/-]{0,63}')
 MAX_LABEL_VALUE = 253
-# Sandboxes this process created, so the launcher's start hook can report the provider id.
-SANDBOX_REPORTS = {}
+# The launcher installs this to report a created sandbox and await the controller.
+# Harbor emits its trial start before it creates any sandbox, so the identity can
+# only reach the controller from here.
+SANDBOX_REPORTER = None
 HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?')
 HEADER = re.compile(r'[A-Za-z0-9-]{1,64}')
 SECRET_NAME = re.compile(r'[A-Za-z0-9_.-]{1,64}')
@@ -110,14 +112,15 @@ def secret_rule(model_secret, fill):
     }
 
 
+def set_sandbox_reporter(reporter):
+    """Install the launcher's acknowledgement of a sandbox this process created."""
+    global SANDBOX_REPORTER
+    SANDBOX_REPORTER = reporter
+
+
 class MalmE2BEnvironment(E2BEnvironment):
     # Provider sandboxes run Malm's prepared image, which already carries the agent.
     prepared_agent_image = True
-
-    @classmethod
-    def sandbox_report(cls, session_id):
-        """The sandbox this process created for a session, or None if it created none."""
-        return SANDBOX_REPORTS.get(session_id)
 
     @classmethod
     async def find_by_labels(cls, labels):
@@ -210,9 +213,19 @@ class MalmE2BEnvironment(E2BEnvironment):
             ),
             network=self._sandbox_create_network_options(),
         )
-        # The start hook reports this exact identity to the controller.
-        SANDBOX_REPORTS[self.session_id] = {
-            'kind': 'e2b',
-            'id': self._sandbox.sandbox_id,
-            'labels': dict(self._labels),
-        }
+
+    async def start(self, force_build):
+        """Create the sandbox, then report its identity before the agent may run."""
+        await super().start(force_build)
+        if SANDBOX_REPORTER is None:
+            return
+        # A denial raises here: Harbor records the trial failure and its
+        # finalization stops (deletes) the sandbox this call created.
+        await SANDBOX_REPORTER(
+            {
+                'kind': 'e2b',
+                'id': self._sandbox.sandbox_id,
+                'labels': dict(self._labels),
+            },
+            self.session_id,
+        )

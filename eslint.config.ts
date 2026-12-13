@@ -412,6 +412,20 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the provider sandbox report adds one hook and one
+    // branch to the local run and its request reader (tracked in #359).
+    files: [
+      'apps/evals/src/execution/execute-run.ts',
+      'apps/evals/src/execution/harbor/handoff/read-host-requests.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
+    },
+  },
+  {
     // Lint debt allowed during #144: the review and analysis children gain the Docker and
     // provider path without a structural rewrite (tracked in #359).
     files: [

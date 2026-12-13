@@ -31,6 +31,7 @@ export const readHostRequests = async (
   handle: (value: JsonValue, requestId: string) => Promise<JsonValue>,
   onFailure: (error: Error) => void,
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>,
+  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>,
 ) => {
   const lines = createInterface({ input: channel, crlfDelay: Infinity });
   const pending = new Set<Promise<void>>();
@@ -55,14 +56,22 @@ export const readHostRequests = async (
     received.add(requestId);
     const message = hostBodySchema.parse(body);
     try {
-      const result = envelope.event.startsWith('trial_')
-        ? {
-            trial_id: await recordEvent(message),
-            ...(envelope.event === 'trial_started' && onTrialStart
-              ? { placement: await onTrialStart(message) }
-              : {}),
-          }
-        : await handle(message, requestId);
+      let result: unknown;
+      if (envelope.event === 'trial_sandbox') {
+        if (!onTrialSandbox) {
+          throw new Error('The runtime reported a provider sandbox outside a provider run.');
+        }
+        result = await onTrialSandbox(message);
+      } else if (envelope.event.startsWith('trial_')) {
+        result = {
+          trial_id: await recordEvent(message),
+          ...(envelope.event === 'trial_started' && onTrialStart
+            ? { placement: await onTrialStart(message) }
+            : {}),
+        };
+      } else {
+        result = await handle(message, requestId);
+      }
       await reply({ request_id: requestId, ...hostReplySchema.parse(result) });
     } catch (error) {
       await reply({

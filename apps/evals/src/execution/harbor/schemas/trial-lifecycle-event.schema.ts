@@ -16,6 +16,14 @@ export const trialStartedSchema = z
     sandbox: providerSandboxReportSchema.optional(),
   })
   .strict();
+/** A provider creates its sandbox after the start hook; this reports it for the grant. */
+export const trialSandboxSchema = trialStartedSchema
+  .omit({ event: true, scenario_id: true, coding_agent_index: true, sandbox: true })
+  .extend({
+    event: z.literal('trial_sandbox'),
+    sandbox: providerSandboxReportSchema,
+  })
+  .strict();
 export const trialCancelledSchema = z
   .object({ ...fields, event: z.literal('trial_cancelled') })
   .strict();

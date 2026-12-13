@@ -17,11 +17,13 @@ const taskToml = ({
   scenario,
   directMcp,
   provider,
+  environmentNames,
 }: {
   candidate: PreparedEvalCandidate;
   scenario: EvalScenario;
   directMcp: boolean;
   provider: boolean;
+  environmentNames: readonly string[];
 }): string => {
   const mcp =
     candidate.kind === 'mcp-stdio'
@@ -47,7 +49,14 @@ const taskToml = ({
     candidate.kind === 'mcp-http'
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth && !directMcp ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
       : '';
-  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? '' : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
+  // A provider resolves these names from the launcher's environment at sandbox
+  // creation, so every command the agent runs inherits the trial's secrets.
+  // Only the names travel; the values stay in the launcher process.
+  const providerEnvironment =
+    provider && environmentNames.length > 0
+      ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${name}}`)}`).join(', ')} }\n`
+      : '';
+  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
 export const writeScenarioTasks = async (input: {
@@ -61,6 +70,8 @@ export const writeScenarioTasks = async (input: {
   directMcp?: boolean;
   /** A hosted provider builds the image from the shared definition, not from a task image. */
   provider?: boolean;
+  /** The trial's own secret names a provider resolves into every sandbox command. */
+  environmentNames?: readonly string[];
 }): Promise<string[]> => {
   const tasks: string[] = [];
   const debriefTemplate = await readFile(
@@ -105,6 +116,7 @@ export const writeScenarioTasks = async (input: {
         scenario,
         directMcp: input.directMcp ?? false,
         provider: input.provider === true,
+        environmentNames: input.environmentNames ?? [],
       }),
       { mode: 0o600 },
     );
