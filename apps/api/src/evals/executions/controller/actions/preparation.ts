@@ -48,7 +48,6 @@ export const claimControllerPreparation = (
       state: 'claimed',
       artifact_sha256: claim.artifact,
       resources: claim.resources,
-      lease_expires_at: new Date(Date.now() + 120000).toISOString(),
     });
     await ensureControllerExecutionState(client, scope);
     await client.execute(

@@ -5,7 +5,6 @@ import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
   controllerTrialCheckpointSchema,
   controllerScopeSchema,
-  sandboxProofSchema,
   nativeCheckpointLimits,
   checkpointReferenceSchema,
   controllerTrialVerdictSchema,
@@ -13,7 +12,7 @@ import {
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from '../ownership.ts';
-import { sandbox } from '../sandbox/adapter.ts';
+import { intentArtifact } from '../sandbox/identity.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import type { controllerAttemptRowSchema } from '../ownership.schema.ts';
 import { controllerCaptureWork } from './work.ts';
@@ -26,7 +25,6 @@ import { trialCaptureKey } from './verify.ts';
 type State = z.infer<typeof trialCaptureStateSchema>;
 type AttemptRow = z.infer<typeof controllerAttemptRowSchema>;
 type Manifest = z.infer<typeof controllerTrialCheckpointSchema>;
-type StopProof = z.infer<typeof sandboxProofSchema>;
 type CaptureWork = z.infer<typeof controllerCaptureWorkSchema>;
 type Reference = z.infer<typeof checkpointReferenceSchema>;
 type Verdict = z.infer<typeof controllerTrialVerdictSchema>;
@@ -35,7 +33,7 @@ export const conflict = () =>
 
 export const persist = (client: Transaction, scope: ControllerScope, state: State) =>
   client.execute(
-    sql`UPDATE malm.attempts SET capture=${toJsonValue(state)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND controller_epoch=${scope.controller_epoch}`,
+    sql`UPDATE malm.attempts SET capture=${toJsonValue(state)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid`,
   );
 
 const charge = async (
@@ -54,20 +52,18 @@ const charge = async (
   state.reserved_operations -= reservedOperations;
 };
 
-/** True unless the attempt holds a reserved capture for the sandbox the fresh stop proof is for. */
-const captureHoldDiffers = (state: State, row: AttemptRow, proof: StopProof) =>
+/** True unless the attempt holds a reserved capture for a recorded sandbox. */
+const captureHoldDiffers = (state: State, row: AttemptRow) =>
   state.manifest ||
   state.state !== 'reserved' ||
   !['finalizing', 'unknown'].includes(row.status) ||
   !row.launch_intent ||
-  !row.sandbox ||
-  !sandbox.stopped(proof, row.sandbox) ||
-  Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000;
+  !row.sandbox;
 
 const manifestAttemptDiffers = (manifest: Manifest, scope: ControllerScope, row: AttemptRow) =>
   controllerScopeSchema.keyof().options.some((key) => manifest[key] !== scope[key]) ||
   !row.launch_intent ||
-  manifest.release_hash !== sandbox.artifact(row.launch_intent) ||
+  manifest.release_hash !== intentArtifact(row.launch_intent) ||
   manifest.sequence !== 1 ||
   !['completed', 'failed', 'cancelled', 'unknown'].includes(manifest.status);
 
@@ -81,10 +77,9 @@ const manifestWorkDiffers = (manifest: Manifest, work: CaptureWork) =>
 export const planTrialCapture = (
   pool: Database,
   scope: ControllerScope,
-  capture: { manifest: Manifest; stop: StopProof },
+  capture: { manifest: Manifest },
 ) =>
   withControllerAttempt(pool, scope, async (client, row) => {
-    const { stop } = capture;
     const manifest = controllerTrialCheckpointSchema.parse(capture.manifest);
     if (!row.task_may_have_started) {
       throw conflict();
@@ -94,12 +89,11 @@ export const planTrialCapture = (
     if (state.sha256 === hash) {
       return state;
     }
-    const proof = sandboxProofSchema.parse(stop);
     const work = await controllerCaptureWork(client, scope);
     // Only the runtime renews the trial lease, so expiry marks a held attempt `unknown` while
-    // its capture is still running. The fresh stop proof checked below is the hold evidence.
+    // its capture is still running. The reserved capture checked below is the hold evidence.
     if (
-      captureHoldDiffers(state, row, proof) ||
+      captureHoldDiffers(state, row) ||
       manifestAttemptDiffers(manifest, scope, row) ||
       manifestWorkDiffers(manifest, work) ||
       bytes.byteLength > nativeCheckpointLimits.metadata
@@ -109,7 +103,6 @@ export const planTrialCapture = (
     validateNativeFileScope(manifest, [work.selected]);
     state.manifest = manifest;
     state.sha256 = hash;
-    state.stop_proof = proof;
     state.state = 'uploading';
     await persist(client, scope, state);
     await client.execute(

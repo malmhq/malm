@@ -137,7 +137,7 @@ export const gradeMtestObservation = (input: {
     before.source_sha256 !== after.source_sha256 ||
     before.config_sha256 !== after.config_sha256 ||
     before.artifact_sha256 !== after.artifact_sha256 ||
-    Date.parse(before.observed_at) >= Date.parse(after.stopped_at) ||
+    Date.parse(before.observed_at) >= Date.parse(after.observed_at) ||
     !bindingMatches(before, binding) ||
     !bindingMatches(after, binding)
   ) {

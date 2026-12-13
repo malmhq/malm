@@ -55,13 +55,7 @@ export const readObservationConnection = async (
     const [owned] = await client
       .select({ trial_id: attempts.trial_id })
       .from(attempts)
-      .where(
-        and(
-          attemptKey(scope),
-          eq(attempts.controller_id, scope.controller_id),
-          eq(attempts.controller_epoch, scope.controller_epoch),
-        ),
-      );
+      .where(and(attemptKey(scope), eq(attempts.controller_id, scope.controller_id)));
     if (!owned) {
       throw new ApiError(
         409,

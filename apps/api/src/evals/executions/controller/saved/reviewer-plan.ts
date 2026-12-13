@@ -20,7 +20,6 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
       execution_id: run.scope.execution_id,
       request_id: run.scope.request_id,
       controller_id: run.scope.controller_id,
-      controller_epoch: run.scope.action_revision,
       trial_id: trial.trial_id,
       attempt: trial.attempt,
       purpose: 'judge',

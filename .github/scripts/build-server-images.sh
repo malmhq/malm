@@ -43,9 +43,7 @@ platform=linux/$arch
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
-# One source for the pinned skopeo: the CLI's own push tool.
-skopeo_image=$(sed -n "s/^  '\(quay\.io\/skopeo\/stable:[^']*\)';\$/\1/p" apps/cli/src/server/images.ts)
-[ -n "$skopeo_image" ] || { echo 'error: no pinned skopeo image found.' >&2; exit 1; }
+skopeo_image='quay.io/skopeo/stable:v1.19.0@sha256:77e6c8901f6976bdfa87b8b14c40b96de754794c492d8ed295f77fba1454a4ab'
 
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/malm-server-images.XXXXXX")
 trap 'docker rm --force malm-ci-registry >/dev/null 2>&1 || true; rm -rf -- "$work"' EXIT

@@ -34,7 +34,6 @@ export const captureIdentity = async (
     identity: {
       ...scope,
       protocol: 'trial_capture_v1' as const,
-      owner_epoch: scope.controller_epoch,
       schema_version: 1 as const,
       evaluation_id: work.evaluation_id,
       action_revision: work.work_request.action_revision,

@@ -28,7 +28,6 @@ export type SavedActionHold = {
   eligible: boolean;
   owner: SavedActionOwner;
 };
-const lease = () => new Date(Date.now() + 120000).toISOString();
 const stale = () =>
   new ApiError(409, 'EXECUTION_OWNERSHIP_STALE', 'Preserve the original judge allocation.');
 
@@ -168,7 +167,6 @@ const claimedReviewAction = (
           artifact_sha256: artifact,
           resources: automaticJudgeResources,
           saved: { active: false },
-          lease_expires_at: lease(),
         },
   );
 
@@ -219,29 +217,20 @@ export const withSavedControllerAction = <T>(
       row.organization_live &&
       !row.cancelled &&
       owner.action.state !== 'unknown' &&
-      owner.action.state !== 'finished' &&
-      Date.parse(owner.action.lease_expires_at) > Date.now();
+      owner.action.state !== 'finished';
     return work({ client, row, action: owner.action, eligible, owner });
   });
 
-export const renewAutomaticJudge = (pool: Database, scope: Scope, trial?: string) =>
-  withSavedControllerAction(
-    pool,
-    { scope, trial },
-    async ({ client, row, action, eligible, owner }) => {
-      if (action.automatic_trial_id && action.state === 'unknown') {
-        return row.organization_live && !row.cancelled;
-      }
-      if (!action.automatic_trial_id || !eligible || owner.source === 'action') {
-        return false;
-      }
-      await persistSavedAction(client, scope, {
-        owner,
-        action: { ...action, lease_expires_at: lease() },
-      });
-      return true;
-    },
-  );
+/** Whether the review may keep acting: its organization is live and nothing cancelled it. */
+export const checkAutomaticJudge = (pool: Database, scope: Scope, trial?: string) =>
+  withSavedControllerAction(pool, { scope, trial }, ({ row, action, eligible, owner }) => {
+    if (action.automatic_trial_id && action.state === 'unknown') {
+      return Promise.resolve(row.organization_live && !row.cancelled);
+    }
+    return Promise.resolve(
+      Boolean(action.automatic_trial_id && eligible && owner.source !== 'action'),
+    );
+  });
 
 export const markAutomaticJudgeUncertain = (pool: Database, scope: Scope, trial?: string) =>
   withSavedControllerAction(pool, { scope, trial }, async ({ client, action, owner }) => {

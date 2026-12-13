@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ApiError } from '@malm/contracts';
-import { markControllerActionUncertain, renewControllerAction } from '../actions/ownership.ts';
+import { markControllerActionUncertain, checkControllerAction } from '../actions/ownership.ts';
 import { failControllerPreparation } from '../actions/preparation.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { secretUnavailable } from '../../../../secrets/policy.ts';
@@ -57,7 +57,7 @@ export const claimCredentials = async (
 
 export type CredentialPolicy = NonNullable<Awaited<ReturnType<typeof claimCredentials>>>['policy'];
 
-/** Renews a claimed grant's lease; a refused renewal aborts the preparation. */
+/** Re-checks a claimed grant; a refused check aborts the preparation. */
 export const heartbeat = (
   context: PreparationContext,
   {
@@ -70,7 +70,7 @@ export const heartbeat = (
     while (!context.signal.aborted && work.controller_action.state === 'claimed') {
       await delay(15000, undefined, { signal: context.signal }).catch(() => {});
       context.signal.throwIfAborted();
-      if (!(await renewControllerAction(context.pool, context.action.scope, policy))) {
+      if (!(await checkControllerAction(context.pool, context.action.scope, policy))) {
         lifetime.abort();
       }
     }

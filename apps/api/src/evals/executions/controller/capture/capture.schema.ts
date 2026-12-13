@@ -27,7 +27,6 @@ export const controllerOutcomeSchema = z
         })
         .strict(),
     ]),
-    proof: sandboxProofSchema,
     directory: z.string().startsWith('/'),
     member_completion_sha256: sha256Schema.optional(),
   })

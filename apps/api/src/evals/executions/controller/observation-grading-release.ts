@@ -50,13 +50,9 @@ const capturedByRelease = (after: SealedPair['after'], committed: CommittedRelea
   after.released_at === committed.proof.observed_at;
 
 export const assertBoundToRelease = (after: SealedPair['after'], committed: CommittedRelease) => {
-  const stop = committed.capture.stop_proof;
   if (
-    !stop ||
     !capturedByRelease(after, committed) ||
-    after.stop_proof_sha256 !== canonicalJson(toJsonValue(stop)).hash ||
-    after.sandbox_sha256 !== canonicalJson(toJsonValue(committed.sandbox)).hash ||
-    after.stopped_at !== stop.observed_at
+    after.sandbox_sha256 !== canonicalJson(toJsonValue(committed.sandbox)).hash
   ) {
     throw new Error('Saved observation is not bound to the committed release.');
   }

@@ -43,7 +43,6 @@ const scope = {
   attempt: 1,
   request_id: '30000000-0000-4000-8000-000000000001',
   controller_id: '40000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const proof = {
   identity: {
@@ -71,11 +70,6 @@ const released = {
     completed: [],
     active: null,
     verified: null,
-    stop_proof: {
-      identity: proof.identity,
-      node_runtime_absent: true,
-      observed_at: proof.observed_at,
-    },
     release_proof: proof,
     release_receipt_pending: true,
   },

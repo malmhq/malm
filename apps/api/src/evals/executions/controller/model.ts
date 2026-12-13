@@ -18,7 +18,6 @@ type Owner = {
   execution_id?: string;
   request_id?: string;
   controller_id?: string;
-  controller_epoch?: number;
   trial_id?: string;
   attempt?: number;
   purpose?: string;

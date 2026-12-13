@@ -1,7 +1,6 @@
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { LinearObservationReceipt, Sandbox, SandboxProof } from '@malm/eval-contracts';
-import type { LinearObservationStopBinding } from './observation.ts';
-import { sandbox } from './sandbox/adapter.ts';
+import type { LinearObservationReleaseBinding } from './observation.ts';
 
 /** The committed release fields the final read binds to; a superset is accepted. */
 export type ControllerTrialRelease = {
@@ -13,7 +12,6 @@ export type ControllerTrialRelease = {
       input_sha256: string;
     } | null;
     sha256: string | null;
-    stop_proof: SandboxProof | null;
   };
   proof: SandboxProof;
   sandbox: Sandbox;
@@ -29,31 +27,25 @@ const manifestDiffersFromBaseline = (
   manifest.config_sha256 !== sealed.config_sha256 ||
   manifest.input_sha256 !== sealed.source_sha256;
 
-/** The committed stop and release proof the final read binds to, or undefined on a mismatch. */
+/** The committed release proof the final read binds to, or undefined on a mismatch. */
 export const releaseBinding = (
   released: ControllerTrialRelease,
   sealed: LinearObservationReceipt,
-): LinearObservationStopBinding | undefined => {
+): LinearObservationReleaseBinding | undefined => {
   const { capture, proof } = released;
   const manifest = capture.manifest;
-  const stop = capture.stop_proof;
   if (
     !manifest ||
     !capture.sha256 ||
-    !stop ||
-    !sandbox.stopped(stop, released.sandbox) ||
     released.acknowledgementSha256 !== capture.sha256 ||
-    Date.parse(stop.observed_at) > Date.parse(proof.observed_at) ||
     manifestDiffersFromBaseline(manifest, sealed)
   ) {
     return undefined;
   }
   return {
     capture_sha256: capture.sha256,
-    stop_proof_sha256: canonicalJson(toJsonValue(stop)).hash,
     sandbox_sha256: canonicalJson(toJsonValue(released.sandbox)).hash,
     release_acknowledgement_sha256: released.acknowledgementSha256,
-    stopped_at: stop.observed_at,
     released_at: proof.observed_at,
   };
 };
