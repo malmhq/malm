@@ -138,7 +138,6 @@ test('a Compose server never runs kubectl to look for the Claude plan Secret', a
     account: () => ({ profile: 'local', allowLoopbackHttp: false }),
     mode: () => 'json',
     packageRoot: home,
-    sweepAfter: () => Promise.resolve(),
   });
   await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], { from: 'user' });
   write.mockRestore();
