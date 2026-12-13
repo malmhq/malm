@@ -16,8 +16,9 @@ environment, which is the default, and the hosted provider `e2b`. Each is a
 Harbor environment; the choice is one setting per organization, stored on the
 server.
 
-The choice selects where trials run. Reviews and analysis run on the server's
-Docker daemon, whichever sandbox you choose. `eval.json` has no sandbox field.
+The choice selects where trials run, and reviews and analysis run in the same
+kind of sandbox: a local container on Docker, or a sandbox of the provider you
+chose. `eval.json` has no sandbox field.
 
 ## List the options
 
@@ -92,10 +93,16 @@ like every other secret.
 
 ## Plan logins
 
-Plan logins are not available in this release. Every agent runs on the
-organization's `model` secret for its provider. A plan run on a hosted provider
-is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a
-hint to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
+A Claude plan or ChatGPT plan login runs on the local server. The CLI writes the
+execution's login under `MALM_HOME` (mode 0600), the controller stages it for the
+run, and a trial on local Docker uploads it into its container. The trial can
+read that login, as it can read a delivered model key, so Malm warns about it
+when a plan run is submitted on Docker: run code you do not trust on a hosted
+provider instead.
+
+A hosted provider cannot deliver a plan login. A plan run on a provider is
+refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
+to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
 ## Run trials on E2B
 
@@ -121,6 +128,9 @@ malm sandboxes use e2b --secret e2b
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
+- Reviews and analysis run in an E2B sandbox too, built the same way and stopped
+  as soon as the reviewer exits. The controller does not touch this machine's
+  Docker daemon for them.
 - The network is open by default, like a developer's own laptop.
 - Malm stores the organization's `model` secret in E2B's own secret store before
   the first run, under a name derived from the organization and provider. The

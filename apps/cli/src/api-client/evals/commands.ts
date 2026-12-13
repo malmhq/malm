@@ -14,6 +14,7 @@ import type { EvaluationCommandContext } from './command-context.ts';
 import { registerEvaluationSetup } from './setup-command.ts';
 import { registerEvaluationExecute } from './execute-command.ts';
 import { registerExecutionCommands } from './execution-commands.ts';
+import { sweepTerminalPlanSecrets } from './submission/plan-secret.ts';
 
 const evaluationIdOptionsSchema = executionIdsSchema.pick({ evaluation: true });
 
@@ -74,7 +75,7 @@ const registerEvaluationReads = (
 export const registerEvaluationCommands = ({
   program,
   ...options
-}: EvaluationCommandContext & { program: Command }) => {
+}: Omit<EvaluationCommandContext, 'sweepAfter'> & { program: Command }) => {
   const evaluations = program
     .command('eval')
     .description('Configure, submit and inspect server evaluations');
@@ -86,6 +87,9 @@ export const registerEvaluationCommands = ({
     .description('Start, read and cancel advisory analyses');
   const context: EvaluationCommandContext = {
     ...options,
+    sweepAfter: async () => {
+      await sweepTerminalPlanSecrets(options.account()).catch(() => undefined);
+    },
   };
   registerSavedExecutionActions(executions, context.account, context.mode);
   registerExecutionHistory(executions, context.account, context.mode);

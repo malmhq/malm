@@ -9,8 +9,9 @@ import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { runBoundedChild } from './runtime/child.ts';
 import { controllerRuntimeLocation } from './runtime/paths.ts';
 import { prepareRuntimeAssignment } from './runtime/assignment.ts';
+import { prepareRuntimeCredentials } from './runtime/credentials.ts';
 import { initializeRuntimeMembers, primaryRuntimeMember } from './runtime/members.ts';
-import { prepareProviderRuntime, withProviderStartDeadline } from './runtime/provider-runtime.ts';
+import { withProviderStartDeadline } from './runtime/provider-runtime.ts';
 import { dispatchRuntimeRequest } from './runtime/requests.ts';
 import { closeRuntimeSession, openRuntimeSession } from './runtime/session.ts';
 import type { RuntimeSession } from './runtime/session.ts';
@@ -110,7 +111,7 @@ const openOwnedRuntime = async ({
     })),
   );
   const first = primaryRuntimeMember(members, scope);
-  const provider = await prepareProviderRuntime({
+  const { provider, planLogin } = await prepareRuntimeCredentials({
     config,
     pool,
     scope,
@@ -129,6 +130,7 @@ const openOwnedRuntime = async ({
     runtime,
     stdio,
     provider,
+    ...(planLogin ? { planLogin } : {}),
   });
   const session = openRuntimeSession({
     config,

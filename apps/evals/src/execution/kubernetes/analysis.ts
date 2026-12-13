@@ -16,7 +16,8 @@ import {
   bundleEvidenceFiles,
 } from '../../results/analysis/bundles/analyze.ts';
 import { writeAnalysisFile } from '../../results/analysis/storage.ts';
-import { prepareReviewRuntime } from '../review/runtime/prepare-runtime.ts';
+import { executeProviderReview } from '../review/provider/execute.ts';
+import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { localReviewScratch } from './bounded-scope.ts';
@@ -84,13 +85,32 @@ try {
         ? {}
         : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
       signal: stop.signal,
-      prepareRuntime: () => prepareReviewRuntime(reviewer, stop.signal),
+      prepareRuntime: async () => {
+        if (input.provider) {
+          // A provider analysis builds its analyst sandbox from the pinned review recipe.
+          const pinned = await reviewRuntimeRecipe(reviewer);
+          return {
+            image_id: pinned.image,
+            client_version: pinned.clientVersion,
+            rewardkit_version: '0.2.3',
+          };
+        }
+        return prepareReviewRuntime(reviewer, stop.signal);
+      },
       execute: (job) =>
-        executeReview({
-          ...job,
-          forwardedModel: { base_url: input.model_base_url },
-          scratchRoot: localReviewScratch(input.directory),
-        }),
+        input.provider
+          ? executeProviderReview(job, {
+              directory: input.directory,
+              python: input.python,
+              provider: input.provider,
+            })
+          : executeReview({
+              ...job,
+              ...(input.plan_login_file
+                ? { planLogin: input.plan_login_file }
+                : { forwardedModel: { base_url: input.model_base_url } }),
+              scratchRoot: localReviewScratch(input.directory),
+            }),
     });
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original workspace.');

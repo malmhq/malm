@@ -156,8 +156,8 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
     writeOut(`Run directory ${runDirectory}`);
     writeOut('Starting the local server with Docker Compose; the first build takes a few minutes.');
     await startServer(baseLoop);
-    await addModelProvider(baseLoop, modelKey);
     const loop: MalmLoop = { ...baseLoop, apiKey: await readApiKey(home) };
+    await addModelProvider(loop, modelKey);
     const secret = providerSecretName(sandbox);
     if (secret !== null && sandbox.providerKeyEnv !== null && providerKey !== null) {
       await addSandboxSecret(loop, {

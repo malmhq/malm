@@ -22,6 +22,7 @@ import { controllerSavedIntentSchema } from './saved.schema.ts';
 import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
+import { prepareProviderReview } from '../reviewers/provider.ts';
 
 /** The sealed inputs one trial is graded from. */
 export type SavedInputs = Awaited<ReturnType<typeof readSavedInputs>>;
@@ -189,23 +190,61 @@ const launchAllowed = async (site: SavedTrialSite) => {
 /** The sealed reviewer entry every saved review runs. */
 const sealedReviewEntry = 'controller-judge.js' as const;
 
-const reviewInvocationFor = (site: SavedTrialSite, inputs: SavedInputs, launch: SavedLaunch) => {
-  const { run } = site;
-  const { model } = launch;
-  if (!model) {
-    return null;
+type PreparedProviderReview = Awaited<ReturnType<typeof prepareProviderReview>>;
+const noCleanup = () => Promise.resolve();
+
+/** A provider organization's reviewer runs in the sandbox its trials use. */
+const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
+  const { run, trial } = site;
+  if (!run.sandboxProvider) {
+    return Promise.resolve<PreparedProviderReview | undefined>(undefined);
   }
-  // Every reviewer runs in this controller's own container: no sandbox to place,
-  // no launch grant to take.
-  return controllerSavedJudgeInvocationSchema.parse({
-    ...inputs.invocation,
-    protocol: 'controller_saved_judge_v1',
-    reviewer: launch.agent,
-    placement: null,
-    python: run.config.CONTROLLER_PYTHON,
-    model_base_url: model.base_url,
-    model_nonce: model.nonce,
+  if (!agent) {
+    throw new Error('A provider review requires its frozen reviewer agent.');
+  }
+  return prepareProviderReview({
+    config: run.runtime,
+    pool: run.pool,
+    scope: run.scope,
+    agent,
+    provider: run.sandboxProvider,
+    directory: site.directory,
+    sessionId: trial.grade_id,
+    signal: run.workSignal,
   });
+};
+
+const reviewInvocationFor = async (
+  site: SavedTrialSite,
+  inputs: SavedInputs,
+  launch: SavedLaunch,
+) => {
+  const { run } = site;
+  const { model, planLogin } = launch;
+  if (!model) {
+    return { review: null, cleanup: noCleanup };
+  }
+  // Every reviewer runs in this controller's own container: local Docker runs this
+  // container's reviewer; a provider organization runs the sandbox its trials use.
+  const prepared = await providerReview(site, launch.agent);
+  const cleanup = prepared?.cleanup ?? noCleanup;
+  try {
+    const review = controllerSavedJudgeInvocationSchema.parse({
+      ...inputs.invocation,
+      protocol: 'controller_saved_judge_v1',
+      reviewer: launch.agent,
+      placement: null,
+      ...(prepared ? { provider: prepared.sandbox } : {}),
+      python: run.config.CONTROLLER_PYTHON,
+      model_base_url: model.base_url,
+      model_nonce: model.nonce,
+      ...(planLogin ? { plan_login_file: planLogin } : {}),
+    });
+    return { review, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 };
 
 /** The sealed child a queued trial runs: the offline grade or a controller-local review. */
@@ -213,7 +252,7 @@ const launchChildInput = (run: {
   site: SavedTrialSite;
   inputs: SavedInputs;
   launch: SavedLaunch;
-  review: ReturnType<typeof reviewInvocationFor>;
+  review: Awaited<ReturnType<typeof reviewInvocationFor>>['review'];
 }) => {
   const { site, inputs, review } = run;
   const base = { unit: site.unit, directory: site.target, local: true as const };
@@ -260,12 +299,17 @@ export const launchQueuedTrial = async (
     throw new Error('Saved launch grant is uncertain; inspect the original revision.');
   }
   await saveControllerFact(join(site.directory, 'launch-requested.json'), launch.expected);
-  const review = reviewInvocationFor(site, inputs, launch);
-  const result = await runBoundedChild(
-    run.runtime,
-    launchChildInput({ site, inputs, launch, review }),
-    run.workSignal,
-  );
+  const { review, cleanup } = await reviewInvocationFor(site, inputs, launch);
+  let result;
+  try {
+    result = await runBoundedChild(
+      run.runtime,
+      launchChildInput({ site, inputs, launch, review }),
+      run.workSignal,
+    );
+  } finally {
+    await cleanup();
+  }
   await saveControllerFact(join(site.directory, `grade-exit-${randomUUID()}.json`), result);
   run.confirm(site.unit);
   return true;

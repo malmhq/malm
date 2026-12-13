@@ -1,4 +1,6 @@
 import type { Database } from '../../../../database/connection.ts';
+import { dockerSandboxProvider } from '@malm/contracts';
+import { agentRunsOnPlan, planDisplayName } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
@@ -36,12 +38,6 @@ const providerModelRule = async ({
   providerKey: string;
   signal: AbortSignal;
 }): Promise<ProviderRuntime['modelSecret']> => {
-  if (member.work.plan_auth === true) {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'A Claude plan run needs Malm’s Kubernetes sandbox; a provider run is not supported yet.',
-    );
-  }
   const secret = await controllerModelSecret({
     pool,
     keysFile: config.CONNECTION_KEYS_FILE,
@@ -51,7 +47,7 @@ const providerModelRule = async ({
   if (secret.provider !== 'anthropic') {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or a Kubernetes sandbox.`,
+      `The ${secret.provider} model proxy is not wired for provider sandboxes yet; use a Claude model or the local Docker sandbox.`,
     );
   }
   const name = await ensureProviderModelSecret({
@@ -63,6 +59,26 @@ const providerModelRule = async ({
     signal,
   });
   return { name, host: new URL(modelProviderOrigin.anthropic).host, header: 'x-api-key' };
+};
+
+/**
+ * A provider's proxy owns the model credential, so a plan login has nowhere to go.
+ * Refuse it here, before any sandbox starts, with the API-key recovery step.
+ */
+export const requireProviderPlanSupport = (
+  provider: string,
+  plan: RuntimeMember['work']['plan'],
+) => {
+  if (!plan || provider === dockerSandboxProvider) {
+    return;
+  }
+  throw new ControllerOperationError(
+    'SANDBOX_FEATURE_UNSUPPORTED',
+    `A ${planDisplayName(plan)} plan run needs the local Docker sandbox; a provider run is not supported yet.`,
+    {
+      hint: `Plan logins work on the local Docker sandbox only. Add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then retry the execution on an API key.`,
+    },
+  );
 };
 
 /**
@@ -86,8 +102,8 @@ const deliveredModelKey = async ({
   if (modelKey !== 'delivered') {
     return '';
   }
-  // A plan run carries its own login; the provider secret is not its credential.
-  if (member.work.plan_auth === true) {
+  // An agent of the plan kind carries its own login; every other agent still needs its key.
+  if (agentRunsOnPlan(member.work.plan, member.agent)) {
     return '';
   }
   const secret = await controllerModelSecret({
@@ -121,6 +137,7 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
+  requireProviderPlanSupport(selection.provider, member.work.plan);
   const key =
     profile.keyEnv === null
       ? ''

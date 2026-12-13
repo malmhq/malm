@@ -20,11 +20,39 @@ PLAN_MODEL_ALIAS_ENV_NAMES = (
     'CLAUDE_CODE_SUBAGENT_MODEL',
 )
 
+# The private plan login a delivered run uploads before the agent starts.
+PLAN_LOGIN_DIRECTORY = '/run/malm-plan'
+
 # The candidate install: the script, its uploads and a log the evidence keeps.
 MALM_INSTALL_DIRECTORY = '/opt/malm/install'
 MALM_UPLOAD_DIRECTORY = f'{MALM_INSTALL_DIRECTORY}/upload'
 # The marker the launcher turns into a trial setup failure, never a grade.
 MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
+
+
+async def upload_plan_login(environment, source, target):
+    """Upload the controller's private plan login and keep it private to the agent user."""
+    path = Path(source)
+    if not path.is_file():
+        raise RuntimeError('The plan login file is missing from the controller.')
+    owner = str(environment.default_user) if environment.default_user is not None else 'root'
+    directory = str(Path(target).parent)
+    prepared = await environment.exec(
+        'mkdir -p ' + shlex.quote(directory)
+        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(directory)
+        + ' && chmod 700 ' + shlex.quote(directory),
+        user='root',
+    )
+    if prepared.return_code != 0:
+        raise RuntimeError('Could not create the plan login directory in the sandbox.')
+    await environment.upload_file(path, target)
+    protected = await environment.exec(
+        'chown ' + shlex.quote(owner) + ' ' + shlex.quote(target)
+        + ' && chmod 600 ' + shlex.quote(target),
+        user='root',
+    )
+    if protected.return_code != 0:
+        raise RuntimeError('Could not protect the plan login in the sandbox.')
 
 
 def _redact(text, secrets):
@@ -226,8 +254,12 @@ class DirectModelCredential:
 
 
 class DirectClaudeCode(DirectModelCredential, ClaudeCode):
-    def __init__(self, *args, mounted_oauth_token_path=None, plan_grant_env=None, **kwargs):
+    def __init__(
+        self, *args, mounted_oauth_token_path=None, plan_login_file=None, plan_grant_env=None, **kwargs
+    ):
         self._mounted_oauth_token_path = mounted_oauth_token_path
+        # A local Docker trial uploads this host file; a mounted pod does not.
+        self._plan_login_file = plan_login_file
         # Only the gateway grant's env var name is saved, never the grant itself.
         self._plan_grant_env = plan_grant_env
         self._workdir = None
@@ -313,6 +345,10 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         return f"echo {shlex.quote(json.dumps({'mcpServers': servers}, indent=2))} > $CLAUDE_CONFIG_DIR/.claude.json"
 
     async def setup(self, environment):
+        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_oauth_token_path
+            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:
@@ -323,9 +359,13 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
 
 
 class PreparedCodex(DirectModelCredential, Codex):
-    def __init__(self, *args, mcp_env_vars=None, mounted_auth_json_path=None, **kwargs):
-        # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod.
+    def __init__(
+        self, *args, mcp_env_vars=None, mounted_auth_json_path=None, plan_login_file=None, **kwargs
+    ):
+        # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod,
+        # or uploaded into a local Docker trial from this host file.
         self._mounted_auth_json_path = mounted_auth_json_path
+        self._plan_login_file = plan_login_file
         super().__init__(*args, **kwargs)
         self.mcp_env_vars = mcp_env_vars or []
 
@@ -338,6 +378,10 @@ class PreparedCodex(DirectModelCredential, Codex):
         return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
 
     async def setup(self, environment):
+        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_auth_json_path
+            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:

@@ -220,7 +220,7 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
   const outcome = await malmCommand(loop, {
     label: 'model-secret-add',
     args: [
-      '--json',
+      ...accountArguments(),
       'secrets',
       'add',
       'anthropic',
@@ -230,7 +230,7 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
       modelProviderKeyEnv,
     ],
     cwd: loop.repoRoot,
-    useApiKey: false,
+    useApiKey: true,
     environment: { [modelProviderKeyEnv]: key },
   });
   if (outcome.code !== 0) {
@@ -272,7 +272,7 @@ export const addSandboxSecret = async (
   const outcome = await malmCommand(loop, {
     label: `sandbox-secret-${secret.name}`,
     args: [
-      '--json',
+      ...accountArguments(),
       'secrets',
       'add',
       secret.name,
@@ -282,7 +282,7 @@ export const addSandboxSecret = async (
       secret.keyEnv,
     ],
     cwd: loop.repoRoot,
-    useApiKey: false,
+    useApiKey: true,
     environment: { [secret.keyEnv]: secret.key },
   });
   if (outcome.code !== 0) {
