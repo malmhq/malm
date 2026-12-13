@@ -134,7 +134,7 @@ export const createTelemetry = (
       context = trace.setSpanContext(context, {
         traceId: parsed.data.slice(3, 35),
         spanId: parsed.data.slice(36, 52),
-        traceFlags: parseInt(parsed.data.slice(53), 16) & TraceFlags.SAMPLED,
+        traceFlags: Number.parseInt(parsed.data.slice(53), 16) & TraceFlags.SAMPLED,
         isRemote: true,
       });
     }
@@ -205,7 +205,6 @@ export const createTelemetry = (
         evaluation_id: string;
         execution_id: string;
         request_id: string;
-        owner_epoch?: number;
       },
       parent: string | undefined,
       work: () => Promise<T>,
@@ -217,7 +216,6 @@ export const createTelemetry = (
         'malm.evaluation.id': scope.evaluation_id,
         'malm.execution.id': scope.execution_id,
         'malm.request.id': scope.request_id,
-        ...(scope.owner_epoch === undefined ? {} : { 'malm.owner_epoch': scope.owner_epoch }),
       });
       const log = (event: string, outcome: string) => {
         try {

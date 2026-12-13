@@ -1,6 +1,5 @@
 {
   "name": "Local server semver pass fixture",
-  "evaluation_id": "local-server-semver-pass",
   "company": {
     "id": "malm",
     "name": "Malm",

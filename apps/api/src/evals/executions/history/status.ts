@@ -3,12 +3,12 @@ import {
   checkpointReferenceSchema,
   controllerExecutionResultHeadSchema,
   controllerResultHeadSchema,
-  kubernetesExecutionStatusSchema,
+  executionStatusDetailSchema,
   type executionCapacityWaitSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type {
-  kubernetesStatusExecutionSchema,
+  statusDetailExecutionSchema,
   ExecutionAttemptStatusRow,
   ExecutionReviewStatusRow,
 } from './status.schema.ts';
@@ -18,9 +18,9 @@ import { countReviews } from './status-reviews.ts';
 
 type Attempt = ExecutionAttemptStatusRow;
 type Review = ExecutionReviewStatusRow;
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
-type Status = z.infer<typeof kubernetesExecutionStatusSchema>;
-type KubernetesStatusInput = {
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
+type Status = z.infer<typeof executionStatusDetailSchema>;
+type StatusDetailInput = {
   execution: Execution;
   attempts: Attempt[];
   reviews: Review[];
@@ -82,7 +82,7 @@ const cleanupWaitExplanation = (
 
 // Only queued trials wait on capacity; a recorded wait on a stopped execution is stale.
 const capacityExplanation = (
-  input: KubernetesStatusInput,
+  input: StatusDetailInput,
   trials: Status['trials'],
   total: number,
 ): Status['wait'] =>
@@ -108,7 +108,7 @@ const resultHead = (value: unknown): ResultHead | null => {
   return reportHead.success ? reportHead.data : singleHead.success ? singleHead.data : null;
 };
 
-const headScopeMatches = (head: ResultHead, input: KubernetesStatusInput) => {
+const headScopeMatches = (head: ResultHead, input: StatusDetailInput) => {
   const { execution } = input;
   return (
     head.org_id === execution.org_id &&
@@ -121,7 +121,7 @@ const headScopeMatches = (head: ResultHead, input: KubernetesStatusInput) => {
   );
 };
 
-const reportState = (input: KubernetesStatusInput, cleanupPending: boolean) => {
+const reportState = (input: StatusDetailInput, cleanupPending: boolean) => {
   const head = resultHead(input.report.head);
   const checkpoint = checkpointReferenceSchema.safeParse(input.report.checkpoint);
   const ready =
@@ -186,7 +186,7 @@ const executionStage = (
         (activeFinalization ? 'finalizing' : execution.status));
 };
 
-export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
+export const buildStatusDetail = (input: StatusDetailInput): Status => {
   const { execution, attempts } = input;
   const total = Math.max(
     execution.selection_manifest?.count ?? execution.selected_trials.length,
@@ -205,7 +205,7 @@ export const buildKubernetesStatus = (input: KubernetesStatusInput): Status => {
     cleanupPending,
     waitExplanation !== null || reviewActive,
   );
-  return kubernetesExecutionStatusSchema.parse({
+  return executionStatusDetailSchema.parse({
     observed_at: latest([
       ...times.claimedAt,
       ...times.startedAt,

@@ -61,18 +61,14 @@ export const markTrialUncertain = (pool: Database, scope: ControllerScope) =>
       .where(attemptKey(scope));
   });
 
-/** The runtime group, systemd unit and its slice must all name this attempt. */
+/** The runtime group and unit must both name this attempt. */
 const noStartUnitMismatch = (scope: ControllerScope, proof: NoStartProof) => {
   const scopeHash = canonicalJson(toJsonValue(scope)).hash;
   const group = proof.runtime_group;
-  const unit = 'malm-kube-' + (group ? controllerRuntimeGroupId(group) : scopeHash.slice(0, 32));
-  // An in_cluster host is identified by its runner field, not by the absence
-  // of a systemd group; `'runner' in proof.host` narrows to that literal.
-  const hostGroup = 'runner' in proof.host ? undefined : proof.host.group;
+  const unit = 'malm-trial-' + (group ? controllerRuntimeGroupId(group) : scopeHash.slice(0, 32));
   return (
     (group && !group.some((member) => canonicalJson(toJsonValue(member)).hash === scopeHash)) ||
-    proof.host.unit !== unit ||
-    (hostGroup !== undefined && hostGroup !== '/system.slice/' + unit + '.service')
+    proof.host.unit !== unit
   );
 };
 

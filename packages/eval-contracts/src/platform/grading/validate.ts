@@ -28,8 +28,6 @@ export const validateGradeBaseline = (
   if (
     !isDeepStrictEqual(manifest.baseline, request.baseline) ||
     canonicalJson(toJsonValue(baseline)).hash !== request.baseline.manifest_sha256 ||
-    manifest.source_owner_epoch !==
-      ('source_owner_epoch' in baseline ? baseline.source_owner_epoch : baseline.owner_epoch) ||
     manifest.org_id !== baseline.org_id ||
     manifest.evaluation_id !== baseline.evaluation_id ||
     manifest.execution_id !== baseline.execution_id ||
@@ -41,7 +39,6 @@ export const validateGradeBaseline = (
     manifest.request_id !== request.request_id ||
     manifest.action_revision !== request.action_revision ||
     manifest.action_revision <= baseline.action_revision ||
-    manifest.owner_epoch <= baseline.owner_epoch ||
     !['completed', 'failed', 'cancelled'].includes(baseline.status) ||
     baseline.attempts.some((attempt) => ['queued', 'running'].includes(attempt.status)) ||
     (request.action === 'render' &&

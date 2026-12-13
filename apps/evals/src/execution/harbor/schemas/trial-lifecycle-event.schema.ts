@@ -12,7 +12,7 @@ export const trialStartedSchema = z
     scenario_id: z.string().min(1),
     coding_agent_index: z.number().int().nonnegative(),
     harbor_directory: z.string().min(1),
-    /** A provider sandbox reports the identity it created; Kubernetes has none. */
+    /** A provider sandbox reports the identity it created. */
     sandbox: providerSandboxReportSchema.optional(),
   })
   .strict();

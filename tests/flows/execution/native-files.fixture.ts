@@ -277,7 +277,6 @@ export const seal = (w: World, editEnvelope: (envelope: Envelope, keep: Keep) =>
     execution_id: id(3),
     worker_id: id(5),
     request_id: id(6),
-    owner_epoch: 1,
     action_revision: 1,
     sequence: 1,
     status: w.status,

@@ -13,13 +13,6 @@ from pathlib import Path
 from harbor.models.trajectories.trajectory import Trajectory
 
 
-PLAN_MODEL_ALIAS_ENV_NAMES = (
-    'ANTHROPIC_DEFAULT_HAIKU_MODEL',
-    'ANTHROPIC_DEFAULT_SONNET_MODEL',
-    'ANTHROPIC_DEFAULT_OPUS_MODEL',
-    'CLAUDE_CODE_SUBAGENT_MODEL',
-)
-
 # The private plan login a delivered run uploads before the agent starts.
 PLAN_LOGIN_DIRECTORY = '/run/malm-plan'
 
@@ -63,25 +56,6 @@ def _redact(text, secrets):
     return text
 
 
-def plan_agent_binding(planned_agent, binding, environ=None):
-    """Point a planned Claude plan agent at the gateway without saving its grant."""
-    source = os.environ if environ is None else environ
-    grant = source.get(binding['credential_env'], '')
-    if not grant:
-        raise RuntimeError('The Claude plan gateway grant is unavailable')
-    agent = planned_agent.model_copy(deep=True)
-    agent.env['ANTHROPIC_BASE_URL'] = binding['base_url']
-    # Harbor saves AgentConfig.env to the trial's config.json, so only the grant's
-    # env var name is saved; the agent builds the custom header at exec time.
-    agent.kwargs['plan_grant_env'] = binding['credential_env']
-    # _resolve_auth_env() returns {}, so Harbor's custom-base alias block never
-    # runs; pin every tier to the trial's model or background/subagent calls
-    # would use others and the gateway would reject them.
-    for name in PLAN_MODEL_ALIAS_ENV_NAMES:
-        agent.env[name] = agent.model_name
-    return agent
-
-
 def with_mounted_codex_auth(path, command):
     """Link Codex's auth.json to the mounted plan file; its content never enters argv, env or stdin."""
     return (
@@ -107,7 +81,7 @@ def direct_agent_environment(import_path, target, base_url):
 def prepared_agent_image(environment):
     """True when the sandbox image already carries the agent at its exact version.
 
-    Malm's Kubernetes and provider images are prepared, so Harbor's install
+    Malm's provider images are prepared, so Harbor's install
     step, which needs network access, is replaced by a version check. Any other
     sandbox keeps Harbor's own behaviour.
     """
@@ -115,13 +89,8 @@ def prepared_agent_image(environment):
 
 
 def with_mounted_oauth_token(path, command):
-    """Read the plan token inside the pod; its value never enters argv, env or stdin."""
+    """Read the plan token inside the sandbox; its value never enters argv, env or stdin."""
     return 'export CLAUDE_CODE_OAUTH_TOKEN="$(cat ' + shlex.quote(path) + ')"; ' + command
-
-
-def plan_grant_header(grant):
-    """The only place a plan run's gateway grant travels: this header, beside the token."""
-    return 'x-malm-model-grant: ' + grant
 
 
 def mcp_header_value(auth, reference):
@@ -146,7 +115,7 @@ class DirectModelCredential:
     ):
         self._direct_credential = direct_credential
         self._plugin = plugin
-        # {header, key_env, prefix}: Kubernetes has no forwarder, so the agent sends the header.
+        # {header, key_env, prefix}: with no MCP forwarder, the agent sends the header itself.
         self._mcp_http_auth = mcp_http_auth
         # The candidate install every trial runs before the agent starts.
         self._malm_install = malm_install
@@ -220,9 +189,8 @@ class DirectModelCredential:
             raise RuntimeError(f'{MALM_SETUP_FAILED}: {_redact(log[-4096:], env.values())}')
 
     async def _upload_config_text(self, environment, *, content, remote_path, filename):
-        # The Kubernetes sandbox runs the agent as an unprivileged user with no
-        # root, so the file is made private from the host and its mode fixed as
-        # that user. A sandbox whose agent user is root keeps Harbor's upload.
+        # A sandbox that runs the agent as an unprivileged user has no root, so
+        # the file is made private from the host and its mode fixed as that user. A sandbox whose agent user is root keeps Harbor's upload.
         default_user = getattr(environment, 'default_user', None)
         if default_user in (None, 'root'):
             return await super()._upload_config_text(environment, content=content, remote_path=remote_path, filename=filename)
@@ -232,7 +200,7 @@ class DirectModelCredential:
             source.chmod(0o600)
             await environment.upload_file(source, remote_path)
         # The upload lands owned by the sandbox's own user, which may be a name
-        # (E2B) or a numeric id (Kubernetes) rather than the agent's constant.
+        # (E2B) or a numeric id rather than the agent's constant.
         result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user=default_user)
         if result.return_code != 0:
             raise RuntimeError('Could not protect the prepared agent configuration.')
@@ -255,13 +223,11 @@ class DirectModelCredential:
 
 class DirectClaudeCode(DirectModelCredential, ClaudeCode):
     def __init__(
-        self, *args, mounted_oauth_token_path=None, plan_login_file=None, plan_grant_env=None, **kwargs
+        self, *args, mounted_oauth_token_path=None, plan_login_file=None, **kwargs
     ):
         self._mounted_oauth_token_path = mounted_oauth_token_path
-        # A local Docker trial uploads this host file; a mounted pod does not.
+        # A local Docker trial uploads this host file.
         self._plan_login_file = plan_login_file
-        # Only the gateway grant's env var name is saved, never the grant itself.
-        self._plan_grant_env = plan_grant_env
         self._workdir = None
         super().__init__(*args, **kwargs)
 
@@ -315,18 +281,6 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
             # `;`-joined Harbor run shape, including the final pipe to `claude`,
             # inherits the token read from the mounted file.
             command = with_mounted_oauth_token(self._mounted_oauth_token_path, command)
-        if self._plan_grant_env is not None:
-            grant = os.environ.get(self._plan_grant_env)
-            if not grant:
-                raise RuntimeError('The Claude plan gateway grant is unavailable.')
-            # Build the header here from the launcher process env so the grant
-            # never enters the trial's saved AgentConfig.env.
-            header = plan_grant_header(grant)
-            env = {**(env or {}), 'ANTHROPIC_CUSTOM_HEADERS': header}
-            with environment.scoped_exec_env({'ANTHROPIC_CUSTOM_HEADERS': header}):
-                return await super()._exec(
-                    environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec
-                )
         return await super()._exec(
             environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec
         )
@@ -401,7 +355,7 @@ class PreparedCodex(DirectModelCredential, Codex):
             config.pop('openai_base_url', None)
             config['model_provider'] = 'malm'
             provider = {
-                'name': 'Malm model gateway', 'base_url': openai_base_url,
+                'name': 'Malm model endpoint', 'base_url': openai_base_url,
                 'wire_api': 'responses', 'supports_websockets': False,
                 'request_max_retries': 0, 'stream_max_retries': 0,
             }

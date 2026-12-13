@@ -101,7 +101,7 @@ export const controllerLaunchFactSchema = z
 export const controllerRequestedFactSchema = z
   .object({
     scope: controllerScopeSchema,
-    unit: z.string().regex(/^malm-kube-[a-f0-9]{32}$/u),
+    unit: z.string().regex(/^malm-trial-[a-f0-9]{32}$/u),
     artifact_sha256: sha256Schema,
     runtime_directory: absolute,
     placement_protocol: z.literal('journal_before_create_v1').optional(),

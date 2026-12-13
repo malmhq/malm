@@ -12,7 +12,7 @@ import {
   type LinearObservationInvocation,
   type LinearObservationReply,
 } from '@malm/eval-contracts';
-import { isCredentialFreeLocal } from '../../execution/kubernetes/child-profile.ts';
+import { isCredentialFreeLocal } from '../../execution/children/child-profile.ts';
 import {
   LinearObservationError,
   MTEST_SNAPSHOT_DOCUMENT,

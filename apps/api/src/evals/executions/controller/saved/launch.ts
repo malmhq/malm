@@ -233,7 +233,6 @@ const reviewInvocationFor = async (
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',
       reviewer: launch.agent,
-      placement: null,
       ...(prepared ? { provider: prepared.sandbox } : {}),
       python: run.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,

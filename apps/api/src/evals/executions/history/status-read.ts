@@ -6,13 +6,13 @@ import {
   executionReviewStatusRowSchema,
   executionStatusMetadataRowSchema,
   unmaterializedDispositionSchema,
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
 } from './status.schema.ts';
 import { selection, unmaterializedDisposition } from './trials.ts';
 import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
-import { buildKubernetesStatus } from './status.ts';
+import { buildStatusDetail } from './status.ts';
 
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type StatusScope = { org: string; evaluation: string; execution: Execution };
 
 const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
@@ -90,7 +90,7 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
   return metadataRow ? executionStatusMetadataRowSchema.parse(metadataRow) : noStatusMetadata;
 };
 
-export const readKubernetesStatus = async (client: Transaction, scope: StatusScope) => {
+export const readStatusDetail = async (client: Transaction, scope: StatusScope) => {
   const attemptRows = await readAttemptRows(client, scope);
   const attempts = attemptRows
     .filter((row) => row['trial_id'] !== null)
@@ -100,7 +100,7 @@ export const readKubernetesStatus = async (client: Transaction, scope: StatusSco
   );
   const reviews = await readReviews(client, scope);
   const metadata = await readStatusMetadata(client, scope);
-  return buildKubernetesStatus({
+  return buildStatusDetail({
     execution: scope.execution,
     attempts,
     reviews,

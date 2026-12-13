@@ -26,15 +26,13 @@ sys.modules[assignment_spec.name] = assignment_module
 assignment_spec.loader.exec_module(assignment_module)
 
 
-KUBERNETES_IMPORT = 'malm_kubernetes:KubernetesEnvironment'
 E2B_IMPORT = 'malm_e2b:MalmE2BEnvironment'
-# The launcher accepts Malm's Kubernetes environment, Harbor's own local Docker
-# environment, and stock provider environments by name. A provider with a Malm
+# The launcher accepts Harbor's own local Docker environment and stock provider
+# environments by name. A provider with a Malm
 # subclass (E2B today) caps the sandbox lifetime and adds the model-key rule
 # instead of Harbor's stock class. Local Docker runs Harbor's stock environment:
 # there is no provider proxy, so the key is delivered into the sandbox.
 ADAPTERS = {
-    KUBERNETES_IMPORT: ('kubernetes', 'malm_kubernetes', 'harbor-kubernetes-environment.py'),
     E2B_IMPORT: ('provider', 'malm_e2b', 'harbor-e2b-environment.py'),
 }
 PROVIDER_ENVIRONMENTS = {EnvironmentType.E2B: E2B_IMPORT}
@@ -101,14 +99,11 @@ def provider_agent_binding(planned_agent):
     return agent
 
 
-def plan_agent_for_trial(planned_agent, binding):
-    """A plan trial's agent: its own login when delivered, else the Kubernetes gateway grant."""
-    if planned_agent.kwargs.get('plan_login_file') is not None:
-        # Local Docker uploaded the login into the sandbox; the agent keeps no key.
-        return planned_agent.model_copy(deep=True)
-    if planned_agent.import_path != 'malm_agents:DirectClaudeCode':
-        raise RuntimeError('A ChatGPT plan agent needs a delivered login or its mounted Secret')
-    return agents.plan_agent_binding(planned_agent, binding)
+def plan_agent_for_trial(planned_agent):
+    """A plan trial's agent: local Docker uploads its login into the sandbox, so it keeps no key."""
+    if planned_agent.kwargs.get('plan_login_file') is None:
+        raise RuntimeError('A plan run needs a delivered login; none was uploaded into the sandbox')
+    return planned_agent.model_copy(deep=True)
 
 
 def require_provider_model_rule(settings):
@@ -247,13 +242,11 @@ async def main():
                 elif bindings_required:
                     binding = trial['model_credential']
                     # A plan execution never carries an API key: the agent reads its
-                    # own login. A delivered login (local Docker) is uploaded into the
-                    # sandbox; a Kubernetes plan reads its mounted Secret instead.
+                    # own login, which local Docker uploads into the sandbox.
                     plan_agent = planned.agent.kwargs.get('mounted_oauth_token_path') or planned.agent.kwargs.get('mounted_auth_json_path')
                     if plan_agent:
-                        planned.agent = plan_agent_for_trial(planned.agent, binding)
+                        planned.agent = plan_agent_for_trial(planned.agent)
                     else:
-                        planned.environment = assignment_module.without_plan_secret(planned.environment)
                         if planned.agent.import_path not in DIRECT_AGENTS or not planned.agent.kwargs.get('direct_credential'):
                             raise RuntimeError('Per-trial model forwarding requires a supported API-key agent')
                         planned.agent = planned.agent.model_copy(deep=True)
@@ -347,22 +340,12 @@ async def main():
             if event.result.agent_info and event.result.agent_info.version:
                 message['observed_coding_agent_version'] = event.result.agent_info.version
 
-        reply = await bridge.request(message)
+        await bridge.request(message)
         if event.event == TrialEvent.START:
             # A local Docker sandbox has a deterministic id, so it is reported at start.
             report = trial_sandbox_report(kind, event.config.trial_name, provider_settings)
             if report is not None:
                 await report_sandbox(report, f'{event.config.trial_name}__env')
-        if event.event == TrialEvent.START and kind == 'kubernetes':
-            if config.environment.kwargs['malm_kubernetes'].get('controller_managed'):
-                grant = reply['placement']
-                # Missing authority is enforced in the individual environment setup.
-                # Raising from Harbor's START hook would fail the whole job.
-                if grant is None:
-                    return
-                if not grant or grant['intent']['pod_name'] != 'trial-' + str(event.trial_id).replace('-', ''):
-                    raise RuntimeError('Trusted controller placement is required before preparation')
-                environment_module.placements[str(event.trial_id)] = grant
 
     for event in (TrialEvent.START, TrialEvent.CANCEL, TrialEvent.END):
         job.add_hook(event, record_trial)

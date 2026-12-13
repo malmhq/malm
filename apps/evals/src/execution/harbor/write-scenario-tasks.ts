@@ -15,13 +15,11 @@ const quote = (value: string): string => JSON.stringify(value);
 const taskToml = ({
   candidate,
   scenario,
-  directMcp,
   provider,
   environmentNames,
 }: {
   candidate: PreparedEvalCandidate;
   scenario: EvalScenario;
-  directMcp: boolean;
   provider: boolean;
   environmentNames: readonly string[];
 }): string => {
@@ -47,7 +45,7 @@ const taskToml = ({
   );
   const httpMcp =
     candidate.kind === 'mcp-http'
-      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth && !directMcp ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
+      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
       : '';
   // A provider resolves these names from the launcher's environment at sandbox
   // creation, so every command the agent runs inherits the trial's secrets.
@@ -66,8 +64,6 @@ export const writeScenarioTasks = async (input: {
   config: EvalConfig;
   candidate: PreparedEvalCandidate;
   retainPreparation?: boolean;
-  /** Kubernetes has no forwarder: the agent sends the MCP auth header itself. */
-  directMcp?: boolean;
   /** A hosted provider builds the image from the shared definition, not from a task image. */
   provider?: boolean;
   /** The trial's own secret names a provider resolves into every sandbox command. */
@@ -114,7 +110,6 @@ export const writeScenarioTasks = async (input: {
       taskToml({
         candidate: input.candidate,
         scenario,
-        directMcp: input.directMcp ?? false,
         provider: input.provider === true,
         environmentNames: input.environmentNames ?? [],
       }),

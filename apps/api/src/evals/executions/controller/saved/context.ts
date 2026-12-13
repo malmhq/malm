@@ -40,7 +40,7 @@ export type SavedActionContext = SavedHost & {
   trialUnit: (trial: string) => string;
   /** The organization's sandbox route captured when the action started. */
   sandboxMode: ControllerSandboxMode;
-  /** The provider a review runs in; null for Kubernetes and local Docker. */
+  /** The provider a review runs in; null for local Docker. */
   sandboxProvider: string | null;
   /** Every site proves its child stopped and retires orphans a crash left behind. */
   confirm: (unit: string) => ReturnType<typeof controllerHostProof>;

@@ -13,7 +13,6 @@ export const workerScopeSchema = z
   .object({
     execution_id: resourceIdSchema,
     request_id: resourceIdSchema,
-    owner_epoch: z.number().int().positive(),
   })
   .strict();
 export const supervisorIdentitySchema = z
@@ -32,7 +31,6 @@ export const workerAssignmentSchema = z
     evaluation_id: resourceIdSchema,
     execution_id: resourceIdSchema,
     worker_id: resourceIdSchema,
-    owner_epoch: z.number().int().positive(),
     lease_expires_at: z.iso.datetime(),
     config: hostedEvalConfigSchema,
     input_manifest: inputReferenceSchema,

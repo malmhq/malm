@@ -175,8 +175,7 @@ const checkContainer = async (input: {
  * script, uploads and setup commands every trial runs. A failure stops setup with
  * the install log instead of allowing trials that cannot install the interface.
  *
- * Pod-mode preparation hands its containers to Kubernetes, which refuses the
- * caller's environment values, so the check is recorded as not run there.
+ * Preparation that runs inside a container of its own records the check as not run.
  */
 export const checkInstallPlan = async (input: {
   config: EvalConfig;

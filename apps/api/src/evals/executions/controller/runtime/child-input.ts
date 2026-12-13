@@ -1,4 +1,4 @@
-import type { ControllerRuntimeReply, ControllerProviderRuntimeReply } from '@malm/eval-contracts';
+import type { ControllerProviderRuntimeReply } from '@malm/eval-contracts';
 import {
   controllerSavedJudgeInvocationSchema,
   analysisExecutionSchema,
@@ -19,7 +19,7 @@ export type BoundedChildInput = {
     | 'controller-analysis.js'
     | 'linear-inspector.js';
   invocation: object;
-  dispatch?: (line: string) => Promise<ControllerRuntimeReply | ControllerProviderRuntimeReply>;
+  dispatch?: (line: string) => Promise<ControllerProviderRuntimeReply>;
   /** Run the entry in this controller's own container. All children are local now. */
   local?: true;
   observe?: (line: string) => void;

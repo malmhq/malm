@@ -3,18 +3,8 @@ import { ApiError, secretAuthSchema as connectionAuthSchema } from '@malm/contra
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../../database/connection.ts';
-import {
-  evaluationFor,
-  host,
-  pool,
-  resetCredentialHost,
-  resolve,
-  scopeFor,
-} from './credentials.fixture.ts';
+import { evaluationFor, host, pool, resetCredentialHost, scopeFor } from './credentials.fixture.ts';
 
-vi.mock('node:dns/promises', async () => ({
-  lookup: (await import('./credentials.fixture.ts')).host.lookup,
-}));
 vi.mock('../../../secrets/encryption.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   loadSecretCipher: (await import('./credentials.fixture.ts')).host.loadCipher,
@@ -127,7 +117,6 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
   const run = async (rows: ReturnType<typeof rowWith>[], database: Database) => {
     host.loadCipher.mockResolvedValue(cipher);
     host.readConnections.mockResolvedValue(rows);
-    resolve({ 'mcp.linear.app': ['203.0.113.11'] });
     try {
       return await controllerTargetCredentials(
         { CONTROLLER_REHEARSAL: '0' },
@@ -207,7 +196,6 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
     const { database } = storing();
     host.readConnections.mockResolvedValueOnce([rowWith(60_000)]).mockResolvedValueOnce([rotated]);
     host.loadCipher.mockResolvedValue(cipher);
-    resolve({ 'mcp.linear.app': ['203.0.113.11'] });
     const result = await controllerTargetCredentials(
       { CONTROLLER_REHEARSAL: '0' },
       {
@@ -231,7 +219,6 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
     );
     host.loadCipher.mockResolvedValue(cipher);
     host.readConnections.mockResolvedValue([rowWith(3_600_000)]);
-    resolve({ 'mcp.linear.app': ['203.0.113.11'] });
     await expect(
       controllerTargetCredentials(
         { CONTROLLER_REHEARSAL: '0' },

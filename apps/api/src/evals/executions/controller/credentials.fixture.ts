@@ -19,7 +19,6 @@ type WithAction = (
 ) => Promise<unknown>;
 
 export const host: {
-  lookup: Mock<(name: string) => Promise<{ address: string; family: number }[]>>;
   loadCipher: Mock;
   optionalFact: Mock;
   saveFact: Mock;
@@ -31,7 +30,6 @@ export const host: {
   >;
   provider: Mock<(url: unknown, options: unknown) => Promise<Response>>;
 } = {
-  lookup: vi.fn<(name: string) => Promise<{ address: string; family: number }[]>>(),
   loadCipher: vi.fn(),
   optionalFact: vi.fn(),
   saveFact: vi.fn(),
@@ -57,12 +55,6 @@ export const resetCredentialHost = () => {
   host.withAttempt.mockImplementation((_pool, _scope, work) => work(undefined, {}, true));
   lockedAction({ organization_live: true, cancelled: false });
   host.scopeConnections.mockResolvedValue(undefined);
-};
-
-export const resolve = (answers: Record<string, string[]>) => {
-  host.lookup.mockImplementation((name) =>
-    Promise.resolve((answers[name] ?? []).map((address) => ({ address, family: 4 }))),
-  );
 };
 
 export const company = {

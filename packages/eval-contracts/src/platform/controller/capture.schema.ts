@@ -3,18 +3,13 @@ import { controllerTrialCheckpointSchema } from '../checkpoint.schema.ts';
 import { trialSelectionSchema } from '../execution.schema.ts';
 import { sha256Schema, checkpointReferenceSchema } from '../inputs.schema.ts';
 import { controllerScopeSchema } from './ownership.schema.ts';
-import { controllerComputeWorkspace, controllerRuntimeGroupSchema } from './runtime.schema.ts';
-
-export const computeCaptureDirectory = (
-  trial: Pick<z.infer<typeof controllerScopeSchema>, 'trial_id' | 'attempt'>,
-) => controllerComputeWorkspace + '/capture-' + trial.trial_id + '-a' + String(trial.attempt);
+import { controllerRuntimeGroupSchema } from './runtime.schema.ts';
 
 const directory = z.string().startsWith('/').max(4096);
 export const controllerCaptureCollectionSchema = z
   .object({
     directory,
     controller_directory: directory,
-    compute_workspace: z.literal(true).optional(),
     runtime_group: controllerRuntimeGroupSchema.optional(),
     spool_directory: directory,
     identity: z
