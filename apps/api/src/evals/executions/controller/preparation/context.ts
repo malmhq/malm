@@ -7,6 +7,7 @@ import type { readControllerActionWork } from '../actions/ownership.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import type { preparationIssuedSchema } from './preparation.schema.ts';
+import type { LocalPreparation } from './local.ts';
 
 /** One durable build grant: its fixed inputs and what the controller has observed so far. */
 export type PreparationContext = {
@@ -23,6 +24,8 @@ export type PreparationContext = {
   signal: AbortSignal;
   issued: z.infer<typeof preparationIssuedSchema> | null;
   launched?: { code: number | null; stdout: string; stderr: string };
+  /** A controller with no builder pods prepares locally in its own container. */
+  local?: LocalPreparation | undefined;
   /** The controller's own exit observation, retained when a restart loses `launched`. */
   recordedExitCode?: number | null | undefined;
 };

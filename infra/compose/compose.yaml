@@ -212,6 +212,9 @@ services:
       # controller starts trial containers on that daemon.
       - ${MALM_DOCKER_SOCKET}:/var/run/docker.sock
       - ${MALM_HOME}:${MALM_HOME}
+      # Local preparation stages frozen inputs and its candidate in the fixed
+      # work root; the one-shot controller-state service created it 0700.
+      - ${MALM_HOME}/server/controller/work:/var/lib/malm/work
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
     depends_on:
       controller-state:

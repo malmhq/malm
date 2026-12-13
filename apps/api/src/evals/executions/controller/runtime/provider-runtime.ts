@@ -66,6 +66,40 @@ const providerModelRule = async ({
 };
 
 /**
+ * A delivered sandbox has no proxy to swap a placeholder for the real key, so the
+ * organization's model secret itself travels in the trial's credential variable.
+ * The value is redacted from every recorded output like a trial secret.
+ */
+const deliveredModelKey = async ({
+  config,
+  pool,
+  scope,
+  member,
+  modelKey,
+}: {
+  config: ExecutionControllerConfig;
+  pool: Database;
+  scope: ControllerScope;
+  member: RuntimeMember;
+  modelKey: string;
+}) => {
+  if (modelKey !== 'delivered') {
+    return '';
+  }
+  // A plan run carries its own login; the provider secret is not its credential.
+  if (member.work.plan_auth === true) {
+    return '';
+  }
+  const secret = await controllerModelSecret({
+    pool,
+    keysFile: config.CONNECTION_KEYS_FILE,
+    orgId: scope.org_id,
+    agent: member.agent,
+  });
+  return secret.value;
+};
+
+/**
  * A provider run holds exactly one attempt and records its intent before Harbor may
  * create anything. The key is read here, written root-only for the helper, and kept in
  * this process; it never enters a stored record.
@@ -103,10 +137,15 @@ export const prepareProviderRuntime = async ({
           signal: shutdown,
         })
       : undefined;
-  if (key) {
-    // The provider key enters the runtime child's environment, so redact it from any exit.
-    launchSecretValues.push(key);
-  }
+  const delivered = await deliveredModelKey({
+    config,
+    pool,
+    scope,
+    member,
+    modelKey: profile.modelKey,
+  });
+  // Both keys enter the runtime child's environment, so redact them from any exit.
+  launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));
   const keyFile = key ? providerKeyPath(member.root) : undefined;
   const launch = await prepareProviderLaunch({
     config,
@@ -130,6 +169,7 @@ export const prepareProviderRuntime = async ({
     key,
     labels: launch.intent.labels,
     ...(modelSecret ? { modelSecret } : {}),
+    ...(delivered ? { deliveredModelKey: delivered } : {}),
   };
 };
 

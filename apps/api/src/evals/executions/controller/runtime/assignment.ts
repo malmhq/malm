@@ -12,7 +12,7 @@ import type { ControllerScope, EvalAgent, ProviderModelSecret } from '@malm/eval
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { computeNamespace, rehearsalModelFixture } from '../config.schema.ts';
 import { controllerChildKubeconfig } from '../control.ts';
-import { copyControllerInputs } from '../preparation/inputs.ts';
+import { copyControllerInputs, controllerExecutionRoot } from '../preparation/inputs.ts';
 import { reclaimDirectoryFromRuntime } from '../runtime-directory.ts';
 import { saveControllerFact } from '../state.ts';
 import { computeName } from './compute-placement.ts';
@@ -38,6 +38,8 @@ export type RuntimePlan = {
     /** The provider SDK's key variable and value, passed only to the local Harbor child. */
     keyEnv?: string | null;
     key?: string;
+    /** The real model key a proxy-less sandbox holds, redacted from every output. */
+    deliveredModelKey?: string;
   };
 };
 
@@ -81,7 +83,31 @@ const runtimeProvider = ({ config, provider }: RuntimePlan) =>
       }
     : {};
 
-const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
+/** The part of a runtime plan the trial's model credentials are built from. */
+type EnvironmentPlan = {
+  first: {
+    targets: Pick<RuntimeMember['targets'], 'environment'>;
+    work: { config: Pick<RuntimeMember['work']['config'], 'env'> };
+  };
+  members: Map<
+    string,
+    Pick<RuntimeMember, 'credential' | 'modelName'> & {
+      model: Pick<RuntimeMember['model'], 'nonce'>;
+    }
+  >;
+  group: RuntimePlan['group'];
+  provider?: { deliveredModelKey?: string } | undefined;
+};
+
+const credentialValue = (provider: EnvironmentPlan['provider'], nonce: string) =>
+  provider?.deliveredModelKey ?? nonce;
+
+/**
+ * The trial's model credential values. A proxied sandbox holds a placeholder that
+ * its proxy swaps; a delivered one (Docker) holds the real key, because nothing
+ * between the trial and the provider would add it.
+ */
+export const runtimeEnvironment = ({ first, members, group, provider }: EnvironmentPlan) => {
   const environment = { ...first.targets.environment };
   const reserved = new Set([...members.values()].map((member) => member.credential));
   for (const member of members.values()) {
@@ -95,12 +121,20 @@ const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
     environment[member.modelName] = member.model.nonce;
   }
   for (const member of members.values()) {
-    environment[member.credential] = member.model.nonce;
+    environment[member.credential] = credentialValue(provider, member.model.nonce);
   }
   return environment;
 };
 
-const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: RuntimePlan) => {
+const runtimeInputs = ({
+  config,
+  store,
+  shutdown,
+  scope,
+  first,
+  runtime,
+  provider,
+}: RuntimePlan) => {
   const { work } = first;
   if (work.prepared_image) {
     return copyControllerInputs(
@@ -114,6 +148,20 @@ const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: Runti
       work.input_manifest,
       runtime,
       shutdown,
+    );
+  }
+  if (provider) {
+    // A local preparation already staged the frozen inputs beside its candidate;
+    // the provider runtime reads them from there.
+    return Promise.resolve(
+      join(
+        controllerExecutionRoot({
+          org_id: scope.org_id,
+          evaluation_id: work.evaluation_id,
+          execution_id: scope.execution_id,
+        }),
+        'inputs',
+      ),
     );
   }
   return config.CONTROLLER_REHEARSAL === '1' ? config.CONTROLLER_REHEARSAL_INPUTS : undefined;

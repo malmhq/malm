@@ -1,16 +1,14 @@
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import {
-  controllerFailureCauseSchema,
   controllerPreparationNoStartSchema,
   controllerPreparationStopSchema,
   preparationOptionsFromRequest,
   preparationPodFinishedSchema,
 } from '@malm/eval-contracts';
 import { failControllerPreparation } from '../actions/preparation.ts';
-import { controlStrippedText } from '../diagnostics.ts';
 import { recoverPreparationPod } from '../runtime/child-pod.ts';
 import { preparationExpectation, type PreparationContext } from './context.ts';
-import { reportPreparationFailure, userRefusals } from './refusals.ts';
+import { preparationUserCause, reportPreparationFailure } from './refusals.ts';
 
 type FinishInput = {
   exit_code?: number | null | undefined;
@@ -23,19 +21,8 @@ type FinishInput = {
 };
 
 /** The user-facing cause: a refusal written for the user keeps its own message and next step. */
-const userCause = (input: FinishInput, code: string) => {
-  const userNext = userRefusals[code];
-  return controllerFailureCauseSchema.parse({
-    code,
-    message:
-      (userNext && input.public_message
-        ? controlStrippedText(input.public_message).slice(0, 512)
-        : undefined) || 'Preparation failed before any trial could start.',
-    next:
-      userNext ??
-      'Retry the execution. If it fails again, ask the server operator to read the controller diagnostics for this execution.',
-  });
-};
+const userCause = (input: FinishInput, code: string) =>
+  preparationUserCause(code, input.public_message);
 
 type RecoveredPod = Awaited<ReturnType<typeof recoverPreparationPod>>;
 

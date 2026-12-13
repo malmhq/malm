@@ -41,8 +41,8 @@ export const claudePlanSelected = async (
     return false;
   }
   // The server-side Claude plan Secret lives in a k3d cluster. A Compose server
-  // has none, and on local Docker the plan login is delivered into the trial
-  // container by its own step, so an API-key run must not probe for a cluster.
+  // has none (and refuses plan sign-in), so an API-key run must not probe kubectl
+  // for a cluster that does not exist.
   if ((await readK3dServerState()) === undefined) {
     return false;
   }

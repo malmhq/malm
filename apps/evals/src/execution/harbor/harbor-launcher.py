@@ -121,6 +121,20 @@ def _sanitize_compose_project(name):
     return re.sub(r'[^a-z0-9_-]', '-', name)
 
 
+def stock_docker_settings(config, kind, environment_module):
+    """A stock Docker trial reports the labels the controller recorded before Harbor started it.
+
+    Harbor's own DockerEnvironment has no module of Malm's, so its settings come
+    from the job config; `kind` is the value `configure_environment` chose for it.
+    """
+    if kind not in ('docker', 'local'):
+        return None
+    read_settings = getattr(environment_module, 'read_provider_settings', None)
+    if read_settings is not None:
+        return read_settings(config.environment.kwargs.get('malm_provider'))
+    return {'labels': (config.environment.kwargs.get('malm_provider') or {}).get('labels', {})}
+
+
 def trial_sandbox_report(environment_module, kind, trial_name, provider_settings):
     """The sandbox Harbor created for a trial, as the controller's opaque record needs it."""
     session_id = f'{trial_name}__env'
@@ -187,13 +201,8 @@ async def main():
         )
         require_provider_model_rule(provider_settings)
         os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
-    elif kind == 'docker':
-        read_settings = getattr(environment_module, 'read_provider_settings', None)
-        provider_settings = (
-            read_settings(config.environment.kwargs.get('malm_provider'))
-            if read_settings is not None
-            else {'labels': (config.environment.kwargs.get('malm_provider') or {}).get('labels', {})}
-        )
+    elif kind in ('docker', 'local'):
+        provider_settings = stock_docker_settings(config, kind, environment_module)
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
     install_sigterm_handler()
 

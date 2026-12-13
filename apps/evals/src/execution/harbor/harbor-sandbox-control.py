@@ -60,6 +60,18 @@ def docker_matches(request):
     return ['docker', 'ps', '-aq', *filters]
 
 
+def docker_project_containers(request):
+    """Every container in the attempt's compose project, including Harbor's own sidecars."""
+    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    return ['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}']
+
+
+def docker_project_networks(request):
+    """The network compose created for the project; a crash leaves it behind."""
+    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    return ['docker', 'network', 'ls', '-q', '--filter', f'label=com.docker.compose.project={project}']
+
+
 def docker_find(request):
     project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
     listed = subprocess.run(
@@ -77,9 +89,10 @@ def docker_find(request):
 
 
 def docker_kill(request):
-    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    """Stop the whole project: only `main` carries the execution label, so a sidecar needs the project filter."""
+    execution = (request.get('labels') or {}).get('malm.io/execution')
     listed = subprocess.run(
-        docker_matches(request),
+        docker_project_containers(request),
         capture_output=True,
         text=True,
         timeout=20,
@@ -87,13 +100,39 @@ def docker_kill(request):
     if listed.returncode != 0:
         raise RuntimeError('The Docker daemon did not answer the sandbox stop.')
     ids = [value for value in listed.stdout.split() if value]
-    if not ids:
-        return {'stopped': True}
-    removed = subprocess.run(
-        ['docker', 'rm', '-f', *ids], capture_output=True, text=True, timeout=60
+    if ids and execution:
+        # A project this execution's label does not appear in is another
+        # organization's sandbox that happened to take the same compose name.
+        owned = subprocess.run(
+            docker_matches(request),
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        if owned.returncode != 0:
+            raise RuntimeError('The Docker daemon did not answer the sandbox stop.')
+        if not [value for value in owned.stdout.split() if value]:
+            return {'stopped': True}
+    if ids:
+        removed = subprocess.run(
+            ['docker', 'rm', '-f', *ids], capture_output=True, text=True, timeout=60
+        )
+        if removed.returncode != 0:
+            return {'stopped': False}
+    # An attached endpoint makes this fail harmlessly, so a live sandbox keeps its network.
+    networks = subprocess.run(
+        docker_project_networks(request),
+        capture_output=True,
+        text=True,
+        timeout=20,
     )
-    if removed.returncode != 0:
+    if networks.returncode != 0:
         return {'stopped': False}
+    names = [value for value in networks.stdout.split() if value]
+    if names:
+        subprocess.run(
+            ['docker', 'network', 'rm', *names], capture_output=True, text=True, timeout=60
+        )
     return {'stopped': True}
 
 

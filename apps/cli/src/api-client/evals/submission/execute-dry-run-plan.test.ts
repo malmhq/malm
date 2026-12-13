@@ -144,8 +144,13 @@ test('a Compose server never runs kubectl to look for the Claude plan Secret', a
     packageRoot: home,
     sweepAfter: () => Promise.resolve(),
   });
-  await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], { from: 'user' });
-  write.mockRestore();
+  try {
+    await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], {
+      from: 'user',
+    });
+  } finally {
+    write.mockRestore();
+  }
   expect(boundary.run).not.toHaveBeenCalled();
   expect(parseJson(output.join(''))).not.toHaveProperty('data.reviews');
 });
