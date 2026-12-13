@@ -59,6 +59,7 @@ export const localChild = async (
     stream.stop();
     throw error;
   } finally {
+    signal.removeEventListener('abort', stream.stop);
     const remaining = (running.get(input.unit) ?? 1) - 1;
     if (remaining > 0) {
       running.set(input.unit, remaining);

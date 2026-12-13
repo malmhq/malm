@@ -12,6 +12,7 @@ import {
   recoverControllerSavedGrade,
 } from '../actions/saved-grade.ts';
 import type { controllerHostProof } from '../runtime/host-proof.ts';
+import type { ControllerSandboxMode } from '../sandbox/selection.ts';
 import type { captureSavedReviewer } from '../reviewers/capture.ts';
 import type { SavedTransferAuthorization } from './files.ts';
 import type { controllerSavedIntentSchema, controllerSavedVerifiedSchema } from './saved.schema.ts';
@@ -37,6 +38,8 @@ export type SavedActionContext = SavedHost & {
   /** Aborts on shutdown or when the lease is lost. */
   workSignal: AbortSignal;
   trialUnit: (trial: string) => string;
+  /** The organization's sandbox route captured when the action started. */
+  sandboxMode: ControllerSandboxMode;
   /** Every site proves its child stopped and retires orphans a crash left behind. */
   confirm: (unit: string) => ReturnType<typeof controllerHostProof>;
 };

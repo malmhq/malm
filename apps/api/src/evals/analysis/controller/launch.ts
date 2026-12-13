@@ -12,7 +12,10 @@ import { sandbox } from '../../executions/controller/sandbox/adapter.ts';
 import { copyAnalysisPlanSecret, removeAnalysisPlanSecret } from './plan-secret.ts';
 import { optionalControllerFact, saveControllerFact } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
-import { ControllerOperationError } from '../../executions/controller/diagnostics.ts';
+import {
+  ControllerOperationError,
+  reportControllerError,
+} from '../../executions/controller/diagnostics.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { planControllerReviewer } from '../../executions/controller/reviewers/plan.ts';
@@ -187,12 +190,8 @@ export type AnalystRoute = 'local' | 'placed' | 'recovery';
 export const analystRoute = (
   sandboxMode: AnalysisJob['sandboxMode'],
   reviewer: { launch_requested: boolean } | null,
-): AnalystRoute => {
-  if (reviewer?.launch_requested) {
-    return 'recovery';
-  }
-  return sandboxMode === 'local' ? 'local' : 'placed';
-};
+): AnalystRoute =>
+  reviewer?.launch_requested ? 'recovery' : sandboxMode === 'local' ? 'local' : 'placed';
 
 /** A plan token is delivered to a Kubernetes analyst pod only; Docker and providers refuse it. */
 export const analysisPlanRefused = (sandboxMode: AnalysisJob['sandboxMode'], planAuth: boolean) =>
@@ -276,7 +275,10 @@ const executeAnalyst = async (
     recovery ? job.signal : job.workSignal,
   );
   await saveControllerFact(join(job.root, 'runtime-exit.json'), result);
-  await controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  await controllerHostProof(job.config, {
+    mode: route === 'local' ? 'local' : 'kubernetes',
+    unit: job.unit,
+  });
   return runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
 };
 
@@ -303,10 +305,12 @@ export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) =
   const planAuth = await analysisUsesPlan(job);
   const recorded = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
   if (recorded === null && analysisPlanRefused(job.sandboxMode, planAuth)) {
-    throw new ControllerOperationError(
+    const error = new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      'A Claude plan analysis needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+      'A Claude plan analysis needs Malm’s Kubernetes sandbox; this organization runs analyses in local Docker.',
     );
+    await reportControllerError(job.config, error, { scope: job.scope });
+    throw error;
   }
   const planSecret = analystPlanSecret(job, { prepared, planAuth, placesPod: recorded === null });
   if (planSecret) {
@@ -314,10 +318,8 @@ export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) =
   }
   try {
     const model = await analysisModel(job, prepared, planAuth);
-    const reviewer =
-      analystRoute(job.sandboxMode, null) === 'local'
-        ? null
-        : await planAnalysisReviewer(job, prepared, model);
+    const route = analystRoute(job.sandboxMode, prepared.observed.reviewer ?? null);
+    const reviewer = route === 'local' ? null : await planAnalysisReviewer(job, prepared, model);
     await assertLaunchHistory(job, prepared, reviewer);
     return {
       output: recorded ?? (await executeAnalyst(job, prepared, { model, reviewer })),

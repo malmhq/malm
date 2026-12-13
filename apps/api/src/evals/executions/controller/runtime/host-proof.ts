@@ -9,8 +9,8 @@ import { assertLocalChildAbsent } from './child-local.ts';
  * outlive the container. Its proof is this process's own record that no live child
  * remains for the unit; a restarted controller starts with none.
  */
-export const localChildHostProof = (unit: string, units: string[] = [unit]) => {
-  for (const member of new Set(units)) {
+export const localChildHostProof = (unit: string, units: string[] = []) => {
+  for (const member of new Set([unit, ...units])) {
     assertLocalChildAbsent(member);
   }
   return controllerLocalChildHostSchema.parse({
