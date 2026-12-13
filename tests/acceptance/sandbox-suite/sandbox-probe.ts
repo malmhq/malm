@@ -64,6 +64,39 @@ export const listSandboxes = async (
   return parseContainerNames(output);
 };
 
+/** The attempts of one execution that have a sandbox right now, by their Compose project name. */
+export const listAttemptProjects = async (
+  cwd: string,
+  executionId: string,
+): Promise<readonly string[]> =>
+  parseContainerNames(
+    await docker(cwd, [
+      'ps',
+      '-a',
+      '--filter',
+      executionFilter(executionId),
+      '--format',
+      '{{.Label "com.docker.compose.project"}}',
+    ]),
+  );
+
+/** Kill the Malm controller container as a crash would, then start it again. */
+export const crashController = async (cwd: string): Promise<void> => {
+  const id = await docker(cwd, [
+    'ps',
+    '-q',
+    '--filter',
+    'label=com.docker.compose.project=malm-server',
+    '--filter',
+    'label=com.docker.compose.service=controller',
+  ]);
+  if (id === '') {
+    throw new Error('The controller container is not running.');
+  }
+  await docker(cwd, ['kill', id]);
+  await docker(cwd, ['start', id]);
+};
+
 export type KeyProbe =
   | { readonly kind: 'measured'; readonly found: boolean }
   | { readonly kind: 'error'; readonly message: string };
@@ -239,6 +272,8 @@ export const waitForNoProviderSandboxes = async (
 export type SandboxProbe = {
   /** The sandboxes of one execution: container names, or provider sandbox ids. */
   readonly list: (execution: string) => Promise<readonly string[]>;
+  /** The sandboxes of one execution as attempts: a stopped trial's sandbox still counts. */
+  readonly attempts: (execution: string) => Promise<readonly string[]>;
   readonly key: (sandbox: string, digest: string) => Promise<KeyProbe>;
   readonly waitForNone: (executions: readonly string[], timeoutMs: number) => Promise<number>;
 };
@@ -256,6 +291,7 @@ export const sandboxProbe = (
   if (sandbox.name === 'docker') {
     return {
       list: (execution) => listSandboxes(cwd, execution),
+      attempts: (execution) => listAttemptProjects(cwd, execution),
       key: (container, digest) => probeModelKey(cwd, container, digest),
       waitForNone: (executions, timeoutMs) => waitForNoSandboxes(cwd, executions, timeoutMs),
     };
@@ -265,6 +301,7 @@ export const sandboxProbe = (
   }
   return {
     list: (execution) => listProviderSandboxes(providerKey, execution),
+    attempts: (execution) => listProviderSandboxes(providerKey, execution),
     key: (sandboxId, digest) => probeProviderKey(providerKey, sandboxId, digest),
     waitForNone: (executions, timeoutMs) =>
       waitForNoProviderSandboxes(providerKey, executions, timeoutMs),

@@ -69,7 +69,7 @@ Never run them in CI.
   [malm-on-malm README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/malm-on-malm).
 
 - **Shared sandbox suite:** `pnpm suite:sandbox --sandbox docker` runs one
-  passing, failing, MCP, cancel, model-key, evidence and cleanup check against
+  passing, failing, MCP, cancel, controller-stopped-mid-trial, model-key, evidence and cleanup check against
   the chosen sandbox. Local Docker is the default; `e2b` runs the same checks
   in a provider sandbox. Another hosted provider name is refused with the probe
   it still needs. `--plan` prints every check without starting a server. See the

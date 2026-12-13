@@ -21,6 +21,7 @@ import {
   selectSandbox,
   suiteChecks,
   verdictFor,
+  type Observation,
   type Sandbox,
   type SuiteCheck,
   type SuiteCheckId,
@@ -147,13 +148,14 @@ describe('sandbox selection', () => {
 });
 
 describe('checks', () => {
-  test('all seven checks appear in the documented order', () => {
+  test('all eight checks appear in the documented order', () => {
     const ids = suiteChecks(loadingSandbox()).map((check) => check.id);
     expect(ids).toStrictEqual([
       'passing',
       'failing',
       'mcp',
       'cancel',
+      'rerun',
       'model-key',
       'evidence',
       'leftovers',
@@ -202,6 +204,17 @@ describe('checks', () => {
     expect(
       verdictFor(checkFor('mcp', sandbox), { ...emptyObservation(), resultsExit: 3 }, sandbox),
     ).toBe('bad');
+  });
+
+  test('rerun needs a completed trial after exactly two attempts', () => {
+    const sandbox = loadingSandbox();
+    const verdict = (observation: Partial<Observation>) =>
+      verdictFor(checkFor('rerun', sandbox), { ...emptyObservation(), ...observation }, sandbox);
+    expect(verdict({ status: 'completed', attemptsSeen: 2 })).toBe('ok');
+    expect(verdict({ status: 'completed', attemptsSeen: 1 })).toBe('bad');
+    expect(verdict({ status: 'completed', attemptsSeen: 3 })).toBe('bad');
+    expect(verdict({ status: 'failed', attemptsSeen: 2 })).toBe('bad');
+    expect(verdict({})).toBe('bad');
   });
 
   test('cancel needs a cancelled execution', () => {

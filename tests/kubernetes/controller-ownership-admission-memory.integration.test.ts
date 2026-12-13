@@ -92,6 +92,10 @@ describe.skipIf(!dbUrl)(
     test('compute trials beyond the controller cgroup headroom stay queued until one finalizes', async () => {
       workingSet(0);
       const first = await seed(randomUUID(), 'kubernetes_v1', 3);
+      // The default sandbox is local Docker, so pin the organization to Kubernetes until step 12.
+      await admin.execute(
+        sql`INSERT INTO malm.sandbox_selections(org_id,provider) VALUES (${first.org_id}::uuid,'kubernetes')`,
+      );
       await admin.execute(
         sql`UPDATE malm.executions SET status='running' WHERE id=${first.execution_id}`,
       );
