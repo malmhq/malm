@@ -35,8 +35,7 @@ const noStartScopeMatches = (scope: NoStartScope, attempt: Attempt) =>
   scope.trial_id === attempt.trial_id &&
   scope.attempt === attempt.attempt &&
   scope.request_id === attempt.request_id &&
-  scope.controller_id === attempt.controller_id &&
-  scope.controller_epoch === attempt.controller_epoch;
+  scope.controller_id === attempt.controller_id;
 
 const noStart = (attempt: Attempt) => {
   const proof = controllerNoStartProofSchema.safeParse(attempt.safe_failure);

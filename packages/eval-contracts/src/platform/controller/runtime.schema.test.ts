@@ -8,7 +8,6 @@ const scope = {
   attempt: 1,
   request_id: '30000000-0000-4000-8000-000000000001',
   controller_id: '40000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const now = '2026-11-26T10:00:00.000Z';
 const unit = 'malm-kube-' + 'a'.repeat(32);

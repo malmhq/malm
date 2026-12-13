@@ -56,7 +56,6 @@ const trialHeadAttempt = (head: z.infer<typeof controllerResultHeadSchema>, atte
       attempt.trial_id === head.trial_id &&
       attempt.attempt === head.attempt &&
       attempt.controller_id === head.controller_id &&
-      attempt.controller_epoch === head.controller_epoch &&
       attempt.checkpoint_sha256 === head.manifest_sha256,
   );
 

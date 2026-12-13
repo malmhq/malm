@@ -143,13 +143,13 @@ export const insertAttempt = async (fixture: Seeded, input: AttemptFixture) => {
   const released = value.released;
   await admin.execute(sql`INSERT INTO malm.attempts(
     org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,repetition,
-    status,may_have_started,controller_id,controller_epoch,
+    status,may_have_started,controller_id,
     retention_state,checkpoint,capture,released_at)
     VALUES(${fixture.org},${fixture.execution},${value.trial_id},${value.attempt},
       ${value.request_id},${'a'.repeat(64)},
       ${value.scenario_index},${value.agent_index},${value.repetition},
       ${value.status},${value.task_may_have_started},
-      ${fixture.controller},1,
+      ${fixture.controller},
       ${value.retention_state ?? (released ? 'released' : 'captured')},
       ${capture ? toJsonValue(capture.verified) : null}::jsonb,
       ${capture ? toJsonValue(capture) : null}::jsonb,

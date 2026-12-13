@@ -33,7 +33,7 @@ export const conflict = () =>
 
 export const persist = (client: Transaction, scope: ControllerScope, state: State) =>
   client.execute(
-    sql`UPDATE malm.attempts SET capture=${toJsonValue(state)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND controller_epoch=${scope.controller_epoch}`,
+    sql`UPDATE malm.attempts SET capture=${toJsonValue(state)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid`,
   );
 
 const charge = async (

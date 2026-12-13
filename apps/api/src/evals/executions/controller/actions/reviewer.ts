@@ -55,7 +55,6 @@ const foreignReviewer = (reviewer: Reviewer, { scope, trial }: Target, row: Revi
     execution_id: scope.execution_id,
     request_id: scope.request_id,
     controller_id: scope.controller_id,
-    controller_epoch: scope.action_revision,
     trial_id: trial,
     attempt: row.attempt,
   }) || !plannedFor(reviewer.intent, reviewer.operation);

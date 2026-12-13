@@ -13,7 +13,7 @@ import {
   trialSelectionSchema,
 } from '@malm/eval-contracts';
 
-/** A finalized parent report. Legacy rows keep parsing byte-for-byte; this shape is frozen. */
+/** A finalized parent report. */
 export const analysisSourceCheckpointSchema = z
   .object({
     checkpoint: checkpointReferenceSchema,

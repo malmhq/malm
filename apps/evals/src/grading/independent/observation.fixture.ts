@@ -132,7 +132,6 @@ const observationReceipts = (executionId: string, trialId: string) => {
     attempt: 1,
     request_id: '33333333-3333-4333-8333-333333333333',
     controller_id: '44444444-4444-4444-8444-444444444444',
-    controller_epoch: 1,
   };
   const binding = {
     source_sha256: digest('a'),

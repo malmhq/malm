@@ -278,10 +278,10 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
     if (report) {
       await admin.execute(sql`INSERT INTO malm.attempts
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-         repetition,status,controller_id,controller_epoch,retention_state,
+         repetition,status,controller_id,retention_state,
          checkpoint,capture,released_at)
         VALUES (${org}::uuid,${seed.execution}::uuid,${trial.trial_id},1,${seed.request}::uuid,
-          ${requestHash},0,0,1,'completed',${controller},1,'released',
+          ${requestHash},0,0,1,'completed',${controller},'released',
           ${JSON.stringify(attemptCheckpoint)}::jsonb,
           ${JSON.stringify({
             protocol: 'trial_capture_state_v1',
@@ -831,7 +831,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         attempt: 1,
         request_id: claimedRequest,
         controller_id: controller,
-        controller_epoch: 1,
       });
       expect(await pendingWork()).toStrictEqual(
         byExecutionThenTrial([
@@ -936,7 +935,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           attempt: 1,
           request_id: queuedRequest,
           controller_id: controller,
-          controller_epoch: 1,
         });
         // Claimed work continues: it may start again.
         expect(
@@ -1042,22 +1040,18 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       claimed,
     );
     const row = await admin.execute(
-      sql`SELECT status,controller_id,controller_epoch,may_have_started,retention_state
+      sql`SELECT status,controller_id,may_have_started,retention_state
         FROM malm.attempts WHERE execution_id=${execution}::uuid`,
     );
     expect(row.rows).toStrictEqual([
       {
         status: 'queued',
         controller_id: null,
-        controller_epoch: 1,
         may_have_started: false,
         retention_state: 'none',
       },
     ]);
-    // It is offered again and the next claim fences the old run with a higher epoch.
-    expect(await claimTrialAttempt(controllerDb, claim)).toStrictEqual({
-      ...claimed,
-      controller_epoch: 2,
-    });
+    // It is offered again and the next claim takes it for a new controller.
+    expect(await claimTrialAttempt(controllerDb, claim)).toStrictEqual(claimed);
   });
 });

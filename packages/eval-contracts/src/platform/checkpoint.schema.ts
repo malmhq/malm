@@ -57,7 +57,6 @@ export const checkpointRecoveryEnvelopeSchema = z
     execution_id: resourceIdSchema,
     trial_id: trialRecordSchema.shape.trial_id,
     attempt: trialRecordSchema.shape.attempt,
-    owner_epoch: z.number().int().positive(),
     harbor_trial_id: z.uuid().nullable(),
     execution_sha256: sha256Schema,
     record_sha256: sha256Schema,
@@ -253,21 +252,18 @@ export const controllerTrialCheckpointSchema = controllerScopeSchema
   .extend({
     ...checkpointContentsSchema.shape,
     protocol: z.literal('trial_capture_v1'),
-    // Native recovery envelopes retain this field; it must name the controller epoch.
-    owner_epoch: z.number().int().positive(),
   })
   .strict()
   .superRefine(checkCheckpointInventory(nativeCheckpointLimits))
   .superRefine((value, context) => {
     if (
-      value.owner_epoch !== value.controller_epoch ||
       value.attempts.length !== 1 ||
       value.attempts[0]?.trial_id !== value.trial_id ||
       value.attempts[0].attempt !== value.attempt
     ) {
       context.addIssue({
         code: 'custom',
-        message: 'Capture must match its one owned attempt and epoch.',
+        message: 'Capture must match its one owned attempt.',
       });
     }
   });

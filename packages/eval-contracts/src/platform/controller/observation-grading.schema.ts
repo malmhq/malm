@@ -33,8 +33,8 @@ export const mtestObservationReasonSchema = z.enum([
 export type MtestObservationReason = z.infer<typeof mtestObservationReasonSchema>;
 
 /**
- * The stable scope identity. A controller failover may change `request_id`,
- * `controller_id` and `controller_epoch` between the two reads, so only these
+ * The stable scope identity. A controller failover may change `request_id`
+ * and `controller_id` between the two reads, so only these
  * fields are compared. `org_id` is added by callers that hold an independent
  * source of it (the cloud verifier); it is always compared between the receipts.
  */

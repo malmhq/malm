@@ -40,7 +40,6 @@ const reviewerDiffersFromAllocation = (
       execution_id: row.execution_id,
       request_id: row.id,
       controller_id: scope.controller_id,
-      controller_epoch: 1,
       trial_id: trial,
       attempt,
     })

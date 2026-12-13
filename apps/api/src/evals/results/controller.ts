@@ -116,7 +116,7 @@ export const readControllerResultRow = async (
     : sql`a.trial_id=s.result_head->>'trial_id' AND a.attempt::text=s.result_head->>'attempt'`;
   const result =
     await client.execute(sql`SELECT a.org_id,a.execution_id,a.trial_id,a.attempt AS attempt,
-    a.request_id,a.controller_id,a.controller_epoch,a.checkpoint,a.capture,a.sandbox,
+    a.request_id,a.controller_id,a.checkpoint,a.capture,a.sandbox,
     e.evaluation_id,e.config AS config_snapshot,e.inputs AS input_manifest,s.preparation,s.result_head,
     (r.request->>'action_revision')::int AS action_revision
     FROM malm.executions e

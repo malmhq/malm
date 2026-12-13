@@ -12,8 +12,8 @@ import { pendingControllerRecoveries } from './work.ts';
 
 /**
  * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
- * directory and put the attempt back in the queue from the start. The epoch stays, so a late
- * write from the old run is still refused. Terminal and released attempts are left alone.
+ * directory and put the attempt back in the queue from the start. Its controller mark is cleared,
+ * so a late write from the old run no longer matches. Terminal and released attempts are left alone.
  */
 export const requeueAttempt = async (
   config: ExecutionControllerConfig,

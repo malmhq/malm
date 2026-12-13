@@ -49,7 +49,6 @@ export const observeControllerPhase = (
               request_id: scope.request_id,
               trial_id: scope.trial_id,
               attempt: scope.attempt,
-              controller_epoch: scope.controller_epoch,
             }
           : {}),
       }) + '\n',

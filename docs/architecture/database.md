@@ -41,8 +41,8 @@ Each process connects with its own role (`next/roles.ts`):
 | `malm_auth` | the `auth` schema |
 | `malm_operator` | organizations; reads executions and publications |
 
-The controller marks a trial attempt as taken with `attempts.controller_id` and
-`controller_epoch` under `FOR UPDATE SKIP LOCKED`, so several controllers can
+The controller marks a trial attempt as taken with `attempts.controller_id`
+under `FOR UPDATE SKIP LOCKED`, so several controllers can
 share one database. The mark is stale when its controller no longer holds its
 session advisory lock (`malm-controller:<id>`); a stale mark, or a mark left by
 a controller that restarted, has its sandboxes stopped by label and the attempt
@@ -57,7 +57,7 @@ no column changes:
 | --- | --- | --- |
 | Launch intent | `{kind, name, labels, created_at, spec}` | `attempts.launch_intent`, reviewer `intent` |
 | Sandbox | `{kind, id, labels, detail}` | `attempts.sandbox`, reviewer `identity` |
-| Proof | `{kind, observed_at, detail}` | `attempts.capture` stop and release proofs, `attempts.failure`, reviewer `stop_proof` and `release_proof`, `execution_states.result_head.stop_proof` |
+| Proof | `{kind, observed_at, detail}` | `attempts.capture` release proof, `attempts.failure`, reviewer `release_proof` |
 
 Reviewer records live in `trial_actions.reviewer` and `analyses.reviewer`.
 Generic code reads only `kind`, `id`, `labels` and `observed_at`. Only the

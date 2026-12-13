@@ -113,7 +113,6 @@ export const releaseUnstartedTrial = (
     const unitMismatch = noStartUnitMismatch(scope, proof);
     if (
       row.controller_id !== scope.controller_id ||
-      row.controller_epoch !== scope.controller_epoch ||
       row.task_may_have_started ||
       unitMismatch ||
       noStartProofStale(scope, proof)

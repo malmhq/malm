@@ -196,7 +196,6 @@ const reviewerPlacementForeign = (
   placement.scope.execution_id !== scope.execution_id ||
   placement.scope.request_id !== scope.request_id ||
   placement.scope.controller_id !== scope.controller_id ||
-  placement.scope.controller_epoch !== scope.action_revision ||
   placement.scope.trial_id !== revision.trial_id ||
   placement.scope.attempt !== revision.attempt ||
   placement.context_id !== revision.grade_id;

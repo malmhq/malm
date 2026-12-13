@@ -17,7 +17,6 @@ const scope = {
   attempt: 1,
   request_id: '30000000-0000-4000-8000-000000000001',
   controller_id: '40000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const issueId = '08b9022e-c2a9-4777-9673-02fd3179ca57';
 const sha = 'a'.repeat(64);

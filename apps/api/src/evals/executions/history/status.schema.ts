@@ -35,7 +35,6 @@ export const executionAttemptStatusRowSchema = z.object({
   attempt: z.coerce.number().int().positive(),
   request_id: z.string(),
   controller_id: z.string().nullable(),
-  controller_epoch: z.coerce.number().int().nonnegative(),
   status: z.enum([
     'queued',
     'preparing',

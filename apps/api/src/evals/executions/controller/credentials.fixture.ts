@@ -77,7 +77,6 @@ export const scopeFor = (orgId: string) =>
     execution_id: orgId,
     request_id: orgId,
     controller_id: orgId,
-    controller_epoch: 1,
     trial_id: 'scenario-0-coding-agent-0-repeat-1',
     attempt: 1,
   });

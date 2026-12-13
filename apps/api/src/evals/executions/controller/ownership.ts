@@ -1,12 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
-import {
-  controllerClaimSchema,
-  controllerScopeSchema,
-  sandboxIntentSchema,
-  sandboxSchema,
-} from '@malm/eval-contracts';
+import { controllerScopeSchema, sandboxIntentSchema, sandboxSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { attempts, executions, organizations } from '../../database/tables/index.ts';
 import {
@@ -24,10 +19,7 @@ import { names, refines } from './sandbox/identity.ts';
  * organization lock is shared: it only orders controller work against suspension, so another
  * execution of the same organization never waits for it.
  */
-export const lockAttempt = async (
-  client: Transaction,
-  scope: z.infer<typeof controllerClaimSchema>,
-) => {
+export const lockAttempt = async (client: Transaction, scope: ControllerScope) => {
   await scopeControllerConnections(client, scope.org_id);
   const organization = await client
     .select({
@@ -40,7 +32,7 @@ export const lockAttempt = async (
     sql`SELECT e.is_materialized AND e.cancel_requested_at IS NULL AND e.status IN ('queued','preparing','running') AND r.kind IN ('submit','rerun') AS live FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid AND e.current_request_id=${scope.request_id}::uuid FOR UPDATE OF e`,
   );
   const attempts = await client.execute(
-    sql`SELECT controller_id,controller_epoch,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
+    sql`SELECT controller_id,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
   );
   if (!organization.length || !execution.rows.length || !attempts.rows.length) {
     throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller attempt identity is unavailable.');
@@ -53,7 +45,7 @@ export const lockAttempt = async (
   };
 };
 
-export const attemptKey = (scope: ControllerScope | z.infer<typeof controllerClaimSchema>) =>
+export const attemptKey = (scope: ControllerScope) =>
   and(
     eq(attempts.org_id, scope.org_id),
     eq(attempts.execution_id, scope.execution_id),
@@ -63,11 +55,8 @@ export const attemptKey = (scope: ControllerScope | z.infer<typeof controllerCla
   );
 
 /** One database mark per job: a claim marks the attempt taken, and a held mark makes others skip it. */
-export const claimTrialAttempt = async (
-  pool: Database,
-  value: z.infer<typeof controllerClaimSchema>,
-) => {
-  const claim = controllerClaimSchema.parse(value);
+export const claimTrialAttempt = async (pool: Database, value: ControllerScope) => {
+  const claim = controllerScopeSchema.parse(value);
   return pool.transaction(async (client) => {
     await scopeControllerConnections(client, claim.org_id);
     const { row, eligible } = await lockAttempt(client, claim);
@@ -88,33 +77,28 @@ export const claimTrialAttempt = async (
     if (capacity.execution_held >= capacity.execution_capacity) {
       return null;
     }
-    const scope = controllerScopeSchema.parse({
-      ...claim,
-      controller_epoch: row.controller_epoch + 1,
-    });
     await client
       .update(attempts)
       .set({
-        controller_id: scope.controller_id,
-        controller_epoch: scope.controller_epoch,
+        controller_id: claim.controller_id,
         status: 'preparing',
         retention_state: 'reserved',
         capture: initialTrialCapture(),
         claimed_at: sql`clock_timestamp()`,
         updated_at: sql`clock_timestamp()`,
       })
-      .where(attemptKey(scope));
+      .where(attemptKey(claim));
     await client
       .update(executions)
       .set({ status: 'preparing', updated_at: sql`clock_timestamp()` })
       .where(
         and(
-          eq(executions.org_id, scope.org_id),
-          eq(executions.id, scope.execution_id),
+          eq(executions.org_id, claim.org_id),
+          eq(executions.id, claim.execution_id),
           eq(executions.status, 'queued'),
         ),
       );
-    return scope;
+    return claim;
   });
 };
 
@@ -131,11 +115,7 @@ export const withControllerAttempt = async <T>(
   const scope = controllerScopeSchema.parse(value);
   return pool.transaction(async (client) => {
     const { row, eligible } = await lockAttempt(client, scope);
-    if (
-      row.controller_id !== scope.controller_id ||
-      row.controller_epoch !== scope.controller_epoch ||
-      row.released_at
-    ) {
+    if (row.controller_id !== scope.controller_id || row.released_at) {
       throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller ownership changed.');
     }
     return work(

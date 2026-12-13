@@ -46,7 +46,6 @@ const scope = {
   attempt: 1,
   request_id: '00000000-0000-4000-8000-000000000003',
   controller_id: '60000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const root = '/var/lib/malm-controller/executions/execution/trial/1';
 const keyFile = `${root}/control/provider-key`;

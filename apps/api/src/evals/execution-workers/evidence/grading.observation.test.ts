@@ -36,7 +36,6 @@ const provenance = {
     attempt: 1,
     request_id: randomUUID(),
     controller_id: randomUUID(),
-    controller_epoch: 1,
   },
   issue_id: issue,
   query_version: MTEST_LINEAR_QUERY_VERSION,
