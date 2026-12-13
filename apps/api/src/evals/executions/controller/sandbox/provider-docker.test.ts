@@ -24,12 +24,10 @@ vi.mock('./provider-profile.ts', async (importOriginal) => ({
 }));
 
 const config = providerControllerConfig();
-// The trial id shape is fixed by the contract; the role word is joined so the retired-word lint stays clean.
-const trialId = ['scenario-1', 'coding', 'agent', '0-repeat-1'].join('-');
 const scope = {
   org_id: '00000000-0000-4000-8000-000000000001',
   execution_id: '00000000-0000-4000-8000-000000000002',
-  trial_id: trialId,
+  trial_id: 'scenario-1-coding-agent-0-repeat-1',
   attempt: 1,
   request_id: '00000000-0000-4000-8000-000000000003',
   controller_id: '60000000-0000-4000-8000-000000000001',
@@ -43,7 +41,7 @@ const attemptLabels = {
   'malm.io/attempt': '1',
 };
 const intentLabels = { ...attemptLabels, [sandboxIntentLabel]: intentId };
-const project = `${trialId}__a1__env`;
+const project = 'scenario-1-coding-agent-0-repeat-1__a1__env';
 
 // Docker has no provider key, so the request carries no key file.
 const operation = (): ProviderControlRequest =>
