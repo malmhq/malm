@@ -69,7 +69,7 @@ export const openDisposablePostgres = async (suite: string) => {
     url,
     admin,
     /** Enables login for a migrated role and opens a pool as that role. */
-    connect: async (role: 'malm_api' | 'malm_controller' | 'malm_gateway' | 'malm_operator') => {
+    connect: async (role: 'malm_api' | 'malm_controller' | 'malm_operator') => {
       await enableRoleLogin(role);
       const connection = new URL(url);
       connection.username = role;
