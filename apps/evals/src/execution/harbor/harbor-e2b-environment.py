@@ -155,9 +155,11 @@ class MalmE2BEnvironment(E2BEnvironment):
         from e2b.exceptions import SandboxNotFoundException
 
         try:
-            return bool(await AsyncSandbox.kill(sandbox_id))
+            await AsyncSandbox.kill(sandbox_id)
         except SandboxNotFoundException:
-            return True
+            pass
+        # E2B answers False for a sandbox Harbor already stopped: gone is the goal.
+        return True
 
     def __init__(self, *args, malm_provider=None, **kwargs):
         settings = read_provider_settings(malm_provider)
