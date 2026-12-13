@@ -125,19 +125,6 @@ test('use sends local Docker without a secret and warns before the run', async (
   expect(result['next']).toContain('Warning: Local Docker runs trials in Docker on this machine');
 });
 
-test('use sends Kubernetes without a secret', async () => {
-  boundary.request.mockResolvedValue(settings('kubernetes', null));
-  const { result } = await run('use', 'kubernetes');
-  expect(boundary.request).toHaveBeenCalledWith(
-    origin,
-    account.key,
-    `/v1/orgs/${org}/sandbox`,
-    expect.anything(),
-    { method: 'PUT', json: { provider: 'kubernetes' } },
-  );
-  expect(result).toMatchObject({ ok: true, data: { selection: { provider: 'kubernetes' } } });
-});
-
 test('a --secret value that is not a secret name fails before the request', async () => {
   await expect(run('use', 'e2b', '--secret', 'E2B_API_KEY')).rejects.toMatchObject({
     code: 'SANDBOX_INPUT_INVALID',

@@ -45,10 +45,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   await writeServerState({
     schema_version: 2,
-    runtime: 'k3d',
-    cluster: 'malm',
-    registry: 'malm-registry',
-    registry_created: false,
+    runtime: 'compose',
     status: 'ready',
     port: 3100,
     origin: 'http://127.0.0.1:3100',
@@ -96,7 +93,6 @@ const dryRun = async (mode: 'json' | 'human', planAdded: boolean, agent: 'claude
     account: () => ({ profile: 'local', allowLoopbackHttp: false }),
     mode: () => mode,
     packageRoot: home,
-    sweepAfter: () => Promise.resolve(),
   });
   await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], { from: 'user' });
   write.mockRestore();

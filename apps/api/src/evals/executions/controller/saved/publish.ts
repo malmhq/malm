@@ -64,7 +64,7 @@ const closeSilentTrial = async (site: SavedTrialSite, reviewer: SavedReviewer | 
 /** Stop the trial's reviewer and find its checkpoint; null once a silent trial is closed. */
 const collectOutput = async (site: SavedTrialSite) => {
   const { run, trial } = site;
-  await run.confirm(site.unit);
+  run.confirm(site.unit);
   const observedTrial = (
     await readControllerSavedWork(run.pool, run.scope, run.action.automatic_trial_id)
   ).trials.find((item) => item.trial_id === trial.trial_id);

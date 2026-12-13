@@ -27,5 +27,5 @@ export const recoverControllerAttempt = async (
     await markTrialUncertain(pool, scope);
     return 'uncertain-original-intent';
   }
-  return resumeRecordedLaunch(facts, fact, requested);
+  return resumeRecordedLaunch(facts, fact);
 };

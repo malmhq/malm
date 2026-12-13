@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { z } from 'zod';
 import type { PreparationOptions } from '../prepare.schema.ts';
 import type { preparationContextSchema } from './context.schema.ts';
-import { reconcileOwnedPreparationPods } from './pods/lifecycle.ts';
 
 const contexts = new AsyncLocalStorage<z.infer<typeof preparationContextSchema> | undefined>();
 export const currentPreparationDocker = () => contexts.getStore();
@@ -65,11 +64,8 @@ export const withPreparationDocker = async <T>(
   context.state = 'closing';
   const unfinished = outcome.passed && context.pending.size > 0;
   try {
-    // The coordinator pod is the scope and its UID-checked deletion is the stop
-    // proof; there is no systemd slice or Docker journal to drain here.
     cancellation.abort();
     await Promise.allSettled([...context.pending]);
-    await reconcileOwnedPreparationPods(preparation);
     if (unfinished) {
       throw new Error('Preparation returned before its pod operations completed.');
     }

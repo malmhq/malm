@@ -17,7 +17,7 @@ import {
 import { readControllerActionWork } from '../actions/ownership.ts';
 import { optionalControllerFact, saveControllerFact } from '../state.ts';
 import { pinnedControllerRuntime } from '../release.ts';
-import { childHostProof } from '../runtime/child-pod.ts';
+import { localChildHostProof } from '../runtime/host-proof.ts';
 import { renderReport, type ReportJob, type ReportRequest, type ReportContext } from './render.ts';
 
 import {
@@ -104,7 +104,7 @@ const publishReport = async (
   request: ReportRequest,
   rendered: ReportRendered,
 ) => {
-  const { config, pool, store, action, signal, runtime, unit } = context;
+  const { config, pool, store, action, signal, unit } = context;
   const scope = action.scope;
   if (
     canonicalJson(
@@ -155,7 +155,7 @@ const publishReport = async (
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
     throw new Error('Parent checkpoint bytes changed.');
   }
-  await childHostProof(runtime, unit);
+  localChildHostProof(unit);
   await commitControllerReport(pool, scope, { manifest, reference: ref });
   console.log(
     JSON.stringify({
@@ -186,7 +186,7 @@ export const runControllerReport = async (job: ReportJob) => {
   try {
     await publishResultPages(job);
     const request = await frozenReportRequest(context);
-    await childHostProof(runtime, context.unit);
+    localChildHostProof(context.unit);
     const rendered =
       (await optionalControllerFact(join(root, 'summary-rendered.json'), renderedSchema)) ??
       (await renderReport(context, request));

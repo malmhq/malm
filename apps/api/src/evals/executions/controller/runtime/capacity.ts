@@ -21,18 +21,7 @@ export type ParentReservation = Pick<
 > & { phase: z.infer<typeof controllerExecutionActionSchema>['phase'] | 'analysis' };
 
 const MiB = 1024n ** 2n;
-/**
- * Controller memory one compute-pod trial holds: its `kubectl exec` stream plus a
- * transient control helper. At the 1 GiB controller OOM in #300, the largest pair
- * held 65 MiB of anonymous memory; the rest is margin.
- */
-const computeTrialBytes = 96n * MiB;
-/** The controller's own Node process: 98 MiB of anonymous memory at the #300 OOM. */
-const controllerBaseBytes = 98n * MiB;
-
 type TrackedRuntime = { scope: ControllerScope; runtimeUnit: string | null | undefined };
-
-const cgroupFile = (name: string) => readFile(`/sys/fs/cgroup/${name}`, 'utf8');
 
 const hostMemoryAvailable = async () => {
   const available = /^MemAvailable:\s+(\d+)\s+kB$/mu.exec(
@@ -42,50 +31,6 @@ const hostMemoryAvailable = async () => {
     throw new Error('Controller memory headroom is unavailable.');
   }
   return BigInt(available) * 1024n;
-};
-
-/**
- * The controller container's cgroup v2 memory limit and working set (usage without
- * reclaimable inactive file cache), or null when nothing limits the container.
- */
-const controllerCgroupMemory = async () => {
-  // No cgroup v2 memory controller (a host process, or cgroup v1): nothing to bound.
-  const limit = (
-    await cgroupFile('memory.max').catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') {
-        return 'max';
-      }
-      throw error;
-    })
-  ).trim();
-  if (limit === 'max') {
-    return null;
-  }
-  const inactiveFile = /^inactive_file (\d+)$/mu.exec(await cgroupFile('memory.stat'))?.[1];
-  if (!inactiveFile) {
-    throw new Error('Controller memory headroom is unavailable.');
-  }
-  return {
-    limit: BigInt(limit),
-    workingSet: BigInt((await cgroupFile('memory.current')).trim()) - BigInt(inactiveFile),
-  };
-};
-
-/**
- * Whether the controller container holds one more compute-pod trial: the limit fits its
- * base plus every tracked trial and the new one, and the live working set, which already
- * shows the tracked trials, leaves room for the new one.
- */
-const controllerFitsComputeTrial = async (tracked: TrackedRuntime[]) => {
-  const cgroup = await controllerCgroupMemory();
-  if (!cgroup) {
-    return true;
-  }
-  const trials = BigInt(tracked.filter(({ runtimeUnit }) => runtimeUnit === null).length) + 1n;
-  return (
-    controllerBaseBytes + trials * computeTrialBytes <= cgroup.limit &&
-    cgroup.limit - cgroup.workingSet >= computeTrialBytes
-  );
 };
 
 type ActionResources = z.infer<typeof controllerExecutionActionSchema>['resources'];
@@ -133,13 +78,13 @@ const actionBytes = (action: ParentReservation) => {
 };
 
 /** The next task: a parent action by its phase, else one trial runtime unless it runs in a Pod. */
-const nextBytes = (config: ExecutionControllerConfig, demand: ControllerDemand) => {
+const nextBytes = (demand: ControllerDemand) => {
   if (demand.next) {
     return demand.next.phase === 'saved'
       ? BigInt(demand.next.resources.concurrency) * runtimeBytes
       : preparationBytes(demand.next.resources);
   }
-  return demand.admission && config.CONTROLLER_COMPUTE_IMAGE ? 0n : runtimeBytes;
+  return runtimeBytes;
 };
 
 const heldAttempts = async (config: ExecutionControllerConfig, pool: Database) =>
@@ -162,7 +107,7 @@ const memoryRequired = async (
   return (
     trackedBytes(demand.scopes) +
     demand.actions.reduce((total, action) => total + actionBytes(action), 0n) +
-    nextBytes(config, demand) +
+    nextBytes(demand) +
     recoveryReserve
   );
 };
@@ -207,10 +152,6 @@ export const controllerBlockingLimit = async (
   if (available < memory) {
     return 'memory';
   }
-  // Admission starts a compute-pod trial, whose exec stream and helper run in this container.
-  if (demand.admission && !(await controllerFitsComputeTrial(snapshot.scopes))) {
-    return 'controller_memory';
-  }
   return diskAvailable < disk_required ? 'disk' : null;
 };
 
@@ -239,11 +180,7 @@ export const recordCapacityWait = (
               limit: 'sandboxes',
               limit_count: limit.limit_count,
             })
-          : executionCapacityWaitSchema.parse(
-              limit === 'controller_memory'
-                ? { limit: 'memory', per_trial_mib: Number(computeTrialBytes / MiB) }
-                : { limit, per_trial_mib: trialReservationMib },
-            );
+          : executionCapacityWaitSchema.parse({ limit, per_trial_mib: trialReservationMib });
     await client.execute(
       sql`UPDATE malm.execution_states SET capacity_wait=${wait === null ? null : JSON.stringify(wait)}::jsonb
         WHERE org_id=${target.org_id}::uuid AND execution_id=${target.execution_id}::uuid

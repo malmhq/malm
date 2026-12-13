@@ -1,8 +1,6 @@
 import { runProcess } from '../process.ts';
 import type { ComposeServerState } from '../server.schema.ts';
 import { readServerState } from '../state.ts';
-import { serverStatus as k3dStatus } from '../status.ts';
-import type { ServerStatusResult } from '../status.ts';
 import { composeStatusSchema, type ComposeStatus } from './compose.schema.ts';
 import { composeDirectory } from './project.ts';
 import { listComposeServices, probeApi } from './services.ts';
@@ -73,13 +71,5 @@ export const composeStatus = async (
   });
 };
 
-/**
- * `malm server status` for whichever local server this machine records. An
- * install from before Compose reports the Kubernetes shape it still runs.
- */
-export const serverStatus = async (
-  dependencies: { run?: typeof runProcess; probe?: (origin: string) => Promise<number> } = {},
-): Promise<ComposeStatus | ServerStatusResult> => {
-  const state = await readServerState();
-  return state?.runtime === 'k3d' ? k3dStatus(dependencies) : composeStatus(dependencies);
-};
+/** `malm server status` for this machine's Compose install. */
+export const serverStatus = composeStatus;

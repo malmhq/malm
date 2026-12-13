@@ -10,7 +10,7 @@ import type { controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { analyses } from '../database/tables/analyses.ts';
 import type { analysisRowSchema } from './analysis.schema.ts';
-import { withAnalysisController, analysisReviewerContext } from './controller.ts';
+import { withAnalysisController } from './controller.ts';
 import { sandbox as adapter } from '../executions/controller/sandbox/adapter.ts';
 import type { ReviewerRelease } from '../executions/controller/reviewers/owner.ts';
 
@@ -27,8 +27,6 @@ const reviewerDiffersFromAllocation = (
 ) => {
   const { trial, attempt, reviewer } = allocation;
   return (
-    reviewer.operation.context_id !== analysisReviewerContext(scope) ||
-    reviewer.operation.operation !== 'place' ||
     !adapter.plannedFor(reviewer.intent, reviewer.operation) ||
     adapter.artifact(reviewer.intent) !== row.artifact_sha256 ||
     !sameJson(reviewer.operation.scope, {

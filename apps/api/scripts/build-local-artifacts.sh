@@ -60,7 +60,7 @@ if ! git_dir=$(checkout_git_dir); then
   exit 1
 fi
 dockerfile=apps/api/scripts/local-artifacts.Dockerfile
-# Same pinned Go image as infra/kubernetes/trials/runtime/Dockerfile.
+# The pinned Go image the runtime tool builds in.
 git_image=mirror.gcr.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
 list_tracked_files() {
   if [ "$target" = runtime-tool ]; then

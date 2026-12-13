@@ -164,29 +164,6 @@ describe('server up on Docker Compose', () => {
     expect((await readEnvFile(composeEnvFile()))['MALM_PORT']).toBe('3200');
   });
 
-  test('refuses a recorded Kubernetes server and says how to remove it', async () => {
-    await writeServerState({
-      schema_version: 2,
-      runtime: 'k3d',
-      cluster: 'malm',
-      registry: 'malm-registry',
-      registry_created: true,
-      status: 'ready',
-      port: 3100,
-      origin: 'http://127.0.0.1:3100',
-      profile: 'local',
-    });
-    await expect(up({ run: runner(respond()).run })).rejects.toMatchObject({
-      code: 'SERVER_RUNTIME_REPLACED',
-    });
-  });
-
-  test('refuses another runtime', async () => {
-    await expect(
-      serverUp({ runtime: 'k3d' }, { run: runner(respond()).run, packageRoot }),
-    ).rejects.toMatchObject({ code: 'RUNTIME_UNSUPPORTED' });
-  });
-
   test('reports an API that never answers', async () => {
     await expect(
       up({ run: runner(respond()).run, probe: () => Promise.reject(new Error('refused')) }),

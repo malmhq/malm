@@ -86,21 +86,9 @@ node --experimental-strip-types apps/cli/release/prepare-release.ts \
   --server-images "$scratch/server-images.json"
 tar -tzf "$stage/npm/"*.tgz > "$stage/npm/files.txt"
 
-helm lint charts/malm
-helm package charts/malm --version "$version" --app-version "$version" --destination "$stage"
-cat > "$stage/local-images.yaml" <<VALUES
-image:
-  tag: release-$final_sha
-controller:
-  image:
-    tag: release-$final_sha
-VALUES
-helm template malm "$stage/malm-$version.tgz" -f "$stage/local-images.yaml" >/dev/null
-
 api_image="malm/api:release-$final_sha"
 controller_image="malm/controller:release-$final_sha"
 compute_image="malm/eval/compute:release-$final_sha"
-builder_image="malm/preparation-builder:release-$final_sha"
 apps/api/scripts/build-local-artifacts.sh api "$scratch/api"
 docker build --label "org.opencontainers.image.revision=$final_sha" \
   -f apps/api/Dockerfile -t "$api_image" "$scratch/api/api-artifact"
@@ -111,14 +99,8 @@ apps/api/scripts/build-controller-image.sh --image "$controller_image" \
 apps/api/scripts/smoke-test-controller-image.sh "$controller_image"
 eval_artifact="$scratch/controller/.local/eval-artifact"
 runtime_sha256=$(cat "$eval_artifact/build-manifest.sha256")
-builder_tag=$(infra/kubernetes/preparation/build-preparation-builder.sh \
-  --artifact-dir "$scratch/controller" \
-  --image "$builder_image" \
-  --repository malm/preparation-builder)
-[[ "$builder_tag" =~ ^malm/preparation-builder:sha-[0-9a-f]{12}$ ]] ||
-  fail "the preparation builder returned an unexpected local tag: $builder_tag"
 
-images=("$api_image" "$controller_image" "$compute_image" "$builder_image")
+images=("$api_image" "$controller_image" "$compute_image")
 : > "$stage/image-ids.txt"
 for image in "${images[@]}"; do
   inspect=$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$image") ||
@@ -130,7 +112,7 @@ printf 'final_sha=%s\ncandidate_merge_sha=%s\nrelease_tag=%s\nruntime_sha256=%s\
   "$final_sha" "$candidate_sha" "$tag" "$runtime_sha256" > "$stage/source.txt"
 (
   cd "$stage"
-  shasum -a 256 CHANGELOG.md "malm-$version.tgz" images.tar image-ids.txt local-images.yaml source.txt npm/* > SHA256SUMS
+  shasum -a 256 CHANGELOG.md images.tar image-ids.txt source.txt npm/* > SHA256SUMS
 )
 
 require_final_on_remote_main

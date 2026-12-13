@@ -485,6 +485,15 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the Kubernetes deletion only changes the credential-free
+    // profile check in this reader (tracked in #359).
+    files: ['apps/evals/src/observation/linear/inspector.ts'],
+    rules: {
+      'max-lines-per-function': 'off',
+      'no-restricted-properties': 'off',
+    },
+  },
+  {
     ...vitest.configs.recommended,
     files: testFiles,
     rules: {

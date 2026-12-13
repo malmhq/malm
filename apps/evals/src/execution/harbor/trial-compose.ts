@@ -64,9 +64,6 @@ export const writeComposeFiles = async (
   },
 ) => {
   for (const task of input.taskDirectories) {
-    if (input.kubernetes) {
-      continue;
-    }
     const compose = trialCompose(input, shape);
     await mkdir(join(task, 'environment'), { recursive: true, mode: 0o700 });
     await writeFile(
