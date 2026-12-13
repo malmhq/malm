@@ -48,7 +48,6 @@ export const lockedAction = (row: { organization_live: boolean; cancelled: boole
   host.withAction.mockImplementation((_pool, _scope, work) =>
     work(undefined, row, {
       state: 'claimed',
-      lease_expires_at: new Date(Date.now() + 60_000).toISOString(),
     }),
   );
 

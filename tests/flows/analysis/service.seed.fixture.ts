@@ -48,7 +48,6 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
         state: 'finished',
         artifact_sha256: 'f'.repeat(64),
         resources: executionResources,
-        lease_expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
       })
     : null;
   // A ready source reads its live selection; only an unmaterialized execution keeps

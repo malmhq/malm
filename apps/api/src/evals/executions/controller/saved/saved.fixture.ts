@@ -53,7 +53,6 @@ export const action = controllerExecutionActionSchema.parse({
     pids: 192,
     timeout_seconds: 0,
   },
-  lease_expires_at: new Date(Date.now() + 120000).toISOString(),
 });
 export const trialId = '10000000-0000-4000-8000-000000000006';
 export const { unit } = controllerSavedIdentity(action);

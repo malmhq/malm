@@ -24,3 +24,7 @@ GRANT SELECT ON "malm"."sandbox_selections" TO "malm_controller";
 --> statement-breakpoint
 -- Repair: the squashed 0014 replaced the pod_identity rename with an add and a drop, which lost the controller's column grant.
 GRANT UPDATE ("sandbox") ON "malm"."attempts" TO "malm_controller";
+--> statement-breakpoint
+-- Parent actions no longer carry a lease; strip it from stored actions so they still parse.
+UPDATE "malm"."execution_states" SET "action" = "action" - 'lease_expires_at' WHERE "action" ? 'lease_expires_at';--> statement-breakpoint
+UPDATE "malm"."trial_actions" SET "automatic_action" = "automatic_action" - 'lease_expires_at' WHERE "automatic_action" ? 'lease_expires_at';

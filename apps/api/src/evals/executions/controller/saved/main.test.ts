@@ -102,7 +102,7 @@ vi.mock('../actions/saved-grade.ts', () => ({
   closeControllerSavedGrade: host.closeControllerSavedGrade,
 }));
 vi.mock('../actions/ownership.ts', () => ({
-  renewControllerAction: vi.fn(),
+  checkControllerAction: vi.fn(),
   markControllerActionUncertain: host.markControllerActionUncertain,
 }));
 

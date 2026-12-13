@@ -73,7 +73,6 @@ export const resumeControllerSavedAction = (
       state: 'requested' as const,
       stop_proof: stopped,
       saved: { active: false },
-      lease_expires_at: new Date(Date.now() + 120000).toISOString(),
     };
     if (action.automatic_trial_id && owner.source !== 'action') {
       await persistSavedAction(client, scope, { owner, action: next });
@@ -148,7 +147,6 @@ export const claimControllerSavedAction = (
             : 1,
       },
       saved: { active: false },
-      lease_expires_at: new Date(Date.now() + 120000).toISOString(),
     });
     await ensureControllerExecutionState(client, scope);
     await client.execute(

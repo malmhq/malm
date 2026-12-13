@@ -172,7 +172,6 @@ export const controllerExecutionActionSchema = z
     automatic_trial_id: z.string().min(1).max(120).optional(),
     report: controllerReportCursorSchema.optional(),
     resources: executionResourcesSchema,
-    lease_expires_at: z.iso.datetime(),
   })
   .strict();
 

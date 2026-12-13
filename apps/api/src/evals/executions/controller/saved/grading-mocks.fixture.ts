@@ -66,11 +66,11 @@ vi.mock('../actions/saved-grade.ts', () => ({
   closeControllerSavedGrade: host.close,
 }));
 vi.mock('../actions/ownership.ts', () => ({
-  renewControllerAction: host.renew,
+  checkControllerAction: host.renew,
   markControllerActionUncertain: host.markAction,
 }));
 vi.mock('../actions/automatic-judge.ts', () => ({
-  renewAutomaticJudge: vi.fn(),
+  checkAutomaticJudge: vi.fn(),
   markAutomaticJudgeUncertain: vi.fn(),
 }));
 vi.mock('../actions/reviewer.ts', () => ({

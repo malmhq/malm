@@ -10,8 +10,8 @@ import {
   resumeControllerSavedAction,
 } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
-import { renewControllerAction } from '../actions/ownership.ts';
-import { renewAutomaticJudge } from '../actions/automatic-judge.ts';
+import { checkControllerAction } from '../actions/ownership.ts';
+import { checkAutomaticJudge } from '../actions/automatic-judge.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
@@ -143,8 +143,8 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
     while (!run.workSignal.aborted) {
       await delay(15000, undefined, { signal: run.workSignal });
       const renewed = action.automatic_trial_id
-        ? await renewAutomaticJudge(pool, scope, action.automatic_trial_id)
-        : await renewControllerAction(pool, scope);
+        ? await checkAutomaticJudge(pool, scope, action.automatic_trial_id)
+        : await checkControllerAction(pool, scope);
       if (!renewed) {
         lifetime.abort();
       }

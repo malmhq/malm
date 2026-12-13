@@ -198,7 +198,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           inflight: null,
         },
         resources,
-        lease_expires_at: new Date(Date.now() + 120000).toISOString(),
       },
     };
   };
