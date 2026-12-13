@@ -2,6 +2,7 @@ import { join, relative, dirname } from 'node:path';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   automaticJudgmentStateSchema,
+  evalAgentCredentialEnv,
   controllerSavedRuntimeInvocationSchema,
   controllerSavedGradeReplySchema,
   controllerSavedTrialCheckpointSchema,
@@ -96,16 +97,22 @@ try {
         },
         {
           signal: stop.signal,
-          environment: { MALM_REVIEWER_NONCE: input.model_nonce },
+          environment: input.model_key
+            ? { [evalAgentCredentialEnv(input.reviewer)]: input.model_key }
+            : { MALM_REVIEWER_NONCE: input.model_nonce },
           ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
-          modelCredentials: [
-            {
-              trial_id: input.revision.trial_id,
-              attempt: input.revision.attempt,
-              credential_env: 'MALM_REVIEWER_NONCE',
-              base_url: input.model_base_url,
-            },
-          ],
+          ...(input.model_key
+            ? {}
+            : {
+                modelCredentials: [
+                  {
+                    trial_id: input.revision.trial_id,
+                    attempt: input.revision.attempt,
+                    credential_env: 'MALM_REVIEWER_NONCE',
+                    base_url: input.model_base_url,
+                  },
+                ],
+              }),
           prepareRuntime: async (reviewer) => {
             if (input.provider) {
               // A provider review builds its reviewer sandbox from the pinned review recipe.
@@ -222,7 +229,8 @@ try {
         !body ||
         body.length > 64 * 1024 ** 2 ||
         (input.protocol === 'controller_saved_judge_v1' &&
-          body.includes(Buffer.from(input.model_nonce)))
+          (body.includes(Buffer.from(input.model_nonce)) ||
+            (input.model_key && body.includes(Buffer.from(input.model_key)))))
       ) {
         throw new Error(
           'Saved review evidence is missing, oversized or contains its forwarding nonce.',

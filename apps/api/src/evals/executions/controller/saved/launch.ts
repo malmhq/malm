@@ -15,6 +15,7 @@ import { stageControllerObservation } from '../observation-grading.ts';
 import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
+import { deliveredModelKey } from '../runtime/provider-runtime.ts';
 import { startProviderReview } from '../reviewers/provider.ts';
 
 /** The sealed inputs one trial is graded from. */
@@ -169,6 +170,22 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
   });
 };
 
+/** A local container has no proxy to swap the nonce, so it carries the model key like a trial. */
+const localModelKey = async (site: SavedTrialSite, launch: SavedLaunch, provider: boolean) => {
+  if (provider || launch.planLogin || !launch.agent) {
+    return '';
+  }
+  const { run } = site;
+  return await deliveredModelKey({
+    config: run.runtime,
+    pool: run.pool,
+    scope: run.scope,
+    agent: launch.agent,
+    plan: site.work.plan,
+    modelKey: 'delivered',
+  });
+};
+
 const reviewInvocationFor = async (
   site: SavedTrialSite,
   inputs: SavedInputs,
@@ -184,6 +201,7 @@ const reviewInvocationFor = async (
   const prepared = await providerReview(site, launch.agent);
   const cleanup = prepared?.cleanup ?? noCleanup;
   try {
+    const modelKey = await localModelKey(site, launch, prepared !== undefined);
     const review = controllerSavedJudgeInvocationSchema.parse({
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',
@@ -193,6 +211,7 @@ const reviewInvocationFor = async (
       model_base_url: model.base_url,
       model_nonce: model.nonce,
       ...(planLogin ? { plan_login_file: planLogin } : {}),
+      ...(modelKey ? { model_key: modelKey } : {}),
     });
     return { review, cleanup };
   } catch (error) {

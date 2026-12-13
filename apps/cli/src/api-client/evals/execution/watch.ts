@@ -115,7 +115,16 @@ const completedResult = async (state: WatchState, execution: Execution) => {
     state.accountOptions,
     { evaluation: state.options.evaluation, execution: state.options.execution, check: true },
     { signal: state.observation, expectedAction: execution.work_request },
-  );
+  ).catch((error: unknown) => {
+    // Results that are not acknowledged yet (an automatic review is still running): keep observing.
+    if (error instanceof CliError && error.code === 'TRIAL_CHECKPOINT_UNAVAILABLE') {
+      return null;
+    }
+    throw error;
+  });
+  if (!result) {
+    return null;
+  }
   const { verdict, message, next_action } = result.data;
   return watchResult(state, {
     reason: 'terminal',

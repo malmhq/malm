@@ -228,6 +228,8 @@ export const analysisExecutionSchema = analysisPreparationSchema
     provider: providerReviewSandboxSchema.optional(),
     model_base_url: z.url(),
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+    /** Docker has no proxy to swap a nonce: the local analyst carries the model key itself, like a trial. */
+    model_key: z.string().min(1).optional(),
     /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
     plan_login_file: planLoginFileSchema.optional(),
   })
