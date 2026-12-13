@@ -42,6 +42,9 @@ def write_definition(directory, request):
 
 
 async def start_environment(request, directory):
+    # One working directory per operation: a git preparation runs the fetch and then the install check.
+    directory = directory / request['operation']
+    directory.mkdir(mode=0o700, exist_ok=True)
     module = load_environment_module()
     from harbor.models.task.config import EnvironmentConfig
     from harbor.models.trial.paths import TrialPaths
