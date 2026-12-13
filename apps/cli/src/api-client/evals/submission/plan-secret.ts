@@ -16,6 +16,7 @@ import {
   type ToolTarget,
 } from '../../../server/lifecycle.ts';
 import { runProcess } from '../../../server/process.ts';
+import { readK3dServerState } from '../../../server/state.ts';
 import { selectedLocalServer } from '../../origin.ts';
 import { readExecution } from '../execution/access.ts';
 
@@ -149,9 +150,11 @@ export const removePlanSecretRecord = async (executionId: string): Promise<void>
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
 const localTarget = async (accountOptions: AccountOptions) => {
-  if (!(await selectedLocalServer(accountOptions))) {
+  if (!(await selectedLocalServer(accountOptions)) || (await readK3dServerState()) === undefined) {
     return undefined;
   }
+  // Only a k3d local server keeps the plan Secret in a cluster; a Compose one
+  // has no cluster to sweep.
   return k3dTarget();
 };
 

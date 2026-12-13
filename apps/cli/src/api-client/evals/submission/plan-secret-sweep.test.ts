@@ -215,3 +215,21 @@ test('an uncertain read keeps the Secret for a later sweep', async () => {
   expect(await readPlanSecretRecord(terminal)).not.toBeUndefined();
   expect(await readPlanSecretRecord(running)).not.toBeUndefined();
 });
+
+test('a Compose server has no cluster plan Secrets to sweep', async () => {
+  await writeServerState({
+    schema_version: 2,
+    runtime: 'compose',
+    status: 'ready',
+    port: 3100,
+    origin: 'http://127.0.0.1:3100',
+    profile: 'local',
+  });
+  await record(terminal);
+  boundary.read.mockResolvedValue({ status: 'completed' });
+  const { calls, run } = runner([planSecretName(terminal)]);
+  expect(await sweepTerminalPlanSecrets(account, { run })).toStrictEqual({ deleted: 0 });
+  expect(calls).toStrictEqual([]);
+  expect(boundary.read).not.toHaveBeenCalled();
+  expect(await readPlanSecretRecord(terminal)).not.toBeUndefined();
+});
