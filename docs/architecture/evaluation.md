@@ -50,7 +50,8 @@ retry of a trial is a new **attempt** with the same trial ID.
 6. **Grade.** `apps/evals/src/grading/grade-trial.ts` applies each requirement.
    A verdict is `pass`, `fail`, `ungradable` or `error`.
 7. **Review.** `controller/reviews.ts` schedules a reviewer
-   (`controller/reviewers/`, `apps/evals/src/review/`) that decides each
+   (`controller/reviewers/`, `apps/evals/src/review/`), the trial's own agent
+   with its model and credential, that decides each
    expectation from the evidence. The controller runs the judge as a child of
    its own container. On local Docker it starts the reviewer in a hardened
    container on the Docker daemon it mounts; on a provider it runs in a sandbox

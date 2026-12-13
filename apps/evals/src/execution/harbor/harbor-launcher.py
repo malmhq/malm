@@ -313,7 +313,7 @@ async def main():
         }
         if event.event == TrialEvent.START:
             selected_trial = names[event.config.trial_name]
-            if provider:
+            if provider or kind in ('docker', 'local'):
                 trial_scopes[f'{event.config.trial_name}__env'] = {
                     'harbor_trial_id': str(event.trial_id),
                     'trial_id': selected_trial['trial_id'],
@@ -328,9 +328,6 @@ async def main():
                 scenario_id=Path(event.config.task.path).name,
                 harbor_directory=str(event.config.trials_dir / event.trial_name),
             )
-            report = trial_sandbox_report(kind, event.config.trial_name, provider_settings)
-            if report is not None:
-                message['sandbox'] = report
         elif event.event == TrialEvent.CANCEL:
             message['event'] = 'trial_cancelled'
         else:
@@ -344,6 +341,11 @@ async def main():
                 message['observed_coding_agent_version'] = event.result.agent_info.version
 
         await bridge.request(message)
+        if event.event == TrialEvent.START:
+            # A local Docker sandbox has a deterministic id, so it is reported at start.
+            report = trial_sandbox_report(kind, event.config.trial_name, provider_settings)
+            if report is not None:
+                await report_sandbox(report, f'{event.config.trial_name}__env')
 
     for event in (TrialEvent.START, TrialEvent.CANCEL, TrialEvent.END):
         job.add_hook(event, record_trial)
