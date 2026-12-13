@@ -101,11 +101,12 @@ const assertComputeChannels = (input: BoundedChildInput) => {
 };
 
 // Every sealed entry may run in the controller's own container except these pod-only ones.
+// A controller with no Kubernetes builder runs preparation locally, so its
+// coordinator entry is the one preparation entry a local child may be.
 const podOnlyEntries = new Set([
   'kubernetes.js',
   'controller-grade.js',
   'controller-report.js',
-  'controller-prepare.js',
   'linear-inspector.js',
 ]);
 

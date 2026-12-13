@@ -138,6 +138,7 @@ export const resetHost = () => {
   host.credentials.mockResolvedValue({ environment: { TARGET_TOKEN: 'value' }, policy: [] });
   host.validateArchive.mockResolvedValue(undefined);
   host.fail.mockResolvedValue('failed');
+  host.commitLocal.mockImplementation((_pool, _scope, candidate) => Promise.resolve(candidate));
   host.mkdir.mockResolvedValue(undefined);
   host.stage.mockResolvedValue(undefined);
   host.renew.mockResolvedValue(true);

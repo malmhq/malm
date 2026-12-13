@@ -18,6 +18,7 @@ import {
 } from '../actions/preparation-reuse.ts';
 import type { z } from 'zod';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
+import { controllerKubernetesWork } from '../config.kubernetes.ts';
 import { optionalControllerFact, saveControllerFact } from '../state.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { runControllerRegistry } from '../runtime/child.ts';
@@ -28,6 +29,7 @@ import { runCandidatePreparation } from './candidate-image.ts';
 import { claimCredentials, heartbeat, type CredentialPolicy } from './claim.ts';
 import type { ActionWork, PreparationGrant, PreparationContext } from './context.ts';
 import { finishPod } from './finish.ts';
+import { finishLocalPreparation, launchLocalPreparation } from './local.ts';
 import { finishLaunched, resumePreparation } from './outcome.ts';
 import { preparationIntentSchema, preparationIssuedSchema } from './preparation.schema.ts';
 import { userRefusals } from './refusals.ts';
@@ -81,6 +83,8 @@ type Launch = {
   store: ObjectStore;
   invocation: z.infer<typeof controllerPreparationInvocationSchema>;
   policy: CredentialPolicy | undefined;
+  /** The trial's resolved setup secrets; only a local preparation sees them. */
+  setupEnvironment: Record<string, string> | undefined;
 };
 
 /** Reads the durable launch marker, or records it and runs the coordinator for a claimed, eligible grant. */
@@ -106,6 +110,12 @@ const launchPreparation = async (context: PreparationContext, launch: Launch) =>
       context.signal,
     );
     context.signal.throwIfAborted();
+    if (!controllerKubernetesWork(config)) {
+      // A Compose controller has the Docker socket but no builder pod: the
+      // sealed entry prepares in this container and records its candidate.
+      await launchLocalPreparation(context, launch.setupEnvironment);
+      return;
+    }
     if (
       await requestControllerPreparation(pool, scope, {
         fingerprint: canonicalJson(toJsonValue(launch.invocation)).hash,
@@ -137,6 +147,10 @@ const launchPreparation = async (context: PreparationContext, launch: Launch) =>
 
 const runGrant = async (context: PreparationContext, launch: Launch) => {
   await launchPreparation(context, launch);
+  if (!controllerKubernetesWork(context.config)) {
+    await finishLocalPreparation(context);
+    return;
+  }
   if (!context.issued) {
     // A crash between the external request and its durable marker, or an
     // ineligible claim, still proves the pod name absent before it closes.
@@ -170,6 +184,21 @@ const failedGrantClosure = (context: PreparationContext, error: unknown) => ({
 });
 
 const closeFailedGrant = async (context: PreparationContext, error: unknown) => {
+  if (!controllerKubernetesWork(context.config)) {
+    // Only a child that ran leaves a local result to close; anything earlier is
+    // a transient failure the next tick retries under the same claim.
+    if (!context.local) {
+      await markControllerActionUncertain(context.pool, context.action.scope);
+      throw error;
+    }
+    try {
+      await finishLocalPreparation(context);
+      return;
+    } catch (closeError) {
+      await markControllerActionUncertain(context.pool, context.action.scope);
+      throw closeError;
+    }
+  }
   if (context.issued) {
     try {
       // Close only after proving the UID-owned preparation pods stopped.
@@ -183,6 +212,12 @@ const closeFailedGrant = async (context: PreparationContext, error: unknown) => 
   await markControllerActionUncertain(context.pool, context.action.scope);
   throw error;
 };
+
+/** A preparation is open only while it has no accepted image and its action is unfinished. */
+const preparationOpen = (work: ActionWork) =>
+  !work.prepared_image &&
+  work.controller_action.phase === 'preparation' &&
+  work.controller_action.state !== 'finished';
 
 /** One durable build grant; recovery only stops, observes and publishes its original bytes. */
 export const runControllerPreparation = async ({
@@ -200,11 +235,7 @@ export const runControllerPreparation = async ({
 }) => {
   const scope = action.scope;
   const work = await readControllerActionWork(pool, scope);
-  if (
-    work.prepared_image ||
-    work.controller_action.phase !== 'preparation' ||
-    work.controller_action.state === 'finished'
-  ) {
+  if (!preparationOpen(work)) {
     return;
   }
   const { runtime } = await pinnedControllerRuntime(config, action.artifact_sha256);
@@ -251,7 +282,13 @@ export const runControllerPreparation = async ({
   const policy = claimedCredentials?.policy;
   const lease = heartbeat(context, { work, policy, lifetime });
   try {
-    await runGrant(context, { work, store, invocation, policy });
+    await runGrant(context, {
+      work,
+      store,
+      invocation,
+      policy,
+      setupEnvironment: claimedCredentials?.environment,
+    });
   } catch (error) {
     await closeFailedGrant(context, error);
   } finally {

@@ -12,7 +12,7 @@ import type { ControllerScope, EvalAgent, ProviderModelSecret } from '@malm/eval
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { computeNamespace, rehearsalModelFixture } from '../config.schema.ts';
 import { controllerChildKubeconfig } from '../control.ts';
-import { copyControllerInputs } from '../preparation/inputs.ts';
+import { copyControllerInputs, controllerExecutionRoot } from '../preparation/inputs.ts';
 import { reclaimDirectoryFromRuntime } from '../runtime-directory.ts';
 import { saveControllerFact } from '../state.ts';
 import { computeName } from './compute-placement.ts';
@@ -100,7 +100,15 @@ const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
   return environment;
 };
 
-const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: RuntimePlan) => {
+const runtimeInputs = ({
+  config,
+  store,
+  shutdown,
+  scope,
+  first,
+  runtime,
+  provider,
+}: RuntimePlan) => {
   const { work } = first;
   if (work.prepared_image) {
     return copyControllerInputs(
@@ -114,6 +122,20 @@ const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: Runti
       work.input_manifest,
       runtime,
       shutdown,
+    );
+  }
+  if (provider) {
+    // A local preparation already staged the frozen inputs beside its candidate;
+    // the provider runtime reads them from there.
+    return Promise.resolve(
+      join(
+        controllerExecutionRoot({
+          org_id: scope.org_id,
+          evaluation_id: work.evaluation_id,
+          execution_id: scope.execution_id,
+        }),
+        'inputs',
+      ),
     );
   }
   return config.CONTROLLER_REHEARSAL === '1' ? config.CONTROLLER_REHEARSAL_INPUTS : undefined;

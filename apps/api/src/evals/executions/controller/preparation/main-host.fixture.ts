@@ -2,6 +2,7 @@ import { vi, type Mock } from 'vitest';
 import type { reportControllerError } from '../diagnostics.ts';
 import type {
   commitControllerPreparation,
+  commitLocalControllerPreparation,
   failControllerPreparation,
   requestControllerPreparation,
 } from '../actions/preparation.ts';
@@ -32,6 +33,7 @@ export const host: Record<
   requestPreparation: Mock<typeof requestControllerPreparation>;
   fail: Mock<typeof failControllerPreparation>;
   commit: Mock<typeof commitControllerPreparation>;
+  commitLocal: Mock<typeof commitLocalControllerPreparation>;
 } = {
   readWork: vi.fn(),
   requestPreparation: vi.fn<typeof requestControllerPreparation>(),
@@ -39,6 +41,7 @@ export const host: Record<
   uncertain: vi.fn(),
   fail: vi.fn<typeof failControllerPreparation>(),
   commit: vi.fn<typeof commitControllerPreparation>(),
+  commitLocal: vi.fn<typeof commitLocalControllerPreparation>(),
   findReusable: vi.fn(),
   reuse: vi.fn(),
   pinnedRuntime: vi.fn(),
@@ -65,6 +68,7 @@ export const preparationDouble = () => ({
   requestControllerPreparation: host.requestPreparation,
   failControllerPreparation: host.fail,
   commitControllerPreparation: host.commit,
+  commitLocalControllerPreparation: host.commitLocal,
 });
 
 export const reuseDouble = () => ({
@@ -75,6 +79,8 @@ export const reuseDouble = () => ({
 export const registryDouble = () => ({
   runControllerRegistry: (runtime: unknown, invocation: object, signal: AbortSignal) =>
     host.runChild(runtime, { entry: 'registry.py', invocation }, signal),
+  runBoundedChild: (runtime: unknown, input: object, signal: AbortSignal) =>
+    host.runChild(runtime, input, signal),
 });
 
 export const builderDouble = () => ({
