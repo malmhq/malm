@@ -68,6 +68,8 @@ export const providerReviewDefinition = async (agent: EvalAgent) => {
     'RUN useradd --create-home --shell /bin/bash malm',
     'RUN pip install --no-cache-dir harbor-rewardkit==0.2.3',
     'COPY review-adapter.py model-proxy.py opencode_backend.py /opt/malm/',
+    // The build context's files arrive private to root; the reviewer runs as malm.
+    'RUN chmod -R a+rX /opt/malm',
     ...agentSteps(installation),
     ...(agent.kind === 'opencode' ? [opencodeTools()] : []),
     'ENV HOME=/review/home REWARDKIT_LOG_DIR=/review/logs LITELLM_LOCAL_MODEL_COST_MAP=True LANG=C.UTF-8',
