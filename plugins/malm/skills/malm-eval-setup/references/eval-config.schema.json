@@ -417,7 +417,7 @@
           "maximum": 9007199254740991
         },
         "network": {
-          "description": "A trial sandbox has an open network by default. Set \"sealed\" to allow only the model provider, DNS and the eval MCP host; a sandbox that cannot close its network refuses the run.",
+          "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
           "type": "string",
           "enum": ["public", "sealed"]
         }

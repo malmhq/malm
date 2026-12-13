@@ -117,7 +117,7 @@ export const evalSettingsSchema = z
       .enum(['public', 'sealed'])
       .optional()
       .describe(
-        'A trial sandbox has an open network by default. Set "sealed" to allow only the model provider, DNS and the eval MCP host; a sandbox that cannot close its network refuses the run.',
+        'Not enforced yet: every trial sandbox has an open network, whatever this is set to.',
       ),
   })
   .strict()
