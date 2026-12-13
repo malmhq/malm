@@ -119,7 +119,8 @@ const pluginSourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
 
 const agentEnvIssues = (config: RefineInput, context: z.RefinementCtx) => {
   config.agents.forEach((agent, index) => {
-    if (config.env?.[agent.auth.key_env]?.kind !== 'env') {
+    const declared = config.env?.[agent.auth.key_env];
+    if (!declared || !('kind' in declared) || declared.kind !== 'env') {
       context.addIssue({
         code: 'custom',
         path: ['agents', index, 'auth'],
