@@ -1,11 +1,11 @@
 # Shared sandbox suite
 
-One command runs the same checks against a chosen sandbox. Local Docker is the
-sandbox it drives today: Harbor starts the trial containers in the Docker daemon
-on this machine, so every check can be observed with the Docker CLI. A hosted
-provider (`e2b`, `daytona`) is recognized and refused with the probe it still
-needs. It is a manual, local suite: it spends model tokens, starts the Compose
-server and must never run in CI.
+One command runs the same checks against a chosen sandbox. Local Docker and E2B
+are the sandboxes it drives: Harbor starts Docker's trial containers in the
+daemon on this machine, and E2B's sandboxes are listed, probed and waited out
+through E2B's own API. Another hosted provider (`daytona`) is recognized and
+refused with the probe it still needs. It is a manual, local suite: it spends
+model tokens, starts the Compose server and must never run in CI.
 
 ## What it checks
 
@@ -20,21 +20,24 @@ server and must never run in CI.
   sandbox exists the controller container is killed and started. The
   interrupted attempt is discarded and the trial reruns once: the execution
   completes after exactly two attempts. Real-trial only, on this machine.
-- **Model key.** Every process environment in the trial container is hashed in
+- **Model key.** Every process environment in the trial sandbox is hashed in
   place. Only a SHA-256 digest of the key enters the sandbox, and the check
   reads back one word. Local Docker has no model proxy, so the expected answer
   is `present`: the key Malm holds for the trial is delivered into the container
-  and the check proves the delivery.
+  and the check proves the delivery. E2B's proxy adds the key to model calls, so
+  the expected answer there is `absent`.
 - **Evidence complete.** `execution download` must write a complete controller
   receipt for the trial, its inventory must include `result.json`, the task
   trajectory and CLI invocation records, and every listed file must be on disk
   at its recorded size.
 - **Nothing left running.** No trial, reviewer or child container carrying
-  Malm's `com.malm.evaluation-run` label may remain.
+  Malm's `com.malm.evaluation-run` label may remain, and no E2B sandbox carrying
+  the execution's `malm.io/execution` label may still be running.
 
 The model-key expectation is per sandbox, never a constant in the check. A
 sandbox that cannot hide the key is checked for delivery instead; a hosted
-provider is checked for absence once its own probe lands.
+provider is checked for absence by hashing every process environment inside its
+own sandbox.
 
 ## Keys
 
@@ -44,7 +47,7 @@ second. It maps them in the command and never prints, logs or writes a value:
 | Name                    | Used for                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
-| `E2B_API_KEY`           | The `e2b` provider, once its sandbox probe lands.                                                |
+| `E2B_API_KEY`           | The `e2b` provider: stored as the `e2b` sandbox secret, and used by the sandbox probe.             |
 | `DAYTONA_API_KEY`       | The `daytona` provider, once its sandbox probe lands.                                            |
 
 The evals declare their model key under `env`; the controller delivers it to the
@@ -59,11 +62,14 @@ exists, and `malm` on `PATH` otherwise; set `MALM_BIN` to choose another binary.
 ```sh
 pnpm build
 pnpm suite:sandbox --sandbox docker
+pnpm suite:sandbox --sandbox e2b
 ```
 
-A run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
-`claude-sonnet-5-5` tokens. The estimates come from the canary evals' size and
-the repo price snapshot; they are not measured runs.
+A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
+`claude-sonnet-5-5` tokens. An E2B run builds its one template on the first run
+(a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
+stop time. The estimates come from the canary evals' size and the repo price
+snapshot; they are not measured runs.
 
 Print the plan first. It starts nothing, spends nothing and does not require a
 key:
@@ -74,7 +80,7 @@ pnpm suite:sandbox --sandbox docker --plan
 
 | Flag        | Meaning                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
-| `--sandbox` | Required. `docker` today; a provider name is refused with its reason.      |
+| `--sandbox` | Required. `docker` or `e2b`; another provider is refused with its reason.  |
 | `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
 | `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
 | `--output`  | Put the run's evidence and logs in a new directory under this path.        |

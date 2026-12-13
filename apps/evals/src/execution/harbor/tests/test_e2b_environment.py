@@ -38,6 +38,27 @@ def synthetic_environment(*, timeout=None, labels=None, model_secret=None, netwo
     return environment
 
 
+class RuntimeImageTest(unittest.TestCase):
+    def test_the_runtime_image_installs_harbors_e2b_dependencies(self):
+        # Harbor's e2b extra names both packages, and nothing else supplies
+        # them to the controller image, so a missing pin fails every E2B run.
+        dockerfile = (
+            Path(__file__).parents[6] / 'infra/images/eval-runtime.Dockerfile'
+        ).read_text()
+        install = next(line for line in dockerfile.splitlines() if 'pip install' in line)
+        self.assertIn('harbor==0.22.0', install)
+        self.assertIn('e2b==2.67.1', install)
+        self.assertIn('dockerfile-parse==2.0.1', install)
+
+
+class EnvironmentUserTest(unittest.TestCase):
+    def test_the_agent_runs_as_the_image_user_while_setup_stays_root(self):
+        with patch.object(module.E2BEnvironment, '__init__', lambda self, *args, **kwargs: None):
+            environment = module.MalmE2BEnvironment(malm_provider=None)
+        # The candidate install asks for root explicitly; everything else is malm.
+        self.assertEqual(environment.default_user, 'malm')
+
+
 class ProviderSettingsTest(unittest.TestCase):
     def test_defaults_cap_the_lifetime(self):
         self.assertEqual(
@@ -198,22 +219,53 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
 
 
 class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
-    async def test_creation_records_the_identity_for_the_start_hook(self):
-        sandbox = SimpleNamespace(sandbox_id='e2b-sandbox-42')
-        create = AsyncMock(return_value=sandbox)
+    async def test_start_reports_the_created_sandbox_and_awaits_the_controller(self):
         environment = synthetic_environment(labels={'malm.io/intent': 'intent-1'})
-        fake = SimpleNamespace(AsyncSandbox=SimpleNamespace(create=create), Secret=FakeSecret)
-        module.SANDBOX_REPORTS.clear()
+        environment._sandbox = SimpleNamespace(sandbox_id='e2b-sandbox-42')
+        reports = []
+
+        async def reporter(report, session_id):
+            reports.append((report, session_id))
+
+        module.set_sandbox_reporter(reporter)
         try:
-            with patch.dict(sys.modules, {'e2b': fake}):
-                await environment._create_sandbox()
-            self.assertEqual(
-                module.MalmE2BEnvironment.sandbox_report('session-1'),
-                {'kind': 'e2b', 'id': 'e2b-sandbox-42', 'labels': {'malm.io/intent': 'intent-1'}},
-            )
-            self.assertIsNone(module.MalmE2BEnvironment.sandbox_report('another-session'))
+            with patch.object(module.E2BEnvironment, 'start', AsyncMock()):
+                await environment.start(False)
         finally:
-            module.SANDBOX_REPORTS.clear()
+            module.set_sandbox_reporter(None)
+        # Harbor's start hook runs before any sandbox exists, so the identity
+        # reaches the controller only after creation, before the agent runs.
+        self.assertEqual(
+            reports,
+            [
+                (
+                    {
+                        'kind': 'e2b',
+                        'id': 'e2b-sandbox-42',
+                        'labels': {'malm.io/intent': 'intent-1'},
+                    },
+                    'session-1',
+                )
+            ],
+        )
+
+    async def test_a_denied_report_keeps_the_sandbox_for_finalization_to_delete(self):
+        environment = synthetic_environment(labels={'malm.io/intent': 'intent-1'})
+        environment._sandbox = SimpleNamespace(sandbox_id='e2b-denied')
+
+        async def denied(_report, _session_id):
+            raise RuntimeError('The controller denied the provider sandbox.')
+
+        module.set_sandbox_reporter(denied)
+        try:
+            with (
+                patch.object(module.E2BEnvironment, 'start', AsyncMock()),
+                self.assertRaisesRegex(RuntimeError, 'denied'),
+            ):
+                await environment.start(False)
+        finally:
+            module.set_sandbox_reporter(None)
+        self.assertEqual(environment._sandbox.sandbox_id, 'e2b-denied')
 
     async def test_a_sandbox_is_found_by_every_malm_label(self):
         class Paginator:

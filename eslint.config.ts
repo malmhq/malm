@@ -391,6 +391,9 @@ export default tseslint.config(
       'apps/evals/src/preparation/install/install-plan.ts',
       'apps/evals/src/preparation/install/stage.ts',
       'apps/evals/src/preparation/projects/build-project.ts',
+      // The provider flag pushes this task writer one branch past the complexity
+      // limit; the file is split with the other step 13 lint work.
+      'apps/evals/src/execution/harbor/write-scenario-tasks.ts',
       'apps/evals/src/preparation/runtime/cli-recorder.ts',
       'apps/evals/src/results/analysis/preparation/prepare.ts',
       'apps/evals/src/results/html/components/render-scenario-table.ts',
@@ -406,6 +409,20 @@ export default tseslint.config(
       'max-params': 'off',
       'max-lines': 'off',
       'max-lines-per-function': 'off',
+    },
+  },
+  {
+    // Lint debt allowed during #144: the provider sandbox report adds one hook and one
+    // branch to the local run and its request reader (tracked in #359).
+    files: [
+      'apps/evals/src/execution/execute-run.ts',
+      'apps/evals/src/execution/harbor/handoff/read-host-requests.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
     },
   },
   {

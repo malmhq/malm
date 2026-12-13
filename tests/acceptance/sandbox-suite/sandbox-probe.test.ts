@@ -4,9 +4,18 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { executionFilter, keyProbeScript, parseContainerNames } from './sandbox-probe.ts';
+import {
+  executionFilter,
+  keyProbeScript,
+  parseContainerNames,
+  probeProviderKey,
+  providerProbeShell,
+} from './sandbox-probe.ts';
+
+const provider = vi.hoisted(() => ({ connect: vi.fn() }));
+vi.mock('e2b', () => ({ Sandbox: { connect: provider.connect } }));
 
 const digestOf = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -72,4 +81,31 @@ test('the probe fails rather than reporting clear when it can read no environmen
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('the provider probe leaves the digest as the first script argument', async () => {
+  const run = vi.fn();
+  provider.connect.mockResolvedValue({ commands: { run } });
+  const digest = digestOf('s3cret');
+
+  run.mockResolvedValue({ stdout: 'clear', exitCode: 0 });
+  await expect(probeProviderKey('provider-key', 'sandbox-1', digest)).resolves.toStrictEqual({
+    kind: 'measured',
+    found: false,
+  });
+  expect(provider.connect).toHaveBeenCalledWith('sandbox-1', { apiKey: 'provider-key' });
+  expect(run).toHaveBeenCalledWith(digest, {
+    shell: providerProbeShell,
+    user: 'root',
+    timeoutMs: 60_000,
+  });
+  // E2B runs [...shell arguments, command] and sh reads the digest as $1; the
+  // sentinel keeps `$0` occupied so the digest can never land there instead.
+  expect([...providerProbeShell.slice(1), digest].slice(-2)).toStrictEqual(['malm-probe', digest]);
+
+  run.mockResolvedValue({ stdout: 'found', exitCode: 0 });
+  await expect(probeProviderKey('provider-key', 'sandbox-1', digest)).resolves.toStrictEqual({
+    kind: 'measured',
+    found: true,
+  });
 });
