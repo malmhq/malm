@@ -360,9 +360,6 @@
   "apps/evals/src/execution/plan-interruption-failure.ts": {
     "run-type": 4
   },
-  "apps/evals/src/execution/provider/channel.test.ts": {
-    "coding-agent": 2
-  },
   "apps/evals/src/execution/review/backends/opencode_backend.py": {
     "judge": 3
   },
