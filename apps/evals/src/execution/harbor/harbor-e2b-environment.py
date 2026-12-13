@@ -10,6 +10,7 @@ provider's host.
 
 import re
 
+from e2b import AsyncTemplate, TemplateBuildStatus, TemplateNotFoundException
 from tenacity import retry, stop_after_attempt, wait_exponential
 from harbor.environments.e2b import E2BEnvironment
 from harbor.models.task.config import NetworkMode
@@ -31,6 +32,7 @@ MAX_LABEL_VALUE = 253
 SANDBOX_REPORTER = None
 HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?')
 HEADER = re.compile(r'[A-Za-z0-9-]{1,64}')
+PREFIX = re.compile(r'[A-Za-z]{0,16} ?')
 SECRET_NAME = re.compile(r'[A-Za-z0-9_.-]{1,64}')
 
 
@@ -63,18 +65,19 @@ def _read_model_secret(value):
         return None
     if (
         not isinstance(value, dict)
-        or set(value) != SECRET_KEYS
+        or not SECRET_KEYS <= set(value) <= SECRET_KEYS | {'prefix'}
         or not isinstance(value['name'], str)
         or not SECRET_NAME.fullmatch(value['name'])
         or not isinstance(value['host'], str)
         or not HOST.fullmatch(value['host'].lower())
         or not isinstance(value['header'], str)
         or not HEADER.fullmatch(value['header'])
+        or not PREFIX.fullmatch(value.get('prefix', ''))
     ):
         raise ValueError(
             'The model secret rule needs a secret name, the model provider host and its auth header.'
         )
-    return {'name': value['name'], 'host': value['host'].lower(), 'header': value['header']}
+    return {'name': value['name'], 'host': value['host'].lower(), 'header': value['header'], 'prefix': value.get('prefix', '')}
 
 
 def read_provider_settings(value):
@@ -105,11 +108,10 @@ def read_provider_settings(value):
 
 def secret_rule(model_secret, fill):
     """E2B's rule: only the model provider's host gets the key, added by its proxy."""
-    return {
-        model_secret['host']: [
-            {'transform': {'headers': {model_secret['header']: fill(model_secret['name'])}}}
-        ]
-    }
+    value = fill(model_secret['name'])
+    if model_secret.get('prefix'):
+        value = model_secret['prefix'] + value
+    return {model_secret['host']: [{'transform': {'headers': {model_secret['header']: value}}}]}
 
 
 def set_sandbox_reporter(reporter):
@@ -210,6 +212,20 @@ class MalmE2BEnvironment(E2BEnvironment):
             ),
             network=self._sandbox_create_network_options(),
         )
+
+    async def _does_template_exist(self):
+        """An alias whose build errored is no template: remove it so this run rebuilds it."""
+        if not await super()._does_template_exist():
+            return False
+        try:
+            info = await AsyncTemplate.get_info(self._template_name)
+        except TemplateNotFoundException:
+            return False
+        if info.build_status == TemplateBuildStatus.ERROR:
+            self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
+            await AsyncTemplate.delete(self._template_name)
+            return False
+        return True
 
     async def start(self, force_build):
         """Create the sandbox, then report its identity before the agent may run."""

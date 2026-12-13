@@ -23,6 +23,13 @@ export const modelProviderOrigin: Record<ModelProvider, string> = {
   deepseek: 'https://api.deepseek.com',
 };
 
+/** How each provider's API takes its key; the proxy adds it to requests for the provider's host. */
+export const modelProxyRule = (provider: ModelProvider) => ({
+  host: new URL(modelProviderOrigin[provider]).host,
+  header: provider === 'anthropic' ? 'x-api-key' : 'Authorization',
+  prefix: provider === 'anthropic' ? '' : 'Bearer ',
+});
+
 /** A model secret is named after the provider of the model the agent selects. */
 export const modelSecretProvider = (agent: EvalAgent): ModelProvider =>
   modelRouteForAgent(agent).provider;
@@ -101,3 +108,29 @@ export const controllerModelSecret = async ({
   }
   return { provider, id: row.id, revision: row.revision, name: row.name, value };
 };
+
+/** Whether the model secret a provider copy was made from is still active in its organization. */
+export const modelSecretActive = (pool: Database, orgId: string, secretId: string) =>
+  pool.transaction(async (client) => {
+    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+    const [found] = await client
+      .select({ id: secrets.id })
+      .from(secrets)
+      .where(
+        and(eq(secrets.org_id, orgId), eq(secrets.id, secretId), eq(secrets.status, 'active')),
+      );
+    return found !== undefined;
+  });
+
+/** The names of the organization's active `model` secrets. */
+export const activeModelSecretNames = (pool: Database, orgId: string) =>
+  pool.transaction(async (client) => {
+    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+    const rows = await client
+      .select({ name: secrets.name })
+      .from(secrets)
+      .where(
+        and(eq(secrets.org_id, orgId), eq(secrets.use, 'model'), eq(secrets.status, 'active')),
+      );
+    return rows.map((row) => row.name);
+  });

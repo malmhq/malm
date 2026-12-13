@@ -162,7 +162,7 @@ const sealProviderCapture = async (
   );
   if (child.code !== 0) {
     throw new Error(
-      `Provider capture failed; retain its source and workspace. ${child.stderr.slice(-1500)}`,
+      `Provider capture failed (exit ${String(child.code)}); retain its source and workspace. ${child.stderr.slice(-1500)}`,
     );
   }
   const captured = controllerCaptureResultSchema.parse(parseJson(child.stdout.trim()));

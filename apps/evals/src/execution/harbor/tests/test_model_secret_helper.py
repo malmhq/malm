@@ -153,7 +153,6 @@ class HandleTest(unittest.TestCase):
             {'action': 'get', 'name': 'bad name'},
             {'action': 'create', 'name': 'malm-model-key', 'value': ''},
             {'action': 'create', 'name': 'malm-model-key', 'value': 'sk-model', 'metadata': []},
-            {'action': 'delete', 'name': 'malm-model-key'},
         ):
             with self.subTest(request=request), self.assertRaises(ValueError):
                 module.handle(request, namespace())

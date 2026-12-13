@@ -2,12 +2,12 @@ import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import { providerReviewRecordSchema } from './provider.schema.ts';
+import { ControllerOperationError } from '../diagnostics.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
 import { providerReviewSandboxSchema } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
-import { controllerModelSecret, modelProviderOrigin } from '../model-secret.ts';
+import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { providerControl } from '../sandbox/provider-control.ts';
@@ -109,12 +109,6 @@ export const prepareProviderReview = async ({
     orgId: scope.org_id,
     agent,
   });
-  if (secret.provider !== 'anthropic') {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      `The ${secret.provider} model proxy is not wired for provider reviews yet; use a Claude reviewer or a Docker sandbox.`,
-    );
-  }
   const name = await ensureProviderModelSecret({
     config,
     orgId: scope.org_id,
@@ -135,7 +129,7 @@ export const prepareProviderReview = async ({
       // One review per label set, so a requeue stops exactly this sandbox.
       'malm.io/review': sessionId,
     },
-    model_secret: { name, host: new URL(modelProviderOrigin.anthropic).host, header: 'x-api-key' },
+    model_secret: { name, ...modelProxyRule(secret.provider) },
     key_file: keyFile,
     session_id: sessionId,
   });

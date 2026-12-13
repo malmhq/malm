@@ -36,7 +36,9 @@ This shows which of the two this organization runs trials on.
 ## How the two differ
 
 - **Model key.** E2B has a proxy: the sandbox holds a placeholder and E2B adds the
-  real key to calls to the model host. Local Docker has no proxy, so the key is
+  real key to calls to the model host. The model in `eval.json` picks the
+  provider (Anthropic, OpenAI or DeepSeek) and its `model` secret, an API key.
+  Local Docker has no proxy, so the key is
   delivered into the sandbox, and Malm says so first. The key never enters
   evidence either way.
 - **Network.** Both sandboxes have an open network. `settings.network` in
@@ -132,9 +134,11 @@ malm sandboxes use e2b --secret e2b
   the first run, under a name derived from the organization and provider. The
   sandbox's network rule only names it, and replacing the secret replaces the
   stored value on the next run. The key itself never enters the sandbox or
-  evidence; the sandbox gets a placeholder. Deleting or disabling the model
-  secret does not remove E2B's copy; replace it with a value you are willing to
-  keep before deleting.
+  evidence; the sandbox gets a placeholder. The controller deletes E2B's copy
+  within a minute of the model secret being deleted or disabled, and when it
+  stops (`malm server down` included); the next run stores it again. E2B caps a
+  project's secrets, and a full project fails the run with
+  `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
 - A model secret is required: a run with none fails with
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
 - An authenticated HTTP MCP server does not run on E2B yet: the sandbox has no
@@ -159,7 +163,7 @@ Choosing a sandbox and submitting a run use these codes:
 
 A run that fails inside the sandbox records its cause in the execution's
 diagnostics, with the same recovery hint in the API and CLI:
-`SANDBOX_PROVIDER_KEY_REJECTED`, `SANDBOX_START_TIMEOUT`,
+`SANDBOX_PROVIDER_KEY_REJECTED`, `SANDBOX_PROVIDER_SECRET_LIMIT`, `SANDBOX_START_TIMEOUT`,
 `SANDBOX_FEATURE_UNSUPPORTED` (including a plan login on a provider),
 `SANDBOX_ORPHAN_REMOVED`, `SANDBOX_RECORD_INVALID` and
 `SANDBOX_PROVIDER_UNREACHABLE`. [Error codes](/reference/error-codes) has every

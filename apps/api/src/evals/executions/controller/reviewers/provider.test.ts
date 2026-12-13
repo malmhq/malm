@@ -78,13 +78,3 @@ test('a sandbox changed during the review is refused before any key is written',
   await expect(prepare()).rejects.toThrow(/sandbox changed/u);
   expect(host.writeKey).not.toHaveBeenCalled();
 });
-
-test('a non-Claude model is refused with a stable code before a sandbox is prepared', async () => {
-  host.modelSecret.mockResolvedValue({ ...modelSecret, provider: 'deepseek', name: 'deepseek' });
-
-  await expect(prepare()).rejects.toMatchObject({
-    code: 'SANDBOX_FEATURE_UNSUPPORTED',
-  });
-  expect(host.ensureSecret).not.toHaveBeenCalled();
-  expect(host.writeKey).not.toHaveBeenCalled();
-});

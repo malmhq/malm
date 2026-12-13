@@ -17,5 +17,6 @@ export const providerSecretAnswerSchema = z.union([
       version: z.number().int().positive(),
     })
     .strict(),
+  z.object({ action: z.literal('delete') }).strict(),
 ]);
 export type ProviderSecretAnswer = z.infer<typeof providerSecretAnswerSchema>;

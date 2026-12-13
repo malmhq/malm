@@ -262,11 +262,17 @@ export const launchQueuedTrial = async (
   }
   const { review, cleanup } = await reviewInvocationFor(site, inputs, launch);
   try {
-    await runBoundedChild(
+    const child = await runBoundedChild(
       run.runtime,
       launchChildInput({ site, inputs, launch, review }),
       run.workSignal,
     );
+    if (child.code !== 0) {
+      // The diagnostic receipt redacts this; without it a failed review leaves no cause.
+      throw new Error(
+        `The saved grading child exited ${String(child.code)}. ${child.stderr.slice(-1500)}`,
+      );
+    }
   } finally {
     await cleanup();
   }

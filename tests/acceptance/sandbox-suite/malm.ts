@@ -16,7 +16,7 @@ import {
   setupResultSchema,
   statusResultSchema,
 } from './suite.schema.ts';
-import { localOrigin, modelProviderKeyEnv } from './suite.ts';
+import { localOrigin, modelProviderKeyEnv, suitePort } from './suite.ts';
 
 export type MalmLoop = {
   readonly binary: string;
@@ -195,7 +195,7 @@ export const readApiKey = async (home: string): Promise<string> => {
 export const startServer = async (loop: MalmLoop): Promise<void> => {
   const outcome = await malmCommand(loop, {
     label: 'server-up',
-    args: ['--json', 'server', 'up'],
+    args: ['--json', 'server', 'up', '--port', suitePort],
     cwd: loop.repoRoot,
     useApiKey: false,
   });

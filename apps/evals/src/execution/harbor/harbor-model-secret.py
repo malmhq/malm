@@ -12,6 +12,7 @@ import sys
 
 NAME = re.compile(r'[A-Za-z0-9_.-]{1,128}')
 KEY_REJECTED = 'SANDBOX_PROVIDER_KEY_REJECTED'
+SECRET_LIMIT = 'SANDBOX_PROVIDER_SECRET_LIMIT'
 
 
 class RequestError(ValueError):
@@ -71,20 +72,33 @@ def write(request, namespace):
     except namespace.SecretException as error:
         # Two controllers may push the same organization's first key at once.
         if create and str(error).startswith('409'):
-            info = Secret.update(name, value, metadata=metadata)
+            try:
+                info = Secret.update(name, value, metadata=metadata)
+            except namespace.SecretNotFoundException:
+                # Nobody else created it, so the 409 is the project's live-secret limit.
+                print(SECRET_LIMIT, file=sys.stderr)
+                sys.exit(5)
         else:
             raise
     return {'action': 'write', 'secret_id': info.secret_id, 'version': info.version}
 
 
+def delete(request, namespace):
+    """Remove the stored secret; one already gone is a deletion that happened."""
+    namespace.Secret.destroy(require_name(request))
+    return {'action': 'delete'}
+
+
 def handle(request, namespace):
     action = request.get('action')
+    if action == 'delete':
+        return delete(request, namespace)
     if action == 'get':
         return read(request, namespace)
     if action in ('create', 'update'):
         request = {**request, 'mode': action}
         return write(request, namespace)
-    raise RequestError('A provider secret request names get, create or update.')
+    raise RequestError('A provider secret request names get, create, update or delete.')
 
 
 def main():

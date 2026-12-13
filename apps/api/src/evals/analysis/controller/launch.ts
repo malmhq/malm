@@ -110,9 +110,19 @@ const executeAnalyst = async (
       model_nonce: model.nonce,
       ...(modelKey ? { model_key: modelKey } : {}),
     });
-    await runBoundedChild(job.runtime, analystChildInput(job, { invocation }), job.workSignal);
+    const child = await runBoundedChild(
+      job.runtime,
+      analystChildInput(job, { invocation }),
+      job.workSignal,
+    );
     controllerHostProof(job.config, { mode: 'local', unit: job.unit });
-    return await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
+    const output = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
+    if (!output) {
+      throw new Error(
+        `The analyst left no output (exit ${String(child.code)}). ${child.stderr.slice(-1500)}`,
+      );
+    }
+    return output;
   } finally {
     await provider?.cleanup();
   }
@@ -125,11 +135,7 @@ export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) =
     requireProviderPlanSupport(job.sandboxProvider, plan);
   }
   const model = await analysisModel(job, prepared, plan);
-  const output = await executeAnalyst(job, prepared, { model, plan });
-  if (!output) {
-    throw new Error('The analyst left no output.');
-  }
-  return output;
+  return executeAnalyst(job, prepared, { model, plan });
 };
 
 export type AnalystResult = Awaited<ReturnType<typeof runAnalyst>>;

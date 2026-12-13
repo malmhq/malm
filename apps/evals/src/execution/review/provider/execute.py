@@ -138,7 +138,14 @@ async def run(request):
     )
     try:
         await environment.start(force_build=False)
-        await environment.exec('mkdir -p /evidence /request /review/logs /review/home')
+        # The environment's default user is malm; root owns the setup, malm owns only what it writes.
+        setup = await environment.exec(
+            'mkdir -p /evidence /request /review/logs /review/home'
+            ' && chown malm:malm /evidence /request',
+            user='root',
+        )
+        if setup.return_code != 0:
+            raise RuntimeError('The reviewer sandbox could not prepare its evidence directories.')
         await environment.upload_dir(snapshot, '/evidence')
         for name, value in [
             ('request.json', request['request']),
@@ -150,14 +157,24 @@ async def run(request):
             file.write_text(json.dumps(value))
             file.chmod(0o600)
             await environment.upload_file(file, '/request/' + name)
-        await environment.exec(
+        sealed = await environment.exec(
             'chown -R malm:malm /review'
             ' && chmod -R a+rX /evidence /request'
-            ' && chmod -R a-w /evidence'
+            ' && chmod -R a-w /evidence',
+            user='root',
         )
+        if sealed.return_code != 0:
+            raise RuntimeError('The reviewer sandbox could not seal its evidence.')
         result = await environment.exec(
             'python /opt/malm/review-adapter.py',
-            env=request['model_environment'],
+            # E2B does not carry the template's ENV into an exec; the reviewer's Claude settings live in HOME.
+            env={
+                **request['model_environment'],
+                'HOME': '/review/home',
+                'REWARDKIT_LOG_DIR': '/review/logs',
+                'LITELLM_LOCAL_MODEL_COST_MAP': 'True',
+                'LANG': 'C.UTF-8',
+            },
             user='malm',
             cwd='/review',
         )

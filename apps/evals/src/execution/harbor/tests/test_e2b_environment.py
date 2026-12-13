@@ -71,21 +71,6 @@ class ProviderSettingsTest(unittest.TestCase):
         )
         self.assertEqual(module.DEFAULT_SANDBOX_TIMEOUT_SEC, 3600)
 
-    def test_settings_are_read_and_the_host_is_normalised(self):
-        settings = module.read_provider_settings(
-            {
-                'sandbox_timeout_sec': 900,
-                'labels': {'malm_execution_id': 'execution-1'},
-                'model_secret': {'name': 'malm-model', 'host': 'API.Anthropic.com', 'header': 'x-api-key'},
-            }
-        )
-        self.assertEqual(settings['sandbox_timeout_sec'], 900)
-        self.assertEqual(settings['labels'], {'malm_execution_id': 'execution-1'})
-        self.assertEqual(
-            settings['model_secret'],
-            {'name': 'malm-model', 'host': 'api.anthropic.com', 'header': 'x-api-key'},
-        )
-
     def test_unknown_fields_and_bad_lifetimes_are_rejected(self):
         for value in (
             {'unexpected': True},

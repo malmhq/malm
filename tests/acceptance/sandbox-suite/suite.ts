@@ -13,7 +13,9 @@ import { parseArgs } from 'node:util';
 export const modelKeyEnv = 'ANTHROPIC_API_KEY_DUC';
 /** The server-wide provider reads this variable, so the suite maps the key into it once. */
 export const modelProviderKeyEnv = 'ANTHROPIC_API_KEY';
-export const localOrigin = 'http://127.0.0.1:3100';
+/** MALM_SUITE_PORT lets a second suite run beside another server on 3100. */
+export const suitePort = process.env['MALM_SUITE_PORT'] ?? '3100';
+export const localOrigin = `http://127.0.0.1:${suitePort}`;
 export const defaultTimeoutSeconds = 1800;
 /** The CLI's own per-watch maximum. */
 export const maxTimeoutSeconds = 2_147_483;
