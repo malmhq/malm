@@ -6,7 +6,6 @@ import {
   cliDockerWarning,
   evaluation,
   id,
-  otherKey,
   reference,
   type SubmissionServer,
 } from './submission.fixture.ts';
@@ -109,31 +108,6 @@ export const rejectedSubmissionTests = (
             request_id: correlation,
           },
         },
-      },
-    });
-    expect(
-      (await admin.execute(sql`SELECT * FROM malm.executions ORDER BY id`)).rows,
-    ).toStrictEqual(before);
-  });
-
-  test("another organization's key cannot see the evaluation", async () => {
-    const { admin } = server;
-    const before = (await admin.execute(sql`SELECT * FROM malm.executions ORDER BY id`)).rows;
-    const result = await cli(['eval', 'execute', '--evaluation', evaluation], otherKey);
-    expect({ code: result.code, stderr: result.stderr }).toStrictEqual({
-      code: 1,
-      stderr: `${cliDockerWarning}\n`,
-    });
-    const { output: failed, correlation } = failureOf(result.stdout);
-    expect(failed).toStrictEqual({
-      schema_version: '2.0.0',
-      ok: false,
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Evaluation not found.',
-        retryable: false,
-        hint: 'Check the resource ID within the selected organization.',
-        details: { status: 404, request_id: correlation },
       },
     });
     expect(

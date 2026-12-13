@@ -28,14 +28,14 @@ const checkSecretName = (secret: string | undefined) => {
 const registerList = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('list')
-    .description('List the sandbox providers and where this organization runs trials')
+    .description('Show where this organization runs trials: docker or e2b')
     .action(async () => {
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
       const selected = result.selection.provider;
       const warning = modelKeyInSandboxWarning(selected);
       printResult(result, mode(), {
-        title: 'Sandbox providers',
+        title: 'Sandbox',
         fields: [
           [
             'Selected',
@@ -43,15 +43,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
               ? selected
               : `${selected} · secret ${result.selection.secret}`,
           ],
-          ...result.providers.map(
-            ({ provider, verified }) =>
-              [
-                provider,
-                verified
-                  ? `verified${provider === selected ? ' · selected' : ''}`
-                  : `not verified${provider === selected ? ' · selected' : ''}`,
-              ] as const,
-          ),
+          ['Available', result.providers.join(', ')],
           ...(warning === null ? [] : [['Warning', warning] as const]),
         ],
         next: [
@@ -66,7 +58,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
 const registerUse = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('use')
-    .argument('<provider>', 'docker, or a provider from malm sandboxes list')
+    .argument('<provider>', 'docker or e2b')
     .description('Choose where this organization’s trials run')
     .option(
       '--secret <name>',
@@ -76,15 +68,10 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
       checkSecretName(options.secret);
       const account = await loadAccount(accountOptions());
       const result = await chooseSandbox(account, provider, options.secret);
-      const entry = result.providers.find((item) => item.provider === result.selection.provider);
       const fields: [string, string][] = [['Provider', result.selection.provider]];
       if (result.selection.secret !== null) {
         fields.push(['Secret', result.selection.secret]);
       }
-      fields.push([
-        'Verified',
-        entry?.verified === true ? 'yes' : 'no; the shared sandbox test suite has not passed on it',
-      ]);
       const warning = modelKeyInSandboxWarning(result.selection.provider);
       if (warning !== null) {
         fields.push(['Warning', warning]);
@@ -108,7 +95,7 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: local Docker, or a Harbor sandbox provider');
+    .description('Choose where trials run: local Docker or E2B');
   registerList(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
 };

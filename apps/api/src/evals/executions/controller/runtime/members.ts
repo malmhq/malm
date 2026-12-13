@@ -53,11 +53,11 @@ const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: 
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
   await chmod(join(root, 'control'), 0o700);
   const work = await readControllerWork(setup.pool, owned);
-  if (work.plan_auth === true && setup.config.LOCAL_PLAN_SECRETS !== '1') {
+  if (work.plan && setup.config.LOCAL_PLAN_SECRETS !== '1') {
     throw new ApiError(
       409,
       'TRIAL_PLAN_UNSUPPORTED',
-      'This controller does not allow Claude plan Secrets; start the local server with malm server up or connect an API key.',
+      'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
   const agent = work.config.agents[work.attempt.coding_agent_index];
@@ -98,7 +98,7 @@ const memberCredentials = async (
     agent,
     directory: root,
     existingOnly: false,
-    planAuth: work.plan_auth === true,
+    plan: work.plan,
   });
   launchSecretValues.push(model.nonce);
   return { targets, model };
@@ -151,7 +151,7 @@ const sharedFingerprint = (member: RuntimeMember) => {
         config,
         candidate,
         resources,
-        plan_auth: member.work.plan_auth,
+        plan: member.work.plan,
       },
       targets: { environment, candidate_env, secrets, policy, egress },
       network: member.model.network,

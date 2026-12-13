@@ -34,7 +34,7 @@ const profiles: Record<string, SandboxProviderProfile> = {
 const unsupported = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `The ${provider} sandbox provider is not wired into this Malm release yet.`,
+    `Malm offers only the docker and e2b sandboxes, not ${provider}.`,
   );
 
 export const sandboxProviderProfile = (provider: string): SandboxProviderProfile => {

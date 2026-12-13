@@ -117,13 +117,15 @@ catalog_sha=$(sha256sum "$catalog" | cut -d' ' -f1)
 [ "$(jq -r .platform "$catalog")" = "$platform" ] || { echo "error: catalog is not $platform." >&2; exit 1; }
 runtime_images='[]'
 # The CLI picks an eval's images by the agent CLIs each one carries.
-while IFS=$'\t' read -r kind image_id installations archive_key; do
+while IFS=$'\t' read -r kind image_id installations archive_sha; do
   hex=${image_id#sha256:}
-  archive=$bundle/$archive_key
-  [ -f "$archive" ] || { echo "error: runtime archive $archive_key is missing." >&2; exit 1; }
+  # The catalog key names the object-storage location; the bundle stores the
+  # same archive under the image directory itself.
+  archive=$bundle/runtime-images/$archive_sha.tar.gz
+  [ -f "$archive" ] || { echo "error: runtime archive $archive_sha is missing." >&2; exit 1; }
   identity=$(python3 infra/images/runtime_images.py inspect-archive "$archive" "$platform")
   [ "$identity" = "\"$image_id\"" ] || {
-    echo "error: runtime archive $archive_key does not match $image_id." >&2
+    echo "error: runtime archive $archive_sha does not match $image_id." >&2
     exit 1
   }
   # Fail before anything is pushed if a runtime layer is uncompressed (#122).
@@ -134,6 +136,7 @@ while IFS=$'\t' read -r kind image_id installations archive_key; do
     exit 1
   }
   digest=$(copy_out malm-runtime "$version-$arch-${hex:0:12}" oci-archive:/images/image.tar --preserve-digests)
+  rm -f -- "$work/images/image.tar"
   [ "$digest" = "$image_id" ] || { echo "error: runtime image $image_id changed digest." >&2; exit 1; }
   runtime_images=$(jq -c --arg kind "$kind" --arg digest "$digest" --arg owner "$owner" \
     --arg installations "$installations" \
@@ -141,7 +144,7 @@ while IFS=$'\t' read -r kind image_id installations archive_key; do
       installations: ($installations | split(","))}]' \
     <<< "$runtime_images")
 done < <(jq -r '.images[] | [(if .kind == "agent" then "agent" else "reviewer" end), .image_id,
-  (.installations | join(",")), .archive.key] | @tsv' "$catalog")
+  (.installations | join(",")), .archive.sha256] | @tsv' "$catalog")
 
 # --- Controller (catalog sealed) and compute.
 artifacts=$work/artifacts
