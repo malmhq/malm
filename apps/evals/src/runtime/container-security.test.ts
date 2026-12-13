@@ -43,6 +43,18 @@ test('kernels without AppArmor retain the explicit trusted local build opt-in', 
   expect(await readTrialSecurityProfile()).toBe('internal-local-v1');
 });
 
+test('a Linux host whose profile list is root-only still starts a trial locally', async () => {
+  vi.stubEnv('MALM_LOCAL_INTERNAL_BUILDER', '');
+  vi.mocked(readFile)
+    .mockResolvedValueOnce('Y\n')
+    .mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
+  expect(await readTrialSecurityProfile()).toBe('internal-local-v1');
+  vi.mocked(readFile)
+    .mockResolvedValueOnce('Y\n')
+    .mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
+  await expect(readBuilderSecurityProfile()).rejects.toThrow('enforcing malm-build-v1');
+});
+
 test('builder audit sockets remain denied with the unsupported errno handled by shadow tools', () => {
   const policy = parseJson(
     readFileSync(

@@ -32,6 +32,7 @@ import { join } from 'node:path';
 import { inOrganization } from '../../../apps/api/src/database/client.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { modelKeyInSandboxWarning } from '../../../apps/cli/src/api-client/sandboxes/model-key-warning.ts';
 
 const id = (number: number) => `50000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const org = id(1),
@@ -311,7 +312,8 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
         pool: api,
         storage: { store, bucket: 'unused-error-fixture' },
         verifyBuiltInApiKey: () => {
-          if (++verifications > 1 && status !== 404) {
+          // The CLI verifies its identity before the settings read, then again before it submits.
+          if (++verifications > 3 && status !== 404) {
             throw status === 429
               ? new ApiError(429, 'RATE_LIMITED', 'Identity verification is busy.', {
                   hint: 'Wait for identity verification capacity.',
@@ -349,7 +351,9 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
           },
         );
         expect(result.code).toBe(1);
-        expect(result.stderr).toBe('');
+        // The sandbox settings read runs before the submit, so a local Docker selection
+        // warns about the model key it will deliver; nothing else may reach stderr.
+        expect(result.stderr).toBe(`Warning: ${modelKeyInSandboxWarning('docker') ?? ''}\n`);
         expect(result.stdout + result.stderr).not.toContain('fixture-private-upstream-secret');
         const uncertain = status === 503;
         const { apiCode, apiMessage, apiHint } = expectedApiError(status);
@@ -386,7 +390,7 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
           },
         });
         expect(await readFile(receiptPath, 'utf8')).toBe(receipt);
-        expect(verifications).toBe(2);
+        expect(verifications).toBe(4);
         expect(
           (await admin.execute(sql`SELECT count(*)::int AS count FROM malm.executions`)).rows,
         ).toStrictEqual([{ count: 0 }]);

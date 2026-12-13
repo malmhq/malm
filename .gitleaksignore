@@ -34,3 +34,6 @@ apps/api/src/evals/model-gateway/prices.snapshot.ts:generic-api-key:2582
 # Model name in a pricing snapshot (source_model_key), not a key.
 apps/api/src/evals/model-gateway/prices.snapshot.ts:generic-api-key:2816
 tests/api/built-in-auth-roles.integration.test.ts:generic-api-key:155
+
+# Test fixture: the matched value is the created_by_id literal in an INSERT, not a key.
+tests/api/built-in-auth-roles.integration.test.ts:generic-api-key:183
