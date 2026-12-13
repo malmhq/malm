@@ -154,6 +154,11 @@ test.skipIf(!dbUrl).each([
       );
       const reference = { key, sha256, bytes, revision: 1 };
       await enrollOrganization(database.admin, org);
+      // This journey's fixture speaks the Kubernetes control protocol; the default
+      // sandbox is local Docker, so pin the organization to Kubernetes until step 12.
+      await database.admin.execute(
+        sql`INSERT INTO malm.sandbox_selections(org_id,provider) VALUES (${org}::uuid,'kubernetes')`,
+      );
       await database.admin.execute(
         sql`INSERT INTO malm.evaluations(id,org_id,config,inputs,created_by_kind,created_by_id)
         VALUES (${evaluation}::uuid,${org}::uuid,${JSON.stringify(config)}::jsonb,
