@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { controllerKubernetesWork } from './config.kubernetes.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 
 type Check = (config: ExecutionControllerConfig, context: z.RefinementCtx) => void;
@@ -27,7 +28,7 @@ const checkLocalInstall: Check = (config, context) => {
 const checkTrialIsolation: Check = (config, context) => {
   const rehearsal = config.CONTROLLER_REHEARSAL === '1';
   const localInstall = config.CONTROLLER_LOCAL_INSTALL === '1';
-  if (!config.CONTROLLER_KUBE_API_EGRESS.length) {
+  if (!config.CONTROLLER_KUBE_API_EGRESS.length && controllerKubernetesWork(config)) {
     context.addIssue({
       code: 'custom',
       path: ['CONTROLLER_KUBE_API_EGRESS'],
@@ -95,6 +96,9 @@ const installModelIncomplete = (config: ExecutionControllerConfig) =>
   config.CONTROLLER_NAMESPACE === 'malm-rehearsal';
 
 const checkInstallModel: Check = (config, context) => {
+  if (!controllerKubernetesWork(config)) {
+    return;
+  }
   if (config.CONTROLLER_REHEARSAL === '1') {
     if (rehearsalModelIncomplete(config)) {
       context.addIssue({
@@ -124,7 +128,11 @@ const checkControllerAccess: Check = (config, context) => {
         'CONTROLLER_STATE_DIRECTORY exceeds the 100-byte runtime Unix socket path bound; mount state at a shorter path.',
     });
   }
-  if (!config.CONTROLLER_CHILD_KUBECONFIG && !config.CONTROLLER_CHILD_TOKEN_FILE) {
+  if (
+    controllerKubernetesWork(config) &&
+    !config.CONTROLLER_CHILD_KUBECONFIG &&
+    !config.CONTROLLER_CHILD_TOKEN_FILE
+  ) {
     context.addIssue({
       code: 'custom',
       path: ['CONTROLLER_CHILD_KUBECONFIG'],
@@ -143,7 +151,9 @@ const checkRegistry: Check = (config, context) => {
   ];
   if (
     (registry.some(Boolean) && !registry.every(Boolean)) ||
-    (config.CONTROLLER_ADMISSION_ENABLED === '1' && !registry.every(Boolean))
+    (config.CONTROLLER_ADMISSION_ENABLED === '1' &&
+      controllerKubernetesWork(config) &&
+      !registry.every(Boolean))
   ) {
     context.addIssue({
       code: 'custom',

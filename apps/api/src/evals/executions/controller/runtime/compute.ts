@@ -12,20 +12,15 @@ import { readControllerFact, saveControllerFact } from '../state.ts';
 import { computeName, observeComputePlacement } from './compute-placement.ts';
 import { computeAllocationSchema } from './compute.schema.ts';
 
-/** Verify already-owned placement immediately before asking Kubernetes to exec. */
-export const prepareComputeExec = async (
-  config: ExecutionControllerConfig,
-  input: {
-    name: string;
-    image: string;
-    placement: ControllerComputePlacement;
-    invocation: object;
-  },
-  signal: AbortSignal,
-) => {
-  signal.throwIfAborted();
-  const namespace = computeNamespace(config);
-  const { name } = input;
+type ComputeExecInput = {
+  name: string;
+  image: string;
+  placement: ControllerComputePlacement;
+  invocation: object;
+};
+
+/** The installed runtime's invocation, bound to the compute token and this placement. */
+const installedInvocation = (config: ExecutionControllerConfig, input: ComputeExecInput) => {
   const original = controllerRuntimeInvocationSchema.parse(input.invocation);
   const invocation = controllerRuntimeInvocationSchema.parse({
     ...original,
@@ -41,22 +36,35 @@ export const prepareComputeExec = async (
   const expected = invocation.compute;
   if (
     !expected ||
-    name !== computeName(config, invocation.scope, invocation.runtime_group) ||
+    input.name !== computeName(config, invocation.scope, invocation.runtime_group) ||
     expected.artifact_sha256 !== config.CONTROLLER_RUNTIME_SHA256 ||
     invocation.socket_path ||
-    invocation.assignment.kubernetes.namespace !== namespace
+    invocation.assignment.kubernetes?.namespace !== computeNamespace(config)
   ) {
     throw new Error('Compute exec differs from its installed runtime and namespace.');
   }
-  const journal = join(config.CONTROLLER_STATE_DIRECTORY, 'compute', name);
-  const allocation = await readControllerFact(
-    join(journal, 'placement.json'),
-    computeAllocationSchema,
-  );
+  return invocation;
+};
+
+/** The saved allocation still matches the invocation and the live cluster placement. */
+const verifyAllocation = async (
+  config: ExecutionControllerConfig,
+  {
+    allocation,
+    name,
+    image,
+    expected,
+  }: {
+    allocation: ReturnType<typeof computeAllocationSchema.parse>;
+    name: string;
+    image: string;
+    expected: ControllerComputePlacement;
+  },
+) => {
   if (
     allocation.name !== name ||
-    allocation.namespace !== namespace ||
-    allocation.image !== input.image ||
+    allocation.namespace !== computeNamespace(config) ||
+    allocation.image !== image ||
     !isDeepStrictEqual(allocation.placement, expected) ||
     !isDeepStrictEqual(
       await observeComputePlacement(config, {
@@ -69,6 +77,28 @@ export const prepareComputeExec = async (
   ) {
     throw new Error('Compute allocation changed since its original placement.');
   }
+};
+
+/** Verify already-owned placement immediately before asking Kubernetes to exec. */
+export const prepareComputeExec = async (
+  config: ExecutionControllerConfig,
+  input: ComputeExecInput,
+  signal: AbortSignal,
+) => {
+  signal.throwIfAborted();
+  const namespace = computeNamespace(config);
+  const { name } = input;
+  const invocation = installedInvocation(config, input);
+  const expected = invocation.compute;
+  if (!expected) {
+    throw new Error('Compute exec differs from its installed runtime and namespace.');
+  }
+  const journal = join(config.CONTROLLER_STATE_DIRECTORY, 'compute', name);
+  const allocation = await readControllerFact(
+    join(journal, 'placement.json'),
+    computeAllocationSchema,
+  );
+  await verifyAllocation(config, { allocation, name, image: input.image, expected });
   signal.throwIfAborted();
   // A lost reply never authorizes a second exec on this spool.
   await saveControllerFact(join(journal, 'exec-requested.json'), {

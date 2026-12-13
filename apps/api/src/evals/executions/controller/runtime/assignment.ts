@@ -4,10 +4,11 @@ import type { ObjectStore } from '@malm/object-storage';
 import {
   assignedExecutionSchema,
   controllerComputeWorkspace,
+  controllerProviderRuntimeInvocationSchema,
   controllerRuntimeInvocationSchema,
   createTaskEnforcement,
 } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { computeNamespace, rehearsalModelFixture } from '../config.schema.ts';
 import { controllerChildKubeconfig } from '../control.ts';
@@ -29,6 +30,15 @@ export type RuntimePlan = {
   unit: string;
   runtime: string;
   stdio: boolean;
+  /** Set when this run's trials run on a Harbor provider instead of Kubernetes. */
+  provider?: {
+    name: string;
+    labels: Record<string, string>;
+    modelSecret?: ProviderModelSecret;
+    /** The provider SDK's key variable and value, passed only to the local Harbor child. */
+    keyEnv?: string | null;
+    key?: string;
+  };
 };
 
 const runtimeKubernetes = ({ config, first, scope }: RuntimePlan) => {
@@ -54,6 +64,22 @@ const runtimeKubernetes = ({ config, first, scope }: RuntimePlan) => {
   const placedKubernetes = (agent: EvalAgent) => (agent.kind === 'claude' ? kubernetes : unplanned);
   return { kubernetes, placedKubernetes };
 };
+
+/**
+ * A provider run has no Kubernetes environment. The provider block is written only for a
+ * provider whose proxy holds the model key; local Docker keeps its own job environment.
+ */
+const runtimeProvider = ({ config, provider }: RuntimePlan) =>
+  provider
+    ? {
+        provider: {
+          provider: provider.name,
+          sandbox_timeout_sec: config.CONTROLLER_SANDBOX_TIMEOUT_SEC,
+          labels: provider.labels,
+          ...(provider.modelSecret ? { model_secret: provider.modelSecret } : {}),
+        },
+      }
+    : {};
 
 const runtimeEnvironment = ({ first, members, group }: RuntimePlan) => {
   const environment = { ...first.targets.environment };
@@ -96,21 +122,26 @@ const runtimeInputs = ({ config, store, shutdown, scope, first, runtime }: Runti
 const runtimeInvocation = (
   plan: RuntimePlan,
   assignment: ReturnType<typeof assignedExecutionSchema.parse>,
-  framed: boolean,
 ) => {
-  const { config, unit, scope, group } = plan;
+  const { config, unit, scope, group, provider } = plan;
   const socketPath = join(
     config.CONTROLLER_STATE_DIRECTORY,
     'sockets',
     unit.slice('malm-kube-'.length, 'malm-kube-'.length + 24) + '.sock',
   );
-  const invocation = controllerRuntimeInvocationSchema.parse({
-    protocol: 'controller_kubernetes_v1',
-    assignment,
-    scope,
-    ...(group ? { runtime_group: group } : {}),
-    ...(framed ? {} : { socket_path: socketPath }),
-  });
+  const invocation = provider
+    ? controllerProviderRuntimeInvocationSchema.parse({
+        protocol: 'controller_provider_v1',
+        assignment,
+        scope,
+      })
+    : controllerRuntimeInvocationSchema.parse({
+        protocol: 'controller_kubernetes_v1',
+        assignment,
+        scope,
+        ...(group ? { runtime_group: group } : {}),
+        ...(plan.stdio ? {} : { socket_path: socketPath }),
+      });
   return { socketPath, invocation };
 };
 
@@ -129,34 +160,43 @@ const journalRuntimeRequest = async (plan: RuntimePlan, computeRuntimeName: stri
   }
 };
 
-/** Stage the shared runtime directory, build its assignment and journal the request per member. */
-export const prepareRuntimeAssignment = async (plan: RuntimePlan) => {
-  const { config, scope, group, members, first, runtime, stdio } = plan;
-  const { work } = first;
-  await mkdir(runtime, { recursive: true, mode: 0o750 });
-  // A crashed attempt may have handed the runtime root over already; the input
-  // copy writes inside it, so take it back first.
-  await reclaimDirectoryFromRuntime(runtime);
-  // The accepted profile applies to each agent pod separately in Kubernetes.
-  const profile = {
-    ...createTaskEnforcement({ ...work.resources, concurrency: 1 }),
-    effective_concurrency: members.size,
+/** The accepted profile applies to each agent pod separately in Kubernetes. */
+const runtimeProfile = ({ first, members }: RuntimePlan) => ({
+  ...createTaskEnforcement({ ...first.work.resources, concurrency: 1 }),
+  effective_concurrency: members.size,
+});
+
+/** A provider's key is passed only to its local Harbor child, never stored in the assignment. */
+const runtimeProviderEnvironment = (plan: RuntimePlan) => {
+  const { provider } = plan;
+  return {
+    ...runtimeEnvironment(plan),
+    ...(provider?.keyEnv && provider.key ? { [provider.keyEnv]: provider.key } : {}),
   };
-  const { kubernetes, placedKubernetes } = runtimeKubernetes(plan);
-  const environment = runtimeEnvironment(plan);
-  const computeImage = config.CONTROLLER_COMPUTE_IMAGE;
-  const computeRuntimeName = computeImage ? computeName(config, scope, group) : undefined;
-  const framed = stdio || Boolean(computeImage);
-  const inputs = await runtimeInputs(plan);
-  const assignment = assignedExecutionSchema.parse({
+};
+
+const assignedExecution = (
+  plan: RuntimePlan,
+  shape: {
+    profile: ReturnType<typeof runtimeProfile>;
+    kubernetes: ReturnType<typeof runtimeKubernetes> | undefined;
+    environment: Record<string, string>;
+    inputs: string | undefined;
+    computeImage: string | undefined;
+  },
+) => {
+  const { scope, runtime, members, first } = plan;
+  const { profile, kubernetes, environment, inputs, computeImage } = shape;
+  return assignedExecutionSchema.parse({
     execution_id: scope.execution_id,
     directory: join(computeImage ? controllerComputeWorkspace : runtime, 'run'),
     input_directory: inputs && computeImage ? join(controllerComputeWorkspace, 'inputs') : inputs,
-    config: work.config,
-    candidate: work.candidate,
+    config: first.work.config,
+    candidate: first.work.candidate,
     attempts: [...members.values()].map((member) => member.work.attempt),
     task_enforcement: profile,
-    kubernetes,
+    ...(kubernetes ? { kubernetes: kubernetes.kubernetes } : {}),
+    ...runtimeProvider(plan),
     environment,
     model_credentials: [...members.values()].map((member) => ({
       trial_id: member.scope.trial_id,
@@ -165,11 +205,33 @@ export const prepareRuntimeAssignment = async (plan: RuntimePlan) => {
       base_url: member.model.base_url,
     })),
   });
-  const { socketPath, invocation } = runtimeInvocation(plan, assignment, framed);
+};
+
+/** Stage the shared runtime directory, build its assignment and journal the request per member. */
+export const prepareRuntimeAssignment = async (plan: RuntimePlan) => {
+  const { config, scope, group, runtime, stdio, provider } = plan;
+  await mkdir(runtime, { recursive: true, mode: 0o750 });
+  // A crashed attempt may have handed the runtime root over already; the input
+  // copy writes inside it, so take it back first.
+  await reclaimDirectoryFromRuntime(runtime);
+  const computeImage = provider ? undefined : config.CONTROLLER_COMPUTE_IMAGE;
+  const profile = runtimeProfile(plan);
+  const kubernetes = provider ? undefined : runtimeKubernetes(plan);
+  const inputs = await runtimeInputs(plan);
+  const assignment = assignedExecution(plan, {
+    profile,
+    kubernetes,
+    environment: runtimeProviderEnvironment(plan),
+    inputs,
+    computeImage,
+  });
+  const computeRuntimeName = computeImage ? computeName(config, scope, group) : undefined;
+  const framed = stdio || Boolean(computeImage) || Boolean(provider);
+  const { socketPath, invocation } = runtimeInvocation(plan, assignment);
   await journalRuntimeRequest(plan, computeRuntimeName);
   return {
     profile,
-    placedKubernetes,
+    placedKubernetes: kubernetes?.placedKubernetes,
     computeImage,
     framed,
     inputs,

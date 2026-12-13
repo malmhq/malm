@@ -1,4 +1,4 @@
-import type { ControllerRuntimeReply } from '@malm/eval-contracts';
+import type { ControllerRuntimeReply, ControllerProviderRuntimeReply } from '@malm/eval-contracts';
 import {
   controllerSavedJudgeInvocationSchema,
   analysisExecutionSchema,
@@ -12,6 +12,7 @@ export type BoundedChildInput = {
   directory: string;
   entry:
     | 'kubernetes.js'
+    | 'provider.js'
     | 'trial-capture.js'
     | 'controller-prepare.js'
     | 'controller-report.js'
@@ -21,9 +22,11 @@ export type BoundedChildInput = {
     | 'controller-analysis.js'
     | 'linear-inspector.js';
   invocation: object;
-  dispatch?: (line: string) => Promise<ControllerRuntimeReply>;
+  dispatch?: (line: string) => Promise<ControllerRuntimeReply | ControllerProviderRuntimeReply>;
   compute?: Omit<Parameters<typeof prepareComputeExec>[1], 'invocation'>;
   computeCapture?: ComputeAllocation;
+  /** Run the entry in this controller's own container instead of a pod. */
+  local?: true;
   /** The controller's own reviewer placement for an online child. */
   reviewer?: { name: string; node: string };
   diskMiB?: number;
@@ -96,6 +99,19 @@ const assertComputeChannels = (input: BoundedChildInput) => {
   }
 };
 
+const localEntries = new Set(['provider.js', 'trial-capture.js']);
+
+const assertLocalChannels = (input: BoundedChildInput) => {
+  if (input.local) {
+    if (!localEntries.has(input.entry) || input.compute || input.computeCapture || input.reviewer) {
+      throw new Error('A local child must be the provider runtime or its offline capture.');
+    }
+    if (input.entry === 'provider.js' && !input.dispatch) {
+      throw new Error('The provider runtime requires its controller channel.');
+    }
+  }
+};
+
 /** Rejects a child whose unit, invocation or channels differ from its sealed entry. */
 export const assertBoundedChildInput = (input: BoundedChildInput) => {
   assertAnalysisUnit(input);
@@ -107,5 +123,6 @@ export const assertBoundedChildInput = (input: BoundedChildInput) => {
       ? linearObservationInvocationSchema.parse(input.invocation)
       : null;
   assertComputeChannels(input);
+  assertLocalChannels(input);
   return { recovering, observation };
 };

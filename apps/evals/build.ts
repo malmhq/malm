@@ -54,6 +54,7 @@ for (const entry of await readdir(output)) {
 }
 const entries = Object.entries({
   kubernetes: 'execution/kubernetes/main',
+  provider: 'execution/provider/main',
   'harbor-launch': 'execution/kubernetes/harbor-launch-main',
   prepare: 'preparation/main',
   'disk-mount': 'runtime/disk/kernel-main',
@@ -108,6 +109,7 @@ const runtimeFiles = [
   'execution/harbor/harbor-agents.py',
   'execution/harbor/harbor-assignment.py',
   'execution/harbor/harbor-launcher.py',
+  'execution/harbor/harbor-sandbox-control.py',
   'execution/harbor/harbor-kubernetes-environment.py',
   'execution/harbor/harbor-e2b-environment.py',
   'execution/harbor/harbor-model-gateway.py',

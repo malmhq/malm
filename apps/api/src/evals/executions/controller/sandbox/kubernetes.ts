@@ -130,7 +130,7 @@ const observation = (operation: KubernetesControlRequest, value: unknown): Sandb
 };
 
 /** Trial and reviewer pods through the sealed Kubernetes helper. */
-export const kubernetesSandbox: SandboxAdapter = {
+export const kubernetesSandbox: SandboxAdapter<KubernetesControlRequest> = {
   plan: async (config, operation) => {
     const plan = kubernetesPodPlanSchema.parse(
       await kubernetesControl(config, { ...operation, operation: 'plan' }),

@@ -112,7 +112,8 @@ const assertAssignedScopes = (input: RuntimeInvocation, stdio: ControllerStdio |
     throw new Error('Kubernetes runtime invocation differs from its controller transport.');
   }
   const assignment = input.assignment;
-  if (!assignment.kubernetes.controller_managed) {
+  const kubernetes = assignment.kubernetes;
+  if (!kubernetes?.controller_managed) {
     throw new Error('Managed Kubernetes work requires its controller process contract.');
   }
   const scopes = input.runtime_group ?? [input.scope];
@@ -125,14 +126,22 @@ const assertAssignedScopes = (input: RuntimeInvocation, stdio: ControllerStdio |
   return { scopes, enforcement: assignment.task_enforcement };
 };
 
+const kubernetesEnvironment = (assignment: RuntimeInvocation['assignment']) => {
+  const kubernetes = assignment.kubernetes;
+  if (!kubernetes) {
+    throw new Error('Managed Kubernetes work requires its Kubernetes environment.');
+  }
+  return kubernetes;
+};
+
 const computePodMatches = ({ compute, assignment }: RuntimeInvocation) =>
   process.getuid?.() === 2000 &&
   process.env['MALM_RUNTIME_POD_UID'] === compute?.pod_uid &&
   process.env['MALM_RUNTIME_NODE_NAME'] === compute?.node_name &&
-  process.env['MALM_RUNTIME_NAMESPACE'] === assignment.kubernetes.namespace;
+  process.env['MALM_RUNTIME_NAMESPACE'] === kubernetesEnvironment(assignment).namespace;
 
 const computeWorkspaceMatches = ({ assignment }: RuntimeInvocation) =>
-  assignment.kubernetes.kubeconfig === controllerComputeTokenPath &&
+  kubernetesEnvironment(assignment).kubeconfig === controllerComputeTokenPath &&
   assignment.directory === join(controllerComputeWorkspace, 'run');
 
 const assertComputeRuntime = (input: RuntimeInvocation, stdio: ControllerStdio | undefined) => {

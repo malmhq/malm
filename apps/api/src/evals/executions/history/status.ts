@@ -93,9 +93,11 @@ const capacityExplanation = (
     ? {
         code: 'machine_capacity',
         message: `waiting for machine capacity: ${String(trials.running)} of ${String(total)} trials running; ${
-          input.capacity_wait.limit === 'memory'
-            ? `each trial reserves ~${String(Math.round((input.capacity_wait.per_trial_mib / 1024) * 10) / 10)} GiB of memory; memory is the limit — free memory`
-            : 'disk is the limit — free disk'
+          input.capacity_wait.limit === 'sandboxes'
+            ? `this organization already holds ${String(input.capacity_wait.limit_count ?? 0)} sandboxes; wait for one to finish`
+            : input.capacity_wait.limit === 'memory'
+              ? `each trial reserves ~${String(Math.round(((input.capacity_wait.per_trial_mib ?? 0) / 1024) * 10) / 10)} GiB of memory; memory is the limit — free memory`
+              : 'disk is the limit — free disk'
         } or lower settings.concurrency.`,
         trials: trials.queued,
       }

@@ -228,6 +228,12 @@
     "coding-agent": 1,
     "runs-path": 1
   },
+  "apps/api/src/evals/executions/controller/runtime/provider.test.ts": {
+    "coding-agent": 1
+  },
+  "apps/api/src/evals/executions/controller/sandbox/provider.test.ts": {
+    "coding-agent": 1
+  },
   "apps/api/src/evals/executions/controller/saved/failure.ts": {
     "judge": 1,
     "judge-type": 2
@@ -473,10 +479,14 @@
   "apps/evals/src/execution/errors.ts": {
     "run-type": 23
   },
-  "apps/evals/src/execution/execute.ts": {
+  "apps/evals/src/execution/execute-finalize.ts": {
+    "runs-identifier": 5
+  },
+  "apps/evals/src/execution/execute-run.ts": {
+    "judge": 1,
     "judge-type": 3,
     "run-type": 3,
-    "runs-identifier": 7
+    "runs-identifier": 5
   },
   "apps/evals/src/execution/execution-integrity.integration.test.ts": {
     "runs-identifier": 8

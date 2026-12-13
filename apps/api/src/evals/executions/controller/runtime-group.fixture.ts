@@ -172,7 +172,7 @@ export const placementFor = (scope: ControllerScope, contextId: string) => {
     node_uid: 'node-uid',
   };
   return {
-    operation: { scope },
+    operation: { protocol: 'controller_kubernetes_v1', scope },
     intent: kubernetesIntentRecord(intent),
     sandbox: kubernetesSandboxRecord(identity, intent.intent_id),
     placement: { scope, intent, identity },

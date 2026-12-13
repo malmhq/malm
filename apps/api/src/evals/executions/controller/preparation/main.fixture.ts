@@ -147,9 +147,8 @@ export const resetHost = () => {
 /** The one private diagnostic a failed preparation reports, compared in full. */
 export const diagnostic = () => {
   expect(host.reportError).toHaveBeenCalledTimes(1);
-  const [, reported, reportedScope, event] = host.reportError.mock.calls[0] ?? [];
-  expect(reportedScope).toStrictEqual(scope);
-  expect(event).toBe('controller_preparation_failed');
+  const [, reported, report] = host.reportError.mock.calls[0] ?? [];
+  expect(report).toStrictEqual({ scope, event: 'controller_preparation_failed' });
   const error = reported instanceof ControllerOperationError ? reported : undefined;
   return { name: error?.name, code: error?.code, message: error?.message, cause: error?.cause };
 };

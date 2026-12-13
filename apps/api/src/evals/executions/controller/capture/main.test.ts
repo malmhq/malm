@@ -136,7 +136,10 @@ beforeEach(() => {
   host.facts.clear();
   host.saved = [];
   host.calls = [];
-  host.facts.set('launch-intent.json', { scope, operation: { name: 'pod' } });
+  host.facts.set('launch-intent.json', {
+    scope,
+    operation: { protocol: 'controller_kubernetes_v1' },
+  });
   host.readCaptureOutcome.mockImplementation(() =>
     Promise.resolve({ scope, proof: freshProof(), result: { status: 'unknown' } }),
   );
@@ -266,7 +269,7 @@ test('asks Kubernetes for a new stop proof when the retained one is stale', asyn
   host.kubernetesControl.mockResolvedValue(renewed);
   await capture();
   expect(host.kubernetesControl).toHaveBeenCalledWith(config, {
-    name: 'pod',
+    protocol: 'controller_kubernetes_v1',
     operation: 'stop',
     identity,
   });

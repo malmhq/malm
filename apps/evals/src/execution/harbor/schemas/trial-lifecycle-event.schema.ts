@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { providerSandboxReportSchema } from '@malm/eval-contracts';
 
 // Facts reported by Harbor, not a second definition of Malm trial records.
 const fields = { harbor_trial_id: z.uuid(), timestamp: z.iso.datetime() };
@@ -11,6 +12,8 @@ export const trialStartedSchema = z
     scenario_id: z.string().min(1),
     coding_agent_index: z.number().int().nonnegative(),
     harbor_directory: z.string().min(1),
+    /** A provider sandbox reports the identity it created; Kubernetes has none. */
+    sandbox: providerSandboxReportSchema.optional(),
   })
   .strict();
 export const trialCancelledSchema = z

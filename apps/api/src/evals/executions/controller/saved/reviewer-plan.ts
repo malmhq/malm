@@ -64,7 +64,7 @@ const planReviewer = (
       throw error;
     }
     // No reviewer pod exists yet, so ending the trial leaves nothing to release.
-    await reportControllerError(run.config, error, run.scope);
+    await reportControllerError(run.config, error, { scope: run.scope });
     await run.confirm(site.unit);
     const { cancelled } = await readControllerSavedWork(
       run.pool,

@@ -78,6 +78,9 @@ test('host mode parses unchanged with the default database CA', () => {
     CONTROLLER_ID: '60000000-0000-4000-8000-000000000001',
     CONTROLLER_METRICS_PORT: 3115,
     CONTROLLER_TRIALS_PER_RUNTIME: 1,
+    CONTROLLER_SANDBOXES_PER_ORG: 4,
+    CONTROLLER_SANDBOX_TIMEOUT_SEC: 3600,
+    CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 300,
     CONTROLLER_ADMISSION_ENABLED: '0',
     CONTROLLER_TRIAL_STAGING_CLEANUP: '0',
     LOCAL_PLAN_SECRETS: '0',
@@ -121,6 +124,9 @@ test('pod mode parses without kubeconfigs and with a mounted database CA', () =>
     CONTROLLER_ID: '60000000-0000-4000-8000-000000000001',
     CONTROLLER_METRICS_PORT: 3115,
     CONTROLLER_TRIALS_PER_RUNTIME: 1,
+    CONTROLLER_SANDBOXES_PER_ORG: 4,
+    CONTROLLER_SANDBOX_TIMEOUT_SEC: 3600,
+    CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 300,
     CONTROLLER_ADMISSION_ENABLED: '0',
     CONTROLLER_TRIAL_STAGING_CLEANUP: '0',
     LOCAL_PLAN_SECRETS: '0',
@@ -237,6 +243,9 @@ test('a local install accepts the local AppArmor fallback without Cloud dependen
     CONTROLLER_ID: '60000000-0000-4000-8000-000000000001',
     CONTROLLER_METRICS_PORT: 3115,
     CONTROLLER_TRIALS_PER_RUNTIME: 1,
+    CONTROLLER_SANDBOXES_PER_ORG: 4,
+    CONTROLLER_SANDBOX_TIMEOUT_SEC: 3600,
+    CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 300,
     CONTROLLER_ADMISSION_ENABLED: '0',
     CONTROLLER_TRIAL_STAGING_CLEANUP: '0',
     LOCAL_PLAN_SECRETS: '0',
@@ -337,11 +346,15 @@ test('a local install requires the private model gateway, protected addresses an
   }
 });
 
-test('the controller requires the sealed compute image', () => {
-  expect(
-    executionControllerConfigSchema.safeParse({ ...rehearsal, CONTROLLER_COMPUTE_IMAGE: undefined })
-      .success,
-  ).toBe(false);
+test('a controller with no compute image runs provider sandboxes only', () => {
+  const parsed = executionControllerConfigSchema.parse({
+    ...rehearsal,
+    CONTROLLER_KUBECONFIG: undefined,
+    CONTROLLER_CHILD_KUBECONFIG: undefined,
+    CONTROLLER_KUBE_API_EGRESS: [],
+    CONTROLLER_COMPUTE_IMAGE: undefined,
+  });
+  expect(parsed.CONTROLLER_COMPUTE_IMAGE).toBeUndefined();
 });
 
 test('pod child mode requires its kube API egress destinations', () => {

@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import { evalAgentCredentialEnv } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent, SandboxProof } from '@malm/eval-contracts';
+import type {
+  ControllerScope,
+  EvalAgent,
+  ProviderControlRequest,
+  SandboxIntent,
+  SandboxProof,
+} from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { rehearsalModelFixture } from '../config.schema.ts';
 import { controllerTrialLeaseMs } from '../lease.ts';
@@ -11,6 +17,7 @@ import { controllerModelCredential, groupedRehearsalNonce } from '../model.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { readControllerWork } from '../work.ts';
 import type { placeControllerTrial } from './placement.ts';
+import type { grantProviderTrial } from './provider.ts';
 
 // Head start for requesting a stop. Kubernetes may take longer to confirm termination.
 const leaseStopLeadMs = 10_000;
@@ -35,7 +42,13 @@ export type RuntimeMember = {
   requested: boolean;
   denied: boolean;
   completed?: boolean;
-  granted?: Awaited<ReturnType<typeof placeControllerTrial>>;
+  /** The Harbor trial this member's start hook reported. */
+  harborTrialId?: string;
+  /** The provider sandbox intent recorded before Harbor started it. */
+  launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
+  granted?:
+    | Awaited<ReturnType<typeof placeControllerTrial>>
+    | Awaited<ReturnType<typeof grantProviderTrial>>;
   stopping?: Promise<SandboxProof>;
   leaseDeadline: number;
   leaseTimer?: ReturnType<typeof setTimeout>;

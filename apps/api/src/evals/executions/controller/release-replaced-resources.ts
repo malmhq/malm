@@ -60,8 +60,7 @@ const keepResource = (
   reportControllerError(
     config,
     new ControllerOperationError('CONTROLLER_RELEASE_REPLACED_RESOURCE_KEPT', message),
-    scope,
-    'controller_release_replaced_resource_kept',
+    { scope, event: 'controller_release_replaced_resource_kept' },
   );
 
 type Target = { kind: 'pod' | 'persistentvolumeclaim'; namespace: string; name: string };
@@ -88,18 +87,23 @@ const ownedOrAbsent = async (
 };
 
 const launchMatches = (held: HeldAttempt, fact: LaunchFact) =>
+  fact.operation.protocol === 'controller_kubernetes_v1' &&
   sameHash(fact.scope, held.scope) &&
   sameHash(fact.intent, held.launch_intent ?? fact.intent) &&
   fact.operation.environment.namespace === launchOf(fact.intent).namespace;
 
 /** The attempt's launch record, only when it matches the attempt's SQL scope and intent. */
+const unownedLaunch = (fact: LaunchFact | null, matched: LaunchFact | null, held: HeldAttempt) =>
+  !matched && Boolean(fact || held.sandbox || held.launch_intent);
+
 const launchRecord = async (config: ExecutionControllerConfig, held: HeldAttempt) => {
   const fact = await optionalControllerFact(
     join(controllerAttemptDirectory(config, held.scope), 'launch-intent.json'),
     controllerLaunchFactSchema,
   );
   const matched = fact && launchMatches(held, fact) ? fact : null;
-  if (!matched && (fact || held.sandbox || held.launch_intent)) {
+  // A provider sandbox is not a Kubernetes resource this sweep owns.
+  if (fact?.operation.protocol !== 'controller_provider_v1' && unownedLaunch(fact, matched, held)) {
     await keepResource(config, held.scope, 'A trial has no matching launch record; left in place.');
   }
   return matched;

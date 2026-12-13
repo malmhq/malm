@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Database } from '../../../../database/connection.ts';
 import { ApiError } from '@malm/contracts';
-import type { ControllerScope, KubernetesControlRequest } from '@malm/eval-contracts';
+import type {
+  ControllerPlacement,
+  ControllerScope,
+  KubernetesControlRequest,
+  Sandbox,
+  SandboxIntent,
+} from '@malm/eval-contracts';
 import { grantTrialStart, pinTrialLaunch, recordTrialSandbox } from '../ownership.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerKubernetesKubeconfig } from '../control.ts';
@@ -88,7 +94,12 @@ export const placeControllerTrial = async ({
   waitForPlacement: (pod: string, signal: AbortSignal) => Promise<void>;
   compute?: ComputeAllocation;
   work?: ControllerObservationWork;
-}) => {
+}): Promise<{
+  operation: KubernetesControlRequest;
+  intent: SandboxIntent;
+  sandbox: Sandbox;
+  placement: ControllerPlacement;
+}> => {
   const { operation, intent } = await planTrialLaunch({
     config,
     scope,

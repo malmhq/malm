@@ -224,18 +224,26 @@ export const trialReservationMib = processLimits.memory_mib + mainLimits.memory_
 export const recordCapacityWait = (
   pool: Database,
   target: { org_id: string; execution_id: string },
-  limit: Awaited<ReturnType<typeof controllerBlockingLimit>>,
+  limit:
+    | Awaited<ReturnType<typeof controllerBlockingLimit>>
+    | { limit: 'sandboxes'; limit_count: number }
+    | null,
 ) =>
   pool.transaction(async (client) => {
     await scopeControllerConnections(client, target.org_id);
     const wait =
       limit === null
         ? null
-        : executionCapacityWaitSchema.parse(
-            limit === 'controller_memory'
-              ? { limit: 'memory', per_trial_mib: Number(computeTrialBytes / MiB) }
-              : { limit, per_trial_mib: trialReservationMib },
-          );
+        : typeof limit === 'object'
+          ? executionCapacityWaitSchema.parse({
+              limit: 'sandboxes',
+              limit_count: limit.limit_count,
+            })
+          : executionCapacityWaitSchema.parse(
+              limit === 'controller_memory'
+                ? { limit: 'memory', per_trial_mib: Number(computeTrialBytes / MiB) }
+                : { limit, per_trial_mib: trialReservationMib },
+            );
     await client.execute(
       sql`UPDATE malm.execution_states SET capacity_wait=${wait === null ? null : JSON.stringify(wait)}::jsonb
         WHERE org_id=${target.org_id}::uuid AND execution_id=${target.execution_id}::uuid

@@ -56,7 +56,7 @@ test('one launch failure keeps a bounded cause on the attempt and reports it onc
     { code: 'CHILD_STAGING_FAILED' },
   );
 
-  await recordControllerLaunchFailure(config, [scope], error);
+  await recordControllerLaunchFailure(config, [scope], { error });
 
   const fact = controllerLaunchFailureSchema.parse(
     parseJson(await readFile(controllerLaunchFailurePath(config, scope), 'utf8')),
@@ -75,7 +75,7 @@ test('one launch failure keeps a bounded cause on the attempt and reports it onc
   expect(controllerLaunchFailureRecorded(error)).toBe(true);
 
   // The same observed failure is never reported twice.
-  await recordControllerLaunchFailure(config, [scope], error);
+  await recordControllerLaunchFailure(config, [scope], { error });
   expect(log).toHaveBeenCalledTimes(1);
 });
 
@@ -88,7 +88,7 @@ test('a launch failure redacts a bare per-trial secret from its cause and diagno
     code: 'CHILD_STAGING_FAILED',
   });
 
-  await recordControllerLaunchFailure(config, [scope], error, [token]);
+  await recordControllerLaunchFailure(config, [scope], { error, secretValues: [token] });
 
   const fact = controllerLaunchFailureSchema.parse(
     parseJson(await readFile(controllerLaunchFailurePath(config, scope), 'utf8')),
@@ -131,7 +131,7 @@ test('a runtime skipped attempt records its launch cause instead of an abandoned
     'The runtime finished without launching the claimed attempt: no launch was requested.',
   );
 
-  await recordControllerLaunchFailure(config, error.scopes, error);
+  await recordControllerLaunchFailure(config, error.scopes, { error });
 
   const fact = controllerLaunchFailureSchema.parse(
     parseJson(await readFile(controllerLaunchFailurePath(config, scope), 'utf8')),
@@ -160,7 +160,7 @@ test('a cause that cannot be recorded is reported distinctly from an abandoned r
     code: 'CHILD_STAGING_FAILED',
   });
 
-  await recordControllerLaunchFailure(config, [scope], error);
+  await recordControllerLaunchFailure(config, [scope], { error });
 
   expect(log).toHaveBeenCalledTimes(1);
   const event = controllerFactSchema.parse(parseJson(String(log.mock.calls[0]?.[0])));

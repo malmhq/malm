@@ -1,0 +1,135 @@
+"""Provider sandbox control for the controller: find and kill by the identity Malm recorded.
+
+Harbor 0.22.0 only stops the environment object it created in its own process, so a
+controller that restarted after a crash cannot kill anything through it. This helper
+is the controller's one provider boundary: it loads the provider's environment module
+beside it and calls its classmethods. The provider key comes from a root-only file the
+controller wrote; it is never an argument and never printed.
+"""
+
+import asyncio
+import json
+import os
+import re
+import subprocess
+import sys
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+ADAPTERS = {'e2b': ('malm_e2b', 'harbor-e2b-environment.py')}
+KEY_REJECTED = 'SANDBOX_PROVIDER_KEY_REJECTED'
+
+
+def load_environment_module(name, filename):
+    spec = spec_from_file_location(name, Path(__file__).with_name(filename))
+    module = module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_key(request):
+    path = request.get('key_file')
+    if not path:
+        return None
+    return Path(path).read_text().strip()
+
+
+def configure_key(provider, key):
+    if provider == 'e2b' and key:
+        os.environ['E2B_API_KEY'] = key
+
+
+def compose_project(labels):
+    """The docker project for this attempt, exactly as Harbor names it."""
+    trial = labels.get('malm.io/trial', '')
+    attempt = labels.get('malm.io/attempt', '')
+    name = f'{trial}__a{attempt}__env'.lower()
+    if not re.match(r'^[a-z0-9]', name):
+        name = '0' + name
+    return re.sub(r'[^a-z0-9_-]', '-', name)
+
+
+def docker_find(request):
+    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    listed = subprocess.run(
+        ['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}'],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if listed.returncode != 0:
+        raise RuntimeError('The Docker daemon did not answer the sandbox lookup.')
+    ids = [value for value in listed.stdout.split() if value]
+    if not ids:
+        return {'found': False}
+    return {'found': True, 'sandbox_id': project, 'labels': request.get('labels') or {}}
+
+
+def docker_kill(request):
+    project = request.get('sandbox_id') or compose_project(request.get('labels') or {})
+    listed = subprocess.run(
+        ['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}'],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if listed.returncode != 0:
+        raise RuntimeError('The Docker daemon did not answer the sandbox stop.')
+    ids = [value for value in listed.stdout.split() if value]
+    if not ids:
+        return {'stopped': True}
+    removed = subprocess.run(
+        ['docker', 'rm', '-f', *ids], capture_output=True, text=True, timeout=60
+    )
+    if removed.returncode != 0:
+        return {'stopped': False}
+    return {'stopped': True}
+
+
+async def provider_find(request, module):
+    environment = module.MalmE2BEnvironment
+    if request.get('sandbox_id'):
+        return await environment.find_by_id(request['sandbox_id'])
+    labels = request.get('labels')
+    if not isinstance(labels, dict) or not labels:
+        raise ValueError('A sandbox lookup needs its id or its Malm labels.')
+    return await environment.find_by_labels(labels)
+
+
+async def run(request):
+    provider = request.get('provider')
+    action = request.get('action')
+    if provider == 'docker':
+        return docker_find(request) if action == 'find' else docker_kill(request)
+    if provider not in ADAPTERS:
+        raise RuntimeError(f'The {provider} sandbox provider is not supported by this helper.')
+    module_name, module_file = ADAPTERS[provider]
+    configure_key(provider, read_key(request))
+    module = load_environment_module(module_name, module_file)
+    if action == 'find':
+        return await provider_find(request, module)
+    if action == 'kill':
+        sandbox_id = request.get('sandbox_id')
+        if not sandbox_id:
+            raise ValueError('A sandbox stop needs its provider id.')
+        return {'stopped': await module.MalmE2BEnvironment.kill_by_id(sandbox_id)}
+    raise ValueError(f'Unknown sandbox control action {action!r}.')
+
+
+def main():
+    request = json.load(sys.stdin)
+    try:
+        result = asyncio.run(run(request))
+    except Exception as error:  # one stable line the controller maps to a code
+        text = str(error)
+        if '401' in text or '403' in text or 'Unauthorized' in text or 'Forbidden' in text:
+            sys.stderr.write(KEY_REJECTED + ': the provider rejected the sandbox key.\n')
+            sys.exit(2)
+        sys.stderr.write(f'The sandbox provider call failed: {text[:300]}\n')
+        sys.exit(1)
+    sys.stdout.write(json.dumps(result) + '\n')
+
+
+if __name__ == '__main__':
+    main()

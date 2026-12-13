@@ -13,33 +13,43 @@ import { collectTrialCheckpoint } from '../../supervision/capture/collect.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { exportComputeCapture } from './capture-export.ts';
 
+/** A compute capture reads the spool its sealed release names, and only from its own pod. */
+const assertComputeCapture = async (
+  invocation: ReturnType<typeof controllerCaptureInvocationSchema.parse>,
+  computeScope: Awaited<ReturnType<typeof computeGreeting>> | undefined,
+) => {
+  const { collection } = invocation;
+  const spool = computeCaptureDirectory(collection.identity);
+  if (
+    computeScope?.release !== collection.identity.release_hash ||
+    collection.controller_directory !== controllerComputeWorkspace ||
+    collection.directory !== join(controllerComputeWorkspace, 'run') ||
+    collection.spool_directory !== join(spool, 'checkpoint')
+  ) {
+    throw new Error('Compute capture differs from its sealed release or workspace.');
+  }
+  await mkdir(spool, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') {
+      throw error;
+    }
+  });
+};
+
 const collect = async () => {
   const compute = process.argv[2] === '--compute-stdio';
+  // A local capture runs in the controller container, whose cgroup is not the trial profile.
+  const controllerLocal = process.argv[2] === '--controller-local';
   const computeScope = compute ? await computeGreeting(import.meta.url) : undefined;
   const text = await readBoundedStdin(2 * 1024 ** 2, 'Capture invocation exceeds its allowance.');
   const invocation = controllerCaptureInvocationSchema.parse(parseJson(text));
   if (compute !== (invocation.collection.compute_workspace === true)) {
     throw new Error('Compute capture requires its pod-bound stream.');
   }
-  if (!compute) {
+  if (!compute && !controllerLocal) {
     await boundedRuntimeScope();
   }
   if (compute) {
-    const { collection } = invocation;
-    const spool = computeCaptureDirectory(collection.identity);
-    if (
-      computeScope?.release !== collection.identity.release_hash ||
-      collection.controller_directory !== controllerComputeWorkspace ||
-      collection.directory !== join(controllerComputeWorkspace, 'run') ||
-      collection.spool_directory !== join(spool, 'checkpoint')
-    ) {
-      throw new Error('Compute capture differs from its sealed release or workspace.');
-    }
-    await mkdir(spool, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EEXIST') {
-        throw error;
-      }
-    });
+    await assertComputeCapture(invocation, computeScope);
   }
   const captured = await collectTrialCheckpoint(invocation.collection);
   const result = controllerCaptureResultSchema.parse({

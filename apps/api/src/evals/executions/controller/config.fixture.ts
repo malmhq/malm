@@ -26,3 +26,23 @@ export const controllerConfig = (overrides: Record<string, string | string[]> = 
     S3_SECRET_ACCESS_KEY: 'fixture-storage-password',
     ...overrides,
   });
+
+/** A provider-only controller: it places no pods and needs no Kubernetes access. */
+export const providerControllerConfig = (overrides: Record<string, string | string[]> = {}) =>
+  executionControllerConfigSchema.parse({
+    CONTROLLER_STATE_DIRECTORY: '/var/lib/malm-controller',
+    CONTROLLER_ID: '60000000-0000-4000-8000-000000000001',
+    CONTROLLER_DATABASE_URL: 'postgresql://malm_controller:fixture-db-password@127.0.0.1/malm',
+    CONTROLLER_RUNTIME_DIRECTORY: '/opt/malm/evals',
+    CONTROLLER_RUNTIME_SHA256: 'a'.repeat(64),
+    CONTROLLER_PYTHON: '/usr/bin/python3',
+    CONTROLLER_CHILD_HOME: '/private/home',
+    CONTROLLER_KUBE_API_EGRESS: [],
+    CONTROLLER_ADMISSION_ENABLED: '0',
+    S3_ENDPOINT: 'http://127.0.0.1:8333',
+    S3_REGION: 'test',
+    S3_BUCKET: 'test',
+    S3_ACCESS_KEY_ID: 'fixture-access-key',
+    S3_SECRET_ACCESS_KEY: 'fixture-storage-password',
+    ...overrides,
+  });

@@ -109,10 +109,9 @@ const settleGrantedMember = async (
 ) => {
   const { config, pool, scope, compute } = session;
   const { granted } = settled;
-  const { placement } = granted;
   const proof = await stopPlacement(session, member, granted);
-  if (compute) {
-    await revokeComputeTrialAccess(config, compute, placement.identity.name);
+  if (compute && 'placement' in granted) {
+    await revokeComputeTrialAccess(config, compute, granted.placement.identity.name);
   }
   const confirmed = confirmedResult(session, member, settled);
   const completion = await memberCompletion(session, member, {

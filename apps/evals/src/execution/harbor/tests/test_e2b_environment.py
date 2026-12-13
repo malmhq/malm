@@ -100,7 +100,7 @@ class ProviderSettingsTest(unittest.TestCase):
 
 class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
     async def test_creation_caps_the_lifetime_labels_the_sandbox_and_rules_the_model_host(self):
-        sandbox = object()
+        sandbox = SimpleNamespace(sandbox_id='e2b-sandbox-1')
         create = AsyncMock(return_value=sandbox)
         environment = synthetic_environment(
             timeout=900,
@@ -136,7 +136,7 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_malm_labels_cannot_be_overwritten_and_the_lifetime_is_short(self):
-        create = AsyncMock(return_value=object())
+        create = AsyncMock(return_value=SimpleNamespace(sandbox_id='e2b-sandbox-2'))
         environment = synthetic_environment(
             labels={'malm_managed': 'false', 'session_id': 'spoofed'},
         )
@@ -195,3 +195,77 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
                 ]
             },
         )
+
+
+class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
+    async def test_creation_records_the_identity_for_the_start_hook(self):
+        sandbox = SimpleNamespace(sandbox_id='e2b-sandbox-42')
+        create = AsyncMock(return_value=sandbox)
+        environment = synthetic_environment(labels={'malm.io/intent': 'intent-1'})
+        fake = SimpleNamespace(AsyncSandbox=SimpleNamespace(create=create), Secret=FakeSecret)
+        module.SANDBOX_REPORTS.clear()
+        try:
+            with patch.dict(sys.modules, {'e2b': fake}):
+                await environment._create_sandbox()
+            self.assertEqual(
+                module.MalmE2BEnvironment.sandbox_report('session-1'),
+                {'kind': 'e2b', 'id': 'e2b-sandbox-42', 'labels': {'malm.io/intent': 'intent-1'}},
+            )
+            self.assertIsNone(module.MalmE2BEnvironment.sandbox_report('another-session'))
+        finally:
+            module.SANDBOX_REPORTS.clear()
+
+    async def test_a_sandbox_is_found_by_every_malm_label(self):
+        class Paginator:
+            def __init__(self, items):
+                self._items = items
+                self.has_next = bool(items)
+
+            async def next_items(self):
+                items, self._items = self._items, []
+                self.has_next = bool(self._items)
+                return items
+
+        class AsyncSandbox:
+            @staticmethod
+            def list(query=None, limit=None):
+                return Paginator(
+                    [
+                        SimpleNamespace(
+                            sandbox_id='other',
+                            metadata={'malm.io/trial': 'scenario-1', 'malm.io/intent': 'other'},
+                        ),
+                        SimpleNamespace(
+                            sandbox_id='matching',
+                            metadata={'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
+                        ),
+                    ]
+                )
+
+        fake = SimpleNamespace(
+            AsyncSandbox=AsyncSandbox,
+            SandboxQuery=lambda metadata: SimpleNamespace(metadata=metadata),
+        )
+        with patch.dict(sys.modules, {'e2b': fake}):
+            found = await module.MalmE2BEnvironment.find_by_labels(
+                {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'}
+            )
+        self.assertEqual(
+            found,
+            {
+                'sandbox_id': 'matching',
+                'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
+            },
+        )
+
+    async def test_a_kill_is_true_only_when_the_provider_confirms_it(self):
+        class AsyncSandbox:
+            @staticmethod
+            async def kill(sandbox_id):
+                return sandbox_id == 'e2b-present'
+
+        exceptions = SimpleNamespace(SandboxNotFoundException=type('NotFound', (Exception,), {}))
+        fake = SimpleNamespace(AsyncSandbox=AsyncSandbox, exceptions=exceptions)
+        with patch.dict(sys.modules, {'e2b': fake, 'e2b.exceptions': exceptions}):
+            self.assertTrue(await module.MalmE2BEnvironment.kill_by_id('e2b-present'))
+            self.assertFalse(await module.MalmE2BEnvironment.kill_by_id('e2b-absent'))

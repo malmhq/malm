@@ -7,6 +7,8 @@ import { runRecordSchema } from '../../execution/run-record.schema.ts';
 import { trialRecordSchema } from '../../execution/trial-record.schema.ts';
 import { taskEnforcementSchema } from '../task-admission/resources/profile.schema.ts';
 import { kubernetesEnvironmentSchema } from './environment.schema.ts';
+import { providerSandboxSettingsSchema } from './provider.schema.ts';
+import { sandboxIntentLabel } from './ownership.schema.ts';
 
 export const trialModelCredentialSchema = z
   .object({
@@ -30,7 +32,8 @@ export const trialModelCredentialSchema = z
   .strict();
 export type TrialModelCredential = z.infer<typeof trialModelCredentialSchema>;
 
-export const assignedExecutionSchema = z
+type Assignment = z.infer<typeof assignmentShape>;
+const assignmentShape = z
   .object({
     execution_id: runRecordSchema.shape.execution_id,
     directory: z.string().min(1),
@@ -41,77 +44,122 @@ export const assignedExecutionSchema = z
     attempts: z.array(trialRecordSchema).min(1),
     model_credentials: z.array(trialModelCredentialSchema).min(1).optional(),
     task_enforcement: taskEnforcementSchema.optional(),
-    kubernetes: kubernetesEnvironmentSchema,
+    kubernetes: kubernetesEnvironmentSchema.optional(),
+    /** A Harbor sandbox provider: the controller drives it one attempt at a time. */
+    provider: providerSandboxSettingsSchema.optional(),
     environment: z.record(z.string(), z.string()),
   })
-  .strict()
-  .superRefine((work, context) => {
-    if (
-      work.mcp_forwarding_url &&
-      work.task_enforcement &&
-      work.candidate.kind === 'mcp-http' &&
-      work.candidate.auth
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['task_enforcement'],
-        message: 'The bounded task profile does not support an additional MCP forwarder service.',
-      });
-    }
-    if (!work.model_credentials) {
-      return;
-    }
-    const names = new Set<string>();
-    const values = new Set<string>();
-    const pairs = new Set<string>();
-    if (work.model_credentials.length !== work.attempts.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['model_credentials'],
-        message: 'Each selected trial attempt requires exactly one model credential binding.',
-      });
-    }
-    for (const [index, binding] of work.model_credentials.entries()) {
-      const trial = work.attempts.find(
-        (trial) => trial.trial_id === binding.trial_id && trial.attempt === binding.attempt,
-      );
-      const agent = trial && work.config.agents[trial.coding_agent_index];
-      if (agent) {
-        try {
-          modelRouteForAgent(agent);
-        } catch {
-          context.addIssue({
-            code: 'custom',
-            path: ['model_credentials', index],
-            message: 'Unsupported model route.',
-          });
-        }
-      }
-      const value = Object.hasOwn(work.environment, binding.credential_env)
-        ? work.environment[binding.credential_env]
-        : undefined;
-      const pair = `${binding.trial_id}:${String(binding.attempt)}`;
-      if (
-        !trial ||
-        !agent ||
-        !value?.trim() ||
-        names.has(binding.credential_env) ||
-        values.has(value) ||
-        pairs.has(pair)
-      ) {
+  .strict();
+
+const forwarderUnsupported = (work: Assignment) =>
+  Boolean(
+    work.mcp_forwarding_url &&
+    work.task_enforcement &&
+    work.candidate.kind === 'mcp-http' &&
+    work.candidate.auth,
+  );
+
+const checkSandbox = (work: Assignment, context: z.RefinementCtx) => {
+  if (work.kubernetes && work.provider) {
+    context.addIssue({
+      code: 'custom',
+      path: ['provider'],
+      message: 'An assignment runs in one sandbox: Kubernetes or a provider, never both.',
+    });
+  }
+  if (work.provider && work.provider.labels[sandboxIntentLabel] === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['provider', 'labels'],
+      message: 'A provider assignment carries its sandbox intent label.',
+    });
+  }
+  if (forwarderUnsupported(work)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['task_enforcement'],
+      message: 'The bounded task profile does not support an additional MCP forwarder service.',
+    });
+  }
+};
+
+const bindingAgent = (work: Assignment, binding: z.infer<typeof trialModelCredentialSchema>) => {
+  const trial = work.attempts.find(
+    (candidate) => candidate.trial_id === binding.trial_id && candidate.attempt === binding.attempt,
+  );
+  return {
+    trial,
+    agent: trial && work.config.agents[trial.coding_agent_index],
+  };
+};
+
+const bindingValue = (work: Assignment, binding: z.infer<typeof trialModelCredentialSchema>) =>
+  Object.hasOwn(work.environment, binding.credential_env)
+    ? work.environment[binding.credential_env]
+    : undefined;
+
+const bindingInvalid = (
+  work: Assignment,
+  binding: z.infer<typeof trialModelCredentialSchema>,
+  seen: { names: Set<string>; values: Set<string>; pairs: Set<string> },
+) => {
+  const { trial, agent } = bindingAgent(work, binding);
+  const value = bindingValue(work, binding);
+  const pair = `${binding.trial_id}:${String(binding.attempt)}`;
+  const invalid =
+    !trial ||
+    !agent ||
+    !value?.trim() ||
+    seen.names.has(binding.credential_env) ||
+    seen.values.has(value) ||
+    seen.pairs.has(pair);
+  seen.names.add(binding.credential_env);
+  if (value) {
+    seen.values.add(value);
+  }
+  seen.pairs.add(pair);
+  return { invalid, trial, agent };
+};
+
+const checkBindings = (work: Assignment, context: z.RefinementCtx) => {
+  if (!work.model_credentials) {
+    return;
+  }
+  const seen = { names: new Set<string>(), values: new Set<string>(), pairs: new Set<string>() };
+  if (work.model_credentials.length !== work.attempts.length) {
+    context.addIssue({
+      code: 'custom',
+      path: ['model_credentials'],
+      message: 'Each selected trial attempt requires exactly one model credential binding.',
+    });
+  }
+  for (const [index, binding] of work.model_credentials.entries()) {
+    const { invalid, agent } = bindingInvalid(work, binding, seen);
+    if (agent) {
+      try {
+        modelRouteForAgent(agent);
+      } catch {
         context.addIssue({
           code: 'custom',
           path: ['model_credentials', index],
-          message:
-            'Model bindings require unique references and nonce values for the exact selected API-key trial attempts.',
+          message: 'Unsupported model route.',
         });
       }
-      names.add(binding.credential_env);
-      if (value) {
-        values.add(value);
-      }
-      pairs.add(pair);
     }
-  });
+    if (invalid) {
+      context.addIssue({
+        code: 'custom',
+        path: ['model_credentials', index],
+        message:
+          'Model bindings require unique references and nonce values for the exact selected API-key trial attempts.',
+      });
+    }
+  }
+};
+
+export const assignedExecutionSchema = assignmentShape.superRefine((work, context) => {
+  checkSandbox(work, context);
+  checkBindings(work, context);
+});
 export type AssignedExecution = z.infer<typeof assignedExecutionSchema>;
 export const assignedConcurrencySchema = z.number().int().min(1).max(8);

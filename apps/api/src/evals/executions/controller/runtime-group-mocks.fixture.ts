@@ -40,6 +40,9 @@ vi.mock('node:timers/promises', async (original) => ({
     }),
 }));
 vi.mock('./runtime/placement.ts', () => ({ placeControllerTrial: host.place }));
+vi.mock('./sandbox/selection.ts', () => ({
+  readControllerSandboxSelection: () => Promise.resolve({ provider: 'kubernetes', secret: null }),
+}));
 vi.mock('./runtime/child.ts', () => ({
   runBoundedChild: host.runBoundedChild,
 }));

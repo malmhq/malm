@@ -106,6 +106,32 @@ def _raise_keyboard_interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def _sanitize_compose_project(name):
+    """Harbor names its docker project exactly like this; find the sandbox by it."""
+    import re
+
+    name = name.lower()
+    if not re.match(r'^[a-z0-9]', name):
+        name = '0' + name
+    return re.sub(r'[^a-z0-9_-]', '-', name)
+
+
+def trial_sandbox_report(environment_module, kind, trial_name, provider_settings):
+    """The sandbox Harbor created for a trial, as the controller's opaque record needs it."""
+    session_id = f'{trial_name}__env'
+    report = getattr(environment_module, 'sandbox_report', None)
+    if report is not None:
+        return report(session_id)
+    if kind == 'docker':
+        settings = provider_settings or {'labels': {}}
+        return {
+            'kind': 'docker',
+            'id': _sanitize_compose_project(session_id),
+            'labels': settings.get('labels', {}),
+        }
+    return None
+
+
 def install_sigterm_handler():
     """SIGTERM must stop the sandbox and record the cancel; Harbor ignores SIGINT for minutes."""
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
@@ -135,14 +161,23 @@ async def main():
     kind, module_name, module_file = configure_environment(config)
     environment_module = load_environment_module(module_name, module_file) if module_file else None
     provider = kind == 'provider'
-    selected, names, bindings_required = assignment_module.read_assignment(assignment)
+    provider_settings = None
     if provider:
         # `read_assignment` still checks the controller's own binding; the sandbox
         # never reads it. The provider's proxy supplies the key at the model host.
-        require_provider_model_rule(
-            environment_module.read_provider_settings(config.environment.kwargs.get('malm_provider'))
+        provider_settings = environment_module.read_provider_settings(
+            config.environment.kwargs.get('malm_provider')
         )
+        require_provider_model_rule(provider_settings)
         os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
+    elif kind == 'docker':
+        read_settings = getattr(environment_module, 'read_provider_settings', None)
+        provider_settings = (
+            read_settings(config.environment.kwargs.get('malm_provider'))
+            if read_settings is not None
+            else {'labels': (config.environment.kwargs.get('malm_provider') or {}).get('labels', {})}
+        )
+    selected, names, bindings_required = assignment_module.read_assignment(assignment)
     install_sigterm_handler()
 
     # Harbor 0.22.0 builds a Cartesian matrix; narrow its plan before any trial starts.
@@ -227,6 +262,11 @@ async def main():
                 scenario_id=Path(event.config.task.path).name,
                 harbor_directory=str(event.config.trials_dir / event.trial_name),
             )
+            report = trial_sandbox_report(
+                environment_module, kind, event.config.trial_name, provider_settings
+            )
+            if report is not None:
+                message['sandbox'] = report
         elif event.event == TrialEvent.CANCEL:
             message['event'] = 'trial_cancelled'
         else:

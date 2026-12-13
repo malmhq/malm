@@ -131,7 +131,10 @@ beforeEach(async () => {
   host.releaseCapturedTrial.mockResolvedValue(null);
   host.releaseSettledComputeGroup.mockResolvedValue(null);
   host.deleteStaging.mockResolvedValue();
-  host.facts.set('launch-intent.json', { scope, operation: {} });
+  host.facts.set('launch-intent.json', {
+    scope,
+    operation: { protocol: 'controller_kubernetes_v1' },
+  });
 });
 
 afterEach(async () => {
@@ -236,7 +239,10 @@ test('staging cleanup refuses a capture that is still open', async () => {
 });
 
 test('a release refuses a launch record from another attempt', async () => {
-  host.facts.set('launch-intent.json', { scope: { ...scope, attempt: 2 }, operation: {} });
+  host.facts.set('launch-intent.json', {
+    scope: { ...scope, attempt: 2 },
+    operation: { protocol: 'controller_kubernetes_v1' },
+  });
 
   await expect(release()).rejects.toThrow(
     'Workspace release lacks its original capture authority.',

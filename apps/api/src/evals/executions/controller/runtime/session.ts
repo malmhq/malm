@@ -1,12 +1,22 @@
 import type { Server, Socket } from 'node:net';
 import type { Database } from '../../../../database/connection.ts';
-import type { ControllerScope } from '@malm/eval-contracts';
+import type { ControllerScope, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { sandbox } from '../sandbox/adapter.ts';
 import { measureControllerPhase, observeControllerAgent } from '../telemetry.ts';
 import type { RuntimeAssignment } from './assignment.ts';
 import type { ComputeAllocation } from './compute.schema.ts';
 import type { RuntimeMember } from './members.ts';
+
+/** The provider a run drives; its key stays in this process and never enters a record. */
+export type ProviderRuntime = {
+  name: string;
+  environment: string;
+  keyEnv: string | null;
+  key: string;
+  labels: Record<string, string>;
+  modelSecret?: ProviderModelSecret;
+};
 
 /** The live coordination state one runtime's request handlers, leases and settlement share. */
 export type RuntimeSession = {
@@ -23,6 +33,10 @@ export type RuntimeSession = {
   fail: (error: unknown) => void;
   controlFailure?: Error;
   compute?: ComputeAllocation;
+  /** Set when this run's trials live on a Harbor sandbox provider instead of Kubernetes. */
+  provider?: ProviderRuntime;
+  /** Clears the provider start deadline once a sandbox is granted. */
+  providerStarted?: () => void;
   handlers: Set<Promise<unknown>>;
 };
 

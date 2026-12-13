@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue, parseJson } from '@malm/contracts';
+import { parseJson } from '@malm/contracts';
 import {
   computeCaptureDirectory,
   controllerComputeWorkspace,
@@ -7,10 +7,8 @@ import {
   controllerCaptureResultSchema,
 } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import type { Database } from '../../../../database/connection.ts';
-import { readControllerCaptureWork } from './work.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerRequestedFactSchema } from '../config.schema.ts';
+import { controllerLaunchFactSchema, controllerRequestedFactSchema } from '../config.schema.ts';
 import { optionalControllerFact, readControllerFact, saveControllerFact } from '../state.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
 import { runBoundedChild } from '../runtime/child.ts';
@@ -18,23 +16,25 @@ import { controllerRuntimeLocation } from '../runtime/paths.ts';
 import {
   computeCollectionFailureSchema,
   readComputeCollectionFailure,
-  controllerCaptureRequestedSchema,
   controllerCollectedCaptureSchema,
   controllerRuntimeExitSchema,
-  runtimeExitConfirms,
 } from './capture.schema.ts';
 import { readCaptureOutcome } from './outcome.ts';
-import { readControllerCaptureSecrets } from '../model.ts';
 import { computeName } from '../runtime/compute-placement.ts';
 import { computeAllocationSchema, computeCaptureExecSchema } from '../runtime/compute.schema.ts';
 import type { ComputeAllocation } from '../runtime/compute.schema.ts';
 import { downloadComputeCapture } from './compute-download.ts';
+import {
+  captureIdentity,
+  outcomeConfirmed,
+  readCaptureSecrets,
+  recordCaptureIntent,
+  scopeHash,
+} from './collect.shared.ts';
+import type { CaptureInvocation, CaptureSubject } from './collect.shared.ts';
+import { collectProviderCapture } from './collect-provider.ts';
 
-type CaptureSubject = { pool: Database; scope: ControllerScope };
-type CaptureInvocation = ReturnType<typeof controllerCaptureInvocationSchema.parse>;
 type CaptureCall = { root: string; signal: AbortSignal };
-
-const scopeHash = (scope: ControllerScope) => canonicalJson(toJsonValue(scope)).hash;
 
 const readRetainedCapture = async (
   config: ExecutionControllerConfig,
@@ -76,14 +76,6 @@ const readComputeAllocation = async (
   );
 };
 
-const outcomeConfirmed = (
-  outcome: Awaited<ReturnType<typeof readCaptureOutcome>>,
-  exited: Parameters<typeof runtimeExitConfirms>[0],
-) =>
-  outcome.result.status === 'unknown' ||
-  Boolean(outcome.member_completion_sha256) ||
-  runtimeExitConfirms(exited, outcome.result.status);
-
 /** The capture reads only the runtime whose outcome the controller acknowledged. */
 const readAcknowledgedRuntime = async (
   config: ExecutionControllerConfig,
@@ -120,35 +112,13 @@ const readAcknowledgedRuntime = async (
   return { outcome, requested, compute };
 };
 
-const readCaptureSecrets = async (
-  config: ExecutionControllerConfig,
-  root: string,
-  group: ControllerScope[] | undefined,
-) => {
-  const redactions = group
-    ? await Promise.all(
-        group.map((member) =>
-          readControllerCaptureSecrets(config, controllerAttemptDirectory(config, member), member),
-        ),
-      )
-    : [await readControllerCaptureSecrets(config, root)];
-  const durable = new Set(redactions.flatMap((entry) => entry.durable));
-  const secrets = [
-    ...new Set(redactions.flatMap(({ grant, durable }) => (grant ? [grant, ...durable] : durable))),
-  ];
-  const ephemeralSecrets = [
-    ...new Set(redactions.flatMap(({ grant }) => (grant && !durable.has(grant) ? [grant] : []))),
-  ];
-  return { secrets, ephemeralSecrets };
-};
-
 const buildCaptureInvocation = async (
   config: ExecutionControllerConfig,
-  { pool, scope }: CaptureSubject,
+  subject: CaptureSubject,
   { root, runtime }: { root: string; runtime: Awaited<ReturnType<typeof readAcknowledgedRuntime>> },
 ) => {
   const { outcome, requested } = runtime;
-  const work = await readControllerCaptureWork(pool, scope);
+  const { work, identity } = await captureIdentity(config, subject, outcome.result.status);
   const { secrets, ephemeralSecrets } = await readCaptureSecrets(
     config,
     root,
@@ -161,54 +131,13 @@ const buildCaptureInvocation = async (
       controller_directory: controllerComputeWorkspace,
       compute_workspace: true,
       ...(requested.runtime_group ? { runtime_group: requested.runtime_group } : {}),
-      spool_directory: join(computeCaptureDirectory(scope), 'checkpoint'),
-      identity: {
-        ...scope,
-        protocol: 'trial_capture_v1',
-        owner_epoch: scope.controller_epoch,
-        schema_version: 1,
-        evaluation_id: work.evaluation_id,
-        action_revision: work.work_request.action_revision,
-        sequence: 1,
-        status: outcome.result.status,
-        config_sha256: canonicalJson(toJsonValue(work.config)).hash,
-        preparation_sha256: canonicalJson(toJsonValue(work.candidate)).hash,
-        input_sha256: work.input_manifest.sha256,
-        release_hash: config.CONTROLLER_RUNTIME_SHA256,
-      },
+      spool_directory: join(computeCaptureDirectory(subject.scope), 'checkpoint'),
+      identity,
       selected_trials: [work.selected],
       secrets,
       ephemeral_secrets: ephemeralSecrets,
     },
   });
-};
-
-/** Returns the saved intent, or undefined when this call recorded it first. */
-const recordCaptureIntent = async (
-  config: ExecutionControllerConfig,
-  { scope, unit, root }: { scope: ControllerScope; unit: string; root: string },
-  invocation: CaptureInvocation,
-) => {
-  const intent = controllerCaptureRequestedSchema.parse({
-    scope,
-    unit,
-    artifact_sha256: config.CONTROLLER_RUNTIME_SHA256,
-    fingerprint: canonicalJson(toJsonValue(invocation)).hash,
-  });
-  const existing = await optionalControllerFact(
-    join(root, 'capture-requested.json'),
-    controllerCaptureRequestedSchema,
-  );
-  if (
-    existing &&
-    canonicalJson(toJsonValue(existing)).hash !== canonicalJson(toJsonValue(intent)).hash
-  ) {
-    throw new Error('Capture request changed after its durable intent.');
-  }
-  if (!existing) {
-    await saveControllerFact(join(root, 'capture-requested.json'), intent);
-  }
-  return existing;
 };
 
 /** Capture only reads the stopped runtime and atomically publishes its checkpoint. */
@@ -264,25 +193,7 @@ const computeCaptureExec = (
     computeCaptureExecSchema,
   );
 
-/** Offline capture reads saved trial evidence; this entry cannot launch an agent. */
-export const collectControllerCapture = async (
-  config: ExecutionControllerConfig,
-  subject: CaptureSubject,
-  signal: AbortSignal,
-) => {
-  const { scope } = subject;
-  const root = controllerAttemptDirectory(config, scope);
-  const previous = await readRetainedCapture(config, scope, root);
-  if (previous) {
-    return previous;
-  }
-  const runtime = await readAcknowledgedRuntime(config, subject, root);
-  const { compute } = runtime;
-  const invocation = await buildCaptureInvocation(config, subject, { root, runtime });
-  const directory = join(root, 'capture-runtime');
-  const unit = 'malm-capture-' + scopeHash(scope).slice(0, 32);
-  await recordCaptureIntent(config, { scope, unit, root }, invocation);
-  const exec = await computeCaptureExec(config, compute, scope);
+const refuseKnownCollectionFailure = async (root: string) => {
   const knownFailure = await optionalControllerFact(
     join(root, 'compute-collection-failed.json'),
     computeCollectionFailureSchema,
@@ -292,16 +203,51 @@ export const collectControllerCapture = async (
       `Compute capture failed during ${knownFailure.phase} (${knownFailure.code}); retain its source and workspace.`,
     );
   }
-  const exportCheckpoint = (digest?: string) =>
-    downloadComputeCapture(config, compute, invocation.collection.identity, root, signal, digest);
-  let captured = exec ? await exportCheckpoint() : null;
+};
+
+const exportCheckpoint = async (
+  config: ExecutionControllerConfig,
+  input: {
+    root: string;
+    signal: AbortSignal;
+    compute: ComputeAllocation;
+    invocation: CaptureInvocation;
+  },
+  digest?: string,
+) =>
+  downloadComputeCapture(
+    config,
+    input.compute,
+    input.invocation.collection.identity,
+    input.root,
+    input.signal,
+    digest,
+  );
+
+/** Capture a Kubernetes compute runtime through its exec stream and workspace download. */
+const collectComputeCapture = async (
+  config: ExecutionControllerConfig,
+  subject: CaptureSubject,
+  { root, signal }: CaptureCall,
+) => {
+  const { scope } = subject;
+  const runtime = await readAcknowledgedRuntime(config, subject, root);
+  const { compute } = runtime;
+  const invocation = await buildCaptureInvocation(config, subject, { root, runtime });
+  const directory = join(root, 'capture-runtime');
+  const unit = 'malm-capture-' + scopeHash(scope).slice(0, 32);
+  await recordCaptureIntent(config, { scope, unit, root }, invocation);
+  const exec = await computeCaptureExec(config, compute, scope);
+  await refuseKnownCollectionFailure(root);
+  const call = { root, signal, compute, invocation };
+  let captured = exec ? await exportCheckpoint(config, call) : null;
   if (!captured) {
     const digest = await runCaptureCollector(
       config,
       { unit, directory, invocation, compute },
       { root, signal },
     );
-    captured = await exportCheckpoint(digest);
+    captured = await exportCheckpoint(config, call, digest);
     if (!captured) {
       throw new Error('Compute capture reported a checkpoint that could not be found.');
     }
@@ -312,4 +258,28 @@ export const collectControllerCapture = async (
     result: captured,
   });
   return captured;
+};
+
+const launchIsProvider = async (root: string) => {
+  const launch = await optionalControllerFact(
+    join(root, 'launch-intent.json'),
+    controllerLaunchFactSchema,
+  );
+  return launch?.operation.protocol === 'controller_provider_v1';
+};
+
+/** Offline capture reads saved trial evidence; this entry cannot launch an agent. */
+export const collectControllerCapture = async (
+  config: ExecutionControllerConfig,
+  subject: CaptureSubject,
+  signal: AbortSignal,
+) => {
+  const root = controllerAttemptDirectory(config, subject.scope);
+  const previous = await readRetainedCapture(config, subject.scope, root);
+  if (previous) {
+    return previous;
+  }
+  return (await launchIsProvider(root))
+    ? collectProviderCapture(config, subject, { root, signal })
+    : collectComputeCapture(config, subject, { root, signal });
 };

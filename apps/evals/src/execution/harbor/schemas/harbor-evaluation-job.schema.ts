@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { httpMcpForwarderSchema } from '../../proxies/http-mcp-forwarder-route.schema.ts';
-import { taskEnforcementSchema, kubernetesEnvironmentSchema } from '@malm/eval-contracts';
+import {
+  taskEnforcementSchema,
+  kubernetesEnvironmentSchema,
+  providerSandboxSettingsSchema,
+} from '@malm/eval-contracts';
 
 const text = z.string().min(1);
 export const nativeSecurityProfileSchema = z.enum(['internal-local-v1', 'apparmor-v1']);
@@ -56,6 +60,17 @@ export const harborEvaluationJobSchema = z
           kwargs: z.object({ malm_kubernetes: kubernetesEnvironmentSchema }).strict(),
         })
         .strict(),
+      z
+        .object({
+          type: providerSandboxSettingsSchema.shape.provider,
+          delete: z.literal(true),
+          kwargs: z.object({ malm_provider: providerSandboxSettingsSchema }).strict(),
+        })
+        .strict()
+        .refine(
+          (value) => value.type === value.kwargs.malm_provider.provider,
+          'The job environment names the same sandbox provider as its settings.',
+        ),
     ]),
     verifier: z.object({ disable: z.literal(true) }).strict(),
     agents: z.array(harborAgentConfigurationSchema).min(1),

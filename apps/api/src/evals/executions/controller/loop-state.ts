@@ -2,7 +2,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
-import type { reportControllerError } from './diagnostics.ts';
+import type { ReportScope } from './diagnostics.ts';
 import type { readControllerCounts } from './monitoring.ts';
 import type { verifyControllerRuntime } from './release.ts';
 import type { ParentReservation } from './runtime/capacity.ts';
@@ -39,9 +39,5 @@ export type ControllerLoop = {
   countsHealthy: boolean;
   countJob: Promise<void> | undefined;
   running: () => boolean;
-  report: (
-    error: unknown,
-    scope?: Parameters<typeof reportControllerError>[2],
-    trial?: string,
-  ) => Promise<void>;
+  report: (error: unknown, scope?: ReportScope, trial?: string) => Promise<void>;
 };

@@ -5,9 +5,11 @@ import { startMetricsServer } from '../../../observability/telemetry.ts';
 import { controllerAnalysisWaitingMetric } from './monitoring.ts';
 import { controllerTelemetry, controllerMetrics } from './telemetry.ts';
 import { createObjectStore } from '@malm/object-storage';
+import { controllerKubernetesWork } from './config.kubernetes.ts';
 import { executionControllerConfigSchema, controllerStateOwnerSchema } from './config.schema.ts';
 import { readControllerFact } from './state.ts';
 import { reportControllerError } from './diagnostics.ts';
+import type { ReportScope } from './diagnostics.ts';
 import { controllerLaunchFailureRecorded } from './launch-failure.ts';
 import { verifyControllerRuntime } from './release.ts';
 import {
@@ -77,11 +79,14 @@ if (!locked) {
   throw new Error('Start the controller through its exclusive flock service.');
 }
 // Resolve Kubernetes access once: host installs keep their paths, pods use the
-// ServiceAccount and the generated child kubeconfig.
+// ServiceAccount and the generated child kubeconfig. A provider-only controller
+// places no pods and needs neither.
 await assertControllerDatabaseCa(config);
-await assertControllerKubernetesAccess(config);
-// Analysis reads this field directly, so record the generated path once here.
-config.CONTROLLER_CHILD_KUBECONFIG = await writeControllerChildKubeconfig(config);
+if (controllerKubernetesWork(config)) {
+  await assertControllerKubernetesAccess(config);
+  // Analysis reads this field directly, so record the generated path once here.
+  config.CONTROLLER_CHILD_KUBECONFIG = await writeControllerChildKubeconfig(config);
+}
 await mkdir(join(root, 'sockets'), { mode: 0o750, recursive: true });
 const runtimeManifest = await verifyControllerRuntime(
   config.CONTROLLER_RUNTIME_DIRECTORY,
@@ -117,19 +122,13 @@ const stop = () => {
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);
 const running = () => !shutdown.signal.aborted;
-const report = async (
-  error: unknown,
-  scope?: Parameters<typeof reportControllerError>[2],
-  trial?: string,
-) => {
+const report = async (error: unknown, scope?: ReportScope, trial?: string) => {
   // The launch recorder already emitted this failure's one diagnostic.
   if (running() && !controllerLaunchFailureRecorded(error)) {
-    await reportControllerError(
-      config,
-      error,
-      trial && scope ? { ...scope, trial_id: trial } : scope,
-      trial ? 'controller_action_failed' : undefined,
-    );
+    await reportControllerError(config, error, {
+      scope: trial && scope ? { ...scope, trial_id: trial } : scope,
+      ...(trial ? { event: 'controller_action_failed' } : {}),
+    });
   }
 };
 const loop: ControllerLoop = {
@@ -196,7 +195,7 @@ const metrics = await startMetricsServer(() => {
     '\n'
   );
 }, config.CONTROLLER_METRICS_PORT).catch(async (error: unknown) => {
-  await reportControllerError(config, error, undefined, 'controller_metrics_start_failed');
+  await reportControllerError(config, error, { event: 'controller_metrics_start_failed' });
   return undefined;
 });
 try {

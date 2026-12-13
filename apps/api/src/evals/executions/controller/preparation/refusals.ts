@@ -105,10 +105,8 @@ export const reportPreparationFailure = async (
   ).slice(0, 4096);
   // The message already carries the stripped chain; the raw error stays out of
   // the receipt because its own message can embed unstripped tool output.
-  await reportControllerError(
-    config,
-    new ControllerOperationError(failure.code, text),
+  await reportControllerError(config, new ControllerOperationError(failure.code, text), {
     scope,
-    'controller_preparation_failed',
-  );
+    event: 'controller_preparation_failed',
+  });
 };

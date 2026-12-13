@@ -20,7 +20,7 @@ export const controllerClaimSchema = controllerScopeSchema.omit({ controller_epo
 const sandboxKindSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u);
 /** Every sandbox carries its launch intent's id under this label, so recovery can find it. */
 export const sandboxIntentLabel = 'malm.io/intent';
-const sandboxLabelsSchema = z.record(z.string().min(1).max(253), z.string().max(63));
+export const sandboxLabelsSchema = z.record(z.string().min(1).max(253), z.string().max(63));
 
 /**
  * A sandbox the controller is about to create, recorded before any provider call. Only the

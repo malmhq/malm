@@ -22,7 +22,11 @@ MAX_SANDBOX_TIMEOUT_SEC = 86_400
 MALM_METADATA = {'malm_managed': 'true', 'malm_sandbox_provider': 'e2b'}
 SETTINGS_KEYS = {'sandbox_timeout_sec', 'labels', 'model_secret'}
 SECRET_KEYS = {'name', 'host', 'header'}
-LABEL_KEY = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
+# E2B sandbox metadata keys are free text; Malm's intent label carries dots and a slash.
+LABEL_KEY = re.compile(r'[a-z0-9][a-z0-9._/-]{0,63}')
+MAX_LABEL_VALUE = 253
+# Sandboxes this process created, so the launcher's start hook can report the provider id.
+SANDBOX_REPORTS = {}
 HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?')
 HEADER = re.compile(r'[A-Za-z0-9-]{1,64}')
 SECRET_NAME = re.compile(r'[A-Za-z0-9_.-]{1,64}')
@@ -37,16 +41,16 @@ def _read_labels(value):
     for key, text in value.items():
         if not isinstance(key, str) or not LABEL_KEY.fullmatch(key):
             raise ValueError(
-                f'Sandbox label name {key!r} must match [a-z0-9][a-z0-9_-]{{0,63}}.'
+                f'Sandbox label name {key!r} must match [a-z0-9][a-z0-9._/-]{{0,63}}.'
             )
         if (
             not isinstance(text, str)
             or not text
-            or len(text) > 255
+            or len(text) > MAX_LABEL_VALUE
             or any(ord(character) < 32 for character in text)
         ):
             raise ValueError(
-                f'Sandbox label {key!r} must be a printable value of 1 to 255 characters.'
+                f'Sandbox label {key!r} must be a printable value of 1 to {MAX_LABEL_VALUE} characters.'
             )
         labels[key] = text
     return labels
@@ -110,6 +114,47 @@ class MalmE2BEnvironment(E2BEnvironment):
     # Provider sandboxes run Malm's prepared image, which already carries the agent.
     prepared_agent_image = True
 
+    @classmethod
+    def sandbox_report(cls, session_id):
+        """The sandbox this process created for a session, or None if it created none."""
+        return SANDBOX_REPORTS.get(session_id)
+
+    @classmethod
+    async def find_by_labels(cls, labels):
+        """The running sandbox carrying every Malm label, as E2B reports it."""
+        from e2b import AsyncSandbox, SandboxQuery
+
+        paginator = AsyncSandbox.list(query=SandboxQuery(metadata=labels), limit=100)
+        while paginator.has_next:
+            for sandbox in await paginator.next_items():
+                metadata = sandbox.metadata or {}
+                if all(metadata.get(key) == value for key, value in labels.items()):
+                    return {'sandbox_id': sandbox.sandbox_id, 'labels': metadata}
+        return None
+
+    @classmethod
+    async def find_by_id(cls, sandbox_id):
+        """The sandbox with this id, or None when the provider no longer holds it."""
+        from e2b import AsyncSandbox
+        from e2b.exceptions import SandboxNotFoundException
+
+        try:
+            sandbox = await AsyncSandbox.get_info(sandbox_id)
+        except SandboxNotFoundException:
+            return None
+        return {'sandbox_id': sandbox.sandbox_id, 'labels': sandbox.metadata or {}}
+
+    @classmethod
+    async def kill_by_id(cls, sandbox_id):
+        """Kill a sandbox by id; True only when E2B confirms the kill."""
+        from e2b import AsyncSandbox
+        from e2b.exceptions import SandboxNotFoundException
+
+        try:
+            return bool(await AsyncSandbox.kill(sandbox_id))
+        except SandboxNotFoundException:
+            return True
+
     def __init__(self, *args, malm_provider=None, **kwargs):
         settings = read_provider_settings(malm_provider)
         self._sandbox_timeout_sec = settings['sandbox_timeout_sec']
@@ -162,3 +207,9 @@ class MalmE2BEnvironment(E2BEnvironment):
             ),
             network=self._sandbox_create_network_options(),
         )
+        # The start hook reports this exact identity to the controller.
+        SANDBOX_REPORTS[self.session_id] = {
+            'kind': 'e2b',
+            'id': self._sandbox.sandbox_id,
+            'labels': dict(self._labels),
+        }

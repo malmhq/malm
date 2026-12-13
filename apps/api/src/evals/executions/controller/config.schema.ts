@@ -7,6 +7,7 @@ import {
   controllerScopeSchema,
   sandboxIntentSchema,
   kubernetesControlRequestSchema,
+  providerControlRequestSchema,
   controllerNoStartProofSchema,
   controllerRuntimeGroupSchema,
 } from '@malm/eval-contracts';
@@ -67,7 +68,14 @@ export const executionControllerConfigSchema = z
     CONTROLLER_COMPUTE_IMAGE: z
       .string()
       .max(1024)
-      .regex(/^[^\s@]+@sha256:[a-f0-9]{64}$/u),
+      .regex(/^[^\s@]+@sha256:[a-f0-9]{64}$/u)
+      .optional(),
+    /** The most sandboxes one organization may have live at once on a provider. */
+    CONTROLLER_SANDBOXES_PER_ORG: z.coerce.number().int().min(1).max(64).default(4),
+    /** The provider sandbox lifetime: a stop backstop, never the primary stop. */
+    CONTROLLER_SANDBOX_TIMEOUT_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
+    /** How long a provider launch may take before the controller stops it and fails. */
+    CONTROLLER_PROVIDER_START_TIMEOUT_SEC: z.coerce.number().int().min(30).max(3600).default(300),
     CONTROLLER_PYTHON: absolute,
     CONTROLLER_KUBECTL: absolute.default('/usr/local/bin/kubectl'),
     CONTROLLER_COMPUTE_POOL: z
@@ -223,7 +231,7 @@ export const controllerLaunchFactSchema = z
   .object({
     scope: controllerScopeSchema,
     intent: sandboxIntentSchema,
-    operation: kubernetesControlRequestSchema,
+    operation: z.union([kubernetesControlRequestSchema, providerControlRequestSchema]),
   })
   .strict();
 export const controllerRequestedFactSchema = z

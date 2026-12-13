@@ -9,6 +9,7 @@ import {
   kubernetesPodIdentitySchema,
 } from './kubernetes-pod.schema.ts';
 import { controllerFailureCauseSchema } from './failure.schema.ts';
+import { providerSandboxReportSchema } from './provider.schema.ts';
 import {
   controllerInClusterHostSchema,
   controllerSystemdHostSchema,
@@ -243,6 +244,59 @@ export const controllerRuntimeRequestSchema = z.discriminatedUnion('event', [
 ]);
 export type ControllerRuntimeRequest = z.infer<typeof controllerRuntimeRequestSchema>;
 export type ControllerRuntimeReply = z.infer<typeof controllerRuntimeReplySchema>;
+
+/**
+ * A provider runtime reports the sandbox it created with its start. Harbor creates
+ * it, so the controller records the reported identity instead of placing anything.
+ */
+export const controllerProviderTrialStartSchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    request_id: z.uuid(),
+    event: z.literal('trial_start'),
+    trial_id: controllerScopeSchema.shape.trial_id,
+    attempt: controllerScopeSchema.shape.attempt,
+    harbor_trial_id: z.uuid(),
+    harbor_directory: z.string().startsWith('/').max(4096),
+    sandbox: providerSandboxReportSchema,
+  })
+  .strict();
+export const controllerProviderTrialCompletedSchema = controllerProviderTrialStartSchema
+  .omit({ harbor_directory: true, sandbox: true })
+  .extend({
+    event: z.literal('trial_completed'),
+    resources: controllerRuntimeResultSchema.shape.resources,
+  })
+  .strict();
+export const controllerProviderRuntimeRequestSchema = z.discriminatedUnion('event', [
+  controllerProviderTrialStartSchema,
+  controllerProviderTrialCompletedSchema,
+]);
+export type ControllerProviderRuntimeRequest = z.infer<
+  typeof controllerProviderRuntimeRequestSchema
+>;
+export const controllerProviderRuntimeReplySchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    request_id: z.uuid(),
+    status: z.enum(['recorded', 'denied']),
+    reason: z.enum(['cancelled', 'unavailable', 'uncertain']).optional(),
+  })
+  .strict();
+export type ControllerProviderRuntimeReply = z.infer<typeof controllerProviderRuntimeReplySchema>;
+
+/** The provider runtime child has no compute placement and no Kubernetes environment. */
+export const controllerProviderRuntimeInvocationSchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    assignment: assignedExecutionSchema,
+    scope: controllerScopeSchema,
+    socket_path: z.string().startsWith('/').max(100).optional(),
+  })
+  .strict();
+export type ControllerProviderRuntimeInvocation = z.infer<
+  typeof controllerProviderRuntimeInvocationSchema
+>;
 
 export const controllerRuntimeGroupResultSchema = controllerRuntimeResultSchema
   .extend({

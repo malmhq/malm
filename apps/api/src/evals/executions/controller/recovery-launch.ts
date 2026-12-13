@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { controllerComputeWorkspace } from '@malm/eval-contracts';
+import { controllerComputeWorkspace, sandboxOrphanRemovedCause } from '@malm/eval-contracts';
 import { holdTrialFinalization, markTrialUncertain } from './ownership-release.ts';
 import { recordTrialSandbox } from './ownership.ts';
 import { sandbox } from './sandbox/adapter.ts';
@@ -37,7 +37,12 @@ const discardUnstartedSandbox = async (
   if (compute) {
     await revokeComputeTrialAccess(config, compute, fact.intent.name);
   }
-  return releaseNoStart(facts, true);
+  // A provider sandbox found after a crash was removed; name that outcome for the report.
+  return releaseNoStart(
+    facts,
+    true,
+    fact.operation.protocol === 'controller_provider_v1' ? sandboxOrphanRemovedCause : undefined,
+  );
 };
 
 const stopTrialRuntime = async (

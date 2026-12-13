@@ -21,6 +21,7 @@ import type { ChildFraming } from './child-stream.ts';
 import { childExecArgs } from './child-exec-args.ts';
 import { prepareRoutedPod, recheckPreparationPod, stageRoutedPod } from './child-routed-pod.ts';
 import { startEnvironmentChild } from './child-environment.ts';
+import { localChild } from './child-local.ts';
 import type { ChildResult } from './child-environment.ts';
 
 declare const MALM_CONTROLLER_REGISTRY_HELPER: string | undefined;
@@ -199,6 +200,7 @@ const childFraming = (
   const { input, childPod, remote } = child;
   return {
     pod: childPod !== undefined,
+    local: false,
     singleShot: Boolean(child.capture || childPod),
     greeting: childPod
       ? 'ready ' + childPod.uid + ' ' + config.CONTROLLER_RUNTIME_SHA256
@@ -256,16 +258,20 @@ const environmentChild = (childPod: ChildPod | PreparationPod | undefined) =>
     ? { ...childPod, environment: childPod.environment }
     : undefined;
 
-/** Task/capture children stay unprivileged; only the sealed preparation coordinator uses root. */
-export const runBoundedChild = async (
+/** Prepare and stage the pod a remote child runs in, rechecking a preparation coordinator. */
+const prepareChildPlacement = async (
   config: ExecutionControllerConfig,
   input: BoundedChildInput,
-  signal: AbortSignal,
+  {
+    route,
+    observation,
+    signal,
+  }: {
+    route: ReturnType<typeof resolveChildRoute>;
+    observation: Parameters<typeof prepareRoutedPod>[1]['observation'];
+    signal: AbortSignal;
+  },
 ) => {
-  signal.throwIfAborted();
-  const { recovering, observation } = assertBoundedChildInput(input);
-  const { compute, capture, remote } = await prepareRemoteChild(config, input, signal);
-  const route = resolveChildRoute(config, input, recovering);
   const { podRoute, preparationPod } = route;
   signal.throwIfAborted();
   const childPod = podRoute
@@ -277,6 +283,27 @@ export const runBoundedChild = async (
   if (preparationPod && childPod) {
     await recheckPreparationPod(config, childPod);
   }
+  return { childPod, preparationPod };
+};
+
+/** Task/capture children stay unprivileged; only the sealed preparation coordinator uses root. */
+export const runBoundedChild = async (
+  config: ExecutionControllerConfig,
+  input: BoundedChildInput,
+  signal: AbortSignal,
+) => {
+  signal.throwIfAborted();
+  const { recovering, observation } = assertBoundedChildInput(input);
+  if (input.local) {
+    return localChild(config, input, signal);
+  }
+  const { compute, capture, remote } = await prepareRemoteChild(config, input, signal);
+  const route = resolveChildRoute(config, input, recovering);
+  const { childPod, preparationPod } = await prepareChildPlacement(config, input, {
+    route,
+    observation,
+    signal,
+  });
   const placement = { input, childPod, preparationPod, compute, diskMiB: route.diskMiB };
   const environmentPod = environmentChild(childPod);
   if (environmentPod) {
