@@ -97,7 +97,6 @@ const executeAnalyst = async (
       ...prepared.frozen.invocation,
       protocol: 'analysis_execute_v1',
       input_sha256: prepared.inputSha256,
-      placement: null,
       ...(provider
         ? { provider: provider.sandbox }
         : planLogin

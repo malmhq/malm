@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   controllerScopeSchema,
   controllerActionClaimSchema,
-  kubernetesEnvironmentSchema,
   sha256Schema,
 } from '@malm/eval-contracts';
 import { malmStoreReferenceSchema } from '../../../secrets/policy.schema.ts';
@@ -33,7 +32,6 @@ export const controllerTargetCredentialsSchema = z
         }),
       )
       .max(64),
-    egress: kubernetesEnvironmentSchema.shape.egress.unwrap(),
   })
   .strict()
   .refine(

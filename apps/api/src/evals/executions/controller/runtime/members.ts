@@ -141,7 +141,7 @@ export const initializeRuntimeMembers = async (setup: MemberSetup, claims: Claim
 const sharedFingerprint = (member: RuntimeMember) => {
   const { evaluation_id, input_manifest, prepared_image, config, candidate, resources } =
     member.work;
-  const { environment, candidate_env, secrets, policy, egress } = member.targets;
+  const { environment, candidate_env, secrets, policy } = member.targets;
   return canonicalJson(
     toJsonValue({
       work: {
@@ -153,7 +153,7 @@ const sharedFingerprint = (member: RuntimeMember) => {
         resources,
         plan: member.work.plan,
       },
-      targets: { environment, candidate_env, secrets, policy, egress },
+      targets: { environment, candidate_env, secrets, policy },
       network: member.model.network,
     }),
   ).hash;

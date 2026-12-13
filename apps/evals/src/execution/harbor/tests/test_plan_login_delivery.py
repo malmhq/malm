@@ -156,8 +156,6 @@ class DeliveredPlanSetupTest(unittest.TestCase):
 
 
 class LocalPlanBindingTest(unittest.TestCase):
-    binding = {'credential_env': 'TRIAL_MODEL_KEY', 'base_url': 'https://api.anthropic.com'}
-
     def test_a_delivered_claude_plan_agent_keeps_its_login_and_no_key(self):
         planned = AgentConfig(
             import_path='malm_agents:DirectClaudeCode',
@@ -168,10 +166,9 @@ class LocalPlanBindingTest(unittest.TestCase):
                 'plan_login_file': '/controller/executions/plan-login/claude-token',
             },
         )
-        bound = launcher.plan_agent_for_trial(planned, self.binding)
+        bound = launcher.plan_agent_for_trial(planned)
         self.assertEqual(bound.env, {})
         self.assertNotIn('direct_credential', bound.kwargs)
-        self.assertNotIn('plan_grant_env', bound.kwargs)
         self.assertEqual(
             bound.kwargs['mounted_oauth_token_path'], '/run/malm-plan/claude/oauth-token'
         )
@@ -186,7 +183,7 @@ class LocalPlanBindingTest(unittest.TestCase):
                 'plan_login_file': '/controller/executions/plan-login/chatgpt-auth.json',
             },
         )
-        bound = launcher.plan_agent_for_trial(planned, self.binding)
+        bound = launcher.plan_agent_for_trial(planned)
         self.assertEqual(bound.env, {})
         self.assertNotIn('direct_credential', bound.kwargs)
 
@@ -198,7 +195,7 @@ class LocalPlanBindingTest(unittest.TestCase):
             kwargs={'mounted_auth_json_path': '/run/malm-plan/chatgpt/auth.json'},
         )
         with self.assertRaisesRegex(RuntimeError, 'delivered login'):
-            launcher.plan_agent_for_trial(planned, self.binding)
+            launcher.plan_agent_for_trial(planned)
 
 
 if __name__ == '__main__':

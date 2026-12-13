@@ -6,7 +6,6 @@ import { modelRouteForAgent } from '../model/route.ts';
 import { runRecordSchema } from '../../execution/run-record.schema.ts';
 import { trialRecordSchema } from '../../execution/trial-record.schema.ts';
 import { taskEnforcementSchema } from '../task-admission/resources/profile.schema.ts';
-import { kubernetesEnvironmentSchema } from './environment.schema.ts';
 import { providerSandboxSettingsSchema } from './provider.schema.ts';
 import { planAuthSchema, planLoginFileSchema } from '../plan.schema.ts';
 import { sandboxIntentLabel } from './ownership.schema.ts';
@@ -45,7 +44,6 @@ const assignmentShape = z
     attempts: z.array(trialRecordSchema).min(1),
     model_credentials: z.array(trialModelCredentialSchema).min(1).optional(),
     task_enforcement: taskEnforcementSchema.optional(),
-    kubernetes: kubernetesEnvironmentSchema.optional(),
     /** A Harbor sandbox provider: the controller drives it one attempt at a time. */
     provider: providerSandboxSettingsSchema.optional(),
     /**
@@ -66,13 +64,6 @@ const forwarderUnsupported = (work: Assignment) =>
   );
 
 const checkSandbox = (work: Assignment, context: z.RefinementCtx) => {
-  if (work.kubernetes && work.provider) {
-    context.addIssue({
-      code: 'custom',
-      path: ['provider'],
-      message: 'An assignment runs in one sandbox: Kubernetes or a provider, never both.',
-    });
-  }
   if (work.provider && work.provider.labels[sandboxIntentLabel] === undefined) {
     context.addIssue({
       code: 'custom',

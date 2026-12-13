@@ -1,9 +1,5 @@
 import { basename, join, resolve } from 'node:path';
-import {
-  controllerRuntimeGroupId,
-  controllerComputeWorkspace,
-  computeCaptureDirectory,
-} from '@malm/eval-contracts';
+import { controllerRuntimeGroupId } from '@malm/eval-contracts';
 import { collectionSchema, trialCollectionSchema, CaptureError } from './capture.schema.ts';
 import type { Collection, TrialCollection } from './capture.schema.ts';
 
@@ -40,34 +36,27 @@ const expectedDirectory = (request: Request, group: Group | undefined) => {
     const { identity } = request;
     return `/var/lib/malm/work/orgs/${identity.org_id}/evaluations/${identity.evaluation_id}/executions/${identity.execution_id}/epochs/${String(identity.owner_epoch)}`;
   }
-  return request.compute_workspace === true
-    ? join(controllerComputeWorkspace, 'run')
-    : controllerRuntimeDirectory(request, group);
+  return controllerRuntimeDirectory(request, group);
 };
 
 const expectedSpool = (request: Request) => {
   if (!('controller_directory' in request)) {
     return undefined;
   }
-  return request.compute_workspace === true
-    ? join(computeCaptureDirectory(request.identity), 'checkpoint')
-    : join(
-        request.controller_directory,
-        'runs',
-        request.identity.execution_id,
-        request.identity.trial_id,
-        String(request.identity.attempt),
-        'capture-runtime',
-        'checkpoint',
-      );
+  return join(
+    request.controller_directory,
+    'runs',
+    request.identity.execution_id,
+    request.identity.trial_id,
+    String(request.identity.attempt),
+    'capture-runtime',
+    'checkpoint',
+  );
 };
 
 const foreignControllerDirectory = (request: Request) => {
   if (!('controller_directory' in request)) {
     return false;
-  }
-  if (request.compute_workspace === true) {
-    return request.controller_directory !== controllerComputeWorkspace;
   }
   return (
     resolve(request.controller_directory) !== request.controller_directory ||

@@ -45,7 +45,7 @@ const assertProviderAssignment = (
   input: ReturnType<typeof controllerProviderRuntimeInvocationSchema.parse>,
 ) => {
   const { assignment } = input;
-  if (assignment.kubernetes || !assignment.provider) {
+  if (!assignment.provider) {
     throw new Error('The provider runtime requires its provider assignment.');
   }
   if (!assignment.task_enforcement || !assignment.directory.startsWith('/')) {

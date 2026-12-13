@@ -54,7 +54,7 @@ const trialCompose = (
     },
   });
 
-/** A direct docker trial's compose file lives beside its task; Kubernetes mounts it instead. */
+/** A direct docker trial's compose file lives beside its task */
 export const writeComposeFiles = async (
   input: WriteJobInput,
   shape: {

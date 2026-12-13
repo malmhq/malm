@@ -9,8 +9,6 @@ import {
 const text = z.string().min(1);
 export const nativeSecurityProfileSchema = z.enum(['internal-local-v1', 'apparmor-v1']);
 
-export type { KubernetesEnvironment } from '@malm/eval-contracts';
-
 // Coding-agent adapters validate their kwargs before the shared job is assembled.
 export const harborAgentConfigurationSchema = z
   .object({
