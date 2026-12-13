@@ -83,6 +83,14 @@ const previewAccessFields = (result: Preview) =>
         ? result.blockers.map((item) => item.message).join('; ')
         : 'No known policy blockers; live access is not checked',
     ],
+    ...(result.warnings.length
+      ? [
+          [
+            'Sandbox warnings',
+            result.warnings.map((item) => `${item.message} ${item.hint}`).join(' '),
+          ] as const,
+        ]
+      : []),
   ] as const;
 
 const previewFields = (result: Preview) => [

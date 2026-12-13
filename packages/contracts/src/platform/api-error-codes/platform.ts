@@ -93,6 +93,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
   },
+  SANDBOX_NETWORK_POLICY_UNSUPPORTED: {
+    status: 409,
+    meaning: 'The selected sandbox cannot enforce the eval’s sealed network.',
+  },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
     meaning: 'Harbor does not offer this sandbox provider.',

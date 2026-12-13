@@ -26,9 +26,46 @@ malm sandboxes list
 ```
 
 This shows the selected sandbox and every provider this server offers. A
-sandbox is marked **verified** once it passes Malm's shared sandbox test suite.
-Only local `docker` is verified today. An unverified provider can still be
-selected; Malm says plainly that it cannot guarantee the same behaviour there.
+provider is marked **verified** once it passes Malm's shared sandbox test suite;
+`malm sandboxes list` is the authority on which ones are. Local `docker` is
+verified today, and `e2b` is verified once it passes every check. Any other
+provider can still be selected; Malm says plainly what it cannot guarantee there.
+
+## What each sandbox can enforce
+
+Malm checks one eval against the selected sandbox before a run. When the sandbox
+cannot do something the eval needs, the run is refused with a stable code, or it
+warns when the trial can still run. `malm eval execute --dry-run` lists those
+warnings before you submit, and submitting an execution that needs a capability
+the sandbox lacks is refused with `SANDBOX_NETWORK_POLICY_UNSUPPORTED` before any
+work starts.
+
+| Sandbox                   | Model key hidden                             | Network limits                                                | Image builds                    | Lifetime cap                |
+| ------------------------- | -------------------------------------------- | ------------------------------------------------------------- | ------------------------------- | --------------------------- |
+| `docker`                  | No: the key enters the sandbox               | Yes, on a Docker host whose kernel can run the egress sidecar | Yes, by the local Docker daemon | No: the controller stops it |
+| `e2b`                     | Yes: E2B's proxy adds the key to model calls | Yes                                                           | Yes, by E2B                     | Yes, capped by Malm         |
+| `kubernetes`              | Yes                                          | Yes                                                           | Yes                             | Yes                         |
+| any other Harbor provider | Not checked                                  | Not checked                                                   | Not checked                     | Not checked                 |
+
+- **Model key hidden.** Where the provider has a proxy, the sandbox holds a
+  placeholder and the provider adds the real key to the model host. Where it does
+  not, the key is delivered into the sandbox, and Malm says so first. The key
+  never enters evidence either way.
+- **Network limits.** An eval that sets `settings.network` to `sealed` needs a
+  sandbox that can close its network. Harbor validates the same capability when a
+  trial starts; Malm checks it before the run.
+- **Image builds.** Malm writes a Dockerfile with the agent runtime and the
+  user's tool and the sandbox builds and caches it.
+- **Lifetime cap.** A sandbox with no provider-side cap keeps running after a
+  crash until the controller finds it, which can cost money until it is removed.
+
+A provider whose capabilities Malm has not checked is still selectable: Malm
+does not promise these four there, warns you before the run, and refuses an eval
+that needs a sealed network. Kubernetes is Malm's own cluster sandbox and is
+retired once local Docker and a hosted provider pass every check.
+
+Candidates for the next verified sandbox are Modal and Daytona on a paid tier;
+Daytona's free tier refuses per-sandbox network allowlists.
 
 ## Run trials in local Docker
 
@@ -105,13 +142,14 @@ finish it; another may fail to launch or lack a feature an eval needs.
 
 ## Errors
 
-| Code                         | Meaning                                               |
-| ---------------------------- | ----------------------------------------------------- |
-| `SANDBOX_PROVIDER_UNKNOWN`   | Harbor does not offer that provider on this server.   |
-| `SANDBOX_SECRET_REQUIRED`    | A provider needs the name of its sandbox secret.      |
-| `SANDBOX_SECRET_UNEXPECTED`  | `docker` and `kubernetes` take no secret.             |
-| `SANDBOX_SECRET_USE_INVALID` | The named secret's use is not `sandbox`.              |
-| `SANDBOX_SECRET_DISABLED`    | The named secret was deleted, so it cannot be chosen. |
-| `SECRET_NOT_FOUND`           | No secret with that name exists in the organization.  |
-| `SANDBOX_INPUT_INVALID`      | The `--secret` value is not a valid secret name.      |
-| `SANDBOX_CHANGE_UNCERTAIN`   | The change was not confirmed; read the selection.     |
+| Code                                 | Meaning                                               |
+| ------------------------------------ | ----------------------------------------------------- |
+| `SANDBOX_NETWORK_POLICY_UNSUPPORTED` | The selected sandbox cannot close the eval's network. |
+| `SANDBOX_PROVIDER_UNKNOWN`           | Harbor does not offer that provider on this server.   |
+| `SANDBOX_SECRET_REQUIRED`            | A provider needs the name of its sandbox secret.      |
+| `SANDBOX_SECRET_UNEXPECTED`          | `docker` and `kubernetes` take no secret.             |
+| `SANDBOX_SECRET_USE_INVALID`         | The named secret's use is not `sandbox`.              |
+| `SANDBOX_SECRET_DISABLED`            | The named secret was deleted, so it cannot be chosen. |
+| `SECRET_NOT_FOUND`                   | No secret with that name exists in the organization.  |
+| `SANDBOX_INPUT_INVALID`              | The `--secret` value is not a valid secret name.      |
+| `SANDBOX_CHANGE_UNCERTAIN`           | The change was not confirmed; read the selection.     |
