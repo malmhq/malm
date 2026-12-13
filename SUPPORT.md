@@ -1,6 +1,6 @@
 # Support
 
-For questions, usage help, and troubleshooting, use [Malm Discussions](https://github.com/themalmicompany/malm/discussions).
+For questions, usage help, and troubleshooting, use [Malm Discussions](https://github.com/malmhq/malm/discussions).
 
 Before opening a discussion:
 
