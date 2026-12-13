@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { join } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
-import { agentRunsOnPlan } from '@malm/eval-contracts';
+import { agentExecutionsOnPlan } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { rehearsalModelFixture } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
@@ -133,7 +133,7 @@ export const controllerModelCredential = async (request: ModelCredentialRequest)
   if (rehearsalModelFixture(request.config)) {
     return rehearsalModelCredential(request.config);
   }
-  const planAgent = agentRunsOnPlan(request.plan, request.agent);
+  const planAgent = agentExecutionsOnPlan(request.plan, request.agent);
   const secret = planAgent
     ? undefined
     : await controllerModelSecret({

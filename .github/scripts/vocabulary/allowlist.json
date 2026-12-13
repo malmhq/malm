@@ -3,11 +3,7 @@
     "coding-agent": 2
   },
   "apps/api/src/evals/analysis/admission.ts": {
-    "coding-agent": 1,
-    "runs-identifier": 2
-  },
-  "apps/api/src/evals/analysis/controller/launch.ts": {
-    "runs-identifier": 2
+    "coding-agent": 1
   },
   "apps/api/src/evals/analysis/ready.ts": {
     "coding-agent": 3
@@ -103,9 +99,6 @@
   "apps/api/src/evals/executions/controller/materialization.ts": {
     "coding-agent": 1
   },
-  "apps/api/src/evals/executions/controller/model.ts": {
-    "runs-identifier": 2
-  },
   "apps/api/src/evals/executions/controller/observation-grading.ts": {
     "judge": 5,
     "judge-type": 2
@@ -148,9 +141,6 @@
   "apps/api/src/evals/executions/controller/runtime/paths.ts": {
     "runs-path": 1
   },
-  "apps/api/src/evals/executions/controller/runtime/provider-runtime.ts": {
-    "runs-identifier": 2
-  },
   "apps/api/src/evals/executions/controller/runtime/provider.test.ts": {
     "coding-agent": 1
   },
@@ -177,8 +167,7 @@
   },
   "apps/api/src/evals/executions/controller/saved/reviewer-plan.ts": {
     "coding-agent": 1,
-    "judge": 1,
-    "runs-identifier": 2
+    "judge": 1
   },
   "apps/api/src/evals/executions/controller/work.ts": {
     "coding-agent": 2
@@ -275,15 +264,9 @@
   "apps/cli/src/api-client/evals/saved/saved.schema.ts": {
     "judge": 1
   },
-  "apps/cli/src/api-client/evals/submission/execute-plan-secret.ts": {
-    "runs-identifier": 2
-  },
   "apps/cli/src/api-client/files/config-errors.test.ts": {
     "coding-agent": 2,
     "coding-agent-type": 2
-  },
-  "apps/cli/src/claude-plan/container-token.ts": {
-    "runs-identifier": 1
   },
   "apps/cli/src/credentials/lock.ts": {
     "judge": 1
@@ -363,9 +346,6 @@
   "apps/evals/src/execution/harbor/tests/test_launcher_sandbox_report.py": {
     "coding-agent": 1
   },
-  "apps/evals/src/execution/harbor/tests/test_plan_login_delivery.py": {
-    "runs-path": 2
-  },
   "apps/evals/src/execution/harbor/write-job-config.ts": {
     "coding-agent": 3
   },
@@ -381,8 +361,7 @@
     "run-type": 4
   },
   "apps/evals/src/execution/plan-login.test.ts": {
-    "runs-identifier": 2,
-    "runs-path": 2
+    "runs-identifier": 2
   },
   "apps/evals/src/execution/review/backends/opencode_backend.py": {
     "judge": 3
@@ -891,10 +870,6 @@
   "packages/eval-contracts/src/platform/judging/validate.ts": {
     "judge": 16,
     "judge-type": 1
-  },
-  "packages/eval-contracts/src/platform/plan.schema.ts": {
-    "coding-agent": 1,
-    "runs-identifier": 1
   },
   "packages/eval-contracts/src/platform/rerun/compose.ts": {
     "judge": 3

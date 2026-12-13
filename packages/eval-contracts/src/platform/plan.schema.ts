@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan']);
 export type PlanAuth = z.infer<typeof planAuthSchema>;
 
-/** The coding-agent kind a plan login authenticates. */
+/** The agent kind a plan login authenticates. */
 export const planAuthKind = (plan: PlanAuth): 'claude' | 'codex' =>
   plan === 'claude-plan' ? 'claude' : 'codex';
 
@@ -20,7 +20,7 @@ export const planAgentName = (plan: PlanAuth): string =>
   plan === 'claude-plan' ? 'Claude Code' : 'Codex';
 
 /** Whether this agent runs on the plan login rather than an API key. */
-export const agentRunsOnPlan = (
+export const agentExecutionsOnPlan = (
   plan: PlanAuth | null | undefined,
   agent: { kind: string },
 ): boolean => plan !== null && plan !== undefined && planAuthKind(plan) === agent.kind;

@@ -1,7 +1,7 @@
 import { CliError } from '../../../errors.ts';
 import { claudePlanProfile } from '../../../claude-plan/connection.ts';
 import {
-  readClaudeContainerTokenForRun,
+  readClaudeContainerTokenForExecution,
   tokenFileExists as claudeTokenFileExists,
 } from '../../../claude-plan/container-token.ts';
 import {
@@ -78,7 +78,7 @@ export const readPlanLogin = async (
     plan,
     content:
       plan === 'claude-plan'
-        ? await readClaudeContainerTokenForRun(claudePlanProfile)
+        ? await readClaudeContainerTokenForExecution(claudePlanProfile)
         : chatgptPlanAuthJson(await readChatgptLogin()),
   };
 };

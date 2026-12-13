@@ -9,7 +9,7 @@ import {
   analysisSourceIdentity,
   analysisStatusSchema,
   analysisOverviewSchema,
-  agentRunsOnPlan,
+  agentExecutionsOnPlan,
   planAuthSchema,
   resolveReviewAgent,
 } from '@malm/eval-contracts';
@@ -215,7 +215,7 @@ export const analysisReviewerFor = (
   reviewModels: readonly string[] | undefined,
 ) => {
   const agent = analystAgent(config, reviewerIndex);
-  const reviewer = resolveReviewAgent(agent, reviewModels, agentRunsOnPlan(plan, agent));
+  const reviewer = resolveReviewAgent(agent, reviewModels, agentExecutionsOnPlan(plan, agent));
   if (!reviewer) {
     throw new ApiError(400, 'TRIAL_PLAN_REVIEW_UNSUPPORTED', noReviewModelMessage('analysis'));
   }

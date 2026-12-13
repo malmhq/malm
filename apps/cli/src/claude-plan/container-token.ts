@@ -151,7 +151,7 @@ export const tokenFileExists = async (profile: string): Promise<boolean> => {
 };
 
 /** Read the saved setup token for a local server Secret, never logging it. */
-export const readClaudeContainerTokenForRun = async (profile: string): Promise<string> => {
+export const readClaudeContainerTokenForExecution = async (profile: string): Promise<string> => {
   const path = claudePlanContainerTokenPath(profile);
   const handle = await open(
     path,

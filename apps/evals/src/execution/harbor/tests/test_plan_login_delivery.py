@@ -165,7 +165,7 @@ class LocalPlanBindingTest(unittest.TestCase):
             env={},
             kwargs={
                 'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token',
-                'plan_login_file': '/controller/runs/plan-login/claude-token',
+                'plan_login_file': '/controller/executions/plan-login/claude-token',
             },
         )
         bound = launcher.plan_agent_for_trial(planned, self.binding)
@@ -183,7 +183,7 @@ class LocalPlanBindingTest(unittest.TestCase):
             env={},
             kwargs={
                 'mounted_auth_json_path': '/run/malm-plan/chatgpt/auth.json',
-                'plan_login_file': '/controller/runs/plan-login/chatgpt-auth.json',
+                'plan_login_file': '/controller/executions/plan-login/chatgpt-auth.json',
             },
         )
         bound = launcher.plan_agent_for_trial(planned, self.binding)
