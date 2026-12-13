@@ -121,3 +121,16 @@ export const modelSecretActive = (pool: Database, orgId: string, secretId: strin
       );
     return found !== undefined;
   });
+
+/** The names of the organization's active `model` secrets. */
+export const activeModelSecretNames = (pool: Database, orgId: string) =>
+  pool.transaction(async (client) => {
+    await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+    const rows = await client
+      .select({ name: secrets.name })
+      .from(secrets)
+      .where(
+        and(eq(secrets.org_id, orgId), eq(secrets.use, 'model'), eq(secrets.status, 'active')),
+      );
+    return rows.map((row) => row.name);
+  });

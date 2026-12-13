@@ -11,7 +11,7 @@ import {
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
-import { modelSecretActive } from './model-secret.ts';
+import { activeModelSecretNames, modelSecretActive } from './model-secret.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
@@ -140,7 +140,10 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
     // A stopped controller leaves no key in the provider project; the next run pushes it again.
-    await deleteHeldProviderSecrets({ config }).catch(report);
+    await deleteHeldProviderSecrets({
+      config,
+      orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
+    }).catch(report);
     await connectionWatch;
   }
 };

@@ -258,6 +258,17 @@ const heldProviderSecrets = new Map<
   { orgId: string; secretId: string; providerKey: string }
 >();
 
+const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[]>) => {
+  for (const held of [...heldProviderSecrets.values()]) {
+    for (const modelSecret of await names(held.orgId)) {
+      heldProviderSecrets.set(providerModelSecretName(held.orgId, 'e2b', modelSecret), {
+        ...held,
+        secretId: '',
+      });
+    }
+  }
+};
+
 /**
  * Delete the provider-side copies of model keys this controller pushed: the ones whose
  * model secret is no longer active (`stillActive` says so), or all of them on shutdown.
@@ -267,10 +278,16 @@ const heldProviderSecrets = new Map<
 export const deleteHeldProviderSecrets = async ({
   config,
   stillActive,
+  orgModelSecretNames,
 }: {
   config: ExecutionControllerConfig;
   stillActive?: (held: { orgId: string; secretId: string }) => Promise<boolean>;
+  /** On shutdown: the names of every model secret of an organization this process served, as a restart forgets what an earlier process pushed. */
+  orgModelSecretNames?: (orgId: string) => Promise<string[]>;
 }) => {
+  if (orgModelSecretNames) {
+    await holdEveryOrgModelSecret(orgModelSecretNames);
+  }
   for (const [name, held] of [...heldProviderSecrets]) {
     if (stillActive && (await stillActive(held))) {
       continue;
