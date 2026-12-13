@@ -106,6 +106,7 @@ const dryRun = async (provider: string): Promise<{ stderr: string; next: string 
     account: () => ({ profile: 'local', allowLoopbackHttp: false }),
     mode: () => 'json',
     packageRoot: home,
+    sweepAfter: () => Promise.resolve(),
   });
   try {
     await program.parseAsync(['execute', '--evaluation', evaluation, '--dry-run'], {

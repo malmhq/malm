@@ -12,7 +12,7 @@ import {
 } from '../controller.ts';
 import { analysisReviewerOwner } from './reviewer.ts';
 import { resolveAnalysisRuntime, analysisStateRoot } from './runtime.ts';
-import { readControllerSandboxMode } from '../../executions/controller/sandbox/selection.ts';
+import { readControllerSandboxRoute } from '../../executions/controller/sandbox/selection.ts';
 import type { ExecutionControllerConfig } from '../../executions/controller/config.schema.ts';
 
 export type AnalysisRequest = {
@@ -45,6 +45,7 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
   const lifetime = new AbortController();
   const heartbeatLifetime = new AbortController();
   const workSignal = AbortSignal.any([signal, lifetime.signal]);
+  const sandboxRoute = await readControllerSandboxRoute(pool, row.org_id);
   return {
     ...request,
     row: { ...row, controller_id: row.controller_id, artifact_sha256: row.artifact_sha256 },
@@ -55,7 +56,10 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     directory: join(root, 'runtime'),
     unit: 'malm-analysis-' + hash,
     /** A non-Kubernetes organization runs every analysis child inside this controller. */
-    sandboxMode: readControllerSandboxMode(),
+    // Every analysis child runs inside this controller; a provider review runs in its sandbox.
+    sandboxMode: sandboxRoute.mode,
+    /** The provider the analyst runs in; null for local Docker. */
+    sandboxProvider: sandboxRoute.provider,
     owner: analysisReviewerOwner(pool),
     lifetime,
     heartbeatLifetime,

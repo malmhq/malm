@@ -82,12 +82,13 @@ def provider_agent_binding(planned_agent):
     """Keep the real model key out of a provider sandbox: the provider's proxy adds it."""
     if planned_agent.kwargs.get('mounted_oauth_token_path'):
         raise RuntimeError(
-            "A Claude plan run needs Malm's Kubernetes sandbox; a provider run is not supported yet."
+            'A Claude plan run needs the local Docker sandbox; a provider run is not supported yet. '
+            'Add an Anthropic model secret and run the evaluation on an API key.'
         )
     if planned_agent.kwargs.get('mounted_auth_json_path'):
         raise RuntimeError(
-            "A ChatGPT plan run needs Malm's model gateway, which this server no longer runs; "
-            'add an OpenAI model secret and run Codex on an API key.'
+            'A ChatGPT plan run needs the local Docker sandbox; a provider run is not supported yet. '
+            'Add an OpenAI model secret and run the evaluation on an API key.'
         )
     direct = planned_agent.kwargs.get('direct_credential')
     if planned_agent.import_path not in DIRECT_AGENTS or not isinstance(direct, dict):
@@ -98,6 +99,16 @@ def provider_agent_binding(planned_agent):
     agent = planned_agent.model_copy(deep=True)
     agent.kwargs['direct_credential'] = {'source': SANDBOX_PROXY_KEY_ENV, 'target': target}
     return agent
+
+
+def plan_agent_for_trial(planned_agent, binding):
+    """A plan trial's agent: its own login when delivered, else the Kubernetes gateway grant."""
+    if planned_agent.kwargs.get('plan_login_file') is not None:
+        # Local Docker uploaded the login into the sandbox; the agent keeps no key.
+        return planned_agent.model_copy(deep=True)
+    if planned_agent.import_path != 'malm_agents:DirectClaudeCode':
+        raise RuntimeError('A ChatGPT plan agent needs a delivered login or its mounted Secret')
+    return agents.plan_agent_binding(planned_agent, binding)
 
 
 def require_provider_model_rule(settings):
@@ -235,20 +246,16 @@ async def main():
                     planned.agent = provider_agent_binding(planned.agent)
                 elif bindings_required:
                     binding = trial['model_credential']
-                    # A plan execution has no API key: Claude Code sends its own
-                    # credential in Authorization and the gateway grant travels
-                    # in a separate custom header. Never add an API key here.
-                    plan_agent = (
-                        planned.agent.import_path == 'malm_agents:DirectClaudeCode'
-                        and planned.agent.kwargs.get('mounted_oauth_token_path')
-                    )
-                    if not plan_agent:
-                        planned.environment = assignment_module.without_plan_secret(planned.environment)
+                    # A plan execution never carries an API key: the agent reads its
+                    # own login. A delivered login (local Docker) is uploaded into the
+                    # sandbox; a Kubernetes plan reads its mounted Secret instead.
+                    plan_agent = planned.agent.kwargs.get('mounted_oauth_token_path') or planned.agent.kwargs.get('mounted_auth_json_path')
                     if plan_agent:
-                        planned.agent = agents.plan_agent_binding(planned.agent, binding)
-                    elif planned.agent.import_path not in DIRECT_AGENTS or not planned.agent.kwargs.get('direct_credential'):
-                        raise RuntimeError('Per-trial model forwarding requires a supported API-key agent')
+                        planned.agent = plan_agent_for_trial(planned.agent, binding)
                     else:
+                        planned.environment = assignment_module.without_plan_secret(planned.environment)
+                        if planned.agent.import_path not in DIRECT_AGENTS or not planned.agent.kwargs.get('direct_credential'):
+                            raise RuntimeError('Per-trial model forwarding requires a supported API-key agent')
                         planned.agent = planned.agent.model_copy(deep=True)
                         target = planned.agent.kwargs['direct_credential']['target']
                         planned.agent.kwargs['direct_credential'] = {'source': binding['credential_env'], 'target': target}
@@ -273,7 +280,7 @@ async def main():
         for trial in job._trial_configs:
             entry = {**names[trial.trial_name], 'trials_dir': str(trial.trials_dir)}
             if bindings_required:
-                entry['model_credential'] = {'credential_env': trial.agent.kwargs['direct_credential']['source'], 'base_url': names[trial.trial_name]['model_credential']['base_url']}
+                entry['model_credential'] = {'credential_env': names[trial.trial_name]['model_credential']['credential_env'], 'base_url': names[trial.trial_name]['model_credential']['base_url']}
             planned.append(entry)
         print(json.dumps({'trials': planned}))
         return

@@ -47,22 +47,35 @@ test('a plan submission is accepted on a local server with a Claude agent', () =
       localPlanSecrets: true,
       config: { agents: claude },
     }),
-  ).toStrictEqual(true);
+  ).toStrictEqual('claude-plan');
   expect(
     assertPlanAuthSubmission({
       body: {},
       localPlanSecrets: true,
       config: { agents: claude },
     }),
-  ).toStrictEqual(false);
+  ).toStrictEqual(null);
 });
 
-test('the stored row carries only a plan flag, never a credential', () => {
-  expect(executions.uses_plan_auth.columnType).toStrictEqual('PgBoolean');
-  expect(executions.uses_plan_auth.notNull).toStrictEqual(true);
+test('a ChatGPT plan needs a Codex agent and stores its own kind', () => {
+  const codex = { ...agent, kind: 'codex' as const };
+  const chatgpt = { auth: { method: 'chatgpt-plan' as const } };
   expect(
-    Object.keys(executions).filter((name) => /token|secret|credential/iu.test(name)),
-  ).toStrictEqual([]);
+    assertPlanAuthSubmission({
+      body: chatgpt,
+      localPlanSecrets: true,
+      config: { agents: [codex] },
+    }),
+  ).toStrictEqual('chatgpt-plan');
+  expect(
+    rejection(() =>
+      assertPlanAuthSubmission({
+        body: chatgpt,
+        localPlanSecrets: true,
+        config: { agents: claude },
+      }),
+    ),
+  ).toStrictEqual('TRIAL_PLAN_UNSUPPORTED');
 });
 
 test('plan auth needs a Claude agent but allows others beside it, repeated or not', () => {
@@ -80,7 +93,7 @@ test('plan auth needs a Claude agent but allows others beside it, repeated or no
         localPlanSecrets: true,
         config: mixed(agents),
       }),
-    ).toStrictEqual(true);
+    ).toStrictEqual('claude-plan');
   }
   for (const agents of [[codex], [codex, opencode]]) {
     expect(

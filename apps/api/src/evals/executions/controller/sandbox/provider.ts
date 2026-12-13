@@ -125,7 +125,7 @@ export const providerSandbox: SandboxAdapter = {
   collect: () => {
     throw new ControllerOperationError(
       'SANDBOX_FEATURE_UNSUPPORTED',
-      'Reviewers still run on Malm’s Kubernetes sandbox; provider reviewers arrive with step 7.',
+      'A provider review collects its own sandbox logs; there is no reviewer pod to collect.',
     );
   },
   release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
