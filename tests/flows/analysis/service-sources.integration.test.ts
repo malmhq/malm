@@ -368,7 +368,7 @@ describe.skipIf(!dbUrl)(
       );
       expect(restaged).toStrictEqual(staged);
       expect(await analysisCount(fixture)).toBe(1);
-      expect(await grantCount(fixture)).toBe(0);
+      expect(await grantCount()).toBe(0);
       await admin.execute(
         sql`UPDATE malm.execution_requests SET request=jsonb_set(request,'{request_id}',to_jsonb(${randomUUID()}::text)) WHERE org_id=${fixture.org} AND id=${fixture.source.manifest.request_id}`,
       );

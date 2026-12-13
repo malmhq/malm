@@ -39,13 +39,6 @@ export const apiConfigShape = z.object({
   API_PRIVATE_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
   /** Local-only: accept Claude plan submissions that a CLI-owned Secret backs. */
   LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
-  /**
-   * Comma-separated models this server's gateway serves; blank means none.
-   * Unset skips the check (deployments that do not declare it).
-   */
-  EXECUTION_MODELS: z.string().optional(),
-  /** Comma-separated models a provider key serves (reviews and analysis route through them); unset skips the check. */
-  REVIEW_MODELS: z.string().optional(),
 });
 
 /** Loopback http is for the local server only: `malm server up` always sets LOCAL_PLAN_SECRETS=1, plan or not. */

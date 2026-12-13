@@ -18,10 +18,7 @@
         "src/auth/lifecycle/main.ts",
         "src/evals/publication/runtime/main.ts",
         "src/operations/readiness.ts",
-        "src/evals/model-gateway/sync-prices.ts",
-        "src/evals/model-gateway/generate-price-snapshot.ts",
-        "src/evals/executions/controller/main.ts",
-        "src/evals/model-gateway/main.ts"
+        "src/evals/executions/controller/main.ts"
       ],
       "project": ["**/*.ts"]
     },

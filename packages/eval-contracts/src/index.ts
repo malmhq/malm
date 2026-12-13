@@ -1,6 +1,5 @@
 export * from './config/eval-config.schema.ts';
 export { sandboxRequirementsFor } from './config/sandbox-requirements.ts';
-export * from './platform/model-usage.schema.ts';
 export * from './preparation/prepared-eval-candidate.schema.ts';
 export * from './execution/run-record.schema.ts';
 export * from './execution/trial-record.schema.ts';
@@ -96,7 +95,6 @@ export {
   modelOperationSchema,
   modelRouteSchema,
 } from './platform/model/route.schema.ts';
-export { modelProviderConfigSchema, modelConfigSchema } from './platform/model/config.schema.ts';
 export * from './platform/controller/saved.schema.ts';
 export * from './results/evaluation-analysis.schema.ts';
 export * from './platform/analysis.schema.ts';

@@ -25,7 +25,7 @@ sidebarTitle: 'FAQ'
 <AccordionGroup>
   <Accordion title="What do I need to run Malm?">
     macOS or glibc Linux, Node.js 22.14+, Git, Docker with 6 GiB of memory, and an Anthropic, OpenAI
-    or DeepSeek key or a Claude plan, added with `malm ai-providers add`. See the
+    or DeepSeek key, added with `malm secrets add <provider> --use model`. See the
     [Quickstart](/getting-started).
   </Accordion>
   <Accordion title="Which agents can I test with?">
@@ -33,10 +33,10 @@ sidebarTitle: 'FAQ'
     OpenCode a DeepSeek key. List several agents in one eval to compare them.
   </Accordion>
   <Accordion title="Can I use my Claude subscription instead of an API key?">
-    Yes, on a local server. Run `malm ai-providers add claude-plan` and paste the token from `claude
-    setup-token`. A Claude Code agent uses the plan when the server has no Anthropic key. Codex and
-    OpenCode agents keep using their API keys. AI reviews and the analysis of a Claude Code agent's
-    run use the plan too and count against its limits. See [Run an eval](/guides/run-an-eval).
+    On a server whose operator has saved a Claude plan token, a Claude Code agent uses the plan when
+    the server has no Anthropic model secret. Codex and OpenCode agents keep using their API keys.
+    AI reviews and the analysis of a Claude Code agent's run use the plan too and count against its
+    limits. See [Run an eval](/guides/run-an-eval).
   </Accordion>
   <Accordion title="What is the admin password?">
     `malm server up` creates the admin `admin@malm.local` with a generated password and prints the
@@ -67,8 +67,9 @@ sidebarTitle: 'FAQ'
 
 <AccordionGroup>
   <Accordion title="Where do my API keys go?">
-    Model keys stay in the server's private model gateway. They never go in `eval.json`, in prompts
-    or into the agent's chat.
+    Model keys are organization `model` secrets. They never go in `eval.json`, in prompts or into
+    the agent's chat. On a hosted provider its proxy adds the key; with local Docker the controller
+    delivers it into the user's own sandbox after a warning.
   </Accordion>
   <Accordion title="Can the agent change my real systems?">
     Each trial runs in its own isolated sandbox, but it can call your product with the credentials

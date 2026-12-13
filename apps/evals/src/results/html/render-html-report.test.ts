@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { evaluationTraceArtifactSchema } from '@malm/eval-contracts';
 import type { EvaluationResults } from '../read-results.ts';
 import { summarizeScenarioResults } from '../../grading/shared/summarize-scenario-results.ts';
-import { renderHtmlReport } from './render-html-report.ts';
+import { renderHtmlReport, knownValueRedactor } from './render-html-report.ts';
+import { escapeHtml } from './state/html-format.ts';
 import { resultReason } from './components/render-trial-summary.ts';
 import { trial } from './fixtures/render-trial-summary.fixture.ts';
 
@@ -274,4 +275,12 @@ test('missing grade, grader error and ungraded explanations use trial terminolog
     error: 'The grader encountered an error while assessing this trial.',
     ungraded: 'This trial has not been graded.',
   });
+});
+
+test('the report redactor removes escaped encoded forms of a known value', () => {
+  const secret = 'ab"cd&efgh';
+  const escapedJson = escapeHtml(JSON.stringify(secret).slice(1, -1));
+  expect(knownValueRedactor([secret])(`<pre>${escapedJson}</pre>`)).toStrictEqual(
+    '<pre>[REDACTED]</pre>',
+  );
 });

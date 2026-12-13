@@ -66,34 +66,13 @@ const checkComputeImage: Check = (config, context) => {
   }
 };
 
-const checkModelGateway: Check = (config, context) => {
-  if (Boolean(config.CONTROLLER_MODEL_BASE_URL) !== Boolean(config.CONTROLLER_MODEL_CA_FILE)) {
-    context.addIssue({
-      code: 'custom',
-      message:
-        'Private model access requires its complete HTTPS origin and public trust certificate.',
-    });
-  }
-  if (config.CONTROLLER_MODEL_GATEWAY_NAMESPACE && !config.CONTROLLER_MODEL_BASE_URL) {
-    context.addIssue({
-      code: 'custom',
-      path: ['CONTROLLER_MODEL_GATEWAY_NAMESPACE'],
-      message:
-        'CONTROLLER_MODEL_GATEWAY_NAMESPACE requires CONTROLLER_MODEL_BASE_URL for the gateway origin.',
-    });
-  }
-};
-
 const rehearsalModelIncomplete = (config: ExecutionControllerConfig) =>
   !config.CONTROLLER_REHEARSAL_INPUTS ||
-  (!config.CONTROLLER_MODEL_BASE_URL &&
-    (!config.CONTROLLER_REHEARSAL_MODEL_URL || !config.CONTROLLER_REHEARSAL_MODEL_KEY));
+  !config.CONTROLLER_REHEARSAL_MODEL_URL ||
+  !config.CONTROLLER_REHEARSAL_MODEL_KEY;
 
 const installModelIncomplete = (config: ExecutionControllerConfig) =>
-  !config.CONTROLLER_PROTECTED_ADDRESSES.length ||
-  !config.CONTROLLER_MODEL_BASE_URL ||
-  !config.CONTROLLER_MODEL_CA_FILE ||
-  config.CONTROLLER_NAMESPACE === 'malm-rehearsal';
+  !config.CONTROLLER_PROTECTED_ADDRESSES.length || config.CONTROLLER_NAMESPACE === 'malm-rehearsal';
 
 const checkInstallModel: Check = (config, context) => {
   if (!controllerKubernetesWork(config)) {
@@ -104,14 +83,14 @@ const checkInstallModel: Check = (config, context) => {
       context.addIssue({
         code: 'custom',
         message:
-          'Use the complete isolated rehearsal configuration or the private TLS model gateway and a production trial namespace.',
+          'Use the complete isolated rehearsal configuration and a production trial namespace.',
       });
     }
   } else if (installModelIncomplete(config)) {
     context.addIssue({
       code: 'custom',
       message:
-        'A local install requires the private TLS model gateway (CONTROLLER_MODEL_BASE_URL and CONTROLLER_MODEL_CA_FILE), CONTROLLER_PROTECTED_ADDRESSES and a trial namespace other than malm-rehearsal.',
+        'A local install requires CONTROLLER_PROTECTED_ADDRESSES and a trial namespace other than malm-rehearsal.',
     });
   }
 };
@@ -167,7 +146,6 @@ export const executionControllerConfigChecks = [
   checkLocalInstall,
   checkTrialIsolation,
   checkComputeImage,
-  checkModelGateway,
   checkInstallModel,
   checkControllerAccess,
   checkRegistry,

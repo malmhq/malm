@@ -20,21 +20,21 @@ const cancelled = () =>
   new CliError({
     code: 'AI_PROVIDER_CANCELLED',
     message: 'No Claude setup token was entered, so nothing was changed.',
-    hint: 'Run malm ai-providers add claude-plan again and paste the token from claude setup-token.',
+    hint: 'Ask the server operator to save the Claude plan token again, then retry.',
   });
 
 const writeFailed = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_WRITE_FAILED',
     message: 'The Claude setup token could not be saved to the profile directory.',
-    hint: 'Check that your MALM_HOME directory is writable by your user, then retry malm ai-providers add claude-plan.',
+    hint: 'Check that your MALM_HOME directory is writable by your user, then retry.',
   });
 
 const tokenMissing = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_MISSING',
     message: 'No Claude plan token is saved on this machine.',
-    hint: 'Run malm ai-providers add claude-plan, then retry.',
+    hint: 'Ask the server operator to save the Claude plan token, then retry.',
   });
 
 /** The stdin surface the token reader needs. */

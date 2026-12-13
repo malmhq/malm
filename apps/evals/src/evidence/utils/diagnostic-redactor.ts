@@ -1,4 +1,4 @@
-import { parseJson, type JsonValue } from '@malm/contracts';
+import { parseJson, secretValueForms, type JsonValue } from '@malm/contracts';
 import {
   credentialRules as defaultCredentialRules,
   stringAnonymize,
@@ -29,6 +29,10 @@ const credentialRules: Rules = [
   },
 ];
 
+/** One rule decides which object keys hold credentials, wherever evidence is sanitized. */
+export const sensitiveKeyPattern =
+  /(?:token|password|secret|api.*key|credential|private.*key|[_-]pat)$|^(?:(?:proxy-)?authorization|(?:set-)?cookie|pat)$/iu;
+
 /** Known values and common credential forms are removed before any diagnostic is persisted. */
 export const createDiagnosticRedactor = (
   secrets: string[],
@@ -40,13 +44,9 @@ export const createDiagnosticRedactor = (
           (rule) => typeof rule !== 'object' || !['apikey', 'awskey', 'crypto'].includes(rule.key),
         )
       : credentialRules;
-  const known = [
-    ...new Set(
-      secrets
-        .filter(Boolean)
-        .flatMap((value) => [value, JSON.stringify(value).slice(1, -1), encodeURIComponent(value)]),
-    ),
-  ].sort((a, b) => b.length - a.length);
+  const known = [...new Set(secrets.filter(Boolean).flatMap(secretValueForms))].sort(
+    (a, b) => b.length - a.length,
+  );
   const replaceKnown = (text: string): string => {
     for (const value of known) {
       text = text.split(value).join(EVALUATION_REDACTION_TEXT);
@@ -75,11 +75,7 @@ export const createDiagnosticRedactor = (
           .filter(([key]) => replaceKnown(key) === key)
           .map(([key, item]) => [
             key,
-            /(?:token|password|secret|api.*key|credential|private.*key|[_-]pat)$|^(?:(?:proxy-)?authorization|(?:set-)?cookie|pat)$/iu.test(
-              key,
-            )
-              ? EVALUATION_REDACTION_TEXT
-              : sanitize(item),
+            sensitiveKeyPattern.test(key) ? EVALUATION_REDACTION_TEXT : sanitize(item),
           ]),
       );
     }

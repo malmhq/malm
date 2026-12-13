@@ -293,7 +293,7 @@ test('a preparation claim keeps SECRET_CHANGED for a revision that moved on', as
   }
 });
 
-test('a target credential cannot alias infrastructure or model-grant environment names', async () => {
+test('a target credential cannot alias infrastructure environment names', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
   const evaluation = evaluationFor({

@@ -74,7 +74,6 @@ test.skipIf(!databaseUrl)(
         CREATE SCHEMA malm;
         CREATE TABLE malm.organizations (id uuid primary key, status text);
         CREATE TABLE malm.executions (org_id uuid, id uuid, config jsonb);
-        CREATE TABLE malm.model_grants (org_id uuid, execution_id uuid, scope jsonb);
         CREATE TABLE malm.secrets (
           org_id uuid, id uuid, revision integer, status text, kind text, auth jsonb, destinations jsonb, name text, check_status text,
           use text DEFAULT 'trial'
@@ -87,9 +86,6 @@ test.skipIf(!databaseUrl)(
           );
           await client.execute(
             sql`INSERT INTO malm.executions VALUES (${scope.org_id},${scope.execution_id},${JSON.stringify(config)}::jsonb)`,
-          );
-          await client.execute(
-            sql`INSERT INTO malm.model_grants VALUES (${scope.org_id},${scope.execution_id},${JSON.stringify({ ...scope, purpose: 'task', credential_policy: [policy] })}::jsonb)`,
           );
           const secret = (extra: { revision?: number; status?: string }) => ({
             org_id: scope.org_id,
@@ -122,7 +118,6 @@ test.skipIf(!databaseUrl)(
             ['disabled environment secret', sql`UPDATE malm.secrets SET status='disabled'`, false],
           ] as const) {
             await client.execute(update);
-            expect(await controllerCredentialsLive(client, scope), label).toBe(live);
             expect(await controllerCredentialsLive(client, scope, [policy]), label).toBe(live);
             expect(
               await controllerPreparationCredentialsLive(client, scope.org_id, {

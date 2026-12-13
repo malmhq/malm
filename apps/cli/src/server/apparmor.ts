@@ -163,69 +163,6 @@ export const buildApparmorNodeImage = async (run: typeof runProcess, source: str
   return apparmorNodeImage;
 };
 
-export type TrialApparmor = { mode: 'required' } | { mode: 'local-unavailable'; warning: string };
-
-/** The warning `up` prints and `server status` repeats when trials run without AppArmor. */
-export const trialApparmorWarning = ({ reason, fix }: Unavailable) =>
-  [
-    'Trials run without AppArmor on this server.',
-    'AppArmor is a Linux kernel feature that limits which files, programs and system calls each process may use.',
-    `Malm uses it as an extra layer around the agents it tests, but this host can't use it: ${reason}.`,
-    'Trial, preparation and builder pods therefore run without that layer.',
-    'They are still isolated: they run as non-root users with the default seccomp filter, dropped Linux capabilities, a read-only root filesystem, network policies that block private networks, and CPU, memory and process limits.',
-    `What to do: ${fix}`,
-  ].join(' ');
-
-/**
- * Load and verify the trial profiles. A host that cannot enforce them is allowed
- * locally: trials then run without AppArmor, and the result explains why.
- */
-export const detectTrialApparmor = async (
-  run: typeof runProcess,
-  nodes: readonly [string, ...string[]],
-  source: string,
-): Promise<TrialApparmor> => {
-  // Sequential: every node shares one host kernel, so parallel loads would only race.
-  for (const node of nodes) {
-    const first = await inspectNode(run, node);
-    if (first === 'loaded') {
-      continue;
-    }
-    if (first !== 'enabled') {
-      return { mode: 'local-unavailable', warning: trialApparmorWarning(first) };
-    }
-    const parser = await run(['docker', 'exec', node, '/sbin/apparmor_parser', '--version']);
-    if (parser.code !== 0) {
-      return {
-        mode: 'local-unavailable',
-        warning: trialApparmorWarning({
-          reason: `the cluster node ${node} has no AppArmor parser, because an older Malm created it from the stock k3s image`,
-          fix: 'Back up anything you need, then run malm server down and malm server up to recreate the cluster. down deletes the database and stored files.',
-        }),
-      };
-    }
-    const refused = await loadProfiles(run, source, [profile, defaultProfile, builderProfile]);
-    if (refused) {
-      return { mode: 'local-unavailable', warning: trialApparmorWarning(refused) };
-    }
-    const second = await inspectNode(run, node);
-    if (second !== 'loaded') {
-      return {
-        mode: 'local-unavailable',
-        warning: trialApparmorWarning(
-          second === 'enabled'
-            ? {
-                reason: `the profiles loaded but the cluster node ${node} does not report them as enforced`,
-                fix: 'Check the host AppArmor status (sudo aa-status), then run malm server up again.',
-              }
-            : second,
-        ),
-      };
-    }
-  }
-  return { mode: 'required' };
-};
-
 /**
  * Profiles live in kernel memory, so a Docker VM or host restart drops them. Only a host that recorded
  * AppArmor is warned. One node is enough: every node shares the host kernel.

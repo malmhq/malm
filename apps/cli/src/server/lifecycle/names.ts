@@ -30,9 +30,6 @@ export const allNodeFilters = [
 export const ownershipLabel = 'malm.io/owner';
 export const ownershipValue = 'malm-cli';
 export const chartSelector = `app.kubernetes.io/instance=${serverRelease},app.kubernetes.io/name=malm`;
-/** The chart-generated gateway TLS Secret and the labels that make it this release's. */
-export const modelGatewayTlsSecretName = `${serverRelease}-model-gateway-tls`;
-export const gatewayTlsSelector = `app.kubernetes.io/instance=${serverRelease},app.kubernetes.io/component=model-gateway`;
 
 export type ServerPhase =
   'preflight' | 'build' | 'cluster' | 'import' | 'install' | 'admin' | 'profile';

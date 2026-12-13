@@ -1,4 +1,3 @@
-import { reviewsLine } from '../ai-providers/review-line.ts';
 import { shellArgument, type HumanResult } from '../presentation.ts';
 import type { ServerStatus } from './server.schema.ts';
 import type { ServerStatusResult } from './status.ts';
@@ -21,32 +20,8 @@ const readinessFields = (
   const { admin_created: admin, trials_enabled: trials, node_image: node } = readiness;
   return [
     ['Admin', `${admin.ready ? 'created' : 'not created'}${next(admin.next)}`],
-    [
-      'Trials',
-      `${trials.ready ? 'enabled' : `off (${trials.reason ?? 'unknown'}: no AI provider yet)`}${next(trials.next)}`,
-    ],
+    ['Trials', `${trials.ready ? 'enabled' : 'off'}${next(trials.next)}`],
     ['Nodes', `image ${node.image}, AppArmor ${node.apparmor}${next(node.next)}`],
-    [
-      'Claude plan',
-      `${readiness.claude_plan.connected ? 'added' : 'not added'}${next(readiness.claude_plan.next)}`,
-    ],
-  ];
-};
-
-const addProvider = ', next: malm ai-providers add <provider>';
-
-const aiProviderFields = (
-  list: NonNullable<ServerStatusResult['ai_providers']>,
-): Array<readonly [string, string]> => {
-  const configured = list.providers.filter((item) => item.state === 'configured');
-  return [
-    [
-      'AI providers',
-      configured.length
-        ? configured.map((item) => `${item.provider}: ${item.models.join(', ')}`).join('; ')
-        : `none${addProvider}`,
-    ],
-    ['Reviews', reviewsLine(list)],
   ];
 };
 
@@ -76,7 +51,6 @@ const statusFields = (result: ServerStatusResult): Array<readonly [string, strin
   ['Pods', podsField(result.pods)],
   ['API', apiField(result.api)],
   ...(result.readiness ? readinessFields(result.readiness) : []),
-  ...(result.ai_providers ? aiProviderFields(result.ai_providers) : []),
 ];
 
 const notRunningNext = (result: ServerStatus): string =>

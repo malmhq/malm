@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { join } from 'node:path';
 import type * as FileSystem from 'node:fs/promises';
-import { sha256 } from '@malm/contracts';
 import type * as ReleaseModule from '../../../apps/api/src/evals/executions/controller/release.ts';
 import type * as Control from '../../../apps/api/src/evals/executions/controller/control.ts';
 import type * as Model from '../../../apps/api/src/evals/executions/controller/model.ts';
@@ -113,32 +112,16 @@ vi.mock('../../../apps/api/src/evals/executions/controller/capture/files.ts', ()
     (await import('node:fs/promises')).open(join(directory, path), 'r'),
 }));
 vi.mock('../../../apps/api/src/evals/executions/controller/model.ts', async () => {
-  const { bindControllerModelGrant: bind } =
-    await import('../../../apps/api/src/evals/executions/controller/model-grant.ts');
-  const schema = await import('../../../apps/api/src/evals/model-gateway/gateway.schema.ts').then(
-    (module) => module.controllerModelScopeSchema,
-  );
-  const route = await import('@malm/eval-contracts').then((module) => module.modelRouteForAgent);
   const { createHash } = await import('node:crypto');
   return {
-    controllerModelCredential: async ({
-      pool,
-      owner,
-      agent,
-      existingOnly = false,
-      planAuth = false,
-    }: Parameters<typeof Model.controllerModelCredential>[0]) => {
-      const scope = schema.parse({
-        runtime: 'kubernetes_v1',
-        ...owner,
-        ...route(agent),
-        ...(planAuth ? { plan_auth: true } : {}),
-      });
-      const nonce = createHash('sha256').update(owner.request_id).digest('base64url');
-      const digest = sha256(Buffer.from(nonce));
-      await bind(pool, { scope, nonceSha256: digest, create: !existingOnly });
-      return { base_url: 'http://127.0.0.1:9', nonce, network: {} };
-    },
+    controllerModelCredential: ({ owner }: Parameters<typeof Model.controllerModelCredential>[0]) =>
+      Promise.resolve({
+        base_url: 'http://127.0.0.1:9',
+        nonce: createHash('sha256')
+          .update(owner.request_id ?? '')
+          .digest('base64url'),
+        network: {},
+      }),
     readControllerCaptureSecrets: vi.fn(),
     groupedRehearsalNonce: vi.fn(),
   };

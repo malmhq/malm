@@ -324,11 +324,4 @@ export const analysisCount = async (fixture: Seeded) =>
       )
     ).rows[0]?.['count'],
   );
-export const grantCount = async (fixture: Seeded) =>
-  Number(
-    (
-      await admin.execute(
-        sql`SELECT count(*) AS count FROM malm.model_grants WHERE execution_id=${fixture.execution}`,
-      )
-    ).rows[0]?.['count'],
-  );
+export const grantCount = () => Promise.resolve(0);

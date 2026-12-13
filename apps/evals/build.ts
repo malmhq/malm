@@ -112,6 +112,7 @@ const runtimeFiles = [
   'execution/harbor/harbor-sandbox-control.py',
   'execution/harbor/harbor-kubernetes-environment.py',
   'execution/harbor/harbor-e2b-environment.py',
+  'execution/harbor/harbor-model-secret.py',
   'execution/harbor/harbor-model-gateway.py',
   'execution/kubernetes/kubernetes-control.py',
   'execution/kubernetes/reviewer-capture.py',

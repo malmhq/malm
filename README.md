@@ -38,7 +38,7 @@ malm server up
 
 `server up` asks nothing. It prints the web UI password for `admin@malm.local` once. Save it: Malm can't show it again. The CLI is ready to use.
 
-Before your first run, add a provider: `malm ai-providers add anthropic`. It also accepts `openai`, `deepseek` and `claude-plan`.
+Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai` and `deepseek`.
 
 **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org)
 or nvm, and run `sudo apt install libatomic1 docker.io docker-buildx`. Then run

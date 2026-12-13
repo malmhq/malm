@@ -54,8 +54,4 @@ export const trialErrorCodes = {
     status: 415,
     meaning: 'The request body must use the supported media type.',
   },
-  USAGE_RANGE_INVALID: {
-    status: 400,
-    meaning: 'The usage range must be a positive interval of at most 31 days.',
-  },
 } as const satisfies Record<string, { status: number | readonly number[]; meaning: string }>;

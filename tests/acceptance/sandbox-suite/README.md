@@ -37,11 +37,11 @@ provider is checked for absence once its own probe lands.
 The suite reads only these names, from the environment first and the repo `.env`
 second. It maps them in the command and never prints, logs or writes a value:
 
-| Name                    | Used for                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm ai-providers add anthropic --from-env` only. |
-| `E2B_API_KEY`           | The `e2b` provider, once its sandbox probe lands.                                               |
-| `DAYTONA_API_KEY`       | The `daytona` provider, once its sandbox probe lands.                                           |
+| Name                    | Used for                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
+| `E2B_API_KEY`           | The `e2b` provider, once its sandbox probe lands.                                                |
+| `DAYTONA_API_KEY`       | The `daytona` provider, once its sandbox probe lands.                                            |
 
 The evals declare their model key under `env`; the controller delivers it to the
 trial on local Docker.

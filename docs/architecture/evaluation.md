@@ -59,10 +59,11 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 
 ## Models
 
-Trials never hold model provider keys. Each trial gets a short-lived grant for
-the model gateway (`apps/api/src/evals/model-gateway`,
-`apps/api/src/evals/model-gateway/`), which checks the organization's
-policy, forwards the call and records it in `model_calls`.
+The model is set in the agent's configuration in `eval.json`. Malm no longer
+routes model calls through a gateway: on a provider, the provider's proxy adds
+the organization's `model` secret named after the model's provider; on local
+Docker the controller delivers the key into the sandbox. Reports show each
+run's own token counts and cost.
 
 ## Recovery
 

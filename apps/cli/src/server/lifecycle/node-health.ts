@@ -1,12 +1,8 @@
 import { redactToolOutput, serverError } from '../failures.ts';
 import type { runProcess } from '../process.ts';
-import { detectTrialApparmor } from '../apparmor.ts';
 import type { CliError } from '../../errors.ts';
-import { containerExists, containerLabel, inspectContainer } from './docker.ts';
-import { nodeHosts, ownershipValue, preparationAgentHost, serverHost } from './names.ts';
-
-export const verifyLocalTrialApparmor = (run: typeof runProcess, source: string) =>
-  detectTrialApparmor(run, nodeHosts, source);
+import { inspectContainer } from './docker.ts';
+import { nodeHosts, serverHost } from './names.ts';
 
 /** Docker's view of a node container: state, restarting, restart count and k3d's pinned IP label. */
 export const nodeHealthFormat =
@@ -117,18 +113,5 @@ export const assertClusterNodesHealthy = async (
     if (!isUp(health)) {
       throw unhealthyNodeError(node, health, await lastFatalLine(run, node));
     }
-  }
-};
-
-export const requirePreparationPool = async (run: typeof runProcess): Promise<void> => {
-  if (
-    !(await containerExists(run, preparationAgentHost)) ||
-    (await containerLabel(run, preparationAgentHost)) !== ownershipValue
-  ) {
-    throw serverError(
-      'SERVER_CLUSTER_OUTDATED',
-      'The local cluster is missing its owned 128-PID preparation node.',
-      'Run malm server down, then malm server up to recreate the cluster with both child-pod pools.',
-    );
   }
 };

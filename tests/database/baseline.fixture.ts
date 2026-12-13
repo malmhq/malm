@@ -101,34 +101,7 @@ const seedStatements = ({ org, base }: { org: string; base: number }) => [
         ${'a'.repeat(64)}, ${'{"kind":"baseline"}'}::jsonb, 0, 'queued')`,
   sql`INSERT INTO malm.report_timings (execution_id, request_id, org_id)
       VALUES (${id(base + 5)}::uuid, ${id(base + 11)}::uuid, ${org}::uuid)`,
-  sql`INSERT INTO malm.model_grants (nonce_sha256, org_id, execution_id, scope, expires_at)
-      VALUES (${String(base).padEnd(64, 'b')}, ${org}::uuid, ${id(base + 5)}::uuid,
-        ${'{"kind":"baseline"}'}::jsonb, now() + interval '1 hour')`,
-  sql`INSERT INTO malm.model_calls (id, org_id, execution_id, purpose, provider, model)
-      VALUES (${id(base + 12)}::uuid, ${org}::uuid, ${id(base + 5)}::uuid, 'trial', 'anthropic',
-        'claude-sonnet-5-5')`,
 ];
-
-const tenantTables = [
-  'secrets',
-  'evaluations',
-  'uploads',
-  'publications',
-  'executions',
-  'execution_requests',
-  'execution_states',
-  'attempts',
-  'trial_actions',
-  'analyses',
-  'report_timings',
-  'model_grants',
-  'model_calls',
-] as const;
-
-const everyTenantTable = ['organizations', ...tenantTables];
-export const apiTenantTables = everyTenantTable.filter(
-  (table) => table !== 'report_timings' && table !== 'model_grants',
-);
 
 /**
  * Creates the suite database from the baseline and the migrations that change it, seeds two
@@ -181,13 +154,7 @@ export const useBaselineDatabase = () => {
         '["https://api.example.test"]'::jsonb, 'ciphertext', 'key-v1', 'disabled')`);
 
     const password = 'baseline-test-only';
-    for (const role of [
-      'malm_api',
-      'malm_controller',
-      'malm_gateway',
-      'malm_operator',
-      'malm_auth',
-    ]) {
+    for (const role of ['malm_api', 'malm_controller', 'malm_operator', 'malm_auth']) {
       await admin.execute(
         sql`ALTER ROLE ${sql.identifier(role)} LOGIN PASSWORD ${sql.raw(`'${password}'`)}`,
       );

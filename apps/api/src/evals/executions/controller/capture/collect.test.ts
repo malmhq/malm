@@ -142,19 +142,7 @@ test.each([true, false])('capture scans durable values with grant present %s', a
   const model = await vi.importActual<typeof ControllerModel>('../model.ts');
   host.readSecrets.mockImplementationOnce(model.readControllerCaptureSecrets);
   if (hasGrant) {
-    await saveFact(attemptPath('model-nonce.json'), {
-      scope: {
-        ...scope,
-        runtime: 'kubernetes_v1',
-        purpose: 'task',
-        provider: 'openai',
-        model: 'gpt-5.5',
-        operation: 'responses',
-      },
-      nonce: grant,
-      base_url: 'https://models.invalid',
-      ca_sha256: '0'.repeat(64),
-    });
+    await saveFact(attemptPath('model-nonce.json'), { nonce: grant });
   }
   await saveFact(attemptPath('target-credentials.json'), {
     scope,

@@ -62,8 +62,6 @@ const runtimeEntries = [
   'evals/publication/runtime/main',
   'database/migrate',
   'operations/readiness',
-  'evals/model-gateway/sync-prices',
-  'evals/model-gateway/main',
 ];
 const bundle = bundleOptions(root);
 await build({

@@ -23,7 +23,7 @@ import {
   analysisStoredSourceSchema,
 } from '../../analysis/analysis.schema.ts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { enumValues, typedJson } from './typed-json.ts';
@@ -121,19 +121,6 @@ export const analyses = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      pgPolicy('analyses_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-      }),
-      pgPolicy('analyses_gateway_update', {
-        as: 'permissive',
-        for: 'update',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-        withCheck: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )
