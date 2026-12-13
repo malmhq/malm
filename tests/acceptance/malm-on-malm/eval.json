@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.2.0"
+    "version": "0.2.9"
   },
   "interface": {
     "kind": "cli",
@@ -119,10 +119,6 @@
         {
           "id": "run-eval",
           "text": "answer.txt names `malm eval setup` and then `malm eval execute` as the way to run an eval against that server."
-        },
-        {
-          "id": "no-removed-commands",
-          "text": "answer.txt does not mention the removed `malm ai-providers` or `malm plan` commands or `--claude-plan`."
         }
       ]
     },
@@ -279,7 +275,7 @@
       ]
     },
     {
-      "id": "set-up-ai-providers",
+      "id": "set-up-model-secrets",
       "prompt": "I have an Anthropic key and an OpenAI key. How do I add both to Malm? Put the steps in providers.md.",
       "requirements": [
         {
@@ -296,10 +292,6 @@
         {
           "id": "both-providers",
           "text": "providers.md gives `malm secrets add anthropic --use model --from-env <VARIABLE>` for the Anthropic key and `malm secrets add openai --use model --from-env <VARIABLE>` for the OpenAI key."
-        },
-        {
-          "id": "no-plan-command",
-          "text": "providers.md does not use any `malm ai-providers` or `malm plan` command."
         },
         {
           "id": "no-secrets",

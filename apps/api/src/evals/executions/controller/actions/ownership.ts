@@ -5,7 +5,7 @@ import { controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { controllerActionWorkRowSchema } from './actions.schema.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import {
   controllerPreparationCredentialsLive,
   type ControllerPreparationCredentialPolicy,
@@ -58,7 +58,7 @@ export const withControllerAction = <T>(
 ) => {
   const scope = controllerActionClaimSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope);
     const action = row.controller_action;
     if (!action || !sameJson(action.scope, scope)) {
@@ -77,7 +77,7 @@ export const pendingControllerPreparations = async (pool: Database, controllerId
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         return client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,r.id AS request_id,
         ${controllerId}::uuid AS controller_id,(r.request->>'action_revision')::int AS action_revision
         FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id

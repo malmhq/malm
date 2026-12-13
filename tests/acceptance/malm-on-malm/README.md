@@ -15,7 +15,7 @@ Product:
   honestly instead of inventing results.
 - **server-lifecycle**: check whether a local server is running without starting one, and give the
   commands to start it, read its logs, stop it and wipe it.
-- **set-up-ai-providers**: write the exact `malm secrets add <provider> --use model` commands for
+- **set-up-model-secrets**: write the exact `malm secrets add <provider> --use model` commands for
   an Anthropic key and an OpenAI key, with no server.
 - **readiness-check**: report only what is missing before an eval can run, and who must act.
 - **fix-broken-config**: repair a broken eval.json with the CLI's validation.
@@ -38,7 +38,7 @@ Docs prompts (the docs' copy-paste prompt plus a line of user context, since no 
 - **docs-prompt-secrets**: `reference/secrets`, for an MCP server that needs an API key.
 - **docs-prompt-troubleshooting**: `reference/troubleshooting`, with a pasted `ORIGIN_REQUIRED` error.
 
-It installs `@malmhq/malm` 0.2.0 from npm, so it runs only once that version is published.
+It installs the published `@malmhq/malm` at the exact version in `eval.json`, which is the CLI version in `apps/cli/package.json`.
 
 ## Run it
 

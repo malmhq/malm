@@ -7,7 +7,7 @@ import {
   executionResourcesSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import { executionBudgetFull } from '../execution-budget.ts';
 import { lockControllerActionWork } from './ownership.ts';
 import { automaticJudgeCandidateSchema } from './saved.schema.ts';
@@ -92,7 +92,7 @@ export const pendingAutomaticJudges = async (
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         return client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,
         t.request_id,(r.request->>'action_revision')::int AS action_revision,
         ${controllerId}::uuid AS controller_id,t.trial_id
@@ -145,7 +145,7 @@ export const claimAutomaticJudge = (
 ) =>
   pool.transaction(async (client) => {
     const { scope, trial } = target;
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope, trial);
     if (claimBlocked(row) || !(await firstClaimAllowed(client, row, { scope, trial }))) {
       return null;
@@ -175,7 +175,7 @@ export const withSavedControllerAction = <T>(
   work: (hold: SavedActionHold) => Promise<T>,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope, trial);
     const owner = savedActionOwner(row, trial);
     if (

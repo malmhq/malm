@@ -15,7 +15,7 @@ import {
   type SavedActionTarget,
 } from './automatic-judge.ts';
 import { controllerSavedWorkSchema, controllerSavedCandidateSchema } from './saved.schema.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -35,7 +35,7 @@ export const pendingControllerSavedActions = async (pool: Database, controllerId
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         return client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,r.id AS request_id,
         ${controllerId}::uuid AS controller_id,(r.request->>'action_revision')::int AS action_revision,
         CASE WHEN r.request->>'action'='judge' THEN r.resources||jsonb_build_object('concurrency',
@@ -59,7 +59,7 @@ export const claimControllerSavedAction = (
   { artifact, concurrency = 1 }: { artifact: string; concurrency?: number },
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope);
     if (
       row.controller_action ||

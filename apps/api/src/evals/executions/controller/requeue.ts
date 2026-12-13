@@ -17,7 +17,7 @@ import {
 import { controllerLaunchFactSchema } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { Database, Transaction } from '../../../database/connection.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
@@ -44,7 +44,7 @@ export const requeueAttempt = async (
   }
   await rm(root, { recursive: true, force: true });
   await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`;
     // Return the capture reservation the old run held before its row is reset.
     await client.execute(sql`UPDATE malm.execution_states SET
@@ -122,7 +122,7 @@ const actionDirectory = (config: ExecutionControllerConfig, action: Action) => {
 /** The action this job holds, read under the organization's scope. */
 const readHeldAction = (pool: Database, job: JobRef) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, job.org_id);
+    await scopeControllerSecrets(client, job.org_id);
     const held = job.trial_id
       ? await client.execute(sql`SELECT automatic_action AS action FROM malm.trial_actions
           WHERE org_id=${job.org_id}::uuid AND execution_id=${job.execution_id}::uuid
@@ -210,7 +210,7 @@ export const requeueAction = async (
   await stopProviderReviews(config, directory);
   await rm(directory, { recursive: true, force: true });
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, job.org_id);
+    await scopeControllerSecrets(client, job.org_id);
     return resetHeldAction(client, { job, action, adopter: config.CONTROLLER_ID });
   });
 };
@@ -236,7 +236,7 @@ export const requeueAnalysis = async (
   { org_id, analysis_id }: { org_id: string; analysis_id: string },
 ) => {
   const row = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, org_id);
+    await scopeControllerSecrets(client, org_id);
     const found = await client
       .select()
       .from(analyses)
@@ -256,7 +256,7 @@ export const requeueAnalysis = async (
       : sql`status='queued',controller_id=NULL,artifact_sha256=NULL,claimed_at=NULL,launch_granted_at=NULL,
           anchor=NULL,input_sha256=NULL,message=NULL,bytes=0,operations=0`;
   const reset = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, org_id);
+    await scopeControllerSecrets(client, org_id);
     return client.execute(sql`UPDATE malm.analyses SET ${settled},reserved_bytes=0,reserved_operations=0,
       updated_at=clock_timestamp() WHERE org_id=${org_id}::uuid AND id=${analysis_id}::uuid
       AND controller_id=${row.controller_id}::uuid AND released_at IS NULL RETURNING id`);

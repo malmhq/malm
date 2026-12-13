@@ -7,7 +7,7 @@
 #   .local/eval-artifact        (apps/evals build: runtime dist + locked deps)
 #
 # The controller runs as uid 0 and child processes use the unprivileged
-# malm-runtime user. No credentials, kubeconfigs, .env files or registry
+# malm-runtime user. No credentials, .env files or registry
 # authentication belong in this image; the smoke test checks for them.
 # The controller runs on the compute image: both carry the same evaluation
 # runtime (/opt/malm/eval, Node, the Harbor Python environment, tini), so this

@@ -30,7 +30,7 @@ const store = createObjectStore(
   },
   telemetry.operations,
 );
-const secrets = await loadSecretCipher(config.CONNECTION_KEYS_FILE);
+const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const servers = await buildServers({
   ...(secrets ? { secrets } : {}),
   ...(config.SECRET_OAUTH_REDIRECT_URI

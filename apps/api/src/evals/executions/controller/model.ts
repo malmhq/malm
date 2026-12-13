@@ -138,7 +138,7 @@ export const controllerModelCredential = async (request: ModelCredentialRequest)
     ? undefined
     : await controllerModelSecret({
         pool: request.pool,
-        keysFile: request.config.CONNECTION_KEYS_FILE,
+        keysFile: request.config.SECRET_KEYS_FILE,
         orgId: request.owner.org_id,
         agent: request.agent,
       });

@@ -7,7 +7,7 @@ import { controllerActionClaimSchema, analysisSourceIdentity } from '@malm/eval-
 import { analyses } from '../database/tables/analyses.ts';
 import { analysisAnchorSchema, analysisRowSchema } from './analysis.schema.ts';
 import { analysisPrefix } from './artifacts.ts';
-import { scopeControllerConnections } from '../executions/controller/credential-gates.ts';
+import { scopeControllerSecrets } from '../executions/controller/credential-gates.ts';
 
 export const analysisReaderUnsupportedMessage =
   'ANALYSIS_READER_UNSUPPORTED: install the release with ready-source readers and retry.';
@@ -48,7 +48,7 @@ export const withAnalysisController = <T>(
   options: { exclusiveOrganization?: boolean } = {},
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       options.exclusiveOrganization
         ? sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR UPDATE`
@@ -85,7 +85,7 @@ export const pendingAnalyses = async (pool: Database) => {
       const orgId = String(candidate['org_id']);
       const analysisId = String(candidate['analysis_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         const found = await client
           .select()
           .from(analyses)
@@ -111,7 +111,7 @@ export const claimAnalysis = async (
   artifact: string,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, row.org_id);
+    await scopeControllerSecrets(client, row.org_id);
     const eligible = await client.execute(
       sql`SELECT id FROM malm.organizations WHERE id=${row.org_id} AND status='active' FOR SHARE`,
     );
@@ -152,7 +152,7 @@ export const refuseUnsupportedReadyAnalysis = async (
     return false;
   }
   const refused = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, row.org_id);
+    await scopeControllerSecrets(client, row.org_id);
     return client.execute(sql`UPDATE malm.analyses
       SET status='error',message=${analysisReaderUnsupportedMessage},finished_at=clock_timestamp(),released_at=clock_timestamp(),updated_at=clock_timestamp()
       WHERE org_id=${row.org_id} AND id=${row.id} AND status='queued' AND controller_id IS NULL AND source->>'kind'='ready'
@@ -167,7 +167,7 @@ export const analysisExecutionCancelled = async (
   scope: Pick<z.infer<typeof controllerActionClaimSchema>, 'org_id' | 'execution_id'>,
 ) => {
   const result = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     return client.execute(sql`SELECT cancel_requested_at IS NOT NULL AS cancelled FROM malm.executions
       WHERE org_id=${scope.org_id} AND id=${scope.execution_id}`);
   });

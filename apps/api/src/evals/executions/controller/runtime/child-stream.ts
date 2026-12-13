@@ -57,7 +57,7 @@ export const spawnProcessStream = (
         return;
       }
       stream.stopping = true;
-      // Disconnect the stream. The retained pod still needs its original stop proof.
+      // Disconnect the stream.
       child.kill('SIGTERM');
     },
   };

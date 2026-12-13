@@ -5,11 +5,11 @@ import type { ControllerScope, EvalConfig, EvalScenario } from '@malm/eval-contr
 import { observationSecretMatches as observationConnectionMatches } from '../../secrets.ts';
 import { secrets as connections } from '../../database/tables/secrets.ts';
 import { attempts } from '../../database/tables/attempts.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { attemptKey } from './ownership.ts';
 import {
   secretKeyUnavailable as connectionKeyUnavailable,
-  loadSecretCipher as loadConnectionCipher,
+  loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
@@ -50,7 +50,7 @@ export const readObservationConnection = async (
   const id = reference.id;
   const revision = reference.revision;
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     // Ownership here has no startable gate so it also holds after release.
     const [owned] = await client
       .select({ trial_id: attempts.trial_id })
@@ -100,7 +100,7 @@ export const resolveObservationCredential = async (
         'The pinned observer secret is missing, changed or inactive, or shares the agent credential.',
       );
     }
-    const cipher = await loadConnectionCipher(config.CONNECTION_KEYS_FILE);
+    const cipher = await loadSecretCipher(config.SECRET_KEYS_FILE);
     if (!cipher) {
       throw connectionKeyUnavailable();
     }

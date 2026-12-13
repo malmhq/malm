@@ -3,7 +3,7 @@ import type { Database } from '../../../database/connection.ts';
 import { trialSelectionBatch } from '@malm/eval-contracts';
 import { materializationScopeSchema, materializationRowSchema } from './materialization.schema.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 
 /** Incomplete selections are expanded independently of trial admission in bounded transactions. */
 export const pendingControllerMaterializations = async (pool: Database) => {
@@ -15,7 +15,7 @@ export const pendingControllerMaterializations = async (pool: Database) => {
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         const result =
           await client.execute(sql`SELECT org_id,id AS execution_id FROM malm.executions
           WHERE org_id=${orgId}::uuid AND id=${executionId}::uuid AND NOT is_materialized
@@ -35,7 +35,7 @@ export const materializeControllerExecution = (
   executionId: string,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, orgId);
+    await scopeControllerSecrets(client, orgId);
     const organization = await client.execute(
       sql`SELECT status='active' AS live FROM malm.organizations WHERE id=${orgId}::uuid FOR SHARE`,
     );

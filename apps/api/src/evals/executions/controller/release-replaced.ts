@@ -5,7 +5,7 @@ import { toJsonValue } from '@malm/contracts';
 import { controllerExecutionActionSchema, type ControllerScope } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { withControllerAction } from './actions/ownership.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
@@ -27,7 +27,7 @@ type Action = z.infer<typeof controllerExecutionActionSchema>;
 /** Attempts this controller still holds for the execution, including unacknowledged releases. */
 const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const rows = await client.execute(sql`SELECT org_id,execution_id,trial_id,attempt,request_id,
       controller_id,sandbox,launch_intent FROM malm.attempts
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
@@ -181,7 +181,7 @@ const ownedExecutions = async ({ config, pool }: ControllerLoop) => {
 /** The current request's action this controller owns, while the execution is still active. */
 const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
   loop.pool.transaction(async (client) => {
-    await scopeControllerConnections(client, org);
+    await scopeControllerSecrets(client, org);
     const rows = await client.execute(sql`SELECT s.action FROM malm.execution_states s
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org}::uuid AND s.execution_id=${execution}::uuid

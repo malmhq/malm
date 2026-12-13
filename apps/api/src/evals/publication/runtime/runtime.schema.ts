@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const publisherConfigSchema = z
   .object({
     DATABASE_URL: z.url(),
-    CONNECTION_KEYS_FILE: z.string().min(1).optional(),
+    SECRET_KEYS_FILE: z.string().min(1).optional(),
     DISPATCH_DATABASE_URL: z.url(),
     S3_ENDPOINT: z.url(),
     S3_REGION: z.string().default('us-east-1'),

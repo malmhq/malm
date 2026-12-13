@@ -9,7 +9,7 @@ import type { ControllerFailureCause, ControllerScope } from '@malm/eval-contrac
 import { ZodError } from 'zod';
 import type { Database } from '../../../../database/connection.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import { ControllerOperationError, controllerSecretValues } from '../diagnostics.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import type { ControllerLoop } from '../loop-state.ts';
@@ -57,7 +57,7 @@ const trialFailureCause = (
 
 const cancelRequested = async (pool: Database, scope: ControllerScope) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const result = await client.execute(
       sql`SELECT 1 FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid AND cancel_requested_at IS NOT NULL`,
     );
@@ -75,7 +75,7 @@ const failTrial = (
   { cause, started }: { cause: ControllerFailureCause; started: boolean },
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       sql`SELECT 1 FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
     );

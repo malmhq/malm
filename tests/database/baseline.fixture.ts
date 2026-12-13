@@ -32,7 +32,7 @@ const secretMigrationPaths = [
 ].map((name) => fileURLToPath(new URL(`../../apps/api/migrations-next/${name}`, import.meta.url)));
 /**
  * Migration 0003 drops these baseline tables, migration 0009 drops the model budget columns and
- * their indexes, and migration 0016 drops the model gateway's tables and policies, so the current
+ * their indexes, and migration 0014 drops the model gateway's tables and policies, so the current
  * schema no longer generates them.
  */
 export const droppedTable =

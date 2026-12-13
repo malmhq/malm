@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { countRowSchema } from '../records.schema.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { ControllerLaunchSkippedError } from './diagnostics.ts';
 import { startControllerJob } from './jobs.ts';
@@ -21,7 +21,7 @@ import { pendingControllerAttempts } from './work.ts';
  */
 export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, orgId);
+    await scopeControllerSecrets(client, orgId);
     const rows = await client.execute(
       sql`SELECT count(*) AS count FROM malm.attempts
         WHERE org_id=${orgId}::uuid AND controller_id IS NOT NULL AND released_at IS NULL`,

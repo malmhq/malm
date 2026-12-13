@@ -10,7 +10,7 @@ import type { ControllerScope } from '@malm/eval-contracts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from './ownership.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerWorkRowSchema } from './work.schema.ts';
 
 /** Resolve exactly one selected attempt without expanding the execution matrix. */
@@ -84,7 +84,7 @@ export const pendingControllerAttempts = async (
       const orgId = String(candidate['org_id']);
       const candidateExecutionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         const rows =
           await client.execute(sql`SELECT a.org_id,a.execution_id,a.trial_id,a.attempt AS attempt,a.request_id,
         ${controllerId}::uuid AS controller_id FROM malm.executions e
@@ -146,7 +146,7 @@ export const readControllerWork = (pool: Database, scope: ControllerScope) =>
 export const readReleasedControllerWork = async (pool: Database, value: ControllerScope) => {
   const scope = controllerScopeSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     return controllerWork(client, scope);
   });
 };
@@ -169,7 +169,7 @@ export const pendingControllerRecoveries = async (
     const orgId = String(candidate['org_id']);
     const executionId = String(candidate['execution_id']);
     const rows = await pool.transaction(async (client) => {
-      await scopeControllerConnections(client, orgId);
+      await scopeControllerSecrets(client, orgId);
       return client.execute(sql`SELECT org_id,execution_id,trial_id,attempt AS attempt,request_id,controller_id
         FROM malm.attempts WHERE org_id=${orgId}::uuid AND execution_id=${executionId}::uuid
           AND controller_id=${controllerId}::uuid

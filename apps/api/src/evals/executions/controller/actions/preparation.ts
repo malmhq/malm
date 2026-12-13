@@ -10,7 +10,7 @@ import {
 import type { z } from 'zod';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import {
   lockControllerActionWork,
   staleControllerAction,
@@ -29,7 +29,7 @@ export const claimControllerPreparation = (
 ) => {
   const scope = controllerActionClaimSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope);
     if (
       !row.organization_live ||
@@ -123,8 +123,8 @@ const closePreparation = async (
 };
 
 /**
- * Close the preparation action as failed or cancelled. No in-cluster builder
- * exists any more, so nothing runs and nothing needs a stop proof.
+ * Close the preparation action as failed or cancelled. Preparation launches
+ * no sandbox, so nothing runs and nothing needs a stop proof.
  */
 export const failControllerPreparation = (
   pool: Database,
@@ -168,7 +168,7 @@ export const commitLocalControllerPreparation = (
       throw staleControllerAction();
     }
     // A local preparation launches no sandbox, so nothing is left to prove
-    // stopped; the cancellation is recorded without a pod stop proof.
+    // stopped; the cancellation is recorded without a stop proof.
     if (row.cancelled) {
       await closePreparation(client, { row, action }, { status: 'cancelled', closure: {} });
       return 'cancelled' as const;

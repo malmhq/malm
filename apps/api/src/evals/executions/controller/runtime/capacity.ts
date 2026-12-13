@@ -1,7 +1,7 @@
 import type { Database } from '../../../../database/connection.ts';
 import { sql } from 'drizzle-orm';
 import { executionCapacityWaitSchema } from '@malm/eval-contracts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 
 /** Record, or with null clear, that an execution's queued trials wait for the sandbox limit. Idempotent. */
 export const recordCapacityWait = (
@@ -10,7 +10,7 @@ export const recordCapacityWait = (
   limit: { limit: 'sandboxes'; limit_count: number } | null,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, target.org_id);
+    await scopeControllerSecrets(client, target.org_id);
     const wait =
       limit === null
         ? null

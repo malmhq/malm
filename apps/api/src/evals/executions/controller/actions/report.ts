@@ -9,7 +9,7 @@ import { readTrialProgress } from '../../history/trials.ts';
 import { isControllerResultShapeUnavailable } from '../../../results/controller.ts';
 import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 
 export type Scope = z.infer<typeof controllerActionClaimSchema>;
 export const conflict = () =>
@@ -44,7 +44,7 @@ export const pendingControllerReports = async (pool: Database, controllerId: str
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         return client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,r.id AS request_id,
         ${controllerId}::uuid AS controller_id,(r.request->>'action_revision')::int AS action_revision
         FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
@@ -202,7 +202,7 @@ const unownedReportClaimable = (row: WorkRow) => {
 export const claimUnownedControllerReport = (pool: Database, value: Scope, artifact: string) => {
   const scope = controllerActionClaimSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope);
     if (row.controller_action) {
       return null;
@@ -227,7 +227,7 @@ export const claimUnownedControllerReport = (pool: Database, value: Scope, artif
 /** A finished action whose controller is gone passes to the controller that reports it. */
 const adoptFinishedAction = (pool: Database, scope: Scope) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(sql`UPDATE malm.execution_states SET
       action=jsonb_set(action,'{scope,controller_id}',to_jsonb(${scope.controller_id}::text)),updated_at=clock_timestamp()
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid

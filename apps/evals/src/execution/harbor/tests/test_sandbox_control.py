@@ -167,4 +167,4 @@ class DockerFindTest(unittest.TestCase):
 class UnsupportedProviderTest(unittest.TestCase):
     def test_an_unwired_provider_is_refused_by_name(self):
         with self.assertRaisesRegex(RuntimeError, 'not supported'):
-            module.asyncio.run(module.run({'provider': 'daytona', 'action': 'find'}))
+            module.asyncio.run(module.run({'provider': 'unknown', 'action': 'find'}))
