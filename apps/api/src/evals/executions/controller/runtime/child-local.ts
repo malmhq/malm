@@ -8,11 +8,20 @@ const running = new Map<string, number>();
 
 /** Refuse a proof while this process still runs a local child for the unit. */
 export const assertLocalChildAbsent = (unit: string) => {
-  if ((running.get(unit) ?? 0) > 0) {
+  if (localChildRunning(unit)) {
     throw new Error(
       'A controller-local child is still running; retain its journal before proving it stopped.',
     );
   }
+};
+
+/** Whether this controller process still runs a local child for the unit. */
+export const localChildRunning = (unit: string) => (running.get(unit) ?? 0) > 0;
+
+/** Review and analysis entries read one invocation and print plain JSON; only the runtime is framed. */
+export const localChildFraming = (entry: BoundedChildInput['entry']) => {
+  const framed = entry === 'provider.js';
+  return { pod: !framed, singleShot: !framed };
 };
 
 /** The local entry runs in this controller container, from its sealed runtime directory. */
@@ -36,9 +45,8 @@ export const localChild = async (
   running.set(input.unit, (running.get(input.unit) ?? 0) + 1);
   try {
     attachChildFraming(stream, {
-      pod: false,
+      ...localChildFraming(input.entry),
       local: true,
-      singleShot: input.entry === 'trial-capture.js',
       greeting: undefined,
       invocation: input.invocation,
       dispatch: input.dispatch,

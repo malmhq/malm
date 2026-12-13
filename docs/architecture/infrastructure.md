@@ -81,10 +81,12 @@ organization selected a Docker or provider sandbox, the controller runs the same
 `controller-judge.js` / `controller-analysis.js` entries as children of its own
 container and starts the reviewer or analyst in a hardened container on that
 Docker daemon. Nothing is planned, placed, granted or released through the
-Kubernetes adapter. The saved action and the analysis record a local-child stop
-proof (`controller_local_child_v1`) instead of a pod proof: the child cannot
-outlive the controller's container. Preparation still runs on Kubernetes until
-it moves to the sandbox.
+Kubernetes adapter. A saved action records a controller-local stop proof
+(`controller_local_child_v1`) instead of a pod proof: the child cannot outlive
+the controller's container, and a crashed review is closed failed rather than
+replayed. This needs the Docker daemon and `MALM_HOME` mounted at the same path,
+which the Compose controller has. Preparation still runs on Kubernetes until it
+moves to the sandbox.
 
 ## Cancellation and recovery
 

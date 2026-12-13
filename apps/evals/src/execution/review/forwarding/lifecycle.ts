@@ -27,7 +27,7 @@ export const forwardedReviewerLifecycle = (
   enabled: boolean,
 ) =>
   reviewerLifecycle(
-    tmpdir(),
+    input.scratchRoot ?? tmpdir(),
     enabled
       ? {
           schema_version: 1,

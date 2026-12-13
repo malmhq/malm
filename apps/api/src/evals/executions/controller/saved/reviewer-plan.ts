@@ -39,6 +39,21 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   });
 };
 
+/** End a trial whose reviewer can never be planned, so its execution can settle. */
+const revokeUnplannableTrial = async (site: SavedTrialSite, error: unknown) => {
+  const { run, trial } = site;
+  // No reviewer pod exists yet, so ending the trial leaves nothing to release.
+  await reportControllerError(run.config, error, { scope: run.scope });
+  await run.confirm(site.unit);
+  const { cancelled } = await readControllerSavedWork(
+    run.pool,
+    run.scope,
+    run.action.automatic_trial_id,
+  );
+  await closeSavedTrial(run, trial.trial_id, cancelled);
+  return undefined;
+};
+
 /** Plan the reviewer pod. Undefined once an unrecoverable plan error closed the trial. */
 const planReviewer = (
   site: SavedTrialSite,
@@ -68,16 +83,7 @@ const planReviewer = (
     if (!isUnrecoverableControllerError(error)) {
       throw error;
     }
-    // No reviewer pod exists yet, so ending the trial leaves nothing to release.
-    await reportControllerError(run.config, error, { scope: run.scope });
-    await run.confirm(site.unit);
-    const { cancelled } = await readControllerSavedWork(
-      run.pool,
-      run.scope,
-      run.action.automatic_trial_id,
-    );
-    await closeSavedTrial(run, trial.trial_id, cancelled);
-    return undefined;
+    return revokeUnplannableTrial(site, error);
   });
 };
 
@@ -116,9 +122,12 @@ export const planSavedReviewer = async (site: SavedTrialSite) => {
   const local =
     !owned && (await readControllerSandboxMode(site.run.pool, site.run.scope.org_id)) === 'local';
   if (local && usesPlan(site, agent)) {
-    throw new ControllerOperationError(
-      'SANDBOX_FEATURE_UNSUPPORTED',
-      'A Claude plan review needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+    return revokeUnplannableTrial(
+      site,
+      new ControllerOperationError(
+        'SANDBOX_FEATURE_UNSUPPORTED',
+        'A Claude plan review needs Malm’s Kubernetes sandbox; choose a Docker or provider sandbox with an API key.',
+      ),
     );
   }
   const model = await reviewerModel(site, agent);

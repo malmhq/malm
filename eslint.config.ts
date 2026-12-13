@@ -418,6 +418,19 @@ export default tseslint.config(
     },
   },
   {
+    // Lint debt allowed during #144: the reviewer scratch root is added without rewriting
+    // the local review runner (tracked in #359).
+    files: [
+      'apps/evals/src/execution/review/execute-review.ts',
+      'apps/evals/src/execution/review/forwarding/lifecycle.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
+    },
+  },
+  {
     // Lint debt allowed during #144: the size check is added without rewriting this reader.
     files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
     rules: { 'no-restricted-properties': 'off' },

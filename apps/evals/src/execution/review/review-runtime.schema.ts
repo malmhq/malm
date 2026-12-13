@@ -30,6 +30,8 @@ export const reviewExecutionInputSchema = z.custom<{
   schema: z.core.JSONSchema.JSONSchema;
   credential: string;
   forwardedModel?: z.infer<typeof forwardedReviewModelSchema>;
+  /** A directory the Docker daemon can see, for scratch mounts; defaults to the host temp dir. */
+  scratchRoot?: string;
   reasoningEffort?: 'high' | null;
   signal?: AbortSignal;
   submissions?: {

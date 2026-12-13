@@ -15,7 +15,7 @@ import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { reader } from '../../supervision/capture/files.ts';
-import { localRuntimeScope, type RuntimeBounds } from './bounded-scope.ts';
+import { localReviewScratch, localRuntimeScope, type RuntimeBounds } from './bounded-scope.ts';
 import { childPodGreeting, isCredentialFreeChild, isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
 import { executeReview } from '../review/execute-review.ts';
@@ -193,7 +193,10 @@ try {
                     placement: input.placement,
                     ...(input.recovery ? { recovery: input.recovery } : {}),
                   })
-                : await executeReview(job);
+                : await executeReview({
+                    ...job,
+                    scratchRoot: localReviewScratch(input.directory),
+                  });
             } catch (error) {
               reviewerCapture.uncertain = true;
               throw error;

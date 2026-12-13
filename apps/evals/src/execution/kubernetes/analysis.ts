@@ -21,6 +21,7 @@ import { readRuntimeImages, selectRuntimeImage } from '../../preparation/runtime
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { childPodGreeting, isCredentialFreeChild, isCredentialFreeLocal } from './child-profile.ts';
+import { localReviewScratch } from './bounded-scope.ts';
 import { executeReview } from '../review/execute-review.ts';
 
 try {
@@ -151,7 +152,11 @@ try {
                 ...(input.recovery ? { recovery: input.recovery } : {}),
               },
             )
-          : executeReview({ ...job, forwardedModel: { base_url: input.model_base_url } }),
+          : executeReview({
+              ...job,
+              forwardedModel: { base_url: input.model_base_url },
+              scratchRoot: localReviewScratch(input.directory),
+            }),
     });
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original pod.');

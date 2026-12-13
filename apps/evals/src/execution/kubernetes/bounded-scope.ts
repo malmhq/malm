@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { sha256 } from '@malm/contracts';
 import { controllerComputeWorkspace } from '@malm/eval-contracts';
 
@@ -59,6 +59,13 @@ export const localRuntimeScope = async () => {
       (await readFile('/sys/fs/cgroup/memory.peak', 'utf8').catch(() => '0')).trim(),
   };
 };
+
+/**
+ * The Docker daemon resolves a bind mount on its own host, so a local reviewer's scratch
+ * cannot live in the controller container's `/tmp`. It sits beside the runtime tree the
+ * controller already mounts at the same absolute path on both sides.
+ */
+export const localReviewScratch = (directory: string) => join(dirname(directory), 'review-scratch');
 
 export const computeGreeting = async (module: string) => {
   const podUid = process.env['MALM_RUNTIME_POD_UID'];
