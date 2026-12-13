@@ -72,8 +72,8 @@ const acceptGreeting = (stream: ChildStream, framing: ChildFraming, line: string
   if (line !== framing.greeting) {
     throw new Error(
       framing.pod
-        ? 'Child pod stream belongs to a different pod or release.'
-        : 'Compute runtime stream belongs to a different pod or release.',
+        ? 'Child stream belongs to a different child or release.'
+        : 'Compute runtime stream belongs to a different child or release.',
     );
   }
   framing.signal.throwIfAborted();

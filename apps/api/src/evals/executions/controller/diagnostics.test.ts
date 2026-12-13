@@ -97,7 +97,7 @@ test('a launch failure keeps a stable code and one bounded control-stripped caus
   expect(describeControllerFailure(config, staging)).toStrictEqual({
     code: 'CHILD_STAGING_FAILED',
     message: 'Child input staging failed [redacted]',
-    next: 'Retry the execution; the unverified pod is deleted by UID. If it repeats, inspect the controller diagnostic receipt for this trial.',
+    next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
   });
   expect(describeControllerFailure(config, new Error('x'.repeat(600))).message.length).toBe(512);
   expect(describeControllerFailure(config, new Error('unclassified'))).toStrictEqual({

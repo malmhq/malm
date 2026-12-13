@@ -42,8 +42,8 @@ export const buildApiImage = async (run: typeof runProcess, source: string): Pro
 };
 
 /**
- * Tag the build by content, so a re-run that produced a different image passes a
- * different Helm value and the deployment rolls out the rebuilt image.
+ * Tag the build by content, so a re-run that produced a different image gets a
+ * different tag and Compose recreates the services from the rebuilt image.
  */
 export const imageContentTag = async (
   run: typeof runProcess,

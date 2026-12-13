@@ -72,9 +72,9 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 ## Models
 
 The model is set in the agent's configuration in `eval.json`. Malm no longer
-routes model calls through a gateway: on a provider, the provider's proxy adds
-the organization's `model` secret named after the model's provider; on local
-Docker the controller delivers the key into the sandbox. Reports show each
+sends model calls straight from the sandbox to the model provider: on a provider,
+the provider's proxy adds the organization's `model` secret named after the
+model's provider; on local Docker the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
 ## Recovery

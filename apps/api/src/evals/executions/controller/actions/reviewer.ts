@@ -21,7 +21,7 @@ type ReviewerHold = {
   eligible: boolean;
 };
 const stale = () =>
-  new ApiError(409, 'REVIEW_GRANT_STALE', 'Retain the original reviewer grant, pod and workspace.');
+  new ApiError(409, 'REVIEW_GRANT_STALE', 'Retain the original reviewer grant and workspace.');
 
 const withReviewer = <T>(
   pool: Database,

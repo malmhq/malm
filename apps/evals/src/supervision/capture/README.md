@@ -1,6 +1,6 @@
 # Trial checkpoint collection
 
-This folder collects a trial's saved evidence into a sealed checkpoint. The Kubernetes controller
+This folder collects a trial's saved evidence into a sealed checkpoint. The controller
 calls `collectTrialCheckpoint(input)` through `dist/trial-capture.js` for one owned attempt. The
 collector cannot launch agents and gets no database or object-storage credentials. Its input
 schema is `Collection` in [`capture.schema.ts`](capture.schema.ts); the code is in
