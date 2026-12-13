@@ -75,7 +75,7 @@ const gitRecipe = async (
     throw new Error('Git preparation requires a source build.');
   }
   await cp(
-    evaluationRuntimeFile('preparation/projects/snapshot-public-git.mjs'),
+    evaluationRuntimeFile('preparation/projects/snapshot-public-git-main.mjs'),
     join(context, 'snapshot-public-git.mjs'),
   );
   const snapshot = JSON.stringify([

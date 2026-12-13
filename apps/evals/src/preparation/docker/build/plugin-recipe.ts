@@ -115,7 +115,7 @@ export const filePluginRecipe = async (
   const git = gitContext(source);
   if (git) {
     await cp(
-      evaluationRuntimeFile('preparation/projects/snapshot-public-git.mjs'),
+      evaluationRuntimeFile('preparation/projects/snapshot-public-git-main.mjs'),
       join(context, 'snapshot-public-git.mjs'),
     );
   }

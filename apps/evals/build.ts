@@ -156,7 +156,7 @@ for (const file of [
   'execution/proxies/mcp-forwarder',
   'preparation/interfaces/mcp-readiness/inspect-http',
   'preparation/interfaces/mcp-readiness/inspect-stdio',
-  'preparation/projects/snapshot-public-git',
+  'preparation/projects/snapshot-public-git-main',
 ]) {
   await buildRuntimeProgram(evaluationRunnerSource, runtime, file);
 }

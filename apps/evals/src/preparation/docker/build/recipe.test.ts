@@ -208,7 +208,7 @@ test('file plugin recipes snapshot a pinned Git or marketplace commit offline, o
   vi.stubEnv('MALM_EVAL_RUNTIME_DIR', runtime);
   try {
     await mkdir(join(runtime, 'preparation/projects'), { recursive: true });
-    await writeFile(join(runtime, 'preparation/projects/snapshot-public-git.mjs'), '');
+    await writeFile(join(runtime, 'preparation/projects/snapshot-public-git-main.mjs'), '');
     const revision = 'a'.repeat(40);
     const url = 'https://github.com/example/plugins.git';
     const shared = {

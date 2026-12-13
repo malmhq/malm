@@ -34,7 +34,7 @@
         "src/execution/provider/main.ts",
         "src/preparation/main.ts",
         "src/preparation/docker/build/preparation-builder.ts",
-        "src/preparation/projects/snapshot-public-git.ts",
+        "src/preparation/projects/snapshot-public-git-main.ts",
         "src/runtime/disk/kernel-main.ts",
         "src/results/html/report.ts",
         "src/results/html/report-app/report-views.ts",
