@@ -11,6 +11,19 @@ const execute = promisify(execFile);
 
 export class ReviewCleanupError extends Error {}
 
+/** The only hosts a reviewer's egress proxy lets through. */
+const reviewModelHosts = (reviewer: EvalAgent) => {
+  const provider = reviewer.kind === 'opencode' ? reviewer.model.split('/')[0] : reviewer.kind;
+  if (provider === 'deepseek') {
+    return ['api.deepseek.com'];
+  }
+  // Codex on a ChatGPT plan talks to the ChatGPT backend, not the API.
+  if (reviewer.auth.kind === 'chatgpt-plan') {
+    return ['chatgpt.com'];
+  }
+  return provider === 'codex' || provider === 'openai' ? ['api.openai.com'] : ['api.anthropic.com'];
+};
+
 /** An internal reviewer network reaches the internet only through a model-host allowlist proxy. */
 export const openReviewNetwork = async (
   runtime: ReviewRuntime,
@@ -24,13 +37,7 @@ export const openReviewNetwork = async (
   const suffix = randomUUID();
   const network = `malm-review-${suffix}`;
   const proxy = `malm-review-proxy-${suffix}`;
-  const provider = reviewer.kind === 'opencode' ? reviewer.model.split('/')[0] : reviewer.kind;
-  const hosts =
-    provider === 'deepseek'
-      ? ['api.deepseek.com']
-      : provider === 'codex' || provider === 'openai'
-        ? ['api.openai.com']
-        : ['api.anthropic.com'];
+  const hosts = reviewModelHosts(reviewer);
   let networkCreated = false;
   let proxyCreated = false;
   const close = async (preserveNetwork = false) => {
