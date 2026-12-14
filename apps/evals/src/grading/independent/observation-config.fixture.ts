@@ -18,13 +18,15 @@ export const observationConfig = (declared: boolean) =>
       server_name: 'inventory',
       url: 'https://example.invalid/mcp',
     },
-    agents: [
-      {
-        kind: 'codex',
-        model: 'model-a',
-        auth: { kind: 'api-key', key_env: 'FIRST_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'codex',
+          model: 'model-a',
+          auth: { kind: 'api-key', key_env: 'FIRST_KEY' },
+        },
+      ],
+    },
     env: { FIRST_KEY: { kind: 'env', from_env: 'FIRST_KEY' } },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [

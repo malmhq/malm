@@ -45,7 +45,7 @@ export const selectSavedReviews = async (
     if (!scenario) {
       throw new Error(`The saved scenario for ${trial.trial_id} is missing.`);
     }
-    const task = execution.record.config.agents[trial.coding_agent_index];
+    const task = execution.record.config.agents.trials[trial.coding_agent_index];
     if (!task) {
       throw new Error(`The saved task agent for ${trial.trial_id} is missing.`);
     }

@@ -33,7 +33,7 @@ const secretConfig = (config: EvalConfig) => {
 
 export const resolveReviewerCredential = (
   config: EvalConfig,
-  reviewer: EvalConfig['agents'][number],
+  reviewer: EvalConfig['agents']['trials'][number],
   environment: NodeJS.ProcessEnv,
 ) => {
   const name = evalAgentCredentialEnv(reviewer);

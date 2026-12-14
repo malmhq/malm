@@ -155,7 +155,7 @@ export const readResults = async (
           const scenario = execution.config.scenarios.find(
             (entry) => entry.id === trial.scenario_id,
           );
-          const agent = execution.config.agents[trial.coding_agent_index];
+          const agent = execution.config.agents.trials[trial.coding_agent_index];
           if (trial.execution_id !== execution.execution_id || !scenario || !agent) {
             throw new Error(
               'A trial does not match its saved execution configuration. Restore the original records; do not omit the trial from scoring.',
@@ -328,7 +328,7 @@ export const readResults = async (
         },
         runtime: execution.candidate.runtime,
         summary: summarizeScenarioResults(summaryInputs),
-        agents: execution.config.agents.map((agent, index) => ({
+        agents: execution.config.agents.trials.map((agent, index) => ({
           ...agent,
           auth_method: agent.auth.kind,
           summary: summarizeScenarioResults(

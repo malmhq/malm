@@ -2,7 +2,7 @@ import { evalAgentCredentialEnv, evalModelAgents, type EvalConfig } from '@malm/
 import { readWorkflowEnvironment } from './workflow-environment.ts';
 import { evalErrors, EvaluationError } from './execution/errors.ts';
 
-type ModelConfig = Pick<EvalConfig, 'agents'> & Partial<Pick<EvalConfig, 'reviewer' | 'analyst'>>;
+type ModelConfig = Pick<EvalConfig, 'agents'>;
 
 /** The API-key env names of every agent that calls a model; plan agents have none. */
 export const modelCredentialNames = (config: ModelConfig): string[] =>

@@ -40,7 +40,7 @@ type TaskReviewInput = {
 /** Choose the reviewers for each expectation of the trial's scenario under the saved reviewer config. */
 const selectTaskReviews = (input: TaskReviewInput, trial: TrialRecord, scenario: EvalScenario) => {
   const { run } = input;
-  const task = run.record.config.agents[trial.coding_agent_index];
+  const task = run.record.config.agents.trials[trial.coding_agent_index];
   if (!task) {
     throw new Error('The task handoff is incomplete.');
   }

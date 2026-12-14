@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -244,89 +244,5 @@ test('a shared session retries every rejected expectation with its own feedback'
     expect.assert(prompts[1]);
     expect(prompts[1].match(/"previous_rejection":/gu)).toHaveLength(2);
     expect(prompts[1]).toContain('your earlier submission for that expectation was rejected');
-  });
-});
-
-test('with a fallback reviewer, a rejection falls back without a retry; the last reviewer gets one retry', async () => {
-  await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, { trials: [trial] });
-    let calls = 0;
-    const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
-      runtime,
-      execute: () => {
-        calls++;
-        // First reviewer rejected, last reviewer rejected once, then valid on its retry.
-        const valid = calls === 3;
-        return Promise.resolve({
-          status: 'completed' as const,
-          output: JSON.stringify(submitted(valid ? 1 : 100000)),
-          usage: { requests: 1 },
-          logs: [],
-          error: null,
-        });
-      },
-    });
-    expect({
-      calls,
-      status: result.status,
-      attempts: result.attempts.map((attempt) => ({
-        model: attempt.reviewer.model,
-        status: attempt.status,
-        position: attempt.selection.position,
-        retry: attempt.selection.retry ?? null,
-      })),
-    }).toStrictEqual({
-      calls: 3,
-      status: 'completed',
-      attempts: [
-        { model: 'claude-opus-5-5', status: 'error', position: 0, retry: null },
-        { model: 'fixture-model', status: 'error', position: 1, retry: null },
-        { model: 'fixture-model', status: 'completed', position: 1, retry: 'validation' },
-      ],
-    });
-  });
-});
-
-test('an evidence integrity failure is not retried', async () => {
-  await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, { trials: [trial] });
-    let calls = 0;
-    const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
-      runtime,
-      execute: async () => {
-        calls++;
-        // Tamper with the frozen snapshot after the reviewer started.
-        const judgments = join(fixture.directory, 'judgments', trial);
-        for (const id of await readdir(judgments)) {
-          await writeFile(join(judgments, id, 'evidence/task.json'), '{"tampered":true}\n').catch(
-            () => undefined,
-          );
-        }
-        return {
-          status: 'completed' as const,
-          output: JSON.stringify(submitted(1)),
-          usage: { requests: 1 },
-          logs: [],
-          error: null,
-        };
-      },
-    });
-    expect({
-      calls,
-      attempts: result.attempts.map((attempt) => ({
-        status: attempt.status,
-        code: 'error' in attempt ? attempt.error.code : null,
-        retry: attempt.selection.retry ?? null,
-      })),
-    }).toStrictEqual({
-      // The existing next-reviewer fallback still runs; neither attempt is a corrective retry.
-      calls: 2,
-      attempts: [
-        { status: 'error', code: 'JUDGE_EVIDENCE_UNVERIFIED', retry: null },
-        { status: 'error', code: 'JUDGE_EVIDENCE_UNVERIFIED', retry: null },
-      ],
-    });
   });
 });

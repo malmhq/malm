@@ -34,7 +34,7 @@ export const planLoginForAgent = (input: WriteJobInput, agent: EvalAgent) => {
 
 /** An agent that names a plan needs that plan's login delivered. */
 export const assertPlanAgents = (input: WriteJobInput) => {
-  for (const agent of input.config.agents) {
+  for (const agent of input.config.agents.trials) {
     const plan = evalAgentPlan(agent);
     if (plan && !planLoginForAgent(input, agent)) {
       throw new Error(
