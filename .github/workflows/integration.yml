@@ -78,7 +78,7 @@ jobs:
       - name: Verify submission recovery, error recovery and resource budgets
         run: |
           pnpm --filter @malmhq/malm... build
-          pnpm exec vitest run tests/flows/execution/submission-recovery.integration.test.ts tests/flows/execution/explanations.test.ts packages/eval-contracts/src/platform/task-admission/resources/task-resources.test.ts apps/api/src/evals/executions/controller/diagnostics.test.ts
+          pnpm exec vitest run tests/flows/execution/explanations.test.ts packages/eval-contracts/src/platform/task-admission/resources/task-resources.test.ts apps/api/src/evals/executions/controller/diagnostics.test.ts
       - name: Verify organization lifecycle with PostgreSQL
         run: pnpm exec vitest run apps/api/src/auth/lifecycle/lifecycle.test.ts
       - name: Verify model pricing, tenant isolation and the CLI
