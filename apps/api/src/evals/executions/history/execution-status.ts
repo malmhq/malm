@@ -23,7 +23,7 @@ const ended = new Set(['completed', 'failed', 'cancelled']);
 const readAnalyses = async (client: Transaction, org: string, execution: string) =>
   (
     await client.execute(
-      sql`SELECT DISTINCT ON (reviewer_index) status,message FROM malm.analyses
+      sql`SELECT DISTINCT ON (reviewer_index) reviewer_index,status,message FROM malm.analyses
         WHERE org_id=${org} AND execution_id=${execution}
         ORDER BY reviewer_index,created_at DESC,id DESC`,
     )
@@ -31,10 +31,17 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
 
 const stageState = (execution: Execution, open: number, started: boolean): StageState => {
   const { status } = execution;
-  if (status === 'completed' || status === 'failed' || status === 'cancelled') {
+  if (status === 'completed') {
     return status;
   }
-  return started ? (open === 0 ? 'completed' : 'running') : 'not_started';
+  if (!started) {
+    return 'not_started';
+  }
+  return status === 'failed' || status === 'cancelled'
+    ? status
+    : open === 0
+      ? 'completed'
+      : 'running';
 };
 
 const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow[]): Stages => {
@@ -94,7 +101,7 @@ const buildFailure = (
         stage: 'analysis',
         code: 'ANALYSIS_FAILED',
         message: failedAnalysis.message ?? 'The analysis failed.',
-        next: `Run malm analysis start --evaluation ${execution.evaluation_id} --execution ${execution.id} --replace to analyze again.`,
+        next: `Run malm analysis start --evaluation ${execution.evaluation_id} --execution ${execution.id} --reviewer ${String(failedAnalysis.reviewer_index)} --replace --dry-run to preview a fresh analysis.`,
       }
     : null;
 };
@@ -115,7 +122,7 @@ export const buildExecutionStatus = (
   return {
     stage,
     stages,
-    verdict: !ended.has(stages.review.state)
+    verdict: !(ended.has(stages.review.state) || ended.has(execution.status))
       ? null
       : verdicts.failed > 0
         ? ('failed' as const)

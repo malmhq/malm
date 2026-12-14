@@ -108,7 +108,7 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
   });
   const done = execution('completed');
   const withAnalysis = (status: 'running' | 'completed' | 'error', message: string | null = null) =>
-    buildExecutionStatus(done, graded, [{ status, message }]);
+    buildExecutionStatus(done, graded, [{ reviewer_index: 1, status, message }]);
   expect(buildExecutionStatus(done, graded, [])).toMatchObject({
     stage: 'analysis',
     verdict: 'failed',
@@ -135,7 +135,7 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
       stage: 'analysis',
       code: 'ANALYSIS_FAILED',
       message: 'Reviewer crashed.',
-      next: `Run malm analysis start --evaluation ${evaluation} --execution ${id} --replace to analyze again.`,
+      next: `Run malm analysis start --evaluation ${evaluation} --execution ${id} --reviewer 1 --replace --dry-run to preview a fresh analysis.`,
     },
   });
 });
@@ -160,7 +160,7 @@ test('a failed preparation is a failed trials stage with the controller cause', 
     stage: 'done',
     stages: {
       trials: { state: 'failed', done: 0, total: 3, failed: 3 },
-      review: { state: 'failed', done: 0, total: 3, failed: 0 },
+      review: { state: 'not_started', done: 0, total: 3, failed: 0 },
       analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
     },
     verdict: 'incomplete',

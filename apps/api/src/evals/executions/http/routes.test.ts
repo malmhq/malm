@@ -3,11 +3,6 @@ import { organizationSchema } from '@malm/contracts';
 import { executionSubmissionSchema } from '@malm/eval-contracts';
 import { expect, test, vi } from 'vitest';
 
-const records = vi.hoisted(() => ({ readExecutionEvaluationId: vi.fn() }));
-vi.mock('../records.ts', async (importOriginal) => ({
-  ...(await importOriginal()),
-  readExecutionEvaluationId: records.readExecutionEvaluationId,
-}));
 import { createObjectStore } from '@malm/object-storage';
 import { executionRoutes } from './routes.ts';
 import { tenantClient } from '../../../database/tenant-client.fixture.ts';

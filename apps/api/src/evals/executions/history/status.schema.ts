@@ -83,6 +83,7 @@ export type ExecutionReviewState = z.infer<typeof executionReviewStatusRowSchema
 
 /** One analysis of an execution, as far as its status object needs. */
 export const executionAnalysisRowSchema = z.object({
+  reviewer_index: z.number().int().nonnegative(),
   status: analysisStatusSchema.shape.status,
   message: z.string().nullable(),
 });

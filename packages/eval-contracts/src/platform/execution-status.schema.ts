@@ -185,7 +185,6 @@ export const executionTrialProgressSchema = z
     effective_concurrency: z.number().int().positive().optional(),
     admitted_pending: z.number().int().nonnegative().optional(),
     materialized: z.number().int().nonnegative().optional(),
-    wait: executionWaitSchema.optional(),
     admission_blocker: z
       .object({ code: z.string(), message: z.string() })
       .strict()
@@ -198,7 +197,6 @@ export const executionTrialProgressSchema = z
       counts.retained <= counts.total &&
       (counts.materialized === undefined || counts.materialized <= counts.total) &&
       (counts.admitted_pending === undefined || counts.admitted_pending <= counts.retained) &&
-      (counts.wait === undefined || counts.wait.trials <= counts.retained) &&
       executionStatusSchema.options.reduce((sum, status) => sum + counts[status], 0) ===
         counts.total,
     'Trial counts must account for the complete selection.',

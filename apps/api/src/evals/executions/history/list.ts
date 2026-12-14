@@ -29,7 +29,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
   const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
   const execution = await readExecutionRow(client, org, evaluation_id, id);
   if (!execution) {
-    return null;
+    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
   const { stage, verdict } = await readExecutionStatus(client, {
     org,
@@ -62,12 +62,13 @@ const readPage = async (
   const evaluation = query.evaluation_id;
   const cursor = decodeCursor(query.cursor);
   return (
-    await client.execute(sql`SELECT id,evaluation_id,
-      to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
-     FROM malm.executions
-     WHERE org_id=${org}${evaluation ? sql` AND evaluation_id=${evaluation}` : sql``}
-       AND (${cursor?.created_at ?? null}::timestamptz IS NULL OR (created_at,id)<(${cursor?.created_at ?? null}::timestamptz,${cursor?.id ?? null}::uuid))
-     ORDER BY created_at DESC,id DESC LIMIT ${query.limit + 1}`)
+    await client.execute(sql`SELECT e.id,e.evaluation_id,
+      to_char(e.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
+     FROM malm.executions e
+     JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
+     WHERE e.org_id=${org}${evaluation ? sql` AND e.evaluation_id=${evaluation}` : sql``}
+       AND (${cursor?.created_at ?? null}::timestamptz IS NULL OR (e.created_at,e.id)<(${cursor?.created_at ?? null}::timestamptz,${cursor?.id ?? null}::uuid))
+     ORDER BY e.created_at DESC,e.id DESC LIMIT ${query.limit + 1}`)
   ).rows;
 };
 
@@ -82,10 +83,7 @@ export const listExecutions = async (
   const rows = await readPage(client, org, query);
   const items = [];
   for (const row of rows.slice(0, query.limit)) {
-    const item = await listItem(client, org, row);
-    if (item) {
-      items.push(item);
-    }
+    items.push(await listItem(client, org, row));
   }
   const last = items.at(-1);
   return { items, next_cursor: rows.length > query.limit && last ? encodeCursor(last) : null };
