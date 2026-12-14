@@ -938,10 +938,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
         const resumed = await get(`/v1/orgs/${org}/executions/${claimedExecution}`);
         expect(resumed.statusCode, resumed.body).toBe(200);
-        const { status_detail: resumedDetail, ...resumedStatus } = executionSchema.parse(
-          resumed.json(),
-        );
-        expect(resumedStatus).toStrictEqual({
+        expect(executionSchema.parse(resumed.json())).toStrictEqual({
           ...(await stored(claimedExecution)),
           stage: 'trials',
           stages: {
@@ -952,7 +949,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           verdict: null,
           failure: null,
         });
-        expect(resumedDetail).toMatchObject({ total: 1, trials: { preparing: 1 } });
         // Nothing was lost or duplicated: three executions, one attempt each, and the other
         // organization still has its own untouched queued work.
         expect(
