@@ -1,4 +1,5 @@
-import { evalAgentCredentialEnv, type EvalAgent } from '@malm/eval-contracts';
+import type { EvalAgent } from '@malm/eval-contracts';
+import { requireCredentialEnv } from '../shared/credential-env.ts';
 import { harborAgentConfigurationSchema } from '../../execution/harbor/schemas/harbor-evaluation-job.schema.ts';
 import { claudeInstallation, claudeVersion } from './installation.ts';
 
@@ -21,7 +22,7 @@ export const configureClaudeAgent = (
           ? { mounted_oauth_token_path: mountPath }
           : {
               direct_credential: {
-                source: evalAgentCredentialEnv(agent),
+                source: requireCredentialEnv(agent),
                 target,
               },
             }),

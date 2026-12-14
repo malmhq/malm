@@ -83,12 +83,12 @@ export const deliveredPlanLogin = async ({
   executionId,
   directory,
 }: {
-  plan: PlanAuth | null | undefined;
+  plan: PlanAuth;
   provider: string;
   executionId: string;
   directory: string;
 }): Promise<{ plan: PlanAuth; file: string } | undefined> => {
-  if (!plan || provider !== dockerSandboxProvider) {
+  if (provider !== dockerSandboxProvider) {
     return undefined;
   }
   await waitForCliPlanLogin(plan, executionId);

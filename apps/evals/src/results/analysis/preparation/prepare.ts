@@ -86,7 +86,7 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
       }
       first ??= execution;
       const scenario = input.config.scenarios.find((item) => item.id === trial.scenario_id);
-      const agent = input.config.agents[trial.coding_agent_index];
+      const agent = input.config.agents.trials[trial.coding_agent_index];
       if (!scenario || !agent) {
         throw new Error('Analysis trial is outside its frozen configuration.');
       }
@@ -275,7 +275,7 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
         finished_at: trial.finished_at,
         coding_agent: agent.kind,
         model: agent.model,
-        auth_method: 'api-key' as const,
+        auth_method: agent.auth.kind,
         result,
         grade_status: grade ? ('available' as const) : ('unavailable' as const),
         trace: trace ? { status: 'available' as const, path } : { status: 'unavailable' as const },
@@ -320,7 +320,7 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
     throw new Error('No retained native evidence is available for analysis.');
   }
   for (const entry of input.unavailable) {
-    const agent = input.config.agents[entry.coding_agent_index];
+    const agent = input.config.agents.trials[entry.coding_agent_index];
     if (!agent || entry.checkpoint) {
       throw new Error('Unavailable trial metadata is inconsistent.');
     }
@@ -332,7 +332,7 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
       execution_status: 'not_started',
       coding_agent: agent.kind,
       model: agent.model,
-      auth_method: 'api-key',
+      auth_method: agent.auth.kind,
       result: 'not_graded',
       grade_status: 'unavailable',
       trace: { status: 'unavailable' },
@@ -369,10 +369,10 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
           : input.config.interface.kind,
       candidate: { kind: first.candidate.kind, ...first.candidate.identity },
       summary: summary(trials),
-      coding_agents: input.config.agents.map((agent) => ({
+      coding_agents: input.config.agents.trials.map((agent) => ({
         coding_agent: agent.kind,
         model: agent.model,
-        auth_method: 'api-key',
+        auth_method: agent.auth.kind,
         summary: summary(
           trials.filter(
             (trial) => trial.coding_agent === agent.kind && trial.model === agent.model,

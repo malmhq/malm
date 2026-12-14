@@ -36,7 +36,11 @@ const collectionRoutes = (
       const body = executionSelectionSchema.parse(request.body);
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
       return withTenant(request, (client, org) =>
-        previewExecution(client, org, { body, evaluationId }),
+        previewExecution(client, org, {
+          body,
+          evaluationId,
+          localPlanSecrets: options.localPlanSecrets === true,
+        }),
       );
     },
   );

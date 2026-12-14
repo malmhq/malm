@@ -28,7 +28,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
     expect.assert(expectation);
     const requirement = scenario.requirements?.[0];
     expect.assert(requirement);
-    const reviewer = fixture.config.agents[0];
+    const reviewer = fixture.config.agents.trials[0];
     expect.assert(reviewer);
     const harborTrialId = randomUUID();
     await saveTrialRecord(fixture.directory, { ...trial, harbor_trial_id: harborTrialId });

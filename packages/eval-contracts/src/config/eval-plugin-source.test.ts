@@ -10,13 +10,15 @@ const hostedSetupConfig = {
     product: { id: 'example-plugin', name: 'Example plugin' },
   },
   env: { EXAMPLE_API_KEY: { kind: 'env' as const, from_env: 'EXAMPLE_API_KEY' } },
-  agents: [
-    {
-      kind: 'claude' as const,
-      model: 'claude-sonnet-5-5',
-      auth: { kind: 'api-key' as const, key_env: 'EXAMPLE_API_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'claude' as const,
+        model: 'claude-sonnet-5-5',
+        auth: { kind: 'api-key' as const, key_env: 'EXAMPLE_API_KEY' },
+      },
+    ],
+  },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: [
     {

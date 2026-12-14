@@ -33,9 +33,10 @@ sidebarTitle: 'FAQ'
     OpenCode a DeepSeek key. List several agents in one eval to compare them.
   </Accordion>
   <Accordion title="Can I use my Claude subscription instead of an API key?">
-    On the local server with local Docker, yes: `malm eval execute` uses a saved Claude or ChatGPT
-    plan login instead of the `model` secret. A plan run on a hosted sandbox provider is refused
-    with `SANDBOX_FEATURE_UNSUPPORTED` and asks for an API key, added with
+    On the local server with local Docker, yes: set an agent's `auth` to `claude-plan` or
+    `chatgpt-plan` in `eval.json`, after saving the login. A saved login is never used unless
+    `eval.json` names it. A plan run on a hosted sandbox provider is refused with
+    `SANDBOX_FEATURE_UNSUPPORTED`; use `"kind": "api-key"` and add the key with
     `malm secrets add <provider> --use model`. See [Run an eval](/guides/run-an-eval#plan-logins).
   </Accordion>
   <Accordion title="What is the admin password?">

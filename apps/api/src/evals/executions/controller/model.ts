@@ -1,8 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import { join } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
-import { agentExecutionsOnPlan } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
+import { evalAgentPlan } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { rehearsalModelFixture } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
@@ -73,8 +73,6 @@ type ModelCredentialRequest = {
   agent: EvalAgent;
   directory: string;
   existingOnly?: boolean;
-  /** The plan login this execution runs on; only its own agent kind skips the provider secret. */
-  plan?: PlanAuth | null;
 };
 
 const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
@@ -125,16 +123,14 @@ const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) 
 /**
  * The single function the controller calls for a model credential. It reads the
  * organization's `model` secret named after the agent's provider, so an absent
- * or disabled secret refuses the run. Only an agent
- * of the execution's plan kind skips the provider secret; every other agent
- * keeps its provider route.
+ * or disabled secret refuses the run. An agent that names a plan login in
+ * eval.json skips the provider secret; every API-key agent keeps its route.
  */
 export const controllerModelCredential = async (request: ModelCredentialRequest) => {
   if (rehearsalModelFixture(request.config)) {
     return rehearsalModelCredential(request.config);
   }
-  const planAgent = agentExecutionsOnPlan(request.plan, request.agent);
-  const secret = planAgent
+  const secret = evalAgentPlan(request.agent)
     ? undefined
     : await controllerModelSecret({
         pool: request.pool,

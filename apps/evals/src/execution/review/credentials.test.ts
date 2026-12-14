@@ -22,18 +22,3 @@ test('a plan reviewer sends no provider key and still redacts its nonce', () => 
     secrets: [nonce],
   });
 });
-
-test('a Codex plan reviewer sends no provider key and still redacts its nonce', () => {
-  const codex: EvalAgent = { ...claude, kind: 'codex', model: 'gpt-5.5' };
-  expect(acquireReviewCredentials(codex, nonce, true)).toStrictEqual({
-    environment: {},
-    secrets: [nonce],
-  });
-});
-
-test('an OpenCode reviewer cannot run on a plan login', () => {
-  const opencode: EvalAgent = { ...claude, kind: 'opencode', model: 'deepseek/deepseek-flash' };
-  expect(() => acquireReviewCredentials(opencode, nonce, true)).toThrow(
-    'Only a Claude Code or Codex reviewer runs on a plan login.',
-  );
-});

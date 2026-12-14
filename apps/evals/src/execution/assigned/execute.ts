@@ -63,7 +63,7 @@ const executionSettings = ({
   ...(input.model_credentials ? { modelCredentials: input.model_credentials } : {}),
   ...(input.task_enforcement ? { taskEnforcement: input.task_enforcement } : {}),
   ...(input.provider ? { provider: input.provider } : {}),
-  ...(input.plan_login ? { planLogin: input.plan_login } : {}),
+  ...(input.plan_logins ? { planLogins: input.plan_logins } : {}),
 });
 
 export const executeAssignedEvaluation = async (
@@ -89,7 +89,6 @@ export const executeAssignedEvaluation = async (
   const execution = await createEvalRun({
     config: input.config,
     candidate: input.candidate,
-    ...(input.plan_login ? { authMethod: input.plan_login.plan } : {}),
     trials: selected.map(({ trial_id, scenario_id, coding_agent_index, repetition }) => ({
       trial_id,
       scenario_id,

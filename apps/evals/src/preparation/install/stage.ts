@@ -241,7 +241,7 @@ const inspectedPlugin = async (
     throw new Error('A plugin project requires a plugin interface.');
   }
   const plugin = await inspectPlugin(path, config.interface);
-  requirePluginCompatibility(config.agents, plugin.format);
+  requirePluginCompatibility(config.agents.trials, plugin.format);
   return plugin;
 };
 

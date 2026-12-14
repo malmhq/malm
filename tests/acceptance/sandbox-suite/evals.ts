@@ -51,7 +51,7 @@ const describeEvalMismatch = (pick: SuiteEvalPick, problem: string) =>
   `${pick.name}: ${problem}. The shared suite starts from the canary evals; update tests/acceptance/sandbox-suite/evals.ts with the canary change.`;
 
 const hasOneAgent = (pick: SuiteEvalPick, config: SuiteEvalConfig) =>
-  config.agents.length === 1 && config.agents[0]?.kind === pick.agentKind;
+  config.agents.trials.length === 1 && config.agents.trials[0]?.kind === pick.agentKind;
 const hasOneTrial = (config: SuiteEvalConfig) =>
   config.settings.concurrency === 1 && config.settings.repetitions === 1;
 

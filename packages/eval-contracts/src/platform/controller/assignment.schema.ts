@@ -47,10 +47,13 @@ const assignmentShape = z
     /** A Harbor sandbox provider: the controller drives it one attempt at a time. */
     provider: providerSandboxSettingsSchema.optional(),
     /**
-     * A plan login the controller delivers into a local Docker sandbox: the
-     * plan kind and the private host file the sandbox agent uploads.
+     * The plan logins the controller delivers into a local Docker sandbox: each
+     * plan kind and the private host file the sandbox agent of that kind uploads.
      */
-    plan_login: z.object({ plan: planAuthSchema, file: planLoginFileSchema }).strict().optional(),
+    plan_logins: z
+      .array(z.object({ plan: planAuthSchema, file: planLoginFileSchema }).strict())
+      .max(2)
+      .optional(),
     environment: z.record(z.string(), z.string()),
   })
   .strict();
@@ -86,7 +89,7 @@ const bindingAgent = (work: Assignment, binding: z.infer<typeof trialModelCreden
   );
   return {
     trial,
-    agent: trial && work.config.agents[trial.coding_agent_index],
+    agent: trial && work.config.agents.trials[trial.coding_agent_index],
   };
 };
 

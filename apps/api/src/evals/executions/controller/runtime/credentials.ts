@@ -1,18 +1,19 @@
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
-import type { ControllerScope } from '@malm/eval-contracts';
+import type { ControllerScope, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { deliveredPlanLogin } from '../plan-login.ts';
 import { prepareProviderRuntime } from './provider-runtime.ts';
 import type { RuntimeMember } from './members.ts';
 
-/** The credentials a runtime starts with: its provider intent and any delivered plan login. */
+/** The credentials a runtime starts with: its provider intent and any delivered plan logins. */
 export const prepareRuntimeCredentials = async ({
   config,
   pool,
   scope,
   shutdown,
   member,
+  plans,
   launchSecretValues,
 }: {
   config: ExecutionControllerConfig;
@@ -20,6 +21,8 @@ export const prepareRuntimeCredentials = async ({
   scope: ControllerScope;
   shutdown: AbortSignal;
   member: RuntimeMember;
+  /** The distinct plan logins the runtime's members run on. */
+  plans: PlanAuth[];
   launchSecretValues: string[];
 }) => {
   const provider = await prepareProviderRuntime({
@@ -30,11 +33,17 @@ export const prepareRuntimeCredentials = async ({
     member,
     launchSecretValues,
   });
-  const planLogin = await deliveredPlanLogin({
-    plan: member.work.plan,
-    provider: provider.name,
-    executionId: scope.execution_id,
-    directory: join(member.root, 'plan-login'),
-  });
-  return { provider, planLogin };
+  const planLogins = [];
+  for (const plan of plans) {
+    const login = await deliveredPlanLogin({
+      plan,
+      provider: provider.name,
+      executionId: scope.execution_id,
+      directory: join(member.root, 'plan-login'),
+    });
+    if (login) {
+      planLogins.push(login);
+    }
+  }
+  return { provider, planLogins };
 };

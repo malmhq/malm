@@ -11,13 +11,15 @@ export const config = {
   source: { kind: 'local' as const, path: 'example-cli' },
   interface: { kind: 'cli' as const, command: 'example' },
   env: { EXAMPLE_API_KEY: { kind: 'env' as const, from_env: 'EXAMPLE_API_KEY' } },
-  agents: [
-    {
-      kind: 'codex' as const,
-      model: 'gpt-5.5',
-      auth: { kind: 'api-key', key_env: 'EXAMPLE_API_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'codex' as const,
+        model: 'gpt-5.5',
+        auth: { kind: 'api-key', key_env: 'EXAMPLE_API_KEY' },
+      },
+    ],
+  },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: [
     {

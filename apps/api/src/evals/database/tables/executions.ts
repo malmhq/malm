@@ -15,9 +15,7 @@ import {
   executionStatusSchema,
   hostedEvalConfigSchema,
   inputReferenceSchema,
-  planAuthSchema,
 } from '@malm/eval-contracts';
-import type { PlanAuth } from '@malm/eval-contracts';
 
 import { api, malm, executionController, operator } from './roles.ts';
 import { organizations } from './organizations.ts';
@@ -44,8 +42,6 @@ export const executions = malm
       inputs: typedJson(inputReferenceSchema, 'executions.inputs'),
       selection: typedJson(storedExecutionSelectionSchema, 'executions.selection').notNull(),
       status: text('status').$type<ExecutionStatus>().notNull(),
-      /** The plan login this execution runs on; null means every agent uses a provider API key. */
-      plan: text('plan').$type<PlanAuth>(),
       current_request_id: uuid('current_request_id'),
       materialized_count: bigint('materialized_count', { mode: 'number' }).default(0).notNull(),
       is_materialized: boolean('is_materialized').default(true).notNull(),
@@ -89,10 +85,6 @@ export const executions = malm
         ),
       ),
       check('executions_materialized_count_check', sql`${table.materialized_count} >= 0`),
-      check(
-        'executions_plan_check',
-        sql.raw(`plan IS NULL OR plan IN (${enumValues(planAuthSchema)})`),
-      ),
       foreignKey({
         name: 'executions_org_id_fkey',
         columns: [table.org_id],

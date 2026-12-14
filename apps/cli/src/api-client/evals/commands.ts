@@ -64,7 +64,9 @@ const registerEvaluationReads = (
           ['Scenarios', String(evaluation.config.scenarios.length)],
           [
             'Agents',
-            evaluation.config.agents.map((agent) => `${agent.kind} · ${agent.model}`).join('; '),
+            evaluation.config.agents.trials
+              .map((agent) => `${agent.kind} · ${agent.model}`)
+              .join('; '),
           ],
           ['Updated', evaluation.updated_at],
         ],

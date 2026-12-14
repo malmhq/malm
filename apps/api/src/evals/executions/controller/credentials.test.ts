@@ -328,13 +328,15 @@ test('a target credential cannot reuse the scenario observer secret', async () =
     source: { kind: 'npm', package: 'example', version: '1.0.0' },
     interface: { kind: 'cli', command: 'example' },
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, TARGET: observer },
-    agents: [
-      {
-        kind: 'codex',
-        model: 'gpt-5.5',
-        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'codex',
+          model: 'gpt-5.5',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {

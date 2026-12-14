@@ -2,7 +2,7 @@ import { chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
-import { evalAgentCredentialEnv } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalAgentPlans, evalModelAgents } from '@malm/eval-contracts';
 import type {
   ControllerScope,
   EvalAgent,
@@ -25,7 +25,7 @@ export type RuntimeMember = {
   agent: EvalAgent;
   targets: Awaited<ReturnType<typeof controllerTargetCredentials>>;
   model: Awaited<ReturnType<typeof controllerModelCredential>>;
-  modelName: string;
+  modelName: string | undefined;
   credential: string;
   cancel: AbortController;
   requested: boolean;
@@ -59,14 +59,17 @@ const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: 
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
   await chmod(join(root, 'control'), 0o700);
   const work = await readControllerWork(setup.pool, owned);
-  if (work.plan && setup.config.LOCAL_PLAN_SECRETS !== '1') {
+  if (
+    evalAgentPlans(evalModelAgents(work.config)).length > 0 &&
+    setup.config.LOCAL_PLAN_SECRETS !== '1'
+  ) {
     throw new ApiError(
       409,
       'TRIAL_PLAN_UNSUPPORTED',
       'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
-  const agent = selectedAgent(work.config.agents, work.attempt);
+  const agent = selectedAgent(work.config.agents.trials, work.attempt);
   if (!agent) {
     throw new Error('Controller selected an unavailable agent.');
   }
@@ -104,7 +107,6 @@ const memberCredentials = async (
     agent,
     directory: root,
     existingOnly: false,
-    plan: work.plan,
   });
   launchSecretValues.push(model.nonce);
   return { targets, model };
@@ -155,7 +157,6 @@ const sharedFingerprint = (member: RuntimeMember) => {
         config,
         candidate,
         resources,
-        plan: member.work.plan,
       },
       targets: { environment, candidate_env, secrets, policy },
       network: member.model.network,

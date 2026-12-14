@@ -213,7 +213,7 @@ const readReadyRows = async (
       a.status AS status,
       coalesce(a.may_have_started, false) AS task_may_have_started,
       CASE WHEN s.trial_id IS NULL THEN NULL ELSE
-        (split_part(s.trial_id,'-',2)::int * jsonb_array_length(e.config->'agents')
+        (split_part(s.trial_id,'-',2)::int * jsonb_array_length(e.config->'agents'->'trials')
           + s.coding_agent_index::int)
           * (e.config->'settings'->>'repetitions')::int + s.repetition::int - 1
       END AS ordinal,

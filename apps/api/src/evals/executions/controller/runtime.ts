@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
 import { parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { controllerAgentActivitySchema } from '@malm/eval-contracts';
+import { controllerAgentActivitySchema, evalAgentPlans } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
@@ -112,12 +112,14 @@ const openOwnedRuntime = async ({
     })),
   );
   const first = primaryRuntimeMember(members, scope);
-  const { provider, planLogin } = await prepareRuntimeCredentials({
+  const { provider, planLogins } = await prepareRuntimeCredentials({
     config,
     pool,
     scope,
     shutdown,
     member: first,
+    // The runtime child configures every trial agent, so it needs each of their plan logins.
+    plans: evalAgentPlans(first.work.config.agents.trials),
     launchSecretValues,
   });
   const assignment = await prepareRuntimeAssignment({
@@ -131,7 +133,7 @@ const openOwnedRuntime = async ({
     runtime,
     stdio,
     provider,
-    ...(planLogin ? { planLogin } : {}),
+    planLogins,
   });
   const session = openRuntimeSession({
     config,

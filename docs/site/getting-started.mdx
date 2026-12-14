@@ -80,16 +80,18 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
           "1.2.3"
         ]
       },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "claude-sonnet-5-5",
-          "auth": {
-            "key_env": "ANTHROPIC_API_KEY",
-            "kind": "api-key"
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "claude-sonnet-5-5",
+            "auth": {
+              "key_env": "ANTHROPIC_API_KEY",
+              "kind": "api-key"
+            }
           }
-        }
-      ],
+        ]
+      },
       "env": {
         "ANTHROPIC_API_KEY": {
           "kind": "env",
@@ -130,6 +132,8 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
       ]
     }
     ```
+
+    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (local Docker only). See [eval.json](/guides/run-an-eval#plan-logins).
 
     For your own product, run `malm eval setup --init` instead and edit `eval.json`: your interface and one task. The starter points at a placeholder MCP server. See [Set up an eval](/guides/set-up-an-eval).
 

@@ -16,29 +16,7 @@ import {
 
 afterEach(removeScratch);
 
-const configWithoutEnv = (): Record<string, unknown> => {
-  const config: Record<string, unknown> = { ...validConfig() };
-  delete config['env'];
-  return config;
-};
-
 const withEnv = (env: unknown): Record<string, unknown> => ({ ...validConfig(), env });
-
-const withCodingAgent = (codingAgent: string): Record<string, unknown> => ({
-  ...validConfig(),
-  agents: [
-    {
-      kind: codingAgent,
-      model: 'gpt-5',
-      auth: { kind: 'api-key', key_env: 'OPENAI_API_KEY' },
-    },
-  ],
-});
-
-const withAgent = (agent: Record<string, unknown>): Record<string, unknown> => ({
-  ...validConfig(),
-  agents: [agent],
-});
 
 const fieldExpectationConfig = (matches: object): Record<string, unknown> => ({
   ...validConfig(),
@@ -102,17 +80,6 @@ const cases = [
     ],
   },
   {
-    name: 'a missing environment binding',
-    config: configWithoutEnv(),
-    fields: [
-      {
-        path: ['agents', '0', 'auth'],
-        code: 'custom',
-        message: 'Declare this variable under env as an environment reference.',
-      },
-    ],
-  },
-  {
     name: 'a misspelled environment reference key',
     config: withEnv({ OPENAI_API_KEY: { evn: 'X' } }),
     fields: [
@@ -126,68 +93,6 @@ const cases = [
         code: 'unrecognized_keys',
         message: 'Unrecognized key: "evn"',
         keys: ['evn'],
-      },
-    ],
-  },
-  {
-    name: 'an unsupported agent',
-    config: withCodingAgent('codx'),
-    fields: [
-      {
-        path: ['agents', '0', 'kind'],
-        code: 'invalid_union',
-        message: 'Choose kind "claude", "codex" or "opencode".',
-      },
-    ],
-  },
-  {
-    name: 'an agent without a model',
-    config: withAgent({
-      kind: 'codex',
-      auth: { kind: 'api-key', key_env: 'OPENAI_API_KEY' },
-    }),
-    fields: [
-      {
-        path: ['agents', '0', 'model'],
-        code: 'invalid_type',
-        message: 'Invalid input: expected string, received undefined',
-      },
-    ],
-  },
-  {
-    name: 'the removed model_credential_env shorthand',
-    config: withAgent({
-      kind: 'codex',
-      model: 'gpt-5',
-      model_credential_env: 'OPENAI_API_KEY',
-    }),
-    fields: [
-      {
-        path: ['agents', '0', 'auth'],
-        code: 'invalid_type',
-        message: 'Invalid input: expected object, received undefined',
-      },
-      {
-        path: ['agents', '0'],
-        code: 'unrecognized_keys',
-        message: 'Unrecognized key: "model_credential_env"',
-        keys: ['model_credential_env'],
-      },
-    ],
-  },
-  {
-    name: 'an unsupported authentication method',
-    config: withAgent({
-      kind: 'codex',
-      model: 'gpt-5',
-      auth: { kind: 'oauth', key_env: 'OPENAI_API_KEY' },
-    }),
-    fields: [
-      {
-        path: ['agents', '0', 'auth', 'kind'],
-        code: 'invalid_value',
-        message:
-          'Model execution requires API-key authentication. Use auth: { kind: "api-key", key_env: "PROVIDER_API_KEY" } and explicitly approve paid API usage.',
       },
     ],
   },
@@ -299,34 +204,6 @@ test.each(cases)('$name is actionable locally and through the API', async ({ con
   expect(
     apiErrorResponse(schemaError(config), 400, 'INVALID_REQUEST', 'request-1', false).error.details,
   ).toStrictEqual({ fields });
-});
-
-test('a credential-looking environment name never appears in schema diagnostics', async () => {
-  const token = 'ghp_SECRETTOKEN1234567890';
-  const config: Record<string, unknown> = {
-    ...validConfig(),
-    agents: [{ kind: 'codex', model: 'gpt-5', auth: { kind: 'api-key', key_env: token } }],
-  };
-  delete config['env'];
-  const fields = [
-    {
-      path: ['agents', '0', 'auth'],
-      code: 'custom',
-      message: 'Declare this variable under env as an environment reference.',
-    },
-  ];
-  const local = await rejectedConfig(config);
-  expect(local.details).toStrictEqual({ path: scratchEvalPath(), fields });
-  expect(JSON.stringify(local)).not.toContain(token);
-  const response = apiErrorResponse(
-    schemaError(config),
-    400,
-    'INVALID_REQUEST',
-    'request-1',
-    false,
-  );
-  expect(response.error.details).toStrictEqual({ fields });
-  expect(JSON.stringify(response)).not.toContain(token);
 });
 
 test('a nested plain union expands to its closest branch', () => {

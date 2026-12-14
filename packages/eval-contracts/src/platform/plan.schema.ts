@@ -19,11 +19,14 @@ export const planDisplayName = (plan: PlanAuth): string =>
 export const planAgentName = (plan: PlanAuth): string =>
   plan === 'claude-plan' ? 'Claude Code' : 'Codex';
 
-/** Whether this agent runs on the plan login rather than an API key. */
-export const agentExecutionsOnPlan = (
-  plan: PlanAuth | null | undefined,
-  agent: { kind: string },
-): boolean => plan !== null && plan !== undefined && planAuthKind(plan) === agent.kind;
+/** The plan login an agent names in eval.json, or null when it pays with an API key. */
+export const evalAgentPlan = (agent: { auth: { kind: string } }): PlanAuth | null =>
+  planAuthSchema.safeParse(agent.auth.kind).data ?? null;
+
+/** Every plan login the agents name, once each. */
+export const evalAgentPlans = (agents: readonly { auth: { kind: string } }[]): PlanAuth[] => [
+  ...new Set(agents.flatMap((agent) => evalAgentPlan(agent) ?? [])),
+];
 
 /** The private login file the controller stages for a sandbox or reviewer. */
 export const planLoginFileSchema = z.string().startsWith('/').max(4096);

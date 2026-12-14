@@ -1,14 +1,13 @@
-import { evalAgentCredentialEnv } from '@malm/eval-contracts';
 import type { EvalConfig } from '@malm/eval-contracts';
 
-import { resolveEvaluationEnvironment } from '../../credentials.ts';
+import { modelCredentialNames, resolveEvaluationEnvironment } from '../../credentials.ts';
 
 /** Candidate settings exclude model-provider credentials and unresolved secrets. */
 export const candidateEnvironmentNames = (config: EvalConfig) => {
-  const modelCredentialNames = new Set(config.agents.map(evalAgentCredentialEnv));
+  const modelCredentials = new Set(modelCredentialNames(config));
   return Object.keys(config.env ?? {}).filter(
     (name) =>
-      !modelCredentialNames.has(name) &&
+      !modelCredentials.has(name) &&
       !(config.env?.[name] !== undefined && 'secret' in config.env[name]),
   );
 };

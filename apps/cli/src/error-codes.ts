@@ -10,6 +10,7 @@ export const cliErrorCodes = {
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
   AI_PROVIDER_CLI_FAILED: 'The Claude Code CLI could not be started.',
   AI_PROVIDER_CLI_MISSING: 'The Claude Code CLI is not installed or not on PATH.',
+  AI_PROVIDER_PLAN_MISSING: 'eval.json names a plan login that is not saved on this machine.',
   AI_PROVIDER_SECRET_FAILED: 'A plan login or Secret could not be checked, saved or removed.',
   AI_PROVIDER_SETUP_FAILED: 'claude setup-token did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',
