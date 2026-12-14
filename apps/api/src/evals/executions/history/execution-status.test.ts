@@ -172,3 +172,32 @@ test('a failed preparation is a failed trials stage with the controller cause', 
     },
   });
 });
+
+test('a stage that finished before the run failed or was cancelled keeps its own state', () => {
+  const mixed = detail({
+    total: 2,
+    trials: { completed: 1, failed: 1 },
+    reviews: { verified: 1 },
+    verdicts: { passed: 1, failed: 0, incomplete: 1 },
+  });
+  expect(buildExecutionStatus(execution('failed'), mixed, [])).toMatchObject({
+    stage: 'done',
+    stages: { trials: { state: 'completed' }, review: { state: 'completed' } },
+    verdict: 'incomplete',
+  });
+  expect(
+    buildExecutionStatus(
+      execution('unknown'),
+      detail({
+        total: 2,
+        trials: { completed: 1, unknown: 1 },
+        verdicts: { passed: 0, failed: 0, incomplete: 2 },
+      }),
+      [],
+    ),
+  ).toMatchObject({
+    stage: 'done',
+    stages: { trials: { state: 'failed' } },
+    verdict: 'incomplete',
+  });
+});

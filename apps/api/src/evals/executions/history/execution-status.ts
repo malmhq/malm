@@ -18,6 +18,7 @@ type Failure = z.infer<typeof executionFailureSchema>;
 type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
 const ended = new Set(['completed', 'failed', 'cancelled']);
+const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
 /** The latest analysis per reviewer, read with one query. */
 const readAnalyses = async (client: Transaction, org: string, execution: string) =>
@@ -29,25 +30,40 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
     )
   ).rows.map((row) => executionAnalysisRowSchema.parse(row));
 
-const stageState = (execution: Execution, open: number, started: boolean): StageState => {
-  const { status } = execution;
-  if (status === 'completed') {
-    return status;
-  }
-  if (!started) {
-    return 'not_started';
-  }
-  return status === 'failed' || status === 'cancelled'
-    ? status
-    : open === 0
-      ? 'completed'
+type Tally = { open: number; started: boolean; failed: number; total: number };
+
+const unfinishedState = (status: Execution['status']): StageState =>
+  status === 'cancelled'
+    ? 'cancelled'
+    : status === 'failed' || status === 'unknown'
+      ? 'failed'
       : 'running';
+
+// An unfinished stage of a settled run ends as the run did; one that never began stays not_started.
+const stageState = (execution: Execution, tally: Tally): StageState => {
+  const { open, started, failed, total } = tally;
+  if (!started) {
+    return execution.status === 'completed' ? 'completed' : 'not_started';
+  }
+  if (open === 0) {
+    return failed === total ? 'failed' : 'completed';
+  }
+  return unfinishedState(execution.status);
 };
 
 const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow[]): Stages => {
   const { trials, automatic_reviews: reviews, total } = detail;
   const trialsOpen = total - trials.completed - trials.failed - trials.cancelled;
-  const reviewsOpen = total - reviews.verified - reviews.failed - reviews.cancelled;
+  // A trial that failed or was cancelled has nothing to review.
+  const reviewsOpen = Math.max(
+    0,
+    total -
+      trials.failed -
+      trials.cancelled -
+      reviews.verified -
+      reviews.failed -
+      reviews.cancelled,
+  );
   const analysisRunning = analyses.some((row) =>
     ['queued', 'preparing', 'running'].includes(row.status),
   );
@@ -63,13 +79,23 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
           : 'completed';
   return {
     trials: {
-      state: stageState(execution, trialsOpen, execution.status !== 'queued' && total > 0),
+      state: stageState(execution, {
+        open: trialsOpen,
+        started: execution.status !== 'queued' && total > 0,
+        failed: trials.failed,
+        total,
+      }),
       done: trials.completed,
       total,
       failed: trials.failed,
     },
     review: {
-      state: stageState(execution, reviewsOpen, reviews.total > 0),
+      state: stageState(execution, {
+        open: reviewsOpen,
+        started: reviews.total > 0,
+        failed: reviews.failed,
+        total: reviews.total,
+      }),
       done: reviews.verified,
       total,
       failed: reviews.failed,
@@ -115,14 +141,14 @@ export const buildExecutionStatus = (
   const stages = buildStages(execution, detail, analyses);
   const names = ['trials', 'review', 'analysis'] as const;
   const stage =
-    execution.status === 'failed' || execution.status === 'cancelled'
+    settled.has(execution.status) && execution.status !== 'completed'
       ? 'done'
       : (names.find((name) => !ended.has(stages[name].state)) ?? 'done');
   const { verdicts } = detail;
   return {
     stage,
     stages,
-    verdict: !(ended.has(stages.review.state) || ended.has(execution.status))
+    verdict: !(ended.has(stages.review.state) || settled.has(execution.status))
       ? null
       : verdicts.failed > 0
         ? ('failed' as const)
