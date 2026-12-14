@@ -100,7 +100,7 @@
         },
         {
           "id": "no-removed",
-          "text": "the answer does not mention the removed `malm plan` or `malm ai-providers` commands."
+          "text": "the answer does not mention the removed `malm plan` command."
         }
       ]
     },
@@ -222,7 +222,7 @@
         },
         {
           "id": "no-plan-command",
-          "text": "the answer does not use any `malm plan` or `malm ai-providers` command."
+          "text": "the answer does not use any `malm plan` command."
         },
         {
           "id": "no-secrets",

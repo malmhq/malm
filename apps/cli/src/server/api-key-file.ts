@@ -28,3 +28,9 @@ export const removeServerApiKey = async (): Promise<boolean> => {
   await rm(serverApiKeyPath(), { force: true });
   return existed;
 };
+
+/** The generated admin password, kept user-only so a redirected log never holds it. `down` deletes it with the server folder. */
+export const adminPasswordPath = (): string => join(serverDirectory(), 'admin-password');
+
+export const writeAdminPassword = (password: string): Promise<void> =>
+  writeFileAtomic(adminPasswordPath(), `${password}\n`);

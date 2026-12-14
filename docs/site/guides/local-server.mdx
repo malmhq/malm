@@ -52,7 +52,7 @@ The API listens on `http://127.0.0.1:3100`.
 
 ## Admin account
 
-The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It prints the password once, on stderr only and never in `--json`. Save it for the web UI: Malm can't show it again, and a new one needs `malm server reset`, which deletes all data.
+The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path; stdout and `--json` never carry the password. In a terminal it also prints the password once on stderr. Read the file for the web UI: Malm can't show it again once the file is deleted, and a new one needs `malm server reset`, which deletes all data.
 
 The CLI doesn't sign in to this server. `up` saves a URL-scoped organization API key in a file only you can read, under `~/.malm/server/`, and the CLI reads it for the local server. `malm logout` deletes it and the next `server up` saves a new one; `down` and `reset` remove it too. `malm status` also checks this sign-in and the Node.js runtime. Other servers use `malm login`.
 

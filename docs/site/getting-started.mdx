@@ -48,7 +48,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm server up
     ```
 
-    It asks nothing. It prints the password for `admin@malm.local` once: save it for the web UI. The CLI is ready to use when `up` finishes.
+    It asks nothing. It saves the password for `admin@malm.local` to `~/.malm/server/admin-password` (mode 0600) and prints the path: read it for the web UI. The CLI is ready to use when `up` finishes.
 
     Trials run in local Docker on this machine by default. To run them in a hosted sandbox instead, store its key as a `sandbox` secret and select it with [malm sandboxes use](/reference/sandboxes).
 
