@@ -880,26 +880,19 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         }
         const otherRead = await get(`/v1/orgs/${other}/executions/${otherExecution}`, otherKey);
         expect(otherRead.statusCode, otherRead.body).toBe(200);
-        expect(executionSchema.parse(otherRead.json())).toStrictEqual({
+        const { status_detail: detail, ...otherStatus } = executionSchema.parse(otherRead.json());
+        expect(otherStatus).toStrictEqual({
           ...(await stored(otherExecution)),
-          progress: {
-            total: 1,
-            queued: 1,
-            preparing: 0,
-            running: 0,
-            finalizing: 0,
-            stopping: 0,
-            completed: 0,
-            failed: 0,
-            cancelled: 0,
-            unknown: 0,
-            retained: 0,
-            requested_concurrency: 1,
-            effective_concurrency: 1,
-            admitted_pending: 0,
-            materialized: 1,
+          stage: 'trials',
+          stages: {
+            trials: { state: 'not_started', done: 0, total: 1, failed: 0 },
+            review: { state: 'not_started', done: 0, total: 1, failed: 0 },
+            analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
           },
+          verdict: null,
+          failure: null,
         });
+        expect(detail).toMatchObject({ stage: 'queued', total: 1 });
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
 
         runOperator('resume');
