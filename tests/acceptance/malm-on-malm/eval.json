@@ -29,13 +29,6 @@
         "auth": {
           "kind": "claude-plan"
         }
-      },
-      {
-        "kind": "codex",
-        "model": "gpt-5.5",
-        "auth": {
-          "kind": "chatgpt-plan"
-        }
       }
     ],
     "reviewer": {

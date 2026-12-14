@@ -77,7 +77,7 @@ test('the two must-fail evals breach a call limit and a sequence', async () => {
   );
 });
 
-test('the malm-on-malm eval runs Claude Code and Codex on the published CLI', async () => {
+test('the malm-on-malm eval runs Claude Code on the published CLI', async () => {
   const raw = parseJson(await readFile('tests/acceptance/malm-on-malm/eval.json', 'utf8'));
   expect.assert(isJsonObject(raw));
   const config = evaluationSetupConfigSchema.parse(raw);
@@ -94,7 +94,7 @@ test('the malm-on-malm eval runs Claude Code and Codex on the published CLI', as
     scenarios: config.scenarios.map((scenario) => scenario.id),
   }).toStrictEqual({
     source: { kind: 'npm', package: '@malmhq/malm', version: cliVersion },
-    agents: ['claude', 'codex'],
+    agents: ['claude'],
     scenarios: [
       'author-vitest-eval',
       'answer-from-docs',
