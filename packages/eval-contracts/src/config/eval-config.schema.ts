@@ -152,6 +152,16 @@ const evalConfigBaseSchema = z
       ),
     env: z.record(envName, evalEnvValueSchema).describe(evalEnvDescription).optional(),
     agents: z.array(evalAgentSchema).min(1).superRefine(evalAgentPairRefinement),
+    reviewer: evalAgentSchema
+      .optional()
+      .describe(
+        'The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential.',
+      ),
+    analyst: evalAgentSchema
+      .optional()
+      .describe(
+        'The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential.',
+      ),
     settings: evalSettingsSchema.optional().default({ repetitions: 1, concurrency: 1 }),
     scenarios: z.array(evalScenarioSchema).min(1),
   })

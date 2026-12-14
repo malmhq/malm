@@ -11,7 +11,6 @@ import {
 } from './inputs.schema.ts';
 
 import { gradeSchema } from '../results/grade.schema.ts';
-import { planAuthSchema } from './plan.schema.ts';
 import { trialRecordSchema } from '../execution/trial-record.schema.ts';
 import {
   executionStatusSchema,
@@ -27,19 +26,12 @@ export const executionSelectionSchema = z
     trials: z.array(z.string().min(1).max(120)).min(1).optional(),
   })
   .strict();
-/**
- * An explicit authentication choice only. The credential itself is never part
- * of a submission; the CLI writes a per-execution login file the controller
- * reads, both under this machine's MALM_HOME.
- */
-export const executionAuthSchema = z.object({ method: planAuthSchema }).strict();
 export const executionSubmissionSchema = executionSelectionSchema
   .extend({
     evaluation_id: resourceIdSchema,
     request_id: resourceIdSchema,
     expected_revision: z.number().int().positive(),
     input_sha256: sha256Schema,
-    auth: executionAuthSchema.optional(),
   })
   .strict();
 export const trialSelectionSchema = z

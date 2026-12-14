@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { pluginSourceKinds } from './eval-source.schema.ts';
 
 const evalConfigRefineInputSchema = z.object({
-  agents: z.array(z.object({ auth: z.object({ key_env: z.string() }) })),
+  agents: z.array(
+    z.object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) }),
+  ),
+  reviewer: z
+    .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
+    .optional(),
+  analyst: z
+    .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
+    .optional(),
   env: z
     .record(z.string(), z.union([z.object({ kind: z.string() }), z.object({ secret: z.string() })]))
     .optional(),
@@ -118,16 +126,24 @@ const pluginSourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
 };
 
 const agentEnvIssues = (config: RefineInput, context: z.RefinementCtx) => {
-  config.agents.forEach((agent, index) => {
+  const named = [
+    ...config.agents.map((agent, index) => ({ agent, path: ['agents', index, 'auth'] })),
+    ...(config.reviewer ? [{ agent: config.reviewer, path: ['reviewer', 'auth'] }] : []),
+    ...(config.analyst ? [{ agent: config.analyst, path: ['analyst', 'auth'] }] : []),
+  ];
+  for (const { agent, path } of named) {
+    if (agent.auth.key_env === undefined) {
+      continue;
+    }
     const declared = config.env?.[agent.auth.key_env];
     if (!declared || !('kind' in declared) || declared.kind !== 'env') {
       context.addIssue({
         code: 'custom',
-        path: ['agents', index, 'auth'],
+        path,
         message: 'Declare this variable under env as an environment reference.',
       });
     }
-  });
+  }
 };
 
 const pluginRequirementIssues = (
