@@ -145,7 +145,9 @@ export const controllerModelCredential = async (request: ModelCredentialRequest)
   const nonce = modelNonce(request.owner);
   await storedModelNonce(request, nonce);
   return {
-    base_url: secret ? modelProviderOrigin[secret.provider] : modelProviderOrigin.anthropic,
+    base_url:
+      request.config.CONTROLLER_LOCAL_MODEL_URL ??
+      (secret ? modelProviderOrigin[secret.provider] : modelProviderOrigin.anthropic),
     nonce,
     network: {},
   };
