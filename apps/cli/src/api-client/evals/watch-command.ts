@@ -11,35 +11,23 @@ type WatchedExecution = Parameters<
 >[0];
 type WatchData = Awaited<ReturnType<typeof watchExecution>>['data'];
 
-const secondsSince = (startedAt: string) =>
-  String(Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000)));
+const observationLine = ({ status, observation }: WatchedExecution) =>
+  `${status}${observation?.progress ? ` · preparation: ${observation.progress.stage}` : ''}`;
 
-const observationKey = (execution: WatchedExecution) =>
-  JSON.stringify([
-    execution.status,
-    execution.observation?.progress?.stage,
-    execution.observation?.release,
-  ]);
-
-const observationUpdate = (execution: WatchedExecution) => {
-  const progress = execution.observation?.progress;
-  const elapsed =
-    progress && execution.status === 'preparing'
-      ? ` · ${secondsSince(progress.started_at)}s in stage`
-      : '';
-  return {
-    key: observationKey(execution),
-    line: `${execution.status}${progress ? ` · preparation: ${progress.stage}` : ''}${elapsed}`,
-  };
-};
-
-/** One progress line per state change; `key` decides when the state changed. */
-const progressUpdate = (execution: WatchedExecution) => {
-  if (execution.status_detail) {
-    const line = statusProgressLine(execution.status_detail);
-    return { key: line, line };
-  }
-  return observationUpdate(execution);
+/** One progress line per change; the line is its own change key. */
+const progressLine = (execution: WatchedExecution) => {
+  const { stage, stages } = executionStatus(execution);
+  const base = execution.status_detail
+    ? statusProgressLine(execution.status_detail)
+    : observationLine(execution);
+  const analysis = stages && stages.analysis.state !== 'not_started' ? stages.analysis : null;
+  return [
+    base,
+    `stage ${stage ?? 'unknown'}`,
+    analysis ? `analysis ${analysis.state} ${String(analysis.done)}/${String(analysis.total)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };
 
 const watchTone = (data: WatchData) =>
@@ -73,7 +61,6 @@ export const watchExecutionCommand = async (
   process.once('SIGINT', interrupt);
   try {
     let previous = '';
-    let lastPrintedAt = 0;
     const result = await watchExecution(account(), query, {
       signal: controller.signal,
       onUpdate: (execution) => {
@@ -85,11 +72,10 @@ export const watchExecutionCommand = async (
           }
           return;
         }
-        const { key, line } = progressUpdate(execution);
-        if (previous !== key || Date.now() - lastPrintedAt >= 60000) {
+        const line = progressLine(execution);
+        if (line !== previous) {
           process.stderr.write(line + '\n');
-          previous = key;
-          lastPrintedAt = Date.now();
+          previous = line;
         }
       },
     });

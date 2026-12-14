@@ -29,7 +29,7 @@ flowchart LR
 
 1. **CLI** (`apps/cli`, binary `malm`). Reads `eval.json`, uploads inputs and
    calls the API with `@malm/http-client`. `malm eval execute` starts an
-   execution; `malm execution watch|results` follow it.
+   execution; `malm execution show --watch` and `malm execution results` follow it.
 2. **API** (`apps/api`). A Fastify server. `POST /v1/orgs/:orgId/executions`
    validates the request and writes the `executions` and `execution_requests`
    rows, then returns 202. It does not call the controller.
