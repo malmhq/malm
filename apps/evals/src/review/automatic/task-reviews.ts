@@ -3,7 +3,6 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import {
   taskEvidenceHandoffSchema,
-  type AutomaticJudgmentState,
   type EvalScenario,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -17,6 +16,9 @@ import type { HostRequest } from './host-request.schema.ts';
 import { saveAutomaticReviewState } from './save-state.ts';
 import { freezeIndependentChecks } from '../../grading/independent/freeze-checks.ts';
 import { gradeIndependentTrial } from '../../grading/independent/grade-independent-trial.ts';
+
+/** The saved state of one task's automatic reviews. */
+type ReviewState = Parameters<typeof saveAutomaticReviewState>[1];
 
 // Keep the cause only once secrets are known, so it can be redacted.
 const snapshotError = (error: unknown, redact: ((value: string) => string) | undefined) =>
@@ -63,7 +65,7 @@ const initialState = (
   selection: ReturnType<typeof selectTaskReviews>,
   event: TaskEvidenceReady,
   trial: TrialRecord,
-): AutomaticJudgmentState => ({
+): ReviewState => ({
   version: 1,
   execution_id: selection.record.execution_id,
   trial_id: trial.trial_id,
@@ -90,7 +92,7 @@ const initialState = (
 const createStatePersister = (input: {
   run: TaskReviewInput['run'];
   path: string;
-  state: AutomaticJudgmentState;
+  state: ReviewState;
   trial: TrialRecord;
   event: TaskEvidenceReady;
 }) => {
@@ -146,7 +148,7 @@ const writeTaskOutcome = async (input: {
   await rename(temporary, outcomePath);
 };
 
-const markCancelled = (state: AutomaticJudgmentState) => {
+const markCancelled = (state: ReviewState) => {
   state.status = 'cancelled';
   state.finished_at = state.evidence_ready_at;
   state.reviews = state.reviews.map((review) => ({ ...review, status: 'cancelled' }));

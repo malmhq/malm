@@ -129,8 +129,7 @@
     "coding-agent": 1
   },
   "apps/api/src/evals/executions/controller/runtime/child-input.ts": {
-    "judge": 3,
-    "judge-type": 2
+    "judge": 2
   },
   "apps/api/src/evals/executions/controller/runtime/members.ts": {
     "coding-agent": 1
@@ -307,7 +306,7 @@
     "runs-identifier": 2
   },
   "apps/evals/src/execution/errors.ts": {
-    "run-type": 23
+    "run-type": 22
   },
   "apps/evals/src/execution/execute-finalize.ts": {
     "runs-identifier": 5
@@ -351,10 +350,8 @@
     "coding-agent": 3
   },
   "apps/evals/src/execution/plan-interruption-failure.ts": {
+    "coding-agent": 1,
     "run-type": 4
-  },
-  "apps/evals/src/execution/plan-login.test.ts": {
-    "runs-identifier": 2
   },
   "apps/evals/src/execution/review/backends/opencode_backend.py": {
     "judge": 3
@@ -602,7 +599,7 @@
     "run-type": 6
   },
   "apps/evals/src/results/interruption/interruption.integration.test.ts": {
-    "coding-agent": 6,
+    "coding-agent": 4,
     "run-type": 2,
     "runs-identifier": 2
   },
@@ -657,7 +654,6 @@
   "apps/evals/src/review/automatic/task-reviews.ts": {
     "coding-agent": 1,
     "judge": 1,
-    "judge-type": 2,
     "runs-identifier": 2
   },
   "apps/evals/src/review/concurrency.integration.test.ts": {
@@ -687,10 +683,6 @@
   "apps/evals/src/review/prepare-review-evidence.ts": {
     "judge": 1,
     "judge-type": 5
-  },
-  "apps/evals/src/review/provider-access.integration.test.ts": {
-    "coding-agent": 3,
-    "judge-constant": 1
   },
   "apps/evals/src/review/review-attempt.ts": {
     "judge": 1
@@ -823,9 +815,6 @@
   "packages/eval-contracts/src/index.ts": {
     "judge": 4
   },
-  "packages/eval-contracts/src/platform/analysis.schema.ts": {
-    "judge-type": 2
-  },
   "packages/eval-contracts/src/platform/checkpoint.schema.ts": {
     "judge": 4
   },
@@ -908,9 +897,6 @@
     "coding-agent": 1
   },
   "tests/flows/analysis/inventory.test.ts": {
-    "coding-agent": 1
-  },
-  "tests/flows/analysis/service-admission.integration.test.ts": {
     "coding-agent": 1
   },
   "tests/flows/analysis/service-ready-preview.integration.test.ts": {
