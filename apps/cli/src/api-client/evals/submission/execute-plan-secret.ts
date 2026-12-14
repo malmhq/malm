@@ -42,9 +42,9 @@ type PlanConfig = Parameters<typeof evalModelAgents>[0];
 export const planRoles = (config: PlanConfig): PlanRole[] =>
   (
     [
-      ['trials', config.agents],
-      ['reviewer', config.reviewer ? [config.reviewer] : []],
-      ['analyst', config.analyst ? [config.analyst] : []],
+      ['trials', config.agents.trials],
+      ['reviewer', config.agents.reviewer ? [config.agents.reviewer] : []],
+      ['analyst', config.agents.analyst ? [config.agents.analyst] : []],
     ] as const
   ).flatMap(([role, agents]) => evalAgentPlans(agents).map((plan) => ({ role, plan })));
 

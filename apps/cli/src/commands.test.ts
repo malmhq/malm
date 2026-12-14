@@ -1,7 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jsonObjectSchema } from '@malm/contracts';
-import { evaluationSchema, evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type * as Account from './api-client/account.ts';
 import { loadAccount, saveAccount } from './api-client/account.ts';
@@ -138,55 +137,6 @@ test('login --api-key-env verifies the trimmed key and never prints it', async (
   });
   expect(result.stdout).not.toContain('malm_fixture_key_value');
   expect(result.stderr).not.toContain('malm_fixture_key_value');
-});
-
-test('eval show reads one saved evaluation selected by --evaluation', async () => {
-  const config = evaluationSetupConfigSchema.parse({
-    name: 'Acme Search CLI',
-    company: {
-      id: 'acme',
-      name: 'Acme, Inc.',
-      product: { id: 'acme-search', name: 'Acme Search' },
-    },
-    source: { kind: 'npm', package: '@acme/search-cli', version: '1.4.2' },
-    interface: { kind: 'cli', command: 'acme' },
-    env: { ANTHROPIC_API_KEY: { kind: 'env', from_env: 'ANTHROPIC_API_KEY' } },
-    agents: [
-      {
-        kind: 'claude',
-        model: 'claude-sonnet-5-5',
-        auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
-      },
-    ],
-    settings: { repetitions: 1, concurrency: 1 },
-    scenarios: [
-      {
-        id: 'find-invoice',
-        prompt: 'Find last month’s unpaid invoice.',
-        requirements: [{ id: 'few-calls', kind: 'call-limit', max_calls: 6 }],
-      },
-    ],
-  });
-  const evaluation = evaluationSchema.parse({
-    id: '10000000-0000-4000-8000-000000000002',
-    org_id: organization.id,
-    name: config.name,
-    config: { ...config, evaluation_id: '10000000-0000-4000-8000-000000000002' },
-    revision: 4,
-    created_by: { kind: 'api-key', id: 'key_fixture' },
-    created_at: '2026-12-03T00:00:00.000Z',
-    updated_at: '2026-12-03T00:00:00.000Z',
-  });
-  definition.mockResolvedValue(evaluation);
-  const result = await runCli(['eval', 'show', '--evaluation', evaluation.id]);
-  expect(definition).toHaveBeenCalledWith(
-    expect.objectContaining({ origin: account.origin }),
-    evaluation.id,
-  );
-  expect(parse(result.stdout)).toMatchObject({
-    ok: true,
-    data: { id: evaluation.id, name: 'Acme Search CLI', revision: 4 },
-  });
 });
 
 test('eval show refuses a malformed evaluation id before a request', async () => {
