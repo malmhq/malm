@@ -2,9 +2,7 @@ import { z } from 'zod';
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
-const reference = z
-  .string()
-  .regex(/^ghcr\.io\/malmhq\/malm-[a-z-]+@sha256:[a-f0-9]{64}$/u);
+const reference = z.string().regex(/^ghcr\.io\/malmhq\/malm-[a-z-]+@sha256:[a-f0-9]{64}$/u);
 
 /** One runtime image and the agent CLIs it carries, as the sealed runtime catalog lists them. */
 export const runtimeImageSchema = z
