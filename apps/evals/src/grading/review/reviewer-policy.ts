@@ -79,43 +79,17 @@ const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions):
   return choice({ ...selected, model }, 'explicit');
 };
 
-const defaultReviewers = (access: EvalAgent[], taskModel: EvalAgent): ReviewerChoice[] => {
-  const choices: ReviewerChoice[] = [];
-  for (const client of ['codex', 'claude', 'opencode'] as const) {
-    const entry = credential(
-      access.filter(
-        (item) =>
-          item.kind === client && (client !== 'opencode' || item.model.startsWith('deepseek/')),
-      ),
-    );
-    if (entry) {
-      choices.push(choice({ ...entry, model: defaults[client] }, 'default'));
-    }
-  }
-  choices.push(choice(taskModel, 'task-model'));
-  return choices.filter(
-    (entry, index) =>
-      choices.findIndex(
-        (other) => JSON.stringify(other.reviewer) === JSON.stringify(entry.reviewer),
-      ) === index,
-  );
-};
-
-/** Review models are independent of the task matrix; credentials retain their configured billing method. */
+/** The reviewer eval.json names, else the trial's own agent; an explicit review option overrides it. */
 export const selectReviewers = (
   config: Pick<EvalConfig, 'agents' | 'reviewer' | 'analyst'>,
   task: EvalAgent,
   options: ReviewSelectionOptions,
 ): ReviewerChoice[] => {
-  const access = reviewAccess(evalModelAgents(config));
   if (options.codingAgent || options.model) {
-    return [explicitReviewer(access, options)];
+    return [explicitReviewer(reviewAccess(evalModelAgents(config)), options)];
   }
-  if (config.reviewer) {
-    // eval.json names the reviewer: nothing else is chosen for it.
-    return [choice(config.reviewer, 'task-model')];
-  }
-  return defaultReviewers(access, evalReviewerAgent(config, task));
+  // eval.json names the reviewer, or the trial's own agent reviews: nothing else is chosen.
+  return [choice(evalReviewerAgent(config, task), 'task-model')];
 };
 
 export const reviewConcurrency = (choices: ReviewerChoice[][], configured: number) =>

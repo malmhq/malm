@@ -25,6 +25,7 @@ import { acceptExecution } from './execute-response.ts';
 import type { executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
+import { selectedLocalServer } from '../../origin.ts';
 
 /** Accept the submission and store the plan login the controller will read. */
 const acceptWithPlanLogin = async ({
@@ -142,7 +143,11 @@ const submitEvaluation = async (
   const selection = selectionFor(options.trial);
   const saved = await savedReceipt(options, target);
   const { config } = await readDefinition(account, options.evaluation);
-  await requireSavedPlanLogins(config);
+  // Only a local server runs plans; any other server refuses them with its own blocker.
+  const local = await selectedLocalServer(accountOptions);
+  if (local) {
+    await requireSavedPlanLogins(config);
+  }
   const roles = planRoles(config);
   const plans = [...new Set(roles.map(({ plan }) => plan))];
   await dependencies.onWarnings?.(plans);
@@ -152,7 +157,14 @@ const submitEvaluation = async (
       analyst: config.analyst ?? config.agents[0],
     });
   }
-  return submitExecution(accountOptions, { target, options, selection, saved, plans, run });
+  return submitExecution(accountOptions, {
+    target,
+    options,
+    selection,
+    saved,
+    plans: local ? plans : [],
+    run,
+  });
 };
 
 export const executeEvaluation: typeof submitEvaluation = async (...args) => {

@@ -8,7 +8,7 @@ import {
   isReservedEnvironmentName,
   toJsonValue,
 } from '@malm/contracts';
-import { evalAgentCredentialEnv } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalModelAgents } from '@malm/eval-contracts';
 import type {
   EvalConfig,
   ControllerScope,
@@ -269,7 +269,8 @@ export const controllerTargetCredentials = async (
   const path = join(request.directory, 'target-credentials.json');
   const hash = canonicalJson(toJsonValue(evaluation)).hash;
   const configured = Object.entries(evaluation.env ?? {}).filter(
-    ([name]) => !evaluation.agents.some((agent) => evalAgentCredentialEnv(agent) === name),
+    ([name]) =>
+      !evalModelAgents(evaluation).some((agent) => evalAgentCredentialEnv(agent) === name),
   );
   const observerIds = new Set(observationConnectionReference(evaluation).map(({ id }) => id));
   const rows = configured.length ? await ownedTargetConnections(request) : [];

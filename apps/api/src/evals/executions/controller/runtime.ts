@@ -118,7 +118,8 @@ const openOwnedRuntime = async ({
     scope,
     shutdown,
     member: first,
-    plans: evalAgentPlans([...members.values()].map((member) => member.agent)),
+    // The runtime child configures every trial agent, so it needs each of their plan logins.
+    plans: evalAgentPlans(first.work.config.agents),
     launchSecretValues,
   });
   const assignment = await prepareRuntimeAssignment({
