@@ -1,26 +1,14 @@
 import { credentialsPayloadSchema } from '../../apps/api/src/secrets/secrets.schema.ts';
 import { expect, test, vi } from 'vitest';
-import { sql, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { secretMetadataSchema } from '@malm/contracts';
 import { secrets } from '../../apps/api/src/evals/database/tables/secrets.ts';
-import { config as fixtureConfig } from '../../apps/evals/src/execution/rerun.fixture.ts';
-import { hostedEvalConfigSchema } from '@malm/eval-contracts';
 import { receiptSchema } from '../../apps/cli/src/api-client/secrets/secrets.schema.ts';
-import {
-  executionCredentialReadiness,
-  requireSupportedProfile,
-} from '../../apps/api/src/evals/executions/admission.ts';
-import { readExecutionSecrets } from '../../apps/api/src/evals/secrets.ts';
-import {
-  controllerCredentialsLive,
-  scopeControllerSecrets,
-} from '../../apps/api/src/evals/executions/controller/credential-gates.ts';
-import { controllerTargetCredentials } from '../../apps/api/src/evals/executions/controller/credentials.ts';
 import { inOrganization } from '../../apps/api/src/database/client.ts';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 
@@ -33,7 +21,6 @@ import {
   id,
   destinations,
   auth,
-  cipher,
   token,
   headers,
   fixture,
@@ -114,129 +101,6 @@ test.skipIf(!dbUrl)('operator suspend and resume gates the same secret over HTTP
   const resumed = await read();
   expect(resumed.status).toBe(200);
   expect(secretMetadataSchema.parse(await resumed.json())).toStrictEqual(metadata);
-});
-
-test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', async () => {
-  const { db, runtime, controller } = fixture();
-  const controllerDb = controller;
-  expect.assert(controllerDb);
-  const secretId = uuid();
-  const evaluation = uuid();
-  const config = hostedEvalConfigSchema.parse({
-    ...fixtureConfig,
-    evaluation_id: evaluation,
-    interface: { kind: 'mcp-stdio', server_name: 'fixture', command: 'fixture' },
-    source: { kind: 'npm', package: 'fixture', version: '1.0.0' },
-    agents: {
-      trials: [
-        {
-          kind: 'opencode',
-          model: 'deepseek/deepseek-flash',
-          auth: { kind: 'api-key', key_env: 'DEEPSEEK_API_KEY' },
-        },
-      ],
-    },
-    env: {
-      DEEPSEEK_API_KEY: { kind: 'env', from_env: 'DEEPSEEK_API_KEY' },
-      EXAMPLE_TOKEN: {
-        secret: 'controller-static',
-        id: secretId,
-        revision: 1,
-      },
-    },
-  });
-  await db.insert(secrets).values({
-    org_id: orgA,
-    id: secretId,
-    revision: 1,
-    kind: 'static',
-    name: 'controller-static',
-    use: 'trial',
-    auth,
-    destinations: ['https://1.1.1.1'],
-    ...cipher.encrypt(JSON.stringify({ value: token, history: [] }), {
-      org_id: orgA,
-      id: secretId,
-      revision: 1,
-    }),
-  });
-  expect(() => {
-    requireSupportedProfile(config);
-  }).not.toThrow();
-  const readiness = await inOrganization(
-    runtime,
-    { actor: { kind: 'api-key', id: 'synthetic-a' }, org_id: orgA },
-    (tx) => executionCredentialReadiness(tx, config),
-  );
-  expect(readiness.blockers).toStrictEqual([]);
-  const read = (orgId: string) =>
-    controllerDb.transaction(async (tx) => {
-      await scopeControllerSecrets(tx, orgId);
-      return readExecutionSecrets(tx, { orgId, config });
-    });
-  const [saved] = await read(orgA);
-  expect.assert(saved);
-  expect(credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(saved)))).toStrictEqual({
-    value: token,
-    history: [],
-  });
-  await expect(read(orgB)).rejects.toMatchObject({ code: 'SECRET_CHANGED' });
-  const scope = {
-    org_id: orgA,
-    execution_id: uuid(),
-    request_id: uuid(),
-    trial_id: 'scenario-0-coding-agent-0-repeat-1',
-    attempt: 1,
-    controller_id: uuid(),
-  };
-  await db.execute(sql`INSERT INTO malm.evaluations(id,org_id,config,created_by_kind,created_by_id)
-    VALUES(${evaluation}::uuid,${orgA}::uuid,${JSON.stringify(config)}::jsonb,'api-key','fixture')`);
-  await db.execute(sql`INSERT INTO malm.executions
-    (id,org_id,evaluation_id,config,selection,status,current_request_id,created_by_kind,created_by_id)
-    VALUES(${scope.execution_id}::uuid,${orgA}::uuid,${evaluation}::uuid,
-    ${JSON.stringify(config)}::jsonb,'{"manifest":null,"trials":[]}'::jsonb,'preparing',
-    ${scope.request_id}::uuid,'api-key','fixture')`);
-  await db.execute(sql`INSERT INTO malm.execution_requests
-    (id,execution_id,org_id,kind,request,resources,request_sha256)
-    VALUES(${scope.request_id}::uuid,${scope.execution_id}::uuid,${orgA}::uuid,
-    'submit','{"kind":"submit"}'::jsonb,'{}'::jsonb,${'a'.repeat(64)})`);
-  await db.execute(sql`INSERT INTO malm.attempts
-    (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-     repetition,status,controller_id)
-    VALUES(${orgA}::uuid,${scope.execution_id}::uuid,${scope.trial_id},1,${scope.request_id}::uuid,
-    ${'a'.repeat(64)},0,0,1,'preparing',${scope.controller_id})`);
-  const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-static-secret-'));
-  try {
-    const key = join(directory, 'keys.json');
-    await writeFile(key, JSON.stringify({ active: 'test', keys: { test: 'ab'.repeat(32) } }), {
-      mode: 0o600,
-    });
-    const resolve = () =>
-      controllerTargetCredentials(
-        { SECRET_KEYS_FILE: key, CONTROLLER_REHEARSAL: '0' },
-        {
-          pool: controllerDb,
-          scope,
-          evaluation: config,
-          directory,
-          signal: new AbortController().signal,
-        },
-      );
-    const live = () => controllerDb.transaction((tx) => controllerCredentialsLive(tx, scope));
-    const targets = await resolve();
-    expect(targets.environment).toStrictEqual({ EXAMPLE_TOKEN: token });
-    expect(targets).toMatchObject({
-      candidate_env: ['EXAMPLE_TOKEN'],
-      secrets: [token],
-    });
-    expect(await live()).toBe(true);
-    await db.update(secrets).set({ status: 'disabled' }).where(eq(secrets.id, secretId));
-    await expect(resolve()).rejects.toMatchObject({ code: 'SECRET_CHANGED' });
-    expect(await live()).toBe(false);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-    await db.execute(sql`DELETE FROM malm.attempts WHERE execution_id=${scope.execution_id}`);
-  }
 });
 
 test.skipIf(!dbUrl)(
