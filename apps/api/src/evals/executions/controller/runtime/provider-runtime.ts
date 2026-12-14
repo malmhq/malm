@@ -3,7 +3,12 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import { dockerSandboxProvider } from '@malm/contracts';
-import { agentExecutionsOnPlan, planDisplayName } from '@malm/eval-contracts';
+import {
+  evalAgentPlan,
+  evalAgentPlans,
+  evalModelAgents,
+  planDisplayName,
+} from '@malm/eval-contracts';
 import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
@@ -64,10 +69,8 @@ const providerModelRule = async ({
  * A provider's proxy owns the model credential, so a plan login has nowhere to go.
  * Refuse it here, before any sandbox starts, with the API-key recovery step.
  */
-export const requireProviderPlanSupport = (
-  provider: string,
-  plan: RuntimeMember['work']['plan'],
-) => {
+export const requireProviderPlanSupport = (provider: string, plans: readonly PlanAuth[]) => {
+  const [plan] = plans;
   if (!plan || provider === dockerSandboxProvider) {
     return;
   }
@@ -75,7 +78,7 @@ export const requireProviderPlanSupport = (
     'SANDBOX_FEATURE_UNSUPPORTED',
     `A ${planDisplayName(plan)} plan run needs the local Docker sandbox; a provider run is not supported yet.`,
     {
-      hint: `Plan logins work on the local Docker sandbox only. Add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then retry the execution on an API key.`,
+      hint: `Plan logins work on the local Docker sandbox only. Set the agent's auth to an API key in eval.json and add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then run the evaluation again.`,
     },
   );
 };
@@ -90,21 +93,19 @@ export const deliveredModelKey = async ({
   pool,
   scope,
   agent,
-  plan,
   modelKey,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: Pick<ControllerScope, 'org_id'>;
   agent: EvalAgent;
-  plan: PlanAuth | null;
   modelKey: string;
 }) => {
   if (modelKey !== 'delivered') {
     return '';
   }
-  // An agent of the plan kind carries its own login; every other agent still needs its key.
-  if (agentExecutionsOnPlan(plan, agent)) {
+  // A plan agent carries its own login; every API-key agent still needs its key.
+  if (evalAgentPlan(agent)) {
     return '';
   }
   const secret = await controllerModelSecret({
@@ -162,7 +163,10 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
-  requireProviderPlanSupport(selection.provider, member.work.plan);
+  requireProviderPlanSupport(
+    selection.provider,
+    evalAgentPlans(evalModelAgents(member.work.config)),
+  );
   const key =
     profile.keyEnv === null
       ? ''
@@ -184,7 +188,6 @@ export const prepareProviderRuntime = async ({
     pool,
     scope,
     agent: member.agent,
-    plan: member.work.plan,
     modelKey: profile.modelKey,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.

@@ -9,6 +9,7 @@ import {
   analysisSourceIdentity,
   analysisStatusSchema,
   analysisOverviewSchema,
+  evalAnalystAgent,
 } from '@malm/eval-contracts';
 import type {
   analysisInventorySchema,
@@ -42,9 +43,9 @@ const analysisNotChecked = [
   'Actual retained file readability',
 ] as const;
 
-/** The analyst is the chosen agent itself, on its own plan or key. */
+/** The analyst block when eval.json names one, else the chosen agent itself, on its own credential. */
 const analystAgent = (
-  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
+  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents' | 'analyst'>,
   reviewerIndex: number,
 ) => {
   const agent = config.agents[reviewerIndex];
@@ -55,7 +56,7 @@ const analystAgent = (
       'Choose an agent from the saved execution.',
     );
   }
-  return agent;
+  return evalAnalystAgent(config, agent);
 };
 
 const previewReviewer = (reviewer: EvalAgent) => {
