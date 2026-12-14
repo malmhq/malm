@@ -181,6 +181,9 @@
             "any_of": [
               {
                 "prefix": ["malm", "eval", "list"]
+              },
+              {
+                "prefix": ["malm", "--json", "eval", "list"]
               }
             ]
           },
