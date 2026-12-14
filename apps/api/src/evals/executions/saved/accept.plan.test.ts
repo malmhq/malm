@@ -153,7 +153,7 @@ describe('rerun resources', () => {
         cpu_millis: 1000,
         memory_mib: 1792,
         disk_mib: 1024,
-        pids: 256,
+        pids: 448,
         timeout_seconds: 0,
       }),
     );
