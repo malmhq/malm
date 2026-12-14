@@ -25,11 +25,12 @@ type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { executio
 const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
   plans: PlanAuth[],
+  modelKey: boolean,
 ): Promise<string[]> => {
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKeyInSandboxWarning(settings.selection.provider),
+      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
       planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {
@@ -169,8 +170,8 @@ export const registerEvaluationExecute = (
       // The run names the plan login it carries before the preview or the submit,
       // so its warning reaches the user before any trial can start.
       const result = await executeEvaluation(account(), query, {
-        onWarnings: async (plans) => {
-          warnings = await sandboxWarnings(account(), plans);
+        onWarnings: async (plans, modelKey) => {
+          warnings = await sandboxWarnings(account(), plans, modelKey);
           for (const warning of warnings) {
             process.stderr.write(`Warning: ${warning}\n`);
           }

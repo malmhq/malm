@@ -4,6 +4,7 @@ import { readDefinition, scopeFor } from '../setup/definition.ts';
 import { runProcess } from '../../../server/process.ts';
 import type { z } from 'zod';
 import type { EvalAgent, PlanAuth } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalModelAgents } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
 import {
@@ -132,8 +133,8 @@ const submitEvaluation = async (
   raw: z.input<typeof executeOptionsSchema>,
   dependencies: {
     run?: typeof runProcess;
-    /** Called with the plans eval.json names before the preview or the submit, so its warning precedes both. */
-    onWarnings?: (plans: PlanAuth[]) => Promise<void>;
+    /** Called with the plans eval.json names, and whether any agent pays with a model key, before the preview or the submit, so its warnings precede both. */
+    onWarnings?: (plans: PlanAuth[], modelKey: boolean) => Promise<void>;
   } = {},
 ) => {
   const options = parseExecuteOptions(raw);
@@ -150,7 +151,10 @@ const submitEvaluation = async (
   }
   const roles = planRoles(config);
   const plans = [...new Set(roles.map(({ plan }) => plan))];
-  await dependencies.onWarnings?.(plans);
+  const modelKey = evalModelAgents(config).some(
+    (agent) => evalAgentCredentialEnv(agent) !== undefined,
+  );
+  await dependencies.onWarnings?.(plans, modelKey);
   if (options.dryRun) {
     return previewEvaluation(target, selection, {
       roles,
