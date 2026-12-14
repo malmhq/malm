@@ -110,6 +110,7 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
       'whole-product-eval',
       'secrets-for-mcp-api-key',
       'troubleshoot-origin-required',
+      'choose-sandbox',
     ],
   });
   // The docs own the setup prompt; the eval must paste it word for word.
