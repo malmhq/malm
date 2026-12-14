@@ -30,6 +30,28 @@ These options apply to every command.
 | `--org <id>`            | No       | Require this organization ID                                                                                      |             |
 | `--allow-loopback-http` | No       | Allow synthetic HTTP on a literal loopback origin only                                                            |             |
 
+## `malm ai-providers`
+
+Save the plan login that runs agents on the local server
+
+Subcommands: `malm ai-providers add`.
+
+### `malm ai-providers add`
+
+Add a plan login
+
+Subcommands: `malm ai-providers add claude-plan`.
+
+#### `malm ai-providers add claude-plan`
+
+Save a Claude plan token (from claude setup-token) on this machine; the value is never printed
+
+Options:
+
+| Option                  | Required | Description                                                                                                 | Default |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
+| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of a hidden prompt |         |
+
 ## `malm analysis`
 
 Start, read and cancel advisory analyses
