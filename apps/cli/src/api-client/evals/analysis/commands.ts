@@ -112,7 +112,7 @@ const registerStart = (analysis: Command, { account, mode }: Context) => {
   analysis
     .command('start')
     .description(
-      'Start a fresh or different analysis; one starts by itself after review. Never changes grades or reruns tasks',
+      'Start a fresh or different analysis; one starts by itself when the report is ready. Never changes grades or reruns tasks',
     )
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .requiredOption('--execution <id>', 'Execution ID')

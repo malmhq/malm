@@ -66,7 +66,7 @@ export const registerExecutionResults = (
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
-          : `Run malm analysis start --evaluation ${query.evaluation} --execution ${query.execution} to analyze these results.`,
+          : `Run malm analysis list --evaluation ${query.evaluation} --execution ${query.execution} to find the analysis of these results.`,
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],
