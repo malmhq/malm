@@ -1,12 +1,14 @@
 ![Malm: Agents are users too. Open-source evals that show where agents get stuck using your CLI, MCP server or plugin.](docs/assets/malm-banner.png)
 
 <p align="center">
-  <a href="https://github.com/themalmicompany/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/malmhq/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-B74747?style=flat-square&labelColor=2D2D2D"></a>
 </p>
 
 <p align="center">
-  <a href="https://docs.malmhq.com/">Docs</a>
+  <a href="https://malmhq.com/">Website</a> ·
+  <a href="https://docs.malmhq.com/">Docs</a> ·
+  <a href="https://malmhq.com/evaluations">Published evaluations</a>
 </p>
 
 ---
@@ -31,7 +33,7 @@ Install the CLI and start a local server:
 
 ```sh
 npm install -g @malmhq/malm
-git clone https://github.com/themalmicompany/malm.git
+git clone https://github.com/malmhq/malm.git
 cd malm
 malm server up
 ```
@@ -57,13 +59,14 @@ first eval.
 ## Learn more
 
 - [Documentation](https://docs.malmhq.com/)
+- [Website](https://malmhq.com/) and [published evaluations](https://malmhq.com/evaluations) of real products
 
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and,
 if you use AI tools, [AI_POLICY.md](AI_POLICY.md). Share
-[ideas](https://github.com/themalmicompany/malm/discussions/categories/ideas),
-raise [issues](https://github.com/themalmicompany/malm/issues) or open a pull
+[ideas](https://github.com/malmhq/malm/discussions/categories/ideas),
+raise [issues](https://github.com/malmhq/malm/issues) or open a pull
 request.
 
 ## License
