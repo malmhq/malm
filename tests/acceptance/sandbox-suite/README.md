@@ -91,3 +91,24 @@ temporary home. It prints the run directory holding the evidence, the command
 logs and the table, plus the next step. Exit codes: `0` every check passed, `1` a
 check failed, `2` usage, an unsupported sandbox or a missing key. Plan mode is
 exempt from the missing-key check.
+
+## Fake model (no key)
+
+`fake-model.ts` is a small Anthropic `/v1/messages` server (streaming and plain)
+that scripts Claude Code from the canary prompts: `claude-cli-npm` runs
+`semver 1.2.3` once and passes, `claude-fail-call-limit` runs three commands and
+breaks its one-call limit. It is not wired into `pnpm suite:sandbox` yet.
+
+Start it, then export the model origin before `malm server up`. The controller
+accepts `CONTROLLER_LOCAL_MODEL_URL` (set from `MALM_LOCAL_MODEL_URL`) only on a
+local install; a plain `http` origin without a path.
+
+```sh
+node tests/acceptance/sandbox-suite/fake-model.ts 8787 &
+export MALM_LOCAL_MODEL_URL=http://host.docker.internal:8787
+malm server up
+```
+
+Add any placeholder as the model key (the fake never checks it), then run the
+evals as usual. `host.docker.internal` resolves on Docker Desktop and OrbStack;
+Linux Docker needs the host gateway address instead.
