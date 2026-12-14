@@ -38,21 +38,14 @@ def configure_plan_login(request):
         return None
     if request['agent'] == 'claude-code':
         os.environ['CLAUDE_CODE_OAUTH_TOKEN'] = Path(path).read_text().strip()
-    return Path(path)
-
-
-def configure_plan_codex(backend, login):
-    """A ChatGPT plan reviewer writes the access-token-only login Codex reads."""
-    if login is None:
-        return
-    target = backend.codex_home / 'auth.json'
-    target.write_bytes(login.read_bytes())
-    target.chmod(0o600)
+    elif request['agent'] == 'codex':
+        # The Codex backend checks for a login before it starts and writes it to its own CODEX_HOME.
+        os.environ['CODEX_AUTH_JSON'] = Path(path).read_text()
 
 
 async def main():
     request = json.loads(Path('/request/request.json').read_text())
-    plan_login = configure_plan_login(request)
+    configure_plan_login(request)
     if request['agent'] == 'opencode':
         from opencode_backend import OpenCodeBackend
         from rewardkit.agents import register_agent
@@ -70,7 +63,6 @@ async def main():
     try:
         async with backend:
             if request['agent'] == 'codex':
-                configure_plan_codex(backend, plan_login)
                 configure_forwarded_codex(backend)
             stage = 'model execution'
             attempt = await backend.run(request['prompt'], request['schema'], 'review')
