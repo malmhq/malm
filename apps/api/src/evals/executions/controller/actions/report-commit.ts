@@ -12,6 +12,7 @@ import {
   type controllerExecutionActionSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
+import { queueAutomaticAnalysis } from '../../../analysis/admission.ts';
 import { withControllerAction } from './ownership.ts';
 import { readTrialProgress } from '../../history/trials.ts';
 import { latestSavedGrade, trialVerdictSql } from '../../history/verdicts.ts';
@@ -232,4 +233,6 @@ export const commitControllerReport = (
       sql`UPDATE malm.executions SET status=${manifest.status},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
     );
     await recordReportCommit(client, scope);
+    // Analysis is the run's last stage, queued with the report so a crash cannot drop it.
+    await queueAutomaticAnalysis(client, { checkpoint: ref, manifest, config: row.config });
   });

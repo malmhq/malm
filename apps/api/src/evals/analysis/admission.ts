@@ -27,6 +27,7 @@ import { analysisSourceCurrent } from './source.ts';
 import { analyses } from '../database/tables/analyses.ts';
 import {
   analysisRowSchema,
+  analysisSourceCheckpointSchema,
   analysisStatusRowSchema,
   analysisSourceQueryRowSchema,
   type AnalysisFinalizedSource,
@@ -374,6 +375,41 @@ export const admitAnalysis = async (
       ${previous?.input_sha256 ?? null},${previous ? (previous.reused_analysis_id ?? previous.id) : null},
       ${previous ? now : null},${previous ? now : null}) RETURNING *`);
   return publicAnalysis(client, analysisRowSchema.parse(inserted.rows[0]));
+};
+
+/**
+ * Queue the execution's one automatic analysis by its first saved agent, as `analysis start`
+ * would with its defaults. The report commit calls it in its own transaction, which already
+ * holds the organization and execution locks that admission waits on, so a retried commit or a
+ * concurrent `analysis start` cannot add a second one. It queues nothing, and never fails the
+ * commit, when the report is no analysis source (unsanitized or without trials), the execution
+ * was cancelled or already has an analysis, or no latest attempt saved evidence.
+ */
+export const queueAutomaticAnalysis = async (client: Transaction, report: unknown) => {
+  const parsed = analysisSourceCheckpointSchema.safeParse(report);
+  if (!parsed.success) {
+    return;
+  }
+  const source = parsed.data;
+  const preview = previewAnalysis(source, 0);
+  const { org_id: org, evaluation_id: evaluation, execution_id: execution } = source.manifest;
+  const request = analysisRequestSchema.parse({
+    request_id: source.manifest.request_id,
+    baseline_sha256: preview.baseline_sha256,
+    settings_sha256: preview.settings_sha256,
+  });
+  const hash = canonicalJson(toJsonValue({ org, evaluation, execution, ...request })).hash;
+  await client.execute(sql`INSERT INTO malm.analyses(
+    org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,replaces_existing,settings_sha256,status)
+    SELECT ${org},${execution},${request.request_id},${hash},${toJsonValue(source)}::jsonb,
+      ${request.reviewer_index},${JSON.stringify(analystAgent(source.config, 0))}::jsonb,false,${preview.settings_sha256},'queued'
+    WHERE NOT EXISTS(SELECT 1 FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution})
+      AND EXISTS(SELECT 1 FROM malm.executions WHERE org_id=${org} AND id=${execution}
+        AND cancel_requested_at IS NULL AND status<>'cancelled')
+      AND EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (scenario_index,agent_index,repetition) checkpoint
+        FROM malm.attempts WHERE org_id=${org} AND execution_id=${execution}
+        ORDER BY scenario_index,agent_index,repetition,attempt DESC) a
+        WHERE a.checkpoint IS NOT NULL)`);
 };
 
 export const cancelAnalysis = async (
