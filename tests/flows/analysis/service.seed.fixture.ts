@@ -280,7 +280,7 @@ export const insertReady = async (fixture: Seeded, source = fixture.readySource)
     id,org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,replaces_existing,
     settings_sha256,status,artifact_sha256)
     VALUES(${id},${fixture.org},${fixture.execution},${randomUUID()},${'b'.repeat(64)},
-      ${toJsonValue(source)}::jsonb,0,${toJsonValue(source.config.agents[0])}::jsonb,false,
+      ${toJsonValue(source)}::jsonb,0,${toJsonValue(source.config.agents.trials[0])}::jsonb,false,
       ${fixture.input.settings_sha256},'queued',${'f'.repeat(64)})`);
   return fixture.tenant((client) => readAnalysis(client, fixture.org, id));
 };

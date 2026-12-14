@@ -20,8 +20,8 @@ The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
 chose. `eval.json` has no sandbox field.
 
-A reviewer is the trial's own agent unless `eval.json` sets `reviewer`, and the analyst is the
-chosen trial agent unless it sets `analyst`. Each uses the credential its `auth` names (a plan login
+A reviewer is the trial's own agent unless `eval.json` sets `agents.reviewer`, and the analyst is the
+chosen trial agent unless it sets `agents.analyst`. Each uses the credential its `auth` names (a plan login
 on Docker, or the `model` secret named after the model's provider). No other model or credential is
 used as a fallback.
 

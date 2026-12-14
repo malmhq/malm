@@ -14,30 +14,32 @@
     "server_name": "microsoft-learn",
     "url": "https://learn.microsoft.com/api/mcp"
   },
-  "agents": [
-    {
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "kind": "api-key",
+          "key_env": "ANTHROPIC_API_KEY"
+        }
+      }
+    ],
+    "reviewer": {
       "kind": "claude",
       "model": "claude-sonnet-5-5",
       "auth": {
         "kind": "api-key",
         "key_env": "ANTHROPIC_API_KEY"
       }
-    }
-  ],
-  "reviewer": {
-    "kind": "claude",
-    "model": "claude-sonnet-5-5",
-    "auth": {
-      "kind": "api-key",
-      "key_env": "ANTHROPIC_API_KEY"
-    }
-  },
-  "analyst": {
-    "kind": "claude",
-    "model": "claude-sonnet-5-5",
-    "auth": {
-      "kind": "api-key",
-      "key_env": "ANTHROPIC_API_KEY"
+    },
+    "analyst": {
+      "kind": "claude",
+      "model": "claude-sonnet-5-5",
+      "auth": {
+        "kind": "api-key",
+        "key_env": "ANTHROPIC_API_KEY"
+      }
     }
   },
   "env": {

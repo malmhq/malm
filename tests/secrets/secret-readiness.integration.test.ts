@@ -71,13 +71,15 @@ test.skipIf(!dbUrl)(
       evaluation_id: evaluation,
       source: { kind: 'npm', package: '@example/cli', version: '4.0.0' },
       interface: { kind: 'cli', command: 'example' },
-      agents: [
-        {
-          kind: 'opencode',
-          model: 'deepseek/deepseek-flash',
-          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-        },
-      ],
+      agents: {
+        trials: [
+          {
+            kind: 'opencode',
+            model: 'deepseek/deepseek-flash',
+            auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+          },
+        ],
+      },
       env: {
         MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' },
         OTHER_KEY: {
@@ -176,7 +178,7 @@ test.skipIf(!dbUrl)(
           }),
           cipher,
         });
-        const allocations = fixtureConfig.agents.flatMap((_agent, coding_agent_index) =>
+        const allocations = fixtureConfig.agents.trials.flatMap((_agent, coding_agent_index) =>
           Array.from({ length: fixtureConfig.settings.repetitions }, (_repeat, index) => ({
             agent_index: coding_agent_index,
             repetition: index + 1,

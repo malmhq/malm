@@ -44,7 +44,7 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
       {
         request_id: fixture.source.manifest.request_id,
         reviewer_index: 0,
-        reviewer_agent: fixture.source.config.agents[0],
+        reviewer_agent: fixture.source.config.agents.trials[0],
         status: 'queued',
         replaces_existing: false,
       },
