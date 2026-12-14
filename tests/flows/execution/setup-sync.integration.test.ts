@@ -60,6 +60,14 @@ const config = {
   ],
 };
 
+const closeServers = async (servers: Awaited<ReturnType<typeof buildServers>>) => {
+  try {
+    await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
+  } finally {
+    await servers.telemetry.shutdown();
+  }
+};
+
 test.skipIf(!dbUrl)(
   'CLI setup persists the definition and seals the exact input for its organization',
   async () => {
@@ -199,11 +207,7 @@ test.skipIf(!dbUrl)(
     } finally {
       try {
         if (servers) {
-          try {
-            await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
-          } finally {
-            await servers.telemetry.shutdown();
-          }
+          await closeServers(servers);
         }
       } finally {
         await Promise.all([
