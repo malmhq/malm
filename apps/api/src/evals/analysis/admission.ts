@@ -406,10 +406,10 @@ export const queueAutomaticAnalysis = async (client: Transaction, report: unknow
     WHERE NOT EXISTS(SELECT 1 FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution})
       AND EXISTS(SELECT 1 FROM malm.executions WHERE org_id=${org} AND id=${execution}
         AND cancel_requested_at IS NULL AND status<>'cancelled')
-      AND EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (scenario_index,agent_index,repetition) checkpoint,retention_state
+      AND EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (scenario_index,agent_index,repetition) checkpoint
         FROM malm.attempts WHERE org_id=${org} AND execution_id=${execution}
         ORDER BY scenario_index,agent_index,repetition,attempt DESC) a
-        WHERE a.checkpoint IS NOT NULL AND a.retention_state IS DISTINCT FROM 'lost')`);
+        WHERE a.checkpoint IS NOT NULL)`);
 };
 
 export const cancelAnalysis = async (

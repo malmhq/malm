@@ -100,7 +100,14 @@ const previewFields = (result: Preview) => [
   ...previewLimitFields(result),
   ...previewModelFields(result),
   ...previewAccessFields(result),
-  ['Analysis', result.analysis] as const,
+  ...(result.analysis
+    ? [
+        [
+          'Analysis',
+          `One analysis starts when the report is ready, run by the first agent (${result.analysis.kind} ${result.analysis.model}).`,
+        ] as const,
+      ]
+    : []),
   ...(result.reviews && result.plan
     ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
     : []),

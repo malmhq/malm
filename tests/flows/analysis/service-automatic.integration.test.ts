@@ -23,14 +23,13 @@ const analyses = async (fixture: Seeded) =>
     )
   ).rows;
 
-const saveEvidence = async (fixture: Seeded, retention_state?: string) => {
+const saveEvidence = async (fixture: Seeded) => {
   const entry = fixture.input.trials[0]?.entry;
   expect.assert(entry);
   await insertAttempt(fixture, {
     trial_id: entry.trial_id,
     attempt: entry.attempt,
     checkpoint_sha256: fixture.native.hash,
-    ...(retention_state ? { retention_state } : {}),
   });
 };
 
@@ -64,13 +63,6 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
       status: 'failed',
       capture: 'none',
     });
-    await queue(fixture);
-    expect(await analyses(fixture)).toStrictEqual([]);
-  });
-
-  test('queues nothing when the only evidence was lost', async () => {
-    const fixture = await seed();
-    await saveEvidence(fixture, 'lost');
     await queue(fixture);
     expect(await analyses(fixture)).toStrictEqual([]);
   });

@@ -10,7 +10,7 @@ type PreviewOutput = Awaited<ReturnType<typeof requestPreview>> & {
   dry_run: boolean;
   plan?: PlanAuth;
   reviews?: string;
-  analysis: string;
+  analysis: { agent_index: 0; kind: EvalAgent['kind']; model: string } | null;
   next_action?: undefined;
   receipt_path?: undefined;
 };
@@ -25,7 +25,7 @@ export const dryRunOutput = (
     organization_id: binding.organization_id,
     dry_run: true,
     ...preview,
-    analysis: `One analysis starts after the last review, run by the first agent${analyst ? ` (${analyst.kind} ${analyst.model})` : ''}.`,
+    analysis: analyst ? { agent_index: 0, kind: analyst.kind, model: analyst.model } : null,
     ...(plan
       ? {
           plan,
