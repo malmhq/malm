@@ -36,7 +36,7 @@ const requireSupportedInterface = (config: EvalConfig) => {
 };
 
 const anAgentUsesSecret = (config: EvalConfig) =>
-  config.agents.some((agent) => {
+  config.agents.trials.some((agent) => {
     const key = evalAgentCredentialEnv(agent);
     const binding = key === undefined ? undefined : config.env?.[key];
     return binding !== undefined && 'secret' in binding;
@@ -77,7 +77,7 @@ const requireCodexMcpAuth = (config: EvalConfig) => {
     const { header, prefix = '' } = config.interface.auth;
     // Codex sends an environment variable only as a Bearer token or a whole header value.
     const bearer = header.toLowerCase() === 'authorization' && prefix === 'Bearer ';
-    if (!bearer && prefix !== '' && config.agents.some((agent) => agent.kind === 'codex')) {
+    if (!bearer && prefix !== '' && config.agents.trials.some((agent) => agent.kind === 'codex')) {
       throw new ApiError(
         400,
         'EXECUTION_PROFILE_UNAVAILABLE',
@@ -121,7 +121,7 @@ const requireStdioPackageSource = (config: EvalConfig) => {
 
 const requireSupportedAgents = (config: EvalConfig) => {
   try {
-    for (const agent of config.agents) {
+    for (const agent of config.agents.trials) {
       modelRouteForAgent(agent);
     }
   } catch {

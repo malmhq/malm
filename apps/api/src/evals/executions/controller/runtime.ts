@@ -119,7 +119,7 @@ const openOwnedRuntime = async ({
     shutdown,
     member: first,
     // The runtime child configures every trial agent, so it needs each of their plan logins.
-    plans: evalAgentPlans(first.work.config.agents),
+    plans: evalAgentPlans(first.work.config.agents.trials),
     launchSecretValues,
   });
   const assignment = await prepareRuntimeAssignment({
