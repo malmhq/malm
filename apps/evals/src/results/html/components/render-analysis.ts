@@ -102,7 +102,7 @@ export const renderAnalysis = (
     `<ul class="analysis-measurements">${(result?.measurements ?? [])
       .filter(
         (item) =>
-          finding.measurement_ids?.some((id) => item.id === id) ||
+          finding.measurement_ids?.includes(item.id) ||
           (item.pattern_id && finding.pattern_ids?.some((id) => item.pattern_id === id)),
       )
       .map(
@@ -116,9 +116,7 @@ export const renderAnalysis = (
       return '';
     }
     const recommendations =
-      saved.output?.recommendations.filter((item) =>
-        item.finding_ids.some((id) => id === finding.id),
-      ) ?? [];
+      saved.output?.recommendations.filter((item) => item.finding_ids.includes(finding.id)) ?? [];
     const failed = hasFailure(finding.fact_ids);
     const reported = finding.evidence_ids.some((id) =>
       saved.evidence.some((entry) => entry.id === id && entry.support === 'agent_reported'),

@@ -4,30 +4,28 @@ import { commandAttempts } from '../cli/check-command-result.ts';
 import { toolAttempts } from '../mcp/check-tool-result.ts';
 
 const relation = (before: CallOrdering[] = [], after: CallOrdering[] = []) => {
-  const facts = before.flatMap((a) =>
-    after
-      .filter((b) => a.scope === b.scope && a.basis === b.basis)
-      .map((b) => {
-        if (a.completed !== null && a.completed < b.started) {
-          return 'before';
-        }
-        if (
-          (b.completed !== null && b.completed < a.started) ||
-          (a.basis === 'clock' && a.completed !== null && a.completed > b.started)
-        ) {
-          return 'not-before';
-        }
-        return 'unknown';
-      }),
+  const facts = new Set(
+    before.flatMap((a) =>
+      after
+        .filter((b) => a.scope === b.scope && a.basis === b.basis)
+        .map((b) => {
+          if (a.completed !== null && a.completed < b.started) {
+            return 'before';
+          }
+          if (
+            (b.completed !== null && b.completed < a.started) ||
+            (a.basis === 'clock' && a.completed !== null && a.completed > b.started)
+          ) {
+            return 'not-before';
+          }
+          return 'unknown';
+        }),
+    ),
   );
-  if (facts.includes('before') && facts.includes('not-before')) {
+  if (facts.has('before') && facts.has('not-before')) {
     return 'unknown';
   }
-  return facts.includes('before')
-    ? 'before'
-    : facts.includes('not-before')
-      ? 'not-before'
-      : 'unknown';
+  return facts.has('before') ? 'before' : facts.has('not-before') ? 'not-before' : 'unknown';
 };
 
 export const checkCallSequence = (

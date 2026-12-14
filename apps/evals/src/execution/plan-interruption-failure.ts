@@ -24,7 +24,7 @@ export const selectPlanInterruptionFailure = async (
     failedTrials.map((trial) => readTrialInterruption(directory, trial, authMethod)),
   );
   const [first] = interruptions;
-  if (!first || interruptions.some((interruption) => interruption === null)) {
+  if (!first || interruptions.includes(null)) {
     return { failure, replaced: null };
   }
   return { failure: first, replaced: failure };

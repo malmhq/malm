@@ -83,7 +83,7 @@ export const createEvalRun = async (input: {
 }): Promise<{ directory: string; record: EvalRunRecord }> => {
   const executionId = runRecordSchema.shape.execution_id.parse(
     input.assignment?.execution_id ??
-      `eval-${new Date().toISOString().replace(/[:.]/gu, '').replace('Z', '')}-${randomUUID().slice(0, 8)}`,
+      `eval-${new Date().toISOString().replaceAll(/[:.]/gu, '').replace('Z', '')}-${randomUUID().slice(0, 8)}`,
   );
   const directory =
     input.assignment?.directory ??

@@ -42,7 +42,7 @@ export const verifyAnalysisTabs = async (page: Page, execution: ReportExecution)
     ).toStrictEqual(false);
     expect(
       await page.$$eval('#finding-F1 .analysis-pair h3', (nodes) =>
-        nodes.map((node) => node.textContent.replace(/\s+/gu, ' ').trim()),
+        nodes.map((node) => node.textContent.replaceAll(/\s+/gu, ' ').trim()),
       ),
     ).toStrictEqual(['What happened', 'Hypothesis Untested']);
     expect(
@@ -146,7 +146,7 @@ export const verifyAnalysisTabs = async (page: Page, execution: ReportExecution)
         expect(
           await page.evaluate('document.documentElement.scrollWidth > innerWidth'),
         ).toStrictEqual(false);
-        if (preview && [1440, 390].some((item) => item === width)) {
+        if (preview && [1440, 390].includes(width)) {
           await page.screenshot({ path: join(directory, `${view}-${String(width)}.png`) });
         }
       }

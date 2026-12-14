@@ -12,7 +12,7 @@ const formatJsonPath = (path: Array<string | number>): string => {
     if (typeof segment === 'number') {
       text += `[${String(segment)}]`;
     } else {
-      const key = segment.replace(/\p{Cc}/gu, '');
+      const key = segment.replaceAll(/\p{Cc}/gu, '');
       text += text === '' ? key : `.${key}`;
     }
   }

@@ -179,7 +179,7 @@ export const gradingObservationsSchema = z
       }
       if (
         call.execution.status === 'known' &&
-        (shell.state !== 'completed' || call.command.some((word) => word === null))
+        (shell.state !== 'completed' || call.command.includes(null))
       ) {
         reject(
           'Confirmed execution requires a completed shell result and resolved command arguments.',

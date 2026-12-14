@@ -26,7 +26,7 @@ type CliDependencies = {
 
 /** User codes are typed by hand; the default alphabet is upper-case alphanumeric. */
 const normalizeUserCode = (userCode: string) =>
-  userCode.replace(/[^a-zA-Z0-9]/gu, '').toUpperCase();
+  userCode.replaceAll(/[^a-zA-Z0-9]/gu, '').toUpperCase();
 
 const badRequest = (error: string, description: string) =>
   new APIError('BAD_REQUEST', { error, error_description: description });

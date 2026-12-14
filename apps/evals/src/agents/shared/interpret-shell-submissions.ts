@@ -35,13 +35,13 @@ const literalWord = (node: Node | null): string | null => {
     case 'raw_string':
       return node.text.slice(1, -1);
     case 'string_content':
-      return node.text.replace(/\\([\\"$`\n])/gu, (_, value: string) =>
+      return node.text.replaceAll(/\\([\\"$`\n])/gu, (_, value: string) =>
         value === '\n' ? '' : value,
       );
     case 'string':
     case 'concatenation': {
       const parts = node.namedChildren.map(literalWord);
-      return parts.some((part) => part === null) ? null : parts.join('');
+      return parts.includes(null) ? null : parts.join('');
     }
     default:
       return null;
@@ -111,7 +111,7 @@ const interpretSubmission = async (
         if (executable === null) {
           reasons.push('The executable is unresolved; candidate invocation is not established.');
         }
-        if (words.slice(1).some((word) => word === null)) {
+        if (words.slice(1).includes(null)) {
           reasons.push('Arguments require shell expansion and have not been resolved.');
         }
         if (tree.rootNode.descendantsOfType('pipeline').length) {

@@ -17,7 +17,7 @@ export const serverError = (
 export const redactToolOutput = (text: string): string =>
   text
     .replace(ansiEscape, '')
-    .replace(
+    .replaceAll(
       /((?:token|password|secret|api[_-]?key|authorization)\s*[=:]\s*)\S+/giu,
       '$1[redacted]',
     )
