@@ -48,7 +48,8 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 
 On the local server, `malm eval execute` uses a plan login instead of the `model` secret when this
 machine has a saved login for an agent's kind: the one `codex login` saves for ChatGPT, or a
-`claude setup-token` token kept under `MALM_HOME` for Claude. Plan logins run on local Docker only.
+`claude setup-token` token for Claude, saved with `malm ai-providers add claude-plan` (a hidden
+prompt, or `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`) and kept under `MALM_HOME`. Plan logins run on local Docker only.
 A hosted sandbox provider refuses a plan run with `SANDBOX_FEATURE_UNSUPPORTED` and a hint to add an
 API key instead. See [Sandboxes](/reference/sandboxes#plan-logins).
 

@@ -90,7 +90,8 @@ like every other secret.
 
 ## Plan logins
 
-A Claude plan or ChatGPT plan login runs on the local server. The CLI writes the
+A Claude plan or ChatGPT plan login runs on the local server. Save the Claude token with
+`malm ai-providers add claude-plan`; the ChatGPT plan reads your `codex login`. The CLI writes the
 execution's login under `MALM_HOME` (mode 0600), the controller stages it for the
 run, and a trial on local Docker uploads it into its container. The trial can
 read that login, as it can read a delivered model key, so Malm warns about it

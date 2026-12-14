@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 
+import { registerClaudePlanCommands } from './claude-plan/commands.ts';
 import { outputMode } from './presentation.ts';
 import { registerFormatCommand } from './format/commands.ts';
 import { registerServerCommands } from './server/commands.ts';
@@ -11,6 +12,7 @@ export const registerCommands = (program: Command, packageRoot: string): void =>
   const mode = () => outputMode(Boolean(program.opts()['json']));
 
   registerFormatCommand(program, mode);
+  registerClaudePlanCommands(program, mode);
   registerUpdateCommand(program, mode, packageRoot);
   registerSkillsCommands(program, mode, packageRoot);
   registerWebGradeCommands(program, mode);

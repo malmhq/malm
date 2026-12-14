@@ -20,7 +20,7 @@ const cancelled = () =>
   new CliError({
     code: 'AI_PROVIDER_CANCELLED',
     message: 'No Claude setup token was entered, so nothing was changed.',
-    hint: 'Ask the server operator to save the Claude plan token again, then retry.',
+    hint: 'Run malm ai-providers add claude-plan again and enter the token.',
   });
 
 const writeFailed = () =>
@@ -34,7 +34,7 @@ const tokenMissing = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_MISSING',
     message: 'No Claude plan token is saved on this machine.',
-    hint: 'Save the Claude plan token on this machine, then retry.',
+    hint: 'Run claude setup-token, then malm ai-providers add claude-plan, then retry.',
   });
 
 /** The stdin surface the token reader needs. */
