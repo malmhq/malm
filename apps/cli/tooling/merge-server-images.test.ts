@@ -4,7 +4,7 @@ import { mergeServerImages } from './merge-server-images.ts';
 
 const hex = (digit: string): string => digit.repeat(64);
 const reference = (name: string, digit: string): string =>
-  `ghcr.io/themalmicompany/malm-${name}@sha256:${hex(digit)}`;
+  `ghcr.io/malmhq/malm-${name}@sha256:${hex(digit)}`;
 
 const images = (digit: string) => ({
   api: reference('api', digit),

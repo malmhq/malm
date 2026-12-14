@@ -9,14 +9,14 @@
 # sealed artifact -> API. Every image is saved and copied with the pinned
 # skopeo. Without --push the copy goes to a local directory, which yields the
 # same manifest digest a push would, and nothing leaves the runner. With --push
-# each image goes to ghcr.io/themalmicompany (the caller has already logged in
+# each image goes to ghcr.io/malmhq (the caller has already logged in
 # to ghcr.io). --push refuses to overwrite a tag that already exists
 # (IMAGE_TAG_EXISTS); a failed release ships the next patch.
 set -euo pipefail
 # A failed copy inside $(...) must stop the script, not yield an empty digest.
 shopt -s inherit_errexit
 
-owner=ghcr.io/themalmicompany
+owner=ghcr.io/malmhq
 # The push tool, pinned by tag and digest. Skopeo copies a Docker archive or an
 # OCI layout archive, reports the manifest digest a push would produce, and
 # reads back the manifest for the compression check and the size report.

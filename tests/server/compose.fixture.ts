@@ -7,7 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 export const hex = (digit: string): string => digit.repeat(64);
 
 export const ghcr = (name: string, digit: string): string =>
-  `ghcr.io/themalmicompany/malm-${name}@sha256:${hex(digit)}`;
+  `ghcr.io/malmhq/malm-${name}@sha256:${hex(digit)}`;
 
 export const releaseDigests = {
   api: ghcr('api', '1'),

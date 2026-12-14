@@ -8,7 +8,7 @@
 <h3 align="center">Agents are users too.</h3>
 
 <p align="center">
-  <a href="https://github.com/themalmicompany/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/malmhq/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-B74747?style=flat-square&labelColor=2D2D2D"></a>
   <a href="https://www.npmjs.com/package/@malmhq/malm"><img alt="npm @malmhq/malm" src="https://img.shields.io/npm/v/@malmhq/malm?style=flat-square&labelColor=2D2D2D&color=A1D0F9"></a>
 </p>
