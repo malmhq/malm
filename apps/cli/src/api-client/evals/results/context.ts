@@ -35,7 +35,7 @@ export const loadEvidence = async (
   baseline?: string,
 ) => {
   const account = await loadAccount(options, signal);
-  const execution = await readExecution(account, ids, signal, { captureStatus: true });
+  const execution = await readExecution(account, ids, signal);
   const root = `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}`;
   let manifest: z.infer<typeof resultCaptureManifestSchema> | null;
   try {

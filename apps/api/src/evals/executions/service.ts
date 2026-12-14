@@ -19,8 +19,7 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
-import { readStatusDetail } from './history/status-read.ts';
-import { readTrialProgress } from './history/trials.ts';
+import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
 export const cancelExecution = async (
@@ -79,11 +78,7 @@ export const cancelExecution = async (
 export const readExecution = async (
   client: Transaction,
   org: Organization,
-  context: {
-    params: z.infer<typeof executionParamsSchema>;
-    includeWait?: boolean;
-    includeStatus?: boolean;
-  },
+  context: { params: z.infer<typeof executionParamsSchema> },
 ) => {
   const { params } = context;
 
@@ -93,18 +88,11 @@ export const readExecution = async (
   }
   return {
     ...execution,
-    progress: await readTrialProgress(client, org.id, params.evaluationId, params.executionId, {
-      wait: context.includeWait === true,
-    }),
-    ...(context.includeStatus
-      ? {
-          status_detail: await readStatusDetail(client, {
-            org: org.id,
-            evaluation: params.evaluationId,
-            execution,
-          }),
-        }
-      : {}),
+    ...(await readExecutionStatus(client, {
+      org: org.id,
+      evaluation: params.evaluationId,
+      execution,
+    })),
   };
 };
 

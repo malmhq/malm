@@ -18,7 +18,6 @@ const observationKey = (execution: WatchedExecution) =>
   JSON.stringify([
     execution.status,
     execution.observation?.progress?.stage,
-    execution.observation?.failure?.code,
     execution.observation?.release,
   ]);
 
@@ -40,11 +39,6 @@ const progressUpdate = (execution: WatchedExecution) => {
     const line = statusProgressLine(execution.status_detail);
     return { key: line, line };
   }
-  if (execution.progress) {
-    const progress = execution.progress;
-    const line = `${execution.status}: ${String(progress.running)} running, ${String(progress.queued)} queued, ${String(progress.finalizing)} finalizing, ${String(progress.completed)}/${String(progress.total)} completed, ${String(progress.unknown)} uncertain.${progress.wait ? ` ${progress.wait.message}` : ''}`;
-    return { key: line, line };
-  }
   return observationUpdate(execution);
 };
 
@@ -57,17 +51,11 @@ const watchTone = (data: WatchData) =>
 const watchDetailFields = (data: WatchData) =>
   data.execution?.status_detail ? statusDetailFields(data.execution.status_detail) : [];
 
-const watchWaitFields = (data: WatchData) =>
-  !data.execution?.status_detail && data.execution?.progress?.wait
-    ? [['Waiting', data.execution.progress.wait.message] as const]
-    : [];
-
 const watchStateFields = (data: WatchData) => [
   ['Status', data.execution?.status ?? 'Not read'] as const,
   ...watchDetailFields(data),
   ['Observation', data.observation.reason] as const,
   ['Resource release', data.observation.resource_release] as const,
-  ...watchWaitFields(data),
   ['Grading', data.observation.grading] as const,
 ];
 
@@ -80,9 +68,6 @@ const watchPreparationFields = (data: WatchData) => [
           `${secondsSince(data.execution.observation.progress.started_at)}s`,
         ] as const,
       ]
-    : []),
-  ...(data.execution?.observation?.failure
-    ? [['Cause', data.execution.observation.failure.message] as const]
     : []),
 ];
 

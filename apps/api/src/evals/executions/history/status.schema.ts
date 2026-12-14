@@ -1,4 +1,5 @@
 import {
+  analysisStatusSchema,
   controllerFailureCauseSchema,
   executionCapacityWaitSchema,
   executionSchema,
@@ -79,3 +80,9 @@ export const executionStatusMetadataRowSchema = z.object({
 export type ExecutionAttemptStatusRow = z.infer<typeof executionAttemptStatusRowSchema>;
 export type ExecutionReviewStatusRow = z.infer<typeof executionReviewStatusRowSchema>;
 export type ExecutionReviewState = z.infer<typeof executionReviewStatusRowSchema.shape.state>;
+
+/** One analysis of an execution, as far as its status object needs. */
+export const executionAnalysisRowSchema = z.object({
+  status: analysisStatusSchema.shape.status,
+  message: z.string().nullable(),
+});

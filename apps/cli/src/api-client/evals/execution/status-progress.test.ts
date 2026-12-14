@@ -213,7 +213,7 @@ test('Status detail names a failed report instead of claiming readiness', () => 
   ]);
 });
 
-test('watch requests the status view and preserves timeout and same-request continuation', async () => {
+test('watch preserves timeout and same-request continuation', async () => {
   const observed: unknown[] = [];
   const reading = watchExecution(
     account,
@@ -230,7 +230,6 @@ test('watch requests the status view and preserves timeout and same-request cont
     expect.anything(),
     { evaluation: id, execution: id },
     expect.anything(),
-    { captureWait: true, captureStatus: true },
   );
   expect(observed[0]).toStrictEqual(status);
   expect(result.exitCode).toBe(1);

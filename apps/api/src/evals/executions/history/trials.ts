@@ -128,7 +128,6 @@ export const readTrialProgress = async (
   org: string,
   evaluation: string,
   execution: string,
-  options: { wait?: boolean } = {},
 ) => {
   const selectedTotal = sql`COALESCE(max((e.selection->'manifest'->>'count')::bigint),count(s.trial_id))`;
   const missingSlots = sql`${selectedTotal}-count(s.trial_id)`;
@@ -150,19 +149,9 @@ export const readTrialProgress = async (
     'effective_concurrency',LEAST(max((e.config->'settings'->>'concurrency')::bigint),max((r.resources->>'concurrency')::bigint)),
     'admitted_pending',count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.status='preparing'),
     'materialized',max(e.materialized_count)
-  ) ELSE '{}'::jsonb END AS counts,
-    count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.may_have_started AND a.status NOT IN ('preparing','running') AND COALESCE(a.capture->>'state','')<>'applied') AS wait_capture,
-    count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.capture->>'state'='applied') AS wait_release
+  ) ELSE '{}'::jsonb END AS counts
   ${selection(org, evaluation, execution)}`);
-  const row = result.rows[0];
-  const wait = options.wait
-    ? captureWaitExplanation({
-        capture: Number(row?.['wait_capture'] ?? 0),
-        release: Number(row?.['wait_release'] ?? 0),
-      })
-    : undefined;
-  const counts = executionTrialProgressSchema.parse(row?.['counts']);
-  return wait ? executionTrialProgressSchema.parse({ ...counts, wait }) : counts;
+  return executionTrialProgressSchema.parse(result.rows[0]?.['counts']);
 };
 
 /** A bounded stable page of the execution's current trial selection. */

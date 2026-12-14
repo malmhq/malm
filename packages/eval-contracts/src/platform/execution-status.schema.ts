@@ -203,3 +203,32 @@ export const executionTrialProgressSchema = z
         counts.total,
     'Trial counts must account for the complete selection.',
   );
+
+const stageProgressSchema = z
+  .object({
+    state: z.enum(['not_started', 'running', 'completed', 'failed', 'cancelled']),
+    done: executionCount,
+    total: executionCount,
+    failed: executionCount,
+  })
+  .strict();
+/** The three stages of one execution, in order. */
+export const executionStagesSchema = z
+  .object({
+    trials: stageProgressSchema,
+    review: stageProgressSchema,
+    analysis: stageProgressSchema,
+  })
+  .strict();
+/** The active stage, or `done` once analysis has ended. */
+export const executionActiveStageSchema = z.enum(['trials', 'review', 'analysis', 'done']);
+/** The grading result: `null` until review ends. */
+export const executionVerdictSchema = z.enum(['passed', 'failed', 'incomplete']);
+export const executionFailureSchema = z
+  .object({
+    stage: executionActiveStageSchema.exclude(['done']),
+    code: z.string(),
+    message: z.string(),
+    next: z.string(),
+  })
+  .strict();

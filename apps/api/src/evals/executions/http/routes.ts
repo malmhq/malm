@@ -57,9 +57,7 @@ const collectionRoutes = (
   });
   api.get(`${root}/executions`, { config: { access: 'organization' } }, async (request) => {
     const query = executionListQuerySchema.parse(request.query);
-    return withTenant(request, (client, org) =>
-      listExecutions(client, org.id, query.evaluation_id, query),
-    );
+    return withTenant(request, (client, org) => listExecutions(client, org.id, query));
   });
 };
 
@@ -82,11 +80,7 @@ const readRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
     { config: { access: 'organization' } },
     async (request) => {
       const params = await executionParams(request);
-      const includeWait = request.headers['malm-execution-wait'] === '1';
-      const includeStatus = request.headers['malm-execution-status'] === '1';
-      return withTenant(request, (client, org) =>
-        readExecution(client, org, { params, includeWait, includeStatus }),
-      );
+      return withTenant(request, (client, org) => readExecution(client, org, { params }));
     },
   );
   api.post(
