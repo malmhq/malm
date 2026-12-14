@@ -61,9 +61,7 @@ const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
       {
         code: blocker.code,
         message: blocker.message,
-        hint:
-          ('hint' in blocker && typeof blocker.hint === 'string' ? blocker.hint : undefined) ??
-          'Resolve the blocker, then run the preview again.',
+        hint: blocker.hint,
       },
       'external',
     );

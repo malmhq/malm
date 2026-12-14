@@ -49,12 +49,31 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 ## Plan logins
 
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan` or
-`chatgpt-plan` (see [eval.json](/reference/eval-json#agent-credentials)). Saving a login only makes
+`chatgpt-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
 it available: `malm ai-providers add claude-plan` (a hidden prompt, or `--from-env [VARIABLE]`,
 default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, or `codex login` for ChatGPT. The execution uses a
 plan only where its frozen config names one. Plan logins run on local Docker only. A hosted sandbox
 provider refuses a plan run with `SANDBOX_FEATURE_UNSUPPORTED` and a hint to use an API key. See
 [Sandboxes](/reference/sandboxes#plan-logins).
+
+`reviewer` and `analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
+reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with
+Claude Code on the Claude plan, reviews with Codex on the ChatGPT plan, and the analysis with Claude
+Code on an API key:
+
+```json
+"agents": [{ "kind": "claude", "model": "claude-sonnet-5-5", "auth": { "kind": "claude-plan" } }],
+"reviewer": { "kind": "codex", "model": "gpt-5.5", "auth": { "kind": "chatgpt-plan" } },
+"analyst": {
+  "kind": "claude",
+  "model": "claude-sonnet-5-5",
+  "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+},
+"env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } }
+```
+
+A credential `eval.json` names but this machine or organization has not saved fails
+`malm eval execute --dry-run` with the command that adds it.
 
 ## Options
 

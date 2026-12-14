@@ -295,7 +295,7 @@ Which agents try the tasks. Each agent runs every scenario. A `kind` and `model`
 Replace `MODEL` in the examples with the model you want (`PROVIDER/MODEL` for OpenCode). The model is
 chosen here; Malm does not restrict it.
 
-`auth.key_env` names the model key. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/reference/eval-json#agent-credentials).
+`auth.key_env` names the model key. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
 `malm secrets add <anthropic|openai|deepseek> --use model`.
