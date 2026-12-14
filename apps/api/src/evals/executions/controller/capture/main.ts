@@ -16,7 +16,6 @@ import { verifyTrialCapture, trialCaptureStaging } from './verify.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
-import { sandbox } from '../sandbox/adapter.ts';
 import { optionalControllerFact, readControllerFact, saveControllerFact } from '../state.ts';
 import { controllerVerifiedCaptureSchema } from './capture.schema.ts';
 import { collectControllerCapture } from './collect.ts';
@@ -33,7 +32,8 @@ type CaptureAttempt = ControllerCapture & {
   captured: Awaited<ReturnType<typeof collectControllerCapture>>;
 };
 
-const readStopProof = async ({ config, pool, scope, root }: CaptureAttempt) => {
+/** The runtime's recorded outcome for this attempt; true when the trial's result is unknown. */
+const readOutcomeUnknown = async ({ config, pool, scope, root }: CaptureAttempt) => {
   const outcome = await readCaptureOutcome(config, pool, scope);
   const launch = await readControllerFact(
     join(root, 'launch-intent.json'),
@@ -43,13 +43,9 @@ const readStopProof = async ({ config, pool, scope, root }: CaptureAttempt) => {
     canonicalJson(toJsonValue(launch.scope)).hash !== canonicalJson(toJsonValue(scope)).hash ||
     canonicalJson(toJsonValue(outcome.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
   ) {
-    throw new Error('Capture stop evidence belongs to another attempt.');
+    throw new Error('Capture outcome belongs to another attempt.');
   }
-  const proof =
-    Math.abs(Date.now() - Date.parse(outcome.proof.observed_at)) < 30000
-      ? outcome.proof
-      : await sandbox.stop(config, launch.operation, outcome.proof.identity);
-  return { proof, unknown: outcome.result.status === 'unknown' };
+  return outcome.result.status === 'unknown';
 };
 
 const uploadCaptureFiles = async ({
@@ -197,19 +193,19 @@ export const captureControllerAttempt = async (
   const root = controllerAttemptDirectory(config, scope);
   const captured = await measureControllerPhase(
     'collection',
-    () => collectControllerCapture(config, pool, scope, signal),
+    () => collectControllerCapture(config, capture, signal),
     scope,
   );
   const attempt: CaptureAttempt = { ...capture, config, signal, root, captured };
-  const { proof, unknown } = await readStopProof(attempt);
+  const unknown = await readOutcomeUnknown(attempt);
   const hash = captured.sha256;
   const reserved = await withControllerAttempt(pool, scope, (_client, row) =>
     Promise.resolve(row.capture?.state === 'reserved'),
   );
   if (reserved) {
-    await holdTrialFinalization(pool, scope, { proof, uncertain: unknown });
+    await holdTrialFinalization(pool, scope, { uncertain: unknown });
   }
-  await planTrialCapture(pool, scope, { manifest: captured.manifest, stop: proof });
+  await planTrialCapture(pool, scope, { manifest: captured.manifest });
   await measureControllerPhase('upload', () => uploadCaptureFiles(attempt), scope);
   await settleCaptureVerification(attempt);
   const applied = await applyTrialCapture(pool, scope, hash);

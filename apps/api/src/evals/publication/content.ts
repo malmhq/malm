@@ -7,6 +7,8 @@ import {
   parseJson,
   ApiError,
   objectChunkSchema,
+  secretValueForms,
+  minimumRedactedKnownValueLength,
 } from '@malm/contracts';
 import {
   workerCaptureManifestSchema,
@@ -34,17 +36,17 @@ export const checkPublicContent = (body: Buffer, secrets: string[]) => {
     throw denied();
   }
   for (const secret of secrets.filter(Boolean)) {
+    // Too ordinary to be a credential, as everywhere in report artifacts.
+    if (secret.length < minimumRedactedKnownValueLength) {
+      continue;
+    }
     const escaped = secret
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
-    if (
-      [secret, JSON.stringify(secret).slice(1, -1), encodeURIComponent(secret), escaped].some(
-        (value) => text.includes(value),
-      )
-    ) {
+    if ([...secretValueForms(secret), escaped].some((value) => text.includes(value))) {
       throw denied();
     }
   }

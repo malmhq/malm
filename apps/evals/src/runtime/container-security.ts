@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { errorCode } from '@malm/os-compat';
 
 const readAppArmorProfiles = async () => {
   const enabled = await readFile('/sys/module/apparmor/parameters/enabled', 'utf8').catch(
@@ -9,9 +10,20 @@ const readAppArmorProfiles = async () => {
       throw error;
     },
   );
-  return enabled.trim() === 'Y'
-    ? (await readFile('/sys/kernel/security/apparmor/profiles', 'utf8')).split('\n')
-    : null;
+  if (enabled.trim() !== 'Y') {
+    return null;
+  }
+  try {
+    return (await readFile('/sys/kernel/security/apparmor/profiles', 'utf8')).split('\n');
+  } catch (error) {
+    // securityfs is root-only on most Linux hosts. Without it the loaded profile
+    // cannot be verified, so a trial keeps the trusted local profile the same way
+    // a kernel without AppArmor does, instead of failing before it can start.
+    if (['EACCES', 'EPERM', 'ENOENT'].includes(errorCode(error) ?? '')) {
+      return null;
+    }
+    throw error;
+  }
 };
 
 export const readBuilderSecurityProfile = async () => {

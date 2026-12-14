@@ -58,12 +58,15 @@ export const apiErrorHandler =
         ? { identity_cause: error.cause }
         : {}),
     });
-    reply.code(status).send(
-      apiErrorResponse(error instanceof Error ? error : new Error(), {
-        status,
-        code,
-        requestId: request.id,
-        safeRead: ['GET', 'HEAD'].includes(request.method),
-      }),
-    );
+    reply
+      .code(status)
+      .send(
+        apiErrorResponse(
+          error instanceof Error ? error : new Error(),
+          status,
+          code,
+          request.id,
+          ['GET', 'HEAD'].includes(request.method),
+        ),
+      );
   };

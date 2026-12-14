@@ -1,16 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["codex", "helm", "where.exe", "xattr"],
+  "ignoreBinaries": ["codex", "where.exe"],
   "workspaces": {
     ".": {
-      "entry": [
-        "tests/**/*.test.ts",
-        "infra/**/*.test.ts",
-        ".github/**/*.test.ts",
-        ".github/scripts/*.ts",
-        "tests/kubernetes/scheduling/materialize-process.ts"
-      ],
+      "entry": ["tests/**/*.test.ts", "infra/**/*.test.ts", ".github/scripts/*.ts"],
       "project": ["eslint/**/*.ts", "tests/**/*.ts", "infra/**/*.ts", ".github/**/*.ts"]
     },
     "apps/api": {
@@ -18,10 +12,7 @@
         "src/auth/lifecycle/main.ts",
         "src/evals/publication/runtime/main.ts",
         "src/operations/readiness.ts",
-        "src/evals/model-gateway/sync-prices.ts",
-        "src/evals/model-gateway/generate-price-snapshot.ts",
-        "src/evals/executions/controller/main.ts",
-        "src/evals/model-gateway/main.ts"
+        "src/evals/executions/controller/main.ts"
       ],
       "project": ["**/*.ts"]
     },
@@ -33,11 +24,10 @@
     "apps/evals": {
       "entry": [
         "build*.ts",
-        "src/execution/kubernetes/{main,capture,preparation,report,grading,analysis,linear-inspector}.ts",
+        "src/execution/children/{capture,preparation,report,grading,analysis,linear-inspector}.ts",
+        "src/execution/provider/main.ts",
         "src/preparation/main.ts",
-        "src/preparation/docker/build/preparation-builder.ts",
-        "src/preparation/projects/snapshot-public-git.ts",
-        "src/runtime/disk/kernel-main.ts",
+        "src/preparation/projects/snapshot-public-git-main.ts",
         "src/results/html/report.ts",
         "src/results/html/report-app/report-views.ts",
         "src/agents/codex/mcp-readiness.ts",

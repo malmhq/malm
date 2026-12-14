@@ -6,6 +6,7 @@ import { objectChunkSchema } from '@malm/contracts';
 import type { EvalConfig } from '@malm/eval-contracts';
 import {
   ensureRuntimeImage,
+  runtimeImageAgents,
   runtimeImageRecipe,
 } from '../../apps/evals/src/preparation/runtime/build-image.ts';
 import {
@@ -50,27 +51,22 @@ const freshDestination = async (output: string) => {
 };
 
 /**
- * One agent image per kind, then one with every kind for mixed-agent evals.
- * They share the base and each CLI layer, so the last adds almost nothing.
+ * One shared runtime image carries every agent CLI. It serves every evaluation,
+ * whatever agents it selects, so the catalog holds a single agent entry.
  */
 const buildAgentImages = async (work: string, platform: string): Promise<Entry[]> => {
-  const entries: Entry[] = [];
-  for (const agents of [...config.agents.map((agent) => [agent]), config.agents]) {
-    const { image, agentInstallations } = await runtimeImageRecipe({ agents });
-    const installations = agentInstallations.map(({ id }) => id);
-    const context = join(work, `build-${String(entries.length)}`);
-    await mkdir(context, { mode: 0o700 });
-    const runtime = await ensureRuntimeImage({ agents }, context);
-    if (
-      runtime.image !== image ||
-      runtime.platform !== platform ||
-      JSON.stringify(runtime.agent_installations) !== JSON.stringify(installations)
-    ) {
-      throw new Error('Built runtime identity differs from the agent recipe.');
-    }
-    entries.push({ kind: 'agent', installations, reference: image });
+  const { image } = await runtimeImageRecipe();
+  const context = join(work, 'build-agent');
+  await mkdir(context, { mode: 0o700 });
+  const runtime = await ensureRuntimeImage(context);
+  if (
+    runtime.image !== image ||
+    runtime.platform !== platform ||
+    JSON.stringify(runtime.agent_installations) !== JSON.stringify(runtimeImageAgents)
+  ) {
+    throw new Error('Built runtime identity differs from the agent recipe.');
   }
-  return entries;
+  return [{ kind: 'agent', installations: runtimeImageAgents, reference: image }];
 };
 
 /** The Cloud catalog carries one reviewer image per agent kind; reuse its recipe. */

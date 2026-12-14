@@ -22,10 +22,3 @@ export const analysisOutputSchema = z
 export const analysisIntentSchema = z
   .object({ invocation: analysisPreparationSchema, artifact_sha256: sha256Schema })
   .strict();
-export const analysisLaunchSchema = z
-  .object({
-    input_sha256: sha256Schema,
-    source_sha256: sha256Schema,
-    settings_sha256: sha256Schema,
-  })
-  .strict();

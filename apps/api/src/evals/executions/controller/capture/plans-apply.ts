@@ -24,7 +24,6 @@ type NativeAttempt = Manifest['attempts'][number];
 const appliedCaptureDiffers = (state: State, hash: string) =>
   state.sha256 !== hash ||
   !state.verified ||
-  !state.stop_proof ||
   (state.state !== 'verified' && state.state !== 'applied');
 
 const captureUnsettled = (row: AttemptRow, manifest: Manifest, native: NativeAttempt) =>
@@ -60,7 +59,7 @@ const capturedFailure = (scope: ControllerScope, native: NativeAttempt, status: 
     : undefined;
 };
 
-/** A single selected trial without a prepared image writes the execution result head here. */
+/** A single selected trial writes the execution result head here. */
 const writeSingleTrialResultHead = async (
   client: Transaction,
   scope: ControllerScope,
@@ -68,7 +67,7 @@ const writeSingleTrialResultHead = async (
 ) => {
   const { state, manifest, hash } = applied;
   const work = await controllerCaptureWork(client, scope);
-  if (!work.prepared_image && (work.selection_manifest?.count ?? work.selection.length) === 1) {
+  if ((work.selection_manifest?.count ?? work.selection.length) === 1) {
     const head = controllerResultHeadSchema.parse({
       ...scope,
       protocol: 'controller_results_v1',
@@ -77,7 +76,6 @@ const writeSingleTrialResultHead = async (
       status: manifest.status,
       manifest_sha256: hash,
       checkpoint: state.verified,
-      stop_proof: state.stop_proof,
     });
     await ensureControllerExecutionState(client, scope);
     await client.execute(

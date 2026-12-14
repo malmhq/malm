@@ -31,11 +31,9 @@ import {
   recordObservationAborted,
   recordObservationRequest,
   saveLinearObservationReceipt,
-  type LinearObservationStopBinding,
+  type LinearObservationReleaseBinding,
 } from './observation.ts';
 
-/** The inspector writes nothing; its pod workspace is only a bounded emptyDir. */
-const observationChildDiskMiB = 16;
 const maxDiagnosticBytes = 64 * 1024;
 
 const readChildFailure = (stderr: string): LinearObservationErrorCode | undefined => {
@@ -152,7 +150,7 @@ const runObservationInspector = async (
       unit: 'malm-observe-' + request.identity.replaceAll('-', ''),
       directory: scratch,
       entry: 'linear-inspector.js',
-      diskMiB: observationChildDiskMiB,
+      local: true as const,
       invocation,
     },
     signal,
@@ -200,7 +198,6 @@ const replyDiffersFromFixture = (
 const assertObservationReply = (
   reply: LinearObservationReply,
   request: LinearObservationRequest,
-  binding: LinearObservationStopBinding | undefined,
 ) => {
   if (replyDiffersFromFixture(reply, request)) {
     throw new LinearObservationError(
@@ -212,12 +209,6 @@ const assertObservationReply = (
     throw new LinearObservationError(
       'LINEAR_OBSERVATION_CONFLICT',
       'The observation clock is outside its allowed skew.',
-    );
-  }
-  if (binding && Date.parse(reply.observed_at) < Date.parse(binding.stopped_at)) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The final observation predates the committed whole-pod stop.',
     );
   }
 };
@@ -233,7 +224,7 @@ export const observeLinearIssue = async (
     directory: string;
     request: LinearObservationRequest;
     credential: string;
-    binding?: LinearObservationStopBinding;
+    binding?: LinearObservationReleaseBinding;
   },
   signal: AbortSignal,
 ) => {
@@ -242,7 +233,7 @@ export const observeLinearIssue = async (
   if (request.phase === 'after' && !binding) {
     throw new LinearObservationError(
       'LINEAR_OBSERVATION_CONFLICT',
-      'A final observation requires its committed stop and release binding.',
+      'A final observation requires its committed release binding.',
     );
   }
   const token = input.credential;
@@ -264,7 +255,7 @@ export const observeLinearIssue = async (
       { retained, directory, request, address, token },
       signal,
     );
-    assertObservationReply(reply, request, binding);
+    assertObservationReply(reply, request);
     const receipt = observationReceipt(request, reply, binding);
     await saveLinearObservationReceipt(directory, receipt);
     return receipt;

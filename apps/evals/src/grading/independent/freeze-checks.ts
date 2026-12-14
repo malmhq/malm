@@ -136,7 +136,29 @@ export const freezeIndependentChecks = async (input: {
       ],
     });
     await verifyReviewEvidence(input.snapshot.directory, input.snapshot.sha256);
-    const safe = frozenChecksSchema.parse(parseJson(input.redact(JSON.stringify(frozen))));
+    // Requirements and check identifiers are compared with the saved scenario
+    // after freezing, so only the free text a credential can reach is redacted.
+    const safe = frozenChecksSchema.parse({
+      ...frozen,
+      checks: {
+        requirements: frozen.checks.requirements,
+        findings: frozen.checks.findings.map((finding) => ({
+          ...finding,
+          observation: parseJson(input.redact(JSON.stringify(finding.observation))),
+          explanation: input.redact(finding.explanation),
+          ...('error' in finding
+            ? {
+                error: {
+                  ...finding.error,
+                  message: input.redact(finding.error.message),
+                  hint: input.redact(finding.error.hint),
+                },
+              }
+            : {}),
+        })),
+      },
+      limitations: frozen.limitations.map((limitation) => input.redact(limitation)),
+    });
     const body = JSON.stringify(safe, null, 2) + '\n';
     const pending = `${input.outputPath}.${randomUUID()}.pending`;
     await mkdir(dirname(input.outputPath), { recursive: true, mode: 0o700 });

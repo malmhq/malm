@@ -7,7 +7,6 @@
       "api": "ghcr.io/themalmicompany/malm-api@sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "controller": "ghcr.io/themalmicompany/malm-controller@sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "compute": "ghcr.io/themalmicompany/malm-compute@sha256:1111111111111111111111111111111111111111111111111111111111111111",
-      "builder": "ghcr.io/themalmicompany/malm-preparation-builder@sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "runtime_images": [
         {
           "kind": "agent",
@@ -23,7 +22,6 @@
       "api": "ghcr.io/themalmicompany/malm-api@sha256:2222222222222222222222222222222222222222222222222222222222222222",
       "controller": "ghcr.io/themalmicompany/malm-controller@sha256:2222222222222222222222222222222222222222222222222222222222222222",
       "compute": "ghcr.io/themalmicompany/malm-compute@sha256:2222222222222222222222222222222222222222222222222222222222222222",
-      "builder": "ghcr.io/themalmicompany/malm-preparation-builder@sha256:2222222222222222222222222222222222222222222222222222222222222222",
       "runtime_images": [
         {
           "kind": "agent",

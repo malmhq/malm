@@ -266,6 +266,69 @@ test('a trial log with a Claude setup token is redacted in the written result ar
   }
 });
 
+test('a known value shorter than 8 characters is skipped instead of rewriting the report page', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'malm-result-short-secret-'));
+  try {
+    const input = evaluationResults();
+    const execution = input.executions[0];
+    expect.assert(execution);
+    execution.directory = root;
+    execution.report = { status: 'missing', path: join(root, 'results/report.html') };
+    const trial = execution.trials[0];
+    expect.assert(trial);
+    trial.evidence.harbor = {
+      status: 'available',
+      result: 'harbor/result.json',
+      reason: null,
+      failure: null,
+      task_history: {
+        status: 'available',
+        path: 'harbor/trajectory.json',
+        reason: null,
+      },
+      warnings: [],
+      steps: { task: null, debrief: null },
+      references: {},
+      coverage: { taskArtifacts: 'available', debriefArtifacts: 'available' },
+      artifacts: [],
+    };
+    await mkdir(join(root, 'harbor'));
+    await writeFile(
+      join(root, 'harbor/trajectory.json'),
+      JSON.stringify({
+        schema_version: '1',
+        session_id: 'private-session',
+        steps: [{ step_id: 1, source: 'agent', message: 'Listed inventory.' }],
+      }),
+    );
+    await writeFile(
+      join(root, 'execution.json'),
+      JSON.stringify({
+        config: {
+          agents: [
+            {
+              kind: 'codex',
+              model: 'test/model',
+              auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
+            },
+          ],
+        },
+      }),
+    );
+
+    const artifacts = await writeResultArtifactsFromResults(input, '2026-09-22T10:03:00.000Z', {
+      secrets: ['display'],
+    });
+    const page = await readFile(artifacts.report.path, 'utf8');
+    expect({
+      stylesheet: page.includes('display:'),
+      limitation: page.includes('shorter than 8 characters'),
+    }).toStrictEqual({ stylesheet: true, limitation: true });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('missing saved results return artifact failures without creating a phantom execution', async () => {
   const root = await mkdtemp(join(tmpdir(), 'malm-missing-result-artifacts-'));
   const previous = process.env['MALM_HOME'];

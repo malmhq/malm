@@ -1,45 +1,18 @@
 # Canary evals
 
-Committed Malm evals and one driver, `run.sh`, that runs them on a fresh local server. It replays
-the manual 0.1.0 dogfood runs so a regression in the server, the runtime or an agent shows up
-before a release.
+Committed Malm evals, one trial each, that cover the CLI, MCP and plugin interface kinds with each
+agent. The [shared sandbox suite](../sandbox-suite/README.md) runs three of them on local Docker or
+E2B, and `tests/acceptance/canary.test.ts` validates all of them. For one eval that runs all three
+agents on Malm itself, see [Malm on Malm](../malm-on-malm/README.md).
 
-**It needs Docker (6 GiB or more), takes 30+ minutes, spends model tokens and rebuilds the local
-`malm` k3d cluster. It must never run in CI.** Do not start it while another `malm server` run uses
-the cluster: it runs `server down` and `up` itself.
-
-For one eval that runs all three agents on Malm itself, see [Malm on Malm](../malm-on-malm/README.md).
-
-## Run it
-
-From a Malm checkout, with a `malm` binary built from that checkout on `PATH` (or set `MALM_BIN`):
+To run one by hand against a local server (it spends model tokens and needs Docker with 6 GiB or
+more), add the model key as a `model` secret, then set up and execute it:
 
 ```bash
-export ANTHROPIC_API_KEY=...        # Claude Code evals
-export OPENAI_API_KEY=...           # Codex evals
-export DEEPSEEK_API_KEY=...         # OpenCode evals
-export CLAUDE_CODE_OAUTH_TOKEN=...  # optional, from `claude setup-token`, for the Claude plan phase
-bash tests/acceptance/canary/run.sh
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
+malm eval setup --config tests/acceptance/canary/evals/claude-cli-npm/eval.json
+malm eval execute --evaluation EVAL_ID
 ```
-
-Keys are read from the environment by name and are never printed. An agent whose key is missing is
-skipped with a printed reason, and so is the Claude plan phase without a token. `CANARY_ONLY="a b"`
-runs only the named evals in phase 3; `CANARY_WATCH_TIMEOUT` (seconds, default 1800) bounds each run.
-
-The driver prints a table of check, expected, actual and result, and exits non-zero on any
-unexpected result. Skipped rows don't fail it. It leaves the server running.
-
-## What it covers
-
-| Phase | Steps                                                                                                                  |
-| ----- | ---------------------------------------------------------------------------------------------------------------------- |
-| 1     | `server up` with no provider keys; the gateway has no routes.                                                          |
-| 2     | `malm ai-providers add` for every key set; the gateway gains their routes.                                 |
-| 3     | Every eval below, one trial each. Must-fail evals must grade fail (`results --check` exit 2, not 3).                   |
-| 4     | On `claude-cli-npm`: grade, review, render, rerun, report download, cancel while queued, cancel while running.        |
-| 5     | In-place upgrade (`up` again): the API answers, evaluations and gateway routes are kept.                               |
-| 6     | `down`, then `up`, `ai-providers add claude-plan`, and a plan run of `claude-cli-npm`.                           |
-| 7     | `down`, then `up` and one more eval.                                                                                   |
 
 ## Evals
 

@@ -60,12 +60,12 @@ if ! git_dir=$(checkout_git_dir); then
   exit 1
 fi
 dockerfile=apps/api/scripts/local-artifacts.Dockerfile
-# Same pinned Go image as infra/kubernetes/trials/runtime/Dockerfile.
+# The pinned Go image the runtime tool builds in.
 git_image=mirror.gcr.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
 list_tracked_files() {
   if [ "$target" = runtime-tool ]; then
     set -- infra/images/local-runtime-images.ts infra/images/runtime-images.ts \
-      infra/images/runtime_images.py infra/images/publish-local-runtime-images.py
+      infra/images/runtime_images.py
   else
     set --
   fi
@@ -118,12 +118,7 @@ while IFS= read -r -d '' path; do
     */.*/*|*/node_modules/*|*/runtime-images.json/*|*.pem/*|*.key/*) continue ;;
   esac
   case "$path" in
-    apps/evals/src/preparation/docker/pods/helper/go.mod|\
-      apps/evals/src/preparation/docker/pods/helper/main.go|\
-      apps/evals/src/preparation/docker/pods/helper/main_test.go) ;;
-    apps/evals/src/preparation/docker/pods/helper/*) continue ;;
-    apps/evals/src/preparation/docker/build/rootless-seccomp.json|\
-      apps/evals/src/preparation/interfaces/mcp-readiness/package.json) ;;
+    apps/evals/src/preparation/interfaces/mcp-readiness/package.json) ;;
     apps/evals/src/*.ts|apps/evals/src/*.py|apps/evals/src/*.md|apps/evals/src/*.svg|\
       apps/evals/src/*.css|apps/evals/src/*.html|apps/evals/src/*Dockerfile) ;;
     apps/api/src/*.ts|apps/api/src/evals/executions/controller/preparation/registry.py|\

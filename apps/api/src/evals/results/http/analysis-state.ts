@@ -18,7 +18,7 @@ type AnalysisStatus = Pick<
   'id' | 'status' | 'is_source_current' | 'is_settings_current'
 >;
 
-const failedReplacement = new Set(['error', 'cancelled', 'recovery_required']);
+const failedReplacement = new Set(['error', 'cancelled']);
 
 /**
  * Server-computed state labels for one private analysis view. `current` and `newer`

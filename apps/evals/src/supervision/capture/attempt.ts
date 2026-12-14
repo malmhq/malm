@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { CaptureError } from './capture.schema.ts';
 import type { resultManifestSchema } from './capture.schema.ts';
 import { retainGrade } from './closure.ts';
+import { configuredRequirements } from '../../grading/shared/configured-requirements.ts';
 import type { CaptureExecution } from './execution-record.ts';
 import { digest } from './files.ts';
 import type { inventory } from './inventory.ts';
@@ -31,8 +32,6 @@ const harborPath = (trial: TrialRecord) =>
 
 const diagnosticFiles = [
   'trial.log',
-  'kubernetes-launch.json',
-  'kubernetes-runtime.json',
   'stdio-readiness.json',
   'steps/task/malm-outcome.json',
   'steps/debrief/agent/trajectory.json',
@@ -134,7 +133,10 @@ const retainChosen = async (context: CaptureContext, chosen: Candidate, selected
   const scenario = context.captured.execution.config.scenarios.find(
     (item) => item.id === selected.scenario_id,
   );
-  if (!isDeepStrictEqual(chosen.grade.checks.requirements, scenario?.requirements)) {
+  if (
+    !scenario ||
+    !isDeepStrictEqual(chosen.grade.checks.requirements, configuredRequirements(scenario))
+  ) {
     throw invalid();
   }
   await context.files.required(chosen.path, chosen.sha256);
@@ -182,11 +184,6 @@ export const captureAttempt = async (context: CaptureContext, selected: Selectio
     grade: chosen?.path ?? null,
     ...(failure ? { failure } : {}),
     ...(gradeState ? { judge_state: gradeState } : {}),
-    recovery: await retainRecoveryMinimum(
-      files,
-      context.captured.execution,
-      trial,
-      identity.owner_epoch,
-    ),
+    recovery: await retainRecoveryMinimum(files, context.captured.execution, trial),
   };
 };

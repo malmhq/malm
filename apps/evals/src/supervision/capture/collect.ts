@@ -1,10 +1,9 @@
 import { dirname } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { controllerTrialCheckpointSchema } from '@malm/eval-contracts';
-import type { workerCheckpointSchema } from '@malm/eval-contracts';
 import { durableDirectory } from '../journal.ts';
 import { CaptureError, rawDiagnosticPolicySchema } from './capture.schema.ts';
-import type { Collection, TrialCollection } from './capture.schema.ts';
+import type { TrialCollection } from './capture.schema.ts';
 import type { z } from 'zod';
 import { digest, publishSpool, reader } from './files.ts';
 import { inventory } from './inventory.ts';
@@ -14,8 +13,7 @@ import { captureExecution } from './execution-record.ts';
 import { captureResultRevision } from './result-revision.ts';
 import { captureScope } from './scope.ts';
 
-type Checkpoint =
-  z.infer<typeof workerCheckpointSchema> | z.infer<typeof controllerTrialCheckpointSchema>;
+type Checkpoint = z.infer<typeof controllerTrialCheckpointSchema>;
 type Progress = { phase: CapturePhase; source?: Awaited<ReturnType<typeof reader>> };
 
 /** Seals the manifest and publishes the spool under a fresh name; an existing spool is kept. */
@@ -46,10 +44,7 @@ const publish = async <T extends Checkpoint>(
   if (serialized.length > 262144) {
     throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
   }
-  await durableDirectory(
-    dirname(request.spool_directory),
-    'controller_directory' in request ? dirname(request.spool_directory) : undefined,
-  );
+  await durableDirectory(dirname(request.spool_directory), dirname(request.spool_directory));
   await publishSpool(request.spool_directory, files.files, serialized);
   return {
     directory: request.spool_directory,
@@ -62,7 +57,7 @@ const publish = async <T extends Checkpoint>(
 };
 
 const collectSteps = async <T extends Checkpoint>(
-  input: Collection | TrialCollection,
+  input: TrialCollection,
   schema: z.ZodType<T>,
   progress: Progress,
 ) => {
@@ -83,7 +78,7 @@ const collectSteps = async <T extends Checkpoint>(
 };
 
 const collectNativeCheckpoint = async <T extends Checkpoint>(
-  input: Collection | TrialCollection,
+  input: TrialCollection,
   schema: z.ZodType<T>,
 ) => {
   const progress: Progress = { phase: 'invocation' };

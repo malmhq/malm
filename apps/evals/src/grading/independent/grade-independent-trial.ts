@@ -24,6 +24,7 @@ import { validateReviewAgainstManifest, verifyReviewEvidence } from '../review/v
 import { frozenChecksSchema } from './frozen-checks.schema.ts';
 import { saveGrade } from '../../storage/grade-storage.ts';
 import { scenarioResult } from '../shared/scenario-result.ts';
+import { configuredRequirements } from '../shared/configured-requirements.ts';
 import { readObservationReceipts } from './read-observation-receipts.ts';
 
 /** Project pinned independent revisions without consulting feedback or launching any model. */
@@ -70,7 +71,7 @@ export const gradeIndependentTrial = async (
       if (
         frozen.task_execution_id !== trial.harbor_trial_id ||
         frozen.evidence_sha256 !== state.snapshot.sha256 ||
-        !isDeepStrictEqual(frozen.checks.requirements, scenario.requirements)
+        !isDeepStrictEqual(frozen.checks.requirements, configuredRequirements(scenario))
       ) {
         throw new Error('Frozen checks belong to different task inputs.');
       }

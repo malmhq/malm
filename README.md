@@ -24,8 +24,8 @@ You need:
 - macOS or glibc Linux
 - Node.js 22.14+
 - Git
-- Docker with Buildx and 6 GiB of memory
-- An Anthropic, OpenAI or DeepSeek API key, or a Claude or ChatGPT plan, before your first run
+- Docker Desktop, OrbStack or Colima, with 6 GiB of memory
+- An Anthropic, OpenAI or DeepSeek API key, before your first run
 
 Install the CLI and start a local server:
 
@@ -38,10 +38,17 @@ malm server up
 
 `server up` asks nothing. It prints the web UI password for `admin@malm.local` once. Save it: Malm can't show it again. The CLI is ready to use.
 
-Before your first run, add a provider: `malm ai-providers add anthropic`. It also accepts `openai`, `deepseek`, `claude-plan` and `chatgpt-plan` (after `codex login`).
+Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai` and `deepseek`.
+
+Trials run in local Docker by default. To run them in a hosted sandbox instead, store its key and select it:
+
+```sh
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
 
 **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org)
-or nvm, and run `sudo apt install libatomic1 docker.io docker-buildx`. Then run
+or nvm, and run `sudo apt install libatomic1 docker.io`. Then run
 `sudo usermod -aG docker $USER` and log in again.
 
 The [Quickstart](https://docs.malmhq.com/getting-started) walks through your

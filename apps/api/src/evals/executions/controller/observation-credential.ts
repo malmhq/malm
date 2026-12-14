@@ -5,11 +5,11 @@ import type { ControllerScope, EvalConfig, EvalScenario } from '@malm/eval-contr
 import { observationSecretMatches as observationConnectionMatches } from '../../secrets.ts';
 import { secrets as connections } from '../../database/tables/secrets.ts';
 import { attempts } from '../../database/tables/attempts.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { attemptKey } from './ownership.ts';
 import {
   secretKeyUnavailable as connectionKeyUnavailable,
-  loadSecretCipher as loadConnectionCipher,
+  loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
@@ -31,8 +31,8 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
 /**
  * Read the exact pinned observer row in the controller's org scope. The after
  * phase runs once the attempt is released, so this deliberately carries no
- * startable gate; it proves the controller still owns the attempt's identity
- * and epoch, then reads the tenant-scoped connection.
+ * startable gate; it proves the controller still owns the attempt's identity,
+ * then reads the tenant-scoped connection.
  */
 export const readObservationConnection = async (
   pool: Database,
@@ -50,18 +50,12 @@ export const readObservationConnection = async (
   const id = reference.id;
   const revision = reference.revision;
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     // Ownership here has no startable gate so it also holds after release.
     const [owned] = await client
       .select({ trial_id: attempts.trial_id })
       .from(attempts)
-      .where(
-        and(
-          attemptKey(scope),
-          eq(attempts.controller_id, scope.controller_id),
-          eq(attempts.controller_epoch, scope.controller_epoch),
-        ),
-      );
+      .where(and(attemptKey(scope), eq(attempts.controller_id, scope.controller_id)));
     if (!owned) {
       throw new ApiError(
         409,
@@ -106,7 +100,7 @@ export const resolveObservationCredential = async (
         'The pinned observer secret is missing, changed or inactive, or shares the agent credential.',
       );
     }
-    const cipher = await loadConnectionCipher(config.CONNECTION_KEYS_FILE);
+    const cipher = await loadSecretCipher(config.SECRET_KEYS_FILE);
     if (!cipher) {
       throw connectionKeyUnavailable();
     }

@@ -1,0 +1,165 @@
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import {
+  analysisPreparationSchema,
+  analysisExecutionSchema,
+  analysisCheckpointSchema,
+  analysisSourceIdentity,
+  analystSettings,
+  savedAnalysisSchema,
+  controllerExecutionSummarySchema,
+} from '@malm/eval-contracts';
+import { prepareAnalysis } from '../../results/analysis/preparation/prepare.ts';
+import {
+  analyzeBundleEvidence,
+  bundleEvidenceFiles,
+} from '../../results/analysis/bundles/analyze.ts';
+import { writeAnalysisFile } from '../../results/analysis/storage.ts';
+import { executeProviderReview } from '../review/provider/execute.ts';
+import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
+import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
+import { isCredentialFreeLocal } from './child-profile.ts';
+import { localReviewScratch } from './bounded-scope.ts';
+import { executeReview } from '../review/execute-review.ts';
+
+try {
+  if (!isCredentialFreeLocal(Object.keys(process.env))) {
+    throw new Error('Analysis requires its credential-free runtime.');
+  }
+  const preparing = process.argv[1]?.endsWith('/controller-analysis-prepare.js') === true;
+  const text = await readBoundedStdin(4 * 1024 ** 2, 'Analysis invocation exceeds its bound.');
+  const raw = parseJson(text);
+  const input = preparing
+    ? analysisPreparationSchema.parse(raw)
+    : analysisExecutionSchema.parse(raw);
+  const reviewer = input.reviewer;
+  const settings = analystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
+  const identity = analysisSourceIdentity(input.source);
+  if (settings.sha256 !== input.settings_sha256 || identity.sha256 !== input.source_sha256) {
+    throw new Error('Analysis source/settings differ from the pinned runtime.');
+  }
+  const prepared = await prepareAnalysis({ ...input, protocol: 'analysis_prepare_v1' });
+  const fingerprint = canonicalJson(
+    toJsonValue({
+      packet: prepared.packet,
+      files: prepared.files.map((file) => ({
+        path: file.path,
+        sha256: sha256(Buffer.from(file.text)),
+      })),
+    }),
+  ).hash;
+  if (input.protocol === 'analysis_prepare_v1') {
+    const evidence = bundleEvidenceFiles(prepared);
+    await writeAnalysisFile(
+      join(input.directory, 'prepared.json'),
+      JSON.stringify({
+        input_sha256: fingerprint,
+        evidence_bytes: evidence.reduce((sum, file) => sum + Buffer.byteLength(file.text), 0),
+        evidence_files: evidence.length,
+      }),
+    );
+  } else {
+    if (input.input_sha256 !== fingerprint) {
+      throw new Error('Frozen analysis evidence changed before launch.');
+    }
+    const stop = new AbortController();
+    process.once('SIGTERM', () => {
+      stop.abort();
+    });
+    process.once('SIGINT', () => {
+      stop.abort();
+    });
+    const destination = join(input.directory, 'output');
+    const result = await analyzeBundleEvidence(
+      prepared,
+      reviewer,
+      input.model_key ?? input.model_nonce,
+      destination,
+      {
+        analysisId: input.analysis_id,
+        ...('kind' in input.source
+          ? {}
+          : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
+        signal: stop.signal,
+        prepareRuntime: async () => {
+          if (input.provider) {
+            // A provider analysis builds its analyst sandbox from the pinned review recipe.
+            const pinned = await reviewRuntimeRecipe(reviewer);
+            return {
+              image_id: pinned.image,
+              client_version: pinned.clientVersion,
+              rewardkit_version: '0.2.3',
+            };
+          }
+          return prepareReviewRuntime(reviewer, stop.signal);
+        },
+        execute: (job) =>
+          input.provider
+            ? executeProviderReview(job, {
+                directory: input.directory,
+                python: input.python,
+                provider: input.provider,
+              })
+            : executeReview({
+                ...job,
+                ...(input.plan_login_file
+                  ? { planLogin: input.plan_login_file }
+                  : input.model_key
+                    ? {}
+                    : { forwardedModel: { base_url: input.model_base_url } }),
+                scratchRoot: localReviewScratch(input.directory),
+              }),
+      },
+    );
+    if (result.recovery_required) {
+      throw new Error('Analysis transport/capture is uncertain. Preserve its original workspace.');
+    }
+    const record = savedAnalysisSchema.parse(
+      parseJson(await readFile(join(destination, 'analysis.json'), 'utf8')),
+    );
+    const inventory = [];
+    for (const path of [
+      'analysis.json',
+      'report.html',
+      ...(
+        await readdir(join(destination, 'analysis', input.analysis_id, 'evidence'), {
+          recursive: true,
+          withFileTypes: true,
+        })
+      )
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1)),
+    ]) {
+      const body = await readFile(join(destination, path));
+      if (
+        body.includes(Buffer.from(input.model_nonce)) ||
+        (input.model_key && body.includes(Buffer.from(input.model_key)))
+      ) {
+        throw new Error('Analysis output contains its forwarding nonce.');
+      }
+      inventory.push({ path, bytes: body.length, sha256: sha256(body) });
+    }
+    const manifest = analysisCheckpointSchema.parse({
+      protocol: 'evaluation_analysis_v1',
+      org_id: identity.org_id,
+      evaluation_id: identity.evaluation_id,
+      execution_id: identity.execution_id,
+      analysis_id: input.analysis_id,
+      source_request_id: identity.request_id,
+      source_sha256: input.source_sha256,
+      input_sha256: input.input_sha256,
+      settings_sha256: settings.sha256,
+      status: record.status,
+      files: inventory,
+    });
+    await writeAnalysisFile(
+      join(input.directory, 'analysis-output.json'),
+      JSON.stringify({ directory: destination, manifest }),
+    );
+  }
+  process.stdout.write(JSON.stringify({ ok: true }) + '\n');
+} catch {
+  process.stderr.write(JSON.stringify({ error: 'CONTROLLER_ANALYSIS_FAILED' }) + '\n');
+  process.exitCode = 1;
+}

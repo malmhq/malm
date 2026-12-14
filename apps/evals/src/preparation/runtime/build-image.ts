@@ -1,19 +1,13 @@
 import { cp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
-import { objectChunkSchema } from '@malm/contracts';
-
-import { runtimeRegistryReference } from '@malm/eval-contracts';
-import type { EvalConfig, PreparedEvalRuntime } from '@malm/eval-contracts';
-import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
+import type { PreparedEvalRuntime } from '@malm/eval-contracts';
+import { claudeInstallation } from '../../agents/claude/installation.ts';
+import { codexInstallation } from '../../agents/codex/installation.ts';
+import { opencodeInstallation } from '../../agents/opencode/installation.ts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
-
 import { executePreparationDocker as execute } from '../docker/runner.ts';
-import { currentPreparationDocker } from '../docker/context.ts';
-import { preparationPodRegistryHost } from '../pod-mode.ts';
-import { imageExists, readRuntimeImages, selectRuntimeImage } from './runtime-images.ts';
-import { cliRecorderMetadata } from './cli-recorder.ts';
+import { imageExists } from './runtime-images.ts';
 
 const platform = (): 'linux/amd64' | 'linux/arm64' =>
   process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
@@ -21,14 +15,83 @@ const platform = (): 'linux/amd64' | 'linux/arm64' =>
 const digest = (value: string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex');
 
-export const runtimeImageRecipe = async (config: Pick<EvalConfig, 'agents'>) => {
-  const agentInstallations = [
-    ...new Map(
-      config.agents
-        .map((agent) => configureEvaluationAgent(agent))
-        .map(({ installation }) => [installation.id, installation]),
-    ).values(),
-  ].sort((a, b) => a.id.localeCompare(b.id));
+/**
+ * Every sandbox starts from this one image. It carries all three agent CLIs, the
+ * build toolchains a source install may need, the CLI recorder and the MCP
+ * readiness check, so no evaluation builds or inherits an image of its own.
+ */
+const agentInstallations = [claudeInstallation, codexInstallation, opencodeInstallation].sort(
+  (left, right) => left.id.localeCompare(right.id),
+);
+
+export const runtimeImageAgents = agentInstallations.map(({ id }) => id);
+
+const FROM_RUNTIME_BASE = /^FROM (\S+) AS runtime-base$/u;
+
+/**
+ * The same runtime as one Dockerfile stage. A sandbox provider that builds its
+ * own image from a Dockerfile (E2B) refuses multi-stage Dockerfiles, so the
+ * pinned base, the agent install commands and the readiness files appear
+ * inline and every evaluation writes the same bytes. The Go and Rust toolchains
+ * are copied from their own stages and so are absent here: a source that needs
+ * one fails its own install with its log, named as a limitation in the docs.
+ */
+export const sandboxDockerfile = (base: string, agent: string): string => {
+  const baseLines = base.split('\n');
+  const baseStart = baseLines.findIndex((line) => FROM_RUNTIME_BASE.test(line));
+  if (baseStart === -1) {
+    throw new Error('The runtime base recipe has no runtime-base stage.');
+  }
+  // A single-stage provider image keeps no stage alias: nothing can copy from it.
+  const baseImage = FROM_RUNTIME_BASE.exec(baseLines[baseStart] ?? '')?.[1];
+  if (baseImage === undefined) {
+    throw new Error('The runtime base recipe has no runtime-base image.');
+  }
+  const baseFrom = `FROM ${baseImage}`;
+  const agentStart = agent.split('\n').findIndex((line) => line === 'FROM runtime-base');
+  if (agentStart === -1) {
+    throw new Error('The agent recipe does not start from runtime-base.');
+  }
+  const agentBody = agent
+    .split('\n')
+    .slice(agentStart + 1)
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
+  return [
+    baseFrom,
+    ...baseLines.slice(baseStart + 1).filter((line) => !line.startsWith('COPY --from=')),
+    ...agentInstallations.flatMap(({ id, stage, setup }) => {
+      const kind = id.split('@')[0] ?? id;
+      // The agent image copies the CLI directory and links it onto PATH in a
+      // second stage; a single-stage image must do both here or `claude
+      // --version` and the agent run fail on a missing command.
+      return [
+        ...stage.split('\n').slice(1),
+        `RUN ln -sf /opt/malm/agents/${kind}/bin/${kind} /usr/local/bin/${kind}`,
+        ...(setup === '' ? [] : [setup]),
+      ];
+    }),
+    ...agentBody,
+    'USER malm',
+    'WORKDIR /workspace',
+    '',
+  ].join('\n');
+};
+
+/** The one environment definition a sandbox provider builds once and reuses for every evaluation. */
+export const sandboxEnvironmentDefinition = async () => {
+  const [base, agent, recorder] = await Promise.all([
+    readFile(evaluationRuntimeFile('preparation/runtime/runtime-base.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('preparation/runtime/agents.Dockerfile'), 'utf8'),
+    readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
+  ]);
+  return {
+    dockerfile: sandboxDockerfile(base, agent),
+    readiness: evaluationRuntimeFile('preparation/interfaces/mcp-readiness'),
+    recorder,
+  };
+};
+
+export const runtimeImageRecipe = async () => {
   const [base, agent] = await Promise.all(
     ['runtime-base.Dockerfile', 'agents.Dockerfile'].map((file) =>
       readFile(evaluationRuntimeFile(`preparation/runtime/${file}`), 'utf8'),
@@ -51,35 +114,35 @@ export const runtimeImageRecipe = async (config: Pick<EvalConfig, 'agents'>) => 
     hash.update(JSON.stringify([name, digest(await readFile(join(readiness, name)))]));
   }
   const image = `malm-eval-runtime:${hash.digest('hex')}`;
-  return { image, agentInstallations, recipe, readiness, recorder };
+  return { image, recipe, readiness, recorder };
 };
 
-export const ensureRuntimeImage = async (
-  config: Pick<EvalConfig, 'agents'>,
-  directory: string,
-): Promise<PreparedEvalRuntime> => {
-  const context = currentPreparationDocker();
-  if (context) {
-    const catalog = await readRuntimeImages();
-    const image = selectRuntimeImage(
-      catalog.images,
-      'agent',
-      config.agents.map((agent) => configureEvaluationAgent(agent).installation.id),
-    );
-    // Every deploy already pushes and verifies these images by digest, and the
-    // run pod pulls its image from the cluster, so there is no local image to
-    // inspect here. Cloud and k3d differ only in the published host.
-    return {
-      kind: 'docker',
-      image: runtimeRegistryReference(preparationPodRegistryHost(), image.image_id),
-      image_id: image.image_id,
-      platform: catalog.platform,
-      working_directory: '/workspace',
-      agent_installations: image.installations,
-    };
+/**
+ * The runtime record for a provider organization. The provider builds its own image from
+ * `sandboxEnvironmentDefinition`, so nothing is built or inspected on the local Docker
+ * daemon; the identity is the hash of that definition.
+ */
+export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
+  const { dockerfile, readiness, recorder } = await sandboxEnvironmentDefinition();
+  const hash = createHash('sha256').update(dockerfile).update(digest(recorder));
+  for (const name of (await readdir(readiness)).sort()) {
+    hash.update(JSON.stringify([name, digest(await readFile(join(readiness, name)))]));
   }
-  const { image, agentInstallations, recipe, readiness, recorder } =
-    await runtimeImageRecipe(config);
+  const id = `sha256:${hash.digest('hex')}`;
+  return {
+    kind: 'docker',
+    image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,
+    image_id: id,
+    platform: 'linux/amd64',
+    working_directory: '/workspace',
+    agent_installations: runtimeImageAgents,
+    runtime_digest: id,
+  };
+};
+
+/** The runtime image identity shared by every evaluation on this platform. */
+export const ensureRuntimeImage = async (directory: string): Promise<PreparedEvalRuntime> => {
+  const { image, recipe, readiness, recorder } = await runtimeImageRecipe();
   if (!(await imageExists(image))) {
     await cp(readiness, join(directory, 'mcp-readiness-check'), { recursive: true });
     await writeFile(join(directory, 'cli-recorder.mjs'), recorder);
@@ -96,83 +159,19 @@ export const ensureRuntimeImage = async (
       directory,
     ]);
   }
-  return inspectRuntime(
-    image,
-    agentInstallations.map(({ id }) => id),
-  );
+  return inspectRuntime(image, runtimeImageAgents);
 };
 
 const inspectRuntime = async (image: string, agents: string[]): Promise<PreparedEvalRuntime> => {
   const inspected = await execute(['image', 'inspect', '--format', '{{.Id}}', image]);
+  const imageId = inspected.stdout.trim();
   return {
     kind: 'docker',
     image,
-    image_id: inspected.stdout.trim(),
+    image_id: imageId,
     platform: platform(),
     working_directory: '/workspace',
     agent_installations: agents,
+    runtime_digest: imageId,
   };
-};
-
-export const buildNpmArchiveImage = async (input: {
-  directory: string;
-  command: string;
-  recordCli: boolean;
-  baseImage: PreparedEvalRuntime;
-}): Promise<PreparedEvalRuntime> => {
-  // Customer-derived images may be reused only within the same organization.
-  const recipe = await readFile(
-    evaluationRuntimeFile('preparation/sources/npm/npm-archive.Dockerfile'),
-  );
-  const hash = createHash('sha256').update(
-    JSON.stringify({
-      organization: currentPreparationDocker()?.preparation.owner.org_id ?? 'local',
-      platform: platform(),
-      base: input.baseImage.image_id,
-      command: input.command,
-      record_cli: input.recordCli,
-    }),
-  );
-  hash.update(digest(recipe));
-  const archiveHash = createHash('sha256');
-  for await (const chunk of createReadStream(join(input.directory, 'candidate.tgz'))) {
-    archiveHash.update(objectChunkSchema.parse(chunk));
-  }
-  hash.update(archiveHash.digest('hex'));
-  const image = `malm-eval-${hash.digest('hex')}`;
-  const describe = async () => {
-    const runtime = await inspectRuntime(image, input.baseImage.agent_installations);
-    return input.recordCli
-      ? {
-          ...runtime,
-          cli_recorder: cliRecorderMetadata(
-            input.baseImage.image_id,
-            [input.command],
-            await readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
-          ),
-        }
-      : runtime;
-  };
-  if (await imageExists(image)) {
-    return describe();
-  }
-  const dockerfile = join(input.directory, 'Dockerfile');
-  await writeFile(dockerfile, recipe);
-  await execute([
-    'build',
-    '--platform',
-    platform(),
-    '--tag',
-    image,
-    '--build-arg',
-    `COMMAND=${input.command}`,
-    '--build-arg',
-    `RECORD_CLI=${input.recordCli ? '1' : '0'}`,
-    '--build-arg',
-    `BASE_IMAGE=${input.baseImage.image}`,
-    '--file',
-    dockerfile,
-    input.directory,
-  ]);
-  return describe();
 };

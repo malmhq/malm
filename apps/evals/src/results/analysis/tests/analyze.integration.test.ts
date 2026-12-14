@@ -102,17 +102,6 @@ test('saved analysis views retain the last matching success and expose recovery,
 
     expect((await readAnalysisView(directory, 'b'.repeat(64))).status).toStrictEqual('stale');
 
-    const recoveryDirectory = await mkdtemp(join(tmpdir(), 'malm-analysis-recovery-view-'));
-    const recovery = record('recovery_required');
-    await saveAnalysisRecord(recoveryDirectory, recovery);
-    expect(await readAnalysisView(recoveryDirectory, source)).toStrictEqual({
-      status: 'failed',
-      reason: 'Reviewer recovery is required before another analysis.',
-      result: null,
-      last_attempt: { analysis_id: recovery.analysis_id, status: 'recovery_required' },
-    });
-    await rm(recoveryDirectory, { recursive: true, force: true });
-
     const changedSettings = record('completed', { settings_sha256: 'c'.repeat(64) });
     await saveAnalysisRecord(directory, changedSettings);
     expect(await readAnalysisView(directory, source)).toStrictEqual({

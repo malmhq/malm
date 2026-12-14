@@ -64,7 +64,7 @@ export const inspectLinuxExecutable = (
       platform === 'linux/arm64' ? '/lib/ld-linux-aarch64.so.1' : '/lib64/ld-linux-x86-64.so.2';
     if (interpreter !== supportedLoader) {
       throw new Error(
-        `This executable requires loader ${JSON.stringify(interpreter)}. The prepared image supports ${supportedLoader}. Supply a glibc-compatible or statically linked Linux binary; custom loaders such as dynamic musl are not supported yet.`,
+        `This executable requires loader ${JSON.stringify(interpreter)}. The evaluation runtime supports ${supportedLoader}. Supply a glibc-compatible or statically linked Linux binary; custom loaders such as dynamic musl are not supported yet.`,
       );
     }
     return { interpreter };

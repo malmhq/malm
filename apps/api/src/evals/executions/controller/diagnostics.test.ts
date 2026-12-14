@@ -38,7 +38,6 @@ const scopeFor = (config: ReturnType<typeof configFor>) =>
     attempt: 1,
     request_id: config.CONTROLLER_ID,
     controller_id: config.CONTROLLER_ID,
-    controller_epoch: 2,
   });
 
 test('unexpected failures retain private bounded causes and a correlated safe log', async () => {
@@ -50,7 +49,7 @@ test('unexpected failures retain private bounded causes and a correlated safe lo
     'Missing manifest; password=unconfigured-secret\n{"access_token":"unknown-json-token"}\nhttps://user:unknown-url-password@private.invalid\nAuthorization: Basic unknown-basic-token';
   const error = new Error('Failed capture', { cause });
   error.stack = `Failed capture ${config.CONTROLLER_DATABASE_URL} fixture-db-password Bearer unknown-token ${config.S3_SECRET_ACCESS_KEY}\n${'x'.repeat(10000)}`;
-  await reportControllerError(config, error, scope);
+  await reportControllerError(config, error, { scope });
   expect(log.mock.calls).toHaveLength(1);
   const event = controllerFactSchema.parse(parseJson(String(log.mock.calls[0]?.[0])));
   const diagnosticId = resourceIdSchema.parse(event['diagnostic_id']);
@@ -98,7 +97,7 @@ test('a launch failure keeps a stable code and one bounded control-stripped caus
   expect(describeControllerFailure(config, staging)).toStrictEqual({
     code: 'CHILD_STAGING_FAILED',
     message: 'Child input staging failed [redacted]',
-    next: 'Retry the execution; the unverified pod is deleted by UID. If it repeats, inspect the controller diagnostic receipt for this trial.',
+    next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
   });
   expect(describeControllerFailure(config, new Error('x'.repeat(600))).message.length).toBe(512);
   expect(describeControllerFailure(config, new Error('unclassified'))).toStrictEqual({
@@ -117,7 +116,7 @@ test('a controller operation error keeps its stable code without logging its pri
     'Pod-mode preparation did not complete; stderr=private build detail',
     { cause: new Error('The owned preparation builder command failed.') },
   );
-  await reportControllerError(config, error, scope, 'controller_preparation_failed');
+  await reportControllerError(config, error, { scope, event: 'controller_preparation_failed' });
   const event = controllerFactSchema.parse(parseJson(String(log.mock.calls[0]?.[0])));
   expect(event).toStrictEqual({
     event: 'controller_preparation_failed',
@@ -157,7 +156,7 @@ test('an occupied metrics port produces an actionable receipt and remains nonfat
     expect.assert(address && typeof address === 'object');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await startMetricsServer(() => '', address.port).catch((error: unknown) =>
-      reportControllerError(configFor(root), error, undefined, 'controller_metrics_start_failed'),
+      reportControllerError(configFor(root), error, { event: 'controller_metrics_start_failed' }),
     );
     expect(String(log.mock.calls[0]?.[0])).toContain('CONTROLLER_METRICS_UNAVAILABLE');
     expect(String(log.mock.calls[0]?.[0])).toContain('execution coordination continues');

@@ -87,16 +87,6 @@ jobs:
           node-version: 22.23.5
           cache: pnpm
 
-      # Same Helm version as apps/cli/src/server/images.ts; tests/helm needs it.
-      - run: |
-          archive="$RUNNER_TEMP/helm.tar.gz"
-          curl --fail --silent --show-error --location --output "$archive" \
-            https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz
-          printf '%s  %s\n' '896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea' "$archive" |
-            sha256sum --check --strict
-          tar -xzf "$archive" -C "$RUNNER_TEMP" linux-amd64/helm
-          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
-
       - run: |
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm rebuild @asamarts/alint

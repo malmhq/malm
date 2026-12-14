@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import {
   controllerExecutionActionSchema,
-  controllerPreparedImageSchema,
   executionResourcesSchema,
   hostedEvalConfigSchema,
   inputReferenceSchema,
@@ -11,7 +10,7 @@ import {
   trialSelectionManifestSchema,
   controllerResultEntrySchema,
   controllerTrialVerdictSchema,
-  reviewAgentsSchema,
+  planAuthSchema,
 } from '@malm/eval-contracts';
 
 export const controllerGradingCountsSchema = z.object({
@@ -45,8 +44,7 @@ export const controllerActionWorkRowSchema = z
     evaluation_id: z.uuid(),
     execution_id: z.uuid(),
     config: hostedEvalConfigSchema,
-    review_agents: reviewAgentsSchema,
-    plan_auth: z.boolean().nullable(),
+    plan: planAuthSchema.nullable(),
     input_manifest: inputReferenceSchema,
     work_request: workRequestSchema,
     selection_manifest: trialSelectionManifestSchema.nullable(),
@@ -56,7 +54,6 @@ export const controllerActionWorkRowSchema = z
     controller_action: controllerExecutionActionSchema.nullable(),
     automatic_review_owner: controllerAutomaticReviewOwnerSchema.nullable(),
     preparation: preparedEvalCandidateSchema.nullable(),
-    prepared_image: controllerPreparedImageSchema.nullable(),
     status: z.string(),
     cancelled: z.boolean(),
     organization_live: z.boolean(),

@@ -1,25 +1,19 @@
 import { chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { z } from 'zod';
 import type { Database } from '../../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
-import { agentPlan, evalAgentCredentialEnv } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent, kubernetesStopProofSchema } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv } from '@malm/eval-contracts';
+import type {
+  ControllerScope,
+  EvalAgent,
+  ProviderControlRequest,
+  SandboxIntent,
+} from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { rehearsalModelFixture } from '../config.schema.ts';
-import { controllerTrialLeaseMs } from '../lease.ts';
-import { controllerModelCredential, groupedRehearsalNonce } from '../model.ts';
+import { controllerModelCredential } from '../model.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { readControllerWork } from '../work.ts';
-import { executionPlans } from '../work.schema.ts';
-import type { placeControllerTrial } from './placement.ts';
-
-// Head start for requesting a stop. Kubernetes may take longer to confirm termination.
-const leaseStopLeadMs = 10_000;
-
-/** The local stop deadline for a lease the database wrote at or after `since`. */
-export const memberLeaseDeadline = (since: number) =>
-  since + controllerTrialLeaseMs - leaseStopLeadMs;
+import type { grantProviderTrial } from './provider.ts';
 
 type MemberWork = Awaited<ReturnType<typeof readControllerWork>>;
 
@@ -37,38 +31,42 @@ export type RuntimeMember = {
   requested: boolean;
   denied: boolean;
   completed?: boolean;
-  granted?: Awaited<ReturnType<typeof placeControllerTrial>>;
-  stopping?: Promise<z.infer<typeof kubernetesStopProofSchema>>;
-  leaseDeadline: number;
-  leaseTimer?: ReturnType<typeof setTimeout>;
+  /** The Harbor trial this member's start hook reported. */
+  harborTrialId?: string;
+  /** The provider sandbox intent recorded before Harbor started it. */
+  launch?: { operation: ProviderControlRequest; intent: SandboxIntent };
+  granted?: Awaited<ReturnType<typeof grantProviderTrial>>;
+  stopping?: Promise<void>;
 };
 
 type MemberSetup = {
   config: ExecutionControllerConfig;
   pool: Database;
   shutdown: AbortSignal;
-  group: ControllerScope[] | undefined;
   launchSecretValues: string[];
 };
 
 /** A claimed attempt and its attempt directory. */
-type Claim = { scope: ControllerScope; claimedAt: number; root: string };
+type Claim = { scope: ControllerScope; root: string };
+
+/** The agent a selected trial runs; absent only when the stored selection is corrupt. */
+export const selectedAgent = (
+  agents: EvalAgent[],
+  trial: Omit<MemberWork['attempt'], 'execution_id' | 'status'>,
+) => agents[trial.coding_agent_index];
 
 const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: string) => {
   await mkdir(join(root, 'control'), { mode: 0o750, recursive: true });
   await chmod(join(root, 'control'), 0o700);
   const work = await readControllerWork(setup.pool, owned);
-  if (
-    (work.plan_auth === true || work.chatgpt_plan === true) &&
-    setup.config.LOCAL_PLAN_SECRETS !== '1'
-  ) {
+  if (work.plan && setup.config.LOCAL_PLAN_SECRETS !== '1') {
     throw new ApiError(
       409,
       'TRIAL_PLAN_UNSUPPORTED',
-      'This controller does not allow plan Secrets; start the local server with malm server up or connect an API key.',
+      'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
-  const agent = work.config.agents[work.attempt.coding_agent_index];
+  const agent = selectedAgent(work.config.agents, work.attempt);
   if (!agent) {
     throw new Error('Controller selected an unavailable agent.');
   }
@@ -80,7 +78,7 @@ const memberCredentials = async (
   owned: ControllerScope,
   { root, work, agent }: { root: string; work: MemberWork; agent: EvalAgent },
 ) => {
-  const { config, pool, group, launchSecretValues } = setup;
+  const { config, pool, launchSecretValues } = setup;
   const targets = await controllerTargetCredentials(config, {
     pool,
     scope: owned,
@@ -106,20 +104,13 @@ const memberCredentials = async (
     agent,
     directory: root,
     existingOnly: false,
-    planAuth: executionPlans(work).some((plan) => plan === agentPlan(agent)),
+    plan: work.plan,
   });
-  if (group && rehearsalModelFixture(config)) {
-    model.nonce = groupedRehearsalNonce(model.nonce, owned);
-  }
   launchSecretValues.push(model.nonce);
   return { targets, model };
 };
 
-const initializeMember = async (
-  setup: MemberSetup,
-  { scope: owned, claimedAt, root }: Claim,
-  index: number,
-) => {
+const initializeMember = async (setup: MemberSetup, { scope: owned, root }: Claim) => {
   const { work, agent } = await readMemberWork(setup, owned, root);
   const { targets, model } = await memberCredentials(setup, owned, { root, work, agent });
   const member: RuntimeMember = {
@@ -130,11 +121,10 @@ const initializeMember = async (
     targets,
     model,
     modelName: evalAgentCredentialEnv(agent),
-    credential: setup.group ? 'TRIAL_MODEL_KEY_' + String(index + 1) : 'TRIAL_MODEL_KEY',
+    credential: 'TRIAL_MODEL_KEY',
     cancel: new AbortController(),
     requested: false,
     denied: false,
-    leaseDeadline: memberLeaseDeadline(claimedAt),
   };
   return [owned.trial_id, member] as const;
 };
@@ -142,7 +132,7 @@ const initializeMember = async (
 /** Resolve every claim's work and credentials; the first failure, in claim order, fails all. */
 export const initializeRuntimeMembers = async (setup: MemberSetup, claims: Claim[]) => {
   const initialized = await Promise.allSettled(
-    claims.map((claim, index) => initializeMember(setup, claim, index)),
+    claims.map((claim) => initializeMember(setup, claim)),
   );
   return new Map(
     initialized.map((result) => {
@@ -155,21 +145,19 @@ export const initializeRuntimeMembers = async (setup: MemberSetup, claims: Claim
 };
 
 const sharedFingerprint = (member: RuntimeMember) => {
-  const { evaluation_id, input_manifest, prepared_image, config, candidate, resources } =
-    member.work;
-  const { environment, candidate_env, secrets, policy, egress } = member.targets;
+  const { evaluation_id, input_manifest, config, candidate, resources } = member.work;
+  const { environment, candidate_env, secrets, policy } = member.targets;
   return canonicalJson(
     toJsonValue({
       work: {
         evaluation_id,
         input_manifest,
-        prepared_image,
         config,
         candidate,
         resources,
-        plan_auth: member.work.plan_auth,
+        plan: member.work.plan,
       },
-      targets: { environment, candidate_env, secrets, policy, egress },
+      targets: { environment, candidate_env, secrets, policy },
       network: member.model.network,
     }),
   ).hash;

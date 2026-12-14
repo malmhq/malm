@@ -79,7 +79,6 @@ test.skipIf(!dbUrl)(
         inflight: null,
       },
       resources,
-      lease_expires_at: fixture.run.finished_at,
     });
     const work = {
       action: 'execute',

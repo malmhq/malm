@@ -82,7 +82,7 @@ const loadConfig = async () => {
     join(import.meta.dirname, '../../../../../fixtures/local-eval-run/pass/eval.json'),
     'utf8',
   );
-  return evalConfigSchema.parse(JSON.parse(source));
+  return evalConfigSchema.parse({ evaluation_id: 'local-docker-pass', ...JSON.parse(source) });
 };
 
 const harbourTrialIds: Record<Variant, string> = {

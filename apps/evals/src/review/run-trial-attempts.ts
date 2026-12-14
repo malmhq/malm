@@ -192,11 +192,12 @@ export const runTrialAttempts = async (
       await options.onStarted?.(started);
     }
     response = await (options.execute ?? executeReview)({
-      runId: first.record.execution_id,
+      executionId: first.record.execution_id,
       runtime,
       reviewer: first.record.reviewer,
       credential,
-      ...(binding ? { forwardedModel: { base_url: binding.base_url } } : {}),
+      ...(binding && !options.planLogin ? { forwardedModel: { base_url: binding.base_url } } : {}),
+      ...(options.planLogin ? { planLogin: options.planLogin } : {}),
       snapshot: first.snapshot.directory,
       prompt,
       reasoningEffort: first.record.selection.reasoning_effort,

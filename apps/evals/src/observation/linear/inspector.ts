@@ -12,7 +12,7 @@ import {
   type LinearObservationInvocation,
   type LinearObservationReply,
 } from '@malm/eval-contracts';
-import { isCredentialFreeChild } from '../../execution/kubernetes/child-profile.ts';
+import { isCredentialFreeLocal } from '../../execution/children/child-profile.ts';
 import {
   LinearObservationError,
   MTEST_SNAPSHOT_DOCUMENT,
@@ -246,7 +246,7 @@ export const runLinearInspector = async (input: {
   stream: AsyncIterable<string | Buffer>;
   inspect?: (invocation: LinearObservationInvocation) => Promise<LinearObservationReply>;
 }) => {
-  if (!isCredentialFreeChild(input.uid, input.environment)) {
+  if (!isCredentialFreeLocal(input.environment)) {
     throw new LinearObservationError(
       'LINEAR_OBSERVATION_PROFILE',
       'The Linear inspector requires its unprivileged credential-free profile.',

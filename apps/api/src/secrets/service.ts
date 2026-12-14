@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Transaction } from '../database/connection.ts';
 import {
@@ -59,16 +59,23 @@ export const readSecret = async (db: Transaction, orgId: string, id: string) => 
 };
 export const listSecrets = async (db: Transaction, orgId: string) => ({
   items: (
-    await db.select().from(secrets).where(eq(secrets.org_id, orgId)).orderBy(secrets.name).limit(64)
+    await db
+      .select()
+      .from(secrets)
+      .where(eq(secrets.org_id, orgId))
+      // Active secrets fill the page first, so a disabled row can never hide one.
+      .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`, secrets.name)
+      .limit(64)
   ).map(secretMetadata),
-  // The organization is capped at 64 secrets, so one page is complete.
+  // The organization is capped at 64 active secrets, so every active secret
+  // is on the page; disabled rows follow and may be cut off by the limit.
   next_cursor: null,
 });
 const requireSpace = async (db: Transaction, orgId: string) => {
   const [count] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(secrets)
-    .where(eq(secrets.org_id, orgId));
+    .where(and(eq(secrets.org_id, orgId), eq(secrets.status, 'active')));
   if (!count || count.total >= 64) {
     throw new ApiError(
       429,
@@ -96,16 +103,19 @@ type SecretChange = {
 /** Only a trial secret is sent to destinations, and it needs at least one. */
 const requireDestinations = (input: SecretCreate['input']) => {
   if ((input.use === 'trial') !== input.destinations.length > 0) {
-    throw new ApiError(400, 'SECRET_DESTINATION_INVALID', {
-      message:
-        input.use === 'trial'
-          ? 'A trial secret needs at least one approved destination origin.'
-          : `A ${input.use} secret takes no destinations; only trial secrets are sent to destination origins.`,
-      hint:
-        input.use === 'trial'
-          ? 'Add the secret again with --destination <https-origin> for each origin the value may be sent to.'
-          : 'Add the secret again without --destination.',
-    });
+    throw new ApiError(
+      400,
+      'SECRET_DESTINATION_INVALID',
+      input.use === 'trial'
+        ? 'A trial secret needs at least one approved destination origin.'
+        : `A ${input.use} secret takes no destinations; only trial secrets are sent to destination origins.`,
+      {
+        hint:
+          input.use === 'trial'
+            ? 'Add the secret again with --destination <https-origin> for each origin the value may be sent to.'
+            : 'Add the secret again without --destination.',
+      },
+    );
   }
 };
 const requireResourceInScope = (input: SecretCreate['input']) => {
@@ -152,7 +162,9 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
   const [duplicate] = await db
     .select({ id: secrets.id })
     .from(secrets)
-    .where(and(eq(secrets.org_id, orgId), eq(secrets.name, input.name)));
+    .where(
+      and(eq(secrets.org_id, orgId), eq(secrets.name, input.name), eq(secrets.status, 'active')),
+    );
   if (duplicate) {
     throw conflict();
   }
@@ -185,18 +197,59 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
  * caller read. The value is replaced in place: the single row keeps its id
  * and name, so every pinned reference must be synchronized again.
  */
-/** A replace's checked value, encrypted for the next revision; a delete writes none. */
+/** A replace's checked value, encrypted for the next revision; a delete re-encrypts the same payload. */
 const replacedValue = (
   { orgId, id, input, replacing, cipher }: SecretChange,
   current: typeof secrets.$inferSelect,
   revision: number,
 ) => {
   if (!replacing) {
-    return {};
+    // The ciphertext is bound to the revision, so a disabled row keeps a readable payload.
+    return cipher.encrypt(JSON.stringify(readCredentialsPayload(cipher, current)), {
+      org_id: orgId,
+      id,
+      revision,
+    });
   }
   const value = 'value' in input ? input.value : undefined;
   validateValue(current.auth, value);
-  return cipher.encrypt(JSON.stringify({ value, history: [] }), { org_id: orgId, id, revision });
+  const previous = readCredentialsPayload(cipher, current);
+  // A publication redacts the evidence of every run that used this secret by
+  // reading the current row, so a replacement keeps the values earlier runs
+  // may have sent instead of dropping them.
+  const history = [
+    ...new Set([
+      ...previous.history,
+      ...(previous.value === undefined ? [] : [previous.value]),
+      ...(previous.oauth?.access_token === undefined ? [] : [previous.oauth.access_token]),
+    ]),
+  ].slice(-128);
+  return cipher.encrypt(JSON.stringify({ value, history }), { org_id: orgId, id, revision });
+};
+
+/** Reviving a disabled row must not duplicate a live secret that inherited its name. */
+const requireNameFree = async (
+  db: Transaction,
+  orgId: string,
+  current: typeof secrets.$inferSelect,
+) => {
+  const [taken] = await db
+    .select({ id: secrets.id })
+    .from(secrets)
+    .where(
+      and(
+        eq(secrets.org_id, orgId),
+        eq(secrets.name, current.name),
+        eq(secrets.status, 'active'),
+        ne(secrets.id, current.id),
+      ),
+    )
+    .limit(1);
+  if (taken) {
+    throw new ApiError(409, 'SECRET_EXISTS', 'An active secret already uses this name.', {
+      hint: 'Replace the active secret, or add the replacement under another name.',
+    });
+  }
 };
 
 export const changeSecret = async (db: Transaction, change: SecretChange) => {
@@ -208,6 +261,9 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
   }
   if (current.revision !== input.expected_revision) {
     throw conflict();
+  }
+  if (replacing && current.status === 'disabled') {
+    await requireNameFree(db, orgId, current);
   }
   const revision = current.revision + 1;
   const [row] = await db

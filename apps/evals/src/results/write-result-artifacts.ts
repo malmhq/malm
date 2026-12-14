@@ -1,7 +1,7 @@
 import { v4 as randomUUID } from 'uuid';
 import { join } from 'node:path';
 import { readResults, type EvaluationResults } from './read-results.ts';
-import { renderHtmlReport } from './html/render-html-report.ts';
+import { renderHtmlReport, reportRedactionSecrets } from './html/render-html-report.ts';
 import { reportHash, reportSourceSignature } from './html/state/report-state.ts';
 import { toEvaluationResultsArtifact } from './artifacts/evaluation/evaluation-results.ts';
 import { prepareTraceArtifacts } from './artifacts/evaluation/prepare-trace-artifacts.ts';
@@ -17,7 +17,6 @@ import {
   type EvaluationTraceArtifact,
 } from '@malm/eval-contracts';
 import { createDiagnosticRedactor } from '../evidence/utils/diagnostic-redactor.ts';
-import { escapeHtml } from './html/state/html-format.ts';
 import type { ResultRevisionSelection } from './selection/revision.schema.ts';
 
 export type { ResultArtifacts } from './write-result-artifacts.schema.ts';
@@ -67,22 +66,11 @@ export const writeResultArtifactsFromResults = async (
       }),
       Promise.resolve(`${JSON.stringify(artifact, null, 2)}\n`),
     ]);
-    const safeJson = createDiagnosticRedactor(options.secrets ?? [], 'structured')(artifactJson);
+    const safeJson = createDiagnosticRedactor(
+      reportRedactionSecrets(options.secrets ?? []),
+      'structured',
+    )(artifactJson);
     const json = `${JSON.stringify(evaluationResultsArtifactSchema.parse(parseJson(safeJson)), null, 2)}\n`;
-    let html = renderedHtml;
-    for (const secret of options.secrets ?? []) {
-      if (!secret) {
-        continue;
-      }
-      for (const value of new Set([
-        secret,
-        escapeHtml(secret),
-        escapeHtml(JSON.stringify(secret).slice(1, -1)),
-        encodeURIComponent(secret),
-      ])) {
-        html = html.replaceAll(value, '[REDACTED]');
-      }
-    }
     stage = 'writing result artifacts';
     await durableDirectory(tracesPath);
     await Promise.all(
@@ -90,7 +78,7 @@ export const writeResultArtifactsFromResults = async (
         publish(join(tracesPath, trace.filename), `${JSON.stringify(trace.trace, null, 2)}\n`),
       ),
     );
-    await publish(reportPath, html);
+    await publish(reportPath, renderedHtml);
     await publish(resultsPath, json);
     stage = 'writing the result generation receipt';
     await publish(
@@ -104,7 +92,7 @@ export const writeResultArtifactsFromResults = async (
             execution.trials,
             execution.analysis,
           ),
-          html_sha256: reportHash(html),
+          html_sha256: reportHash(renderedHtml),
           results_sha256: reportHash(json),
         },
         null,
@@ -123,7 +111,7 @@ export const writeResultArtifactsFromResults = async (
             grade_id: entry.grade?.grade_id ?? null,
           })),
           files: [
-            { path: 'report.html', sha256: reportHash(html) },
+            { path: 'report.html', sha256: reportHash(renderedHtml) },
             { path: 'results.json', sha256: reportHash(json) },
             ...traces.map((trace) => ({
               path: trace.path,

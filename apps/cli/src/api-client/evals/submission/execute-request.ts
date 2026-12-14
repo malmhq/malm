@@ -6,14 +6,15 @@ import {
   executionSubmissionSchema,
   executionSelectionSchema,
   inputReferenceSchema,
+  planAuthKind,
 } from '@malm/eval-contracts';
+import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { cliErrors } from '../../../errors.ts';
 import type { loadAccount } from '../../account.ts';
 import { requestApiJson, readApiJson, apiClientError } from '../../client.ts';
 import { readLocalJson, writeLocalJson } from '../../files/local.ts';
 import { readDefinition, evaluationPath, jsonHash, type scopeFor } from '../setup/definition.ts';
-import { evaluationPlans, type ConnectedPlans } from './execute-plan-secret.ts';
 import {
   executeOptionsSchema,
   submissionReceiptSchema,
@@ -77,14 +78,21 @@ export const loadSavedReceipt = async (resume: string, target: Target) => {
   return { receipt, receiptPath };
 };
 
-/** The plans a new request for this evaluation would run on; an unaccepted model is refused here. */
-export const previewPlans = async (target: Target, connected: ConnectedPlans) =>
-  evaluationPlans(connected, (await readDefinition(target.account, target.id)).config.agents);
+// The plan covers only its own agent kind; a request without one stays on API keys.
+const hasPlanAgent = (evaluation: Awaited<ReturnType<typeof readDefinition>>, plan: PlanAuth) =>
+  evaluation.config.agents.some((agent) => agent.kind === planAuthKind(plan));
 
-const sealedRequest = async (target: Target, selection: Selection, connected: ConnectedPlans) => {
+/** Whether a new request for this evaluation would run on the selected plan. */
+export const previewOnPlan = async (target: Target, plan: PlanAuth | undefined) => {
+  if (!plan) {
+    return undefined;
+  }
+  return hasPlanAgent(await readDefinition(target.account, target.id), plan) ? plan : undefined;
+};
+
+const sealedRequest = async (target: Target, selection: Selection, plan: PlanAuth | undefined) => {
   const { account, binding, id } = target;
   const evaluation = await readDefinition(account, id);
-  const plans = evaluationPlans(connected, evaluation.config.agents);
   const inputs = await readApiJson(
     account.origin,
     account.key,
@@ -103,16 +111,16 @@ const sealedRequest = async (target: Target, selection: Selection, connected: Co
     expected_revision: evaluation.revision,
     input_sha256: inputs.sha256,
     ...selection,
-    ...(plans.length > 0 ? { auth: { plans } } : {}),
+    ...(plan && hasPlanAgent(evaluation, plan) ? { auth: { method: plan } } : {}),
   });
 };
 
 export const createReceipt = async (
   target: Target,
-  options: ExecuteOptions & { connected: ConnectedPlans },
+  options: ExecuteOptions & { plan: PlanAuth | undefined },
   selection: Selection,
 ) => {
-  const request = await sealedRequest(target, selection, options.connected);
+  const request = await sealedRequest(target, selection, options.plan);
   const receipt = submissionReceiptSchema.parse({
     schema_version: 1,
     ...target.binding,

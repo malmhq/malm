@@ -14,12 +14,11 @@ import {
   checkpointReferenceSchema,
   controllerExecutionActionSchema,
   controllerExecutionResultHeadSchema,
-  controllerPreparedImageSchema,
   executionCapacityWaitSchema,
   preparedEvalCandidateSchema,
 } from '@malm/eval-contracts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { typedJson } from './typed-json.ts';
@@ -36,7 +35,6 @@ export const executionStates = malm
       org_id: uuid('org_id').notNull(),
       action: typedJson(controllerExecutionActionSchema, 'execution_states.action'),
       preparation: typedJson(preparedEvalCandidateSchema, 'execution_states.preparation'),
-      prepared_image: typedJson(controllerPreparedImageSchema, 'execution_states.prepared_image'),
       preparation_claimed_at: timestamp('preparation_claimed_at', {
         withTimezone: true,
         precision: 3,
@@ -104,13 +102,6 @@ export const executionStates = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      // The gateway reads saved-action state to authorize one live model call.
-      pgPolicy('execution_states_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )

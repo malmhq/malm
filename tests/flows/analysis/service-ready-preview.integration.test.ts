@@ -42,7 +42,7 @@ describe.skipIf(!dbUrl)(
       ).rows;
       const calls = forwarded;
       const ready = await readyOf(fixture);
-      const preview = previewReadyAnalysis(ready, 0);
+      const preview = previewReadyAnalysis(ready.config, 0, ready);
       expect(preview.ready_selection).toStrictEqual({
         source: 'ready',
         selected: 1,
@@ -141,9 +141,7 @@ describe.skipIf(!dbUrl)(
         released: true,
       });
       await expect(
-        first.tenant((client) =>
-          selectReadyAnalysis(client, second.org, second.evaluation, second.execution),
-        ),
+        first.tenant((client) => selectReadyAnalysis(client, second)),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect((await readyOf(second)).selection.selected).toBe(1);
       expect((await readyOf(first)).selection).toStrictEqual({
@@ -171,7 +169,7 @@ describe.skipIf(!dbUrl)(
         checkpoint_sha256: 'f'.repeat(64),
       });
       const before = await readyOf(fixture);
-      const first = previewReadyAnalysis(before, 0);
+      const first = previewReadyAnalysis(before.config, 0, before);
       await insertGrade(fixture, {
         trial_id: entry.trial_id,
         attempt: entry.attempt,
@@ -180,7 +178,7 @@ describe.skipIf(!dbUrl)(
         action_revision: 2,
       });
       const after = await readyOf(fixture);
-      const second = previewReadyAnalysis(after, 0);
+      const second = previewReadyAnalysis(after.config, 0, after);
       expect(first.ready_selection?.trials[0]?.grading_checkpoint_sha256).toBe('f'.repeat(64));
       expect(second.ready_selection?.trials[0]?.grading_checkpoint_sha256).toBe('e'.repeat(64));
       expect(second.ready_selection?.sha256).not.toBe(first.ready_selection?.sha256);

@@ -22,7 +22,7 @@ export const reviewRuntimeSchema = z
   .strict();
 
 export const reviewExecutionInputSchema = z.custom<{
-  runId?: string;
+  executionId?: string;
   runtime: z.infer<typeof reviewRuntimeSchema>;
   reviewer: EvalAgent;
   snapshot: string;
@@ -30,6 +30,13 @@ export const reviewExecutionInputSchema = z.custom<{
   schema: z.core.JSONSchema.JSONSchema;
   credential: string;
   forwardedModel?: z.infer<typeof forwardedReviewModelSchema>;
+  /** A directory the Docker daemon can see, for scratch mounts; defaults to the host temp dir. */
+  scratchRoot?: string;
+  /**
+   * The private plan login a controller-local reviewer mounts read-only. Its
+   * presence means the reviewer runs on the plan with no API key.
+   */
+  planLogin?: string;
   reasoningEffort?: 'high' | null;
   signal?: AbortSignal;
   submissions?: {

@@ -1,0 +1,173 @@
+---
+title: 'Sandboxes'
+description: 'Choose where Malm runs trials: local Docker (the default) or E2B.'
+sidebarTitle: 'Sandboxes'
+---
+
+import { AgentPrompt } from '/snippets/agent-prompt.jsx';
+
+<AgentPrompt
+  page="/reference/sandboxes"
+  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b, first tell me the exact malm secrets add command to store E2B's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
+/>
+
+A sandbox is where one trial runs. Malm offers two: Harbor's local `docker`
+environment, which is the default, and the hosted provider `e2b`. Each is a
+Harbor environment; the choice is one setting per organization, stored on the
+server.
+
+The choice selects where trials run, and reviews and analysis run in the same
+kind of sandbox: a local container on Docker, or a sandbox of the provider you
+chose. `eval.json` has no sandbox field.
+
+A reviewer runs like the trial it reviews: it is that trial's own agent, with the
+same model and the same credential (a plan login on Docker, or the `model` secret
+named after the model's provider). The analyst is the agent you pick, with its own
+credential. No other model is used as a fallback.
+
+## List the options
+
+```bash
+malm sandboxes list
+```
+
+This shows which of the two this organization runs trials on.
+
+## How the two differ
+
+- **Model key.** E2B has a proxy: the sandbox holds a placeholder and E2B adds the
+  real key to calls to the model host. The model in `eval.json` picks the
+  provider (Anthropic, OpenAI or DeepSeek) and its `model` secret, an API key.
+  Local Docker has no proxy, so the key is
+  delivered into the sandbox, and Malm says so first. The key never enters
+  evidence either way.
+- **Network.** Both sandboxes have an open network. `settings.network` in
+  `eval.json` is accepted but not enforced yet.
+- **Installing the tool under test.** Every sandbox starts from the same runtime
+  definition: local Docker runs the shared runtime image, and E2B builds one
+  template from the same recipe once and reuses it for every eval. Before the
+  agent starts, Malm installs the user's tool at the version recorded during setup
+  (plus the eval's [`setup`](/reference/eval-json) commands) inside that trial's
+  sandbox, then repeats it in every trial. Nothing builds an image per eval; a
+  compiled source installs each time, so expect slower startup. E2B refuses
+  multi-stage Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust
+  source fails its install there.
+- **Lifetime.** E2B caps a sandbox's life. Local Docker has no such cap: a
+  container left by a crash keeps running until the controller finds it.
+
+## Run trials in local Docker
+
+Local Docker is the default, and the choice when nothing is set:
+
+```bash
+malm sandboxes use docker
+```
+
+Docker takes no secret. Harbor starts the trial containers in the Docker daemon
+on the machine running Malm, so it needs no provider account and reuses the
+images you already have.
+
+Local Docker is for evaluations of code you trust. Harbor 0.22.0's Docker
+environment shells out to `docker` and `docker compose`: it starts each trial in
+its own container, bind-mounts the evidence, agent and verifier directories from
+this machine, applies the resource limits Malm writes, and removes the trial's
+containers when it ends. It adds no security layer of its own:
+
+- On macOS, Docker Desktop, OrbStack and Colima run the containers in a virtual
+  machine, and your home directory is shared with it by default. On Linux the
+  Docker daemon is root-level access to the host.
+- The trial has the open network a laptop has. A task that declares a privileged
+  service or a host mount gets it.
+- Malm's controller controls the Docker daemon of this machine, so a trial can
+  reach anything else running there.
+- The trial can read the model key Malm delivers to it: local Docker has no
+  provider proxy to hold the key out of the sandbox. Run evaluations of code you
+  do not trust on a hosted sandbox provider instead.
+
+Malm warns about the Docker access when `malm server up` runs and about the key
+when a run is submitted on this sandbox. The key is still redacted from evidence
+like every other secret.
+
+## Plan logins
+
+A Claude plan or ChatGPT plan login runs on the local server. The CLI writes the
+execution's login under `MALM_HOME` (mode 0600), the controller stages it for the
+run, and a trial on local Docker uploads it into its container. The trial can
+read that login, as it can read a delivered model key, so Malm warns about it
+when a plan run is submitted on Docker: run code you do not trust on a hosted
+provider instead.
+
+Reviews and analysis follow the same rule: on Docker, a reviewer of a plan agent
+uses the saved login (Claude Code on the Claude plan, Codex on the ChatGPT plan).
+A hosted provider cannot deliver a plan login. A plan run, review or analysis on
+a provider is refused with `SANDBOX_FEATURE_UNSUPPORTED` before any sandbox starts, with a hint
+to add an API key: `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
+
+## Run trials on E2B
+
+The provider hosts only the sandbox and runs the trial there. Store E2B's API key
+as a `sandbox` secret first:
+
+```bash
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
+
+- `--use sandbox` keeps the key out of trials. Only the controller reads it.
+- `--secret` must name an active secret whose use is `sandbox`. A `trial` or
+  `model` secret is rejected with `SANDBOX_SECRET_USE_INVALID`, and a missing one
+  with `SECRET_NOT_FOUND`.
+- A provider without `--secret` fails with `SANDBOX_SECRET_REQUIRED`.
+- A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
+  `malm sandboxes list` to see the current names.
+
+## What changes on E2B
+
+- E2B isolates the sandbox, so local Docker's access to your machine does not
+  apply there.
+- Evidence is still collected into the controller's disk and sealed exactly as
+  in local Docker.
+- Setup, reviews and analysis run in an E2B sandbox too, built the same way and
+  stopped as soon as they exit: `malm eval setup` fetches a pinned Git source and
+  runs the install check there. The controller does not touch this machine's
+  Docker daemon for any of it. An MCP server over HTTP is not listed at setup but
+  when the first trial runs.
+- Malm stores the organization's `model` secret in E2B's own secret store before
+  the first run, under a name derived from the organization and provider. The
+  sandbox's network rule only names it, and replacing the secret replaces the
+  stored value on the next run. The key itself never enters the sandbox or
+  evidence; the sandbox gets a placeholder. The controller deletes E2B's copy
+  within a minute of the model secret being deleted or disabled, and when it
+  stops (`malm server down` included); the next run stores it again. E2B caps a
+  project's secrets, and a full project fails the run with
+  `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
+- A model secret is required: a run with none fails with
+  `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
+- An authenticated HTTP MCP server does not run on E2B yet: the sandbox has no
+  local MCP forwarder, and an authenticated interface is wired through one. Run
+  those evals in local Docker for now.
+
+## Errors
+
+Choosing a sandbox and submitting a run use these codes:
+
+| Code                           | Meaning                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `SANDBOX_MODEL_SECRET_MISSING` | The run has no model secret for the agent's provider.                           |
+| `SANDBOX_PROVIDER_UNKNOWN`     | The server does not offer that provider.                                        |
+| `SANDBOX_SECRET_REQUIRED`      | A provider needs the name of its sandbox secret.                                |
+| `SANDBOX_SECRET_UNEXPECTED`    | `docker` takes no secret.                                                       |
+| `SANDBOX_SECRET_USE_INVALID`   | The named secret's use is not `sandbox`.                                        |
+| `SANDBOX_SECRET_DISABLED`      | The named secret was deleted, so it cannot be chosen.                           |
+| `SECRET_NOT_FOUND`             | No secret with that name exists in the organization.                            |
+| `SANDBOX_INPUT_INVALID`        | The `--secret` value is not a valid secret name.                                |
+| `SANDBOX_CHANGE_UNCERTAIN`     | The change was not confirmed; read the selection.                               |
+| `SANDBOX_SELECTION_UNREADABLE` | `malm evaluations execute` could not read the sandbox, so it submitted nothing. |
+
+A run that fails inside the sandbox records its cause in the execution's
+diagnostics, with the same recovery hint in the API and CLI:
+`SANDBOX_PROVIDER_KEY_REJECTED`, `SANDBOX_PROVIDER_SECRET_LIMIT`, `SANDBOX_START_TIMEOUT`,
+`SANDBOX_FEATURE_UNSUPPORTED` (including a plan login on a provider),
+`SANDBOX_ORPHAN_REMOVED`, `SANDBOX_RECORD_INVALID` and
+`SANDBOX_PROVIDER_UNREACHABLE`. [Error codes](/reference/error-codes) has every
+public code.

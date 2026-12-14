@@ -12,7 +12,6 @@ test('offline readiness has private bounded recorder storage and a read-only roo
       evaluation_id: id,
       execution_id: id,
       request_id: id,
-      owner_epoch: 1,
       config_sha256: 'a'.repeat(64),
       input_sha256: 'b'.repeat(64),
     },
@@ -60,7 +59,7 @@ test('offline readiness has private bounded recorder storage and a read-only roo
     CapDrop: ['ALL'],
     CapAdd: [],
     SecurityOpt: ['no-new-privileges:true'],
-    CgroupParent: 'malmprep11111111111141118111111111111111e1.slice',
+    CgroupParent: 'malmprep11111111111141118111111111111111.slice',
     CgroupnsMode: 'private',
     ReadonlyRootfs: true,
     Tmpfs: {

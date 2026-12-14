@@ -7,8 +7,8 @@ import { registerAccountCommands } from './api-client/account-commands.ts';
 import { registerStatusCommand } from './api-client/management/status-command.ts';
 import { outputMode, printResult } from './presentation.ts';
 import { registerSecretCommands } from './api-client/secrets/commands.ts';
+import { registerSandboxCommands } from './api-client/sandboxes/commands.ts';
 import { registerEvaluationCommands } from './api-client/evals/commands.ts';
-import { registerModelUsageCommands } from './api-client/model-usage.ts';
 import { registerApiKeyCommands } from './api-client/api-keys.ts';
 
 declare const MALM_CLI_VERSION: string;
@@ -64,8 +64,8 @@ export const createCli = (packageRoot: string): Command => {
   registerAccountCommands(program, options, mode);
   registerStatusCommand(program, { options, mode, packageRoot });
   registerSecretCommands(program, options, mode);
+  registerSandboxCommands(program, options, mode);
   registerEvaluationCommands({ program, account: options, mode, packageRoot });
-  registerModelUsageCommands(program, options, mode);
   registerApiKeyCommands(program, options, mode);
   registerCommands(program, packageRoot);
   return program;

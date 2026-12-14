@@ -5,7 +5,6 @@ import {
   analysisSourceIdentity,
   analysisStatusSchema,
   controllerExecutionCheckpointSchema,
-  controllerSavedReviewerSchema,
   checkpointReferenceSchema,
   evalAgentSchema,
   hostedEvalConfigSchema,
@@ -13,7 +12,7 @@ import {
   trialSelectionSchema,
 } from '@malm/eval-contracts';
 
-/** A finalized parent report. Legacy rows keep parsing byte-for-byte; this shape is frozen. */
+/** A finalized parent report. */
 export const analysisSourceCheckpointSchema = z
   .object({
     checkpoint: checkpointReferenceSchema,
@@ -58,7 +57,6 @@ const analysisRowColumnsSchema = z.object({
   request_id: z.uuid(),
   request_sha256: sha256Schema,
   source: analysisStoredSourceSchema,
-  reviewer: controllerSavedReviewerSchema.nullable(),
   reviewer_index: z.number().int().min(0).max(7),
   reviewer_agent: evalAgentSchema,
   anchor: analysisAnchorSchema.nullable(),
@@ -79,7 +77,6 @@ const analysisRowColumnsSchema = z.object({
   launch_granted_at: z.coerce.date().nullable(),
   output_committed_at: z.coerce.date().nullable(),
   released_at: z.coerce.date().nullable(),
-  lease_expires_at: z.coerce.date().nullable(),
   finished_at: z.coerce.date().nullable(),
   cancel_requested_at: z.coerce.date().nullable(),
   created_at: z.coerce.date(),

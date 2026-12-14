@@ -18,19 +18,18 @@ import {
   observationSecretReference as observationConnectionReference,
   readExecutionSecrets as readExecutionConnections,
 } from '../../secrets.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import { secretOAuth as connectionOAuth } from '../../../secrets/oauth.ts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerActionEligible, withControllerAction } from './actions/ownership.ts';
 import {
   secretKeyUnavailable as connectionKeyUnavailable,
-  loadSecretCipher as loadConnectionCipher,
+  loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { controllerTargetCredentialsSchema } from './credentials.schema.ts';
-import { resolveTargetEgress } from './target-egress.ts';
 
 // A token must outlive the trial (runtime adds a 15 s margin). shortcut: no trial timeout
 // exists yet, so this reuses the 20 minute preparation default; use the real limit when one does.
@@ -52,7 +51,7 @@ type ConfiguredValue = NonNullable<EvalConfig['env']>[string];
 type ConnectionReference = Extract<ConfiguredValue, { secret: string }>;
 type ControllerCredentialConfig = Pick<
   ExecutionControllerConfig,
-  'CONNECTION_KEYS_FILE' | 'CONTROLLER_REHEARSAL'
+  'SECRET_KEYS_FILE' | 'CONTROLLER_REHEARSAL'
 >;
 
 /** One trial's or preparation's target credential delivery. */
@@ -76,7 +75,7 @@ const readScopedConnections = async (
   client: Transaction,
   { scope, evaluation }: TargetCredentialRequest,
 ) => {
-  await scopeControllerConnections(client, scope.org_id);
+  await scopeControllerSecrets(client, scope.org_id);
   return readExecutionConnections(client, { orgId: scope.org_id, config: evaluation });
 };
 
@@ -126,7 +125,7 @@ const connectionSecretSource = async (
   request: TargetCredentialRequest,
   { rows, observerIds }: Pick<SecretSource, 'rows' | 'observerIds'>,
 ): Promise<SecretSource> => {
-  const cipher = rows.length ? await loadConnectionCipher(config.CONNECTION_KEYS_FILE) : undefined;
+  const cipher = rows.length ? await loadSecretCipher(config.SECRET_KEYS_FILE) : undefined;
   const values = new Map<string, string | undefined>();
   if (rows.length) {
     if (!cipher) {
@@ -153,7 +152,7 @@ const refreshedOAuth = async (
   const { pool, scope } = request;
   const tenant: Parameters<typeof service.runtime>[0] = (work) =>
     pool.transaction(async (tx) => {
-      await scopeControllerConnections(tx, scope.org_id);
+      await scopeControllerSecrets(tx, scope.org_id);
       return work(tx, { id: scope.org_id });
     });
   try {
@@ -186,7 +185,7 @@ const approvedConnectionReference = (
   }
   if (isReservedEnvironmentName(name)) {
     throw new Error(
-      'Target credentials cannot alias model grants or infrastructure environment names.',
+      'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
   }
   if (value.id && observerIds.has(value.id)) {
@@ -232,7 +231,7 @@ const targetSecret = async (source: SecretSource, name: string, reference: Conne
       'Bind an available secret value for this trial.',
     );
   }
-  return { secret: resolved.secret, history: resolved.history, destinations: row.destinations };
+  return { secret: resolved.secret, history: resolved.history };
 };
 
 const resolveTargetEnvironment = async (
@@ -241,25 +240,17 @@ const resolveTargetEnvironment = async (
 ) => {
   const environment: Record<string, string> = {};
   const secrets: string[] = [];
-  const origins = new Set<string>();
   for (const [name, value] of configured) {
     source.request.signal.throwIfAborted();
     const reference = approvedConnectionReference(name, value, source.observerIds);
-    const { secret, history, destinations } = await targetSecret(source, name, reference);
+    const { secret, history } = await targetSecret(source, name, reference);
     environment[name] = secret;
     secrets.push(...connectionRedactionValues([secret, ...history]));
-    for (const origin of destinations) {
-      origins.add(origin);
-    }
   }
-  return { environment, secrets, origins };
+  return { environment, secrets };
 };
 
-const addTargetEndpoint = (
-  config: ControllerCredentialConfig,
-  evaluation: EvalConfig,
-  origins: Set<string>,
-) => {
+const requireHttpsTarget = (config: ControllerCredentialConfig, evaluation: EvalConfig) => {
   if (evaluation.interface.kind !== 'mcp-http' || config.CONTROLLER_REHEARSAL === '1') {
     return;
   }
@@ -267,7 +258,6 @@ const addTargetEndpoint = (
   if (url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('Cloud MCP targets require their public HTTPS endpoint.');
   }
-  origins.add(url.origin);
 };
 
 /** Resolve only approved target references; credentials and original redaction values stay private. */
@@ -291,8 +281,8 @@ export const controllerTargetCredentials = async (
     throw new Error('Rehearsal target credentials require their separately approved fixture path.');
   }
   const source = await connectionSecretSource(config, request, { rows, observerIds });
-  const { environment, secrets, origins } = await resolveTargetEnvironment(source, configured);
-  addTargetEndpoint(config, evaluation, origins);
+  const { environment, secrets } = await resolveTargetEnvironment(source, configured);
+  requireHttpsTarget(config, evaluation);
   const output = controllerTargetCredentialsSchema.parse({
     scope,
     config_sha256: hash,
@@ -300,7 +290,6 @@ export const controllerTargetCredentials = async (
     candidate_env: configured.map(([name]) => name),
     secrets,
     policy: [],
-    egress: await resolveTargetEgress(origins),
   });
   await saveControllerFact(path, output);
   return output;

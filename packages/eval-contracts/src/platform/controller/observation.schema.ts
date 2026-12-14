@@ -148,7 +148,7 @@ const observationReceiptShape = {
   committed_at: z.iso.datetime(),
   issue: mtestObservedIssueSchema,
 };
-/** The before read binds only frozen work; the after read also binds the stop and release. */
+/** The before read binds only frozen work; the after read also binds the release. */
 export const linearObservationBeforeReceiptSchema = z
   .object({
     protocol: z.literal('linear_mtest_observation_v2'),
@@ -166,31 +166,16 @@ export const linearObservationAfterReceiptSchema = z
     issue_id: z.uuid(),
     ...observationReceiptShape,
     capture_sha256: sha256Schema,
-    stop_proof_sha256: sha256Schema,
-    pod_identity_sha256: sha256Schema,
+    sandbox_sha256: sha256Schema,
     release_acknowledgement_sha256: sha256Schema,
-    stopped_at: z.iso.datetime(),
     released_at: z.iso.datetime(),
   })
   .strict();
 /** Immutable controller receipt; a credential-shaped extra field is refused. */
-export const linearObservationReceiptSchema = z
-  .discriminatedUnion('phase', [
-    linearObservationBeforeReceiptSchema,
-    linearObservationAfterReceiptSchema,
-  ])
-  .superRefine((receipt, context) => {
-    if (
-      receipt.phase === 'after' &&
-      Date.parse(receipt.observed_at) < Date.parse(receipt.stopped_at)
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['observed_at'],
-        message: 'The final observation must follow the committed stop.',
-      });
-    }
-  });
+export const linearObservationReceiptSchema = z.discriminatedUnion('phase', [
+  linearObservationBeforeReceiptSchema,
+  linearObservationAfterReceiptSchema,
+]);
 export type LinearObservationReceipt = z.infer<typeof linearObservationReceiptSchema>;
 
 /** Terminal, non-secret marker: the phase cannot be sealed without operator action. */

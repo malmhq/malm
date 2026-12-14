@@ -18,7 +18,11 @@ import {
 
 let url = '';
 let suiteDatabase: SuiteDatabase | undefined;
-export let admin: Database, api: Database, controller: Database, model: Database, directory: string;
+export let admin: Database,
+  api: Database,
+  controller: Database,
+  operator: Database,
+  directory: string;
 const connections: Database[] = [];
 export let forwarded = 0;
 export const provider = createServer((request, response) => {
@@ -61,7 +65,7 @@ export const useAnalysisService = () => {
     };
     api = await connect('malm_api');
     controller = await connect('malm_controller');
-    model = await connect('malm_gateway');
+    operator = await connect('malm_operator');
     await checkRuntimeRole(api);
     await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
   }, 60000);

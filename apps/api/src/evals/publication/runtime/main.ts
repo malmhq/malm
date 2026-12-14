@@ -7,7 +7,7 @@ import { publisherConfigSchema } from './runtime.schema.ts';
 
 import { loadSecretCipher } from '../../../secrets/encryption.ts';
 const config = publisherConfigSchema.parse(process.env);
-const secrets = await loadSecretCipher(config.CONNECTION_KEYS_FILE);
+const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
 const operator = openDatabase(config.DISPATCH_DATABASE_URL);
 const apiPool = openDatabase(config.DATABASE_URL);

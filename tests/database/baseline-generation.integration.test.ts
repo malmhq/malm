@@ -27,6 +27,19 @@ const generatedSection = (sqlText: string) => {
   return sqlText.slice(start + beginMarker.length, end).trimEnd();
 };
 
+/**
+ * Migration 0014 adds the table, its row-level security, two foreign keys and two
+ * policies after the baseline. Count the statements so an unexpected one fails.
+ */
+const withoutSandboxSelections = (sqlText: string) => {
+  const statements = sqlText.split('--> statement-breakpoint\n');
+  const kept = statements.filter((statement) => !/"malm"\."sandbox_selections"/u.test(statement));
+  if (statements.length - kept.length !== 6) {
+    throw new Error('The sandbox_selections back-transform matched an unexpected statement count.');
+  }
+  return kept.join('--> statement-breakpoint\n');
+};
+
 describe('the baseline is generated from the next/ schemas', () => {
   test('drizzle-kit check accepts the committed migrations', async () => {
     const { stdout, stderr } = await run(
@@ -62,24 +75,74 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0002 alters the controller policies to the missing-ok form of
       // the setting; apps/api policies.test.ts proves the snapshot matches it.
       // Migration 0005 adds execution_states.capacity_wait after the baseline; migration 0006
-      // adds executions.review_agents and analyses.reviewer_agent. Migration 0007 lets the
+      // adds analyses.reviewer_agent. Migration 0007 lets the
       // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
       // connections.use. Migration 0011 renames the connections table, constraints and policies
-      // to secrets.
-      const baselineForm = regenerated
-        .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
-        .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
-        .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
-        .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
-        .replace('\t"capacity_wait" jsonb,\n', '')
-        .replace('\t"review_agents" jsonb DEFAULT \'[]\'::jsonb NOT NULL,\n', '')
-        .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
-        .replaceAll(/\t"uses_(chatgpt|claude)_plan" boolean DEFAULT false NOT NULL,\n/gu, '')
-        .replace('\t"use" text NOT NULL,\n', '')
-        .replace(
-          `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
-          '',
-        );
+      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0014 adds
+      // sandbox_selections and connections.(org_id,id) as the unique key its foreign key needs.
+      // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
+      // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
+      // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
+      // Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
+      const baselineForm = withoutSandboxSelections(
+        regenerated
+          .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
+          .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
+          .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
+          .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
+          .replace('\t"capacity_wait" jsonb,\n', '')
+          .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
+          .replace('\t"use" text NOT NULL,\n', '')
+          .replace(
+            `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
+            '',
+          )
+          .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')
+          .replace(
+            '\t"released_at" timestamp (3) with time zone,\n\t"finished_at" timestamp (3) with time zone,\n\t"cancel_requested_at"',
+            '\t"released_at" timestamp (3) with time zone,\n\t"lease_expires_at" timestamp (3) with time zone,\n\t"finished_at" timestamp (3) with time zone,\n\t"cancel_requested_at"',
+          )
+          .replace(
+            '\t"controller_id" uuid,\n\t"launch_intent" jsonb,\n',
+            '\t"controller_id" uuid,\n\t"controller_epoch" integer DEFAULT 0 NOT NULL,\n\t"lease_expires_at" timestamp (3) with time zone,\n\t"launch_intent" jsonb,\n',
+          )
+          .replace(
+            `\tCONSTRAINT "attempts_sha256_check" CHECK ("malm"."attempts"."request_sha256" ~ '^[a-f0-9]{64}$')\n`,
+            () =>
+              `\tCONSTRAINT "attempts_sha256_check" CHECK ("malm"."attempts"."request_sha256" ~ '^[a-f0-9]{64}$'),\n\tCONSTRAINT "attempts_controller_epoch_check" CHECK ("malm"."attempts"."controller_epoch" >= 0),\n\tCONSTRAINT "attempts_controller_owner_check" CHECK (("malm"."attempts"."controller_id" IS NULL AND "malm"."attempts"."controller_epoch" = 0 AND "malm"."attempts"."lease_expires_at" IS NULL) OR ("malm"."attempts"."controller_id" IS NOT NULL AND "malm"."attempts"."controller_epoch" > 0 AND "malm"."attempts"."lease_expires_at" IS NOT NULL))\n`,
+          )
+          .replace(
+            'CREATE INDEX "attempts_reconciliation" ON "malm"."attempts" USING btree ("controller_id","execution_id","trial_id","attempt");--> statement-breakpoint\n',
+            'CREATE INDEX "attempts_reconciliation" ON "malm"."attempts" USING btree ("controller_id","execution_id","trial_id","attempt");--> statement-breakpoint\nCREATE INDEX "attempts_lease" ON "malm"."attempts" USING btree ("lease_expires_at");--> statement-breakpoint\n',
+          )
+          .replace(
+            `\tCONSTRAINT "connections_org_id_id_key" UNIQUE("org_id","id"),\n`,
+            `\tCONSTRAINT "connections_org_id_name_key" UNIQUE("org_id","name"),\n`,
+          )
+          .replace(/CREATE UNIQUE INDEX "connections_org_id_name_active_key" [^\n]*\n/u, '')
+          .replace('\t"plan" text,\n', '')
+          .replace(
+            '\t"preparation" jsonb,\n',
+            '\t"preparation" jsonb,\n\t"prepared_image" jsonb,\n',
+          )
+          .replace('\t"outcome" jsonb,\n', '\t"outcome" jsonb,\n\t"reviewer" jsonb,\n')
+          .replace(
+            '\t"source" jsonb NOT NULL,\n\t"reviewer_index"',
+            '\t"source" jsonb NOT NULL,\n\t"reviewer" jsonb,\n\t"reviewer_index"',
+          )
+          .replace(
+            '\'cancelled\')),\n\tCONSTRAINT "analyses_reviewer_index_check"',
+            "'cancelled', 'recovery_required')),\n\tCONSTRAINT \"analyses_reviewer_index_check\"",
+          )
+          .replace(
+            '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n',
+            '\t"selection" jsonb NOT NULL,\n\t"status" text NOT NULL,\n\t"uses_plan_auth" boolean DEFAULT false NOT NULL,\n',
+          )
+          .replace(
+            `,\n\tCONSTRAINT "executions_plan_check" CHECK (plan IS NULL OR plan IN ('claude-plan', 'chatgpt-plan'))`,
+            '',
+          ),
+      );
       expect(baselineForm.trimEnd()).toBe(withoutDroppedTables(generatedSection(committed)));
     } finally {
       await rm(directory, { recursive: true, force: true });

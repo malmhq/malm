@@ -44,14 +44,10 @@ type Capture = ControllerResultRow['capture'];
 type VerifiedCapture = Capture & {
   manifest: NonNullable<Capture['manifest']>;
   verified: NonNullable<Capture['verified']>;
-  stop_proof: NonNullable<Capture['stop_proof']>;
 };
 
 const captureIsApplied = (capture: Capture): capture is VerifiedCapture =>
-  capture.manifest !== null &&
-  capture.state === 'applied' &&
-  capture.verified !== null &&
-  capture.stop_proof !== null;
+  capture.manifest !== null && capture.state === 'applied' && capture.verified !== null;
 
 /** The sealed manifest names this execution's scope, config, preparation and inputs. */
 const manifestDiffersFromExecution = (
@@ -65,10 +61,8 @@ const manifestDiffersFromExecution = (
   manifest.preparation_sha256 !== canonicalJson(toJsonValue(row.preparation)).hash ||
   manifest.input_sha256 !== row.input_manifest.sha256;
 
-/** The verified reference is the attempt's checkpoint and the stop proof names its pod. */
+/** The verified reference is the attempt's checkpoint. */
 const captureDiffersFromCheckpoint = (row: ControllerResultRow, capture: VerifiedCapture) =>
-  canonicalJson(toJsonValue(capture.stop_proof.identity)).hash !==
-    canonicalJson(toJsonValue(row.pod_identity)).hash ||
   canonicalJson(toJsonValue(row.checkpoint)).hash !==
     canonicalJson(toJsonValue(capture.verified)).hash ||
   capture.verified.sha256 !== capture.sha256 ||
@@ -97,9 +91,7 @@ const resultHeadDiffersFromCapture = (
   head.sequence !== capture.manifest.sequence ||
   head.status !== capture.manifest.status ||
   canonicalJson(toJsonValue(head.checkpoint)).hash !==
-    canonicalJson(toJsonValue(capture.verified)).hash ||
-  canonicalJson(toJsonValue(head.stop_proof)).hash !==
-    canonicalJson(toJsonValue(capture.stop_proof)).hash;
+    canonicalJson(toJsonValue(capture.verified)).hash;
 
 const requireResultHead = (row: ControllerResultRow, capture: VerifiedCapture) => {
   const head = row.result_head;
@@ -124,7 +116,7 @@ export const readControllerResultRow = async (
     : sql`a.trial_id=s.result_head->>'trial_id' AND a.attempt::text=s.result_head->>'attempt'`;
   const result =
     await client.execute(sql`SELECT a.org_id,a.execution_id,a.trial_id,a.attempt AS attempt,
-    a.request_id,a.controller_id,a.controller_epoch,a.checkpoint,a.capture,a.pod_identity,
+    a.request_id,a.controller_id,a.checkpoint,a.capture,a.sandbox,
     e.evaluation_id,e.config AS config_snapshot,e.inputs AS input_manifest,s.preparation,s.result_head,
     (r.request->>'action_revision')::int AS action_revision
     FROM malm.executions e
@@ -146,7 +138,6 @@ export const readControllerResultRow = async (
     requireResultHead(row, capture);
   }
   return {
-    runtime: 'kubernetes_v1' as const,
     prefix: trialCapturePrefix(manifest),
     ref: capture.verified,
     manifest,

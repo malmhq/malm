@@ -1,9 +1,9 @@
 # Trial checkpoint collection
 
-This folder collects a trial's saved evidence into a sealed checkpoint. The Kubernetes controller
+This folder collects a trial's saved evidence into a sealed checkpoint. The controller
 calls `collectTrialCheckpoint(input)` through `dist/trial-capture.js` for one owned attempt. The
 collector cannot launch agents and gets no database or object-storage credentials. Its input
-schema is `Collection` in [`capture.schema.ts`](capture.schema.ts); the code is in
+schema is `trialCollectionSchema` in [`capture.schema.ts`](capture.schema.ts); the code is in
 [`collect.ts`](collect.ts).
 
 The trusted backend then moves the sealed spool into a root-owned vault and uploads it with a hash
@@ -26,6 +26,4 @@ What a checkpoint holds and guarantees:
 - Spool files are fsynced, sealed read-only and published under a fresh name. An existing spool is
   never replaced. A checkpoint does not authorize deletion.
 
-Collection is Linux only. The end-to-end test is
-[`tests/kubernetes/controller-capture.integration.test.ts`](../../../../../tests/kubernetes/controller-capture.integration.test.ts),
-which needs the Postgres variables listed in [CONTRIBUTING.md](../../../../../CONTRIBUTING.md#testing).
+Collection is Linux only.

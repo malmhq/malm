@@ -129,6 +129,25 @@ test('repetitions score graded trials while retaining every outcome in the acces
   expect(content).not.toMatch(/·/u);
 });
 
+test('a partial pass rate never rounds up to 100% or down to 0%', () => {
+  const content = (results: ReportTrial['result'][]) => {
+    const { rows } = renderScenarioTable(
+      execution(results.map((result, index) => trial(result, index + 1))),
+    );
+    return (
+      rows.match(
+        /<span class="result-value">([\s\S]*?)<\/span><span class="result-action">/u,
+      )?.[1] ?? ''
+    );
+  };
+  expect(content([...Array.from({ length: 199 }, () => 'passed' as const), 'failed'])).toMatch(
+    /^99%<small>199\/200 passed<\/small>$/u,
+  );
+  expect(content([...Array.from({ length: 299 }, () => 'failed' as const), 'passed'])).toMatch(
+    /^1%<small>1\/300 passed<\/small>$/u,
+  );
+});
+
 test('repetitions with no graded outcomes have no percentage', () => {
   const { rows } = renderScenarioTable(execution([trial('ungradable', 2), trial('not_graded', 7)]));
   expect(rows).toMatch(/No graded trials/u);

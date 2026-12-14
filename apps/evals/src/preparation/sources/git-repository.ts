@@ -1,27 +1,51 @@
-import { access, lstat, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { EvalConfig } from '@malm/eval-contracts';
-import { ensureRuntimeImage } from '../runtime/build-image.ts';
 import { runBuildCommand } from '../runtime/run-build-command.ts';
-import { buildProject } from '../projects/build-project.ts';
-import { preparePlugin } from '../plugins/prepare-plugin.ts';
+import { ensureRuntimeImage } from '../runtime/build-image.ts';
 
 import { executePreparationDocker as execute } from '../docker/runner.ts';
+import { runProviderPreparation } from '../provider/sandbox.ts';
+import type { ProviderPreparationSandbox } from '@malm/eval-contracts';
 
-export const prepareGitRepository = async (input: {
-  config: EvalConfig;
-  environment?: NodeJS.ProcessEnv;
-  preparationDirectory: string;
-}) => {
-  const { config, preparationDirectory: directory } = input;
-  const source = config.source;
-  if (source?.kind !== 'git-repository') {
-    throw new Error('Expected a Git repository source.');
+const verifiedCheckout = (checkout: string, fetched: string | undefined, expected: string) => {
+  if (fetched !== expected) {
+    throw new Error(
+      'Fetched Git commit does not match source.revision. No candidate was prepared. Use the exact public commit ID and retry setup.',
+    );
   }
-  const base = await ensureRuntimeImage(config, directory);
-  const checkout = join(directory, 'checkout');
+  return checkout;
+};
+
+/**
+ * Fetch a pinned public commit into a fresh checkout with no host Git config,
+ * credentials or SSH agent. The same checkout serves the snapshot a trial
+ * installs and the identity its commit records.
+ */
+export const fetchPublicGitCheckout = async (input: {
+  url: string;
+  revision: string;
+  preparationDirectory: string;
+  provider?: ProviderPreparationSandbox | undefined;
+  signal?: AbortSignal | undefined;
+}) => {
+  const checkout = join(input.preparationDirectory, 'checkout');
+  if (input.provider) {
+    // The provider's sandbox carries git; nothing runs on the local Docker daemon.
+    const fetched = await runProviderPreparation(
+      input.provider,
+      {
+        operation: 'fetch-git',
+        directory: input.preparationDirectory,
+        url: input.url,
+        revision: input.revision,
+      },
+      input.signal,
+    );
+    return verifiedCheckout(checkout, fetched.revision, input.revision);
+  }
+  // The runtime image carries git; preparation never touches the host's Git.
+  const base = await ensureRuntimeImage(input.preparationDirectory);
   await mkdir(checkout, { mode: 0o700 });
-  // Fetch inside Docker with no host Git config, credentials or SSH agent. Arguments are not shell interpolation.
   const args = [
     'run',
     '--rm',
@@ -51,50 +75,11 @@ export const prepareGitRepository = async (input: {
       '-c',
       'git init .; git -c protocol.file.allow=never -c protocol.ext.allow=never fetch --depth=1 "$1" "$2"; git -c advice.detachedHead=false checkout --detach FETCH_HEAD',
       'fetch-project',
-      source.url,
-      source.revision,
+      input.url,
+      input.revision,
     ],
-    join(directory, 'git-fetch.log'),
+    join(input.preparationDirectory, 'git-fetch.log'),
   );
   const revision = await execute([...args, '-c', 'git rev-parse HEAD']);
-  if (revision.stdout.trim() !== source.revision) {
-    throw new Error(
-      'Fetched Git commit does not match source.revision. No candidate was built. Use the exact public commit ID and retry setup.',
-    );
-  }
-  if (
-    await access(join(checkout, '.gitmodules')).then(
-      () => true,
-      () => false,
-    )
-  ) {
-    throw new Error(
-      'Git submodules are not supported. Provide a self-contained repository with the required files committed.',
-    );
-  }
-  let project = checkout;
-  for (const segment of source.directory?.split('/') ?? []) {
-    project = join(project, segment);
-    const info = await lstat(project);
-    if (!info.isDirectory() || info.isSymbolicLink()) {
-      throw new Error(
-        'source.directory must select a real directory inside the checked-out repository, not a symlink.',
-      );
-    }
-  }
-  if (config.interface.kind === 'plugin') {
-    return preparePlugin({
-      config,
-      preparationDirectory: directory,
-      projectDirectory: project,
-      commit: revision.stdout.trim(),
-    });
-  }
-  return buildProject({
-    ...(input.environment ? { environment: input.environment } : {}),
-    config,
-    preparationDirectory: directory,
-    projectDirectory: project,
-    commit: revision.stdout.trim(),
-  });
+  return verifiedCheckout(checkout, revision.stdout.trim(), input.revision);
 };

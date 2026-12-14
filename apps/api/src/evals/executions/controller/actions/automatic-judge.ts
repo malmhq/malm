@@ -7,7 +7,7 @@ import {
   executionResourcesSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import { executionBudgetFull } from '../execution-budget.ts';
 import { lockControllerActionWork } from './ownership.ts';
 import { automaticJudgeCandidateSchema } from './saved.schema.ts';
@@ -28,7 +28,6 @@ export type SavedActionHold = {
   eligible: boolean;
   owner: SavedActionOwner;
 };
-const lease = () => new Date(Date.now() + 120000).toISOString();
 const stale = () =>
   new ApiError(409, 'EXECUTION_OWNERSHIP_STALE', 'Preserve the original judge allocation.');
 
@@ -93,22 +92,21 @@ export const pendingAutomaticJudges = async (
       const orgId = String(candidate['org_id']);
       const executionId = String(candidate['execution_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         return client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,
         t.request_id,(r.request->>'action_revision')::int AS action_revision,
-        ${controllerId}::uuid AS controller_id,t.trial_id,
-        t.automatic_action IS NOT NULL AS recovering
+        ${controllerId}::uuid AS controller_id,t.trial_id
         FROM malm.trial_actions t JOIN malm.executions e ON e.org_id=t.org_id AND e.id=t.execution_id
         JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=t.request_id
         JOIN malm.attempts a ON a.org_id=t.org_id AND a.execution_id=t.execution_id
           AND a.trial_id=t.trial_id AND a.attempt=t.attempt AND a.request_id=t.request_id
-        WHERE e.org_id=${orgId}::uuid AND e.id=${executionId}::uuid AND a.controller_id=${controllerId}::uuid
+        WHERE e.org_id=${orgId}::uuid AND e.id=${executionId}::uuid AND (a.controller_id=${controllerId}::uuid OR NOT malm.controller_lock_held(a.controller_id))
           AND e.id <> ALL(${sql.param(excludedExecutions)}::uuid[])
           AND (e.id::text||':'||t.trial_id) <> ALL(${sql.param(excludedReviews)}::text[])
           AND a.released_at IS NOT NULL AND t.native_checkpoint=a.checkpoint
           AND r.id=e.current_request_id AND r.kind IN ('submit','rerun')
-          AND (t.automatic_action IS NOT NULL OR t.state='queued')
-        ORDER BY recovering DESC,t.created_at,t.execution_id,t.trial_id LIMIT 32`);
+          AND t.automatic_action IS NULL AND t.state='queued'
+        ORDER BY t.created_at,t.execution_id,t.trial_id LIMIT 32`);
       });
     }),
   );
@@ -117,83 +115,55 @@ export const pendingAutomaticJudges = async (
     .parse(rows.flatMap((result) => result.rows).slice(0, 32));
 };
 
-/** Only execute and rerun work outside a report can be reviewed, and only by its own review row. */
-const claimBlocked = (
-  row: Work,
-  owner: SavedActionOwner | null,
-  { scope, trial }: SavedReviewTarget,
-) =>
+/** Only execute and rerun work outside a report can be reviewed, and only if no review holds it. */
+const claimBlocked = (row: Work) =>
   !['execute', 'rerun'].includes(row.work_request.action) ||
   row.controller_action?.phase === 'report' ||
-  (row.automatic_review_owner &&
-    (!owner ||
-      owner.source === 'action' ||
-      owner.trial_id !== trial ||
-      owner.action.scope.controller_id !== scope.controller_id));
+  row.automatic_review_owner !== null;
 
-/** A first claim needs a stopped or admitted review whose released attempt is still queued. */
+/** A first claim needs a review whose released attempt is still queued. */
 const firstClaimAllowed = async (
   client: Transaction,
   row: Work,
-  { scope, trial, admitting }: { scope: Scope; trial: string; admitting: boolean },
+  { scope, trial }: { scope: Scope; trial: string },
 ) => {
-  if (!row.cancelled && row.organization_live && !admitting) {
-    return false;
-  }
   const selected = await client.execute(sql`SELECT 1 FROM malm.trial_actions t JOIN malm.attempts a
       ON a.org_id=t.org_id AND a.execution_id=t.execution_id AND a.trial_id=t.trial_id AND a.attempt=t.attempt
       WHERE t.org_id=${scope.org_id}::uuid AND t.execution_id=${scope.execution_id}::uuid AND t.request_id=${scope.request_id}::uuid
         AND t.trial_id=${trial} AND t.state='queued'
-        AND a.controller_id=${scope.controller_id}::uuid AND a.request_id=t.request_id AND a.released_at IS NOT NULL
+        AND (a.controller_id=${scope.controller_id}::uuid OR NOT malm.controller_lock_held(a.controller_id)) AND a.request_id=t.request_id AND a.released_at IS NOT NULL
         AND t.native_checkpoint=a.checkpoint`);
   // A review waits unclaimed for a free slot, so waiting spends none of its attempts.
   // A cancelled execution drains its reviews regardless.
   return selected.rows.length > 0 && (row.cancelled || !(await executionBudgetFull(client, scope)));
 };
 
-const claimedReviewAction = (
-  previous: Action | undefined,
-  { scope, trial }: SavedReviewTarget,
-  artifact: string,
-) =>
-  controllerExecutionActionSchema.parse(
-    previous
-      ? { ...previous, state: 'unknown', saved: { active: false } }
-      : {
-          protocol: 'controller_execution_action_v1',
-          phase: 'saved',
-          state: 'claimed',
-          scope,
-          automatic_trial_id: trial,
-          artifact_sha256: artifact,
-          resources: automaticJudgeResources,
-          saved: { active: false },
-          lease_expires_at: lease(),
-        },
-  );
-
 export const claimAutomaticJudge = (
   pool: Database,
   target: SavedReviewTarget,
-  { artifact, admitting }: { artifact: string; admitting: boolean },
+  { artifact }: { artifact: string },
 ) =>
   pool.transaction(async (client) => {
     const { scope, trial } = target;
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope, trial);
-    const owner = savedActionOwner(row, trial);
-    if (claimBlocked(row, owner, target)) {
+    if (claimBlocked(row) || !(await firstClaimAllowed(client, row, { scope, trial }))) {
       return null;
     }
-    const review = owner?.source === 'review' ? owner : undefined;
-    if (!review && !(await firstClaimAllowed(client, row, { scope, trial, admitting }))) {
-      return null;
-    }
-    const action = claimedReviewAction(review?.action, target, artifact);
+    const action = controllerExecutionActionSchema.parse({
+      protocol: 'controller_execution_action_v1',
+      phase: 'saved',
+      state: 'claimed',
+      scope,
+      automatic_trial_id: trial,
+      artifact_sha256: artifact,
+      resources: automaticJudgeResources,
+      saved: { active: false },
+    });
     await persistSavedAction(client, scope, {
-      owner: review ?? { source: 'review', trial_id: trial, action },
+      owner: { source: 'review', trial_id: trial, action },
       action,
-      firstClaim: !review,
+      firstClaim: true,
     });
     return action;
   });
@@ -205,7 +175,7 @@ export const withSavedControllerAction = <T>(
   work: (hold: SavedActionHold) => Promise<T>,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope, trial);
     const owner = savedActionOwner(row, trial);
     if (
@@ -219,36 +189,12 @@ export const withSavedControllerAction = <T>(
       row.organization_live &&
       !row.cancelled &&
       owner.action.state !== 'unknown' &&
-      owner.action.state !== 'finished' &&
-      Date.parse(owner.action.lease_expires_at) > Date.now();
+      owner.action.state !== 'finished';
     return work({ client, row, action: owner.action, eligible, owner });
   });
 
-export const renewAutomaticJudge = (pool: Database, scope: Scope, trial?: string) =>
-  withSavedControllerAction(
-    pool,
-    { scope, trial },
-    async ({ client, row, action, eligible, owner }) => {
-      if (action.automatic_trial_id && action.state === 'unknown') {
-        return row.organization_live && !row.cancelled;
-      }
-      if (!action.automatic_trial_id || !eligible || owner.source === 'action') {
-        return false;
-      }
-      await persistSavedAction(client, scope, {
-        owner,
-        action: { ...action, lease_expires_at: lease() },
-      });
-      return true;
-    },
+/** Whether the review may keep acting: its organization is live and nothing cancelled it. */
+export const checkAutomaticJudge = (pool: Database, scope: Scope, trial?: string) =>
+  withSavedControllerAction(pool, { scope, trial }, ({ action, eligible, owner }) =>
+    Promise.resolve(Boolean(action.automatic_trial_id && eligible && owner.source !== 'action')),
   );
-
-export const markAutomaticJudgeUncertain = (pool: Database, scope: Scope, trial?: string) =>
-  withSavedControllerAction(pool, { scope, trial }, async ({ client, action, owner }) => {
-    if (action.automatic_trial_id && action.state !== 'unknown' && owner.source !== 'action') {
-      await persistSavedAction(client, scope, {
-        owner,
-        action: { ...action, state: 'unknown', saved: { active: false } },
-      });
-    }
-  });

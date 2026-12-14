@@ -23,27 +23,18 @@ export const trialErrorCodes = {
     status: 409,
     meaning: 'Output allowance stays held until the work is confirmed stopped and captured.',
   },
-  TRIAL_PLAN_REVIEW_UNSUPPORTED: {
-    status: 400,
-    meaning:
-      'Plan authentication cannot run AI analysis of a non-Claude agent when the server serves no review model. Add an Anthropic, OpenAI or DeepSeek provider key.',
-  },
   TRIAL_PLAN_SECRET_INVALID: {
     status: 409,
-    meaning: "The plan Secret does not carry the exact CLI labels and the trial agent's plan key.",
+    meaning: 'The plan login is empty, too large, or not a private regular file.',
   },
   TRIAL_PLAN_SECRET_MISSING: {
     status: 409,
-    meaning: 'The CLI did not create the plan Secret before the trial started.',
-  },
-  TRIAL_PLAN_SECRET_READ_FAILED: {
-    status: 409,
-    meaning: 'The controller could not read the plan Secret.',
+    meaning: "The CLI did not write this execution's plan login before the trial started.",
   },
   TRIAL_PLAN_UNSUPPORTED: {
     status: 400,
     meaning:
-      'Plan authentication needs a local Malm server started by malm server up and an agent its plan covers: Claude Code for a Claude plan, Codex for a ChatGPT plan.',
+      "Plan authentication needs a local Malm server started by malm server up and an agent of that plan's kind.",
   },
   TRIAL_RELEASE_CONFLICT: {
     status: 409,
@@ -53,9 +44,5 @@ export const trialErrorCodes = {
   UNSUPPORTED_MEDIA_TYPE: {
     status: 415,
     meaning: 'The request body must use the supported media type.',
-  },
-  USAGE_RANGE_INVALID: {
-    status: 400,
-    meaning: 'The usage range must be a positive interval of at most 31 days.',
   },
 } as const satisfies Record<string, { status: number | readonly number[]; meaning: string }>;

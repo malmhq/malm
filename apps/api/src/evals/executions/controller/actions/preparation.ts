@@ -5,37 +5,21 @@ import type { ControllerFailureCause, preparationOptionsSchema } from '@malm/eva
 import {
   controllerActionClaimSchema,
   controllerExecutionActionSchema,
-  controllerPreparedImageSchema,
-  controllerPreparationStopSchema,
-  controllerPreparationClosureSchema,
+  preparedEvalCandidateSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 import {
-  controllerPreparationCredentialsLive,
-  scopeControllerConnections,
-  type ControllerPreparationCredentialPolicy,
-} from '../credential-gates.ts';
-import {
-  controllerActionEligible,
   lockControllerActionWork,
   staleControllerAction,
   withControllerAction,
 } from './ownership.ts';
-import {
-  closureProofDiffers,
-  frozenPreparationOptions,
-  podPreparationDiffers,
-  type PreparationExpectation,
-} from './preparation-proof.ts';
-import { adoptPreparedImage, preparedCandidate } from './preparation-reuse.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 type Action = z.infer<typeof controllerExecutionActionSchema>;
 type WorkRow = z.infer<typeof controllerActionWorkRowSchema>;
-type PreparedImage = z.infer<typeof controllerPreparedImageSchema>;
-type Closure = z.infer<typeof controllerPreparationClosureSchema>;
 type LockedAction = { row: WorkRow; action: Action };
 
 export const claimControllerPreparation = (
@@ -45,7 +29,7 @@ export const claimControllerPreparation = (
 ) => {
   const scope = controllerActionClaimSchema.parse(value);
   return pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const row = await lockControllerActionWork(client, scope);
     if (
       !row.organization_live ||
@@ -64,7 +48,6 @@ export const claimControllerPreparation = (
       state: 'claimed',
       artifact_sha256: claim.artifact,
       resources: claim.resources,
-      lease_expires_at: new Date(Date.now() + 120000).toISOString(),
     });
     await ensureControllerExecutionState(client, scope);
     await client.execute(
@@ -77,61 +60,8 @@ export const claimControllerPreparation = (
   });
 };
 
-/** The launch grant commits once; an uncertain reply must be observed, never reissued. */
-export const requestControllerPreparation = (
-  pool: Database,
-  scope: Scope,
-  launch: {
-    fingerprint: string;
-    credentialPolicy?: readonly ControllerPreparationCredentialPolicy[] | undefined;
-  },
-) =>
-  withControllerAction(pool, scope, async (client, row, action) => {
-    const eligible = controllerActionEligible(row, action);
-    if (action.phase !== 'preparation' || row.preparation) {
-      throw staleControllerAction();
-    }
-    if (action.state !== 'claimed') {
-      if (action.request_sha256 !== launch.fingerprint) {
-        throw staleControllerAction();
-      }
-      return false;
-    }
-    if (!eligible) {
-      throw new ApiError(
-        409,
-        'EXECUTION_PREPARATION_DENIED',
-        'Preparation cannot start under current policy.',
-      );
-    }
-    if (
-      !(await controllerPreparationCredentialsLive(client, scope.org_id, {
-        config: row.config,
-        policy: launch.credentialPolicy ?? [],
-      }))
-    ) {
-      throw new ApiError(
-        409,
-        'SECRET_REFERENCE_UNAVAILABLE',
-        'A preparation credential is unavailable or overlaps an observer secret. Restore approved access using a separate secret.',
-      );
-    }
-    const next = controllerExecutionActionSchema.parse({
-      ...action,
-      state: 'requested',
-      request_sha256: launch.fingerprint,
-    });
-    await ensureControllerExecutionState(client, scope);
-    await client.execute(
-      sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,launch_requested_at=CASE WHEN (${scope.action_revision}=1) THEN COALESCE(launch_requested_at,clock_timestamp()) ELSE launch_requested_at END,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
-    return true;
-  });
-
-/** How a preparation closes: the stop proof, the controller's expectation and a user cause. */
+/** How a preparation closes without running: the user-facing cause. */
 export type PreparationClosure = {
-  stopped?: Closure | undefined;
-  expected?: { preparation_pod_namespace?: string } | undefined;
   cause?: ControllerFailureCause | undefined;
 };
 
@@ -141,37 +71,7 @@ const preparationNoLongerOpen = ({ row, action }: LockedAction) =>
   row.output_reserved_bytes ||
   row.output_reserved_operations;
 
-const assertPreparationStopped = (
-  { row, action }: LockedAction,
-  proof: Closure | undefined,
-  expected: PreparationClosure['expected'],
-) => {
-  if (!action.request_sha256 && proof?.protocol !== 'controller_preparation_before_launch_v1') {
-    return;
-  }
-  const options = frozenPreparationOptions(action.scope, row, action);
-  if (!proof || closureProofDiffers(proof, action, { options, expected })) {
-    throw new ApiError(
-      409,
-      'EXECUTION_PREPARATION_STOP_UNCERTAIN',
-      'Preserve preparation until its original processes are confirmed stopped.',
-    );
-  }
-};
-
-const closedPreparationAction = (
-  action: Action,
-  status: 'cancelled' | 'failed',
-  closure: { proof?: Closure | undefined; cause?: ControllerFailureCause | undefined },
-) => ({
-  ...action,
-  state: 'finished' as const,
-  failure:
-    status === 'cancelled' ? ('preparation_cancelled' as const) : ('preparation_failed' as const),
-  ...(status === 'failed' && closure.cause ? { failure_cause: closure.cause } : {}),
-  ...(closure.proof ? { stop_proof: closure.proof } : {}),
-});
-
+/** A failed or cancelled preparation keeps a selected execution moving toward its final status. */
 const closedExecutionStatus = (row: WorkRow, status: 'cancelled' | 'failed') => {
   if (!row.selection_manifest) {
     return status;
@@ -179,102 +79,114 @@ const closedExecutionStatus = (row: WorkRow, status: 'cancelled' | 'failed') => 
   return row.cancelled ? 'stopping' : 'finalizing';
 };
 
-const closeLockedControllerPreparation = async (
-  client: Transaction,
-  locked: LockedAction,
-  closure: PreparationClosure,
-) => {
-  const { row, action } = locked;
-  const scope = action.scope;
-  if (preparationNoLongerOpen(locked)) {
-    throw staleControllerAction();
+/** The status a finished action already recorded, so a retry reports it without writing twice. */
+const alreadyClosed = ({ action }: LockedAction) => {
+  if (action.state !== 'finished' || !action.failure) {
+    return undefined;
   }
-  if (action.state === 'finished' && action.failure) {
-    return action.failure === 'preparation_cancelled' ? 'cancelled' : 'failed';
-  }
-  const proof = closure.stopped
-    ? controllerPreparationClosureSchema.parse(closure.stopped)
-    : undefined;
-  assertPreparationStopped(locked, proof, closure.expected);
+  return action.failure === 'preparation_cancelled' ? ('cancelled' as const) : ('failed' as const);
+};
+
+/** A started attempt means this preparation is no longer the owner of the work. */
+const assertNoStartedAttempt = async (client: Transaction, action: Action) => {
   const started = await client.execute(
-    sql`SELECT 1 FROM malm.attempts WHERE execution_id=${scope.execution_id}::uuid AND org_id=${scope.org_id}::uuid AND controller_id IS NOT NULL LIMIT 1`,
+    sql`SELECT 1 FROM malm.attempts WHERE execution_id=${action.scope.execution_id}::uuid AND org_id=${action.scope.org_id}::uuid AND controller_id IS NOT NULL LIMIT 1`,
   );
   if (started.rows.length) {
     throw staleControllerAction();
   }
-  const status = row.cancelled ? 'cancelled' : 'failed';
-  const next = closedPreparationAction(action, status, { proof, cause: closure.cause });
-  await client.execute(
-    sql`UPDATE malm.attempts SET status=${status},released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE execution_id=${scope.execution_id}::uuid AND org_id=${scope.org_id}::uuid AND request_id=${scope.request_id}::uuid AND status='queued' AND controller_id IS NULL AND released_at IS NULL`,
-  );
-  await ensureControllerExecutionState(client, scope);
-  await client.execute(
-    sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-  );
-  await client.execute(
-    sql`UPDATE malm.executions SET status=${closedExecutionStatus(row, status)},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
-  );
-  return status;
 };
 
-/** Never fabricate task evidence for a failed or cancelled preparation. */
+const closePreparation = async (
+  client: Transaction,
+  locked: LockedAction,
+  { status, closure }: { status: 'cancelled' | 'failed'; closure: PreparationClosure },
+) => {
+  const { row, action } = locked;
+  const next = {
+    ...action,
+    state: 'finished' as const,
+    failure:
+      status === 'cancelled' ? ('preparation_cancelled' as const) : ('preparation_failed' as const),
+    ...(status === 'failed' && closure.cause ? { failure_cause: closure.cause } : {}),
+  };
+  await client.execute(
+    sql`UPDATE malm.attempts SET status=${status},released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE execution_id=${action.scope.execution_id}::uuid AND org_id=${action.scope.org_id}::uuid AND request_id=${action.scope.request_id}::uuid AND status='queued' AND controller_id IS NULL AND released_at IS NULL`,
+  );
+  await ensureControllerExecutionState(client, action.scope);
+  await client.execute(
+    sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${action.scope.org_id}::uuid AND execution_id=${action.scope.execution_id}::uuid`,
+  );
+  await client.execute(
+    sql`UPDATE malm.executions SET status=${closedExecutionStatus(row, status)},updated_at=clock_timestamp() WHERE org_id=${action.scope.org_id}::uuid AND id=${action.scope.execution_id}::uuid`,
+  );
+};
+
+/**
+ * Close the preparation action as failed or cancelled. Preparation launches
+ * no sandbox, so nothing runs and nothing needs a stop proof.
+ */
 export const failControllerPreparation = (
   pool: Database,
   scope: Scope,
   closure: PreparationClosure = {},
 ) =>
-  withControllerAction(pool, scope, (client, row, action) =>
-    closeLockedControllerPreparation(client, { row, action }, closure),
-  );
+  withControllerAction(pool, scope, async (client, row, action) => {
+    const locked = { row, action };
+    if (preparationNoLongerOpen(locked)) {
+      throw staleControllerAction();
+    }
+    const closed = alreadyClosed(locked);
+    if (closed) {
+      return closed;
+    }
+    await assertNoStartedAttempt(client, action);
+    const status = row.cancelled ? 'cancelled' : 'failed';
+    await closePreparation(client, locked, { status, closure });
+    return status;
+  });
 
-const preparationConflict = () =>
-  new ApiError(
-    409,
-    'EXECUTION_PREPARATION_CONFLICT',
-    'Portable preparation differs from its frozen action.',
-  );
-
-/** Accept only the original stopped build and fully read-back registry image. */
-export const commitControllerPreparation = (
+/**
+ * Accept the candidate a local preparation recorded. A local build has no image
+ * export or stopped pod, so this commits the candidate alone and moves the
+ * action to its trials. A retried commit must present the same candidate.
+ */
+export const commitLocalControllerPreparation = (
   pool: Database,
   scope: Scope,
-  prepared: {
-    image: PreparedImage;
-    stopped: z.infer<typeof controllerPreparationStopSchema>;
-    expected?: PreparationExpectation | undefined;
-  },
+  value: z.infer<typeof preparedEvalCandidateSchema>,
 ) =>
   withControllerAction(pool, scope, async (client, row, action) => {
-    const saved = controllerPreparedImageSchema.parse(prepared.image);
-    const options = frozenPreparationOptions(scope, row, action);
-    const proof = controllerPreparationStopSchema.parse(prepared.stopped);
-    const candidate = preparedCandidate(saved);
-    if (row.prepared_image) {
-      if (!sameJson(saved, row.prepared_image) || !sameJson(candidate, row.preparation)) {
+    const candidate = preparedEvalCandidateSchema.parse(value);
+    if (row.preparation) {
+      if (!sameJson(candidate, row.preparation)) {
         throw staleControllerAction();
       }
       return candidate;
     }
-    // The controller's configured runner, not the stop proof, selects the mode,
-    // so a proof cannot pick its own mode.
-    const { expected } = prepared;
-    if (
-      !expected?.preparation_pod_mode ||
-      podPreparationDiffers({ scope, action, saved, proof, options }, expected)
-    ) {
-      throw preparationConflict();
+    if (action.phase !== 'preparation' || action.state !== 'claimed') {
+      throw staleControllerAction();
     }
-    // The cancellation may have won the row lock after the controller's last read.
+    // A local preparation launches no sandbox, so nothing is left to prove
+    // stopped; the cancellation is recorded without a stop proof.
     if (row.cancelled) {
-      await closeLockedControllerPreparation(client, { row, action }, { stopped: proof, expected });
+      await closePreparation(client, { row, action }, { status: 'cancelled', closure: {} });
       return 'cancelled' as const;
     }
-    const next = {
-      ...action,
-      phase: 'trials' as const,
-      state: 'finished' as const,
-      stop_proof: proof,
-    };
-    await adoptPreparedImage(client, scope, { saved, candidate, next });
+    if (!row.organization_live) {
+      throw new ApiError(
+        409,
+        'EXECUTION_PREPARATION_DENIED',
+        'Preparation cannot commit under current policy.',
+      );
+    }
+    const next = { ...action, phase: 'trials' as const, state: 'finished' as const };
+    await ensureControllerExecutionState(client, scope);
+    await client.execute(
+      sql`UPDATE malm.execution_states SET preparation=${toJsonValue(candidate)}::jsonb,action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
+    );
+    await client.execute(
+      sql`UPDATE malm.executions SET status=CASE WHEN status='unknown' THEN 'preparing' ELSE status END,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
+    );
     return candidate;
   });

@@ -22,6 +22,8 @@ export type ChildStream = {
 export type ChildFraming = {
   /** A pod child writes plain output; a compute runtime speaks controller frames. */
   pod: boolean;
+  /** A local child needs no identity greeting; the controller writes its invocation at once. */
+  local: boolean;
   /** Capture and pod children receive one invocation and then end of input. */
   singleShot: boolean;
   greeting: string | undefined;
@@ -31,14 +33,14 @@ export type ChildFraming = {
   signal: AbortSignal;
 };
 
-/** Spawns the exec session; an abort only disconnects the stream. */
-export const spawnChildStream = (
+/** Spawns one bounded child process; the local provider runtime uses this directly. */
+export const spawnProcessStream = (
   config: ExecutionControllerConfig,
-  args: string[],
+  command: { file: string; args: string[]; environment?: Record<string, string> },
   options: { ready: boolean; signal: AbortSignal },
 ) => {
-  const child = spawn(config.CONTROLLER_KUBECTL, args, {
-    env: controllerChildEnvironment(config),
+  const child = spawn(command.file, command.args, {
+    env: { ...controllerChildEnvironment(config), ...command.environment },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const stream: ChildStream = {
@@ -55,7 +57,7 @@ export const spawnChildStream = (
         return;
       }
       stream.stopping = true;
-      // Disconnect the stream. The retained pod still needs its original stop proof.
+      // Disconnect the stream.
       child.kill('SIGTERM');
     },
   };
@@ -70,8 +72,8 @@ const acceptGreeting = (stream: ChildStream, framing: ChildFraming, line: string
   if (line !== framing.greeting) {
     throw new Error(
       framing.pod
-        ? 'Child pod stream belongs to a different pod or release.'
-        : 'Compute runtime stream belongs to a different pod or release.',
+        ? 'Child stream belongs to a different child or release.'
+        : 'Compute runtime stream belongs to a different child or release.',
     );
   }
   framing.signal.throwIfAborted();
@@ -149,7 +151,6 @@ const acceptLine = (stream: ChildStream, framing: ChildFraming, line: string) =>
     acceptRuntimeFrame(stream, framing, line);
   }
 };
-
 const acceptOutput = (stream: ChildStream, framing: ChildFraming, value: string) => {
   stream.partial += value;
   for (
@@ -196,6 +197,18 @@ export const attachChildFraming = (stream: ChildStream, framing: ChildFraming) =
     stream.failure ??= new Error('Runtime invocation transfer failed.');
     stream.stop();
   });
+  if (framing.local) {
+    if (!framing.invocation) {
+      throw new Error('A local child requires its invocation.');
+    }
+    stream.ready = true;
+    const invocation = JSON.stringify(framing.invocation) + '\n';
+    if (framing.singleShot) {
+      stream.child.stdin.end(invocation);
+    } else {
+      stream.child.stdin.write(invocation);
+    }
+  }
 };
 
 /** Waits for the exec session to close with a complete frame and no pending request. */
