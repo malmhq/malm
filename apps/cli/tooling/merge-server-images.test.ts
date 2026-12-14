@@ -10,7 +10,6 @@ const images = (digit: string) => ({
   api: reference('api', digit),
   controller: reference('controller', digit),
   compute: reference('compute', digit),
-  builder: reference('preparation-builder', digit),
   runtime_images: [
     {
       kind: 'agent' as const,

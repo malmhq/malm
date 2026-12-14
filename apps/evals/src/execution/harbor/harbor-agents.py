@@ -13,43 +13,55 @@ from pathlib import Path
 from harbor.models.trajectories.trajectory import Trajectory
 
 
-PLAN_MODEL_ALIAS_ENV_NAMES = (
-    'ANTHROPIC_DEFAULT_HAIKU_MODEL',
-    'ANTHROPIC_DEFAULT_SONNET_MODEL',
-    'ANTHROPIC_DEFAULT_OPUS_MODEL',
-    'CLAUDE_CODE_SUBAGENT_MODEL',
-)
+# The private plan login a delivered run uploads before the agent starts.
+PLAN_LOGIN_DIRECTORY = '/run/malm-plan'
+
+# The candidate install: the script, its uploads and a log the evidence keeps.
+MALM_INSTALL_DIRECTORY = '/opt/malm/install'
+MALM_UPLOAD_DIRECTORY = f'{MALM_INSTALL_DIRECTORY}/upload'
+# The marker the launcher turns into a trial setup failure, never a grade.
+MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
 
 
-def plan_agent_binding(planned_agent, binding, environ=None):
-    """Point a planned Claude plan agent at the gateway without saving its grant."""
-    source = os.environ if environ is None else environ
-    grant = source.get(binding['credential_env'], '')
-    if not grant:
-        raise RuntimeError('The Claude plan gateway grant is unavailable')
-    agent = planned_agent.model_copy(deep=True)
-    agent.env['ANTHROPIC_BASE_URL'] = binding['base_url']
-    # Harbor saves AgentConfig.env to the trial's config.json, so only the grant's
-    # env var name is saved; the agent builds the custom header at exec time.
-    agent.kwargs['plan_grant_env'] = binding['credential_env']
-    # _resolve_auth_env() returns {}, so Harbor's custom-base alias block never
-    # runs; pin every tier to the trial's model or background/subagent calls
-    # would use others and the gateway would reject them.
-    for name in PLAN_MODEL_ALIAS_ENV_NAMES:
-        agent.env[name] = agent.model_name
-    return agent
+async def upload_plan_login(environment, source, target):
+    """Upload the controller's private plan login and keep it private to the agent user."""
+    path = Path(source)
+    if not path.is_file():
+        raise RuntimeError('The plan login file is missing from the controller.')
+    if environment.default_user is not None:
+        owner = str(environment.default_user)
+    else:
+        # A Docker trial runs as the compose user, not as the environment's default user.
+        who = await environment.exec('id -u')
+        owner = (who.stdout or '').strip() if who.return_code == 0 else ''
+        if not owner.isdigit():
+            raise RuntimeError('Could not tell which user runs the agent in the sandbox.')
+    directory = str(Path(target).parent)
+    prepared = await environment.exec(
+        'mkdir -p ' + shlex.quote(directory)
+        # chmod before chown: once the agent user owns it, root (no FOWNER) cannot chmod.
+        + ' && chmod 700 ' + shlex.quote(directory)
+        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(directory),
+        user='root',
+    )
+    if prepared.return_code != 0:
+        raise RuntimeError('Could not create the plan login directory in the sandbox.')
+    await environment.upload_file(path, target)
+    protected = await environment.exec(
+        'chmod 600 ' + shlex.quote(target)
+        + ' && chown ' + shlex.quote(owner) + ' ' + shlex.quote(target),
+        user='root',
+    )
+    if protected.return_code != 0:
+        raise RuntimeError('Could not protect the plan login in the sandbox.')
 
 
-def codex_plan_agent_binding(planned_agent, binding, environ=None):
-    """Point a planned ChatGPT plan Codex agent at the gateway without saving its grant."""
-    source = os.environ if environ is None else environ
-    if not source.get(binding['credential_env'], ''):
-        raise RuntimeError('The ChatGPT plan gateway grant is unavailable')
-    agent = planned_agent.model_copy(deep=True)
-    agent.env['OPENAI_BASE_URL'] = binding['base_url'].rstrip('/') + '/v1'
-    # Only the grant's env var name is saved; the agent reads it at exec time.
-    agent.kwargs['plan_grant_env'] = binding['credential_env']
-    return agent
+def _redact(text, secrets):
+    """Keep trial secret values out of the setup log the trial record carries."""
+    for value in secrets:
+        if isinstance(value, str) and len(value) >= 4:
+            text = text.replace(value, '[redacted]')
+    return text
 
 
 def with_mounted_codex_auth(path, command):
@@ -74,14 +86,19 @@ def direct_agent_environment(import_path, target, base_url):
     return {'OPENAI_BASE_URL': base_url.rstrip('/') + '/v1'}
 
 
+def prepared_agent_image(environment):
+    """True when the sandbox image already carries the agent at its exact version.
+
+    Malm's provider images are prepared, so Harbor's install
+    step, which needs network access, is replaced by a version check. Any other
+    sandbox keeps Harbor's own behaviour.
+    """
+    return bool(getattr(environment, 'prepared_agent_image', False))
+
+
 def with_mounted_oauth_token(path, command):
-    """Read the plan token inside the pod; its value never enters argv, env or stdin."""
+    """Read the plan token inside the sandbox; its value never enters argv, env or stdin."""
     return 'export CLAUDE_CODE_OAUTH_TOKEN="$(cat ' + shlex.quote(path) + ')"; ' + command
-
-
-def plan_grant_header(grant):
-    """The only place a plan run's gateway grant travels: this header, beside the token."""
-    return 'x-malm-model-grant: ' + grant
 
 
 def mcp_header_value(auth, reference):
@@ -95,26 +112,114 @@ def mcp_header_value(auth, reference):
 
 
 class DirectModelCredential:
-    def __init__(self, *args, direct_credential=None, plugin=None, mcp_http_auth=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        direct_credential=None,
+        plugin=None,
+        mcp_http_auth=None,
+        malm_install=None,
+        **kwargs,
+    ):
         self._direct_credential = direct_credential
         self._plugin = plugin
-        # {header, key_env, prefix}: Kubernetes has no forwarder, so the agent sends the header.
+        # {header, key_env, prefix}: with no MCP forwarder, the agent sends the header itself.
         self._mcp_http_auth = mcp_http_auth
+        # The candidate install every trial runs before the agent starts.
+        self._malm_install = malm_install
         super().__init__(*args, **kwargs)
 
     def _env_sources(self):
         # Direct runs must not inherit a host's proxy URL or alternative auth.
         return (self._extra_env,)
 
+    async def install_candidate(self, environment):
+        """Install the candidate inside this sandbox, after the agent install and
+        before the agent's timer starts.
+
+        The script runs as root with the trial's own secrets in its environment and
+        with no model or sandbox secret: it is the same script ``malm eval setup``
+        checked once. A non-zero exit raises, so the trial is recorded as a setup
+        failure with the install log instead of a graded run.
+        """
+        install = self._malm_install
+        if not install:
+            return
+        script = install.get('script')
+        uploads = install.get('uploads') or []
+        env_names = install.get('env_names') or []
+        if not isinstance(script, str) or not os.path.isfile(script):
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: prepared install script missing; run malm eval setup again'
+            )
+        env = {name: os.environ[name] for name in env_names if os.environ.get(name)}
+        try:
+            await environment.exec(
+                command=f'mkdir -p {MALM_INSTALL_DIRECTORY} {MALM_UPLOAD_DIRECTORY}',
+                user='root',
+            )
+            await environment.upload_file(Path(script), f'{MALM_INSTALL_DIRECTORY}/install.sh')
+            for upload in uploads:
+                source = Path(str(upload.get('source')))
+                target = str(upload.get('target'))
+                if not source.exists():
+                    raise RuntimeError(
+                        f'{MALM_SETUP_FAILED}: prepared upload {target} is missing; run malm eval setup again'
+                    )
+                if source.is_dir():
+                    await environment.exec(command=f'mkdir -p {shlex.quote(target)}', user='root')
+                    await environment.upload_dir(source, target)
+                else:
+                    await environment.exec(
+                        command=f'mkdir -p {shlex.quote(os.path.dirname(target))}', user='root'
+                    )
+                    await environment.upload_file(source, target)
+            # The run's output is the log: nothing is written to the sandbox, so a
+            # setup that prints a secret leaves no raw copy in evidence.
+            result = await environment.exec(
+                command=f'sh {MALM_INSTALL_DIRECTORY}/install.sh 2>&1',
+                user='root',
+                env=env,
+                timeout_sec=None,
+            )
+        except RuntimeError as exc:
+            if MALM_SETUP_FAILED in str(exc):
+                raise
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
+        except Exception as exc:  # noqa: BLE001 - re-raised with the setup marker
+            raise RuntimeError(
+                f'{MALM_SETUP_FAILED}: sandbox setup failed: {_redact(str(exc), env.values())}'
+            ) from exc
+        if result.return_code != 0:
+            log = ((result.stdout or '') + (result.stderr or '')).strip()
+            raise RuntimeError(f'{MALM_SETUP_FAILED}: {_redact(log[-4096:], env.values())}')
+
+    async def run(self, instruction, environment, context):
+        # A sandbox without a bind mount empties /logs/agent before each step, after the
+        # install. An existing empty recorder directory means zero commands; an absent one is a setup fault.
+        if (self._malm_install or {}).get('records_cli'):
+            await environment.exec(
+                command='mkdir -p /logs/agent/cli-invocations && chown -R malm:malm /logs/agent',
+                user='root',
+            )
+        return await super().run(instruction, environment, context)
+
     async def _upload_config_text(self, environment, *, content, remote_path, filename):
-        if environment.type() != 'malm-kubernetes':
+        # A sandbox that runs the agent as an unprivileged user has no root, so
+        # the file is made private from the host and its mode fixed as that user. A sandbox whose agent user is root keeps Harbor's upload.
+        default_user = getattr(environment, 'default_user', None)
+        if default_user in (None, 'root'):
             return await super()._upload_config_text(environment, content=content, remote_path=remote_path, filename=filename)
         with tempfile.TemporaryDirectory(prefix='malm-agent-config-') as directory:
             source = Path(directory) / filename
             source.write_text(content)
             source.chmod(0o600)
             await environment.upload_file(source, remote_path)
-        result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user='1000')
+        # The upload lands owned by the sandbox's own user, which may be a name
+        # (E2B) or a numeric id rather than the agent's constant.
+        result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user=default_user)
         if result.return_code != 0:
             raise RuntimeError('Could not protect the prepared agent configuration.')
 
@@ -135,10 +240,12 @@ class DirectModelCredential:
 
 
 class DirectClaudeCode(DirectModelCredential, ClaudeCode):
-    def __init__(self, *args, mounted_oauth_token_path=None, plan_grant_env=None, **kwargs):
+    def __init__(
+        self, *args, mounted_oauth_token_path=None, plan_login_file=None, **kwargs
+    ):
         self._mounted_oauth_token_path = mounted_oauth_token_path
-        # Only the gateway grant's env var name is saved, never the grant itself.
-        self._plan_grant_env = plan_grant_env
+        # A local Docker trial uploads this host file.
+        self._plan_login_file = plan_login_file
         self._workdir = None
         super().__init__(*args, **kwargs)
 
@@ -180,12 +287,7 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         return super().acp_env()
 
     async def _exec(self, environment, command, user=None, env=None, cwd=None, timeout_sec=None):
-        environment_type = getattr(environment, 'type', None)
-        if (
-            self._mounted_oauth_token_path is not None
-            and environment_type is not None
-            and environment_type() == 'malm-kubernetes'
-        ):
+        if self._mounted_oauth_token_path is not None:
             # The token value must never enter exec argv or its stdin export
             # lines; the inner shell reads the mounted 0400 file instead.
             env = {
@@ -197,18 +299,6 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
             # `;`-joined Harbor run shape, including the final pipe to `claude`,
             # inherits the token read from the mounted file.
             command = with_mounted_oauth_token(self._mounted_oauth_token_path, command)
-        if self._plan_grant_env is not None:
-            grant = os.environ.get(self._plan_grant_env)
-            if not grant:
-                raise RuntimeError('The Claude plan gateway grant is unavailable.')
-            # Build the header here from the launcher process env so the grant
-            # never enters the trial's saved AgentConfig.env.
-            header = plan_grant_header(grant)
-            env = {**(env or {}), 'ANTHROPIC_CUSTOM_HEADERS': header}
-            with environment.scoped_exec_env({'ANTHROPIC_CUSTOM_HEADERS': header}):
-                return await super()._exec(
-                    environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec
-                )
         return await super()._exec(
             environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec
         )
@@ -227,22 +317,27 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         return f"echo {shlex.quote(json.dumps({'mcpServers': servers}, indent=2))} > $CLAUDE_CONFIG_DIR/.claude.json"
 
     async def setup(self, environment):
-        if environment.type() != 'malm-kubernetes':
-            return await super().setup(environment)
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        if not await self._installed_claude_satisfies_version(environment):
-            raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
-
-
-PLAN_GRANT_ENV = 'MALM_MODEL_GRANT'
+        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_oauth_token_path
+            )
+        if not prepared_agent_image(environment):
+            await super().setup(environment)
+        else:
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            if not await self._installed_claude_satisfies_version(environment):
+                raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
+        await self.install_candidate(environment)
 
 
 class PreparedCodex(DirectModelCredential, Codex):
-    def __init__(self, *args, mcp_env_vars=None, mounted_auth_json_path=None, plan_grant_env=None, **kwargs):
-        # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod.
+    def __init__(
+        self, *args, mcp_env_vars=None, mounted_auth_json_path=None, plan_login_file=None, **kwargs
+    ):
+        # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod,
+        # or uploaded into a local Docker trial from this host file.
         self._mounted_auth_json_path = mounted_auth_json_path
-        # Only the gateway grant's env var name is saved, never the grant itself.
-        self._plan_grant_env = plan_grant_env
+        self._plan_login_file = plan_login_file
         super().__init__(*args, **kwargs)
         self.mcp_env_vars = mcp_env_vars or []
 
@@ -252,23 +347,20 @@ class PreparedCodex(DirectModelCredential, Codex):
         # Harbor's API-key setup links a placeholder auth.json; every later command
         # relinks the mounted plan file first, so `codex exec` reads the plan login.
         command = with_mounted_codex_auth(self._mounted_auth_json_path, command)
-        if self._plan_grant_env is None:
-            return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
-        grant = os.environ.get(self._plan_grant_env)
-        if not grant:
-            raise RuntimeError('The ChatGPT plan gateway grant is unavailable.')
-        # Codex sends it as the x-malm-model-grant header (env_http_headers); it
-        # never enters the trial's saved AgentConfig.env.
-        env = {**(env or {}), PLAN_GRANT_ENV: grant}
-        with environment.scoped_exec_env({PLAN_GRANT_ENV: grant}):
-            return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
+        return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
 
     async def setup(self, environment):
-        if environment.type() != 'malm-kubernetes':
-            return await super().setup(environment)
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        if not await self._installed_codex_satisfies_version(environment):
-            raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
+        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_auth_json_path
+            )
+        if not prepared_agent_image(environment):
+            await super().setup(environment)
+        else:
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            if not await self._installed_codex_satisfies_version(environment):
+                raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
+        await self.install_candidate(environment)
 
     def _resolve_auth_json_path(self):
         # Ignore ambient Codex login configuration on API-key runs.
@@ -281,17 +373,15 @@ class PreparedCodex(DirectModelCredential, Codex):
             config.pop('openai_base_url', None)
             config['model_provider'] = 'malm'
             provider = {
-                'name': 'Malm model gateway', 'base_url': openai_base_url,
+                'name': 'Malm model endpoint', 'base_url': openai_base_url,
                 'wire_api': 'responses', 'supports_websockets': False,
                 'request_max_retries': 0, 'stream_max_retries': 0,
             }
             if self._mounted_auth_json_path is None:
                 provider['env_key'] = 'OPENAI_API_KEY'
             else:
-                # The ChatGPT login sends its bearer and account header; the grant
-                # travels beside them in its own header.
+                # The ChatGPT login sends its own bearer and account header.
                 provider['requires_openai_auth'] = True
-                provider['env_http_headers'] = {'x-malm-model-grant': PLAN_GRANT_ENV}
             config.setdefault('model_providers', {})['malm'] = provider
         for server in self.mcp_servers:
             entry = config['mcp_servers'][server.name]
@@ -413,11 +503,13 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
             )
 
     async def setup(self, environment):
-        if environment.type() != 'malm-kubernetes':
-            return await super().setup(environment)
-        # The image is prepared already; Harbor's root installation setup is unnecessary.
-        (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
-        await self.install(environment)
+        if not prepared_agent_image(environment):
+            await super().setup(environment)
+        else:
+            # The image is prepared already; Harbor's root installation setup is unnecessary.
+            (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
+            await self.install(environment)
+        await self.install_candidate(environment)
     async def capture_interrupted_context(self, environment):
         with tempfile.TemporaryDirectory(dir=self.logs_dir) as temporary:
             stream = Path(temporary) / 'stream.jsonl'

@@ -8,22 +8,15 @@ import {
 } from '@malm/eval-contracts';
 import { readFile } from 'node:fs/promises';
 
-test('post-stop waits distinguish missing observation, pending capture and pending release', () => {
+test('post-trial waits distinguish pending capture and pending release', () => {
   expect([
-    captureWaitExplanation({ missing: 1, capture: 2, release: 3 }),
-    captureWaitExplanation({ missing: 0, capture: 2, release: 3 }),
-    captureWaitExplanation({ missing: 0, capture: 0, release: 3 }),
-    captureWaitExplanation({ missing: 0, capture: 0, release: 0 }),
+    captureWaitExplanation({ capture: 2, release: 3 }),
+    captureWaitExplanation({ capture: 0, release: 3 }),
+    captureWaitExplanation({ capture: 0, release: 0 }),
   ]).toStrictEqual([
     {
-      code: 'observation_missing',
-      message:
-        'Retained trials have no stored stop or capture-stage observation; their stop and release cannot be verified from retained state.',
-      trials: 1,
-    },
-    {
       code: 'awaiting_capture',
-      message: 'Runtime stop is recorded. Evidence capture is still pending.',
+      message: 'The trial has ended. Evidence capture is still pending.',
       trials: 2,
     },
     {

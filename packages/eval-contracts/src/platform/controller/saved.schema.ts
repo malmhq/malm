@@ -5,16 +5,10 @@ import { controllerTrialCheckpointSchema, checkpointFileSchema } from '../checkp
 import { checkpointReferenceSchema, inputPathSchema, sha256Schema } from '../inputs.schema.ts';
 import { gradeWorkRequestSchema } from '../execution.schema.ts';
 import { savedCheckpointLimits } from '../capture/limits.ts';
-import {
-  controllerRuntimeResultSchema,
-  controllerReviewerPlacementSchema,
-  kubernetesControlRequestSchema,
-  kubernetesStopProofSchema,
-  kubernetesReleaseProofSchema,
-  kubernetesAbsenceProofSchema,
-} from './runtime.schema.ts';
-import { trialLaunchIntentSchema, trialPodIdentitySchema } from './ownership.schema.ts';
+import { controllerRuntimeResultSchema } from './runtime.schema.ts';
+import { providerReviewSandboxSchema } from './provider.schema.ts';
 import { trialModelCredentialSchema } from './assignment.schema.ts';
+import { planLoginFileSchema } from '../plan.schema.ts';
 import { evalAgentSchema } from '../../config/eval-agent.schema.ts';
 
 export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
@@ -31,41 +25,12 @@ export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
   })
   .strict();
 
-export const controllerReviewerCaptureSchema = z
-  .object({
-    protocol: z.literal('controller_reviewer_capture_v1'),
-    identity: trialPodIdentitySchema,
-    directory: z.string().startsWith('/').max(4096),
-    files: z.array(checkpointFileSchema).max(194),
-    reader_stopped: z.literal(true),
-  })
-  .strict();
-
 export const controllerSavedGradeReplySchema = z
   .object({
     path: z.string().startsWith('/').max(4096),
     sha256: checkpointReferenceSchema.shape.sha256,
     bytes: z.number().int().positive().max(savedCheckpointLimits.metadata),
     resources: controllerRuntimeResultSchema.shape.resources,
-  })
-  .strict();
-
-export const controllerSavedReviewerSchema = z
-  .object({
-    protocol: z.literal('controller_saved_reviewer_v1'),
-    operation: kubernetesControlRequestSchema,
-    intent: trialLaunchIntentSchema,
-    identity: trialPodIdentitySchema.nullable(),
-    placement_requested: z.boolean(),
-    launch_requested: z.boolean(),
-    stop_proof: kubernetesStopProofSchema.nullable(),
-    release_proof: z
-      .union([
-        kubernetesReleaseProofSchema,
-        kubernetesReleaseProofSchema.omit({ acknowledgement_sha256: true }),
-        kubernetesAbsenceProofSchema,
-      ])
-      .nullable(),
   })
   .strict();
 
@@ -196,19 +161,6 @@ const controllerSavedInvocationSchema = savedInvocationObjectSchema.superRefine(
   },
 );
 
-const reviewerPlacementForeign = (
-  placement: z.infer<typeof controllerReviewerPlacementSchema>,
-  { scope, revision }: SavedInvocation,
-) =>
-  placement.scope.org_id !== scope.org_id ||
-  placement.scope.execution_id !== scope.execution_id ||
-  placement.scope.request_id !== scope.request_id ||
-  placement.scope.controller_id !== scope.controller_id ||
-  placement.scope.controller_epoch !== scope.action_revision ||
-  placement.scope.trial_id !== revision.trial_id ||
-  placement.scope.attempt !== revision.attempt ||
-  placement.context_id !== revision.grade_id;
-
 export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSchema.safeExtend({
   protocol: z.literal('controller_saved_grade_v1'),
 });
@@ -218,23 +170,22 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
     protocol: z.literal('controller_saved_judge_v1'),
     /** The reviewing agent resolved at submission; may differ from the trial's agent. */
     reviewer: evalAgentSchema,
-    placement: controllerReviewerPlacementSchema,
+    /** Set when the reviewer runs in a sandbox of the organization's provider. */
+    provider: providerReviewSandboxSchema.optional(),
     python: z.string().startsWith('/').max(4096),
     model_base_url: trialModelCredentialSchema.shape.base_url,
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
-    recovery: z
-      .object({
-        capture: controllerReviewerCaptureSchema,
-        status: z.enum(['cancelled', 'unknown']),
-      })
-      .strict()
-      .optional(),
+    /** Docker has no proxy to swap a nonce: the local reviewer carries the model key itself, like a trial. */
+    model_key: z.string().min(1).optional(),
+    /** The plan login a controller-local reviewer mounts read-only. */
+    plan_login_file: planLoginFileSchema.optional(),
   })
   .superRefine((input, context) => {
-    if (reviewerPlacementForeign(input.placement, input)) {
+    if (input.provider && input.plan_login_file) {
       context.addIssue({
         code: 'custom',
-        message: 'Reviewer placement must belong to the allocated saved action and grade.',
+        path: ['plan_login_file'],
+        message: 'Only a controller-local reviewer mounts a plan login file.',
       });
     }
   });

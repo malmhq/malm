@@ -55,7 +55,7 @@ print(json.dumps({'status':'timed_out','output':'','usage':{'requests':1},'logs'
         const submitted: Array<{ index: number; output: string }> = [];
         const executionId = randomUUID();
         const result = await executeReview({
-          runId: executionId,
+          executionId,
           reviewer: {
             kind: 'opencode',
             model: 'deepseek/deepseek-v4-pro',

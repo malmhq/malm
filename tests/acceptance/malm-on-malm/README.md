@@ -19,7 +19,7 @@ Product:
   only onboarding scenario.
 - **no-server-recovery**: list evaluations with no server configured, and report the missing origin
   honestly instead of inventing results.
-- **set-up-ai-providers**: how to connect a Claude subscription and an OpenAI key, with no server.
+- **set-up-model-secrets**: how to add an Anthropic key and an OpenAI key, with no server.
 - **fix-broken-config**: repair a broken eval.json (a Bruno CLI eval) against the documented schema.
 
 User stories: one per kind of agent experience a Malm user wants to measure. The agent authors the
@@ -49,12 +49,9 @@ both), so it runs only once that version is published.
 With a local server (`malm server up`) and an Anthropic key:
 
 ```bash
-malm ai-providers add anthropic   # Claude Code
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
 malm eval setup --config tests/acceptance/malm-on-malm/eval.json
 malm eval execute
 ```
-
-To run Claude Code on a Claude plan instead of a key, run
-`malm ai-providers add claude-plan` and leave the Anthropic key unset.
 
 Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not commit them.

@@ -25,6 +25,10 @@ const cellSummary = (trials: ReportTrial[]) =>
     })),
   );
 
+/** A partial pass rate never rounds to a share of trials it has not reached. */
+const passRateLabel = (rate: number): string =>
+  `${String(rate === 0 || rate === 100 ? rate : Math.min(99, Math.max(1, Math.round(rate))))}%`;
+
 const hasIssue = (entry: ReportTrial): boolean =>
   entry.trial.status !== 'completed' ||
   entry.record_status !== 'available' ||
@@ -110,7 +114,7 @@ export const renderScenarioTable = (execution: ReportExecution) => {
               (single.result === 'passed' && hasIssue(single) ? icon('WarningCircle') : '')
             : summary.pass_rate === null
               ? 'No graded trials'
-              : `${String(Math.round(summary.pass_rate))}%<small>${String(summary.passed)}/${String(summary.graded)} passed</small>`;
+              : `${passRateLabel(summary.pass_rate)}<small>${String(summary.passed)}/${String(summary.graded)} passed</small>`;
           const multiple = trials.length > 1;
           return `<td><button class="scenario-result ${style}" data-detail="${id}" ${multiple ? `popovertarget="${id}-attempts"` : ''} title="${html(label)}" aria-label="${html(label)}" data-result="${html(resultLabel)}" data-calls="${html(callMedian ?? 'Unavailable')}" data-time="${time === null ? 'Unavailable' : `${time.toFixed(1)} s`}"><span class="result-value">${resultIcon}</span><span class="result-action">${multiple ? icon('CaretDown') : 'View details'}</span></button>${multiple ? renderAttemptMenu(trials, `${id}-attempts`, id) : ''}</td>`;
         })

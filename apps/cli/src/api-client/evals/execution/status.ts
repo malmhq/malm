@@ -1,7 +1,7 @@
-import type { kubernetesExecutionStatusSchema } from '@malm/eval-contracts';
+import type { executionStatusDetailSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 
-type KubernetesStatus = z.infer<typeof kubernetesExecutionStatusSchema>;
+type StatusDetail = z.infer<typeof executionStatusDetailSchema>;
 
 const counted = (entries: Array<readonly [string, number]>): string =>
   entries
@@ -9,10 +9,10 @@ const counted = (entries: Array<readonly [string, number]>): string =>
     .map(([name, count]) => `${String(count)} ${name}`)
     .join(', ');
 
-const settledTrials = (status: KubernetesStatus): number =>
+const settledTrials = (status: StatusDetail): number =>
   status.trials.completed + status.trials.failed + status.trials.cancelled;
 
-const trialCounts = (status: KubernetesStatus): string =>
+const trialCounts = (status: StatusDetail): string =>
   counted([
     ['running', status.trials.running],
     ['requested', status.trials.requested],
@@ -25,7 +25,7 @@ const trialCounts = (status: KubernetesStatus): string =>
     ['uncertain', status.trials.unknown],
   ]) || 'no active trials';
 
-const reviewCounts = (status: KubernetesStatus): string | null => {
+const reviewCounts = (status: StatusDetail): string | null => {
   const reviews = status.automatic_reviews;
   if (reviews.total === 0) {
     return null;
@@ -43,19 +43,19 @@ const reviewCounts = (status: KubernetesStatus): string | null => {
 };
 
 // The capacity message already counts its trials; other waits name theirs after the message.
-const waitText = (wait: NonNullable<KubernetesStatus['wait']>): string =>
+const waitText = (wait: NonNullable<StatusDetail['wait']>): string =>
   wait.code === 'machine_capacity'
     ? wait.message
     : `${wait.message} (${String(wait.trials)} trials)`;
 
-const reportState = (report: KubernetesStatus['report']): string =>
+const reportState = (report: StatusDetail['report']): string =>
   !report.ready
     ? 'Not ready'
     : report.status && report.status !== 'completed'
       ? `Ready · ${report.status}`
       : 'Ready';
 
-export const kubernetesProgressLine = (status: KubernetesStatus): string => {
+export const statusProgressLine = (status: StatusDetail): string => {
   return [
     `${status.stage}: ${String(settledTrials(status))}/${String(status.total)} trials done`,
     trialCounts(status),
@@ -69,9 +69,7 @@ export const kubernetesProgressLine = (status: KubernetesStatus): string => {
 export const failureCauseText = (cause: { code: string; message: string; next: string }) =>
   `${cause.code}: ${cause.message} Next: ${cause.next}`;
 
-export const kubernetesStatusFields = (
-  status: KubernetesStatus,
-): Array<readonly [string, string]> => {
+export const statusDetailFields = (status: StatusDetail): Array<readonly [string, string]> => {
   const reviews = reviewCounts(status);
   return [
     ['Stage', status.stage],

@@ -8,7 +8,6 @@ const scope = {
   evaluation_id: '22222222-2222-4222-8222-222222222222',
   execution_id: '33333333-3333-4333-8333-333333333333',
   request_id: '44444444-4444-4444-8444-444444444444',
-  owner_epoch: 1,
 };
 
 test('worker phase and dependency retain the accepted trace, safe scope and failed outcome', async () => {

@@ -2,14 +2,21 @@ import { z } from 'zod';
 import {
   controllerScopeSchema,
   controllerActionClaimSchema,
-  kubernetesEnvironmentSchema,
   sha256Schema,
 } from '@malm/eval-contracts';
-import {
-  controllerCredentialPolicySchema,
-  controllerModelScopeSchema,
-} from '../../model-gateway/gateway.schema.ts';
 import { malmStoreReferenceSchema } from '../../../secrets/policy.schema.ts';
+
+/** One pinned trial credential a launch resolved and the intent recorded. */
+export const controllerCredentialPolicySchema = z
+  .object({
+    reference: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/u),
+    revision: z.number().int().positive(),
+    purpose: z.literal('product-test'),
+    destination: z
+      .url()
+      .refine((value) => new URL(value).protocol === 'https:' && value === new URL(value).origin),
+  })
+  .strict();
 
 export const controllerTargetCredentialsSchema = z
   .object({
@@ -25,7 +32,6 @@ export const controllerTargetCredentialsSchema = z
         }),
       )
       .max(64),
-    egress: kubernetesEnvironmentSchema.shape.egress.unwrap(),
   })
   .strict()
   .refine(
@@ -33,11 +39,17 @@ export const controllerTargetCredentialsSchema = z
     'Target credentials exceed their private runtime allowance.',
   );
 
+/**
+ * The per-attempt model value, kept so its evidence can still be redacted after a
+ * restart.
+ */
 export const controllerModelNonceFactSchema = z
   .object({
-    scope: controllerModelScopeSchema,
-    nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
-    base_url: z.url(),
-    ca_sha256: sha256Schema,
+    nonce: z.string().min(1).max(65536),
   })
+  .loose();
+
+/** The model key a delivered sandbox received, kept so capture redacts what the container held. */
+export const controllerDeliveredKeyFactSchema = z
+  .object({ key: z.string().min(1).max(65536) })
   .strict();

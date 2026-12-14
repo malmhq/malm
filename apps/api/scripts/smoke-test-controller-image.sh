@@ -4,8 +4,8 @@
 #   apps/api/scripts/smoke-test-controller-image.sh [IMAGE]
 #
 # IMAGE defaults to malm/controller:dev. The checks cover the fixed tool paths,
-# the Harbor/Kubernetes Python import, kubectl, the malm-runtime identity, the
-# runtime seal, and the absence of secret-like files.
+# Harbor's Python environment, the malm-runtime identity, the runtime seal, and
+# the absence of secret-like files.
 set -euo pipefail
 
 image=${1:-malm/controller:dev}
@@ -42,23 +42,9 @@ if [ "$node_version" != "v22.23.5" ]; then
 fi
 echo "  node ${node_version}"
 
-echo "Checking Harbor and Kubernetes Python imports..." >&2
-python_version=$(run /opt/malm/runtime/harbor-0.22.0/.venv/bin/python -c \
-  'import harbor, kubernetes; print(kubernetes.__version__)')
-if [ "$python_version" != "37.0.1" ]; then
-  echo "error: expected kubernetes 37.0.1, found ${python_version}." >&2
-  exit 1
-fi
-echo "  harbor imported, kubernetes ${python_version}"
-
-echo "Checking kubectl..." >&2
-kubectl_version=$(run /usr/local/bin/kubectl version --client)
-if ! grep -q 'Client Version: v1.36.7' <<<"$kubectl_version"; then
-  echo "error: expected kubectl v1.36.7, got:" >&2
-  echo "$kubectl_version" >&2
-  exit 1
-fi
-echo "  kubectl v1.36.7"
+echo "Checking Harbor's Python environment..." >&2
+run /opt/malm/runtime/harbor-0.22.0/.venv/bin/python -c 'import harbor'
+echo "  harbor imported"
 
 echo "Checking the malm-runtime identity..." >&2
 runtime_uid=$(run /usr/bin/id -u malm-runtime)
@@ -76,17 +62,12 @@ for path in \
   /usr/bin/tini \
   /usr/bin/flock \
   /usr/local/bin/node \
-  /usr/local/bin/kubectl \
   /opt/malm/runtime/harbor-0.22.0/.venv/bin/python \
   /opt/malm/eval/package.json \
   /opt/malm/eval/build-manifest.json \
   /opt/malm/eval/build-manifest.sha256 \
-  /opt/malm/eval/dist/kubernetes.js \
   /opt/malm/eval/dist/trial-capture.js \
-  /opt/malm/eval/dist/eval-runtime/execution/kubernetes/kubernetes-control.py \
-  /opt/malm/eval/dist/eval-runtime/execution/harbor/harbor-kubernetes-environment.py \
-  /opt/malm/controller/dist/evals/executions/controller/main.js \
-  /opt/malm/controller/dist/evals/executions/controller/registry.py; do
+  /opt/malm/controller/dist/evals/executions/controller/main.js; do
   test -f "$path" || { echo "missing ${path}" >&2; exit 1; }
 done
 test "$(stat -c %u /opt/malm/eval)" = 0 || {
@@ -152,10 +133,7 @@ for (const [name, ref] of Object.entries(manifest.files)) {
   }
 }
 for (const name of [
-  "dist/kubernetes.js",
   "dist/trial-capture.js",
-  "dist/eval-runtime/execution/kubernetes/kubernetes-control.py",
-  "dist/eval-runtime/execution/harbor/harbor-kubernetes-environment.py",
 ]) {
   if (!manifest.files[name]) throw new Error("runtime inventory is missing its execution/control entry: " + name);
 }
@@ -184,7 +162,7 @@ run /bin/sh -c '
 set -eu
 for path in \
   /root/.kube /root/.docker /root/.aws /root/.npmrc /root/.netrc \
-  /etc/docker /etc/kubernetes /etc/rancher; do
+  /etc/docker; do
   if [ -e "$path" ]; then
     echo "error: unexpected credential path ${path}" >&2
     exit 1
@@ -194,7 +172,6 @@ unexpected=$(find / -xdev \
   \( -path /proc -o -path /sys -o -path /dev \) -prune -o \
   -type f \( \
     -name .env -o -name ".env.*" -o \
-    -iname "*kubeconfig*" -o \
     -name .npmrc -o -name .netrc -o -name .dockercfg -o \
     -name id_rsa -o -name id_ed25519 -o -name id_ecdsa \
   \) -print)

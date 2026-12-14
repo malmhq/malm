@@ -10,15 +10,6 @@ export const platformErrorCodes = {
     status: 400,
     meaning: 'A string contains characters that cannot be safely serialized.',
   },
-  MODEL_GRANT_INVALID: { status: 401, meaning: 'A limited model grant is required.' },
-  MODEL_GRANT_RESTORE_UNCERTAIN: {
-    status: 409,
-    meaning: 'The model grant binding is missing and its allocation is retained.',
-  },
-  MODEL_NOT_ALLOWED: {
-    status: 409,
-    meaning: "An agent's model is not one this server's model gateway serves.",
-  },
   NOT_FOUND: { status: 404, meaning: 'The resource was not found in this organization.' },
   OBJECT_CONFLICT: {
     status: 409,
@@ -92,6 +83,30 @@ export const platformErrorCodes = {
   REVIEW_SOURCE_UNAVAILABLE: {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
+  },
+  SANDBOX_MODEL_SECRET_MISSING: {
+    status: 409,
+    meaning: 'No active model secret is available for the model the agent selects.',
+  },
+  SANDBOX_PROVIDER_UNKNOWN: {
+    status: 400,
+    meaning: 'Malm offers only the docker and e2b sandboxes.',
+  },
+  SANDBOX_SECRET_DISABLED: {
+    status: 409,
+    meaning: 'The sandbox secret is disabled.',
+  },
+  SANDBOX_SECRET_REQUIRED: {
+    status: 409,
+    meaning: 'A provider sandbox needs the name of a sandbox secret.',
+  },
+  SANDBOX_SECRET_UNEXPECTED: {
+    status: 400,
+    meaning: 'A local Docker sandbox takes no sandbox secret.',
+  },
+  SANDBOX_SECRET_USE_INVALID: {
+    status: 409,
+    meaning: 'The selected secret is not a sandbox secret.',
   },
   SECRET_AUTHORIZATION_FAILED: { status: 409, meaning: 'Secret authorization failed.' },
   SECRET_CHANGED: {

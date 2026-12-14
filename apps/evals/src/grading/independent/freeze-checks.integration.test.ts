@@ -14,12 +14,14 @@ import { createAutomaticJudgeCoordinator } from '../../review/automatic/coordina
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
 import { readGradingEvidence } from '../../evidence/read-grade-evidence.ts';
 import { gradeTrial } from '../grade-trial.ts';
+import { gradeIndependentTrial } from './grade-independent-trial.ts';
 import { frozenChecksSchema } from './frozen-checks.schema.ts';
 
 /** Freeze a completed trial's checks through the automatic review queue, as the controller does. */
 const freeze = async (
-  requirements: EvalRequirement[],
+  requirements: EvalRequirement[] | undefined,
   writeEvidence: (harbor: string) => Promise<void>,
+  expectations: Array<{ id: string; text: string }> = [],
 ) => {
   const home = await mkdtemp(join(tmpdir(), 'independent-freeze-'));
   vi.stubEnv('MALM_HOME', home);
@@ -31,7 +33,7 @@ const freeze = async (
   const config = structuredClone(fixture.config);
   const scenario = config.scenarios[0];
   expect.assert(scenario);
-  scenario.expectations = [];
+  scenario.expectations = expectations;
   scenario.requirements = requirements;
   const record = runRecordSchema.parse({
     ...fixture.run,
@@ -81,6 +83,9 @@ const freeze = async (
   expect.assert(state.checks && state.snapshot);
   const body = await readFile(join(fixture.directory, state.checks.path), 'utf8');
   return {
+    directory: fixture.directory,
+    record,
+    trial,
     raw: gradeTrial(
       record.execution_id,
       trial.trial_id,
@@ -189,6 +194,75 @@ test('frozen checks preserve input, output and correlation truth through redacti
   expect.assert(body.includes('[REDACTED]'));
   expect.assert(!body.includes('"next_token": "page-two-cursor"'));
   expect.assert(manifest.includes('"original_sha256"'));
+});
+
+test('a scenario with only expectations grades from its frozen checks', async () => {
+  const { directory, record, trial } = await freeze(undefined, () => Promise.resolve(), [
+    { id: 'answers', text: 'The invoice answer names the overdue invoices.' },
+  ]);
+  const graded = await gradeIndependentTrial(directory, record, trial);
+  expect({
+    frozenChecks: graded.grade.basis?.checks !== null,
+    invalidChecks: graded.grade.limitations.includes(
+      'Frozen deterministic checks could not be validated.',
+    ),
+  }).toStrictEqual({ frozenChecks: true, invalidChecks: false });
+});
+
+test('freezing checks redacts findings without rewriting requirement values', async () => {
+  const { raw, frozen } = await freeze(
+    [
+      {
+        id: 'known-value',
+        kind: 'mcp',
+        match: {
+          tool: 'list',
+          arguments: [{ kind: 'equals', path: ['query'], value: 'fixture-only' }],
+        },
+        expect: { success: true },
+      },
+    ],
+    (harbor) =>
+      writeReviewFixtureJson(harbor, 'steps/task/agent/trajectory.json', {
+        schema_version: 'ATIF-v1.5',
+        session_id: 'requirement-redaction',
+        steps: [
+          {
+            step_id: 0,
+            source: 'agent',
+            tool_calls: [
+              {
+                tool_call_id: 'list',
+                function_name: 'mcp__invoices__list',
+                arguments: { query: 'fixture-only' },
+              },
+            ],
+            observation: {
+              results: [
+                {
+                  source_call_id: 'list',
+                  extra: {
+                    tool_result_metadata: {
+                      raw_tool_result: {
+                        content: JSON.stringify({ status: 'ok', credential: 'fixture-only' }),
+                        is_error: false,
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+  );
+  expect(raw.grade.checks.findings.map((entry) => entry.verdict)).toStrictEqual(['pass']);
+  expect(frozen.checks.requirements).toStrictEqual(raw.grade.checks.requirements);
+  const findings = JSON.stringify(frozen.checks.findings);
+  expect({
+    redacted: findings.includes('[REDACTED]'),
+    leaked: findings.includes('fixture-only'),
+  }).toStrictEqual({ redacted: true, leaked: false });
 });
 
 const workspace = {

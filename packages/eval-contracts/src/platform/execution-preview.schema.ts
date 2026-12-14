@@ -21,7 +21,7 @@ export const executionPreviewSchema = z
       z
         .object({
           reference: z.string(),
-          source: z.enum(['organization_binding', 'operator_model_gateway', 'customer_secret']),
+          source: z.enum(['organization_binding', 'customer_secret']),
           secret: z
             .strictObject({
               name: z.string(),
@@ -39,7 +39,6 @@ export const executionPreviewSchema = z
         })
         .strict(),
     ),
-    gateway_models: z.array(z.string()).nullable(),
     model_access: z.literal('not_checked'),
     provider_balance: z.literal('not_checked'),
     capacity_reserved: z.literal(false),

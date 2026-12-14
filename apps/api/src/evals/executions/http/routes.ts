@@ -36,11 +36,7 @@ const collectionRoutes = (
       const body = executionSelectionSchema.parse(request.body);
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
       return withTenant(request, (client, org) =>
-        previewExecution(client, org, {
-          body,
-          evaluationId,
-          ...(options.executionModels ? { executionModels: options.executionModels } : {}),
-        }),
+        previewExecution(client, org, { body, evaluationId }),
       );
     },
   );

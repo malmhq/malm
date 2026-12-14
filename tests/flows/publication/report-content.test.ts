@@ -114,7 +114,6 @@ const build = (draft: Draft) => {
     worker_id: org,
     execution_id: execution,
     request_id: org,
-    owner_epoch: 1,
     action_revision: 1,
     sequence: 1,
     status: 'completed',
@@ -214,6 +213,16 @@ const renameTrials = (draft: Draft, trials: { trial_id: string; attempt: number 
 
 test('a reviewed report returns exactly its approved files', async () => {
   const { result, bodies } = review({ name: 'valid' });
+  await expect(result).resolves.toStrictEqual(bodies);
+});
+
+test('a known value shorter than 8 characters is too ordinary to refuse publication', async () => {
+  const { result, bodies } = review({
+    name: 'short known value',
+    draft: (draft) => {
+      draft.secrets = ['passed'];
+    },
+  });
   await expect(result).resolves.toStrictEqual(bodies);
 });
 

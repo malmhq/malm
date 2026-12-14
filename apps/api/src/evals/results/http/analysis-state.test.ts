@@ -60,9 +60,9 @@ test('an unfinished or failed analysis shows its status and message', () => {
 });
 
 test('a newer failed attempt by the same reviewer marks this as the last success', () => {
-  expect(analysisStateLabels(row(), status(), ['recovery_required'])).toStrictEqual([
+  expect(analysisStateLabels(row(), status(), ['error'])).toStrictEqual([
     'Current',
-    'A newer analysis attempt recovery_required; this is the last successful result',
+    'A newer analysis attempt error; this is the last successful result',
   ]);
 });
 

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { secretOriginSchema } from '@malm/contracts';
 import type { executionStatusSchema } from '@malm/eval-contracts';
 import {
-  kubernetesStopProofSchema,
+  sandboxProofSchema,
   controllerNoStartProofSchema,
   controllerTrialExecutionFailureSchema,
   trialSelectionManifestSchema,
@@ -54,7 +54,7 @@ export const storedExecutionSelectionSchema = z
   })
   .strict();
 const attemptInterruptionSchema = controllerInterruptionSchema;
-const attemptStopProofSchema = kubernetesStopProofSchema;
+const attemptStopProofSchema = sandboxProofSchema;
 const attemptControllerNoStartSchema = controllerNoStartProofSchema;
 const attemptTrialExecutionSchema = controllerTrialExecutionFailureSchema;
 export const attemptFailureSchema = z.union([
@@ -74,34 +74,3 @@ export const trialActionStateSchema = z.enum([
   'unknown',
 ]);
 export type TrialActionState = z.infer<typeof trialActionStateSchema>;
-
-export const modelCallPurposeSchema = z.enum(['trial', 'review', 'analysis']);
-export type ModelCallPurpose = z.infer<typeof modelCallPurposeSchema>;
-export const modelCallStatusSchema = z.enum(['pending', 'complete', 'incomplete']);
-export type ModelCallStatus = z.infer<typeof modelCallStatusSchema>;
-
-export const modelPriceSyncStatusSchema = z.enum(['ok', 'failed']);
-export type ModelPriceSyncStatus = z.infer<typeof modelPriceSyncStatusSchema>;
-/**
- * One value from the upstream price catalog. The catalog is external JSON, so
- * this is the one column that keeps JSON's shape; it is still an explicit
- * recursive schema rather than an open schema that accepts anything.
- */
-export type PriceSourceValue =
-  string | number | boolean | null | PriceSourceValue[] | { [key: string]: PriceSourceValue };
-export const priceSourceValueSchema: z.ZodType<PriceSourceValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(priceSourceValueSchema),
-    z.record(z.string(), priceSourceValueSchema),
-  ]),
-);
-/** The catalog entry a price row was derived from, keyed by its source model. */
-export const modelPriceSourceEntrySchema: z.ZodType<Record<string, PriceSourceValue>> = z.record(
-  z.string(),
-  priceSourceValueSchema,
-);
-export const modelRatesSchema = z.record(z.string(), z.string());

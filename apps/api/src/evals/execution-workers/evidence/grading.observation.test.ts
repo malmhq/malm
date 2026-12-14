@@ -36,7 +36,6 @@ const provenance = {
     attempt: 1,
     request_id: randomUUID(),
     controller_id: randomUUID(),
-    controller_epoch: 1,
   },
   issue_id: issue,
   query_version: MTEST_LINEAR_QUERY_VERSION,
@@ -75,10 +74,8 @@ const after = linearObservationAfterReceiptSchema.parse({
   observed_at: '2026-11-25T00:02:00.000Z',
   committed_at: '2026-11-25T00:02:01.000Z',
   capture_sha256: 'e'.repeat(64),
-  stop_proof_sha256: 'f'.repeat(64),
-  pod_identity_sha256: 'f'.repeat(64),
+  sandbox_sha256: 'f'.repeat(64),
   release_acknowledgement_sha256: 'e'.repeat(64),
-  stopped_at: '2026-11-25T00:01:00.000Z',
   released_at: '2026-11-25T00:03:00.000Z',
 });
 const receipts = { before: JSON.stringify(before), after: JSON.stringify(after) };

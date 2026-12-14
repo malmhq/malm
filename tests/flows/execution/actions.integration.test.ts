@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -27,8 +28,11 @@ import { executionResourcesFor } from '../../../apps/api/src/evals/executions/ad
 import { controllerReportKey } from '../../../apps/api/src/evals/executions/controller/actions/report.ts';
 import {
   claimTrialAttempt,
-  renewTrialLease,
+  withControllerAttempt,
 } from '../../../apps/api/src/evals/executions/controller/ownership.ts';
+import { requeueAttempt } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
+import { withDatabaseSession } from '../../../apps/api/src/database/connection.ts';
 import {
   pendingControllerAttempts,
   readControllerWork,
@@ -194,7 +198,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           inflight: null,
         },
         resources,
-        lease_expires_at: new Date(Date.now() + 120000).toISOString(),
       },
     };
   };
@@ -275,11 +278,10 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
     if (report) {
       await admin.execute(sql`INSERT INTO malm.attempts
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-         repetition,status,controller_id,controller_epoch,lease_expires_at,retention_state,
+         repetition,status,controller_id,retention_state,
          checkpoint,capture,released_at)
         VALUES (${org}::uuid,${seed.execution}::uuid,${trial.trial_id},1,${seed.request}::uuid,
-          ${requestHash},0,0,1,'completed',${controller},1,
-          ${new Date(Date.now() + 120000).toISOString()},'released',
+          ${requestHash},0,0,1,'completed',${controller},'released',
           ${JSON.stringify(attemptCheckpoint)}::jsonb,
           ${JSON.stringify({
             protocol: 'trial_capture_state_v1',
@@ -587,7 +589,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       trials: [{ trial_id: trial.trial_id, attempt: 1 }],
     });
 
-    test('grades a saved Kubernetes execution and replays the same request idempotently', async () => {
+    test('grades a saved execution and replays the same request idempotently', async () => {
       const execution = id(20),
         request = id(120),
         executeRequest = id(220);
@@ -677,7 +679,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       expect(await stored(execution)).toStrictEqual(accepted);
     });
 
-    test('renders a saved Kubernetes execution and replays the same request idempotently', async () => {
+    test('renders a saved execution and replays the same request idempotently', async () => {
       const execution = id(21),
         request = id(121),
         executeRequest = id(221);
@@ -762,7 +764,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
     const pendingWork = async () =>
       byExecutionThenTrial(await pendingControllerAttempts(controllerDb, controller));
 
-    test('suspending an organization holds queued and claimed work, refuses lease renewal and denies reads; resume restores them, and other organizations are unaffected', async () => {
+    test('suspending an organization holds queued and claimed work and denies reads; resume restores them, and other organizations are unaffected', async () => {
       const claimedExecution = id(30),
         claimedRequest = id(130),
         queuedExecution = id(31),
@@ -829,7 +831,6 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         attempt: 1,
         request_id: claimedRequest,
         controller_id: controller,
-        controller_epoch: 1,
       });
       expect(await pendingWork()).toStrictEqual(
         byExecutionThenTrial([
@@ -862,8 +863,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
         expect(await claimTrialAttempt(controllerDb, queuedClaim)).toBeNull();
         expect(await materializeControllerExecution(controllerDb, org, queuedExecution)).toBeNull();
-        // Claimed work: lease renewal is refused, which is what stops a live runtime.
-        expect(await renewTrialLease(controllerDb, claimed)).toBe(false);
+        // Claimed work: reads are denied, which is what stops a live runtime.
         await expect(readControllerWork(controllerDb, claimed)).rejects.toMatchObject({
           status: 409,
           code: 'ATTEMPT_NOT_STARTABLE',
@@ -935,10 +935,13 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           attempt: 1,
           request_id: queuedRequest,
           controller_id: controller,
-          controller_epoch: 1,
         });
-        // Claimed work continues: its lease can be renewed again.
-        expect(await renewTrialLease(controllerDb, claimed)).toBe(true);
+        // Claimed work continues: it may start again.
+        expect(
+          await withControllerAttempt(controllerDb, claimed, (_client, _row, startable) =>
+            Promise.resolve(startable),
+          ),
+        ).toBe(true);
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
         const resumed = await get(`/v1/orgs/${org}/executions/${claimedExecution}`);
         expect(resumed.statusCode, resumed.body).toBe(200);
@@ -994,5 +997,61 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         runOperator('resume');
       }
     });
+  });
+
+  test('a job whose controller holds no database lock is stale, and requeueing resets it from the start', async () => {
+    const execution = id(40),
+      request = id(140);
+    await insertExecution({ execution, request, status: 'queued', queuedAttempt: true });
+    const claim = {
+      org_id: org,
+      execution_id: execution,
+      trial_id: trial.trial_id,
+      attempt: 1,
+      request_id: request,
+      controller_id: controller,
+    };
+    const claimed = await claimTrialAttempt(controllerDb, claim);
+    expect.assert(claimed);
+    // Taken: other controllers skip it while its controller holds the advisory lock.
+    await withDatabaseSession(admin, async (session) => {
+      await session.execute(
+        sql`SELECT pg_advisory_lock(hashtextextended(${'malm-controller:' + controller},0))`,
+      );
+      const live = await controllerDb.execute(
+        sql`SELECT execution_id FROM malm.pending_controller_stale_attempts(10) WHERE execution_id=${execution}::uuid`,
+      );
+      expect(live.rows).toStrictEqual([]);
+      // A pooled connection would keep the lock, so end the session as a dying controller does.
+      throw new Error('session ended');
+    }).catch((error: unknown) => {
+      expect(error).toMatchObject({ message: 'session ended' });
+    });
+    // The lock is gone with its session: the mark is stale and frees the job.
+    const stale = await controllerDb.execute(
+      sql`SELECT execution_id,trial_id,attempt FROM malm.pending_controller_stale_attempts(10) WHERE execution_id=${execution}::uuid`,
+    );
+    expect(stale.rows).toStrictEqual([
+      { execution_id: execution, trial_id: trial.trial_id, attempt: 1 },
+    ]);
+    await requeueAttempt(
+      controllerConfig({ CONTROLLER_STATE_DIRECTORY: tmpdir() }),
+      controllerDb,
+      claimed,
+    );
+    const row = await admin.execute(
+      sql`SELECT status,controller_id,may_have_started,retention_state
+        FROM malm.attempts WHERE execution_id=${execution}::uuid`,
+    );
+    expect(row.rows).toStrictEqual([
+      {
+        status: 'queued',
+        controller_id: null,
+        may_have_started: false,
+        retention_state: 'none',
+      },
+    ]);
+    // It is offered again and the next claim takes it for a new controller.
+    expect(await claimTrialAttempt(controllerDb, claim)).toStrictEqual(claimed);
   });
 });

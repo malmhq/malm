@@ -41,18 +41,40 @@ export const controllerLaunchFailureRecorded = (error: unknown) => {
  * so the cause survives the process that observed it. Reporting never blocks
  * the release: a failed write still leaves the diagnostic receipt.
  */
+const persistLaunchFailure = async (
+  config: ExecutionControllerConfig,
+  member: ControllerScope,
+  cause: ReturnType<typeof describeControllerFailure>,
+) => {
+  const root = controllerAttemptDirectory(config, member);
+  await mkdir(root, { recursive: true, mode: 0o750 });
+  if (await readControllerLaunchFailure(config, member)) {
+    return root;
+  }
+  await saveControllerFact(
+    controllerLaunchFailurePath(config, member),
+    controllerLaunchFailureSchema.parse({
+      protocol: 'controller_launch_failure_v1',
+      scope: member,
+      cause,
+      observed_at: new Date().toISOString(),
+    }),
+  );
+  return root;
+};
+
+const recordableFailure = (error: unknown): error is Error =>
+  error instanceof Error && error.name !== 'AbortError' && !controllerLaunchFailureRecorded(error);
+
+/** Record what ended a launch; a cancellation is not a launch failure. */
 export const recordControllerLaunchFailure = async (
   config: ExecutionControllerConfig,
   scopes: ControllerScope[],
-  error: unknown,
-  secretValues: readonly string[] = [],
+  failure: { error: unknown; secretValues?: readonly string[] },
 ) => {
+  const { error, secretValues = [] } = failure;
   const scope = scopes[0];
-  if (!scope || !(error instanceof Error) || controllerLaunchFailureRecorded(error)) {
-    return;
-  }
-  // A cancellation is not a launch failure; its release has no cause to keep.
-  if (error.name === 'AbortError') {
+  if (!scope || !recordableFailure(error)) {
     return;
   }
   recorded.add(error);
@@ -60,23 +82,7 @@ export const recordControllerLaunchFailure = async (
   const persisted = new Set<string>();
   for (const member of scopes) {
     try {
-      const root = controllerAttemptDirectory(config, member);
-      await mkdir(root, { recursive: true, mode: 0o750 });
-      const existing = await readControllerLaunchFailure(config, member);
-      if (existing) {
-        persisted.add(root);
-        continue;
-      }
-      await saveControllerFact(
-        controllerLaunchFailurePath(config, member),
-        controllerLaunchFailureSchema.parse({
-          protocol: 'controller_launch_failure_v1',
-          scope: member,
-          cause,
-          observed_at: new Date().toISOString(),
-        }),
-      );
-      persisted.add(root);
+      persisted.add(await persistLaunchFailure(config, member, cause));
     } catch {
       // The diagnostic below still names the cause; release must not be blocked.
     }
@@ -92,8 +98,6 @@ export const recordControllerLaunchFailure = async (
   await reportControllerError(
     config,
     new ControllerOperationError(recordedCause.code, recordedCause.message, { cause: error }),
-    scope,
-    'controller_attempt_failed',
-    secretValues,
+    { scope, event: 'controller_attempt_failed', secretValues },
   );
 };

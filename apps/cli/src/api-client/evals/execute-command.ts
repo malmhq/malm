@@ -1,12 +1,48 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
+import { CliError } from '../../errors.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
+import { loadAccount } from '../account.ts';
+import { listSandboxes } from '../sandboxes/client.ts';
+import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
+import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
+import type { PlanAuth } from '@malm/eval-contracts';
+import { planDisplayName } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
+
+/**
+ * The warnings this run needs when its sandbox cannot hide the model key or the
+ * plan login. They are printed before the submit and repeated in the result's
+ * next step, so an agent reading `--json` sees them too. A settings read that
+ * fails stops the submit: a quiet fallback to local Docker would run the trials
+ * somewhere the user did not choose.
+ */
+const sandboxWarnings = async (
+  accountOptions: Parameters<typeof loadAccount>[0],
+  plan: PlanAuth | undefined,
+): Promise<string[]> => {
+  try {
+    const settings = await listSandboxes(await loadAccount(accountOptions));
+    return [
+      modelKeyInSandboxWarning(settings.selection.provider),
+      planLoginInSandboxWarning(settings.selection.provider, plan),
+    ].filter((value): value is string => value !== null);
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    throw new CliError({
+      code: 'SANDBOX_SELECTION_UNREADABLE',
+      message: 'The organization sandbox could not be read, so no execution was submitted.',
+      hint: 'Run malm sandboxes list to check the selection and the server, then retry.',
+    });
+  }
+};
 
 const previewLimitFields = (result: Preview) =>
   [
@@ -33,7 +69,6 @@ const previewLimitFields = (result: Preview) =>
 
 const previewModelFields = (result: Preview) =>
   [
-    ['Models served', result.gateway_models?.join(', ') ?? 'Not declared by this server'],
     [
       'Timeouts',
       `Preparation ${result.preparation_timeout_seconds === 0 ? 'no fixed deadline' : `${String(result.preparation_timeout_seconds)}s`} · task execution ${result.resources.timeout_seconds === 0 ? 'no fixed deadline' : `${String(result.resources.timeout_seconds)}s`}`,
@@ -41,7 +76,7 @@ const previewModelFields = (result: Preview) =>
   ] as const;
 
 const credentialState = (item: Preview['credentials'][number]) =>
-  `${item.reference}: ${item.source === 'operator_model_gateway' ? 'operator gateway, unchecked' : !item.configured ? 'missing' : !item.enabled ? 'disabled' : 'configured, delivery unchecked'}`;
+  `${item.reference}: ${!item.configured ? 'missing' : !item.enabled ? 'disabled' : 'configured, delivery unchecked'}`;
 
 const previewAccessFields = (result: Preview) =>
   [
@@ -65,7 +100,35 @@ const previewFields = (result: Preview) => [
   ...previewLimitFields(result),
   ...previewModelFields(result),
   ...previewAccessFields(result),
-  ...(result.plans ? [['Plans', result.plans] as const] : []),
+  ...(result.reviews && result.plan
+    ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
+    : []),
+];
+
+const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warnings: string[]) => {
+  const next =
+    result.next_action && result.receipt_path
+      ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
+      : 'Run the same command without --dry-run to submit the execution.';
+  return [next, ...warnings.map((warning) => `Warning: ${warning}`)].join('\n');
+};
+
+const executionTone = (warnings: string[]) =>
+  warnings.length === 0 ? {} : { tone: 'warning' as const };
+
+const resultFields = (
+  result: Awaited<ReturnType<typeof executeEvaluation>>,
+  evaluation: string,
+  warnings: string[],
+) => [
+  ['Evaluation', evaluation] as const,
+  ...('execution' in result
+    ? [
+        ['Execution', result.execution.id] as const,
+        ['Request', result.execution.work_request.request_id] as const,
+      ]
+    : previewFields(result)),
+  ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
 ];
 
 export const registerEvaluationExecute = (
@@ -87,7 +150,17 @@ export const registerEvaluationExecute = (
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
-      const result = await executeEvaluation(account(), query);
+      let warnings: string[] = [];
+      // The run names the plan login it carries before the preview or the submit,
+      // so its warning reaches the user before any trial can start.
+      const result = await executeEvaluation(account(), query, {
+        onWarnings: async (plan) => {
+          warnings = await sandboxWarnings(account(), plan);
+          for (const warning of warnings) {
+            process.stderr.write(`Warning: ${warning}\n`);
+          }
+        },
+      });
       printResult(
         'execution' in result
           ? { ...result, execution: executionSummary(result.execution) }
@@ -95,19 +168,9 @@ export const registerEvaluationExecute = (
         mode(),
         {
           title: 'execution' in result ? 'Execution accepted' : 'Execution preview',
-          fields: [
-            ['Evaluation', query.evaluation],
-            ...('execution' in result
-              ? [
-                  ['Execution', result.execution.id] as const,
-                  ['Request', result.execution.work_request.request_id] as const,
-                ]
-              : previewFields(result)),
-          ],
-          next:
-            result.next_action && result.receipt_path
-              ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-              : 'Run the same command without --dry-run to submit the execution.',
+          fields: resultFields(result, query.evaluation, warnings),
+          next: nextStep(result, warnings),
+          ...executionTone(warnings),
         },
       );
     });

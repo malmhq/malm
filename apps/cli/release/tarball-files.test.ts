@@ -14,8 +14,7 @@ const allowed = [
   'package/dist/chunks/cli-abc123.js',
   'package/.claude-plugin/plugin.json',
   'package/.codex-plugin/plugin.json',
-  'package/charts/malm/Chart.yaml',
-  'package/infra/kubernetes/trials/local-k3s-apparmor.Dockerfile',
+  'package/infra/compose/compose.yaml',
   'package/skills/',
   'package/skills/malm-eval-setup/SKILL.md',
 ];

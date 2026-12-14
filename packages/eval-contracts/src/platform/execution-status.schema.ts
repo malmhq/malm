@@ -15,7 +15,7 @@ export const executionStatusSchema = z.enum([
   'cancelled',
   'unknown',
 ]);
-const executionWaitCodes = ['observation_missing', 'awaiting_capture', 'awaiting_release'] as const;
+const executionWaitCodes = ['awaiting_capture', 'awaiting_release'] as const;
 export const executionWaitSchema = z
   .object({
     code: z.enum(executionWaitCodes),
@@ -23,36 +23,51 @@ export const executionWaitSchema = z
     trials: z.number().int().positive(),
   })
   .strict();
-const kubernetesExecutionWaitSchema = executionWaitSchema.extend({
-  code: z.enum([
-    ...executionWaitCodes,
-    'awaiting_receipt',
-    'awaiting_reviewer_cleanup',
-    'machine_capacity',
-  ] as const),
+const executionDetailWaitSchema = executionWaitSchema.extend({
+  code: z.enum([...executionWaitCodes, 'awaiting_receipt', 'machine_capacity'] as const),
 });
 /** Why the controller holds queued trials: the binding resource and one trial's reservation. */
 export const executionCapacityWaitSchema = z
   .object({
-    limit: z.enum(['memory', 'disk']),
-    per_trial_mib: z.number().int().positive(),
+    limit: z.enum(['memory', 'disk', 'sandboxes']),
+    per_trial_mib: z.number().int().positive().optional(),
+    /** The organization's concurrent sandbox limit, when that is the binding resource. */
+    limit_count: z.number().int().positive().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    if (value.limit === 'sandboxes') {
+      if (value.limit_count === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['limit_count'],
+          message: 'A sandbox capacity wait names the organization limit.',
+        });
+      }
+      return;
+    }
+    if (value.per_trial_mib === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['per_trial_mib'],
+        message: 'A memory or disk capacity wait names one trial reservation.',
+      });
+    }
+  });
 const executionCount = z.number().int().nonnegative();
 const countTotal = (counts: Record<string, number>) =>
   Object.values(counts).reduce((sum, value) => sum + value, 0);
 /** Every per-trial tally covers the selection; reviews never exceed it. */
-const statusCountsMatch = (status: z.infer<typeof kubernetesStatusCountsSchema>) => {
+const statusCountsMatch = (status: z.infer<typeof statusDetailCountsSchema>) => {
   const { total: reviews, ...reviewCounts } = status.automatic_reviews;
-  const exact = [status.trials, status.capture, status.stop, status.release, status.verdicts];
+  const exact = [status.trials, status.capture, status.release, status.verdicts];
   return (
     exact.every((counts) => countTotal(counts) === status.total) &&
-    countTotal(status.review_release) <= status.total &&
     countTotal(reviewCounts) === reviews &&
     reviews <= status.total
   );
 };
-export const kubernetesExecutionStageSchema = z.enum([
+export const executionStageSchema = z.enum([
   'queued',
   'preparing',
   'requested',
@@ -64,12 +79,12 @@ export const kubernetesExecutionStageSchema = z.enum([
   'cancelled',
   'unknown',
 ]);
-const kubernetesStatusCountsSchema = z
+const statusDetailCountsSchema = z
   .object({
     observed_at: z.iso.datetime().nullable(),
-    stage: kubernetesExecutionStageSchema,
+    stage: executionStageSchema,
     total: executionCount,
-    wait: kubernetesExecutionWaitSchema.nullable(),
+    wait: executionDetailWaitSchema.nullable(),
     /** The recorded launch cause of each failed or incomplete trial, in selection order. */
     trial_failures: z.array(controllerTrialFailureSchema).max(256).default([]),
     /** Why preparation failed before any trial could start; null when it did not. */
@@ -115,13 +130,6 @@ const kubernetesStatusCountsSchema = z
         unavailable: executionCount,
       })
       .strict(),
-    stop: z
-      .object({
-        verified: executionCount,
-        not_started: executionCount,
-        unverified: executionCount,
-      })
-      .strict(),
     release: z
       .object({
         verified: executionCount,
@@ -131,14 +139,6 @@ const kubernetesStatusCountsSchema = z
         unverified: executionCount,
       })
       .strict(),
-    review_release: z
-      .object({
-        verified: executionCount,
-        pending: executionCount,
-        not_started: executionCount,
-      })
-      .strict()
-      .default({ verified: 0, pending: 0, not_started: 0 }),
     report: z
       .object({
         ready: z.boolean(),
@@ -149,7 +149,6 @@ const kubernetesStatusCountsSchema = z
       .object({
         requested_at: z.iso.datetime().nullable(),
         started_at: z.iso.datetime().nullable(),
-        stopped_at: z.iso.datetime().nullable(),
         captured_at: z.iso.datetime().nullable(),
         released_at: z.iso.datetime().nullable(),
         review_requested_at: z.iso.datetime().nullable().default(null),
@@ -159,7 +158,7 @@ const kubernetesStatusCountsSchema = z
       .strict(),
   })
   .strict();
-export const kubernetesExecutionStatusSchema = kubernetesStatusCountsSchema.superRefine(
+export const executionStatusDetailSchema = statusDetailCountsSchema.superRefine(
   (status, context) => {
     if (!statusCountsMatch(status)) {
       context.addIssue({

@@ -1,7 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
-import { parseJson, isJsonObject } from '@malm/contracts';
 import { readBuilderSecurityProfile, readTrialSecurityProfile } from './container-security.ts';
 
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn() }));
@@ -43,49 +41,14 @@ test('kernels without AppArmor retain the explicit trusted local build opt-in', 
   expect(await readTrialSecurityProfile()).toBe('internal-local-v1');
 });
 
-test('builder audit sockets remain denied with the unsupported errno handled by shadow tools', () => {
-  const policy = parseJson(
-    readFileSync(
-      new URL('../preparation/docker/build/rootless-seccomp.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  if (!isJsonObject(policy) || !Array.isArray(policy['syscalls'])) {
-    throw new Error('Builder syscall policy is missing.');
-  }
-  const socketRules = policy['syscalls'].filter(
-    (rule) =>
-      isJsonObject(rule) && Array.isArray(rule['names']) && rule['names'].includes('socket'),
-  );
-  expect(
-    socketRules.filter((rule) => isJsonObject(rule) && rule['action'] === 'SCMP_ACT_ERRNO'),
-  ).toStrictEqual([
-    {
-      names: ['socket'],
-      action: 'SCMP_ACT_ERRNO',
-      errnoRet: 97,
-      args: [
-        { index: 0, value: 16, op: 'SCMP_CMP_EQ' },
-        { index: 2, value: 9, op: 'SCMP_CMP_EQ' },
-      ],
-    },
-  ]);
-  expect(
-    socketRules.filter(
-      (rule) =>
-        isJsonObject(rule) &&
-        rule['action'] === 'SCMP_ACT_ALLOW' &&
-        Array.isArray(rule['args']) &&
-        rule['args'].some((arg) => isJsonObject(arg) && arg['index'] === 0 && arg['value'] === 16),
-    ),
-  ).toStrictEqual([
-    {
-      names: ['socket'],
-      action: 'SCMP_ACT_ALLOW',
-      args: [
-        { index: 0, value: 16, op: 'SCMP_CMP_EQ' },
-        { index: 2, value: 9, op: 'SCMP_CMP_NE' },
-      ],
-    },
-  ]);
+test('a Linux host whose profile list is root-only still starts a trial locally', async () => {
+  vi.stubEnv('MALM_LOCAL_INTERNAL_BUILDER', '');
+  vi.mocked(readFile)
+    .mockResolvedValueOnce('Y\n')
+    .mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
+  expect(await readTrialSecurityProfile()).toBe('internal-local-v1');
+  vi.mocked(readFile)
+    .mockResolvedValueOnce('Y\n')
+    .mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
+  await expect(readBuilderSecurityProfile()).rejects.toThrow('enforcing malm-build-v1');
 });

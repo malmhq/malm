@@ -206,7 +206,23 @@ A `local` file must be a raw 64-bit Linux ELF executable for the server's platfo
 
 A plugin can also load from Git, a marketplace or a folder: see [plugin sources](#plugin-sources).
 
-An `mcp-stdio` interface needs an `npm` or `pypi` package. Outside the trial workspace the filesystem is read-only, so a stdio server must not write into its own install directory. If it keeps a data file, use its `args` to put that file in the workspace.
+A `source` installs inside every trial, before the agent starts, from one shared runtime image. Nothing builds an image for the eval, so a source that compiles takes that build time on every trial. An `mcp-stdio` server can write inside the trial's workspace.
+
+## setup
+
+Optional shell commands that install or configure your product inside every trial, after Malm installs `source` and before the agent starts:
+
+```json
+"setup": ["npm install -g my-cli@1.4.2"]
+```
+
+- Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
+- They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
+- A non-zero exit stops that trial as a setup failure with its log (`TRIAL_SETUP_FAILED`). It is never graded as a failed task.
+- There is no setup timeout: the sandbox's lifetime is the only limit. Setting up once and copying the result into every trial is not supported yet, so keep `setup` fast.
+- Before an execution's first trial, preparation runs the install and these commands once in a sandbox-like container on the server's machine. A broken install stops the execution with `PREPARATION_INSTALL_FAILED` and the log, before any trial runs.
+
+`setup` without `source` is allowed for a CLI or a stdio MCP server.
 
 ## interface
 
@@ -270,17 +286,20 @@ Each plugin source is pinned, and the report records it with the SHA-256 of the 
 
 Which agents try the tasks. Each agent runs every scenario. A `kind` and `model` pair may appear once.
 
-| `kind`     | Agent       | Key (`auth.key_env`)                  |
-| ---------- | ----------- | ------------------------------------- |
-| `claude`   | Claude Code | `ANTHROPIC_API_KEY`, or a Claude plan |
-| `codex`    | Codex       | `OPENAI_API_KEY`, or a ChatGPT plan   |
-| `opencode` | OpenCode    | `DEEPSEEK_API_KEY`                    |
+| `kind`     | Agent       | Key (`auth.key_env`) |
+| ---------- | ----------- | -------------------- |
+| `claude`   | Claude Code | `ANTHROPIC_API_KEY`  |
+| `codex`    | Codex       | `OPENAI_API_KEY`     |
+| `opencode` | OpenCode    | `DEEPSEEK_API_KEY`   |
 
-Replace `MODEL` in the examples with a model the server serves (`PROVIDER/MODEL` for OpenCode). The preview lists them, and blocks any other with `MODEL_NOT_ALLOWED`.
+Replace `MODEL` in the examples with the model you want (`PROVIDER/MODEL` for OpenCode). The model is
+chosen here; Malm does not restrict it.
 
 `auth.key_env` names the model key. Declare the same name in `env`.
-The key itself stays on the server: the private model gateway supplies it.
-You can write the eval before the server has a provider. Before the first run, add one for each agent with `malm ai-providers add <anthropic|openai|deepseek|claude-plan|chatgpt-plan>`. A Claude plan covers Claude Code only, and a ChatGPT plan covers Codex only. See [Run an eval](/guides/run-an-eval).
+The key itself stays in the organization's `model` secret named after the provider, never in
+`eval.json`. Before the first run, add one for each provider with
+`malm secrets add <anthropic|openai|deepseek> --use model`.
+See [Run an eval](/guides/run-an-eval).
 
 Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file stays as in the examples above.
 

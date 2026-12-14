@@ -3,17 +3,16 @@ import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { packResultSchema } from './npm-package.schema.ts';
+import { parseJson } from '@malm/contracts';
 import type { EvalConfig } from '@malm/eval-contracts';
 import { isWindows, npmCommand } from '@malm/os-compat';
-import { prepareNpmCandidate } from './prepare-package-archive.ts';
-import { preparePlugin } from '../../plugins/prepare-plugin.ts';
 
 const execute = promisify(execFile);
 
-export const prepareNpmPackage = async (input: {
+/** Download a public npm package's exact published tarball into `candidate.tgz`. */
+export const packNpmPackage = async (input: {
   preparationDirectory: string;
   config: EvalConfig;
-  environment?: NodeJS.ProcessEnv;
 }) => {
   if (input.config.source?.kind !== 'npm') {
     throw new Error('Expected an npm registry source.');
@@ -48,7 +47,7 @@ export const prepareNpmPackage = async (input: {
   }
   let filename: string;
   try {
-    filename = packResultSchema.parse(JSON.parse(output))[0].filename;
+    filename = packResultSchema.parse(parseJson(output))[0].filename;
   } catch {
     throw new Error(
       'npm pack did not return one valid archive filename. Check the installed npm version and retry setup. No candidate was prepared.',
@@ -58,7 +57,4 @@ export const prepareNpmPackage = async (input: {
     join(input.preparationDirectory, filename),
     join(input.preparationDirectory, 'candidate.tgz'),
   );
-  return input.config.interface.kind === 'plugin'
-    ? preparePlugin(input)
-    : prepareNpmCandidate(input);
 };

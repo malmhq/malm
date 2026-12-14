@@ -15,7 +15,6 @@
 | --- | --- | --- |
 | API | `malm-api` | An `http_request` log per request (route template, status, duration, actor, organization and execution IDs). `/metrics` on the private listener: request counts, durations, outcomes, evaluation phases, Postgres up. |
 | Controller | `malm-execution-controller` | Metrics on `CONTROLLER_METRICS_PORT` (3115): attempts by status, retained attempts, active trials, phase durations (runtime, stop, capture, upload, release), memory and disk headroom. |
-| Model gateway | | Metrics on loopback port 3114 only; the port trials reach has none. |
 | Report publisher | `malm-report-publisher` | Logs and traces. |
 
 Storage and model calls add spans and `dependency_operation_finished` logs
@@ -32,7 +31,7 @@ hold model provider keys.
 
 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SERVICE_VERSION`,
 `OTEL_DEPLOYMENT_ENVIRONMENT` and `OTEL_TRACES_SAMPLER_ARG`
-(`telemetry.schema.ts`). The Helm chart sets them from `telemetry.*` values.
+(`telemetry.schema.ts`). The Compose project sets them from its environment.
 With no endpoint, traces are not exported.
 
 Malm Cloud runs this same code; its dashboards and alerts live in a private repo.

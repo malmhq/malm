@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import type { Stats } from 'node:fs';
-import { chmod, mkdir, open } from 'node:fs/promises';
+import { chmod, mkdir, open, stat } from 'node:fs/promises';
 import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
@@ -20,21 +20,21 @@ const cancelled = () =>
   new CliError({
     code: 'AI_PROVIDER_CANCELLED',
     message: 'No Claude setup token was entered, so nothing was changed.',
-    hint: 'Run malm ai-providers add claude-plan again and paste the token from claude setup-token.',
+    hint: 'Ask the server operator to save the Claude plan token again, then retry.',
   });
 
 const writeFailed = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_WRITE_FAILED',
     message: 'The Claude setup token could not be saved to the profile directory.',
-    hint: 'Check that your MALM_HOME directory is writable by your user, then retry malm ai-providers add claude-plan.',
+    hint: 'Check that your MALM_HOME directory is writable by your user, then retry.',
   });
 
 const tokenMissing = () =>
   new CliError({
     code: 'AI_PROVIDER_TOKEN_MISSING',
     message: 'No Claude plan token is saved on this machine.',
-    hint: 'Run malm ai-providers add claude-plan, then retry.',
+    hint: 'Save the Claude plan token on this machine, then retry.',
   });
 
 /** The stdin surface the token reader needs. */
@@ -140,8 +140,18 @@ const checkTokenFile = (info: Stats, path: string) => {
   }
 };
 
+/** Whether this machine has a saved plan token to deliver; its value is never read here. */
+export const tokenFileExists = async (profile: string): Promise<boolean> => {
+  try {
+    const info = await stat(claudePlanContainerTokenPath(profile));
+    return info.isFile() && info.size > 0 && info.size <= 4096;
+  } catch {
+    return false;
+  }
+};
+
 /** Read the saved setup token for a local server Secret, never logging it. */
-export const readClaudeContainerTokenForRun = async (profile: string): Promise<string> => {
+export const readClaudeContainerTokenForExecution = async (profile: string): Promise<string> => {
   const path = claudePlanContainerTokenPath(profile);
   const handle = await open(
     path,

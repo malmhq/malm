@@ -1,28 +1,43 @@
 import type { Server, Socket } from 'node:net';
 import type { Database } from '../../../../database/connection.ts';
-import type { ControllerScope } from '@malm/eval-contracts';
+import type { ControllerScope, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { sandbox } from '../sandbox/adapter.ts';
 import { measureControllerPhase, observeControllerAgent } from '../telemetry.ts';
 import type { RuntimeAssignment } from './assignment.ts';
-import type { ComputeAllocation } from './compute.schema.ts';
 import type { RuntimeMember } from './members.ts';
+
+/** The provider a run drives; its key stays in this process and never enters a record. */
+export type ProviderRuntime = {
+  name: string;
+  environment: string;
+  keyEnv: string | null;
+  key: string;
+  labels: Record<string, string>;
+  modelSecret?: ProviderModelSecret;
+  /**
+   * The organization's real model key for a sandbox that holds no proxy
+   * (Docker). It reaches the trial's credential variable and is redacted from
+   * every recorded output; a proxied sandbox keeps its placeholder instead.
+   */
+  deliveredModelKey?: string;
+};
 
 /** The live coordination state one runtime's request handlers, leases and settlement share. */
 export type RuntimeSession = {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: ControllerScope;
-  group: ControllerScope[] | undefined;
   members: Map<string, RuntimeMember>;
   assignment: RuntimeAssignment;
-  waitForPlacement: (pod: string, signal: AbortSignal) => Promise<void>;
   shutdown: AbortSignal;
   cancellation: AbortController;
   abort: () => void;
   fail: (error: unknown) => void;
   controlFailure?: Error;
-  compute?: ComputeAllocation;
+  provider: ProviderRuntime;
+  /** Clears the provider start deadline once a sandbox is granted. */
+  providerStarted?: () => void;
   handlers: Set<Promise<unknown>>;
 };
 
@@ -30,14 +45,7 @@ export type RuntimeSession = {
 export const openRuntimeSession = (
   context: Pick<
     RuntimeSession,
-    | 'config'
-    | 'pool'
-    | 'scope'
-    | 'group'
-    | 'members'
-    | 'assignment'
-    | 'waitForPlacement'
-    | 'shutdown'
+    'config' | 'pool' | 'scope' | 'members' | 'assignment' | 'shutdown' | 'provider'
   >,
 ) => {
   const cancellation = new AbortController();
@@ -69,7 +77,7 @@ export const stopPlacement = (
 ) => {
   member.stopping ??= measureControllerPhase(
     'stop',
-    () => sandbox.stop(session.config, granted.operation, granted.placement.identity),
+    () => sandbox.stop(session.config, granted.operation, granted.sandbox),
     member.scope,
   );
   return member.stopping;
@@ -77,11 +85,9 @@ export const stopPlacement = (
 
 export const stopMember = (session: RuntimeSession, member: RuntimeMember) => {
   member.cancel.abort();
-  if (!session.group) {
-    session.abort();
-  }
+  session.abort();
   if (member.granted) {
-    // Settlement awaits the same stop proof and retains the attempt on failure.
+    // Settlement awaits the same stop request and retains the attempt on failure.
     void stopPlacement(session, member, member.granted).catch(() => {});
   }
 };
@@ -96,7 +102,6 @@ export const closeRuntimeSession = async (
 ) => {
   const members = [...session.members.values()];
   for (const member of members) {
-    clearTimeout(member.leaseTimer);
     observeControllerAgent(member.scope, 'task', false);
   }
   session.abort();

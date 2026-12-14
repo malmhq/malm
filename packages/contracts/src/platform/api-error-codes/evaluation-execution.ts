@@ -43,7 +43,7 @@ export const evaluationExecutionErrorCodes = {
   },
   EXECUTION_OWNERSHIP_STALE: {
     status: 409,
-    meaning: 'Fresh saved work requires its live owner and lease.',
+    meaning: 'Fresh saved work requires its live owner.',
   },
   EXECUTION_PREPARATION_CONFLICT: {
     status: 409,

@@ -24,9 +24,6 @@ const budgetCleanupPath = fileURLToPath(
 const droppedBudgetsPath = fileURLToPath(
   new URL('../../apps/api/migrations-next/0009_drop_model_budgets.sql', import.meta.url),
 );
-const planAuthPath = fileURLToPath(
-  new URL('../../apps/api/migrations-next/0013_chatgpt_plan.sql', import.meta.url),
-);
 /** Migrations 0007, 0010 and 0011 shape the secrets table; 0011 renames it from connections. */
 const secretMigrationPaths = [
   '0007_controller_oauth_refresh.sql',
@@ -34,11 +31,12 @@ const secretMigrationPaths = [
   '0011_rename_connections_to_secrets.sql',
 ].map((name) => fileURLToPath(new URL(`../../apps/api/migrations-next/${name}`, import.meta.url)));
 /**
- * Migration 0003 drops these baseline tables and migration 0009 drops the model budget columns
- * and their indexes, so the current schema no longer generates them.
+ * Migration 0003 drops these baseline tables, migration 0009 drops the model budget columns and
+ * their indexes, and migration 0014 drops the model gateway's tables and policies, so the current
+ * schema no longer generates them.
  */
 export const droppedTable =
-  /"malm"\."(?:controller_fleets|node_holds)"|"[a-z_]+_model_allocation"/u;
+  /"malm"\."(?:controller_fleets|node_holds|model_grants|model_calls|model_prices|model_price_syncs)"|"[a-z_]+_model_allocation"|^CREATE POLICY "[a-z_]+" ON "malm"\."[a-z_]+" [^\n]*TO "malm_gateway"/mu;
 export const withoutDroppedTables = (sqlText: string) =>
   sqlText
     .split('--> statement-breakpoint\n')
@@ -104,34 +102,7 @@ const seedStatements = ({ org, base }: { org: string; base: number }) => [
         ${'a'.repeat(64)}, ${'{"kind":"baseline"}'}::jsonb, 0, 'queued')`,
   sql`INSERT INTO malm.report_timings (execution_id, request_id, org_id)
       VALUES (${id(base + 5)}::uuid, ${id(base + 11)}::uuid, ${org}::uuid)`,
-  sql`INSERT INTO malm.model_grants (nonce_sha256, org_id, execution_id, scope, expires_at)
-      VALUES (${String(base).padEnd(64, 'b')}, ${org}::uuid, ${id(base + 5)}::uuid,
-        ${'{"kind":"baseline"}'}::jsonb, now() + interval '1 hour')`,
-  sql`INSERT INTO malm.model_calls (id, org_id, execution_id, purpose, provider, model)
-      VALUES (${id(base + 12)}::uuid, ${org}::uuid, ${id(base + 5)}::uuid, 'trial', 'anthropic',
-        'claude-sonnet-5-5')`,
 ];
-
-const tenantTables = [
-  'secrets',
-  'evaluations',
-  'uploads',
-  'publications',
-  'executions',
-  'execution_requests',
-  'execution_states',
-  'attempts',
-  'trial_actions',
-  'analyses',
-  'report_timings',
-  'model_grants',
-  'model_calls',
-] as const;
-
-const everyTenantTable = ['organizations', ...tenantTables];
-export const apiTenantTables = everyTenantTable.filter(
-  (table) => table !== 'report_timings' && table !== 'model_grants',
-);
 
 /**
  * Creates the suite database from the baseline and the migrations that change it, seeds two
@@ -166,7 +137,6 @@ export const useBaselineDatabase = () => {
     for (const path of secretMigrationPaths) {
       await admin.$client.query(await readFile(path, 'utf8'));
     }
-    await admin.$client.query(await readFile(planAuthPath, 'utf8'));
     for (const statement of organizations.flatMap(seedStatements)) {
       await admin.execute(statement);
     }
@@ -185,13 +155,7 @@ export const useBaselineDatabase = () => {
         '["https://api.example.test"]'::jsonb, 'ciphertext', 'key-v1', 'disabled')`);
 
     const password = 'baseline-test-only';
-    for (const role of [
-      'malm_api',
-      'malm_controller',
-      'malm_gateway',
-      'malm_operator',
-      'malm_auth',
-    ]) {
+    for (const role of ['malm_api', 'malm_controller', 'malm_operator', 'malm_auth']) {
       await admin.execute(
         sql`ALTER ROLE ${sql.identifier(role)} LOGIN PASSWORD ${sql.raw(`'${password}'`)}`,
       );

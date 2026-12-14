@@ -18,7 +18,7 @@ import {
 import { readExecutionSecrets } from '../../apps/api/src/evals/secrets.ts';
 import {
   controllerCredentialsLive,
-  scopeControllerConnections,
+  scopeControllerSecrets,
 } from '../../apps/api/src/evals/executions/controller/credential-gates.ts';
 import { controllerTargetCredentials } from '../../apps/api/src/evals/executions/controller/credentials.ts';
 import { inOrganization } from '../../apps/api/src/database/client.ts';
@@ -116,7 +116,7 @@ test.skipIf(!dbUrl)('operator suspend and resume gates the same secret over HTTP
   expect(secretMetadataSchema.parse(await resumed.json())).toStrictEqual(metadata);
 });
 
-test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', async () => {
+test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', async () => {
   const { db, runtime, controller } = fixture();
   const controllerDb = controller;
   expect.assert(controllerDb);
@@ -169,7 +169,7 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
   expect(readiness.blockers).toStrictEqual([]);
   const read = (orgId: string) =>
     controllerDb.transaction(async (tx) => {
-      await scopeControllerConnections(tx, orgId);
+      await scopeControllerSecrets(tx, orgId);
       return readExecutionSecrets(tx, { orgId, config });
     });
   const [saved] = await read(orgA);
@@ -186,7 +186,6 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
     trial_id: 'scenario-0-coding-agent-0-repeat-1',
     attempt: 1,
     controller_id: uuid(),
-    controller_epoch: 1,
   };
   await db.execute(sql`INSERT INTO malm.evaluations(id,org_id,config,created_by_kind,created_by_id)
     VALUES(${evaluation}::uuid,${orgA}::uuid,${JSON.stringify(config)}::jsonb,'api-key','fixture')`);
@@ -201,10 +200,9 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
     'submit','{"kind":"submit"}'::jsonb,'{}'::jsonb,${'a'.repeat(64)})`);
   await db.execute(sql`INSERT INTO malm.attempts
     (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-     repetition,status,controller_id,controller_epoch,lease_expires_at)
+     repetition,status,controller_id)
     VALUES(${orgA}::uuid,${scope.execution_id}::uuid,${scope.trial_id},1,${scope.request_id}::uuid,
-    ${'a'.repeat(64)},0,0,1,'preparing',${scope.controller_id},1,
-    clock_timestamp()+interval '1 minute')`);
+    ${'a'.repeat(64)},0,0,1,'preparing',${scope.controller_id})`);
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-static-secret-'));
   try {
     const key = join(directory, 'keys.json');
@@ -213,7 +211,7 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
     });
     const resolve = () =>
       controllerTargetCredentials(
-        { CONNECTION_KEYS_FILE: key, CONTROLLER_REHEARSAL: '0' },
+        { SECRET_KEYS_FILE: key, CONTROLLER_REHEARSAL: '0' },
         {
           pool: controllerDb,
           scope,
@@ -228,7 +226,6 @@ test.skipIf(!dbUrl)('Kubernetes Secret reads are scoped to active static pins', 
     expect(targets).toMatchObject({
       candidate_env: ['EXAMPLE_TOKEN'],
       secrets: [token],
-      egress: [{ address: '1.1.1.1', port: 443 }],
     });
     expect(await live()).toBe(true);
     await db.update(secrets).set({ status: 'disabled' }).where(eq(secrets.id, secretId));
@@ -371,7 +368,7 @@ test.skipIf(!dbUrl)(
     const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
     expect(
       rows.map((row) => credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)))),
-    ).toStrictEqual([{ value: 'synthetic-replacement', history: [] }]);
+    ).toStrictEqual([{ value: 'synthetic-replacement', history: [token] }]);
     const serialized = JSON.stringify({
       created: secretMetadataSchema.parse(created.json()),
       changed: secretMetadataSchema.parse(changed.json()),

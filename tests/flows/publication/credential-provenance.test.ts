@@ -48,7 +48,6 @@ const fixture = (fingerprints: string[], ephemeral?: string[], checked = true) =
     worker_id: id,
     execution_id: id,
     request_id: id,
-    owner_epoch: 1,
     action_revision: 1,
     sequence: 1,
     status: 'completed',
@@ -231,8 +230,6 @@ test('saved grading cannot change capability provenance and reruns retain both s
     kind: 'grade',
     baseline: work.baseline,
     request_id: next,
-    owner_epoch: 2,
-    source_owner_epoch: 1,
     action_revision: 2,
     status: 'failed',
   });
@@ -260,7 +257,6 @@ test('saved grading cannot change capability provenance and reruns retain both s
   const task = workerCheckpointSchema.parse({
     ...baseline,
     request_id: next,
-    owner_epoch: 2,
     action_revision: 2,
     ephemeral_redaction_sha256: [hash('second-capability')],
     attempts: baseline.attempts.map((attempt) => ({

@@ -1,16 +1,15 @@
-import { trialForId } from '@malm/eval-contracts';
-import { readControllerSavedWork } from '../actions/saved.ts';
-import { isUnrecoverableControllerError, reportControllerError } from '../diagnostics.ts';
+import { join } from 'node:path';
+import { agentExecutionsOnPlan, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
-import { planControllerReviewer } from '../reviewers/plan.ts';
-import { savedReviewerOwner } from './reviewer-owner.ts';
-import { closeSavedTrial, type SavedTrialSite } from './context.ts';
+import { stagePlanLogin } from '../plan-login.ts';
+import { requireProviderPlanSupport } from '../runtime/provider-runtime.ts';
+import type { SavedTrialSite } from './context.ts';
 
-type SavedAgent = NonNullable<SavedTrialSite['work']['review_agents'][number]>;
+type SavedAgent = SavedTrialSite['work']['config']['agents'][number];
 
-/** Only a Claude reviewer of an execution whose reviews run on the plan uses the plan token. */
+/** Only a reviewer of the execution's plan kind runs on the plan login. */
 const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
-  site.work.plan_auth === true && agent.kind === 'claude';
+  agentExecutionsOnPlan(site.work.plan, agent);
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
@@ -22,7 +21,6 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
       execution_id: run.scope.execution_id,
       request_id: run.scope.request_id,
       controller_id: run.scope.controller_id,
-      controller_epoch: run.scope.action_revision,
       trial_id: trial.trial_id,
       attempt: trial.attempt,
       purpose: 'judge',
@@ -30,96 +28,60 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
     agent,
     directory,
     existingOnly: trial.state !== 'queued',
-    planAuth: usesPlan(site, agent),
+    plan: usesPlan(site, agent) ? site.work.plan : null,
   });
 };
 
-/** Plan the reviewer pod. Undefined once an unrecoverable plan error closed the trial. */
-const planReviewer = (
-  site: SavedTrialSite,
-  model: Awaited<ReturnType<typeof reviewerModel>>,
-  agent: SavedAgent,
-) => {
-  const { run, trial } = site;
-  const { scope } = run;
-  return planControllerReviewer(
-    { config: run.runtime, owner: savedReviewerOwner(run.pool), scope: run.scope },
-    { ...trial, context_id: trial.grade_id },
-    {
-      directory: site.directory,
-      network: usesPlan(site, agent)
-        ? {
-            ...model.network,
-            plan_auth: {
-              execution_id: scope.execution_id,
-              org_id: scope.org_id,
-              analysis_id: trial.grade_id,
-              plans: ['claude-plan'],
-            },
-          }
-        : model.network,
-      agent: agent.kind,
-    },
-  ).catch(async (error: unknown) => {
-    if (!isUnrecoverableControllerError(error)) {
-      throw error;
-    }
-    // No reviewer pod exists yet, so ending the trial leaves nothing to release.
-    await reportControllerError(run.config, error, run.scope);
-    await run.confirm(site.unit);
-    const { cancelled } = await readControllerSavedWork(
-      run.pool,
-      run.scope,
-      run.action.automatic_trial_id,
-    );
-    await closeSavedTrial(run, trial.trial_id, cancelled);
-    return undefined;
-  });
-};
-
-/** The reviewer agent frozen at submission for this trial's coding agent. */
-const frozenAgent = (site: SavedTrialSite) => {
+/** The reviewer is the trial's own coding agent: same kind, model and credential. */
+const trialAgent = (site: SavedTrialSite) => {
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
-  // The reviewer was resolved once at submission; nothing here recomputes it.
-  const agent = selected && work.review_agents[selected.coding_agent_index];
+  const agent = selected && work.config.agents[selected.coding_agent_index];
   if (run.reviewing && !agent) {
     throw new Error('Saved reviewer does not match the frozen trial.');
   }
   return agent;
 };
 
-const assertModelNonce = (
-  site: SavedTrialSite,
-  model: Awaited<ReturnType<typeof reviewerModel>> | null,
-) => {
-  if (site.run.reviewing && (!model || !/^[A-Za-z0-9_-]{43}$/u.test(model.nonce))) {
-    throw new Error('The isolated reviewer rehearsal needs its scoped model nonce.');
-  }
-};
-
 /**
  * Resolve a reviewed trial's reviewer agent, model credential and reviewer plan; a graded trial
- * has none. Undefined once the trial is closed.
+ * has none. Every reviewer runs as a controller-local child now, so no reviewer sandbox is
+ * planned. Undefined once the trial is closed.
  */
-export const planSavedReviewer = async (site: SavedTrialSite) => {
-  const agent = frozenAgent(site);
-  const model = site.run.reviewing && agent ? await reviewerModel(site, agent) : null;
-  const reviewer = model && agent ? await planReviewer(site, model, agent) : null;
-  if (reviewer === undefined) {
-    return undefined;
-  }
-  assertModelNonce(site, model);
-  return { agent, model, reviewer };
+export type SavedReviewerPlan = {
+  agent: SavedAgent | null | undefined;
+  model: Awaited<ReturnType<typeof reviewerModel>> | null;
+  reviewer: null;
+  local: boolean;
+  /** The private login a controller-local plan reviewer mounts. */
+  planLogin?: string;
 };
 
-/**
- * The per-run copy of the server plan token a new reviewer pod reads, to exist before the
- * reviewer is planned: planning waits for it. A started trial's reviewer already has it.
- */
-export const savedPlanSecret = (site: SavedTrialSite) => {
-  const agent = frozenAgent(site);
-  return site.run.reviewing && agent && usesPlan(site, agent) && site.trial.state === 'queued'
-    ? { config: site.run.runtime, analysisId: site.trial.grade_id, orgId: site.run.scope.org_id }
+/** A controller-local reviewer of the plan kind mounts the execution's login instead of an API key. */
+const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) =>
+  usesPlan(site, agent) && site.work.plan
+    ? await stagePlanLogin({
+        plan: site.work.plan,
+        executionId: site.run.scope.execution_id,
+        directory: join(site.directory, 'plan-login'),
+      })
     : undefined;
+
+export const planSavedReviewer = async (
+  site: SavedTrialSite,
+): Promise<SavedReviewerPlan | undefined> => {
+  const agent = trialAgent(site);
+  if (!site.run.reviewing || !agent) {
+    return { agent, model: null, reviewer: null, local: false };
+  }
+  // A provider's proxy owns the model credential, so a plan reviewer is refused before it starts.
+  if (site.run.sandboxProvider) {
+    requireProviderPlanSupport(
+      site.run.sandboxProvider,
+      usesPlan(site, agent) ? site.work.plan : null,
+    );
+  }
+  const planLogin = await localPlanLogin(site, agent);
+  const model = await reviewerModel(site, agent);
+  return { agent, model, reviewer: null, local: true, ...(planLogin ? { planLogin } : {}) };
 };

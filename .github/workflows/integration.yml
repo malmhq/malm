@@ -98,61 +98,11 @@ jobs:
           MALM_TEST_CLI_ENTRY="$packed/package/dist/index.js" \
             pnpm exec vitest run tests/flows/execution/setup-sync.integration.test.ts
 
-      - name: Verify the CLI execution, grade and report journey with PostgreSQL
-        env:
-          CORE_FLOW_POSTGRES: ${{ job.services.postgres.id }}
-        # Only this test needs root for production filesystem custody. Share the
-        # database service's loopback and reuse the CLI built in this job.
-        run: |
-          docker run --rm --user 0:0 --read-only --security-opt no-new-privileges \
-            --network "container:${CORE_FLOW_POSTGRES:?Missing PostgreSQL service}" \
-            --env MALM_TEST_DATABASE_URL --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev \
-            --tmpfs /var/lib/malm-runtime:rw,nosuid,nodev \
-            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
-            --workdir /workspace --entrypoint /usr/local/bin/node malm-api-ci \
-            node_modules/vitest/vitest.mjs run --configLoader runner --no-cache \
-            tests/flows/execution/core-flow.integration.test.ts
-
       - name: Verify CLI analysis submission over HTTP with PostgreSQL
         run: pnpm exec vitest run tests/flows/analysis/submission.integration.test.ts
 
-      - name: Verify an admitted saved review through the controller with PostgreSQL
-        env:
-          SAVED_REVIEW_POSTGRES: ${{ job.services.postgres.id }}
-        # The saved-work handoff needs the controller's private 0:2000 directories,
-        # so this suite owns the database's loopback and runs as root.
-        run: |
-          docker run --rm --user 0:0 --read-only --security-opt no-new-privileges \
-            --network "container:${SAVED_REVIEW_POSTGRES:?Missing PostgreSQL service}" \
-            --env MALM_TEST_DATABASE_URL --env HOME=/tmp --tmpfs /tmp:rw,nosuid,nodev \
-            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
-            --workdir /workspace --entrypoint /usr/local/bin/node malm-api-ci \
-            node_modules/vitest/vitest.mjs run --configLoader runner --no-cache \
-            tests/kubernetes/controller-saved-review.integration.test.ts
-
       - name: Verify hosted analysis sources with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/service-*.integration.test.ts
-
-      - name: Verify Kubernetes controller ownership with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        # The suites share one cluster and each one creates and alters its roles, so they run one at a time.
-        run: |
-          pnpm exec vitest run --no-file-parallelism tests/kubernetes/controller-ownership
-
-      - name: Verify Kubernetes observation grading with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/controller-observation-grading.integration.test.ts
-
-      - name: Verify Kubernetes observation lifecycle with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run --no-file-parallelism \
-            tests/kubernetes/controller-observation.integration.test.ts \
-            tests/kubernetes/controller-observation-credential.integration.test.ts
 
       - name: Verify customer secrets with PostgreSQL and the packaged CLI
         run: |
@@ -196,35 +146,10 @@ jobs:
         run: |
           pnpm --filter @malm/api... build
           pnpm --filter @malm/eval-execution... build
-      - name: Verify Kubernetes scheduling and process death with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/scheduling/postgres.integration.test.ts
-      - name: Verify Kubernetes analysis waiting age with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run tests/kubernetes/analysis-monitoring.integration.test.ts
       - name: Verify publication publish, read, withdraw and recovery with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/publication/flow*.integration.test.ts
       - name: Verify HTTP cancel and saved actions with PostgreSQL
         run: pnpm exec vitest run tests/flows/execution/actions.integration.test.ts
-      - name: Verify controller capture custody and upload with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          pnpm exec vitest run --no-file-parallelism \
-            tests/kubernetes/controller-capture.integration.test.ts \
-            tests/kubernetes/controller-capture-cancel.integration.test.ts \
-            tests/kubernetes/controller-capture-release.integration.test.ts \
-            tests/kubernetes/controller-capture-stuck.integration.test.ts \
-            tests/kubernetes/controller-recovery-placement.integration.test.ts
-      - name: Verify controller report evidence staging with PostgreSQL
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        # Both suites log the controller role in, so they run one at a time.
-        run: pnpm exec vitest run --no-file-parallelism tests/kubernetes/controller-report-evidence
       - name: Verify built-in auth with PostgreSQL
         # The suites share one cluster and each one creates and alters its roles, so they run one at a time.
         run: pnpm exec vitest run --no-file-parallelism tests/api/built-in-auth
@@ -255,13 +180,6 @@ jobs:
           # The judge runtime's Python base (review.Dockerfile), from the mirror; the build copies files only.
           MALM_ANALYSIS_TEST_BASE_IMAGE: mirror.gcr.io/library/python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
         run: pnpm exec vitest run apps/evals/src/results/analysis/tests/container.integration.test.ts
-      - name: Verify the model gateway with PostgreSQL and TLS
-        env:
-          MALM_KUBERNETES_REHEARSAL: '1'
-        run: |
-          MALM_MODEL_EVIDENCE="$RUNNER_TEMP/model-evidence.json" pnpm exec vitest run --no-file-parallelism tests/kubernetes/model-gateway-*.integration.test.ts
-      - name: Verify a controller restart drains one running analysis
-        run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/drain-*.integration.test.ts
 
   # The judge suites get their own runner: the judge images and their containers need the memory.
   judge-integration:
@@ -332,11 +250,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Pinned to the Harbor runtime the evaluation images run.
+      # Pinned to the Harbor runtime the evaluation images run, including the
+      # E2B extra, or the E2B adapter tests fail on import.
       - name: Install the pinned Harbor runtime
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
-          "$RUNNER_TEMP/harbor/bin/pip" install harbor==0.22.0 kubernetes==37.0.1
+          "$RUNNER_TEMP/harbor/bin/pip" install harbor==0.22.0 e2b==2.67.1 dockerfile-parse==2.0.1
       - name: Test the Harbor adapters
         run: >-
           "$RUNNER_TEMP/harbor/bin/python" -m unittest discover

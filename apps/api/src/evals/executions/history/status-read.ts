@@ -6,13 +6,13 @@ import {
   executionReviewStatusRowSchema,
   executionStatusMetadataRowSchema,
   unmaterializedDispositionSchema,
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
 } from './status.schema.ts';
 import { selection, unmaterializedDisposition } from './trials.ts';
 import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
-import { buildKubernetesStatus } from './status.ts';
+import { buildStatusDetail } from './status.ts';
 
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type StatusScope = { org: string; evaluation: string; execution: Execution };
 
 const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
@@ -21,18 +21,17 @@ const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
     await client.execute(sql`SELECT
       e.org_id,e.id AS execution_id,s.trial_id,s.attempt,
       COALESCE(a.request_id,e.current_request_id) AS request_id,
-      a.controller_id,COALESCE(a.controller_epoch,0) AS controller_epoch,
+      a.controller_id,
       COALESCE(a.status,'queued') AS status,
       to_char(a.claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(a.started_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS start_granted_at,
       to_char(a.released_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS released_at,
       COALESCE(a.may_have_started,false) AS task_may_have_started,
-      a.pod_identity,a.failure AS safe_failure,
+      a.sandbox,a.failure AS safe_failure,
       to_char(a.checkpoint_applied_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS capture_checkpoint_applied_at,
       a.checkpoint->>'sha256' AS checkpoint_sha256,
       a.capture->>'state' AS capture_state,
       a.capture->>'sha256' AS capture_sha256,
-      a.capture->'stop_proof' AS stop_proof,
       a.capture->'release_proof' AS release_proof,
       a.capture->>'release_receipt_pending' AS release_receipt_pending,
       a.capture->'outcome' AS capture_outcome,
@@ -59,8 +58,7 @@ const readReviews = async (client: Transaction, scope: StatusScope) => {
       checkpoint->>'sha256' AS checkpoint_sha256,
       to_char(claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(launch_granted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS launch_granted_at,
-      to_char(committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS grade_committed_at,
-      reviewer
+      to_char(committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS grade_committed_at
       FROM malm.trial_actions
       WHERE org_id=${org} AND execution_id=${execution.id} AND request_id=${execution.work_request.request_id}`)
   ).rows.map((row) => executionReviewStatusRowSchema.parse(row));
@@ -91,7 +89,7 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
   return metadataRow ? executionStatusMetadataRowSchema.parse(metadataRow) : noStatusMetadata;
 };
 
-export const readKubernetesStatus = async (client: Transaction, scope: StatusScope) => {
+export const readStatusDetail = async (client: Transaction, scope: StatusScope) => {
   const attemptRows = await readAttemptRows(client, scope);
   const attempts = attemptRows
     .filter((row) => row['trial_id'] !== null)
@@ -101,7 +99,7 @@ export const readKubernetesStatus = async (client: Transaction, scope: StatusSco
   );
   const reviews = await readReviews(client, scope);
   const metadata = await readStatusMetadata(client, scope);
-  return buildKubernetesStatus({
+  return buildStatusDetail({
     execution: scope.execution,
     attempts,
     reviews,

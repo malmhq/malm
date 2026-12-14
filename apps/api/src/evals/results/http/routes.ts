@@ -129,34 +129,38 @@ const savedGradeRoutes = (routes: ResultRoutes) => {
   }
 };
 
-/** The parent result for the baseline, else the (historical) trial result. */
+/**
+ * The parent result for the baseline, else the (historical) trial result.
+ * The execution is resolved first so a download holds one pool connection.
+ */
 const loadExecutionResult = (routes: ResultRoutes, request: ResultRequest, historical: boolean) =>
-  routes.withTenant(request, async (client, org) => {
-    const params = await executionParams(routes, request);
-    const baseline = savedResultQuerySchema.parse(request.query).baseline;
-    if (!historical) {
-      const parent = await readControllerExecutionResultRow(
-        client,
-        org.id,
-        params.evaluationId,
-        params.executionId,
-        baseline,
-      );
-      if (parent) {
-        return { kind: 'parent' as const, value: parent };
+  executionParams(routes, request).then((params) =>
+    routes.withTenant(request, async (client, org) => {
+      const baseline = savedResultQuerySchema.parse(request.query).baseline;
+      if (!historical) {
+        const parent = await readControllerExecutionResultRow(
+          client,
+          org.id,
+          params.evaluationId,
+          params.executionId,
+          baseline,
+        );
+        if (parent) {
+          return { kind: 'parent' as const, value: parent };
+        }
       }
-    }
-    const selected = historical ? attemptDownloadParamsSchema.parse(request.params) : null;
-    const value = await readControllerResultRow(
-      client,
-      { org_id: org.id, evaluation_id: params.evaluationId, execution_id: params.executionId },
-      selected ? { trial_id: selected.trialId, attempt: selected.attempt } : undefined,
-    );
-    if (baseline && baseline !== value.ref.sha256) {
-      throw new ApiError(404, 'NOT_FOUND', 'Saved evidence not found.');
-    }
-    return { kind: 'trial' as const, value };
-  });
+      const selected = historical ? attemptDownloadParamsSchema.parse(request.params) : null;
+      const value = await readControllerResultRow(
+        client,
+        { org_id: org.id, evaluation_id: params.evaluationId, execution_id: params.executionId },
+        selected ? { trial_id: selected.trialId, attempt: selected.attempt } : undefined,
+      );
+      if (baseline && baseline !== value.ref.sha256) {
+        throw new ApiError(404, 'NOT_FOUND', 'Saved evidence not found.');
+      }
+      return { kind: 'trial' as const, value };
+    }),
+  );
 
 const readExecutionResultCheckpoint = (
   routes: ResultRoutes,

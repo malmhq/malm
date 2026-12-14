@@ -48,7 +48,6 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
         state: 'finished',
         artifact_sha256: 'f'.repeat(64),
         resources: executionResources,
-        lease_expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
       })
     : null;
   // A ready source reads its live selection; only an unmaterialized execution keeps
@@ -78,7 +77,7 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
     source,
     new AbortController().signal,
   );
-  const preview = previewAnalysis(source, 0, { inventory: selection.inventory });
+  const preview = previewAnalysis(source, 0, selection.inventory);
   const request = {
     request_id: randomUUID(),
     baseline_sha256: preview.baseline_sha256,
@@ -139,19 +138,18 @@ export const insertAttempt = async (fixture: Seeded, input: AttemptFixture) => {
           completed: [],
           active: null,
           verified: { key: `fixture/${sha}`, bytes: 128, sha256: sha },
-          stop_proof: null,
           release_receipt_pending: false,
         };
   const released = value.released;
   await admin.execute(sql`INSERT INTO malm.attempts(
     org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,repetition,
-    status,may_have_started,controller_id,controller_epoch,lease_expires_at,
+    status,may_have_started,controller_id,
     retention_state,checkpoint,capture,released_at)
     VALUES(${fixture.org},${fixture.execution},${value.trial_id},${value.attempt},
       ${value.request_id},${'a'.repeat(64)},
       ${value.scenario_index},${value.agent_index},${value.repetition},
       ${value.status},${value.task_may_have_started},
-      ${fixture.controller},1,clock_timestamp()+interval '5 minutes',
+      ${fixture.controller},
       ${value.retention_state ?? (released ? 'released' : 'captured')},
       ${capture ? toJsonValue(capture.verified) : null}::jsonb,
       ${capture ? toJsonValue(capture) : null}::jsonb,
@@ -287,12 +285,10 @@ export const insertReady = async (fixture: Seeded, source = fixture.readySource)
   return fixture.tenant((client) => readAnalysis(client, fixture.org, id));
 };
 export const readyOf = (fixture: Seeded) =>
-  fixture.tenant((client) =>
-    selectReadyAnalysis(client, fixture.org, fixture.evaluation, fixture.execution),
-  );
+  fixture.tenant((client) => selectReadyAnalysis(client, fixture));
 export const readyPrepared = async (fixture: Seeded) => {
   const ready = await readyOf(fixture);
-  const preview = previewReadyAnalysis(ready, 0);
+  const preview = previewReadyAnalysis(ready.config, 0, ready);
   return {
     ready,
     preview,
@@ -303,7 +299,7 @@ export const readyPrepared = async (fixture: Seeded) => {
       reviewer_index: 0,
       replaces_existing: false,
     },
-    source: storedReadySource(ready.config, ready.selection, ready.rows, ready.scope),
+    source: storedReadySource(ready),
   };
 };
 export const executionRows = async (fixture: Seeded) =>
@@ -324,11 +320,4 @@ export const analysisCount = async (fixture: Seeded) =>
       )
     ).rows[0]?.['count'],
   );
-export const grantCount = async (fixture: Seeded) =>
-  Number(
-    (
-      await admin.execute(
-        sql`SELECT count(*) AS count FROM malm.model_grants WHERE execution_id=${fixture.execution}`,
-      )
-    ).rows[0]?.['count'],
-  );
+export const grantCount = () => Promise.resolve(0);

@@ -99,6 +99,41 @@
       "when": 1797092959253,
       "tag": "0013_chatgpt_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797174203260,
+      "tag": "0014_squashed_sandboxes",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797177667359,
+      "tag": "0015_one_job_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797180000000,
+      "tag": "0016_plan_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797184706350,
+      "tag": "0017_drop_review_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797186362922,
+      "tag": "0018_requeue_parent_jobs",
+      "breakpoints": true
     }
   ]
 }

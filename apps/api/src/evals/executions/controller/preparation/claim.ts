@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ApiError } from '@malm/contracts';
-import { markControllerActionUncertain, renewControllerAction } from '../actions/ownership.ts';
+import { checkControllerAction } from '../actions/ownership.ts';
 import { failControllerPreparation } from '../actions/preparation.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
 import { secretUnavailable } from '../../../../secrets/policy.ts';
@@ -38,17 +38,13 @@ export const claimCredentials = async (
         error instanceof ApiError &&
         (error.code === 'SECRET_VERSION_UNAVAILABLE' || error.code === 'SECRET_CHANGED')
       ) {
-        if (work.controller_action.request_sha256) {
-          await markControllerActionUncertain(pool, scope);
-        } else {
-          const status = await failControllerPreparation(pool, scope);
-          if (status === 'failed') {
-            await reportPreparationFailure(config, scope, {
-              code: error.code,
-              reason: 'Preparation could not resolve its secrets.',
-              error,
-            });
-          }
+        const status = await failControllerPreparation(pool, scope);
+        if (status === 'failed') {
+          await reportPreparationFailure(config, scope, {
+            code: error.code,
+            reason: 'Preparation could not resolve its secrets.',
+            error,
+          });
         }
       }
       throw error;
@@ -57,7 +53,7 @@ export const claimCredentials = async (
 
 export type CredentialPolicy = NonNullable<Awaited<ReturnType<typeof claimCredentials>>>['policy'];
 
-/** Renews a claimed grant's lease; a refused renewal aborts the preparation. */
+/** Re-checks a claimed grant; a refused check aborts the preparation. */
 export const heartbeat = (
   context: PreparationContext,
   {
@@ -70,7 +66,7 @@ export const heartbeat = (
     while (!context.signal.aborted && work.controller_action.state === 'claimed') {
       await delay(15000, undefined, { signal: context.signal }).catch(() => {});
       context.signal.throwIfAborted();
-      if (!(await renewControllerAction(context.pool, context.action.scope, policy))) {
+      if (!(await checkControllerAction(context.pool, context.action.scope, policy))) {
         lifetime.abort();
       }
     }

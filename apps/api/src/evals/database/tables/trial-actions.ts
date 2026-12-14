@@ -14,11 +14,10 @@ import {
 import {
   checkpointReferenceSchema,
   controllerExecutionActionSchema,
-  controllerSavedReviewerSchema,
   controllerSavedTrialHeadSchema,
 } from '@malm/eval-contracts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { attempts } from './attempts.ts';
@@ -54,7 +53,6 @@ export const trialActions = malm
       ),
       checkpoint: typedJson(checkpointReferenceSchema, 'trial_actions.checkpoint'),
       outcome: typedJson(controllerSavedTrialHeadSchema, 'trial_actions.outcome'),
-      reviewer: typedJson(controllerSavedReviewerSchema, 'trial_actions.reviewer'),
       automatic_action: typedJson(
         controllerExecutionActionSchema,
         'trial_actions.automatic_action',
@@ -113,19 +111,6 @@ export const trialActions = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      pgPolicy('trial_actions_gateway_select', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-      }),
-      pgPolicy('trial_actions_gateway_update', {
-        as: 'permissive',
-        for: 'update',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-        withCheck: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )

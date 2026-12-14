@@ -1,6 +1,5 @@
 {
   "name": "Local Docker fail fixture",
-  "evaluation_id": "local-docker-fail",
   "company": {
     "id": "malm",
     "name": "Malm",

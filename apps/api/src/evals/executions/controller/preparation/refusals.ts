@@ -1,3 +1,4 @@
+import { controllerFailureCauseSchema } from '@malm/eval-contracts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import { errorCode, exitCode } from '@malm/os-compat';
 import type { z } from 'zod';
@@ -23,6 +24,8 @@ export const userRefusals: Record<string, string> = {
     'Verify the release URL and the publisher checksum, then run eval setup again.',
   PREPARATION_DOWNLOAD_INVALID:
     'Point source.url at a single Linux executable for the eval platform, then run eval setup again.',
+  INSTALL_CHECK_FAILED:
+    'Fix the source, upload or setup commands the install log names, then run malm eval setup again.',
   PREPARATION_LOCAL_SOURCE_TOO_LARGE:
     'Supply a smaller Linux executable, or raise disk_mib if the message names the disk budget, then run eval setup again.',
   PREPARATION_OUT_OF_MEMORY:
@@ -35,6 +38,26 @@ export const userRefusals: Record<string, string> = {
     'Run eval setup again; if it repeats, ask the Malm operator about the transfer limit.',
   PREPARATION_TRANSFER_FAILED:
     'Run eval setup again; if it repeats, ask the server operator to read the controller diagnostics for this execution.',
+  PREPARATION_FAILED:
+    'Fix what the message names, then retry the execution; if it repeats, read the controller diagnostics for this execution.',
+};
+
+/**
+ * The one user-facing cause a preparation failure records. A mapped code shows
+ * the child's own text; every other failure keeps a generic message and its
+ * detail in the private diagnostic.
+ */
+export const preparationUserCause = (code: string, detail?: string) => {
+  const next = userRefusals[code];
+  return controllerFailureCauseSchema.parse({
+    code,
+    message:
+      (next && detail ? controlStrippedText(detail).slice(0, 512) : undefined) ||
+      'Preparation failed before any trial could start.',
+    next:
+      next ??
+      'Retry the execution. If it fails again, ask the server operator to read the controller diagnostics for this execution.',
+  });
 };
 
 /** One failure line is enough to name the cause; the archive or transcript is never retained. */
@@ -103,10 +126,8 @@ export const reportPreparationFailure = async (
   ).slice(0, 4096);
   // The message already carries the stripped chain; the raw error stays out of
   // the receipt because its own message can embed unstripped tool output.
-  await reportControllerError(
-    config,
-    new ControllerOperationError(failure.code, text),
+  await reportControllerError(config, new ControllerOperationError(failure.code, text), {
     scope,
-    'controller_preparation_failed',
-  );
+    event: 'controller_preparation_failed',
+  });
 };

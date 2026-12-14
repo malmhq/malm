@@ -81,7 +81,7 @@ const collect = async (result: unknown) => {
     list: () => Promise.resolve([]),
     read: (path) => Promise.resolve(source.get(path) ?? null),
   });
-  const recovery = await retainRecoveryMinimum(files, execution, trial, 1);
+  const recovery = await retainRecoveryMinimum(files, execution, trial);
   return { files, recovery };
 };
 
@@ -113,7 +113,6 @@ test('a frozen pre-agent failure is recoverable without inventing an agent trans
     execution_id: id(3),
     worker_id: id(5),
     request_id: id(6),
-    owner_epoch: 1,
     action_revision: 1,
     sequence: 1,
     status: 'failed',

@@ -4,9 +4,8 @@ import {
   controllerTrialCheckpointSchema,
   checkpointReferenceSchema,
   sha256Schema,
-  kubernetesStopProofSchema,
-  kubernetesReleaseProofSchema,
-  trialPodIdentitySchema,
+  sandboxProofSchema,
+  sandboxSchema,
   trialRetentionStateSchema,
   executionStatusSchema,
   controllerTrialVerdictSchema,
@@ -35,8 +34,7 @@ const trialCaptureStateShape = z
       .nullable(),
     verified: checkpointReferenceSchema.nullable(),
     outcome: controllerTrialVerdictSchema.optional(),
-    stop_proof: kubernetesStopProofSchema.nullable(),
-    release_proof: kubernetesReleaseProofSchema.nullable().default(null),
+    release_proof: sandboxProofSchema.nullable().default(null),
     release_receipt_pending: z.boolean().optional(),
   })
   .strict();
@@ -51,18 +49,14 @@ const inventoryDisagrees = (state: TrialCaptureState) => {
     Boolean(manifest) !== Boolean(state.sha256) ||
     (manifest !== null &&
       (canonicalJson(toJsonValue(manifest)).hash !== state.sha256 ||
-        !state.stop_proof ||
         indices.some((index) => index >= manifest.files.length)))
   );
 };
 
-/** No transfer, verification or stop proof exists before the manifest is sealed. */
+/** No transfer or verification exists before the manifest is sealed. */
 const progressBeforeSeal = (state: TrialCaptureState) =>
   !state.manifest &&
-  (state.completed.length > 0 ||
-    state.active !== null ||
-    state.verified !== null ||
-    state.stop_proof !== null);
+  (state.completed.length > 0 || state.active !== null || state.verified !== null);
 
 const progressDisagrees = (state: TrialCaptureState) =>
   (state.state === 'reserved') !== (state.manifest === null) ||
@@ -81,9 +75,9 @@ const outcomeDisagrees = ({ outcome, manifest, verified, sha256 }: TrialCaptureS
     outcome.attempt !== manifest.attempt ||
     outcome.grade_sha256 !== gradeSha256(manifest));
 
+// The release proof's acknowledgement is adapter-owned; its writer and reader check it.
 const releaseDisagrees = (state: TrialCaptureState) =>
-  (state.release_proof && state.release_proof.acknowledgement_sha256 !== state.sha256) ||
-  (state.release_receipt_pending && !state.release_proof);
+  state.release_receipt_pending && !state.release_proof;
 
 export const trialCaptureStateSchema = trialCaptureStateShape.superRefine((state, context) => {
   if (
@@ -103,7 +97,7 @@ export const trialCaptureStateSchema = trialCaptureStateShape.superRefine((state
 export const trialReleaseReceiptRowSchema = z.object({
   capture: trialCaptureStateSchema,
   checkpoint: checkpointReferenceSchema.nullable(),
-  pod_identity: trialPodIdentitySchema.nullable(),
+  sandbox: sandboxSchema.nullable(),
   retention_state: trialRetentionStateSchema,
   status: executionStatusSchema,
 });

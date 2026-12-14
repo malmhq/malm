@@ -24,7 +24,6 @@ export const retainRecoveryMinimum = async (
   files: ReturnType<typeof inventory>,
   execution: EvalRunRecord,
   trial: TrialRecord,
-  ownerEpoch: number,
 ) => {
   if (!checkpointAttemptStarted(trial)) {
     return checkpointRecoverySchema.parse({ status: 'not_started', envelope: null, missing: [] });
@@ -112,7 +111,6 @@ export const retainRecoveryMinimum = async (
     execution_id: execution.execution_id,
     trial_id: trial.trial_id,
     attempt: trial.attempt,
-    owner_epoch: ownerEpoch,
     harbor_trial_id: trial.harbor_trial_id ?? null,
     execution_sha256: digest(await files.required('execution.json')),
     record_sha256: digest(await files.required(record)),

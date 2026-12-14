@@ -13,22 +13,22 @@ module = module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-class CodexKubernetesSetupTest(unittest.IsolatedAsyncioTestCase):
+class CodexSetupTest(unittest.IsolatedAsyncioTestCase):
     async def test_preinstalled_codex_starts_with_the_trial_user(self):
         class TrialEnvironment:
             def type(self):
-                return 'malm-kubernetes'
+                return 'malm-sandbox'
 
             async def exec(self, command, user=None):
                 if user is not None:
                     raise ValueError('Trial commands cannot switch users.')
                 if 'codex --version' not in command:
                     raise AssertionError(command)
-                return SimpleNamespace(return_code=0, stdout='codex-cli 0.177.1')
+                return SimpleNamespace(return_code=0, stdout='codex-cli 0.164.0')
 
         with TemporaryDirectory() as directory:
             logs = Path(directory)
-            agent = module.PreparedCodex(logs_dir=logs, model_name='gpt-6-luna', version='0.177.1')
+            agent = module.PreparedCodex(logs_dir=logs, model_name='gpt-6-luna', version='0.164.0')
             await agent.setup(TrialEnvironment())
             self.assertTrue((logs / 'setup').is_dir())
 
@@ -88,7 +88,7 @@ class CodexPreparationTest(unittest.TestCase):
         self.assertEqual(agent._build_effective_config('http://172.17.0.1:43123/v1'), {
             'model_provider': 'malm',
             'model_providers': {'malm': {
-                'name': 'Malm model gateway', 'base_url': 'http://172.17.0.1:43123/v1',
+                'name': 'Malm model endpoint', 'base_url': 'http://172.17.0.1:43123/v1',
                 'env_key': 'OPENAI_API_KEY', 'wire_api': 'responses',
                 'supports_websockets': False, 'request_max_retries': 0, 'stream_max_retries': 0,
             }},

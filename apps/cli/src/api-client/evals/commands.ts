@@ -10,11 +10,11 @@ import { executionIdsSchema } from './execution/execution.schema.ts';
 import { registerSavedExecutionActions } from './saved/commands.ts';
 import { registerAnalysisCommands } from './analysis/commands.ts';
 import { registerExecutionHistory } from './history/commands.ts';
-import { sweepTerminalPlanSecrets } from './submission/plan-secret.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 import { registerEvaluationSetup } from './setup-command.ts';
 import { registerEvaluationExecute } from './execute-command.ts';
 import { registerExecutionCommands } from './execution-commands.ts';
+import { sweepTerminalPlanSecrets } from './submission/plan-secret.ts';
 
 const evaluationIdOptionsSchema = executionIdsSchema.pick({ evaluation: true });
 

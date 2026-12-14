@@ -8,6 +8,7 @@ import { printResult, shellArgument, type OutputMode } from '../../presentation.
 import { hasStarterPlaceholders } from '../evals/setup/starter.ts';
 import { whoAmI } from '../account.ts';
 import { CliError } from '../../errors.ts';
+import type { ServerState } from '../../server/server.schema.ts';
 import { readServerState } from '../../server/state.ts';
 import { readyLocalServerOrigin } from '../origin.ts';
 
@@ -66,14 +67,22 @@ const upStep = (cwd: string) => ({
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
-const providerStep = (cwd: string) => ({
-  next: 'Signed in, but no AI provider is set up. Ask the person to run malm ai-providers add <provider>: they supply the key, and the agent must never handle the key. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
-  next_action: { argv: ['malm', 'ai-providers', 'add', '<provider>'], cwd },
+/** A Compose server keeps model keys as `model` secrets. */
+const modelSecretStep = (cwd: string) => ({
+  next: 'Signed in, but no model key is set up. Ask the person to run malm secrets add <provider> --use model --from-env <VARIABLE>: they supply the key, and the agent must never handle it. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
+  next_action: {
+    argv: ['malm', 'secrets', 'add', '<provider>', '--use', 'model', '--from-env', '<VARIABLE>'],
+    cwd,
+  },
 });
+
+/** The model key a Compose server still needs. */
+const modelStep = (state: ServerState | undefined, cwd: string) =>
+  state?.runtime === 'compose' ? modelSecretStep(cwd) : null;
 
 /**
  * Before any evaluation step, the local server comes first: `malm server up` starts it and
- * signs the CLI in, then the person adds an AI provider key. Only for the local server:
+ * signs the CLI in, then the person adds a model key. Only for the local server:
  * an explicit origin names a server this CLI did not start.
  */
 const serverStep = async (
@@ -87,9 +96,9 @@ const serverStep = async (
   if (api_access.status === 'failed') {
     return state === undefined ? upStep(process.cwd()) : null;
   }
-  const local = api_access.origin === (await readyLocalServerOrigin());
-  // model_gateway_address is set when a provider is added and cleared when the last is removed.
-  return local && state?.model_gateway_address === undefined ? providerStep(process.cwd()) : null;
+  return (await readyLocalServerOrigin()) === api_access.origin
+    ? modelStep(state, process.cwd())
+    : null;
 };
 
 type StatusResult = Omit<Awaited<ReturnType<typeof inspectSkills>>, 'api_access'> & {

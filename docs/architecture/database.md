@@ -14,15 +14,15 @@ for product data and `auth` for Better Auth.
 | Executions | `executions`, `execution_requests`, `execution_states` |
 | Trials | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table |
 | Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings` |
-| Models | `model_grants`, `model_calls`, `model_prices`, `model_price_syncs` |
 | Secrets | `secrets` |
+| Sandboxes | `sandbox_selections` |
 
 ## Organization ownership
 
 Every tenant table has `org_id`, and foreign keys use `(org_id, id)` pairs.
 Row-level security is enabled and forced, with policies that compare `org_id`
 to the session setting `malm.org_id`. The API refuses to start if a `malm`
-table other than the price tables lacks forced row-level security.
+table lacks forced row-level security.
 
 `inOrganization` sets `malm.org_id` and locks the organization row (`FOR SHARE`
 to read, `FOR NO KEY UPDATE` to write), so membership changes and writes do not
@@ -36,15 +36,49 @@ Each process connects with its own role (`next/roles.ts`):
 
 | Role | Writes |
 | --- | --- |
-| `malm_api` | evaluations, uploads, publications, secrets, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses, model grants |
-| `malm_gateway` | model calls |
+| `malm_api` | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
+| `malm_controller` | execution states, attempts, trial actions, analyses |
 | `malm_auth` | the `auth` schema |
 | `malm_operator` | organizations; reads executions and publications |
 
-The controller claims work with `FOR UPDATE SKIP LOCKED` and leases
-(`attempts.lease_expires_at`, `controller_epoch`), so several controllers can
-share one database. `one_live_attempt` allows only one live attempt per trial.
+The controller marks a trial attempt, a preparation, a saved action, a report
+or an analysis as taken with its `controller_id` (or the action's scope) under
+`FOR UPDATE SKIP LOCKED`, so several controllers can share one database. The
+mark is stale when its controller no longer holds its session advisory lock
+(`malm-controller:<id>`); a stale mark, or a mark left by a controller that
+restarted, has its sandboxes stopped by label and its work directory deleted,
+and the row is reset in place and requeued from the start. A report that was
+already published stays published. Nothing resumes and nothing renews.
+`one_live_attempt` allows only one live attempt per trial.
+
+## Sandbox records
+
+Trial and reviewer sandboxes are stored opaquely, so a new sandbox kind needs
+no column changes:
+
+| Record | Shape | Stored in |
+| --- | --- | --- |
+| Launch intent | `{kind, name, labels, created_at, spec}` | `attempts.launch_intent`, reviewer `intent` |
+| Sandbox | `{kind, id, labels, detail}` | `attempts.sandbox`, reviewer `identity` |
+| Proof | `{kind, observed_at, detail}` | `attempts.capture` release proof, `attempts.failure`, reviewer `release_proof` |
+
+Reviewer records live in `trial_actions.reviewer` and `analyses.reviewer`.
+Generic code reads only `kind`, `id`, `labels` and `observed_at`. Only the
+kind's adapter (`apps/api/src/evals/executions/controller/sandbox/`) reads
+`spec`, `detail` or a proof's contents. It validates them and rejects a
+malformed or foreign record with `SANDBOX_RECORD_INVALID`, keeping the
+sandbox and its workspace. For local Docker, `id` is the trial's Compose
+project, which the Docker CLI finds by its `com.docker.compose.project` label;
+for a provider, `id` is the provider's own sandbox id, `labels` are the Malm
+labels set when it was created, and `detail` names the provider.
+
+Which kind a sandbox is comes from one setting per organization.
+`malm.sandbox_selections` holds at most one row per organization: `provider`
+(`docker` or a Harbor provider name) and `secret_id`, the `sandbox` secret with
+the provider's API key, referencing `secrets (org_id, id)`. No row means
+`docker`, Harbor's local environment. `readSandboxSelection` in
+`apps/api/src/sandboxes/service.ts` is the one reader for the controller; the
+API checks the provider name and the secret's use on write.
 
 ## Migrations
 
@@ -52,7 +86,8 @@ Migrations are SQL files in `apps/api/migrations-next/`, listed in
 `meta/_journal.json`. `pnpm --filter @malm/api db:migrate` runs
 `src/database/migrate.ts` with `MIGRATION_DATABASE_URL`. It takes an advisory
 lock, records a SHA-256 per file in `public.malm_migrations`, and refuses
-changed or unlisted files. The Helm chart runs it as a pre-upgrade Job.
+changed or unlisted files. The Compose project runs it in its one-shot
+`migrate` service before any other service reads the schema.
 
 To add one, change the tables, run
 `drizzle-kit generate --config drizzle.next.config.ts` in `apps/api`, and commit
