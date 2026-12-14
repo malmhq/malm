@@ -10,6 +10,7 @@ import {
   runRecordSchema,
   trialRecordSchema,
   type EvalAuthMethod,
+  type EvalConfig,
   type RunError,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -18,7 +19,6 @@ import { saveGrade } from '../../storage/grade-storage.ts';
 import { saveRunRecord } from '../../storage/execution-storage.ts';
 import { saveTrialRecord } from '../../storage/trial-storage.ts';
 import { evalErrors } from '../../execution/errors.ts';
-import { selectPlanInterruptionFailure } from '../../execution/plan-interruption-failure.ts';
 import { renderHtmlReport } from '../html/render-html-report.ts';
 import { renderTrialDetails } from '../html/components/render-trial-details.ts';
 import { interruptionFixturesSchema } from './interruption.schema.ts';
@@ -63,6 +63,19 @@ const authMethod = (variant: Variant): EvalAuthMethod =>
   variant === 'api-key-model-unavailable'
     ? 'api-key'
     : 'chatgpt-plan';
+
+// The agent's own auth names the plan; the run record carries no execution-wide method.
+const planConfig = (variant: Variant, base: EvalConfig): EvalConfig =>
+  authMethod(variant) === 'chatgpt-plan'
+    ? {
+        ...base,
+        agents: base.agents.map(({ model }) => ({
+          kind: 'codex' as const,
+          model,
+          auth: { kind: 'chatgpt-plan' as const },
+        })),
+      }
+    : base;
 
 const executionIdFor = (variant: Variant) => `eval-interruption-${variant}`;
 
@@ -161,8 +174,7 @@ const writeExecution = async (root: string, variant: Variant) => {
             : 'failed',
       created_at: '2026-11-25T10:00:00.000Z',
       finished_at: '2026-11-25T10:00:30.000Z',
-      config,
-      auth_method: authMethod(variant),
+      config: planConfig(variant, config),
       grading_policy: 'independent-v1',
       candidate: preparedEvalCandidateSchema.parse({
         kind: 'cli',
@@ -540,75 +552,6 @@ test('the report names the plan auth source, omits plan cost and shows the inter
     await Promise.all(
       [quota, plan, apiKey].map(({ root }) => rm(root, { recursive: true, force: true })),
     );
-  }
-});
-
-test('the execution failure is replaced only for an incomplete all-interrupted execution', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'malm-interruption-failure-'));
-  try {
-    const { executionId, trial: quotaTrial } = await writeExecution(root, 'quota');
-    const revokedTrial = await writeTrial(
-      root,
-      executionId,
-      'revoked',
-      'scenario-0-coding-agent-0-repeat-2',
-    );
-    const incomplete = evalErrors.trialOutcomeIncomplete(executionId, root);
-    const thrown = evalErrors.executionFailed('execution', executionId, root);
-    const unrelatedTrial = await writeTrial(
-      root,
-      executionId,
-      'unrelated',
-      'scenario-0-coding-agent-0-repeat-3',
-    );
-
-    expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', incomplete, [quotaTrial], false),
-    ).toStrictEqual({ failure: evalErrors.planUsageLimit(executionId), replaced: incomplete });
-
-    expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [quotaTrial, revokedTrial],
-        false,
-      ),
-    ).toStrictEqual({ failure: evalErrors.planUsageLimit(executionId), replaced: incomplete });
-
-    expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [revokedTrial, quotaTrial],
-        false,
-      ),
-    ).toStrictEqual({ failure: evalErrors.planSessionInvalid(executionId), replaced: incomplete });
-
-    expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [quotaTrial, unrelatedTrial],
-        false,
-      ),
-    ).toStrictEqual({ failure: incomplete, replaced: null });
-
-    expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', thrown, [quotaTrial], false),
-    ).toStrictEqual({ failure: thrown, replaced: null });
-
-    expect(
-      await selectPlanInterruptionFailure(root, 'api-key', incomplete, [quotaTrial], false),
-    ).toStrictEqual({ failure: incomplete, replaced: null });
-
-    expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', incomplete, [quotaTrial], true),
-    ).toStrictEqual({ failure: incomplete, replaced: null });
-  } finally {
-    await rm(root, { recursive: true, force: true });
   }
 });
 

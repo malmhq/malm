@@ -1,5 +1,6 @@
 import type { EvalConfig, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
-import { evalAgentCredentialEnv, trialRecordSchema, trialForId } from '@malm/eval-contracts';
+import { trialRecordSchema, trialForId } from '@malm/eval-contracts';
+import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
 
 export const executionConcurrency = (requested: number, effective?: number) => {
@@ -41,9 +42,9 @@ export const assignedAttempts = (
 export const assignedEnvironmentConfig = (config: EvalConfig, attempts: TrialRecord[]) => {
   const selected = new Set(attempts.map((trial) => trial.coding_agent_index));
   const agents = config.agents.filter((_agent, index) => selected.has(index));
-  const activeCredentials = new Set(agents.map(evalAgentCredentialEnv));
+  const activeCredentials = new Set(modelCredentialNames({ ...config, agents }));
   const unusedCredentials = new Set(
-    config.agents.map(evalAgentCredentialEnv).filter((name) => !activeCredentials.has(name)),
+    modelCredentialNames({ agents: config.agents }).filter((name) => !activeCredentials.has(name)),
   );
   return {
     ...config,

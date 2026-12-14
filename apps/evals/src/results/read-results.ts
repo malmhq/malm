@@ -23,12 +23,7 @@ import { inspectRunOwner } from '../storage/execution-lock.ts';
 import { readAnalysisView } from './analysis/storage.ts';
 import { buildAnalysisTakeaway } from './analysis/input/facts.ts';
 import { readAnalysisDocuments } from './analysis/input/documents.ts';
-import { agentExecutionsOnPlan } from '@malm/eval-contracts';
-import type { EvalAuthMethod, EvaluationAnalysis, EvaluationTakeaway } from '@malm/eval-contracts';
-
-/** An execution carries one plan login; only the agent of that plan's kind ran on it. */
-const agentAuthMethod = (method: EvalAuthMethod, agent: { kind: string }): EvalAuthMethod =>
-  method === 'api-key' || agentExecutionsOnPlan(method, agent) ? method : 'api-key';
+import type { EvaluationAnalysis, EvaluationTakeaway } from '@malm/eval-contracts';
 
 /** Coarse report taxonomy: both MCP transports render as MCP. */
 const reportInterface = (
@@ -117,7 +112,6 @@ export const readResults = async (
         );
       }
       const savedTrials = await readResultTrials(directory, execution, revisions);
-      const authMethod = execution.auth_method ?? 'api-key';
       const owner = await inspectRunOwner(directory);
       const expectedTrials = getExecutionTrials(execution);
       if (
@@ -217,11 +211,7 @@ export const readResults = async (
             findings: [],
           };
           const taskOutcome = grade?.basis?.task_outcome ?? trial.status;
-          const interruption = await readTrialInterruption(
-            directory,
-            trial,
-            agentAuthMethod(authMethod, agent),
-          );
+          const interruption = await readTrialInterruption(directory, trial, agent.auth.kind);
           const documents =
             execution.status === 'running'
               ? null
@@ -248,7 +238,7 @@ export const readResults = async (
                 ? 'pending'
                 : 'unavailable',
             coding_agent: agent,
-            auth_method: agentAuthMethod(authMethod, agent),
+            auth_method: agent.auth.kind,
             scenario,
             grading_policy: execution.grading_policy,
             judging: reviewing.summary,
@@ -340,7 +330,7 @@ export const readResults = async (
         summary: summarizeScenarioResults(summaryInputs),
         agents: execution.config.agents.map((agent, index) => ({
           ...agent,
-          auth_method: agentAuthMethod(authMethod, agent),
+          auth_method: agent.auth.kind,
           summary: summarizeScenarioResults(
             summaryInputs.filter(
               (_, trialIndex) => trials[trialIndex]?.trial.coding_agent_index === index,

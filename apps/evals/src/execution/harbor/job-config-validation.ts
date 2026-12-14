@@ -1,6 +1,6 @@
 import {
+  evalAgentPlan,
   planAgentName,
-  planAuthKind,
   planDisplayName,
   type EvalAgent,
   type PlanAuth,
@@ -17,31 +17,36 @@ const planLoginPath = (plan: PlanAuth) =>
   plan === 'claude-plan' ? CLAUDE_PLAN_LOGIN_PATH : CHATGPT_PLAN_LOGIN_PATH;
 
 /** The mount path a plan agent reads, for a local upload file. */
-export const planMounts = (input: WriteJobInput, plan: PlanAuth | null) =>
-  !input.planLogin
+export const planMounts = (input: WriteJobInput, agent: EvalAgent) => {
+  const plan = evalAgentPlan(agent);
+  return plan === null || !planLoginForAgent(input, agent)
     ? {}
     : plan === 'claude-plan'
-      ? { claude: planLoginPath('claude-plan') }
-      : { codex: planLoginPath('chatgpt-plan') };
+      ? { claude: planLoginPath(plan) }
+      : { codex: planLoginPath(plan) };
+};
 
-/** The delivered login file for the agent this plan runs, if the run delivers one. */
-export const planLoginForAgent = (input: WriteJobInput, plan: PlanAuth | null, agent: EvalAgent) =>
-  input.planLogin && plan !== null && planAuthKind(plan) === agent.kind
-    ? input.planLogin.file
-    : undefined;
+/** The delivered login file for the plan this agent names, if the run delivers one. */
+export const planLoginForAgent = (input: WriteJobInput, agent: EvalAgent) => {
+  const plan = evalAgentPlan(agent);
+  return plan === null ? undefined : input.planLogins?.find((login) => login.plan === plan)?.file;
+};
 
-/** A plan trial needs an agent of that plan's kind to carry its login. */
-export const assertPlanAgents = (input: WriteJobInput, plan: PlanAuth | null) => {
-  if (plan && !input.config.agents.some((agent) => agent.kind === planAuthKind(plan))) {
-    throw new Error(
-      `${planDisplayName(plan)} plan authentication requires an evaluation with at least one ${planAgentName(plan)} agent.`,
-    );
+/** An agent that names a plan needs that plan's login delivered. */
+export const assertPlanAgents = (input: WriteJobInput) => {
+  for (const agent of input.config.agents) {
+    const plan = evalAgentPlan(agent);
+    if (plan && !planLoginForAgent(input, agent)) {
+      throw new Error(
+        `A ${planAgentName(plan)} agent on the ${planDisplayName(plan)} plan needs its plan login delivered to the sandbox.`,
+      );
+    }
   }
 };
 
 /** A plan trial has the dependencies the job cannot infer from its configuration. */
-export const assertLaunchable = (input: WriteJobInput, plan: PlanAuth | null) => {
-  assertPlanAgents(input, plan);
+export const assertLaunchable = (input: WriteJobInput) => {
+  assertPlanAgents(input);
 };
 
 /** The security profile the trial receives, derived only when the caller left it open. */
