@@ -38,13 +38,15 @@ export const otherKey = 'malm_submission-other-key';
 export const config = hostedEvalConfigSchema.parse({
   ...baseConfig,
   evaluation_id: evaluation,
-  agents: [
-    {
-      kind: 'opencode',
-      model: 'deepseek/deepseek-flash',
-      auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'opencode',
+        model: 'deepseek/deepseek-flash',
+        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+      },
+    ],
+  },
   env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' } },
   scenarios: baseConfig.scenarios.slice(0, 1),
   settings: { repetitions: 1, concurrency: 1 },

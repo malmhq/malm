@@ -115,13 +115,15 @@ test('a known value shorter than 8 characters is skipped instead of rewriting th
       join(root, 'execution.json'),
       JSON.stringify({
         config: {
-          agents: [
-            {
-              kind: 'codex',
-              model: 'test/model',
-              auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
-            },
-          ],
+          agents: {
+            trials: [
+              {
+                kind: 'codex',
+                model: 'test/model',
+                auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
+              },
+            ],
+          },
         },
       }),
     );

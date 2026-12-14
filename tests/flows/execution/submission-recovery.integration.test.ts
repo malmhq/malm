@@ -91,13 +91,15 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
     ...config,
     evaluation_id: evaluation,
     scenarios: config.scenarios.slice(0, 1),
-    agents: [
-      {
-        kind: 'opencode',
-        model: 'deepseek/deepseek-flash',
-        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'opencode',
+          model: 'deepseek/deepseek-flash',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' } },
     settings,
   });
