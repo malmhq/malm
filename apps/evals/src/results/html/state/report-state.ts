@@ -86,7 +86,7 @@ export const readHtmlReportStatus = async (
     return {
       status: 'missing',
       path,
-      message: `Report is ${artifact.reason}.`,
+      message: `Report is ${artifact.reason.replaceAll('_', ' ')}.`,
       hint: 'Restore read permissions or regenerate the report from saved results.',
     };
   }

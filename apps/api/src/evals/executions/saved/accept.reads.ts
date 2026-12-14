@@ -44,7 +44,6 @@ export const readAdmissionWorkRow = async (
       organization_live: sql<boolean>`${organizations.status}='active'`,
       action: executionStates.action,
       preparation: executionStates.preparation,
-      prepared_image: executionStates.prepared_image,
       checkpoint: executionStates.checkpoint,
       result_head: executionStates.result_head,
       output_reserved: sql<boolean>`COALESCE(${executionStates.reserved_bytes},0)<>0 OR COALESCE(${executionStates.reserved_operations},0)<>0`,
@@ -53,8 +52,7 @@ export const readAdmissionWorkRow = async (
           AND (live.released_at IS NULL OR live.capture->>'release_receipt_pending'='true'))`,
       saved_actions_held: sql<boolean>`EXISTS(SELECT 1 FROM malm.trial_actions held
         WHERE held.org_id=${executions.org_id} AND held.execution_id=${executions.id}
-          AND (held.state IN ('queued','requested','unknown') OR held.automatic_action IS NOT NULL
-            OR (held.reviewer->>'placement_requested'='true' AND held.reviewer->'release_proof'='null'::jsonb)))`,
+          AND (held.state IN ('queued','requested') OR held.automatic_action IS NOT NULL))`,
       automatic_actions: sql<boolean>`EXISTS(SELECT 1 FROM malm.trial_actions automatic
         WHERE automatic.org_id=${executions.org_id} AND automatic.execution_id=${executions.id}
           AND automatic.automatic_action IS NOT NULL)`,
@@ -139,7 +137,6 @@ export const admissionSelectionInvalid = async (
       ? sql`(t.status IN ('completed','failed','cancelled') OR (t.status='unknown'
           AND t.retention_state='released' AND t.checkpoint IS NOT NULL
           AND t.capture->'verified'=t.checkpoint
-          AND jsonb_typeof(t.capture->'stop_proof')='object'
           AND jsonb_typeof(t.capture->'release_proof')='object'
           AND t.capture->>'release_receipt_pending'='false'))`
       : status === 'unknown'

@@ -1,5 +1,4 @@
-import { v5 } from 'uuid';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
@@ -8,26 +7,12 @@ import { controllerActionClaimSchema, analysisSourceIdentity } from '@malm/eval-
 import { analyses } from '../database/tables/analyses.ts';
 import { analysisAnchorSchema, analysisRowSchema } from './analysis.schema.ts';
 import { analysisPrefix } from './artifacts.ts';
-import { scopeControllerConnections } from '../executions/controller/credential-gates.ts';
+import { scopeControllerSecrets } from '../executions/controller/credential-gates.ts';
 
 export const analysisReaderUnsupportedMessage =
   'ANALYSIS_READER_UNSUPPORTED: install the release with ready-source readers and retry.';
 export const analysisReadyCancelledMessage =
   'Execution cancellation blocked the ready analysis before model launch.';
-/**
- * Non-actionable marker while a restart-interrupted analysis only recovers its recorded output.
- * Admission refuses a new request while the row is `recovery_required`, so it must not offer a
- * resubmit command yet.
- */
-export const analysisRestartInterimMessage =
-  "Interrupted by a platform restart; recovering the analyst's output.";
-/**
- * Recovery marker left when a launched reviewer stopped without recorded output. The next
- * controller rereads this row to recover the original pod's output; no model replay is authorized.
- */
-export const analysisOutputRecoveryMessage =
-  'Original reviewer output needs recovery; no model replay is authorized.';
-
 /** The installed release names every analysis source kind its readers understand. */
 export const analysisReaderInstalled = (
   manifest: { analysis_sources?: readonly string[] | undefined },
@@ -35,25 +20,13 @@ export const analysisReaderInstalled = (
 ) => source === 'finalized' || manifest.analysis_sources?.includes('ready') === true;
 
 /**
- * A ready job freezes its own model grant; the parent's later cancellation only stops it before
- * the launch. A finalized job keeps its existing analysis-owned cancellation rule.
+ * A ready job is cancelled with its execution before its analyst starts. A finalized job keeps
+ * its existing analysis-owned cancellation rule.
  */
 export const readyAnalysisBlocked = (
   source: z.infer<typeof analysisRowSchema>['source'],
-  launched: boolean,
   executionCancelled: boolean,
-) => 'kind' in source && executionCancelled && !launched;
-
-export const analysisReviewerContext = (
-  scope: Pick<
-    z.infer<typeof controllerActionClaimSchema>,
-    'org_id' | 'execution_id' | 'request_id'
-  >,
-) =>
-  v5(
-    `https://malmhq.com/orgs/${scope.org_id}/executions/${scope.execution_id}/analyses/${scope.request_id}`,
-    v5.URL,
-  );
+) => 'kind' in source && executionCancelled;
 
 export const analysisControllerScope = (
   row: z.infer<typeof analysisRowSchema>,
@@ -75,7 +48,7 @@ export const withAnalysisController = <T>(
   options: { exclusiveOrganization?: boolean } = {},
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       options.exclusiveOrganization
         ? sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR UPDATE`
@@ -94,29 +67,25 @@ export const withAnalysisController = <T>(
       row.controller_id !== scope.controller_id ||
       row.execution_id !== scope.execution_id ||
       analysisSourceIdentity(row.source).evaluation_id !== scope.evaluation_id ||
-      scope.action_revision !== 1 ||
-      !row.lease_expires_at ||
-      row.lease_expires_at.getTime() <= Date.now()
+      scope.action_revision !== 1
     ) {
       throw new ApiError(
         409,
         'ANALYSIS_OWNER_LOST',
-        'Analysis ownership expired. Retain its original reviewer and model allocation.',
+        'Analysis ownership changed. Retain its original reviewer and model allocation.',
       );
     }
     return work(client, row);
   });
 
-export const pendingAnalyses = async (pool: Database, controllerId: string) => {
-  const candidates = await pool.execute(
-    sql`SELECT * FROM malm.pending_controller_analyses(${controllerId}::uuid, 8)`,
-  );
+export const pendingAnalyses = async (pool: Database) => {
+  const candidates = await pool.execute(sql`SELECT * FROM malm.pending_controller_analyses(8)`);
   const rows = await Promise.all(
     candidates.rows.map(async (candidate) => {
       const orgId = String(candidate['org_id']);
       const analysisId = String(candidate['analysis_id']);
       return pool.transaction(async (client) => {
-        await scopeControllerConnections(client, orgId);
+        await scopeControllerSecrets(client, orgId);
         const found = await client
           .select()
           .from(analyses)
@@ -124,13 +93,8 @@ export const pendingAnalyses = async (pool: Database, controllerId: string) => {
             and(
               eq(analyses.org_id, orgId),
               eq(analyses.id, analysisId),
-              sql`((${analyses.status}='queued' AND ${analyses.controller_id} IS NULL
-              AND EXISTS(SELECT 1 FROM malm.organizations o WHERE o.id=${analyses.org_id} AND o.status='active')) OR
-              (${analyses.controller_id}=${controllerId} AND
-                (${analyses.status} IN ('preparing','running') OR
-                 (${analyses.status} IN ('completed','error','cancelled') AND ${analyses.released_at} IS NULL) OR
-                 (${analyses.status}='recovery_required' AND
-                  ${analyses.message} IN (${analysisRestartInterimMessage},${analysisOutputRecoveryMessage})))))`,
+              eq(analyses.status, 'queued'),
+              isNull(analyses.controller_id),
             ),
           );
         return found[0] ? analysisRowSchema.parse(found[0]) : null;
@@ -147,9 +111,9 @@ export const claimAnalysis = async (
   artifact: string,
 ) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, row.org_id);
+    await scopeControllerSecrets(client, row.org_id);
     const eligible = await client.execute(
-      sql`SELECT id FROM malm.organizations WHERE id=${row.org_id} AND ((${row.status}<>'queued') OR (status='active')) FOR SHARE`,
+      sql`SELECT id FROM malm.organizations WHERE id=${row.org_id} AND status='active' FOR SHARE`,
     );
     if (!eligible.rows.length) {
       return null;
@@ -158,20 +122,18 @@ export const claimAnalysis = async (
       .update(analyses)
       .set({
         controller_id: controllerId,
-        artifact_sha256: row.artifact_sha256 ?? artifact,
-        lease_expires_at: sql`clock_timestamp()+interval '60 seconds'`,
-        ...(row.status === 'queued'
-          ? { claimed_at: sql`COALESCE(claimed_at,clock_timestamp())` }
-          : {}),
-        status: row.status === 'queued' ? 'preparing' : row.status,
+        artifact_sha256: artifact,
+        claimed_at: sql`COALESCE(claimed_at,clock_timestamp())`,
+        status: 'preparing',
         updated_at: new Date(),
       })
       .where(
         and(
           eq(analyses.org_id, row.org_id),
           eq(analyses.id, row.id),
-          eq(analyses.status, row.status),
-          sql`current_user='malm_controller' AND (${analyses.controller_id} IS NULL OR ${analyses.controller_id}=${controllerId})`,
+          eq(analyses.status, 'queued'),
+          sql`current_user='malm_controller'`,
+          isNull(analyses.controller_id),
         ),
       )
       .returning();
@@ -190,7 +152,7 @@ export const refuseUnsupportedReadyAnalysis = async (
     return false;
   }
   const refused = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, row.org_id);
+    await scopeControllerSecrets(client, row.org_id);
     return client.execute(sql`UPDATE malm.analyses
       SET status='error',message=${analysisReaderUnsupportedMessage},finished_at=clock_timestamp(),released_at=clock_timestamp(),updated_at=clock_timestamp()
       WHERE org_id=${row.org_id} AND id=${row.id} AND status='queued' AND controller_id IS NULL AND source->>'kind'='ready'
@@ -205,28 +167,18 @@ export const analysisExecutionCancelled = async (
   scope: Pick<z.infer<typeof controllerActionClaimSchema>, 'org_id' | 'execution_id'>,
 ) => {
   const result = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     return client.execute(sql`SELECT cancel_requested_at IS NOT NULL AS cancelled FROM malm.executions
       WHERE org_id=${scope.org_id} AND id=${scope.execution_id}`);
   });
   return result.rows[0]?.['cancelled'] === true;
 };
 
-export const renewAnalysis = async (
+/** Read the claimed row, refusing it once another controller owns it. */
+export const readOwnedAnalysis = async (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
-) =>
-  withAnalysisController(pool, scope, async (client, row) => {
-    const renewed = await client
-      .update(analyses)
-      .set({
-        lease_expires_at: sql`clock_timestamp()+interval '60 seconds'`,
-        updated_at: new Date(),
-      })
-      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)))
-      .returning();
-    return analysisRowSchema.parse(renewed[0]);
-  });
+) => withAnalysisController(pool, scope, (_client, row) => Promise.resolve(row));
 
 export const reserveAnalysisPublication = (
   pool: Database,
@@ -238,7 +190,7 @@ export const reserveAnalysisPublication = (
     pool,
     scope,
     async (client, row) => {
-      if (row.status !== 'preparing' || row.cancel_requested_at || row.reviewer?.launch_requested) {
+      if (row.status !== 'preparing' || row.cancel_requested_at) {
         throw new Error('Analysis publication must be reserved before model launch.');
       }
       if (row.reserved_bytes === bytes && row.reserved_operations === operations) {
@@ -334,10 +286,9 @@ export const finishAnalysis = (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
   result: {
-    status: 'completed' | 'error' | 'cancelled' | 'recovery_required';
+    status: 'completed' | 'error' | 'cancelled';
     output?: z.infer<typeof checkpointReferenceSchema>;
     message?: string;
-    released?: boolean;
   },
 ) =>
   withAnalysisController(pool, scope, async (client, row) => {
@@ -360,15 +311,6 @@ export const finishAnalysis = (
         );
       }
     }
-    if (
-      result.released &&
-      row.reviewer?.placement_requested === true &&
-      !row.reviewer.release_proof
-    ) {
-      throw new Error(
-        'ANALYSIS_REVIEWER_HELD: Retain analysis storage until its reviewer release is acknowledged.',
-      );
-    }
     const now = new Date();
     await client
       .update(analyses)
@@ -379,10 +321,9 @@ export const finishAnalysis = (
         finished_at: now,
         ...(result.output && !row.output ? { output_committed_at: sql`clock_timestamp()` } : {}),
         updated_at: now,
-        released_at: result.released ? now : row.released_at,
-        ...(result.output || result.released
-          ? { reserved_bytes: 0n, reserved_operations: 0n }
-          : {}),
+        released_at: now,
+        reserved_bytes: 0n,
+        reserved_operations: 0n,
       })
       .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
   });

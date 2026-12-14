@@ -18,6 +18,7 @@ import {
 import { reader } from '../../../supervision/capture/files.ts';
 import { scenarioResult } from '../../../grading/shared/scenario-result.ts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
+import { configuredRequirements } from '../../../grading/shared/configured-requirements.ts';
 import { harborTrajectorySchema } from '../../../evidence/harbor/schemas/trajectory.schema.ts';
 import { toEvaluationTraceArtifact } from '../../artifacts/evaluation/evaluation-trace.ts';
 import { prepareBundleAnalysis } from '../bundles/prepare.ts';
@@ -97,7 +98,7 @@ export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationS
         (grade.execution_id !== trial.execution_id ||
           grade.trial_id !== trial.trial_id ||
           canonicalJson(toJsonValue(grade.checks.requirements)).hash !==
-            canonicalJson(toJsonValue(scenario.requirements)).hash)
+            canonicalJson(toJsonValue(configuredRequirements(scenario))).hash)
       ) {
         throw new Error('Analysis grade differs from its original scenario.');
       }

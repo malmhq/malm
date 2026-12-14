@@ -193,13 +193,6 @@ export const evalErrors = {
     hint: 'Restore the local evaluation runtime and check its executable permissions before retrying.',
     context: { path },
   }),
-  preparedImageUnavailable: (): RunError => ({
-    code: 'EVAL_PREPARED_IMAGE_UNAVAILABLE',
-    stage: 'readiness',
-    message:
-      'Docker could not verify the exact prepared image. Docker may be unavailable or the image may have been deleted. No execution was created.',
-    hint: 'Start Docker and retry the readiness check. If the image was deleted, rerun evaluation setup. A newer image with the same tag does not replace this candidate.',
-  }),
   modelAdmissionRefused: (reason: string): RunError => ({
     code: 'EVAL_MODEL_ADMISSION_REFUSED',
     stage: 'execution',

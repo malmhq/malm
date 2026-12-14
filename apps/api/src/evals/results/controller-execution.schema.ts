@@ -27,5 +27,4 @@ export const controllerExecutionResultRowSchema = controllerExecutionSnapshotSch
   input_manifest: inputReferenceSchema,
   selection_manifest: trialSelectionManifestSchema.nullable(),
   preparation: preparedEvalCandidateSchema.nullable(),
-  prepared_image_present: z.boolean(),
 });

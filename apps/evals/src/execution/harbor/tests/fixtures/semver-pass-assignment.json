@@ -9,7 +9,7 @@
       "repetition": 1,
       "model_credential": {
         "credential_env": "TRIAL_MODEL_KEY",
-        "base_url": "https://gateway.example/v1"
+        "base_url": "https://model.example/v1"
       }
     }
   ]

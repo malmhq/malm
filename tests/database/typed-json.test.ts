@@ -16,12 +16,6 @@ const importedSchemaFiles = [
     new URL('../../apps/api/src/evals/executions/controller/ownership.schema.ts', import.meta.url),
   ),
   fileURLToPath(
-    new URL('../../apps/api/src/evals/model-gateway/prices.schema.ts', import.meta.url),
-  ),
-  fileURLToPath(
-    new URL('../../apps/api/src/evals/model-gateway/gateway.schema.ts', import.meta.url),
-  ),
-  fileURLToPath(
     new URL(
       '../../packages/eval-contracts/src/config/eval-requirements.schema.ts',
       import.meta.url,
@@ -93,11 +87,8 @@ describe('typed JSON columns', () => {
     }
     expect(offenders).toStrictEqual([
       '/apps/api/src/evals/executions/controller/ownership.schema.ts uses z.json()',
-      '/apps/api/src/evals/model-gateway/prices.schema.ts uses z.json()',
-      '/apps/api/src/evals/model-gateway/prices.schema.ts uses z.unknown()',
       '/packages/eval-contracts/src/config/eval-requirements.schema.ts uses z.json()',
       '/packages/eval-contracts/src/platform/checkpoint.schema.ts uses z.json()',
-      '/packages/eval-contracts/src/platform/controller/runtime.schema.ts uses z.json()',
     ]);
   });
 });
@@ -105,14 +96,9 @@ describe('typed JSON columns', () => {
 describe('row level security', () => {
   test('every malm table enables RLS and every tenant table has the API policy', () => {
     expect(malmTables.length).toBeGreaterThan(0);
-    // The price catalog is global reference data: it holds no tenant rows.
-    const globalTables = new Set(['model_prices', 'model_price_syncs']);
-    // The API has no grant on these tables, so it must not carry a policy for them.
-    const noApiAccess = new Set(['report_timings', 'model_grants']);
-    const missingRls = malmTables
-      .filter((table) => !globalTables.has(table.name))
-      .filter((table) => !table.enableRLS)
-      .map((table) => table.name);
+    // The API has no grant on report_timings, so it must not carry a policy for it.
+    const noApiAccess = new Set(['report_timings']);
+    const missingRls = malmTables.filter((table) => !table.enableRLS).map((table) => table.name);
     expect(missingRls).toStrictEqual([]);
 
     const missingTenantPolicy = malmTables

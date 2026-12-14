@@ -1,36 +1,24 @@
-import { ApiError } from '@malm/contracts';
-import { ChildPodError } from './runtime/child-access.ts';
-import type { pendingControllerActionRecoveries } from './actions/ownership.ts';
+import type { z } from 'zod';
+import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { ControllerLoop } from './loop-state.ts';
-import { availableSavedReviewers } from './parent-claims.ts';
 import { runControllerPreparation } from './preparation/main.ts';
 import { runControllerReport } from './report/main.ts';
+import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { closeExhaustedAutomaticReview, runControllerSaved } from './saved/main.ts';
 
 const automaticReviewAttempts = 3;
 
-type HeldParentActions = Awaited<ReturnType<typeof pendingControllerActionRecoveries>>;
+type ParentAction = z.infer<typeof controllerExecutionActionSchema>;
 
-/** Reserve the action's resources (saved reviewers re-sized on recovery) and log a review start. */
-const reserveParentAction = async (
+/** Track the action's key and log a review start. */
+const reserveParentAction = (
   loop: ControllerLoop,
-  {
-    action,
-    held,
-    key,
-  }: { action: HeldParentActions[number]; held: HeldParentActions; key: string },
+  { action, key }: { action: ParentAction; key: string },
 ) => {
   const { parentActions } = loop;
   const reviewTrial = action.automatic_trial_id;
-  const concurrency =
-    action.phase === 'saved' && action.resources.concurrency > 1 && held.includes(action)
-      ? await availableSavedReviewers(loop, action.resources)
-      : action.resources.concurrency;
-  parentActions.set(key, {
-    ...action,
-    resources: { ...action.resources, concurrency: Math.max(1, concurrency) },
-  });
+  parentActions.add(key);
   if (reviewTrial) {
     console.log(
       JSON.stringify({
@@ -38,54 +26,55 @@ const reserveParentAction = async (
         state: 'started',
         execution_id: action.scope.execution_id,
         trial_id: reviewTrial,
-        active_reviews: activeAutomaticReviews(parentActions.keys()),
+        active_reviews: activeAutomaticReviews(parentActions),
       }),
     );
   }
-  return concurrency;
 };
 
-/** Count an automatic review failure; close the review once it exhausts its attempts. */
-const recordAutomaticReviewFailure = async (
+/**
+ * A failed job runs again from the start: reset it in place. An automatic review that has
+ * failed too often is closed as failed instead, so its execution can settle.
+ */
+const settleFailedParentAction = async (
   loop: ControllerLoop,
-  {
-    action,
-    key,
-    reviewTrial,
-  }: { action: HeldParentActions[number]; key: string; reviewTrial: string },
+  { action, key, reviewTrial }: { action: ParentAction; key: string; reviewTrial: string | null },
 ) => {
   const { config, pool, automaticReviewFailures, report } = loop;
-  const failures = (automaticReviewFailures.get(key) ?? 0) + 1;
-  automaticReviewFailures.set(key, failures);
-  if (failures >= automaticReviewAttempts) {
-    // A re-claimed review is never eligible again, so more retries only repeat the failure.
-    await closeExhaustedAutomaticReview(config, pool, action)
-      .then((closed) => {
-        if (closed) {
-          automaticReviewFailures.delete(key);
-          console.error(
-            JSON.stringify({
-              event: 'controller_automatic_review',
-              state: 'failed',
-              code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
-              message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
-              execution_id: action.scope.execution_id,
-              trial_id: reviewTrial,
-              controller_id: action.scope.controller_id,
-            }),
-          );
-        }
-      })
-      .catch((closeError: unknown) => report(closeError, action.scope, reviewTrial));
+  const failures = reviewTrial ? (automaticReviewFailures.get(key) ?? 0) + 1 : 0;
+  if (reviewTrial) {
+    automaticReviewFailures.set(key, failures);
+  }
+  try {
+    if (failures >= automaticReviewAttempts) {
+      await closeExhaustedAutomaticReview(pool, action);
+      automaticReviewFailures.delete(key);
+      console.error(
+        JSON.stringify({
+          event: 'controller_automatic_review',
+          state: 'failed',
+          code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
+          message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
+          execution_id: action.scope.execution_id,
+          trial_id: reviewTrial,
+          controller_id: action.scope.controller_id,
+        }),
+      );
+      return;
+    }
+    await requeueAction(config, pool, {
+      org_id: action.scope.org_id,
+      execution_id: action.scope.execution_id,
+      trial_id: reviewTrial,
+      ownedBy: config.CONTROLLER_ID,
+    });
+  } catch (settleError) {
+    await report(settleError, action.scope, reviewTrial ?? undefined);
   }
 };
 
 /** Run a claimed parent action and back its key off after a failure. */
-export const launchParentAction = async (
-  loop: ControllerLoop,
-  action: HeldParentActions[number],
-  held: HeldParentActions,
-) => {
+export const launchParentAction = (loop: ControllerLoop, action: ParentAction) => {
   const {
     config,
     pool,
@@ -97,19 +86,19 @@ export const launchParentAction = async (
     automaticReviewFailures,
     report,
   } = loop;
-  const reviewTrial = action.automatic_trial_id;
+  const reviewTrial = action.automatic_trial_id ?? null;
   const key = reviewTrial
     ? automaticReviewKey(action.scope.execution_id, reviewTrial)
     : 'parent:' + action.scope.execution_id;
   let retryDelay = reviewTrial ? 0 : 10000;
-  const concurrency = await reserveParentAction(loop, { action, held, key });
+  reserveParentAction(loop, { action, key });
   const job = (
     action.phase === 'preparation'
       ? runControllerPreparation({ config, pool, store, action, signal: shutdown.signal })
       : action.phase === 'saved'
         ? runControllerSaved({ config, pool, store }, action, {
             signal: shutdown.signal,
-            concurrency,
+            concurrency: Math.max(1, action.resources.concurrency),
           })
         : runControllerReport({ config, pool, store, action, signal: shutdown.signal })
   )
@@ -119,16 +108,7 @@ export const launchParentAction = async (
     .catch(async (error: unknown) => {
       retryDelay = 10000;
       await report(error, action.scope, reviewTrial ?? undefined);
-      if (reviewTrial) {
-        // No room in the cluster is a wait, not a failure: retry without spending an attempt.
-        // Any other failure counts, uncertain reviewers included: the next attempts capture and
-        // rerun them offline, and an exhausted review closes failed so its execution can settle.
-        if (!(error instanceof ChildPodError && error.code === 'CHILD_POD_UNSCHEDULABLE')) {
-          await recordAutomaticReviewFailure(loop, { action, key, reviewTrial });
-        }
-      } else if (error instanceof ApiError && error.code === 'REVIEW_RECOVERY_REQUIRED') {
-        retryDelay = 3600000;
-      }
+      await settleFailedParentAction(loop, { action, key, reviewTrial });
     })
     .finally(() => {
       parentActions.delete(key);
@@ -140,7 +120,7 @@ export const launchParentAction = async (
             state: 'finished',
             execution_id: action.scope.execution_id,
             trial_id: reviewTrial,
-            active_reviews: activeAutomaticReviews(parentActions.keys()),
+            active_reviews: activeAutomaticReviews(parentActions),
           }),
         );
       }

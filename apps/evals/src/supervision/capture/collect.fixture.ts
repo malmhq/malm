@@ -90,7 +90,6 @@ export const scope = (trial = trialId) => ({
   attempt: 1,
   request_id: requestId,
   controller_id: controllerId,
-  controller_epoch: 1,
 });
 
 /** One controller attempt on disk, laid out where the collector expects it. */
@@ -99,7 +98,7 @@ export const attemptFixture = async (status: 'failed' | 'completed' | 'unknown' 
   const controllerDirectory = join(root, controllerId);
   const attempt = join(controllerDirectory, 'runs', executionId, trialId, '1');
   const directory = join(attempt, 'runtime', 'run');
-  const spool = join(attempt, 'capture-runtime', 'checkpoint');
+  const spool = join(attempt, 'capture', 'sealed');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await mkdir(dirname(spool), { mode: 0o700 });
   const write = async (path: string, body: Buffer | string, base = directory) => {
@@ -124,7 +123,6 @@ export const attemptFixture = async (status: 'failed' | 'completed' | 'unknown' 
       preparation_sha256: hash(execution.candidate),
       release_hash: 'd'.repeat(64),
       protocol: 'trial_capture_v1',
-      owner_epoch: 1,
     },
     selected_trials: [selected],
     secrets: [],

@@ -22,7 +22,6 @@ export const preparationOptionsSchema = z
         evaluation_id: z.uuid(),
         execution_id: z.uuid(),
         request_id: z.uuid(),
-        owner_epoch: z.number().int().positive(),
         config_sha256: sha256Schema,
         input_sha256: sha256Schema,
       })
@@ -65,15 +64,14 @@ export const workerPreparationRequestSchema = z
     if (
       value.config.evaluation_id !== value.evaluation_id ||
       value.input_directory !== `${root}/inputs` ||
-      value.preparation_directory !==
-        `${root}/supervisor/preparations/${String(value.owner_epoch)}-${value.request_id}` ||
+      value.preparation_directory !== `${root}/supervisor/preparations/${value.request_id}` ||
       (value.frozen_baseline &&
         value.frozen_baseline.checkpoint.key !==
           `orgs/${value.org_id}/evaluations/${value.evaluation_id}/executions/${value.execution_id}/checkpoints/${value.frozen_baseline.manifest_sha256}/manifest.json`)
     ) {
       context.addIssue({
         code: 'custom',
-        message: 'Preparation paths must belong to this exact execution request and epoch.',
+        message: 'Preparation paths must belong to this exact execution request.',
       });
     }
   });

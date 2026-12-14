@@ -4,7 +4,6 @@ import { gradeWorkRequestSchema } from '../execution.schema.ts';
 
 export const workerGradeCheckpointSchema = workerSavedCheckpointBaseSchema.safeExtend({
   kind: z.literal('grade'),
-  source_owner_epoch: z.number().int().positive(),
   baseline: gradeWorkRequestSchema.shape.baseline,
   result_revision: z.uuid().optional(),
   status: z.enum(['completed', 'failed', 'cancelled']),

@@ -2,7 +2,6 @@ import { chmod, readFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { controllerComputeWorkspace } from '@malm/eval-contracts';
 import { CaptureError } from './capture.schema.ts';
 import { collectTrialCheckpoint } from './collect.ts';
 import {
@@ -95,23 +94,10 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
     ['controller directory', { controller_directory: '/var/lib/elsewhere' }],
     ['run directory', { directory: '/var/lib/malm-controller/runtime/run' }],
     ['spool directory', { spool_directory: '/var/lib/malm-controller/spool' }],
-    ['compute workspace', { compute_workspace: true as const }],
   ])('a mismatched %s is outside the attempt scope', async (_name, change) => {
     const attempt = await fixture();
     await expect(
       collectTrialCheckpoint({ ...attempt.collection, ...change }),
-    ).rejects.toStrictEqual(failure('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'));
-  });
-
-  test('a compute capture outside the compute workspace is refused', async () => {
-    const attempt = await fixture();
-    await expect(
-      collectTrialCheckpoint({
-        ...attempt.collection,
-        compute_workspace: true,
-        controller_directory: controllerComputeWorkspace,
-        directory: join(controllerComputeWorkspace, 'elsewhere'),
-      }),
     ).rejects.toStrictEqual(failure('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'));
   });
 

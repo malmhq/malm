@@ -159,6 +159,7 @@ export const usePublicationFlow = () => {
       pool: api,
       verifyBuiltInApiKey: verify,
       storage: { store: s3().store, bucket: privateBucket },
+      secrets: cipher,
       publication: {
         bucket: publicationBucket,
         resolveSecrets: publicationSecretResolver({
@@ -263,7 +264,6 @@ export const usePublicationFlow = () => {
     const manifest = workerCheckpointSchema.parse({
       execution_id: executionId,
       request_id: executionRequestId,
-      owner_epoch: 1,
       worker_id: workerId,
       schema_version: 1,
       org_id: orgA,

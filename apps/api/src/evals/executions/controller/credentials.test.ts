@@ -9,13 +9,9 @@ import {
   lockedAction,
   pool,
   resetCredentialHost,
-  resolve,
   scopeFor,
 } from './credentials.fixture.ts';
 
-vi.mock('node:dns/promises', async () => ({
-  lookup: (await import('./credentials.fixture.ts')).host.lookup,
-}));
 vi.mock('../../../secrets/encryption.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   loadSecretCipher: (await import('./credentials.fixture.ts')).host.loadCipher,
@@ -42,7 +38,7 @@ vi.mock('./actions/ownership.ts', async (importOriginal) => ({
   withControllerAction: (await import('./credentials.fixture.ts')).host.withAction,
 }));
 vi.mock('./credential-gates.ts', async () => ({
-  scopeControllerConnections: (await import('./credentials.fixture.ts')).host.scopeConnections,
+  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeConnections,
 }));
 vi.mock('../../secrets.ts', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -94,7 +90,6 @@ test('a connection field is delivered with its approved origin and never the sto
       }),
     },
   ]);
-  resolve({ 'example.invalid': ['203.0.113.10'] });
   const database = pool();
   try {
     const result = await deliver(database, scope, evaluation);
@@ -103,7 +98,6 @@ test('a connection field is delivered with its approved origin and never the sto
       candidate_env: ['TARGET'],
       secrets: ['target-secret'],
       policy: [],
-      egress: [{ address: '203.0.113.10', port: 443, hosts: ['example.invalid'] }],
     });
   } finally {
     await database.$client.end();
@@ -140,7 +134,6 @@ test('an HTTP MCP header credential is delivered like a stdio one and redacted',
       }),
     },
   ]);
-  resolve({ 'mcp.linear.app': ['203.0.113.11'] });
   const database = pool();
   try {
     const result = await deliver(database, scope, evaluation);
@@ -148,7 +141,6 @@ test('an HTTP MCP header credential is delivered like a stdio one and redacted',
       environment: { LINEAR_KEY: 'linear-secret' },
       candidate_env: ['LINEAR_KEY'],
       secrets: ['linear-secret'],
-      egress: [{ address: '203.0.113.11', port: 443, hosts: ['mcp.linear.app'] }],
     });
   } finally {
     await database.$client.end();
@@ -179,7 +171,6 @@ test('a preparation claim resolves a stored static connection into its environme
       }),
     },
   ]);
-  resolve({ 'example.invalid': ['203.0.113.10'] });
   const database = pool();
   try {
     const result = await deliver(database, scope, evaluation);
@@ -187,9 +178,6 @@ test('a preparation claim resolves a stored static connection into its environme
     expect(result.candidate_env).toStrictEqual(['TARGET']);
     expect(result.secrets).toStrictEqual(['target-secret']);
     expect(result.policy).toStrictEqual([]);
-    expect(result.egress).toStrictEqual([
-      { address: '203.0.113.10', port: 443, hosts: ['example.invalid'] },
-    ]);
     // The action claim reads its connections through the action transaction, not the trial path.
     expect(host.withAction).toHaveBeenCalledWith(database, scope, expect.any(Function));
     expect(host.withAttempt).not.toHaveBeenCalled();
@@ -293,7 +281,7 @@ test('a preparation claim keeps SECRET_CHANGED for a revision that moved on', as
   }
 });
 
-test('a target credential cannot alias infrastructure or model-grant environment names', async () => {
+test('a target credential cannot alias infrastructure environment names', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
   const evaluation = evaluationFor({
@@ -304,7 +292,7 @@ test('a target credential cannot alias infrastructure or model-grant environment
   const database = pool();
   try {
     await expect(deliver(database, scope, evaluation)).rejects.toThrow(
-      'Target credentials cannot alias model grants or infrastructure environment names.',
+      'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
     expect(host.saveFact).not.toHaveBeenCalled();
   } finally {
@@ -429,7 +417,6 @@ test('a saved fact without a configured key file is returned without re-reading 
     candidate_env: ['TARGET'],
     secrets: ['stored-value'],
     policy: [],
-    egress: [],
   };
   // Match the saved fact to the current config hash so it is reused as-is.
   existing.config_sha256 = canonicalJson(toJsonValue(evaluation)).hash;

@@ -16,6 +16,39 @@ const harborStderrLimit = 8 * 1024;
 // The detail is embedded in a message the error layer cuts at 512 chars from the head.
 const harborFailureLimit = 300;
 const harborNoise = /LiteLLM.*model cost map/iu;
+// Harbor starts commands inside sandboxes with its own process environment. An
+// assignment carries trial secrets only, so the script directory and home the
+// image's `docker` and Compose plugin live under must be added here.
+const harborBaselineEnvironment = {
+  HOME: '/tmp',
+  PATH: '/usr/local/bin:/usr/bin:/bin',
+};
+const runtimeFiles: [string, string][] = [
+  ['execution/connections/files.mjs', 'connection-files.mjs'],
+  ['execution/proxies/mcp-forwarder.mjs', 'mcp-forwarder.mjs'],
+  ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
+  ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],
+  ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],
+  ['execution/harbor/harbor-e2b-environment.py', 'harbor-e2b-environment.py'],
+  ['execution/harbor/handoff/harbor-task-handoff.py', 'harbor-task-handoff.py'],
+  ['execution/harbor/harbor-agents.py', 'harbor-agents.py'],
+  ['agents/codex/mcp-readiness.mjs', 'codex-mcp-readiness.mjs'],
+];
+
+type HarborLaunchInput = {
+  directory: string;
+  workspaceDirectory: string;
+  environment: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+  trialIds?: string[];
+  agentIndexes?: number[];
+  redactValues?: readonly string[];
+  handleRequest: (value: JsonValue, requestId: string) => Promise<JsonValue>;
+  cancelRequests: (error: Error) => void;
+  onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
+  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>;
+  onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
+};
 
 /** One bounded, control-free, redacted line naming why the Harbor process exited. */
 export const harborExitDetail = (
@@ -27,65 +60,33 @@ export const harborExitDetail = (
     .split('\n')
     .filter((line) => !harborNoise.test(line))
     .join('\n')
-    .replace(/\p{Cc}+/gu, ' ')
-    .replace(/\s+/gu, ' ')
+    .replaceAll(/\p{Cc}+/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
     .trim()
     .slice(-harborFailureLimit);
   return 'runtime job exited ' + String(code ?? 'unknown') + (tail ? ': ' + tail : '');
 };
 
-export const launchHarbor = async (input: {
-  directory: string;
-  workspaceDirectory: string;
-  environment: NodeJS.ProcessEnv;
-  signal?: AbortSignal;
-  trialIds?: string[];
-  agentIndexes?: number[];
-  redactValues?: readonly string[];
-  handleRequest: (value: JsonValue, requestId: string) => Promise<JsonValue>;
-  cancelRequests: (error: Error) => void;
-  onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
-  onTrialCompleted?: (trial: TrialRecord) => Promise<void>;
-}): Promise<'completed' | 'cancelled'> => {
-  if (input.signal?.aborted) {
-    return 'cancelled';
-  }
-  const runtimeFiles: [string, string][] = [
-    ['execution/connections/files.mjs', 'connection-files.mjs'],
-    ['execution/proxies/mcp-forwarder.mjs', 'mcp-forwarder.mjs'],
-    ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
-    ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],
-    ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],
-    ['execution/harbor/harbor-kubernetes-environment.py', 'harbor-kubernetes-environment.py'],
-    ['execution/harbor/harbor-model-gateway.py', 'harbor-model-gateway.py'],
-    ['execution/harbor/handoff/harbor-task-handoff.py', 'harbor-task-handoff.py'],
-    ['execution/harbor/harbor-agents.py', 'harbor-agents.py'],
-    ['agents/codex/mcp-readiness.mjs', 'codex-mcp-readiness.mjs'],
-  ];
+const copyRuntimeFiles = async (directory: string) => {
   for (const [source, name] of runtimeFiles) {
-    await copyFile(evaluationRuntimeFile(source), join(input.directory, name));
+    await copyFile(evaluationRuntimeFile(source), join(directory, name));
   }
-  const recordEvent = await createTrialLifecycleRecorder(
-    input.workspaceDirectory,
-    input.trialIds,
-    input.agentIndexes,
-    input.onTrialCompleted,
-  );
-  const child = spawn(
-    harborPython(),
-    [join(input.directory, 'harbor-launcher.py'), input.directory],
-    {
-      env: {
-        ...input.environment,
-        PYTHONUNBUFFERED: '1',
-        // The runtime has no egress; never fetch the model cost map.
-        LITELLM_LOCAL_MODEL_COST_MAP: 'True',
-      },
-      // FD 3 is a private duplex event/acknowledgement channel. Harbor logs cannot
-      // become lifecycle messages, and no resolved credentials travel in events.
-      stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
+};
+
+/** Spawn Harbor and keep only a bounded tail of its stderr for failure details. */
+const startHarbor = (directory: string, environment: NodeJS.ProcessEnv) => {
+  const child = spawn(harborPython(), [join(directory, 'harbor-launcher.py'), directory], {
+    env: {
+      ...harborBaselineEnvironment,
+      ...environment,
+      PYTHONUNBUFFERED: '1',
+      // The runtime has no egress; never fetch the model cost map.
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True',
     },
-  );
+    // FD 3 is a private duplex event/acknowledgement channel. Harbor logs cannot
+    // become lifecycle messages, and no resolved credentials travel in events.
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
+  });
   // The controller reads this process's stderr after the job exits, so keep a
   // bounded tail of Harbor's own diagnostic instead of discarding it.
   let harborStderr = '';
@@ -93,9 +94,6 @@ export const launchHarbor = async (input: {
   child.stderr?.on('data', (chunk: string) => {
     harborStderr = (harborStderr + chunk).slice(-harborStderrLimit);
   });
-  const abort = () => {
-    child.kill('SIGINT');
-  };
   const closed = new Promise<number | string | null>((resolve, reject) => {
     child.once('error', () => {
       reject(
@@ -109,7 +107,49 @@ export const launchHarbor = async (input: {
       resolve(code ?? signal);
     });
   });
+  return { child, closed, stderr: () => harborStderr };
+};
+
+/** Record the running launcher so a later recovery can find and stop it. */
+const recordLauncherOwner = async (workspaceDirectory: string, pid: number | undefined) => {
+  if (!pid) {
+    return;
+  }
+  await writeFile(
+    join(workspaceDirectory, 'execution/launcher-owner.json'),
+    JSON.stringify({
+      version: 1,
+      pid,
+      owner_id: randomUUID(),
+      created_at: new Date().toISOString(),
+    }),
+    { mode: 0o600 },
+  );
+};
+
+/** Read Harbor's lifecycle events, stopping the runtime on a malformed event. */
+const openLifecycle = (
+  child: ReturnType<typeof startHarbor>['child'],
+  recordEvent: Awaited<ReturnType<typeof createTrialLifecycleRecorder>>,
+  input: HarborLaunchInput,
+) => {
   const channel = child.stdio[3];
+  const abort = () => {
+    // SIGTERM lets Harbor stop the sandbox and record the cancel; it ignores
+    // SIGINT for minutes on a blocked command. Harbor treats one SIGTERM as the end of
+    // the current step and goes on to the next, so repeat it, then kill.
+    child.kill('SIGTERM');
+    const escalation = [
+      setTimeout(() => child.kill('SIGTERM'), 10_000),
+      setTimeout(() => child.kill('SIGKILL'), 30_000),
+    ];
+    for (const timer of escalation) {
+      timer.unref();
+    }
+    child.once('close', () => {
+      escalation.forEach(clearTimeout);
+    });
+  };
   const consume = async () => {
     if (!(channel instanceof Duplex)) {
       throw new Error(
@@ -125,6 +165,7 @@ export const launchHarbor = async (input: {
         abort();
       },
       input.onTrialStart,
+      input.onTrialSandbox,
     );
   };
   // Attach rejection handlers immediately. A bad event stops Harbor, but we
@@ -134,51 +175,82 @@ export const launchHarbor = async (input: {
     abort();
     throw error;
   });
-  const finished = Promise.allSettled([closed, events]);
-  input.signal?.addEventListener('abort', abort, { once: true });
+  return { abort, events };
+};
+
+/** A rejected process or lifecycle stream means no reliable trial status was recorded. */
+const settledExitValue = (
+  finished: [PromiseSettledResult<number | string | null>, PromiseSettledResult<void>],
+) => {
+  const [exit, stream] = finished;
+  if (exit.status === 'rejected') {
+    throw exit.reason;
+  }
+  if (stream.status === 'rejected') {
+    throw stream.reason;
+  }
+  return exit.value;
+};
+
+const requireExitSuccess = (
+  code: number | string | null,
+  stderr: string,
+  secrets: readonly string[] = [],
+) => {
+  if (code === 0) {
+    return;
+  }
+  const detail = harborExitDetail(code, stderr, secrets);
+  // Keep one line the controller can read from the runtime's stderr when a
+  // claimed attempt leaves the runtime phase without a launch request.
+  process.stderr.write(detail + '\n');
+  throw new RuntimeExitError(
+    'The runtime exited unsuccessfully (' +
+      detail +
+      '). Inspect the saved runtime evidence and trial records for the cause; unfinished trials will be marked explicitly.',
+  );
+};
+
+const awaitHarbor = async (
+  input: HarborLaunchInput,
+  harbor: ReturnType<typeof startHarbor>,
+  lifecycle: ReturnType<typeof openLifecycle>,
+): Promise<'completed' | 'cancelled'> => {
+  const finished = Promise.allSettled([harbor.closed, lifecycle.events]);
+  input.signal?.addEventListener('abort', lifecycle.abort, { once: true });
   if (input.signal?.aborted) {
-    abort();
+    lifecycle.abort();
   }
   try {
-    if (child.pid) {
-      await writeFile(
-        join(input.workspaceDirectory, 'execution/launcher-owner.json'),
-        JSON.stringify({
-          version: 1,
-          pid: child.pid,
-          owner_id: randomUUID(),
-          created_at: new Date().toISOString(),
-        }),
-        { mode: 0o600 },
-      );
-    }
-    const [exit, stream] = await finished;
-    if (exit.status === 'rejected') {
-      throw exit.reason;
-    }
-    if (stream.status === 'rejected') {
-      throw stream.reason;
-    }
+    await recordLauncherOwner(input.workspaceDirectory, harbor.child.pid);
+    const code = settledExitValue(await finished);
     if (input.signal?.aborted) {
       return 'cancelled';
     }
-    if (exit.value !== 0) {
-      const detail = harborExitDetail(exit.value, harborStderr, input.redactValues ?? []);
-      // Keep one line the controller can read from the runtime's stderr when a
-      // claimed attempt leaves the runtime phase without a launch request.
-      process.stderr.write(detail + '\n');
-      throw new RuntimeExitError(
-        'The runtime exited unsuccessfully (' +
-          detail +
-          '). Inspect the saved runtime evidence and trial records for the cause; unfinished trials will be marked explicitly.',
-      );
-    }
+    requireExitSuccess(code, harbor.stderr(), input.redactValues);
     return 'completed';
   } catch (error) {
-    abort();
+    lifecycle.abort();
     await finished;
     throw error;
   } finally {
-    input.signal?.removeEventListener('abort', abort);
+    input.signal?.removeEventListener('abort', lifecycle.abort);
   }
+};
+
+export const launchHarbor = async (
+  input: HarborLaunchInput,
+): Promise<'completed' | 'cancelled'> => {
+  if (input.signal?.aborted) {
+    return 'cancelled';
+  }
+  await copyRuntimeFiles(input.directory);
+  const recordEvent = await createTrialLifecycleRecorder(
+    input.workspaceDirectory,
+    input.trialIds,
+    input.agentIndexes,
+    input.onTrialCompleted,
+  );
+  const harbor = startHarbor(input.directory, input.environment);
+  return awaitHarbor(input, harbor, openLifecycle(harbor.child, recordEvent, input));
 };

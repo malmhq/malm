@@ -60,20 +60,6 @@ const chargeSavedTransfer = async (
   );
 };
 
-/** Recovery stays under the review's original sealed invocation fingerprint. */
-const requireOriginalInvocation = async (
-  client: Transaction,
-  { scope, trial }: SavedReviewTarget,
-  invocation: string,
-) => {
-  const original = await client.execute(
-    sql`SELECT request_sha256 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial} FOR UPDATE`,
-  );
-  if (!/^[a-f0-9]{64}$/u.test(invocation) || original.rows[0]?.['request_sha256'] !== invocation) {
-    throw stale();
-  }
-};
-
 export const grantControllerSavedTransfer = (
   pool: Database,
   target: SavedActionTarget,
@@ -89,31 +75,6 @@ export const grantControllerSavedTransfer = (
     ) {
       throw stale();
     }
-    await chargeSavedTransfer(hold, target.scope, charge);
-  });
-
-/**
- * A recovered original output is charged only to its own review, under the original request
- * and sealed invocation fingerprints. It grants no launch or model authorization.
- */
-export const recoverControllerSavedTransfer = (
-  pool: Database,
-  target: SavedReviewTarget,
-  { invocation, ...charge }: Charge & { invocation: string },
-) =>
-  withSavedControllerAction(pool, target, async (hold) => {
-    const { client, action, owner } = hold;
-    requireTransferShape(action, charge);
-    if (
-      !action.automatic_trial_id ||
-      owner.source === 'action' ||
-      owner.trial_id !== target.trial ||
-      action.state !== 'unknown' ||
-      !action.request_sha256
-    ) {
-      throw stale();
-    }
-    await requireOriginalInvocation(client, target, invocation);
     await chargeSavedTransfer(hold, target.scope, charge);
   });
 
@@ -210,35 +171,6 @@ export const commitControllerSavedGrade = (pool: Database, scope: Scope, input: 
       ) {
         throw stale();
       }
-      await commitSavedHead(client, scope, head);
-    },
-  );
-
-/**
- * A recovered verified receipt is committed only to its own review, under the original request
- * and sealed invocation fingerprints. It grants no launch or model authorization.
- */
-export const recoverControllerSavedGrade = (
-  pool: Database,
-  scope: Scope,
-  { head: input, invocation }: { head: Head; invocation: string },
-) =>
-  withSavedControllerAction(
-    pool,
-    { scope, trial: input.trial_id },
-    async ({ client, action, owner }) => {
-      const head = controllerSavedTrialHeadSchema.parse(input);
-      if (
-        !action.automatic_trial_id ||
-        owner.source === 'action' ||
-        owner.trial_id !== head.trial_id ||
-        action.state !== 'unknown' ||
-        !sameJson(controllerActionClaimSchema.strip().parse(head), scope) ||
-        !action.request_sha256
-      ) {
-        throw stale();
-      }
-      await requireOriginalInvocation(client, { scope, trial: head.trial_id }, invocation);
       await commitSavedHead(client, scope, head);
     },
   );

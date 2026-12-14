@@ -1,8 +1,4 @@
 export const analysisAttemptErrorCodes = {
-  AI_PROVIDER_MISSING: {
-    status: 409,
-    meaning: 'No AI provider credential is set for the models this evaluation needs.',
-  },
   ANALYSIS_ACTIVE: {
     status: 409,
     meaning: 'An analysis is already active or needs recovery for this execution.',
@@ -17,7 +13,7 @@ export const analysisAttemptErrorCodes = {
   },
   ANALYSIS_OWNER_LOST: {
     status: 409,
-    meaning: 'The analysis owner lease expired before the review completed.',
+    meaning: 'The analysis is no longer owned by this controller.',
   },
   ANALYSIS_QUEUE_FULL: {
     status: 409,
@@ -51,10 +47,6 @@ export const analysisAttemptErrorCodes = {
     status: 409,
     meaning: 'Analysis requires a finalized, acknowledged controller report.',
   },
-  ATTEMPT_COORDINATION_TIMEOUT: {
-    status: 504,
-    meaning: 'Kubernetes coordination timed out; the original launch intent is retained.',
-  },
   ATTEMPT_LAUNCH_CONFLICT: {
     status: 409,
     meaning: 'The attempt already has a different launch intent.',
@@ -70,10 +62,6 @@ export const analysisAttemptErrorCodes = {
   ATTEMPT_START_UNCERTAIN: {
     status: 409,
     meaning: 'An uncertain attempt grant cannot be released as unstarted.',
-  },
-  ATTEMPT_STOP_UNCONFIRMED: {
-    status: 409,
-    meaning: 'Runtime stop proof is required before finalization.',
   },
   CLI_VERSION_UNSUPPORTED: {
     status: 426,

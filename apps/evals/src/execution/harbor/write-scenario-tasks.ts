@@ -12,11 +12,17 @@ import { writeScenarioPreparation } from '../scenarios/scenario-preparation.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
-const taskToml = (
-  candidate: PreparedEvalCandidate,
-  scenario: EvalScenario,
-  directMcp: boolean,
-): string => {
+const taskToml = ({
+  candidate,
+  scenario,
+  provider,
+  environmentNames,
+}: {
+  candidate: PreparedEvalCandidate;
+  scenario: EvalScenario;
+  provider: boolean;
+  environmentNames: readonly string[];
+}): string => {
   const mcp =
     candidate.kind === 'mcp-stdio'
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "stdio"\ncommand = ${quote(candidate.command)}\nargs = ${JSON.stringify(candidate.args)}\n`
@@ -39,9 +45,16 @@ const taskToml = (
   );
   const httpMcp =
     candidate.kind === 'mcp-http'
-      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth && !directMcp ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
+      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
       : '';
-  return `[task]\nname = "malm/eval"\n\n[environment]\ndocker_image = ${quote(runtime)}\nworkdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
+  // A provider resolves these names from the launcher's environment at sandbox
+  // creation, so every command the agent runs inherits the trial's secrets.
+  // Only the names travel; the values stay in the launcher process.
+  const providerEnvironment =
+    provider && environmentNames.length > 0
+      ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${name}}`)}`).join(', ')} }\n`
+      : '';
+  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
 export const writeScenarioTasks = async (input: {
@@ -51,8 +64,10 @@ export const writeScenarioTasks = async (input: {
   config: EvalConfig;
   candidate: PreparedEvalCandidate;
   retainPreparation?: boolean;
-  /** Kubernetes has no forwarder: the agent sends the MCP auth header itself. */
-  directMcp?: boolean;
+  /** A hosted provider builds the image from the shared definition, not from a task image. */
+  provider?: boolean;
+  /** The trial's own secret names a provider resolves into every sandbox command. */
+  environmentNames?: readonly string[];
 }): Promise<string[]> => {
   const tasks: string[] = [];
   const debriefTemplate = await readFile(
@@ -70,8 +85,8 @@ export const writeScenarioTasks = async (input: {
       evaluated_interface: evaluatedInterface,
       task_prompt: JSON.stringify(scenario.prompt),
     };
-    // Replace once: task text containing template markers must remain literal text.
-    const debriefInstruction = debriefTemplate.replace(
+    // Substitute each known marker; any other braces in the template stay literal.
+    const debriefInstruction = debriefTemplate.replaceAll(
       /\{\{(evaluated_interface|task_prompt)\}\}/gu,
       (match, name: string) => debriefContext[name] ?? match,
     );
@@ -92,7 +107,12 @@ export const writeScenarioTasks = async (input: {
     });
     await writeFile(
       join(task, 'task.toml'),
-      taskToml(input.candidate, scenario, input.directMcp ?? false),
+      taskToml({
+        candidate: input.candidate,
+        scenario,
+        provider: input.provider === true,
+        environmentNames: input.environmentNames ?? [],
+      }),
       { mode: 0o600 },
     );
     await writeFile(join(task, 'steps', 'task', 'instruction.md'), scenario.prompt, {

@@ -99,8 +99,6 @@ updates:
       - /apps/evals/src/execution/review/runtime
       - /apps/evals/src/preparation/interfaces/mcp-readiness
       - /apps/evals/src/preparation/runtime
-      - /infra/kubernetes/preparation
-      - /infra/kubernetes/trials/runtime
     # Majors (node 24, postgres 19) and Python minors (3.13+) are FOUND-243
     # group-10 holds that need their own migration; propose only same-line bumps.
     ignore:

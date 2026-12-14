@@ -3,9 +3,12 @@ import { pluginSourceKinds } from './eval-source.schema.ts';
 
 const evalConfigRefineInputSchema = z.object({
   agents: z.array(z.object({ auth: z.object({ key_env: z.string() }) })),
-  env: z.record(z.string(), z.object({ kind: z.string() })).optional(),
+  env: z
+    .record(z.string(), z.union([z.object({ kind: z.string() }), z.object({ secret: z.string() })]))
+    .optional(),
   settings: z.object({ repetitions: z.number() }),
   interface: z.object({ kind: z.string(), commands: z.array(z.string()).optional() }),
+  setup: z.array(z.string()).optional(),
   source: z
     .object({ kind: z.string(), build: z.unknown().optional(), include: z.unknown().optional() })
     .optional(),
@@ -38,17 +41,21 @@ const trialCountIssues = (config: RefineInput, context: z.RefinementCtx) => {
 
 const missingSourceMessage = (kind: RefineInput['interface']['kind']) => {
   if (kind === 'cli') {
-    return 'CLI evaluations require source: declare the CLI package or executable.';
+    return 'CLI evaluations require source or setup: declare the CLI package or executable, or the shell commands that install it.';
   }
   if (kind === 'plugin') {
     return 'Plugin evaluations require source: declare a pinned npm package, Git commit, marketplace plugin or local folder.';
   }
-  return 'Stdio MCP requires a source so Malm can install its server in the evaluation runtime.';
+  return 'Stdio MCP requires a source or setup so Malm can install its server in the evaluation sandbox.';
 };
+
+/** Setup commands install a CLI or stdio MCP server; a plugin loads a staged folder. */
+const installsInterface = ({ interface: target, source, setup }: RefineInput) =>
+  source !== undefined || (target.kind !== 'plugin' && (setup?.length ?? 0) > 0);
 
 const sourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
   const { interface: target, source } = config;
-  if (target.kind !== 'mcp-http' && source === undefined) {
+  if (target.kind !== 'mcp-http' && !installsInterface(config)) {
     context.addIssue({
       code: 'custom',
       path: ['source'],
@@ -112,7 +119,8 @@ const pluginSourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
 
 const agentEnvIssues = (config: RefineInput, context: z.RefinementCtx) => {
   config.agents.forEach((agent, index) => {
-    if (config.env?.[agent.auth.key_env]?.kind !== 'env') {
+    const declared = config.env?.[agent.auth.key_env];
+    if (!declared || !('kind' in declared) || declared.kind !== 'env') {
       context.addIssue({
         code: 'custom',
         path: ['agents', index, 'auth'],

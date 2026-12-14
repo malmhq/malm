@@ -8,10 +8,7 @@ import { runtimeRecord } from './runtime.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
 import { optionalControllerFact, saveControllerFact } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
-import { childHostProof } from '../../executions/controller/runtime/child-pod.ts';
-
-/** Input evidence is capped at 128 MiB and the declared output at 192 MiB, with headroom. */
-export const analysisChildDiskMiB = 384;
+import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 
 type AnalysisIntent = z.infer<typeof analysisIntentSchema>;
 
@@ -27,14 +24,11 @@ const assertOriginalInput = (job: AnalysisJob, frozen: AnalysisIntent) => {
   }
 };
 
-/** Stage and freeze the input once; a launched analyst never restages it. */
+/** Stage and freeze the input once per run. */
 const frozenAnalysisInput = async (job: AnalysisJob, observed: ObservedAnalysis) => {
   const path = join(job.root, 'input.json');
   let frozen = await optionalControllerFact(path, analysisIntentSchema);
   if (!frozen) {
-    if (observed.reviewer?.launch_requested) {
-      throw new Error('Original frozen analysis input is missing; no model replay is authorized.');
-    }
     const invocation = await stageAnalysisInputs(
       job.pool,
       job.store,
@@ -61,12 +55,12 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
       unit: job.unit,
       directory: job.directory,
       entry: 'controller-analysis-prepare.js',
-      diskMiB: analysisChildDiskMiB,
       invocation: frozen.invocation,
+      local: true as const,
     },
     job.prepareSignal,
   );
-  await childHostProof(job.config, job.unit);
+  controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const prepared = await runtimeRecord(job.directory, 'prepared.json', analysisPreparedSchema);
   const first = frozen.invocation.trials[0];
   const anchor =
@@ -79,7 +73,7 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
     prepared.evidence_bytes +
       2 * (checkpointFileSchema.shape.bytes.maxValue ?? analysisArtifactLimits.bytes),
   );
-  // Staging and sealing cost five transfers per file. Allow one verification pass on recovery.
+  // Staging and sealing cost five transfers per file, plus one verification pass.
   await reserveAnalysisPublication(
     job.pool,
     job.scope,

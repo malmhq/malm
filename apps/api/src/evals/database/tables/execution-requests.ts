@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { executionResourcesSchema, workRequestSchema } from '@malm/eval-contracts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { enumValues, typedJson } from './typed-json.ts';
@@ -68,13 +68,6 @@ export const executionRequests = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      // The gateway reads the active request to authorize one live model call.
-      pgPolicy('execution_requests_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )

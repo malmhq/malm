@@ -99,7 +99,6 @@ const scope = {
   attempt: 1,
   request_id: '30000000-0000-4000-8000-000000000001',
   controller_id: '40000000-0000-4000-8000-000000000001',
-  controller_epoch: 1,
 };
 const observedIssue: {
   id: string;
@@ -177,19 +176,17 @@ const requestFor = (overrides: Partial<LinearObservationRequest> = {}): LinearOb
     ...overrides,
   });
 
-const stopBinding = (overrides: { stopped_at?: string } = {}) => ({
+const releaseBinding = () => ({
   capture_sha256: 'e'.repeat(64),
-  stop_proof_sha256: 'f'.repeat(64),
-  pod_identity_sha256: '1'.repeat(64),
+  sandbox_sha256: '1'.repeat(64),
   release_acknowledgement_sha256: 'e'.repeat(64),
-  stopped_at: overrides.stopped_at ?? new Date(Date.now() - 1000).toISOString(),
   released_at: new Date().toISOString(),
 });
 
 const observe = (
   overrides: {
     request?: Partial<LinearObservationRequest>;
-    binding?: ReturnType<typeof stopBinding>;
+    binding?: ReturnType<typeof releaseBinding>;
   } = {},
 ) =>
   observeLinearIssue(
@@ -464,11 +461,11 @@ test('a receipt is written once and conflicts are refused', async () => {
   ).toStrictEqual({ ...receipt, identity: nextIdentity });
 });
 
-test('the final receipt binds the committed stop and release', async () => {
+test('the final receipt binds the committed release', async () => {
   host.runBoundedChild.mockImplementation(() =>
     Promise.resolve({ code: 0, stdout: JSON.stringify(reply()), stderr: '' }),
   );
-  const binding = stopBinding();
+  const binding = releaseBinding();
   const receipt = await observe({
     request: { phase: 'after' },
     binding,
@@ -477,24 +474,13 @@ test('the final receipt binds the committed stop and release', async () => {
   expect(receipt.phase).toBe('after');
   expect(receipt).toMatchObject({
     capture_sha256: binding.capture_sha256,
-    stop_proof_sha256: binding.stop_proof_sha256,
-    pod_identity_sha256: binding.pod_identity_sha256,
+    sandbox_sha256: binding.sandbox_sha256,
     release_acknowledgement_sha256: binding.release_acknowledgement_sha256,
-    stopped_at: binding.stopped_at,
     released_at: binding.released_at,
   });
 });
 
-test('a final read before the committed stop is refused', async () => {
-  const binding = stopBinding({ stopped_at: new Date(Date.now() + 30_000).toISOString() });
-
-  await expect(observe({ request: { phase: 'after' }, binding })).rejects.toMatchObject({
-    code: 'LINEAR_OBSERVATION_CONFLICT',
-  });
-  expect(receiptFacts()).toHaveLength(0);
-});
-
-test('a final read without its stop binding is refused', async () => {
+test('a final read without its release binding is refused', async () => {
   await expect(observe({ request: { phase: 'after' } })).rejects.toMatchObject({
     code: 'LINEAR_OBSERVATION_CONFLICT',
   });

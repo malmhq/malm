@@ -8,21 +8,7 @@ type Phase =
 const bounds = [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300, 900];
 const phases = new Map<string, { count: number; sum: number; buckets: number[] }>();
 const agents = new Map<string, 'task' | 'debrief'>();
-const headroom = new Map<string, bigint>();
 let failures = 0;
-
-export const observeControllerHeadroom = (
-  values: Record<
-    'memory_available' | 'memory_reserved' | 'disk_available' | 'disk_required',
-    bigint
-  >,
-) => {
-  safe(() => {
-    for (const [name, value] of Object.entries(values)) {
-      headroom.set(name, value);
-    }
-  });
-};
 
 const safe = (work: () => void) => {
   try {
@@ -63,7 +49,6 @@ export const observeControllerPhase = (
               request_id: scope.request_id,
               trial_id: scope.trial_id,
               attempt: scope.attempt,
-              controller_epoch: scope.controller_epoch,
             }
           : {}),
       }) + '\n',
@@ -139,9 +124,5 @@ export const controllerMetrics = () =>
         `malm_controller_observed_agents{phase="${phase}"} ${String([...agents.values()].filter((value) => value === phase).length)}`,
     ),
     `malm_controller_telemetry_failures_total ${String(failures)}`,
-    ...[...headroom].map(
-      ([resource, value]) =>
-        `malm_controller_headroom_bytes{resource="${resource}"} ${String(value)}`,
-    ),
     controllerTelemetry.operations.metrics(),
   ].join('\n') + '\n';

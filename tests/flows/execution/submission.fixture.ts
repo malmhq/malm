@@ -23,8 +23,11 @@ import { submissionReceiptSchema } from '../../../apps/cli/src/api-client/evals/
 import { openDisposablePostgres, runCli } from '../../support/disposable-postgres.fixture.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { modelKeyInSandboxWarning } from '../../../apps/cli/src/api-client/sandboxes/model-key-warning.ts';
 
 export const id = (number: number) => `70000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+/** The warning `eval execute` prints before every submit while local Docker is selected. */
+export const cliDockerWarning = `Warning: ${modelKeyInSandboxWarning('docker') ?? ''}`;
 export const org = id(1);
 const other = id(2);
 export const evaluation = id(3);
@@ -63,7 +66,7 @@ export const reference = {
 };
 
 /** Serves one disposable PostgreSQL, the HTTP API and the CLI runner to the calling test file. */
-export const useSubmissionServer = (options: { executionModels?: string[] } = {}) => {
+export const useSubmissionServer = () => {
   let admin: Database, controller: Database, api: Database;
   let store: ReturnType<typeof createObjectStore> | undefined;
   let servers: Awaited<ReturnType<typeof buildServers>> | undefined;
@@ -110,7 +113,6 @@ export const useSubmissionServer = (options: { executionModels?: string[] } = {}
     });
     servers = await buildServers({
       ...unusedBuiltIn,
-      ...options,
       pool: api,
       storage: { store, bucket },
       verifyBuiltInApiKey: (secret) => {

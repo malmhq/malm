@@ -1,23 +1,41 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole } from '../../../database/connection.ts';
-import type { DatabaseSession } from '../../../database/connection.ts';
-import { pendingControllerActionRecoveries } from './actions/ownership.ts';
+import type { Database, DatabaseSession } from '../../../database/connection.ts';
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
-import { watchTrialPlacements } from './control.ts';
+import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import {
   materializeControllerExecution,
   pendingControllerMaterializations,
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
-import { expireControllerAttempts } from './ownership-release.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
+import { activeModelSecretNames, modelSecretActive } from './model-secret.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
+import {
+  requeueOwnAttempts,
+  requeueOwnJobs,
+  requeueStaleAttempts,
+  requeueStaleJobs,
+} from './requeue.ts';
+import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
+import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
+import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
+
+/** The organization's current provider key, for taking its model keys back from the provider. */
+const providerKeyReader =
+  (config: ExecutionControllerConfig, pool: Database) => async (orgId: string) =>
+    readSandboxProviderKey({
+      config,
+      pool,
+      orgId,
+      selection: await readControllerSandboxSelection(pool, orgId),
+    });
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
   for (const [key, time] of retryAfter) {
@@ -58,44 +76,38 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 };
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
-const runControllerIteration = async (
-  loop: ControllerLoop,
-  placementWatch: ReturnType<typeof watchTrialPlacements>,
-) => {
-  const { config, pool, shutdown, retryAfter, parentJobs } = loop;
+const runControllerIteration = async (loop: ControllerLoop) => {
+  const { config, pool, shutdown, retryAfter } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
-  await expireControllerAttempts(pool);
+  if (!loop.ownAttemptsRequeued) {
+    await requeueOwnAttempts(config, pool);
+    await requeueOwnJobs(config, pool);
+    loop.ownAttemptsRequeued = true;
+  }
+  await requeueStaleAttempts(config, pool);
+  await requeueStaleJobs(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
-  const admitting = config.CONTROLLER_ADMISSION_ENABLED === '1';
-  const held = await pendingControllerActionRecoveries(
-    pool,
-    config.CONTROLLER_ID,
-    loop.parentRecoveryAfter,
-  );
-  // Reviews on the same execution don't hold these back: the database refuses report claims
-  // while any review action exists and manual saved work is never an automatic review.
-  let parent = held.find(
-    (action) =>
-      ['preparation', 'saved', 'report'].includes(action.phase) &&
-      !parentJobs.has('parent:' + action.scope.execution_id) &&
-      !retryAfter.has('parent:' + action.scope.execution_id),
-  );
-  loop.parentRecoveryAfter = held.length === 32 ? held.at(-1)?.scope.execution_id : undefined;
-  if (!parent) {
-    parent = await claimNewParentAction(loop, admitting);
-  }
+  const parent = await claimNewParentAction(loop);
   if (parent) {
-    await launchParentAction(loop, parent, held);
+    launchParentAction(loop, parent);
   }
-  await startNextAnalysis(loop, admitting);
-  for (const item of admitting ? await pendingControllerMaterializations(pool) : []) {
+  await startNextAnalysis(loop);
+  for (const item of await pendingControllerMaterializations(pool)) {
     shutdown.signal.throwIfAborted();
     await materializeControllerExecution(pool, item.org_id, item.execution_id);
   }
   await resumePendingRecoveries(loop);
-  await admitTrialAttempts(loop, admitting, placementWatch);
+  await admitTrialAttempts(loop);
+  if (!retryAfter.has('provider-secrets')) {
+    retryAfter.set('provider-secrets', Date.now() + 60_000);
+    await deleteHeldProviderSecrets({
+      config,
+      providerKeyOf: providerKeyReader(config, pool),
+      stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
+    });
+  }
 };
 
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
@@ -111,7 +123,6 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   if (!locked.live) {
     throw new Error('Another host already owns this execution controller.');
   }
-  const placementWatch = watchTrialPlacements(config, shutdown.signal);
   const connectionWatch = (async () => {
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
@@ -129,12 +140,21 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
       JSON.stringify({
         event: 'controller_started',
         controller_id: config.CONTROLLER_ID,
-        admission_enabled: config.CONTROLLER_ADMISSION_ENABLED === '1',
       }),
     );
+    // A restarted controller owns no running job, so every model key an earlier process pushed goes back.
+    await loadHeldProviderSecrets(config)
+      .then(() =>
+        deleteHeldProviderSecrets({
+          config,
+          providerKeyOf: providerKeyReader(config, pool),
+          orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
+        }),
+      )
+      .catch(report);
     while (running()) {
       try {
-        await runControllerIteration(loop, placementWatch);
+        await runControllerIteration(loop);
       } catch (error) {
         await report(error);
       }
@@ -143,7 +163,12 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   } finally {
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
+    // A stopped controller leaves no key in the provider project; the next run pushes it again.
+    await deleteHeldProviderSecrets({
+      config,
+      providerKeyOf: providerKeyReader(config, pool),
+      orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
+    }).catch(report);
     await connectionWatch;
-    await placementWatch.closed;
   }
 };

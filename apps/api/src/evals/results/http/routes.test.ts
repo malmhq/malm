@@ -78,6 +78,8 @@ const store = createObjectStore({
 const readJson = vi.spyOn(store, 'readJson');
 const readVerified = vi.spyOn(store, 'readVerified');
 let servers: Awaited<ReturnType<typeof buildServers>>;
+let activeScopes = 0;
+let maxActiveScopes = 0;
 
 const get = (url: string) => servers.publicApi.inject({ method: 'GET', url, headers });
 const errorOf = (response: { json: () => unknown }) =>
@@ -90,7 +92,13 @@ beforeAll(async () => {
       _pool: unknown,
       _principal: unknown,
       work: (client: Transaction, tenant: typeof organization) => Promise<unknown>,
-    ) => work(tenantClient(), organization),
+    ) => {
+      activeScopes += 1;
+      maxActiveScopes = Math.max(maxActiveScopes, activeScopes);
+      return work(tenantClient(), organization).finally(() => {
+        activeScopes -= 1;
+      });
+    },
   );
   servers = await buildServers({
     ...unusedBuiltIn,
@@ -111,6 +119,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  maxActiveScopes = 0;
   mocks.readExecutionEvaluationId.mockResolvedValue(evaluation);
   mocks.readControllerExecutionResultRow.mockResolvedValue(null);
   mocks.readControllerResultRow.mockResolvedValue(trialRow);
@@ -139,6 +148,15 @@ test('the execution checkpoint prefers the parent result for the requested basel
     expect.any(AbortSignal),
   );
   expect(mocks.readControllerResultRow).not.toHaveBeenCalled();
+});
+
+test('a result download opens one tenant transaction per request', async () => {
+  mocks.readControllerResultCheckpoint.mockResolvedValue({ files: [] });
+
+  const response = await get(`${base}/checkpoint`);
+
+  expect(response.statusCode).toBe(200);
+  expect(maxActiveScopes).toBe(1);
 });
 
 test('without a parent result the checkpoint falls back to the trial result', async () => {

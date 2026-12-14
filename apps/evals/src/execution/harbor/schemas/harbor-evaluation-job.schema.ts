@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { httpMcpForwarderSchema } from '../../proxies/http-mcp-forwarder-route.schema.ts';
-import { taskEnforcementSchema, kubernetesEnvironmentSchema } from '@malm/eval-contracts';
+import {
+  taskEnforcementSchema,
+  providerSandboxSettingsSchema,
+  sandboxLabelsSchema,
+} from '@malm/eval-contracts';
 
 const text = z.string().min(1);
 export const nativeSecurityProfileSchema = z.enum(['internal-local-v1', 'apparmor-v1']);
-
-export { kubernetesEnvironmentSchema } from '@malm/eval-contracts';
-export type { KubernetesEnvironment } from '@malm/eval-contracts';
 
 // Coding-agent adapters validate their kwargs before the shared job is assembled.
 export const harborAgentConfigurationSchema = z
@@ -14,6 +15,9 @@ export const harborAgentConfigurationSchema = z
     import_path: text,
     model_name: text,
     resume_trajectory: z.boolean(),
+    // Harbor bounds agent setup at 360s by default. Malm's candidate install runs
+    // inside setup, so the job raises that bound to the sandbox lifetime.
+    override_setup_timeout_sec: z.number().positive().optional(),
     env: z.record(text, z.string()),
     kwargs: z.record(text, z.json()),
   })
@@ -44,6 +48,8 @@ export const harborEvaluationJobSchema = z
               malm_connection_check: z
                 .strictObject({ command: text, args: z.array(z.string()) })
                 .optional(),
+              // A controller-driven local Docker run reports Malm's labels with its start.
+              malm_provider: z.object({ labels: sandboxLabelsSchema }).strict().optional(),
             })
             .strict()
             .optional(),
@@ -51,9 +57,13 @@ export const harborEvaluationJobSchema = z
         .strict(),
       z
         .object({
-          import_path: z.literal('malm_kubernetes:KubernetesEnvironment'),
+          type: providerSandboxSettingsSchema.shape.provider,
           delete: z.literal(true),
-          kwargs: z.object({ malm_kubernetes: kubernetesEnvironmentSchema }).strict(),
+          kwargs: z
+            .object({
+              malm_provider: providerSandboxSettingsSchema.omit({ provider: true }).strip(),
+            })
+            .strict(),
         })
         .strict(),
     ]),

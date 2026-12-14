@@ -4,10 +4,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../../database/connection.ts';
 import type { checkpointFileSchema, controllerActionClaimSchema } from '@malm/eval-contracts';
 import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts';
-import {
-  grantControllerSavedTransfer,
-  recoverControllerSavedTransfer,
-} from '../actions/saved-grade.ts';
+import { grantControllerSavedTransfer } from '../actions/saved-grade.ts';
 import { stageCapturedFiles, uploadCapturedFile } from '../capture/transfers.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -20,35 +17,15 @@ type SavedStorage = {
 };
 type CheckpointFile = z.infer<typeof checkpointFileSchema>;
 
-/**
- * Fresh transfers need the live owner and lease. A recovered original output is charged
- * under its own review's sealed invocation fingerprint instead.
- */
-export type SavedTransferAuthorization =
-  | { kind: 'fresh'; trial?: string }
-  | { kind: 'recovered-original'; trial: string; invocation: string };
-
-const grantFor = ({ pool, scope }: SavedStorage, authorization: SavedTransferAuthorization) => {
-  if (authorization.kind === 'recovered-original') {
-    return (bytes: number, operations: number) =>
-      recoverControllerSavedTransfer(
-        pool,
-        { scope, trial: authorization.trial },
-        { invocation: authorization.invocation, bytes, operations },
-      );
-  }
-  return (bytes: number, operations: number) =>
-    grantControllerSavedTransfer(
-      pool,
-      { scope, trial: authorization.trial },
-      { bytes, operations },
-    );
-};
+const grantFor =
+  ({ pool, scope }: SavedStorage, trial: string) =>
+  (bytes: number, operations: number) =>
+    grantControllerSavedTransfer(pool, { scope, trial }, { bytes, operations });
 
 /** Reuse the native verifier with real hash-checked storage reads and durable transfer charges. */
 export const controllerSavedStore = (
   storage: SavedStorage,
-  pinned: { files: CheckpointFile[]; authorization: SavedTransferAuthorization },
+  pinned: { files: CheckpointFile[]; trial: string },
 ) => {
   const { store, scope } = storage;
   const bucket = storage.config.S3_BUCKET;
@@ -59,7 +36,7 @@ export const controllerSavedStore = (
       id: scope.execution_id,
     }) + '/objects/';
   const inventory = new Map(pinned.files.map((file) => [prefix + file.sha256, file]));
-  const grant = grantFor(storage, pinned.authorization);
+  const grant = grantFor(storage, pinned.trial);
   const check = (reference: { bucket: string; key: string }) => {
     const file = inventory.get(reference.key);
     if (reference.bucket !== bucket || !file) {
@@ -122,7 +99,7 @@ export const controllerSavedStore = (
 
 const transfer = (
   storage: SavedStorage,
-  target: { staging: string | undefined; authorization: SavedTransferAuthorization },
+  target: { staging: string | undefined; trial: string },
 ) => ({
   prefix: capturePrefix({
     org_id: storage.scope.org_id,
@@ -130,17 +107,17 @@ const transfer = (
     id: storage.scope.execution_id,
   }),
   staging: 'saved/' + storage.scope.request_id + (target.staging ? '/' + target.staging : ''),
-  grant: grantFor(storage, target.authorization),
+  grant: grantFor(storage, target.trial),
 });
 export const stageControllerSavedFiles = (
   storage: SavedStorage,
-  target: { directory: string; files: CheckpointFile[]; authorization: SavedTransferAuthorization },
+  target: { directory: string; files: CheckpointFile[]; trial: string },
   signal: AbortSignal,
 ) =>
   stageCapturedFiles(
     storage.store,
     storage.config.S3_BUCKET,
-    transfer(storage, { staging: undefined, authorization: target.authorization }),
+    transfer(storage, { staging: undefined, trial: target.trial }),
     target.directory,
     target.files,
     signal,
@@ -151,7 +128,7 @@ export const uploadControllerSavedFile = (
     directory: string;
     file: CheckpointFile;
     staging: string | undefined;
-    authorization: SavedTransferAuthorization;
+    trial: string;
   },
   signal: AbortSignal,
 ) =>

@@ -1,28 +1,25 @@
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toJsonValue } from '@malm/contracts';
 import { controllerExecutionActionSchema, type ControllerScope } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
-import { pendingControllerActionRecoveries, withControllerAction } from './actions/ownership.ts';
-import { scopeControllerConnections } from './credential-gates.ts';
+import { withControllerAction } from './actions/ownership.ts';
+import { scopeControllerSecrets } from './credential-gates.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { ensureControllerExecutionState } from './execution-state.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
-import {
-  recordedCompute,
-  removeActionPods,
-  removeCompute,
-  removeTrialPod,
-  type RecordedCompute,
-} from './release-replaced-resources.ts';
+import { controllerLaunchFactSchema } from './config.schema.ts';
+import { controllerAttemptDirectory } from './runtime.ts';
+import { optionalControllerFact } from './state.ts';
+import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
   controllerReleaseReplacedCause,
   heldAttemptRowSchema,
   releasedAttemptRowSchema,
 } from './release-replaced.schema.ts';
-import { revokeComputeTrialAccess } from './runtime/compute-access.ts';
 import { pendingControllerRecoveries } from './work.ts';
 
 type Action = z.infer<typeof controllerExecutionActionSchema>;
@@ -30,9 +27,9 @@ type Action = z.infer<typeof controllerExecutionActionSchema>;
 /** Attempts this controller still holds for the execution, including unacknowledged releases. */
 const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action) =>
   pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     const rows = await client.execute(sql`SELECT org_id,execution_id,trial_id,attempt,request_id,
-      controller_id,controller_epoch,pod_identity,launch_intent FROM malm.attempts
+      controller_id,sandbox,launch_intent FROM malm.attempts
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
         AND controller_id=${scope.controller_id}::uuid
         AND (released_at IS NULL OR capture->>'release_receipt_pending'='true')
@@ -40,9 +37,9 @@ const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action)
     return heldAttemptRowSchema
       .array()
       .parse(rows.rows)
-      .map(({ pod_identity, launch_intent, ...held }) => ({
+      .map(({ sandbox, launch_intent, ...held }) => ({
         scope: held,
-        pod_identity,
+        sandbox,
         launch_intent,
       }));
   });
@@ -55,7 +52,7 @@ const releaseQueuedAttempts = (client: Transaction, scope: Action['scope'], stat
 
 /** Release each held attempt with the cause and return its capture reservation. */
 const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], status: string) => {
-  const held = await client.execute(sql`SELECT trial_id,attempt,controller_epoch,
+  const held = await client.execute(sql`SELECT trial_id,attempt,
     COALESCE((capture->>'reserved_bytes')::bigint,0) AS bytes,
     COALESCE((capture->>'reserved_operations')::int,0) AS operations
     FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
@@ -70,7 +67,6 @@ const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], 
         attempt: attempt.attempt,
         request_id: scope.request_id,
         controller_id: scope.controller_id,
-        controller_epoch: attempt.controller_epoch,
       },
       cause: controllerReleaseReplacedCause,
     };
@@ -120,25 +116,18 @@ const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =
     );
   });
 
-/** Delete every pod and disk the execution provably owns; leave and report the rest. */
+/** Remove every provider sandbox the execution provably owns; leave and report the rest. */
 const removeExecutionResources = async (loop: ControllerLoop, action: Action) => {
   const { config, pool } = loop;
-  const computes = new Map<string, RecordedCompute>();
   for (const held of await readHeldAttempts(pool, action)) {
-    const compute = await recordedCompute(config, held.scope);
-    const pod = await removeTrialPod(config, held);
-    if (compute && pod) {
-      await revokeComputeTrialAccess(config, compute.allocation, pod);
+    const root = controllerAttemptDirectory(config, held.scope);
+    const fact = await optionalControllerFact(
+      join(root, 'launch-intent.json'),
+      controllerLaunchFactSchema,
+    );
+    if (fact) {
+      await removeProviderSandbox(config, fact.operation, held.sandbox);
     }
-    if (compute) {
-      computes.set(compute.allocation.name, compute);
-    }
-  }
-  for (const compute of computes.values()) {
-    await removeCompute(config, compute);
-  }
-  if (action.phase !== 'trials') {
-    await removeActionPods(config, action);
   }
 };
 
@@ -177,15 +166,9 @@ const releaseMissing = async (config: ExecutionControllerConfig, artifact: strin
   }
 };
 
-/** Every execution with an unfinished action or a held attempt owned by this controller. */
+/** Every execution with a held attempt owned by this controller. */
 const ownedExecutions = async ({ config, pool }: ControllerLoop) => {
   const owned = new Map<string, string>();
-  for (let after: string | undefined, more = true; more;) {
-    const page = await pendingControllerActionRecoveries(pool, config.CONTROLLER_ID, after);
-    page.forEach(({ scope }) => owned.set(scope.execution_id, scope.org_id));
-    after = page.at(-1)?.scope.execution_id;
-    more = page.length === 32;
-  }
   for (let after: ControllerScope | undefined, more = true; more;) {
     const page = await pendingControllerRecoveries(pool, config.CONTROLLER_ID, after);
     page.forEach((scope) => owned.set(scope.execution_id, scope.org_id));
@@ -198,7 +181,7 @@ const ownedExecutions = async ({ config, pool }: ControllerLoop) => {
 /** The current request's action this controller owns, while the execution is still active. */
 const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
   loop.pool.transaction(async (client) => {
-    await scopeControllerConnections(client, org);
+    await scopeControllerSecrets(client, org);
     const rows = await client.execute(sql`SELECT s.action FROM malm.execution_states s
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org}::uuid AND s.execution_id=${execution}::uuid

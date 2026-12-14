@@ -1,12 +1,14 @@
 ![Malm: Agents are users too. Open-source evals that show where agents get stuck using your CLI, MCP server or plugin.](docs/assets/malm-banner.png)
 
 <p align="center">
-  <a href="https://github.com/themalmicompany/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/malmhq/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-B74747?style=flat-square&labelColor=2D2D2D"></a>
 </p>
 
 <p align="center">
-  <a href="https://docs.malmhq.com/">Docs</a>
+  <a href="https://malmhq.com/">Website</a> ·
+  <a href="https://docs.malmhq.com/">Docs</a> ·
+  <a href="https://malmhq.com/evaluations">Published evaluations</a>
 </p>
 
 ---
@@ -24,24 +26,31 @@ You need:
 - macOS or glibc Linux
 - Node.js 22.14+
 - Git
-- Docker with Buildx and 6 GiB of memory
-- An Anthropic, OpenAI or DeepSeek API key, or a Claude or ChatGPT plan, before your first run
+- Docker Desktop, OrbStack or Colima, with 6 GiB of memory
+- An Anthropic, OpenAI or DeepSeek API key, before your first run
 
 Install the CLI and start a local server:
 
 ```sh
 npm install -g @malmhq/malm
-git clone https://github.com/themalmicompany/malm.git
+git clone https://github.com/malmhq/malm.git
 cd malm
 malm server up
 ```
 
 `server up` asks nothing. It prints the web UI password for `admin@malm.local` once. Save it: Malm can't show it again. The CLI is ready to use.
 
-Before your first run, add a provider: `malm ai-providers add anthropic`. It also accepts `openai`, `deepseek`, `claude-plan` and `chatgpt-plan` (after `codex login`).
+Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai` and `deepseek`.
+
+Trials run in local Docker by default. To run them in a hosted sandbox instead, store its key and select it:
+
+```sh
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
 
 **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org)
-or nvm, and run `sudo apt install libatomic1 docker.io docker-buildx`. Then run
+or nvm, and run `sudo apt install libatomic1 docker.io`. Then run
 `sudo usermod -aG docker $USER` and log in again.
 
 The [Quickstart](https://docs.malmhq.com/getting-started) walks through your
@@ -50,13 +59,14 @@ first eval.
 ## Learn more
 
 - [Documentation](https://docs.malmhq.com/)
+- [Website](https://malmhq.com/) and [published evaluations](https://malmhq.com/evaluations) of real products
 
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and,
 if you use AI tools, [AI_POLICY.md](AI_POLICY.md). Share
-[ideas](https://github.com/themalmicompany/malm/discussions/categories/ideas),
-raise [issues](https://github.com/themalmicompany/malm/issues) or open a pull
+[ideas](https://github.com/malmhq/malm/discussions/categories/ideas),
+raise [issues](https://github.com/malmhq/malm/issues) or open a pull
 request.
 
 ## License

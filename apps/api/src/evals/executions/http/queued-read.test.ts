@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import { organizationSchema } from '@malm/contracts';
 import { openDatabase, type Transaction } from '../../../database/connection.ts';
-import { kubernetesStatusExecutionSchema } from '../history/status.schema.ts';
+import { statusDetailExecutionSchema } from '../history/status.schema.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -48,7 +48,7 @@ const rows = (result: Record<string, unknown>[]) => ({
   fields: [],
 });
 
-const queued = kubernetesStatusExecutionSchema.parse({
+const queued = statusDetailExecutionSchema.parse({
   id: execution,
   org_id: org,
   evaluation_id: evaluation,
@@ -86,7 +86,6 @@ test('the status watch reads a queued execution before the controller observes i
             unknown: 0,
             retained: 0,
           },
-          wait_missing: '0',
           wait_capture: '0',
           wait_release: '0',
         },
@@ -116,10 +115,10 @@ test('the status watch reads a queued execution before the controller observes i
     expect(response.statusCode).toBe(200);
     const body = response.json<{
       progress: { total: number; queued: number };
-      kubernetes_status: { stage: string; observed_at: string | null; total: number };
+      status_detail: { stage: string; observed_at: string | null; total: number };
     }>();
     expect(body.progress).toMatchObject({ total: 0, queued: 0 });
-    expect(body.kubernetes_status).toMatchObject({
+    expect(body.status_detail).toMatchObject({
       stage: 'queued',
       observed_at: null,
       total: 0,

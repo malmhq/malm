@@ -1,8 +1,6 @@
-import { sameJson } from '@malm/contracts';
 import type { z } from 'zod';
 import {
-  executionReviewerReleaseSchema,
-  type kubernetesStatusExecutionSchema,
+  type statusDetailExecutionSchema,
   type ExecutionAttemptStatusRow,
   type ExecutionReviewState,
   type ExecutionReviewStatusRow,
@@ -11,9 +9,7 @@ import { attemptKey } from './status-attempts.ts';
 
 type Review = ExecutionReviewStatusRow;
 type ReviewState = ExecutionReviewState;
-type Execution = z.infer<typeof kubernetesStatusExecutionSchema>;
-type ReviewerRelease = z.infer<typeof executionReviewerReleaseSchema>;
-type ReviewerReleaseProof = NonNullable<ReviewerRelease['release_proof']>;
+type Execution = z.infer<typeof statusDetailExecutionSchema>;
 
 const reviewState = (review: Review): ReviewState => {
   if (review.state === 'verified' || review.state === 'failed' || review.state === 'cancelled') {
@@ -26,66 +22,6 @@ const reviewState = (review: Review): ReviewState => {
     return 'unknown';
   }
   return review.state;
-};
-
-type ReviewReleaseState = 'verified' | 'pending' | 'not_started';
-
-// A never-launched reviewer has no pod identity; its absence proof settles the cleanup.
-const placementReleaseState = (
-  reviewer: ReviewerRelease,
-  proof: ReviewerReleaseProof,
-): ReviewReleaseState =>
-  reviewer.launch_requested !== true &&
-  sameJson(proof.identity, reviewer.identity ?? null) &&
-  sameJson(reviewer.stop_proof ?? null, null)
-    ? 'verified'
-    : 'pending';
-
-const stoppedReviewerReleased = (
-  review: Review,
-  reviewer: ReviewerRelease,
-  proof: ReviewerReleaseProof,
-) => {
-  const stop = reviewer.stop_proof;
-  return (
-    stop !== undefined &&
-    stop !== null &&
-    sameJson(stop.identity, reviewer.identity) &&
-    review.state === 'verified' &&
-    review.checkpoint_sha256 !== null &&
-    'acknowledgement_sha256' in proof &&
-    proof.acknowledgement_sha256 === review.checkpoint_sha256
-  );
-};
-
-const launchedReleaseState = (
-  review: Review,
-  reviewer: ReviewerRelease,
-  proof: ReviewerReleaseProof,
-): ReviewReleaseState => {
-  const { identity } = reviewer;
-  if (identity === undefined || identity === null || !sameJson(identity, proof.identity)) {
-    return 'pending';
-  }
-  if (reviewer.launch_requested !== true) {
-    return 'verified';
-  }
-  return stoppedReviewerReleased(review, reviewer, proof) ? 'verified' : 'pending';
-};
-
-const reviewReleaseState = (review: Review): ReviewReleaseState => {
-  const reviewer = executionReviewerReleaseSchema.safeParse(review.reviewer);
-  if (!reviewer.success || reviewer.data.placement_requested !== true) {
-    return 'not_started';
-  }
-  const proof = reviewer.data.release_proof;
-  if (proof === undefined || proof === null) {
-    return 'pending';
-  }
-  if ('placement' in proof) {
-    return placementReleaseState(reviewer.data, proof);
-  }
-  return launchedReleaseState(review, reviewer.data, proof);
 };
 
 const automaticReviewCounts = (
@@ -132,12 +68,7 @@ export const countReviews = (input: {
       review.request_id === execution.work_request.request_id &&
       selected.has(attemptKey(review.trial_id, review.attempt)),
   );
-  const review_release = { verified: 0, pending: 0, not_started: 0 };
-  for (const review of currentReviews) {
-    review_release[reviewReleaseState(review)] += 1;
-  }
   return {
-    review_release,
     automatic_reviews: automaticReviewCounts(reviews, execution.work_request, selected),
     times: {
       reviewClaimedAt: currentReviews.map((review) => review.claimed_at),

@@ -2,21 +2,21 @@ import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
 import { parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { controllerAgentActivitySchema, controllerRuntimeGroupSchema } from '@malm/eval-contracts';
+import { controllerAgentActivitySchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
+import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { runBoundedChild } from './runtime/child.ts';
 import { controllerRuntimeLocation } from './runtime/paths.ts';
-import { placeComputeRuntime } from './runtime/compute-placement.ts';
-import { stageComputeInputs } from './runtime/compute-inputs.ts';
 import { prepareRuntimeAssignment } from './runtime/assignment.ts';
+import { prepareRuntimeCredentials } from './runtime/credentials.ts';
 import { initializeRuntimeMembers, primaryRuntimeMember } from './runtime/members.ts';
-import { startLeaseHeartbeats } from './runtime/member-lease.ts';
+import { withProviderStartDeadline } from './runtime/provider-runtime.ts';
+import { watchRuntimeCancellation } from './runtime/cancel-watch.ts';
 import { dispatchRuntimeRequest } from './runtime/requests.ts';
 import { closeRuntimeSession, openRuntimeSession } from './runtime/session.ts';
 import type { RuntimeSession } from './runtime/session.ts';
 import { settleRuntime } from './runtime/settlement.ts';
-import { listenRuntimeSocket } from './runtime/socket.ts';
 import { observeControllerAgent } from './telemetry.ts';
 
 export const controllerAttemptDirectory = (
@@ -31,131 +31,170 @@ export const controllerAttemptDirectory = (
     String(scope.attempt),
   );
 
+const memberForActivity = (session: RuntimeSession, harborTrialId: string) =>
+  [...session.members.values()].find((member) => member.harborTrialId === harborTrialId);
+
 const observeAgentActivity = (session: RuntimeSession, line: string) => {
   const event = controllerAgentActivitySchema.parse(parseJson(line));
-  const member = [...session.members.values()].find(
-    (value) =>
-      value.granted?.placement.intent.pod_name ===
-      'trial-' + event.harbor_trial_id.replaceAll('-', ''),
-  );
+  const member = memberForActivity(session, event.harbor_trial_id);
   if (member) {
     observeControllerAgent(member.scope, event.phase, event.active);
   }
 };
 
-/** Place the shared compute pod when configured, then run the runtime child to its exit. */
+/** A provider sandbox has exactly one attempt; a run never shares its sandbox. */
+const resolveRuntimeShape = async (pool: Database, scopes: ControllerScope[]) => {
+  const [scope] = scopes;
+  if (!scope) {
+    throw new Error('An owned runtime requires at least one trial.');
+  }
+  if (scopes.length > 1) {
+    throw new Error('A sandbox run holds exactly one attempt.');
+  }
+  // Read the organization's choice once so a missing selection fails before any launch.
+  await readControllerSandboxSelection(pool, scope.org_id);
+  return { scope };
+};
+
+/** Run the provider runtime child to its exit. */
 const runRuntimeChild = async (
   session: RuntimeSession,
-  { unit, runtime, diskMiB }: { unit: string; runtime: string; diskMiB: number },
+  { unit, runtime }: { unit: string; runtime: string },
 ) => {
-  const { config, scope, group, assignment, cancellation } = session;
-  const { computeImage, inputs, framed } = assignment;
-  if (computeImage) {
-    session.compute = await placeComputeRuntime(config, {
-      scope,
-      ...(group ? { group } : {}),
-      image: computeImage,
-      diskMiB,
-      signal: cancellation.signal,
-      waitForPlacement: session.waitForPlacement,
-    });
-    cancellation.signal.throwIfAborted();
-    if (inputs) {
-      await stageComputeInputs(config, session.compute, inputs, cancellation.signal);
-    }
-  }
-  const { compute } = session;
+  const { config, assignment, cancellation } = session;
+  const { framed } = assignment;
   return runBoundedChild(
     config,
     {
       unit,
       directory: runtime,
-      entry: 'kubernetes.js',
+      entry: 'provider.js',
+      local: true as const,
       observe: (line) => {
         observeAgentActivity(session, line);
       },
       invocation: assignment.invocation,
       ...(framed ? { dispatch: (line: string) => dispatchRuntimeRequest(session, line) } : {}),
-      ...(compute ? { compute } : {}),
     },
     cancellation.signal,
   );
 };
 
-/** A sealed Harbor run shares setup. Placement, credentials and recovery stay per attempt. */
+/** Open the attempt's runtime: its members, provider intent, sealed assignment and socket. */
+const openOwnedRuntime = async ({
+  config,
+  pool,
+  store,
+  claims,
+  scope,
+  unit,
+  runtime,
+  stdio,
+  shutdown,
+  launchSecretValues,
+}: {
+  config: ExecutionControllerConfig;
+  pool: Database;
+  store: ObjectStore;
+  claims: { scope: ControllerScope }[];
+  scope: ControllerScope;
+  unit: string;
+  runtime: string;
+  stdio: boolean;
+  shutdown: AbortSignal;
+  launchSecretValues: string[];
+}) => {
+  const members = await initializeRuntimeMembers(
+    { config, pool, shutdown, launchSecretValues },
+    claims.map(({ scope: owned }) => ({
+      scope: owned,
+      root: controllerAttemptDirectory(config, owned),
+    })),
+  );
+  const first = primaryRuntimeMember(members, scope);
+  const { provider, planLogin } = await prepareRuntimeCredentials({
+    config,
+    pool,
+    scope,
+    shutdown,
+    member: first,
+    launchSecretValues,
+  });
+  const assignment = await prepareRuntimeAssignment({
+    config,
+    store,
+    shutdown,
+    scope,
+    members,
+    first,
+    unit,
+    runtime,
+    stdio,
+    provider,
+    ...(planLogin ? { planLogin } : {}),
+  });
+  const session = openRuntimeSession({
+    config,
+    pool,
+    scope,
+    members,
+    assignment,
+    shutdown,
+    provider,
+  });
+  return { session, first };
+};
+
+/** A sealed Harbor run holds one attempt and drives it through the provider runtime. */
 export const runControllerTrials = async ({
   config,
   pool,
   store,
   claims,
   shutdown,
-  waitForPlacement,
   stdio,
   launchSecretValues = [],
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   store: ObjectStore;
-  claims: { scope: ControllerScope; claimedAt: number }[];
+  claims: { scope: ControllerScope }[];
   shutdown: AbortSignal;
-  waitForPlacement: (pod: string, signal: AbortSignal) => Promise<void>;
   stdio: boolean;
   launchSecretValues?: string[];
 }) => {
-  const scopes = claims.map((claim) => claim.scope);
-  const scope = scopes[0];
-  if (!scope) {
-    throw new Error('An owned runtime requires at least one trial.');
-  }
-  const group = scopes.length > 1 ? controllerRuntimeGroupSchema.parse(scopes) : undefined;
+  const { scope } = await resolveRuntimeShape(
+    pool,
+    claims.map((claim) => claim.scope),
+  );
   const { unit, directory: runtime } = controllerRuntimeLocation(
     config.CONTROLLER_STATE_DIRECTORY,
     scope,
-    group,
   );
-  const members = await initializeRuntimeMembers(
-    { config, pool, shutdown, group, launchSecretValues },
-    claims.map(({ scope: owned, claimedAt }) => ({
-      scope: owned,
-      claimedAt,
-      root: controllerAttemptDirectory(config, owned),
-    })),
-  );
-  const first = primaryRuntimeMember(members, scope);
-  const assignment = await prepareRuntimeAssignment({
+  const { session } = await openOwnedRuntime({
     config,
+    pool,
     store,
-    shutdown,
+    claims,
     scope,
-    group,
-    members,
-    first,
     unit,
     runtime,
     stdio,
-  });
-  const session = openRuntimeSession({
-    config,
-    pool,
-    scope,
-    group,
-    members,
-    assignment,
-    waitForPlacement,
     shutdown,
+    launchSecretValues,
   });
-  const socket = assignment.framed
-    ? undefined
-    : await listenRuntimeSocket(session, assignment.socketPath);
   try {
-    startLeaseHeartbeats(session);
     session.cancellation.signal.throwIfAborted();
-    const diskMiB = first.work.resources.disk_mib * members.size;
-    const child = await runRuntimeChild(session, { unit, runtime, diskMiB });
+    void watchRuntimeCancellation(session);
+    const child = await withProviderStartDeadline(
+      session,
+      runRuntimeChild(session, { unit, runtime }),
+      config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC,
+    );
     session.abort();
     await Promise.allSettled(session.handlers);
     await settleRuntime(session, child);
   } finally {
-    await closeRuntimeSession(session, socket);
+    await closeRuntimeSession(session, undefined);
   }
 };

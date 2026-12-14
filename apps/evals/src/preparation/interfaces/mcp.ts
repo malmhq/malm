@@ -19,6 +19,14 @@ export const deferPodMcpDiscovery = () => ({
   discovery_reason: 'pod-credential-boundary' as const,
 });
 
+/** Discovery waits for the trial because the interface installs inside its sandbox. */
+export const deferInstallMcpDiscovery = () => ({
+  kind: 'mcp' as const,
+  tools: [],
+  discovery: 'deferred' as const,
+  discovery_reason: 'install-at-start' as const,
+});
+
 export const inspectStdioCandidate = async (
   config: EvalConfig,
   runtime: PreparedEvalRuntime,

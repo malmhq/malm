@@ -18,7 +18,7 @@ import {
   LinearObservationError,
   markLinearObservationUnresolved,
   readLinearObservationUnresolved,
-  type LinearObservationStopBinding,
+  type LinearObservationReleaseBinding,
 } from './observation.ts';
 import { observeLinearIssue } from './observation-read.ts';
 import { inspectPhase, phaseFactsMatch, selectPhase, type Plan } from './observation-phase.ts';
@@ -82,7 +82,7 @@ const settlePhase = async (
     plan: Plan;
     evaluation: EvalConfig;
     scenario_id: string;
-    binding?: LinearObservationStopBinding;
+    binding?: LinearObservationReleaseBinding;
     signal: AbortSignal;
   },
 ) => {

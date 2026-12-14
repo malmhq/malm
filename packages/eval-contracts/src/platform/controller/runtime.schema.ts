@@ -1,18 +1,10 @@
 import { z } from 'zod';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { assignedExecutionSchema } from './assignment.schema.ts';
-import { kubernetesEnvironmentSchema } from './environment.schema.ts';
-import { sha256Schema } from '../inputs.schema.ts';
-import {
-  controllerScopeSchema,
-  trialLaunchIntentSchema,
-  trialPodIdentitySchema,
-} from './ownership.schema.ts';
+import { controllerScopeSchema } from './ownership.schema.ts';
 import { controllerFailureCauseSchema } from './failure.schema.ts';
-import {
-  controllerInClusterHostSchema,
-  controllerSystemdHostSchema,
-} from './runtime-host.schema.ts';
+import { providerSandboxReportSchema } from './provider.schema.ts';
+import { controllerNoStartHostSchema } from './runtime-host.schema.ts';
 
 export const controllerRuntimeGroupSchema = z
   .array(controllerScopeSchema)
@@ -36,174 +28,6 @@ export const controllerRuntimeGroupId = (members: z.infer<typeof controllerRunti
     toJsonValue([...members].sort((left, right) => left.trial_id.localeCompare(right.trial_id))),
   ).hash.slice(0, 32);
 
-export const controllerComputeWorkspace = '/var/lib/malm-runtime';
-
-export const controllerComputeTokenPath = '/var/run/secrets/kubernetes.io/serviceaccount/token';
-
-export const controllerComputePlacementSchema = z
-  .object({
-    pod_uid: z.uuid(),
-    claim_uid: z.uuid(),
-    volume_uid: z.uuid(),
-    volume_name: z.string().min(1).max(253),
-    node_name: z.string().min(1).max(253),
-    node_uid: z.uuid(),
-    pod_pids_limit: z.literal(64).optional(),
-    artifact_sha256: sha256Schema,
-  })
-  .strict();
-export type ControllerComputePlacement = z.infer<typeof controllerComputePlacementSchema>;
-
-export const controllerRuntimeInvocationSchema = z
-  .object({
-    protocol: z.literal('controller_kubernetes_v1'),
-    assignment: assignedExecutionSchema,
-    scope: controllerScopeSchema,
-    runtime_group: controllerRuntimeGroupSchema.optional(),
-    socket_path: z.string().startsWith('/').max(100).optional(),
-    compute: controllerComputePlacementSchema.optional(),
-  })
-  .strict();
-export const controllerTrialStartSchema = z
-  .object({
-    protocol: z.literal('controller_kubernetes_v1'),
-    request_id: z.uuid(),
-    event: z.literal('trial_start'),
-    trial_id: controllerScopeSchema.shape.trial_id,
-    attempt: controllerScopeSchema.shape.attempt,
-    harbor_trial_id: z.uuid(),
-    harbor_directory: z.string().startsWith('/').max(4096),
-  })
-  .strict();
-export const controllerPlacementSchema = z
-  .object({
-    scope: controllerScopeSchema,
-    intent: trialLaunchIntentSchema,
-    identity: z
-      .object({
-        ...trialPodIdentitySchema.shape,
-        node_name: z.string().min(1).max(253),
-        node_uid: z.string().min(1).max(128),
-        volume_uid: z.string().min(1).max(128),
-      })
-      .strict(),
-  })
-  .strict();
-export type ControllerPlacement = z.infer<typeof controllerPlacementSchema>;
-
-export const controllerReviewerPlacementSchema = controllerPlacementSchema
-  .extend({
-    context_id: z.uuid(),
-    environment: kubernetesEnvironmentSchema,
-  })
-  .strict()
-  .refine(
-    (value) =>
-      value.environment.purpose === 'reviewer' &&
-      value.environment.controller_managed === true &&
-      value.intent.pod_name === 'trial-' + value.context_id.replaceAll('-', '') &&
-      value.identity.name === value.intent.pod_name &&
-      value.identity.namespace === value.environment.namespace &&
-      value.intent.namespace === value.environment.namespace &&
-      value.intent.image === value.environment.image,
-    'Reviewer placement must preserve its exact granted context and image.',
-  );
-
-const replySchema = z
-  .object({ protocol: z.literal('controller_kubernetes_v1'), request_id: z.uuid() })
-  .strict();
-const grantedReplySchema = replySchema
-  .extend({ status: z.literal('granted'), placement: controllerPlacementSchema })
-  .strict();
-const deniedReplySchema = replySchema
-  .extend({
-    status: z.literal('denied'),
-    reason: z.enum(['cancelled', 'unavailable', 'uncertain']),
-  })
-  .strict();
-const recordedReplySchema = replySchema.extend({ status: z.literal('recorded') }).strict();
-export const controllerRuntimeReplySchema = z.discriminatedUnion('status', [
-  grantedReplySchema,
-  deniedReplySchema,
-  recordedReplySchema,
-]);
-
-export const kubernetesControlRequestSchema = z
-  .object({
-    protocol: z.literal('controller_kubernetes_v1'),
-    operation: z.enum([
-      'plan',
-      'place',
-      'observe',
-      'stop',
-      'release',
-      'discard-unstarted',
-      'capture-reviewer',
-      'confirm-absent',
-    ]),
-    directory: z.string().startsWith('/').max(4096),
-    context_id: z.uuid(),
-    environment: kubernetesEnvironmentSchema,
-    scope: controllerScopeSchema,
-    intent_id: z.uuid(),
-    identity: trialPodIdentitySchema.optional(),
-    acknowledgement_sha256: sha256Schema.optional(),
-  })
-  .strict();
-export type KubernetesControlRequest = z.infer<typeof kubernetesControlRequestSchema>;
-
-export const kubernetesPodPlanSchema = z
-  .object({
-    pod: z.json(),
-    disk_mib: z.number().int().min(64).max(16384),
-    egress: kubernetesEnvironmentSchema.shape.egress.unwrap(),
-    allow_fixture: z.boolean(),
-    model_gateway: kubernetesEnvironmentSchema.shape.model_gateway,
-  })
-  .strict();
-const absentObservationSchema = z.object({ state: z.literal('absent') }).strict();
-const presentObservationSchema = z
-  .object({
-    state: z.enum(['pending', 'ready']),
-    identity: trialPodIdentitySchema,
-    phase: z.enum(['Pending', 'Running', 'Failed', 'Succeeded', 'Unknown']),
-    image_ids: z.array(z.string().nullable()).max(1),
-  })
-  .strict();
-export const kubernetesObservationSchema = z.discriminatedUnion('state', [
-  absentObservationSchema,
-  presentObservationSchema,
-]);
-export const kubernetesStopProofSchema = z
-  .object({
-    identity: trialPodIdentitySchema,
-    node_runtime_absent: z.literal(true),
-    observed_at: z.iso.datetime(),
-  })
-  .strict();
-/** The read-only answer to `confirm-absent`; no reviewer object remains in the cluster. */
-export const kubernetesAbsenceConfirmationSchema = z
-  .object({ state: z.literal('absent'), workspace_absent: z.literal(true) })
-  .strict();
-
-export const kubernetesReleaseProofSchema = z
-  .object({
-    identity: trialPodIdentitySchema,
-    acknowledgement_sha256: sha256Schema,
-    workspace_absent: z.literal(true),
-    observed_at: z.iso.datetime(),
-  })
-  .strict();
-/** A requested-but-never-launched reviewer proven absent, so it has no pod identity. */
-export const kubernetesAbsenceProofSchema = z
-  .object({
-    placement: z.literal('absent'),
-    identity: trialPodIdentitySchema.nullable(),
-    workspace_absent: z.literal(true),
-    observed_at: z.iso.datetime(),
-  })
-  .strict();
-
 export const controllerRuntimeResultSchema = z
   .object({
     execution_id: controllerScopeSchema.shape.execution_id,
@@ -221,13 +45,6 @@ export const controllerRuntimeResultSchema = z
   .strict();
 export type ControllerRuntimeResult = z.infer<typeof controllerRuntimeResultSchema>;
 
-export const controllerTrialCompletedSchema = controllerTrialStartSchema
-  .omit({ harbor_directory: true })
-  .extend({
-    event: z.literal('trial_completed'),
-    resources: controllerRuntimeResultSchema.shape.resources,
-  })
-  .strict();
 export const controllerAgentActivitySchema = z
   .object({
     harbor_trial_id: z.uuid(),
@@ -237,23 +54,58 @@ export const controllerAgentActivitySchema = z
   .strict();
 export type ControllerAgentActivity = z.infer<typeof controllerAgentActivitySchema>;
 
-export const controllerRuntimeRequestSchema = z.discriminatedUnion('event', [
-  controllerTrialStartSchema,
-  controllerTrialCompletedSchema,
-]);
-export type ControllerRuntimeRequest = z.infer<typeof controllerRuntimeRequestSchema>;
-export type ControllerRuntimeReply = z.infer<typeof controllerRuntimeReplySchema>;
-
-export const controllerRuntimeGroupResultSchema = controllerRuntimeResultSchema
-  .extend({
-    attempts: z.array(
-      controllerRuntimeResultSchema.pick({ status: true }).extend({
-        trial_id: controllerScopeSchema.shape.trial_id,
-        attempt: controllerScopeSchema.shape.attempt,
-      }),
-    ),
+/**
+ * A provider runtime reports the sandbox it created with its start. Harbor creates
+ * it, so the controller records the reported identity instead of placing anything.
+ */
+export const controllerProviderTrialStartSchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    request_id: z.uuid(),
+    event: z.literal('trial_start'),
+    trial_id: controllerScopeSchema.shape.trial_id,
+    attempt: controllerScopeSchema.shape.attempt,
+    harbor_trial_id: z.uuid(),
+    harbor_directory: z.string().startsWith('/').max(4096),
+    sandbox: providerSandboxReportSchema,
   })
   .strict();
+export const controllerProviderTrialCompletedSchema = controllerProviderTrialStartSchema
+  .omit({ harbor_directory: true, sandbox: true })
+  .extend({
+    event: z.literal('trial_completed'),
+    resources: controllerRuntimeResultSchema.shape.resources,
+  })
+  .strict();
+export const controllerProviderRuntimeRequestSchema = z.discriminatedUnion('event', [
+  controllerProviderTrialStartSchema,
+  controllerProviderTrialCompletedSchema,
+]);
+export type ControllerProviderRuntimeRequest = z.infer<
+  typeof controllerProviderRuntimeRequestSchema
+>;
+export const controllerProviderRuntimeReplySchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    request_id: z.uuid(),
+    status: z.enum(['recorded', 'denied']),
+    reason: z.enum(['cancelled', 'unavailable', 'uncertain']).optional(),
+  })
+  .strict();
+export type ControllerProviderRuntimeReply = z.infer<typeof controllerProviderRuntimeReplySchema>;
+
+/** The provider runtime child's invocation. */
+export const controllerProviderRuntimeInvocationSchema = z
+  .object({
+    protocol: z.literal('controller_provider_v1'),
+    assignment: assignedExecutionSchema,
+    scope: controllerScopeSchema,
+    socket_path: z.string().startsWith('/').max(100).optional(),
+  })
+  .strict();
+export type ControllerProviderRuntimeInvocation = z.infer<
+  typeof controllerProviderRuntimeInvocationSchema
+>;
 
 export const controllerNoStartProofSchema = z
   .object({
@@ -262,7 +114,7 @@ export const controllerNoStartProofSchema = z
     runtime_group: controllerRuntimeGroupSchema.optional(),
     workspace_absent: z.literal(true),
     placement: z.enum(['not_requested', 'removed']),
-    host: z.union([controllerSystemdHostSchema, controllerInClusterHostSchema]),
+    host: controllerNoStartHostSchema,
     /** The launch failure that ended this attempt; absent on an unrecorded release. */
     cause: controllerFailureCauseSchema.optional(),
     observed_at: z.iso.datetime(),

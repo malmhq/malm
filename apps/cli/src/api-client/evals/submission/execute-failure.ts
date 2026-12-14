@@ -23,10 +23,6 @@ const resumeHint = ({ account, id, receiptPath }: Submission): string =>
     .map(shellArgument)
     .join(' ')}.`;
 
-/** The API's generic conflict hint does not say how to add a provider, so the CLI owns this one. */
-export const aiProviderMissingHint =
-  'Run malm ai-providers to add an API key or a Claude plan, then retry.';
-
 const failureHint = (error: unknown, uncertain: boolean, submission: Submission): string => {
   if (uncertain) {
     return resumeHint(submission);
@@ -34,17 +30,10 @@ const failureHint = (error: unknown, uncertain: boolean, submission: Submission)
   if (!(error instanceof ApiHttpError)) {
     return '';
   }
-  if (error.code === 'AI_PROVIDER_MISSING') {
-    return aiProviderMissingHint;
-  }
   return error.status === 429 ? `${error.hint} ${resumeHint(submission)}` : error.hint;
 };
 
-/** The caller can act on a missing provider directly, so it keeps the API's code. */
-const failureCode = (error: unknown) =>
-  error instanceof ApiHttpError && error.code === 'AI_PROVIDER_MISSING'
-    ? error.code
-    : 'EXECUTION_REJECTED';
+const failureCode = () => 'EXECUTION_REJECTED' as const;
 
 const failureMessage = (error: unknown, uncertain: boolean): string => {
   if (uncertain) {
@@ -58,7 +47,7 @@ const failureMessage = (error: unknown, uncertain: boolean): string => {
 export const submissionFailure = (error: unknown, submission: Submission): CliError => {
   const uncertain = submissionOutcomeUncertain(error);
   return new CliError({
-    code: uncertain ? 'SUBMISSION_UNCERTAIN' : failureCode(error),
+    code: uncertain ? 'SUBMISSION_UNCERTAIN' : failureCode(),
     message: failureMessage(error, uncertain),
     hint: failureHint(error, uncertain, submission),
     retryable: uncertain || (error instanceof ApiHttpError && error.status === 429),

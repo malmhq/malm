@@ -84,28 +84,12 @@ const firstIncompleteTrial = async (
 
 /** The controller-recorded launch causes for failed or incomplete trials, when any exist. */
 const failureCauses = (execution: z.infer<typeof executionSchema>) =>
-  execution.kubernetes_status?.trial_failures.length
-    ? execution.kubernetes_status.trial_failures
+  execution.status_detail?.trial_failures.length
+    ? execution.status_detail.trial_failures
     : undefined;
 
 const preparationFailure = (execution: z.infer<typeof executionSchema>) =>
-  execution.kubernetes_status?.preparation_failure ?? undefined;
-
-// Trial and reviewer processes must both be proven stopped; anything unproven stays unverified.
-const processStop = (
-  execution: z.infer<typeof executionSchema>,
-): 'verified' | 'not_started' | 'unverified' => {
-  const status = execution.kubernetes_status;
-  if (!status || status.review_release.pending > 0) {
-    return 'unverified';
-  }
-  const { stop } = status;
-  const total = stop.verified + stop.not_started + stop.unverified;
-  if (total === 0 || stop.unverified > 0) {
-    return 'unverified';
-  }
-  return stop.verified > 0 ? 'verified' : 'not_started';
-};
+  execution.status_detail?.preparation_failure ?? undefined;
 
 const failureFields = (execution: z.infer<typeof executionSchema>) => ({
   ...(failureCauses(execution) ? { trial_failures: failureCauses(execution) } : {}),
@@ -208,7 +192,6 @@ export const controllerResults = async (
     ...(reviewTrial ? judgePreview(context, reviewTrial) : {}),
     ...resultSource(context),
     trial_index: { entries: manifest.result_entries, page_size: 100 },
-    process_stop: processStop(execution),
   };
 };
 
@@ -252,7 +235,6 @@ export const nativeResults = async (
     ...(native.pendingReviewTrial ? judgePreview(context, native.pendingReviewTrial) : {}),
     ...failureFields(execution),
     trials: native.trials,
-    process_stop: processStop(execution),
     ...(execution.observation ? { observation: execution.observation } : {}),
   };
 };

@@ -1,32 +1,11 @@
 import { z } from 'zod';
 import {
-  workerCheckpointSchema,
-  trialSelectionSchema,
   checkResultsSchema,
   sha256Schema,
   checkpointResultManifestSchema,
   controllerCaptureCollectionSchema,
 } from '@malm/eval-contracts';
 
-export const collectionSchema = z
-  .object({
-    directory: z.string().startsWith('/'),
-    spool_directory: z.string().startsWith('/'),
-    identity: z
-      .object(workerCheckpointSchema.shape)
-      .omit({
-        attempts: true,
-        files: true,
-        redaction_checked: true,
-        ephemeral_redaction_sha256: true,
-      })
-      .strict(),
-    selected_trials: z.array(trialSelectionSchema).min(1),
-    secrets: z.array(z.string()),
-    ephemeral_secrets: z.array(z.string()).optional(),
-  })
-  .strict();
-export type Collection = z.infer<typeof collectionSchema>;
 export const trialCollectionSchema = controllerCaptureCollectionSchema;
 export type TrialCollection = z.infer<typeof trialCollectionSchema>;
 export const rawDiagnosticPolicySchema = z.enum([

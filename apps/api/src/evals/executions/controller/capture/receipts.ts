@@ -6,7 +6,8 @@ import type { ControllerScope } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { trialReleaseReceiptRowSchema } from './trial-capture.schema.ts';
 import { trialCaptureKey } from './verify.ts';
-import { scopeControllerConnections } from '../credential-gates.ts';
+import { releaseProves } from '../sandbox/identity.ts';
+import { scopeControllerSecrets } from '../credential-gates.ts';
 
 /**
  * A released, verified capture opens one automatic trial action: a review when
@@ -46,7 +47,7 @@ type ReleaseReceiptRow = z.infer<typeof trialReleaseReceiptRowSchema>;
 /** Every piece of evidence a committed release must hold, or null when one is missing. */
 const releasedEvidence = (row: ReleaseReceiptRow) => {
   const { manifest, sha256, verified, release_proof: proof } = row.capture;
-  const { pod_identity: identity, checkpoint } = row;
+  const { sandbox: identity, checkpoint } = row;
   if (!manifest || !sha256 || !verified || !proof || !identity || !checkpoint) {
     return null;
   }
@@ -69,7 +70,7 @@ const releasedEvidenceDiffers = (
   verified.key !== trialCaptureKey(manifest, sha256) ||
   verified.sha256 !== sha256 ||
   canonicalJson(toJsonValue(verified)).hash !== canonicalJson(toJsonValue(checkpoint)).hash ||
-  canonicalJson(toJsonValue(proof.identity)).hash !== canonicalJson(toJsonValue(identity)).hash ||
+  !releaseProves(proof, identity, sha256) ||
   state.reserved_bytes !== 0 ||
   state.reserved_operations !== 0;
 
@@ -77,13 +78,12 @@ const releasedEvidenceDiffers = (
 export const readTrialReleaseReceipt = async (pool: Database, value: ControllerScope) => {
   const scope = controllerScopeSchema.parse(value);
   const rows = await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
-    return client.execute(sql`SELECT a.capture,a.checkpoint,a.pod_identity,a.retention_state,e.status
+    await scopeControllerSecrets(client, scope.org_id);
+    return client.execute(sql`SELECT a.capture,a.checkpoint,a.sandbox,a.retention_state,e.status
       FROM malm.attempts a JOIN malm.executions e ON e.id=a.execution_id AND e.org_id=a.org_id
       WHERE a.org_id=${scope.org_id}::uuid AND a.execution_id=${scope.execution_id}::uuid
         AND a.trial_id=${scope.trial_id} AND a.attempt=${scope.attempt}
-        AND a.request_id=${scope.request_id}::uuid AND a.controller_id=${scope.controller_id}::uuid
-        AND a.controller_epoch=${scope.controller_epoch} AND a.released_at IS NOT NULL`);
+        AND a.request_id=${scope.request_id}::uuid AND a.controller_id=${scope.controller_id}::uuid AND a.released_at IS NOT NULL`);
   });
   if (!rows.rows.length) {
     return null;
@@ -103,7 +103,13 @@ export const readTrialReleaseReceipt = async (pool: Database, value: ControllerS
       'Released capture differs from its original evidence authority.',
     );
   }
-  return { capture: state, proof: evidence.proof, status: row.status };
+  return {
+    capture: state,
+    proof: evidence.proof,
+    sandbox: evidence.identity,
+    acknowledgementSha256: evidence.sha256,
+    status: row.status,
+  };
 };
 
 /** Clear only the receipt intent, after the matching local acknowledgement is durable. */
@@ -116,7 +122,7 @@ export const acknowledgeTrialReleaseReceipt = async (pool: Database, scope: Cont
     return;
   }
   await pool.transaction(async (client) => {
-    await scopeControllerConnections(client, scope.org_id);
+    await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id}::uuid FOR SHARE`,
     );
@@ -124,7 +130,7 @@ export const acknowledgeTrialReleaseReceipt = async (pool: Database, scope: Cont
       sql`SELECT id FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
     );
     const acknowledged = await client.execute(
-      sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{release_receipt_pending}','false'::jsonb) WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND controller_epoch=${scope.controller_epoch} AND released_at IS NOT NULL AND retention_state='released' AND capture->'release_proof'=${toJsonValue(released.proof)}::jsonb AND capture->>'release_receipt_pending'='true' RETURNING trial_id`,
+      sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{release_receipt_pending}','false'::jsonb) WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid AND controller_id=${scope.controller_id}::uuid AND released_at IS NOT NULL AND retention_state='released' AND capture->'release_proof'=${toJsonValue(released.proof)}::jsonb AND capture->>'release_receipt_pending'='true' RETURNING trial_id`,
     );
     if (acknowledged.rows.length) {
       await enqueueAutomaticTrialAction(client, scope);

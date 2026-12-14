@@ -15,7 +15,6 @@ import type { z } from 'zod';
 import {
   analysisStatusSchema,
   checkpointReferenceSchema,
-  controllerSavedReviewerSchema,
   evalAgentSchema,
 } from '@malm/eval-contracts';
 import {
@@ -23,7 +22,7 @@ import {
   analysisStoredSourceSchema,
 } from '../../analysis/analysis.schema.ts';
 
-import { api, malm, executionController, gateway } from './roles.ts';
+import { api, malm, executionController } from './roles.ts';
 import { organizations } from './organizations.ts';
 import { executions } from './executions.ts';
 import { enumValues, typedJson } from './typed-json.ts';
@@ -43,7 +42,6 @@ export const analyses = malm
       request_id: uuid('request_id').notNull(),
       request_sha256: text('request_sha256').notNull(),
       source: typedJson(analysisStoredSourceSchema, 'analyses.source').notNull(),
-      reviewer: typedJson(controllerSavedReviewerSchema, 'analyses.reviewer'),
       reviewer_index: integer('reviewer_index').notNull(),
       /** The agent that runs this analysis, resolved once at admission from the served review models. */
       reviewer_agent: typedJson(evalAgentSchema, 'analyses.reviewer_agent').notNull(),
@@ -73,7 +71,6 @@ export const analyses = malm
       launch_granted_at: timestamp('launch_granted_at', { withTimezone: true, precision: 3 }),
       output_committed_at: timestamp('output_committed_at', { withTimezone: true, precision: 3 }),
       released_at: timestamp('released_at', { withTimezone: true, precision: 3 }),
-      lease_expires_at: timestamp('lease_expires_at', { withTimezone: true, precision: 3 }),
       finished_at: timestamp('finished_at', { withTimezone: true, precision: 3 }),
       cancel_requested_at: timestamp('cancel_requested_at', { withTimezone: true, precision: 3 }),
       created_at: timestamp('created_at', { withTimezone: true, precision: 3 })
@@ -121,19 +118,6 @@ export const analyses = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid`,
-      }),
-      pgPolicy('analyses_gateway', {
-        as: 'permissive',
-        for: 'select',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-      }),
-      pgPolicy('analyses_gateway_update', {
-        as: 'permissive',
-        for: 'update',
-        to: gateway,
-        using: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
-        withCheck: sql`${table.org_id} = current_setting('malm.org_id')::uuid`,
       }),
     ],
   )

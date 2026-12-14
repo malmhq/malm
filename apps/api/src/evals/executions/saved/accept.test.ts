@@ -84,7 +84,6 @@ const reportAction = controllerExecutionActionSchema.parse({
   state: 'finished',
   artifact_sha256: 'f'.repeat(64),
   resources,
-  lease_expires_at: requestAt,
   report: {
     before_ordinal: 0,
     head: null,
@@ -103,7 +102,6 @@ const resultHead = controllerExecutionResultHeadSchema.parse({
   status: 'completed',
 });
 const prepared = { prepared: true };
-const preparedImage = { image: true };
 
 const row = (overrides: Partial<AdmissionDecisionRow> = {}): AdmissionDecisionRow => ({
   status: 'completed',
@@ -113,7 +111,6 @@ const row = (overrides: Partial<AdmissionDecisionRow> = {}): AdmissionDecisionRo
   organization_live: true,
   action: reportAction,
   preparation: null,
-  prepared_image: null,
   checkpoint,
   result_head: resultHead,
   output_reserved: false,
@@ -425,11 +422,9 @@ describe('rerun admission guards', () => {
   });
 
   test('accepts a terminal execution with prepared evidence', () => {
-    expect(
-      admissionDecision(
-        rerunInput({ row: row({ preparation: prepared, prepared_image: preparedImage }) }),
-      ),
-    ).toStrictEqual('accepted');
+    expect(admissionDecision(rerunInput({ row: row({ preparation: prepared }) }))).toStrictEqual(
+      'accepted',
+    );
   });
 
   test('refuses a running execution', () => {
@@ -437,7 +432,7 @@ describe('rerun admission guards', () => {
       failure(() =>
         admissionDecision(
           rerunInput({
-            row: row({ status: 'running', preparation: prepared, prepared_image: preparedImage }),
+            row: row({ status: 'running', preparation: prepared }),
           }),
         ),
       ),
@@ -455,7 +450,7 @@ describe('rerun admission guards', () => {
       failure(() =>
         admissionDecision(
           rerunInput({
-            row: row({ live_attempt: true, preparation: prepared, prepared_image: preparedImage }),
+            row: row({ live_attempt: true, preparation: prepared }),
           }),
         ),
       ),
@@ -469,7 +464,6 @@ describe('rerun admission guards', () => {
           row: row({
             saved_actions_held: true,
             preparation: prepared,
-            prepared_image: preparedImage,
           }),
         }),
       ),

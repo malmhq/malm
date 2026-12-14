@@ -14,7 +14,10 @@ const execute = promisify(execFile);
 const fixtures = join(import.meta.dirname, '../../../../fixtures/local-eval-run');
 
 const readFixture = async (variant: 'pass' | 'fail') =>
-  evalConfigSchema.parse(JSON.parse(await readFile(join(fixtures, variant, 'eval.json'), 'utf8')));
+  evalConfigSchema.parse({
+    evaluation_id: `local-docker-${variant}`,
+    ...JSON.parse(await readFile(join(fixtures, variant, 'eval.json'), 'utf8')),
+  });
 
 const recorded = (text: string): GradingObservations =>
   gradingObservationsSchema.parse({

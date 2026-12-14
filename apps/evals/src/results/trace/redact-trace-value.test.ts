@@ -28,3 +28,20 @@ test('redacts nested credentials without interpreting research text as URL param
     values: ['[REDACTED]'],
   });
 });
+
+test('cookie and proxy authorization headers are redacted in saved traces', () => {
+  const redact = createTraceValueRedactor(['saved-test-value']);
+  expect(
+    JSON.parse(
+      redact({
+        'set-cookie': 'session=private',
+        'proxy-authorization': 'Bearer private',
+        headers: { 'set-cookie': 'session=private', 'proxy-authorization': 'Bearer private' },
+      }),
+    ),
+  ).toStrictEqual({
+    'set-cookie': '[REDACTED]',
+    'proxy-authorization': '[REDACTED]',
+    headers: { 'set-cookie': '[REDACTED]', 'proxy-authorization': '[REDACTED]' },
+  });
+});

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Build the Kubernetes trial controller image.
+# Build the controller and evaluation runtime images.
 #
 #   apps/api/scripts/build-controller-image.sh [--image TAG] [--compute-image TAG] [--platform PLATFORM]
-#                                              [--import-k3d CLUSTER]
 #                                              [--runtime-images PATH | --no-runtime-images]
 #
 # The controller and evaluation artifacts are built together in a fresh context.
@@ -14,14 +13,12 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 usage: build-controller-image.sh [--image TAG] [--compute-image TAG] [--platform PLATFORM]
-                                 [--import-k3d CLUSTER]
                                  [--runtime-images PATH | --no-runtime-images]
                                  [--artifact-dir PATH]
 
   --image TAG           image tag (default: malm/controller:dev)
   --compute-image TAG   compute image tag (default: malm/eval/compute:dev)
   --platform PLATFORM   final image platform (default: the Docker host's native platform)
-  --import-k3d CLUSTER  import the image into a local k3d cluster
   --runtime-images PATH seal an existing runtime-images.json into the evaluation runtime
   --no-runtime-images   build without a runtime-image catalog (no reviewer launches)
   --artifact-dir PATH   retain the artifact context in this existing empty directory
@@ -32,7 +29,6 @@ USAGE
 image=malm/controller:dev
 compute_image=malm/eval/compute:dev
 platform=""
-cluster=''
 runtime_images=''
 no_runtime_images=0
 artifact_dir=''
@@ -48,10 +44,6 @@ while [ $# -gt 0 ]; do
       ;;
     --platform)
       platform=${2:?--platform requires a value}
-      shift 2
-      ;;
-    --import-k3d)
-      cluster=${2:?--import-k3d requires a cluster name}
       shift 2
       ;;
     --runtime-images)
@@ -132,7 +124,7 @@ fi
 echo "Building ${compute_image} for ${platform:-the native platform}..." >&2
 docker build ${platform:+--platform "$platform"} \
   --build-arg "MALM_EVAL_RELEASE_SHA256=$runtime_sha256" \
-  --file "$root/infra/kubernetes/trials/runtime/Dockerfile" \
+  --file "$root/infra/images/eval-runtime.Dockerfile" \
   --tag "$compute_image" \
   "$eval_artifact" || exit 3
 
@@ -142,14 +134,5 @@ docker build ${platform:+--platform "$platform"} \
   --file "$root/apps/api/controller.Dockerfile" \
   --tag "$image" \
   "$artifact_dir"
-
-if [ -n "$cluster" ]; then
-  if ! command -v k3d >/dev/null 2>&1; then
-    echo "error: k3d is required for --import-k3d." >&2
-    echo "       Install k3d and retry, or omit --import-k3d." >&2
-    exit 1
-  fi
-  k3d image import "$image" --cluster "$cluster"
-fi
 
 echo "Built ${image}." >&2
