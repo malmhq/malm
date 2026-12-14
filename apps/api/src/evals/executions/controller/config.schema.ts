@@ -64,8 +64,7 @@ export const executionControllerConfigSchema = z
     /** Local install only: agents and reviewers call this model origin instead of the provider's, for keyless acceptance runs. */
     CONTROLLER_LOCAL_MODEL_URL: blankIsUnset(
       z.url().refine((value) => {
-        const url = new URL(value);
-        return url.protocol === 'http:' && value === url.origin;
+        return URL.canParse(value) && value === new URL(value).origin && value.startsWith('http:');
       }, 'Use a plain http origin with no path, credentials, query or fragment.'),
     ),
     /** Local-only: mount a CLI-owned Claude plan Secret into each plan trial pod. */
