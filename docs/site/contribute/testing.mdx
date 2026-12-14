@@ -25,7 +25,7 @@ pnpm vitest run tests/cli/package-engines.test.ts
 
 Tests that need a database or a prebuilt image skip themselves until you
 set their variable, such as `MALM_TEST_DATABASE_URL`. The list is in
-[CONTRIBUTING.md](https://github.com/themalmicompany/malm/blob/main/CONTRIBUTING.md#testing).
+[CONTRIBUTING.md](https://github.com/malmhq/malm/blob/main/CONTRIBUTING.md#testing).
 
 ## Where tests live
 
@@ -47,7 +47,7 @@ modules are in `tests/`:
 | `tests/server`     | `malm server` commands                      |
 | `tests/support`    | Shared test fixtures                        |
 
-[`tests/README.md`](https://github.com/themalmicompany/malm/blob/main/tests/README.md)
+[`tests/README.md`](https://github.com/malmhq/malm/blob/main/tests/README.md)
 maps each core flow to its tests.
 
 ## Acceptance evals
@@ -58,7 +58,7 @@ Never run them in CI.
 - **Canary:** `bash tests/acceptance/canary/run.sh` rebuilds the local k3d
   cluster, runs the committed evals and prints a pass or fail table. It takes
   over 30 minutes. See the
-  [canary README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/canary).
+  [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
 - **Malm on Malm:** one eval where Claude Code runs 14 scenarios against the
   Malm CLI: product questions, five user stories on real open-source products
   and two docs-page questions. With a local server running:
@@ -69,4 +69,4 @@ Never run them in CI.
   ```
 
   See the
-  [malm-on-malm README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/malm-on-malm).
+  [malm-on-malm README](https://github.com/malmhq/malm/tree/main/tests/acceptance/malm-on-malm).

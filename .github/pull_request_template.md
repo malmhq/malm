@@ -25,4 +25,4 @@ See CONTRIBUTING.md#documentation. -->
 
 <!-- Disclosure is required either way. See AI_POLICY.md. -->
 
-- [ ] I disclose that AI tools helped produce this change, and I understand it and can explain it. See [AI_POLICY.md](https://github.com/themalmicompany/malm/blob/main/AI_POLICY.md).
+- [ ] I disclose that AI tools helped produce this change, and I understand it and can explain it. See [AI_POLICY.md](https://github.com/malmhq/malm/blob/main/AI_POLICY.md).

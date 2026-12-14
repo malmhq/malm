@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Start in [Discussions → Ideas](https://github.com/themalmicompany/malm/discussions/categories/ideas)
+        Start in [Discussions → Ideas](https://github.com/malmhq/malm/discussions/categories/ideas)
         so others can comment and vote on the idea. A maintainer turns an
         accepted idea into an issue here.
   - type: textarea
@@ -35,6 +35,6 @@ body:
     attributes:
       label: Related Discussion
       description: Link the Discussions thread this request came from, if any.
-      placeholder: https://github.com/themalmicompany/malm/discussions/...
+      placeholder: https://github.com/malmhq/malm/discussions/...
     validations:
       required: false

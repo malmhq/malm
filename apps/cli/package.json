@@ -18,10 +18,10 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/themalmicompany/malm.git",
+    "url": "git+https://github.com/malmhq/malm.git",
     "directory": "apps/cli"
   },
-  "bugs": "https://github.com/themalmicompany/malm/issues",
+  "bugs": "https://github.com/malmhq/malm/issues",
   "homepage": "https://docs.malmhq.com",
   "bin": {
     "malm": "dist/index.js"
