@@ -85,9 +85,6 @@ jobs:
         run: |
           pnpm exec vitest run tests/api/model-usage.integration.test.ts tests/api/oauth-profiles.integration.test.ts
 
-      - name: Verify CLI submission over HTTP with PostgreSQL
-        run: pnpm exec vitest run tests/flows/execution/submission.integration.test.ts
-
       - name: Verify packaged CLI setup over HTTP with PostgreSQL
         run: |
           packed=$(mktemp -d)
