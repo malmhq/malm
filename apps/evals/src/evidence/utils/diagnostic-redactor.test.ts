@@ -74,3 +74,10 @@ test('a placeholder after a credential flag is kept, a value is still removed', 
     structured: JSON.parse(createDiagnosticRedactor([], 'structured')(JSON.stringify({ text }))),
   }).toStrictEqual({ diagnostic: expected, structured: { text: expected } });
 });
+
+test('prose naming a credential keeps the next word; flags and assignments still redact', () => {
+  const text = 'Run malm secrets add slashinfra-api-key --use trial; --token live1; api_key=live2';
+  expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(
+    'Run malm secrets add slashinfra-api-key --use trial; [REDACTED]; [REDACTED]',
+  );
+});

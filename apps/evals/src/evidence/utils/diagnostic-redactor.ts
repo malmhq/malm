@@ -22,10 +22,11 @@ const credentialRules: Rules = [
     replacement: EVALUATION_REDACTION_TEXT,
   },
   {
+    // A value follows `--flag ` or `name=`/`name:`; prose such as `my-api-key --use` is not one.
     // A `<placeholder>` such as `--secret <name>` names a value; it never holds one.
     key: 'credential-assignment',
     pattern:
-      /(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?(?:\s*[:=]\s*|\s+)(?!<[\w.-]+>(?=[\s,;}`'"]|$))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
+      /(?:--[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?!<[\w.-]+>(?=[\s,;}`'"]|$))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
     replacement: EVALUATION_REDACTION_TEXT,
   },
 ];
@@ -54,18 +55,9 @@ export const createDiagnosticRedactor = (
     }
     return text;
   };
-  const proseRules: Rules = rules.map((rule) =>
-    typeof rule === 'object' && rule.key === 'credential-assignment'
-      ? {
-          ...rule,
-          pattern:
-            /(?:--[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?!<[\w.-]+>(?=[\s,;}`'"]|$))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
-        }
-      : rule,
-  );
   const sanitize = (value: JsonValue): JsonValue => {
     if (typeof value === 'string') {
-      return stringAnonymize(replaceKnown(value), proseRules);
+      return stringAnonymize(replaceKnown(value), rules);
     }
     if (Array.isArray(value)) {
       return value.map(sanitize);
