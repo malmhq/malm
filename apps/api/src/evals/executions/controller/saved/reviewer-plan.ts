@@ -1,15 +1,11 @@
 import { join } from 'node:path';
-import { agentExecutionsOnPlan, trialForId } from '@malm/eval-contracts';
+import { evalAgentPlan, evalReviewerAgent, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
 import { stagePlanLogin } from '../plan-login.ts';
 import { requireProviderPlanSupport } from '../runtime/provider-runtime.ts';
 import type { SavedTrialSite } from './context.ts';
 
 type SavedAgent = SavedTrialSite['work']['config']['agents'][number];
-
-/** Only a reviewer of the execution's plan kind runs on the plan login. */
-const usesPlan = (site: SavedTrialSite, agent: SavedAgent) =>
-  agentExecutionsOnPlan(site.work.plan, agent);
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
@@ -28,19 +24,18 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
     agent,
     directory,
     existingOnly: trial.state !== 'queued',
-    plan: usesPlan(site, agent) ? site.work.plan : null,
   });
 };
 
-/** The reviewer is the trial's own coding agent: same kind, model and credential. */
-const trialAgent = (site: SavedTrialSite) => {
+/** The reviewer block when eval.json names one, else the trial's own coding agent. */
+const reviewerAgent = (site: SavedTrialSite) => {
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
   const agent = selected && work.config.agents[selected.coding_agent_index];
   if (run.reviewing && !agent) {
     throw new Error('Saved reviewer does not match the frozen trial.');
   }
-  return agent;
+  return agent && evalReviewerAgent(work.config, agent);
 };
 
 /**
@@ -57,29 +52,29 @@ export type SavedReviewerPlan = {
   planLogin?: string;
 };
 
-/** A controller-local reviewer of the plan kind mounts the execution's login instead of an API key. */
-const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) =>
-  usesPlan(site, agent) && site.work.plan
+/** A controller-local reviewer on a plan mounts the execution's login instead of an API key. */
+const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) => {
+  const plan = evalAgentPlan(agent);
+  return plan
     ? await stagePlanLogin({
-        plan: site.work.plan,
+        plan,
         executionId: site.run.scope.execution_id,
         directory: join(site.directory, 'plan-login'),
       })
     : undefined;
+};
 
 export const planSavedReviewer = async (
   site: SavedTrialSite,
 ): Promise<SavedReviewerPlan | undefined> => {
-  const agent = trialAgent(site);
+  const agent = reviewerAgent(site);
   if (!site.run.reviewing || !agent) {
     return { agent, model: null, reviewer: null, local: false };
   }
   // A provider's proxy owns the model credential, so a plan reviewer is refused before it starts.
   if (site.run.sandboxProvider) {
-    requireProviderPlanSupport(
-      site.run.sandboxProvider,
-      usesPlan(site, agent) ? site.work.plan : null,
-    );
+    const plan = evalAgentPlan(agent);
+    requireProviderPlanSupport(site.run.sandboxProvider, plan ? [plan] : []);
   }
   const planLogin = await localPlanLogin(site, agent);
   const model = await reviewerModel(site, agent);
