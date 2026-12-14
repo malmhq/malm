@@ -209,7 +209,7 @@ export const analysisPreparationSchema = z
     source_sha256: sha256Schema,
     settings_sha256: sha256Schema,
     reviewer_index: z.number().int().min(0).max(7),
-    /** The agent that runs the analysis, resolved at admission; it may differ from `config.agents[reviewer_index]`. */
+    /** The agent that runs the analysis, resolved at admission; it may differ from `config.agents.trials[reviewer_index]`. */
     reviewer: evalAgentSchema,
     source: z.union([controllerExecutionCheckpointSchema, analysisReadySourceSchema]),
     config: hostedEvalConfigSchema,

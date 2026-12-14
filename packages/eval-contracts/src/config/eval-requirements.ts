@@ -8,22 +8,24 @@ export const evalAgentCredentialEnv = (agent: EvalAgent): string | undefined =>
   agent.auth.kind === 'api-key' ? agent.auth.key_env : undefined;
 
 type ModelAgents = {
-  agents: readonly EvalAgent[];
-  reviewer?: EvalAgent | undefined;
-  analyst?: EvalAgent | undefined;
+  agents: {
+    trials: readonly EvalAgent[];
+    reviewer?: EvalAgent | undefined;
+    analyst?: EvalAgent | undefined;
+  };
 };
 
 /** Every agent that calls a model: the trial agents, then the reviewer and analyst when set. */
 export const evalModelAgents = (config: ModelAgents): EvalAgent[] => [
-  ...config.agents,
-  ...(config.reviewer ? [config.reviewer] : []),
-  ...(config.analyst ? [config.analyst] : []),
+  ...config.agents.trials,
+  ...(config.agents.reviewer ? [config.agents.reviewer] : []),
+  ...(config.agents.analyst ? [config.agents.analyst] : []),
 ];
 
 /** The agent that reviews a trial: the reviewer block, else the trial's own agent. */
 export const evalReviewerAgent = (config: ModelAgents, trialAgent: EvalAgent): EvalAgent =>
-  config.reviewer ?? trialAgent;
+  config.agents.reviewer ?? trialAgent;
 
 /** The agent that runs analysis: the analyst block, else the chosen trial agent. */
 export const evalAnalystAgent = (config: ModelAgents, trialAgent: EvalAgent): EvalAgent =>
-  config.analyst ?? trialAgent;
+  config.agents.analyst ?? trialAgent;

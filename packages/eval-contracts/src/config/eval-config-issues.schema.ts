@@ -2,15 +2,17 @@ import { z } from 'zod';
 import { pluginSourceKinds } from './eval-source.schema.ts';
 
 const evalConfigRefineInputSchema = z.object({
-  agents: z.array(
-    z.object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) }),
-  ),
-  reviewer: z
-    .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
-    .optional(),
-  analyst: z
-    .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
-    .optional(),
+  agents: z.object({
+    trials: z.array(
+      z.object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) }),
+    ),
+    reviewer: z
+      .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
+      .optional(),
+    analyst: z
+      .object({ auth: z.object({ kind: z.string(), key_env: z.string().optional() }) })
+      .optional(),
+  }),
   env: z
     .record(z.string(), z.union([z.object({ kind: z.string() }), z.object({ secret: z.string() })]))
     .optional(),
@@ -36,13 +38,14 @@ const cliRequirementMatchSchema = z.object({
 type RefineInput = z.infer<typeof evalConfigRefineInputSchema>;
 
 const trialCountIssues = (config: RefineInput, context: z.RefinementCtx) => {
-  const trials = config.scenarios.length * config.agents.length * config.settings.repetitions;
+  const trials =
+    config.scenarios.length * config.agents.trials.length * config.settings.repetitions;
   if (!Number.isSafeInteger(trials)) {
     context.addIssue({
       code: 'custom',
       path: ['settings', 'repetitions'],
       message:
-        'Reduce scenarios × agents × settings.repetitions so the trial count fits a safe integer.',
+        'Reduce scenarios × agents.trials × settings.repetitions so the trial count fits a safe integer.',
     });
   }
 };
@@ -127,9 +130,16 @@ const pluginSourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
 
 /** Every agent eval.json names, with the path of its auth for an issue. */
 const namedAgents = (config: RefineInput) => [
-  ...config.agents.map((agent, index) => ({ ...agent, path: ['agents', index, 'auth'] })),
-  ...(config.reviewer ? [{ ...config.reviewer, path: ['reviewer', 'auth'] }] : []),
-  ...(config.analyst ? [{ ...config.analyst, path: ['analyst', 'auth'] }] : []),
+  ...config.agents.trials.map((agent, index) => ({
+    ...agent,
+    path: ['agents', 'trials', index, 'auth'],
+  })),
+  ...(config.agents.reviewer
+    ? [{ ...config.agents.reviewer, path: ['agents', 'reviewer', 'auth'] }]
+    : []),
+  ...(config.agents.analyst
+    ? [{ ...config.agents.analyst, path: ['agents', 'analyst', 'auth'] }]
+    : []),
 ];
 
 const agentEnvIssues = (config: RefineInput, context: z.RefinementCtx) => {

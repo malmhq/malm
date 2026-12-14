@@ -89,7 +89,7 @@ const bindingAgent = (work: Assignment, binding: z.infer<typeof trialModelCreden
   );
   return {
     trial,
-    agent: trial && work.config.agents[trial.coding_agent_index],
+    agent: trial && work.config.agents.trials[trial.coding_agent_index],
   };
 };
 
