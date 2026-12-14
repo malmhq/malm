@@ -13,6 +13,7 @@ import {
   evalAgentPlans,
   evalModelAgents,
   planDisplayName,
+  taskPidLimit,
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -176,7 +177,7 @@ export const executionResourcesFor = (config: EvalConfig, trialCount: number) =>
     cpu_millis: 1000,
     memory_mib: 1792,
     disk_mib: 1024,
-    pids: 256,
+    pids: taskPidLimit(1),
     timeout_seconds: 0,
   };
 };

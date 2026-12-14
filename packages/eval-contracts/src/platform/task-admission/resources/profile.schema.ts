@@ -3,7 +3,8 @@ import type { executionResourcesSchema } from '../../execution.schema.ts';
 
 // Reserve host threads for concurrent Docker clients and interrupted evidence export.
 export const processLimits = { cpu_millis: 500, memory_mib: 768, pids: 192 };
-export const mainLimits = { cpu_millis: 500, memory_mib: 1024, pids: 64 };
+// Codex idles near 33 threads and its commands add more; at 64 a spawn failed and the trial hung.
+export const mainLimits = { cpu_millis: 500, memory_mib: 1024, pids: 256 };
 export const taskPidLimit = (concurrency: number) =>
   processLimits.pids + mainLimits.pids * concurrency;
 
