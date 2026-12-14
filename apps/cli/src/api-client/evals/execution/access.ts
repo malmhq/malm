@@ -41,12 +41,7 @@ export const readExecution = async (
   account: Awaited<ReturnType<typeof loadAccount>>,
   ids: z.infer<typeof executionIdsSchema>,
   signal?: AbortSignal,
-  options: { captureWait?: boolean; captureStatus?: boolean } = {},
 ) => {
-  const headers = {
-    ...(options.captureWait ? { 'Malm-Execution-Wait': '1' } : {}),
-    ...(options.captureStatus ? { 'Malm-Execution-Status': '1' } : {}),
-  };
   return scopedExecution(
     await requestApiJson(
       account.origin,
@@ -57,7 +52,6 @@ export const readExecution = async (
         maxBytes: 2 * 1024 ** 2,
         timeoutMs: null,
         ...(signal ? { signal } : {}),
-        ...(Object.keys(headers).length ? { headers } : {}),
       },
     ),
     account.identity.organization.id,
@@ -141,13 +135,10 @@ export const executionHistory = async (
       throw new Error('Execution page exceeds its requested limit.');
     }
     for (const execution of page.items) {
-      if (
-        execution.org_id !== account.identity.organization.id ||
-        execution.evaluation_id !== parsed.data
-      ) {
+      if (execution.evaluation_id !== parsed.data) {
         throw apiClientError(
           'EXECUTION_SCOPE_INVALID',
-          'The execution page differs from the selected organization or evaluation.',
+          'The execution page differs from the selected evaluation.',
         );
       }
       if (
@@ -226,6 +217,5 @@ export const executionSummary = (execution: z.infer<typeof executionSchema>) => 
   selected_trials: execution.selection_manifest?.count ?? execution.selected_trials.length,
   cancel_requested_at: execution.cancel_requested_at,
   observation: execution.observation ?? null,
-  ...(execution.progress ? { progress: execution.progress } : {}),
   ...(execution.status_detail ? { status_detail: execution.status_detail } : {}),
 });

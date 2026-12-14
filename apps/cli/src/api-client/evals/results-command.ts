@@ -45,7 +45,6 @@ const observationFields = (data: ResultData) => {
   return [
     ['Evidence capture', observation?.capture ?? 'Unverified'] as const,
     ['Resource release', observation?.release ?? 'Unverified'] as const,
-    ...(observation?.failure ? [['Cause', observation.failure.message] as const] : []),
   ];
 };
 

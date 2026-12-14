@@ -66,34 +66,15 @@ const queued = statusDetailExecutionSchema.parse({
   },
 });
 
-test('the status watch reads a queued execution before the controller observes it', async () => {
+test('an execution read returns the status object for a queued execution before the controller observes it', async () => {
   records.readExecutionEvaluationId.mockResolvedValue(evaluation);
   records.readExecutionRow.mockResolvedValue(queued);
   vi.spyOn(client, 'execute')
-    .mockResolvedValueOnce(
-      rows([
-        {
-          counts: {
-            total: 0,
-            queued: 0,
-            preparing: 0,
-            running: 0,
-            finalizing: 0,
-            stopping: 0,
-            completed: 0,
-            failed: 0,
-            cancelled: 0,
-            unknown: 0,
-            retained: 0,
-          },
-          wait_capture: '0',
-          wait_release: '0',
-        },
-      ]),
-    )
     .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]))
     // The controller has not written its first execution_states row yet.
+    .mockResolvedValueOnce(rows([]))
+    // No analysis exists yet.
     .mockResolvedValueOnce(rows([]));
   const api = Fastify();
   executionRoutes(api, {
@@ -110,18 +91,63 @@ test('the status watch reads a queued execution before the controller observes i
     const response = await api.inject({
       method: 'GET',
       url: `/v1/orgs/${org}/executions/${execution}`,
-      headers: { 'malm-execution-wait': '1', 'malm-execution-status': '1' },
     });
     expect(response.statusCode).toBe(200);
-    const body = response.json<{
-      progress: { total: number; queued: number };
-      status_detail: { stage: string; observed_at: string | null; total: number };
-    }>();
-    expect(body.progress).toMatchObject({ total: 0, queued: 0 });
-    expect(body.status_detail).toMatchObject({
-      stage: 'queued',
-      observed_at: null,
-      total: 0,
+    const { stage, stages, verdict, failure, ...rest } = response.json<Record<string, unknown>>();
+    expect({ stage, stages, verdict, failure }).toStrictEqual({
+      stage: 'trials',
+      stages: {
+        trials: { state: 'not_started', done: 0, total: 0, failed: 0 },
+        review: { state: 'not_started', done: 0, total: 0, failed: 0 },
+        analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
+      },
+      verdict: null,
+      failure: null,
+    });
+    expect(rest).toMatchObject({
+      status: 'queued',
+      status_detail: { stage: 'queued', observed_at: null, total: 0 },
+    });
+    expect(rest).not.toHaveProperty('progress');
+  } finally {
+    await api.close();
+  }
+});
+
+test('an execution list row is the brief status: id, evaluation, status, stage, verdict, created_at', async () => {
+  records.readExecutionRow.mockResolvedValue(queued);
+  const createdAt = '2026-01-01T00:00:00.000Z';
+  vi.spyOn(client, 'execute')
+    .mockResolvedValueOnce(
+      rows([{ id: execution, evaluation_id: evaluation, created_at: createdAt }]),
+    )
+    .mockResolvedValueOnce(rows([]))
+    .mockResolvedValueOnce(rows([]))
+    .mockResolvedValueOnce(rows([]))
+    .mockResolvedValueOnce(rows([]));
+  const api = Fastify();
+  executionRoutes(api, {
+    withTenant: (_request, work) =>
+      work(client, organization, { kind: 'api-key', id: 'fixture-key' }),
+    store,
+    bucket: 'fixture-bucket',
+  });
+  await api.ready();
+  try {
+    const response = await api.inject({ method: 'GET', url: `/v1/orgs/${org}/executions` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({
+      items: [
+        {
+          id: execution,
+          evaluation_id: evaluation,
+          status: 'queued',
+          stage: 'trials',
+          verdict: null,
+          created_at: createdAt,
+        },
+      ],
+      next_cursor: null,
     });
   } finally {
     await api.close();

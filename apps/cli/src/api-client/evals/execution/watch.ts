@@ -157,7 +157,6 @@ const watchStep = async (
     account,
     { evaluation: options.evaluation, execution: options.execution },
     state.observation,
-    { captureWait: true, captureStatus: true },
   );
   state.expectedRequest ??= current.work_request.request_id;
   if (current.work_request.request_id !== state.expectedRequest) {
