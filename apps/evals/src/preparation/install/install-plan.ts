@@ -24,7 +24,7 @@ const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
  * bindings, plan-blocked names) are excluded the same way.
  */
 export const setupEnvironmentNames = (
-  config: Pick<EvalConfig, 'env' | 'agents'> & Partial<Pick<EvalConfig, 'reviewer' | 'analyst'>>,
+  config: Pick<EvalConfig, 'env' | 'agents'>,
   excludedHostVariables: readonly string[] = [],
 ) => {
   const excluded = new Set([...modelCredentialNames(config), ...excludedHostVariables]);

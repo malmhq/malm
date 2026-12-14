@@ -66,7 +66,7 @@ const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 const trialSecretNames = (input: WriteJobInput) =>
   setupEnvironmentNames(input.config, [
     ...(input.modelCredentials?.map((binding) => binding.credential_env) ?? []),
-    ...planBlockedEnvNames(evalAgentPlans(input.config.agents)),
+    ...planBlockedEnvNames(evalAgentPlans(input.config.agents.trials)),
   ]);
 
 /** The candidate install every configured agent carries, when the candidate has one. */
@@ -86,7 +86,7 @@ const installKwarg = (input: WriteJobInput, installScriptPath: string) =>
 
 /** The plugin wiring and candidate install every configured agent receives. */
 const configuredAgents = (input: WriteJobInput, installScriptPath: string) =>
-  input.config.agents.map((agent, index) => {
+  input.config.agents.trials.map((agent, index) => {
     const configured = configureEvaluationAgent(agent, index, planMounts(input, agent));
     const loginFile = planLoginForAgent(input, agent);
     if (loginFile !== undefined) {

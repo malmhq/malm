@@ -28,7 +28,7 @@ export const selectPlanInterruptionFailure = async ({
   }
   const interruptions = await Promise.all(
     failedTrials.map(async (trial) => {
-      const agent = config.agents[trial.coding_agent_index];
+      const agent = config.agents.trials[trial.coding_agent_index];
       return agent ? readTrialInterruption(directory, trial, agent.auth.kind) : null;
     }),
   );

@@ -81,7 +81,7 @@ const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions):
 
 /** The reviewer eval.json names, else the trial's own agent; an explicit review option overrides it. */
 export const selectReviewers = (
-  config: Pick<EvalConfig, 'agents' | 'reviewer' | 'analyst'>,
+  config: Pick<EvalConfig, 'agents'>,
   task: EvalAgent,
   options: ReviewSelectionOptions,
 ): ReviewerChoice[] => {
