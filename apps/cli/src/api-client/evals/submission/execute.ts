@@ -3,18 +3,24 @@ import type { accountOptionsSchema } from '../../account.schema.ts';
 import { readDefinition, scopeFor } from '../setup/definition.ts';
 import { runProcess } from '../../../server/process.ts';
 import type { z } from 'zod';
-import type { PlanAuth } from '@malm/eval-contracts';
+import type { EvalAgent, PlanAuth } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
-import { readPlanLogin, resumedPlan, selectedPlan, storePlanLogin } from './execute-plan-secret.ts';
+import {
+  planRoles,
+  readPlanLogins,
+  requireSavedPlanLogins,
+  storePlanLogin,
+} from './execute-plan-secret.ts';
 import {
   createReceipt,
   loadSavedReceipt,
   parseExecuteOptions,
-  previewOnPlan,
   requestPreview,
   selectionFor,
 } from './execute-request.ts';
+import type { Target } from './execute-request.ts';
+import type { PlanRole } from './execute-plan-secret.ts';
 import { acceptExecution } from './execute-response.ts';
 import type { executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
@@ -25,58 +31,43 @@ const acceptWithPlanLogin = async ({
   accountOptions,
   submission,
   execution,
-  login,
+  logins,
   run,
 }: {
   accountOptions: z.infer<typeof accountOptionsSchema>;
   submission: Parameters<typeof acceptExecution>[0];
   execution: Awaited<ReturnType<typeof acceptExecution>>;
-  login: Awaited<ReturnType<typeof readPlanLogin>>;
+  logins: Awaited<ReturnType<typeof readPlanLogins>>;
   run: typeof runProcess;
 }) => {
-  if (login === undefined) {
+  if (logins.length === 0) {
     return execution;
   }
   await storePlanLogin({
     accountOptions,
     submission,
     executionId: execution.id,
-    plan: login.plan,
-    content: login.content,
+    logins,
     run,
   });
   return execution;
 };
 
-const announceWarnings = async (
-  dependencies: { onWarnings?: (plan: PlanAuth | undefined) => Promise<void> },
-  plan: PlanAuth | undefined,
-) => {
-  if (dependencies.onWarnings) {
-    await dependencies.onWarnings(plan);
+/** The first blocker the server preview reports, as the error the run stops with. */
+const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
+  const [blocker] = preview.blockers;
+  if (blocker) {
+    throw new CliError(
+      {
+        code: blocker.code,
+        message: blocker.message,
+        hint:
+          ('hint' in blocker && typeof blocker.hint === 'string' ? blocker.hint : undefined) ??
+          'Resolve the blocker, then run the preview again.',
+      },
+      'external',
+    );
   }
-};
-
-/** The plan a request carries: its saved auth on resume, else this machine's login. */
-const requestPlan = async (
-  accountOptions: z.infer<typeof accountOptionsSchema>,
-  {
-    account,
-    evaluation,
-    saved,
-  }: {
-    account: Awaited<ReturnType<typeof loadAccount>>;
-    evaluation: string;
-    saved: Awaited<ReturnType<typeof loadSavedReceipt>> | undefined;
-  },
-): Promise<PlanAuth | undefined> => {
-  if (saved) {
-    return saved.receipt.request.auth
-      ? resumedPlan(accountOptions, saved.receipt.request)
-      : undefined;
-  }
-  const { config } = await readDefinition(account, evaluation);
-  return selectedPlan(accountOptions, config.agents);
 };
 
 /** The saved receipt a resume names, if this is a resume at all. */
@@ -85,13 +76,65 @@ const savedReceipt = (
   target: Parameters<typeof loadSavedReceipt>[1],
 ) => (options.resume ? loadSavedReceipt(options.resume, target) : Promise.resolve(undefined));
 
+const previewEvaluation = async (
+  target: Target,
+  selection: Parameters<typeof requestPreview>[1],
+  { roles, analyst }: { roles: PlanRole[]; analyst: EvalAgent | undefined },
+) => {
+  const preview = await requestPreview(target, selection);
+  failOnBlocker(preview);
+  return dryRunOutput(target, preview, { planRoles: roles, analyst });
+};
+
+const submitExecution = async (
+  accountOptions: z.infer<typeof accountOptionsSchema>,
+  {
+    target,
+    options,
+    selection,
+    saved,
+    plans,
+    run,
+  }: {
+    target: Target;
+    options: z.infer<typeof executeOptionsSchema>;
+    selection: Parameters<typeof requestPreview>[1];
+    saved: Awaited<ReturnType<typeof savedReceipt>>;
+    plans: PlanAuth[];
+    run: typeof runProcess;
+  },
+) => {
+  const receipt = saved ?? (await createReceipt(target, options, selection));
+  const logins = await readPlanLogins(plans);
+  const submission = { ...target, ...receipt };
+  try {
+    const accepted = await acceptExecution(submission);
+    const execution = await acceptWithPlanLogin({
+      accountOptions,
+      submission,
+      execution: accepted,
+      logins,
+      run,
+    });
+    return {
+      ...submittedOutput(submission, execution, Boolean(options.resume)),
+      ...(logins.length ? { plans: logins.map(({ plan }) => plan) } : {}),
+    };
+  } catch (error) {
+    if (isReportedAsIs(error)) {
+      throw error;
+    }
+    throw submissionFailure(error, submission);
+  }
+};
+
 const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
   dependencies: {
     run?: typeof runProcess;
-    /** Called with the selected plan before the preview or the submit, so its warning precedes both. */
-    onWarnings?: (plan: PlanAuth | undefined) => Promise<void>;
+    /** Called with the plans eval.json names before the preview or the submit, so its warning precedes both. */
+    onWarnings?: (plans: PlanAuth[]) => Promise<void>;
   } = {},
 ) => {
   const options = parseExecuteOptions(raw);
@@ -100,43 +143,18 @@ const submitEvaluation = async (
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
   const saved = await savedReceipt(options, target);
-  // A resumed request reads its own saved auth; a new one reads this machine's login
-  // for the agent kinds the evaluation actually runs.
-  const plan = await requestPlan(accountOptions, {
-    account,
-    evaluation: options.evaluation,
-    saved,
-  });
-  await announceWarnings(dependencies, plan);
+  const { config } = await readDefinition(account, options.evaluation);
+  await requireSavedPlanLogins(config);
+  const roles = planRoles(config);
+  const plans = [...new Set(roles.map(({ plan }) => plan))];
+  await dependencies.onWarnings?.(plans);
   if (options.dryRun) {
-    const { config } = await readDefinition(account, options.evaluation);
-    return dryRunOutput(target, await requestPreview(target, selection), {
-      plan: await previewOnPlan(target, plan),
-      analyst: config.agents[0],
+    return previewEvaluation(target, selection, {
+      roles,
+      analyst: config.analyst ?? config.agents[0],
     });
   }
-  const receipt = saved ?? (await createReceipt(target, { ...options, plan }, selection));
-  const login = await readPlanLogin(plan, receipt.receipt.request);
-  const submission = { ...target, ...receipt };
-  try {
-    const accepted = await acceptExecution(submission);
-    const execution = await acceptWithPlanLogin({
-      accountOptions,
-      submission,
-      execution: accepted,
-      login,
-      run,
-    });
-    return {
-      ...submittedOutput(submission, execution, Boolean(options.resume)),
-      ...(login ? { plan: login.plan } : {}),
-    };
-  } catch (error) {
-    if (isReportedAsIs(error)) {
-      throw error;
-    }
-    throw submissionFailure(error, submission);
-  }
+  return submitExecution(accountOptions, { target, options, selection, saved, plans, run });
 };
 
 export const executeEvaluation: typeof submitEvaluation = async (...args) => {
