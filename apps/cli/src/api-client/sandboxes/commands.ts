@@ -64,7 +64,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     )
     .option(
       '--secret <name>',
-      'Name of the sandbox secret holding the provider API key; never the key itself',
+      'Name of the sandbox secret holding the provider API key; store it first with malm secrets add <name> --use sandbox; never the key itself',
     )
     .action(async (provider: string, options: { secret?: string }) => {
       checkSecretName(options.secret);
