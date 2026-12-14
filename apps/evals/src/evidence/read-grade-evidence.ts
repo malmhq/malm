@@ -1,5 +1,5 @@
 import { join, relative } from 'node:path';
-import type { EvalInterface, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
+import type { EvalConfig, EvalInterface, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
 import { gradingObservationsSchema, type GradingObservations } from './observations.schema.ts';
 import { harborEvidenceLayout } from './harbor/evidence-layout.ts';
 import { readCallObservations } from '../agents/read-call-observations.ts';
@@ -11,7 +11,10 @@ type FileObservations = Awaited<ReturnType<typeof readFileObservations>>;
 type RecordedInvocations = NonNullable<Awaited<ReturnType<typeof readCliInvocations>>>;
 type Recording = { recorded: RecordedInvocations | null; recorder: RecordedInvocations | null };
 
-const trialSubjects = (execution: EvalRunRecord, trial: TrialRecord) => {
+const trialSubjects = (
+  execution: { execution_id: string; config: EvalConfig },
+  trial: TrialRecord,
+) => {
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   const agent = execution.config.agents.trials[trial.coding_agent_index];
   if (trial.execution_id !== execution.execution_id || !scenario || !agent) {

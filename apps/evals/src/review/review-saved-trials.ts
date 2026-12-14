@@ -27,7 +27,7 @@ type TrialWork = Awaited<ReturnType<typeof createReviewAttempt>> & {
 type ReviewBatch = {
   selection: Selection;
   options: ReviewRunOptions;
-  executionOptions: ReviewRunOptions;
+  executionOptions: ReviewBatch['options'];
   effective: number;
   redact: (value: string) => string;
   runtimeFor: (reviewer: Reviewer) => Promise<ReviewRuntime>;
@@ -38,7 +38,7 @@ type ReviewBatch = {
 
 const reviewSecrets = async (
   selection: Selection,
-  options: ReviewRunOptions,
+  options: ReviewBatch['options'],
   environment: NodeJS.ProcessEnv,
 ) => [
   ...(await reviewerSecrets(selection, environment)),
@@ -253,7 +253,7 @@ export const executeReviews = async (
   prepared?: Evidence,
 ) => {
   const controller = new AbortController();
-  const executionOptions: ReviewRunOptions = {
+  const executionOptions: typeof options = {
     ...options,
     signal: options.signal
       ? AbortSignal.any([options.signal, controller.signal])

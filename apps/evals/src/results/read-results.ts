@@ -175,7 +175,7 @@ export const readResults = async (
           const selectedGrade = grades.latest?.data ?? null;
           const grade =
             selectedGrade &&
-            (await validateIndependentGrade(directory, selectedGrade, trial, scenario))
+            (await validateIndependentGrade(directory, selectedGrade, { trial, scenario }))
               ? selectedGrade
               : null;
           if (selectedGrade && !grade) {

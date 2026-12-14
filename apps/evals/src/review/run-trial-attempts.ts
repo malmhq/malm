@@ -117,8 +117,7 @@ export const runTrialAttempts = async (
             const review = await validateIndependentSubmission(
               redact(output),
               record.expectation_id,
-              work.snapshot.directory,
-              manifest,
+              { directory: work.snapshot.directory, manifest },
             );
             final = { ...base, runtime, status: 'completed', judgment: review };
           } catch (error) {

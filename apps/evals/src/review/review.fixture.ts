@@ -10,7 +10,7 @@ export const writeReviewFixtureJson = async (root: string, path: string, value: 
 
 const writeFixtureTrial = async (
   directory: string,
-  runId: string,
+  executionId: string,
   scenario: { index: number; prompt: string },
 ) => {
   const { index } = scenario;
@@ -19,7 +19,7 @@ const writeFixtureTrial = async (
   const harbor = join('evidence/harbor', caseId);
   const trial = trialRecordSchema.parse({
     trial_id: trialId,
-    execution_id: runId,
+    execution_id: executionId,
     scenario_id: caseId,
     coding_agent_index: 0,
     repetition: 1,
@@ -127,12 +127,4 @@ export const createJudgeFixture = async (home: string) => {
     await writeFixtureTrial(directory, runId, { index, prompt: scenario.prompt });
   }
   return { directory, run, runId, config };
-};
-
-export const emptyReviewResponse = {
-  status: 'completed' as const,
-  output: '{}',
-  usage: {},
-  logs: [],
-  error: null,
 };
