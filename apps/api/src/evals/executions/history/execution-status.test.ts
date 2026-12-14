@@ -201,3 +201,33 @@ test('a stage that finished before the run failed or was cancelled keeps its own
     verdict: 'incomplete',
   });
 });
+
+test('a stage whose items were all cancelled is cancelled, and an unreviewable run does not stay running', () => {
+  expect(
+    buildExecutionStatus(
+      execution('cancelled'),
+      detail({
+        total: 2,
+        trials: { cancelled: 2 },
+        verdicts: { passed: 0, failed: 0, incomplete: 2 },
+      }),
+      [],
+    ),
+  ).toMatchObject({
+    stage: 'done',
+    stages: { trials: { state: 'cancelled', done: 0, total: 2, failed: 0 } },
+    verdict: 'incomplete',
+  });
+  expect(
+    buildExecutionStatus(
+      execution('completed'),
+      detail({
+        total: 2,
+        trials: { completed: 2 },
+        reviews: { verified: 1 },
+        verdicts: { passed: 1, failed: 0, incomplete: 1 },
+      }),
+      [],
+    ),
+  ).toMatchObject({ stages: { review: { state: 'completed', done: 1, total: 2 } } });
+});

@@ -30,23 +30,31 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
     )
   ).rows.map((row) => executionAnalysisRowSchema.parse(row));
 
-type Tally = { open: number; started: boolean; failed: number; total: number };
+type Tally = {
+  open: number;
+  started: boolean;
+  failed: number;
+  cancelled: number;
+  total: number;
+};
 
 const unfinishedState = (status: Execution['status']): StageState =>
   status === 'cancelled'
     ? 'cancelled'
     : status === 'failed' || status === 'unknown'
       ? 'failed'
-      : 'running';
+      : status === 'completed'
+        ? 'completed'
+        : 'running';
 
 // An unfinished stage of a settled run ends as the run did; one that never began stays not_started.
 const stageState = (execution: Execution, tally: Tally): StageState => {
-  const { open, started, failed, total } = tally;
+  const { open, started, failed, cancelled, total } = tally;
   if (!started) {
     return execution.status === 'completed' ? 'completed' : 'not_started';
   }
   if (open === 0) {
-    return failed === total ? 'failed' : 'completed';
+    return failed === total ? 'failed' : cancelled === total ? 'cancelled' : 'completed';
   }
   return unfinishedState(execution.status);
 };
@@ -83,6 +91,7 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
         open: trialsOpen,
         started: execution.status !== 'queued' && total > 0,
         failed: trials.failed,
+        cancelled: trials.cancelled,
         total,
       }),
       done: trials.completed,
@@ -94,6 +103,7 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
         open: reviewsOpen,
         started: reviews.total > 0,
         failed: reviews.failed,
+        cancelled: reviews.cancelled,
         total: reviews.total,
       }),
       done: reviews.verified,
@@ -109,6 +119,11 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
   };
 };
 
+const trialsFailed = (execution: Execution, detail: Detail) =>
+  execution.status === 'failed' ||
+  execution.status === 'unknown' ||
+  (detail.total > 0 && detail.trials.failed === detail.total);
+
 const buildFailure = (
   execution: Execution,
   detail: Detail,
@@ -117,7 +132,7 @@ const buildFailure = (
   const cause =
     detail.preparation_failure ??
     detail.execution_failure ??
-    (execution.status === 'failed' ? detail.trial_failures[0] : undefined);
+    (trialsFailed(execution, detail) ? detail.trial_failures[0] : undefined);
   if (cause) {
     return { stage: 'trials', code: cause.code, message: cause.message, next: cause.next };
   }
