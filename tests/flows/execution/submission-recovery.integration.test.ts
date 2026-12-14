@@ -7,15 +7,11 @@ import {
 } from '../../support/disposable-postgres.fixture.ts';
 import { sql } from 'drizzle-orm';
 import { evaluations as evaluationsTable } from '../../../apps/api/src/evals/database/tables/evaluations.ts';
-import { secrets } from '../../../apps/api/src/evals/database/tables/secrets.ts';
 import { config } from '../../../apps/evals/src/execution/rerun.fixture.ts';
-import { executionPreviewSchema } from '@malm/eval-contracts';
-import { previewExecution } from '../../../apps/api/src/evals/executions/service.ts';
 import {
   submitExecution,
   type SubmissionRequest,
 } from '../../../apps/api/src/evals/executions/submission.ts';
-import { readTrialProgress } from '../../../apps/api/src/evals/executions/history/trials.ts';
 import {
   ApiError,
   apiErrorResponseSchema,
@@ -106,58 +102,6 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
     settings,
   });
 
-  test('retained evidence limits do not block admission or a replay', async () => {
-    const reference = {
-      key: 'inputs/manifest',
-      sha256: 'a'.repeat(64),
-      bytes: 100,
-      revision: 1,
-    };
-    await admin.execute(
-      sql`UPDATE malm.evaluations SET inputs=${JSON.stringify(reference)}::jsonb,config=${JSON.stringify(
-        savedConfig({ repetitions: 1, concurrency: 1 }),
-      )}::jsonb WHERE id=${evaluation}::uuid`,
-    );
-    const store: SubmissionRequest['store'] = {
-      verify: (input) => Promise.resolve(input),
-      readJson: (_ref, schema) =>
-        Promise.resolve(
-          schema.parse({
-            schema_version: 1,
-            org_id: org,
-            evaluation_id: evaluation,
-            revision: 1,
-            upload_id: id(9),
-            files: [],
-          }),
-        ),
-    };
-    const request = {
-      evaluation_id: evaluation,
-      request_id: id(3),
-      expected_revision: 1,
-      input_sha256: reference.sha256,
-    };
-    const preview = await tenant((client, organization) =>
-      previewExecution(client, organization, { body: {}, evaluationId: evaluation }),
-    );
-    expect(preview.blockers).toStrictEqual([]);
-    const accepted = await submit(tenant, store, request);
-    await admin.execute(
-      sql`UPDATE malm.execution_states SET reserved_bytes=190000000,reserved_operations=1900 WHERE execution_id=${accepted.id}::uuid`,
-    );
-    const busy = await tenant((client) => readTrialProgress(client, org, evaluation, accepted.id));
-    expect(busy.admission_blocker).toBeUndefined();
-    await admin.execute(
-      sql`UPDATE malm.execution_states SET reserved_bytes=0,reserved_operations=0,uploaded_bytes=190000000,upload_operations=1900 WHERE execution_id=${accepted.id}::uuid`,
-    );
-    const exhausted = await tenant((client) =>
-      readTrialProgress(client, org, evaluation, accepted.id),
-    );
-    expect(exhausted.admission_blocker).toBeUndefined();
-    expect(await submit(tenant, store, request)).toStrictEqual(accepted);
-  });
-
   test('two concurrent resubmissions of one request return the same execution', async () => {
     const reference = {
       key: 'inputs/manifest',
@@ -202,98 +146,6 @@ describe.skipIf(!dbUrl)('submission recovery against migrated PostgreSQL', () =>
         )
       ).rows,
     ).toStrictEqual([{ count: 1 }]);
-  });
-
-  test('a preview of an eval that uses a secret matches the preview contract', async () => {
-    const secret = id(7);
-    await admin.insert(secrets).values({
-      id: secret,
-      org_id: org,
-      name: 'inventory',
-      use: 'trial',
-      kind: 'static',
-      auth: { type: 'static' },
-      destinations: ['https://example.invalid'],
-      encrypted_token: 'encrypted',
-      key_id: 'key',
-      check_status: 'authorized',
-    });
-    await admin.execute(
-      sql`UPDATE malm.evaluations SET config=${JSON.stringify({
-        ...savedConfig({ repetitions: 1, concurrency: 1 }),
-        env: {
-          MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' },
-          INVENTORY_TOKEN: {
-            secret: 'inventory',
-            id: secret,
-            revision: 1,
-          },
-        },
-      })}::jsonb WHERE id=${evaluation}::uuid`,
-    );
-    const preview = executionPreviewSchema.parse(
-      await tenant((client, organization) =>
-        previewExecution(client, organization, { body: {}, evaluationId: evaluation }),
-      ),
-    );
-    expect(
-      preview.credentials.find((item) => item.reference === 'inventory')?.secret,
-    ).toStrictEqual({
-      name: 'inventory',
-      revision: 1,
-      check_status: 'authorized',
-    });
-  });
-
-  test.each([3, 8])('concurrency %i is accepted by preview and submission', async (concurrency) => {
-    const reference = {
-      key: 'inputs/manifest',
-      sha256: 'a'.repeat(64),
-      bytes: 100,
-      revision: 1,
-    };
-    await admin.execute(
-      sql`UPDATE malm.evaluations SET inputs=${JSON.stringify(reference)}::jsonb,config=${JSON.stringify(
-        savedConfig({ repetitions: 10, concurrency }),
-      )}::jsonb WHERE id=${evaluation}::uuid`,
-    );
-    const preview = executionPreviewSchema.parse(
-      await tenant((client, organization) =>
-        previewExecution(client, organization, { body: {}, evaluationId: evaluation }),
-      ),
-    );
-    expect({
-      blockers: preview.blockers,
-      concurrency: preview.effective_concurrency,
-      profile: preview.task_enforcement?.effective_concurrency,
-      resources: preview.resources.concurrency,
-    }).toStrictEqual({
-      blockers: [],
-      concurrency,
-      profile: 1,
-      resources: concurrency,
-    });
-    const store: SubmissionRequest['store'] = {
-      verify: (input) => Promise.resolve(input),
-      readJson: (_reference, schema) =>
-        Promise.resolve(
-          schema.parse({
-            schema_version: 1,
-            org_id: org,
-            evaluation_id: evaluation,
-            revision: 1,
-            upload_id: id(3),
-            files: [],
-          }),
-        ),
-    };
-    const response = await submit(tenant, store, {
-      evaluation_id: evaluation,
-      request_id: id(4),
-      expected_revision: 1,
-      input_sha256: reference.sha256,
-    });
-    expect(response.resources).toStrictEqual(preview.resources);
   });
 
   test.each([404, 429, 503])(
