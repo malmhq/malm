@@ -44,7 +44,7 @@ Subcommands: `malm ai-providers add claude-plan`.
 
 #### `malm ai-providers add claude-plan`
 
-Save a Claude plan token (from claude setup-token) on this machine; the value is never printed
+Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and only on local Docker sandboxes
 
 Options:
 
@@ -440,7 +440,7 @@ No arguments or options.
 
 ### `malm sandboxes use`
 
-Choose where this organization’s trials run
+Choose where this organization’s trials run. Plan logins (claude-plan, chatgpt-plan) run on docker only; e2b needs an API key
 
 Arguments:
 

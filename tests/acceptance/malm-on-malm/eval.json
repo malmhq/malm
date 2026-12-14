@@ -270,7 +270,7 @@
     },
     {
       "id": "skills-agent-experience",
-      "prompt": "I maintain the frontend-design skill in https://github.com/anthropics/claude-plugins-official (plugins/frontend-design). I want to know whether Claude Code actually uses it when someone asks for a landing page. Set up a Malm eval for it and save it as eval.json.",
+      "prompt": "I maintain the frontend-design skill in https://github.com/anthropics/claude-plugins-official (plugins/frontend-design). I want to know whether Claude Code actually uses it when someone asks for a landing page. Set up a Malm eval for it and save it as ./eval.json in the current folder.",
       "requirements": [
         {
           "id": "eval",
@@ -290,7 +290,7 @@
       "expectations": [
         {
           "id": "plugin-source",
-          "text": "eval.json uses a plugin interface in the claude format, and a git-repository source pointing at https://github.com/anthropics/claude-plugins-official with the directory plugins/frontend-design and a pinned revision."
+          "text": "eval.json uses a plugin interface in the claude format, with either a git-repository source pointing at https://github.com/anthropics/claude-plugins-official with the directory plugins/frontend-design and a pinned revision, or a marketplace source for that repository's frontend-design plugin with a pinned revision."
         },
         {
           "id": "natural-prompt",
@@ -304,7 +304,7 @@
     },
     {
       "id": "cli-agent-experience",
-      "prompt": "I want to see how well agents use the Bruno CLI (https://docs.usebruno.com/bru-cli/overview). Make a Malm eval where Claude Code runs a small API collection from the terminal. Save it as eval.json.",
+      "prompt": "I want to see how well agents use the Bruno CLI (https://docs.usebruno.com/bru-cli/overview). Make a Malm eval where Claude Code runs a small API collection from the terminal. Save it as ./eval.json in the current folder.",
       "requirements": [
         {
           "id": "eval",
@@ -338,7 +338,7 @@
     },
     {
       "id": "mcp-agent-experience",
-      "prompt": "I want to see how Claude Code and Codex use the Bruno MCP server (@usebruno/mcp on npm, https://github.com/usebruno/bruno-mcp) to find and run requests in a collection. Make a Malm eval for it and save it as eval.json.",
+      "prompt": "I want to see how Claude Code and Codex use the Bruno MCP server (@usebruno/mcp on npm, https://github.com/usebruno/bruno-mcp) to find and run requests in a collection. Make a Malm eval for it and save it as ./eval.json in the current folder.",
       "requirements": [
         {
           "id": "eval",
