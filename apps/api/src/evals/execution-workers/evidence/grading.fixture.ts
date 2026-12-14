@@ -45,7 +45,7 @@ const fixtureConfig = () =>
     source: { kind: 'local', path: 'fixture' },
     interface: { kind: 'cli', command: 'fixture' },
     env: { FIXTURE_KEY: { kind: 'env', from_env: 'FIXTURE_KEY' } },
-    agents: [reviewer],
+    agents: { trials: [reviewer] },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {

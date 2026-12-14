@@ -61,13 +61,15 @@ const rerunConfig = evalConfigSchema.parse({
   source: { kind: 'npm', package: 'fixture-cli', version: '1.2.3' },
   interface: { kind: 'cli', command: 'fixture' },
   env: { FIXTURE_KEY: { kind: 'env', from_env: 'FIXTURE_KEY' } },
-  agents: [
-    {
-      kind: 'claude',
-      model: 'claude-sonnet-5-5',
-      auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'claude',
+        model: 'claude-sonnet-5-5',
+        auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
+      },
+    ],
+  },
   settings: { repetitions: 1, concurrency: 4 },
   scenarios: [
     {

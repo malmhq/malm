@@ -69,7 +69,7 @@ const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: 
       'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
     );
   }
-  const agent = selectedAgent(work.config.agents, work.attempt);
+  const agent = selectedAgent(work.config.agents.trials, work.attempt);
   if (!agent) {
     throw new Error('Controller selected an unavailable agent.');
   }

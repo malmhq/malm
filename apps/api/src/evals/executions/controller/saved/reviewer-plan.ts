@@ -5,7 +5,7 @@ import { stagePlanLogin } from '../plan-login.ts';
 import { requireProviderPlanSupport } from '../runtime/provider-runtime.ts';
 import type { SavedTrialSite } from './context.ts';
 
-type SavedAgent = SavedTrialSite['work']['config']['agents'][number];
+type SavedAgent = SavedTrialSite['work']['config']['agents']['trials'][number];
 
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
@@ -31,7 +31,7 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
 const reviewerAgent = (site: SavedTrialSite) => {
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
-  const agent = selected && work.config.agents[selected.coding_agent_index];
+  const agent = selected && work.config.agents.trials[selected.coding_agent_index];
   if (run.reviewing && !agent) {
     throw new Error('Saved reviewer does not match the frozen trial.');
   }

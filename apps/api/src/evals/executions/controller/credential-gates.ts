@@ -45,7 +45,7 @@ export const controllerPreparationCredentialsLive = async (
     policy,
   }: { config: EvalConfig; policy: readonly ControllerPreparationCredentialPolicy[] },
 ) => {
-  const modelKeys = new Set(config.agents.map(evalAgentCredentialEnv));
+  const modelKeys = new Set(config.agents.trials.map(evalAgentCredentialEnv));
   const references = Object.entries(config.env ?? {}).flatMap(([name, value]) =>
     !modelKeys.has(name) && 'from_env' in value ? [value.from_env] : [],
   );

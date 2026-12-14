@@ -45,10 +45,10 @@ const analysisNotChecked = [
 
 /** The analyst block when eval.json names one, else the chosen agent itself, on its own credential. */
 const analystAgent = (
-  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents' | 'analyst'>,
+  config: Pick<z.infer<typeof hostedEvalConfigSchema>, 'agents'>,
   reviewerIndex: number,
 ) => {
-  const agent = config.agents[reviewerIndex];
+  const agent = config.agents.trials[reviewerIndex];
   if (!agent) {
     throw new ApiError(
       400,
