@@ -600,7 +600,6 @@
   },
   "apps/evals/src/results/interruption/interruption.integration.test.ts": {
     "coding-agent": 4,
-    "run-type": 2,
     "runs-identifier": 2
   },
   "apps/evals/src/results/read-results.ts": {
