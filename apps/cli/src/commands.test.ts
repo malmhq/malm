@@ -7,6 +7,7 @@ import type * as Account from './api-client/account.ts';
 import { loadAccount, saveAccount } from './api-client/account.ts';
 import type * as Definition from './api-client/evals/setup/definition.ts';
 import { readDefinition } from './api-client/evals/setup/definition.ts';
+import type * as ExecutionAccess from './api-client/evals/execution/access.ts';
 import { createCli } from './cli.ts';
 import { printError } from './presentation.ts';
 
@@ -19,6 +20,31 @@ vi.mock('./api-client/evals/setup/definition.ts', async (original) => ({
   ...(await original<typeof Definition>()),
   readDefinition: vi.fn(),
 }));
+const boundary = vi.hoisted(() => ({ history: vi.fn(), read: vi.fn(), watch: vi.fn() }));
+vi.mock('./api-client/evals/execution/access.ts', async (original) => ({
+  ...(await original<typeof ExecutionAccess>()),
+  executionHistory: boundary.history,
+  readExecution: boundary.read,
+}));
+vi.mock('./api-client/evals/execution/watch.ts', () => ({ watchExecution: boundary.watch }));
+const executionId = '10000000-0000-4000-8000-000000000003';
+const stage = (state: 'completed', done: number) => ({ state, done, total: 2, failed: 0 });
+const failedExecution = {
+  id: executionId,
+  evaluation_id: executionId,
+  status: 'completed' as const,
+  stage: 'done' as const,
+  stages: {
+    trials: stage('completed', 2),
+    review: stage('completed', 2),
+    analysis: stage('completed', 1),
+  },
+  verdict: 'failed' as const,
+  failure: null,
+  created_at: '2026-12-14T10:00:00.000Z',
+  updated_at: '2026-12-14T10:05:00.000Z',
+  work_request: { request_id: executionId, action_revision: 1, action: 'execute' },
+};
 const saved = vi.mocked(saveAccount);
 const loaded = vi.mocked(loadAccount);
 const definition = vi.mocked(readDefinition);
@@ -195,18 +221,79 @@ test('eval show refuses a malformed evaluation id before a request', async () =>
   expect(definition).not.toHaveBeenCalled();
 });
 
-test('execution list and show refuse malformed ids before a request', async () => {
-  const list = await runCli(['execution', 'list', '--evaluation', 'not-a-uuid']);
-  const show = await runCli([
-    'execution',
-    'show',
-    '--evaluation',
-    '10000000-0000-4000-8000-000000000002',
-    '--execution',
-    'not-a-uuid',
-  ]);
-  for (const result of [list, show]) {
-    expect(failure(result.stdout)).toMatchObject({ code: 'EXECUTION_OPTIONS_INVALID' });
+test('execution list takes no evaluation, show takes one positional id, and the old commands are gone', async () => {
+  boundary.history.mockResolvedValue({ items: [], next_cursor: null, limit: 25 });
+  loaded.mockResolvedValue(account);
+  const list = await runCli(['execution', 'list']);
+  expect(boundary.history).toHaveBeenCalledWith(expect.anything(), {});
+  expect(parse(list.stdout)).toMatchObject({ ok: true });
+  const malformed = await runCli(['execution', 'show', 'not-a-uuid']);
+  expect(failure(malformed.stdout)).toMatchObject({ code: 'EXECUTION_OPTIONS_INVALID' });
+  const orphan = await runCli(['execution', 'show', executionId, '--interval', '5']);
+  expect(failure(orphan.stdout)).toMatchObject({ code: 'EXECUTION_OPTIONS_INVALID' });
+  for (const argv of [
+    ['execution', 'watch', executionId],
+    ['execution', 'show', executionId, '--once'],
+    ['execution', 'trials', '--evaluation', executionId, '--execution', executionId],
+  ]) {
+    expect(failure((await runCli(argv)).stdout)).toBeDefined();
   }
-  expect(loaded).not.toHaveBeenCalled();
+});
+
+test('execution show prints the status object once and exits 0 whatever the verdict', async () => {
+  boundary.read.mockResolvedValue(failedExecution);
+  const result = await runCli(['execution', 'show', executionId]);
+  expect(result.exitCode).toBeUndefined();
+  expect(parse(result.stdout)).toStrictEqual({
+    schema_version: '2.0.0',
+    ok: true,
+    data: {
+      id: executionId,
+      evaluation_id: executionId,
+      status: 'completed',
+      stage: 'done',
+      stages: failedExecution.stages,
+      verdict: 'failed',
+      failure: null,
+      created_at: failedExecution.created_at,
+      updated_at: failedExecution.updated_at,
+    },
+    next: `Run malm execution results ${executionId} to read its results.`,
+  });
+});
+
+test('execution show --watch prints one JSON line per change, then the result envelope last', async () => {
+  boundary.watch.mockImplementation(
+    (_account: unknown, _query: unknown, observer?: { onUpdate?: (value: unknown) => void }) => {
+      const trials = (done: number) => ({
+        ...failedExecution,
+        status: 'running' as const,
+        stage: 'trials' as const,
+        stages: { ...failedExecution.stages, trials: { ...failedExecution.stages.trials, done } },
+      });
+      for (const done of [1, 1, 2]) {
+        observer?.onUpdate?.(trials(done));
+      }
+      return {
+        data: {
+          execution: { id: executionId, status: 'completed' },
+          observation: {
+            reason: 'terminal',
+            grading: 'failed',
+            resource_release: 'acknowledged',
+            message: 'Observation ended.',
+            next_action: { argv: ['malm', 'execution', 'results', executionId], cwd: '/' },
+          },
+        },
+        exitCode: 2,
+      };
+    },
+  );
+  const result = await runCli(['execution', 'show', executionId, '--watch']);
+  const lines = result.stdout.trim().split('\n').map(parse);
+  expect(lines).toHaveLength(3);
+  expect(lines[0]).toMatchObject({ event: 'progress', status: 'running', stage: 'trials' });
+  expect(lines[1]).toMatchObject({ stages: { trials: { done: 2 } } });
+  expect(lines[2]).toMatchObject({ ok: true, next: `malm execution results ${executionId}` });
+  expect(result.exitCode).toBe(2);
 });

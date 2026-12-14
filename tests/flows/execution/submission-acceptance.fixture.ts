@@ -100,11 +100,9 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
       org,
       '--allow-loopback-http',
       'execution',
-      'watch',
-      '--evaluation',
-      evaluation,
-      '--execution',
+      'show',
       executionId,
+      '--watch',
       '--request',
       request.request_id,
     ];

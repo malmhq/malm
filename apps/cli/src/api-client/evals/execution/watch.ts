@@ -5,12 +5,12 @@ import type { executionSchema } from '@malm/eval-contracts';
 import { loadAccount, accountArguments } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { apiClientError } from '../../client.ts';
-import { executionReadError, readExecution, executionSummary } from './access.ts';
+import { executionReadError, executionStatus, readExecution } from './access.ts';
 import { watchOptionsSchema } from './execution.schema.ts';
 import { readResults } from '../results/results.ts';
 
 type Execution = z.infer<typeof executionSchema>;
-type WatchReason = 'once' | 'terminal' | 'unknown' | 'timeout' | 'interrupted' | 'action_changed';
+type WatchReason = 'terminal' | 'unknown' | 'timeout' | 'interrupted' | 'action_changed';
 type NextAction = { message: string; next_action: { argv: string[]; cwd: string } };
 
 /** An optional outer signal and a callback for every execution read. */
@@ -67,19 +67,21 @@ const continuationAction = (state: WatchState, reason: WatchReason, grading: str
       'malm',
       ...state.continuationOptions,
       'execution',
-      incomplete ? 'results' : 'watch',
-      '--evaluation',
-      state.options.evaluation,
-      '--execution',
-      state.options.execution,
-      ...(state.expectedRequest && !incomplete ? ['--request', state.expectedRequest] : []),
+      ...(incomplete
+        ? ['results', state.options.execution]
+        : [
+            'show',
+            state.options.execution,
+            '--watch',
+            ...(state.expectedRequest ? ['--request', state.expectedRequest] : []),
+          ]),
     ],
     cwd: process.cwd(),
   };
 };
 
 const watchedExecution = (state: WatchState) =>
-  state.last && !state.options.details ? executionSummary(state.last) : state.last;
+  state.last && !state.options.details ? executionStatus(state.last) : state.last;
 
 const watchResult = (state: WatchState, end: WatchEnd) => {
   const { last } = state;
@@ -113,7 +115,7 @@ const cleanupPending = (execution: Execution) => {
 const completedResult = async (state: WatchState, execution: Execution) => {
   const result = await readResults(
     state.accountOptions,
-    { evaluation: state.options.evaluation, execution: state.options.execution, check: true },
+    { execution: state.options.execution, check: true },
     { signal: state.observation, expectedAction: execution.work_request },
   ).catch((error: unknown) => {
     // Results that are not acknowledged yet (an automatic review is still running): keep observing.
@@ -137,7 +139,8 @@ const completedResult = async (state: WatchState, execution: Execution) => {
 /** The terminal result once cleanup has settled, or null to keep observing. */
 const settledResult = async (state: WatchState, execution: Execution) => {
   const pending = cleanupPending(execution);
-  if (!pending && execution.status === 'completed') {
+  // A completed run is not done until its analysis has ended too.
+  if (!pending && execution.status === 'completed' && (execution.stage ?? 'done') === 'done') {
     return await completedResult(state, execution);
   }
   if (!pending && ['failed', 'cancelled'].includes(execution.status)) {
@@ -153,20 +156,13 @@ const watchStep = async (
   onUpdate: WatchObserver['onUpdate'],
 ) => {
   const { options } = state;
-  const current = await readExecution(
-    account,
-    { evaluation: options.evaluation, execution: options.execution },
-    state.observation,
-  );
+  const current = await readExecution(account, { execution: options.execution }, state.observation);
   state.expectedRequest ??= current.work_request.request_id;
   if (current.work_request.request_id !== state.expectedRequest) {
     return watchResult(state, { reason: 'action_changed', exitCode: 3 });
   }
   state.last = current;
   onUpdate?.(current);
-  if (options.once) {
-    return watchResult(state, { reason: 'once', exitCode: 0 });
-  }
   if (current.status === 'unknown') {
     return watchResult(state, { reason: 'unknown', exitCode: 3 });
   }
@@ -207,7 +203,7 @@ export const watchExecution = async (
   if (!parsed.success) {
     throw apiClientError(
       'EXECUTION_OPTIONS_INVALID',
-      'Select valid IDs, a 1–30 second interval and, if supplied, a timer-safe timeout.',
+      'Select a valid execution ID, a 1–30 second interval and, if supplied, a timer-safe timeout.',
     );
   }
   const options = parsed.data;

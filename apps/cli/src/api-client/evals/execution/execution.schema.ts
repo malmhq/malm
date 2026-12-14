@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { resourceIdSchema } from '@malm/contracts';
 
-export const executionIdsSchema = z
-  .object({ evaluation: resourceIdSchema, execution: resourceIdSchema })
+export const executionIdSchema = z.object({ execution: resourceIdSchema }).strict();
+export const executionIdsSchema = executionIdSchema
+  .extend({ evaluation: resourceIdSchema })
   .strict();
 export const optionalTimeoutSecondsSchema = z.coerce
   .number()
@@ -10,10 +11,9 @@ export const optionalTimeoutSecondsSchema = z.coerce
   .min(1)
   .max(2_147_483)
   .optional();
-export const watchOptionsSchema = executionIdsSchema
+export const watchOptionsSchema = executionIdSchema
   .extend({
     request: resourceIdSchema.optional(),
-    once: z.boolean().default(false),
     details: z.boolean().default(false),
     interval: z.coerce.number().int().min(1).max(30).default(2),
     timeout: optionalTimeoutSecondsSchema,

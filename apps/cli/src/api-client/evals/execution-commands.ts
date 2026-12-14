@@ -1,20 +1,23 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { loadAccount } from '../account.ts';
+import type { executionListQuerySchema } from '@malm/eval-contracts';
+import { CliError } from '../../errors.ts';
 import { apiClientError } from '../client.ts';
 import { printResult } from '../../presentation.ts';
 import {
   cancelExecution,
   executionHistory,
   executionReadError,
+  executionStatus,
   readExecution,
 } from './execution/access.ts';
-import { executionIdsSchema } from './execution/execution.schema.ts';
+import { executionIdSchema, type watchOptionsSchema } from './execution/execution.schema.ts';
+import { statusDetailFields, stageFields } from './execution/status.ts';
 import { downloadEvidence } from './results/results.ts';
 import type { downloadOptionsSchema } from './results/results.schema.ts';
-import { executionListOptionsSchema } from './history/options.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
-import { registerExecutionWatch } from './watch-command.ts';
+import { watchExecutionCommand } from './watch-command.ts';
 import { registerExecutionResults } from './results-command.ts';
 
 const registerExecutionList = (
@@ -23,70 +26,106 @@ const registerExecutionList = (
 ) => {
   executions
     .command('list')
-    .description('List execution summaries for one evaluation, newest first')
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
+    .description(
+      'List execution summaries, newest first; filter to one evaluation with --evaluation',
+    )
+    .option('--evaluation <id>', 'Only this evaluation’s executions')
     .option('--limit <number>', 'Page size from 1 to 100 (default: 25)')
     .option('--cursor <cursor>', 'Continue from the previous page cursor')
-    .action(async (query: z.input<typeof executionListOptionsSchema>) => {
-      const parsed = executionListOptionsSchema.safeParse(query);
-      if (!parsed.success) {
-        throw apiClientError(
-          'EXECUTION_OPTIONS_INVALID',
-          'Select a valid evaluation ID, limit from 1 to 100 and execution cursor.',
-        );
-      }
-      const { evaluation: id, ...page } = parsed.data;
-      const result = await executionHistory(account(), id, page);
-      printResult(result, mode(), {
-        title: 'Executions',
-        fields: result.items.map((item) => [item.id, item.status]),
-        next: result.next_cursor
-          ? `malm execution list --evaluation ${id} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
-          : `Run malm execution show --evaluation ${id} --execution <id> to read one execution.`,
-      });
-    });
+    .action(
+      async ({
+        evaluation,
+        ...page
+      }: { evaluation?: string } & z.input<typeof executionListQuerySchema>) => {
+        const result = await executionHistory(account(), {
+          ...page,
+          ...(evaluation ? { evaluation_id: evaluation } : {}),
+        });
+        printResult(result, mode(), {
+          title: 'Executions',
+          fields: result.items.map((item) => [
+            item.id,
+            `${item.status} · ${item.stage}${item.verdict ? ` · ${item.verdict}` : ''}`,
+          ]),
+          next: result.next_cursor
+            ? `malm execution list${evaluation ? ` --evaluation ${evaluation}` : ''} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
+            : 'Run malm execution show <execution-id> to read one execution.',
+        });
+      },
+    );
 };
 
-const registerExecutionShow = (
-  executions: Command,
+type ShowOptions = z.input<typeof watchOptionsSchema> & { watch?: boolean };
+
+const showStatus = async (
   { account, mode }: EvaluationCommandContext,
+  execution: string,
+  details: boolean | undefined,
 ) => {
+  const parsed = executionIdSchema.safeParse({ execution });
+  if (!parsed.success) {
+    throw apiClientError('EXECUTION_OPTIONS_INVALID', 'Select a valid execution ID.');
+  }
+  try {
+    const read = await readExecution(await loadAccount(account()), parsed.data);
+    const status = executionStatus(read);
+    printResult(details ? read : status, mode(), {
+      title: `Execution ${read.status}`,
+      next:
+        read.stage === 'done'
+          ? `Run malm execution results ${read.id} to read its results.`
+          : `Run malm execution show ${read.id} --watch to follow it until it is done.`,
+      fields: [
+        ['Execution', read.id],
+        ...stageFields(status),
+        ['Created', read.created_at],
+        ['Updated', read.updated_at],
+        ...(details
+          ? [
+              ['Action', read.work_request.action] as const,
+              ['Request', read.work_request.request_id] as const,
+              ...(read.status_detail ? statusDetailFields(read.status_detail) : []),
+            ]
+          : []),
+      ],
+    });
+  } catch (error) {
+    throw executionReadError(error instanceof Error ? error : new Error());
+  }
+};
+
+const registerExecutionShow = (executions: Command, context: EvaluationCommandContext) => {
   executions
     .command('show')
-    .description('Read one execution, its request and its frozen configuration')
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
-    .requiredOption('--execution <id>', 'Execution ID')
-    .action(async (query: z.input<typeof executionIdsSchema>) => {
-      const parsed = executionIdsSchema.safeParse(query);
-      if (!parsed.success) {
-        throw apiClientError(
-          'EXECUTION_OPTIONS_INVALID',
-          'Select valid --evaluation and --execution IDs.',
-        );
+    .hook('postAction', context.sweepAfter)
+    .description(
+      'Read one execution’s status: its stages, verdict and any failure; --watch follows it until it is done',
+    )
+    .argument('<execution-id>', 'Execution ID')
+    .option(
+      '--details',
+      'Add the detailed status, the configuration snapshot, selected trials and resources',
+    )
+    .option('--watch', 'Print the status again on each change until done, then exit by grades')
+    .option('--request <id>', 'With --watch: observe this exact action request; refuse another')
+    .option(
+      '--interval <seconds>',
+      'With --watch: polling interval from 1 to 30 seconds (default: 2)',
+    )
+    .option('--timeout <seconds>', 'With --watch: optional observation deadline in seconds')
+    .action(async (execution: string, { watch, ...options }: ShowOptions) => {
+      if (watch) {
+        await watchExecutionCommand(context, { ...options, execution });
+        return;
       }
-      try {
-        const execution = await readExecution(await loadAccount(account()), parsed.data);
-        printResult(execution, mode(), {
-          title: `Execution ${execution.status}`,
-          next: `Run malm execution results --evaluation ${parsed.data.evaluation} --execution ${execution.id} to read its results.`,
-          fields: [
-            ['Execution', execution.id],
-            ['Action', execution.work_request.action],
-            ['Request', execution.work_request.request_id],
-            [
-              'Trials',
-              String(execution.selection_manifest?.count ?? execution.selected_trials.length),
-            ],
-            ['Created', execution.created_at],
-            ['Updated', execution.updated_at],
-            ...(execution.cancel_requested_at
-              ? [['Cancel requested', execution.cancel_requested_at] as const]
-              : []),
-          ],
+      if (options.request || options.interval || options.timeout) {
+        throw new CliError({
+          code: 'EXECUTION_OPTIONS_INVALID',
+          message: '--request, --interval and --timeout apply only with --watch.',
+          hint: 'Add --watch, or drop those options.',
         });
-      } catch (error) {
-        throw executionReadError(error instanceof Error ? error : new Error());
       }
+      await showStatus(context, execution, options.details);
     });
 };
 
@@ -98,16 +137,15 @@ const registerExecutionCancel = (
     .command('cancel')
     .hook('postAction', sweepAfter)
     .description('Explicitly request cancellation')
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
-    .requiredOption('--execution <id>', 'Execution ID')
-    .action(async (query: z.input<typeof executionIdsSchema>) => {
-      const result = await cancelExecution(account(), query);
+    .argument('<execution-id>', 'Execution ID')
+    .action(async (execution: string) => {
+      const result = await cancelExecution(account(), { execution });
       printResult(result, mode(), {
         title: result.cancellation_recorded
           ? 'Cancellation recorded'
           : 'Execution already terminal',
         fields: [['Status', result.execution.status]],
-        next: 'Read status using execution watch --once with the same IDs until the execution is terminal.',
+        next: `Run malm execution show ${execution} --watch until the execution is terminal.`,
       });
     });
 };
@@ -168,7 +206,6 @@ export const registerExecutionCommands = (
 ) => {
   registerExecutionList(executions, context);
   registerExecutionShow(executions, context);
-  registerExecutionWatch(executions, context);
   registerExecutionCancel(executions, context);
   registerExecutionResults(executions, context);
   registerExecutionDownload(executions, context);
