@@ -50,7 +50,9 @@ const readToken = async (fromEnv: string | true | undefined): Promise<string> =>
 export const registerClaudePlanCommands = (program: Command, mode: () => OutputMode): void => {
   program
     .command('ai-providers')
-    .description('Save the plan login that runs agents on the local server')
+    .description(
+      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json',
+    )
     .command('add')
     .description('Add a plan login')
     .command('claude-plan')
