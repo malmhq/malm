@@ -300,11 +300,14 @@ export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
   const script = [
     '#!/bin/sh',
     'set -eu',
-    'mkdir -p /logs/agent /opt/malm/candidate-bin',
-    'chown malm:malm /logs/agent',
+    // An existing empty cli-invocations directory means the recorder ran and saw zero commands; an absent one is a setup fault.
+    `mkdir -p /logs/agent${commands.length ? '/cli-invocations' : ''} /opt/malm/candidate-bin`,
+    'chown -R malm:malm /logs/agent',
     ...lines,
     ...(setup.length ? ['# eval.json setup', ...setup] : []),
     ...recorderLines(commands),
+    // The agent runs as a normal user and has no need to read the install script or its uploads.
+    `chmod -R go-rwx ${INSTALL_DIRECTORY}`,
     '',
   ].join('\n');
   return {
