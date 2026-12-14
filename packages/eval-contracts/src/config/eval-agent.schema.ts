@@ -15,19 +15,20 @@ const apiKeyAuthSchema = z
   .describe('Pay with an API key.');
 const planAuthSchema = <T extends 'claude-plan' | 'chatgpt-plan'>(plan: T, how: string) =>
   z.strictObject({ kind: z.literal(plan) }).describe(`Pay with a plan login: ${how}`);
-const claudeAuthSchema = z.discriminatedUnion(
-  'kind',
-  [
-    apiKeyAuthSchema,
-    planAuthSchema('claude-plan', 'the Claude plan saved with malm ai-providers add claude-plan.'),
-  ],
-  { error: 'Set auth.kind to "api-key" or "claude-plan" for a Claude Code agent.' },
+const claudePlanAuthSchema = planAuthSchema(
+  'claude-plan',
+  'the Claude plan saved with malm ai-providers add claude-plan.',
 );
-const codexAuthSchema = z.discriminatedUnion(
-  'kind',
-  [apiKeyAuthSchema, planAuthSchema('chatgpt-plan', 'the ChatGPT plan saved with codex login.')],
-  { error: 'Set auth.kind to "api-key" or "chatgpt-plan" for a Codex agent.' },
+const chatgptPlanAuthSchema = planAuthSchema(
+  'chatgpt-plan',
+  'the ChatGPT plan saved with codex login.',
 );
+const claudeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, claudePlanAuthSchema], {
+  error: 'Set auth.kind to "api-key" or "claude-plan" for a Claude Code agent.',
+});
+const codexAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, chatgptPlanAuthSchema], {
+  error: 'Set auth.kind to "api-key" or "chatgpt-plan" for a Codex agent.',
+});
 const opencodeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema], {
   error: 'Set auth.kind to "api-key" for an OpenCode agent; it has no plan login.',
 });

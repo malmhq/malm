@@ -125,18 +125,20 @@ const pluginSourceIssues = (config: RefineInput, context: z.RefinementCtx) => {
   }
 };
 
+/** Every agent eval.json names, with the path of its auth for an issue. */
+const namedAgents = (config: RefineInput) => [
+  ...config.agents.map((agent, index) => ({ ...agent, path: ['agents', index, 'auth'] })),
+  ...(config.reviewer ? [{ ...config.reviewer, path: ['reviewer', 'auth'] }] : []),
+  ...(config.analyst ? [{ ...config.analyst, path: ['analyst', 'auth'] }] : []),
+];
+
 const agentEnvIssues = (config: RefineInput, context: z.RefinementCtx) => {
-  const named = [
-    ...config.agents.map((agent, index) => ({ agent, path: ['agents', index, 'auth'] })),
-    ...(config.reviewer ? [{ agent: config.reviewer, path: ['reviewer', 'auth'] }] : []),
-    ...(config.analyst ? [{ agent: config.analyst, path: ['analyst', 'auth'] }] : []),
-  ];
-  for (const { agent, path } of named) {
-    if (agent.auth.key_env === undefined) {
-      continue;
-    }
-    const declared = config.env?.[agent.auth.key_env];
-    if (!declared || !('kind' in declared) || declared.kind !== 'env') {
+  for (const { auth, path } of namedAgents(config)) {
+    const declared = auth.key_env === undefined ? undefined : config.env?.[auth.key_env];
+    if (
+      auth.key_env !== undefined &&
+      (!declared || !('kind' in declared) || declared.kind !== 'env')
+    ) {
       context.addIssue({
         code: 'custom',
         path,
