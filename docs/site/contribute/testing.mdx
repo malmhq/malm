@@ -32,32 +32,36 @@ set their variable, such as `MALM_TEST_DATABASE_URL`. The list is in
 Unit tests sit next to the code in `apps/` and `packages/`. Tests that cross
 modules are in `tests/`:
 
-| Folder             | Covers                                         |
-| ------------------ | ---------------------------------------------- |
-| `tests/acceptance` | The canary, the sandbox suite and malm-on-malm |
-| `tests/api`        | Built-in auth and API integration              |
-| `tests/ci`         | Release title and vocabulary checks            |
-| `tests/cli`        | CLI package and plugin                         |
-| `tests/secrets`    | The secrets workflow                           |
-| `tests/database`   | Database baseline and typed JSON               |
-| `tests/docs`       | Docs links, `llms.txt` and references          |
-| `tests/flows`      | Analysis, execution, publication and schema    |
-| `tests/server`     | `malm server` commands                         |
-| `tests/support`    | Shared test fixtures                           |
+| Folder             | Covers                                      |
+| ------------------ | ------------------------------------------- |
+| `tests/acceptance` | The canary evals and the malm-on-malm eval  |
+| `tests/api`        | Built-in auth and API integration           |
+| `tests/ci`         | Release title and vocabulary checks         |
+| `tests/cli`        | CLI package and plugin                      |
+| `tests/secrets`    | The secrets workflow                        |
+| `tests/database`   | Database baseline and typed JSON            |
+| `tests/docs`       | Docs links, `llms.txt` and references       |
+| `tests/flows`      | Analysis, execution, publication and schema |
+| `tests/helm`       | The Helm chart                              |
+| `tests/kubernetes` | Controller and download integration         |
+| `tests/server`     | `malm server` commands                      |
+| `tests/support`    | Shared test fixtures                        |
 
 [`tests/README.md`](https://github.com/themalmicompany/malm/blob/main/tests/README.md)
 maps each core flow to its tests.
 
 ## Acceptance evals
 
-These suites spend model tokens and need a Docker setup with 6 GiB of memory.
+Both evals spend model tokens and need a Docker setup with 6 GiB of memory.
 Never run them in CI.
 
-- **Canary:** `tests/acceptance/canary/evals` holds the committed evals, one
-  trial each. The sandbox suite below runs three of them. See the
+- **Canary:** `bash tests/acceptance/canary/run.sh` rebuilds the local k3d
+  cluster, runs the committed evals and prints a pass or fail table. It takes
+  over 30 minutes. See the
   [canary README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode run 18
-  scenarios against the Malm CLI. With a local server running:
+- **Malm on Malm:** one eval where Claude Code runs 14 scenarios against the
+  Malm CLI: product questions, five user stories on real open-source products
+  and two docs-page questions. With a local server running:
 
   ```sh
   malm eval setup --config tests/acceptance/malm-on-malm/eval.json
@@ -66,9 +70,3 @@ Never run them in CI.
 
   See the
   [malm-on-malm README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/malm-on-malm).
-
-- **Shared sandbox suite:** `pnpm suite:sandbox --sandbox docker` runs one
-  passing, failing, MCP, cancel, controller-stopped-mid-trial, model-key, evidence and cleanup check against
-  the chosen sandbox. Local Docker is the default; `e2b` runs the same checks
-  in an E2B sandbox. `--plan` prints every check without starting a server. See the
-  [suite README](https://github.com/themalmicompany/malm/tree/main/tests/acceptance/sandbox-suite).
