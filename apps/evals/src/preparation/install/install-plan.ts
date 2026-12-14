@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
-  evalAgentCredentialEnv,
   executableName,
   type EvalConfig,
   type EvalSource,
   type PreparedInstall,
   type PluginFormat,
 } from '@malm/eval-contracts';
+import { modelCredentialNames } from '../../credentials.ts';
 import { npmIsolationFlags } from './npm-isolation.ts';
 
 /** Where the sandbox keeps the install script and the uploaded files. */
@@ -24,13 +24,10 @@ const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
  * bindings, plan-blocked names) are excluded the same way.
  */
 export const setupEnvironmentNames = (
-  config: Pick<EvalConfig, 'env' | 'agents'>,
+  config: Pick<EvalConfig, 'env' | 'agents'> & Partial<Pick<EvalConfig, 'reviewer' | 'analyst'>>,
   excludedHostVariables: readonly string[] = [],
 ) => {
-  const excluded = new Set([
-    ...config.agents.map(evalAgentCredentialEnv),
-    ...excludedHostVariables,
-  ]);
+  const excluded = new Set([...modelCredentialNames(config), ...excludedHostVariables]);
   return Object.entries(config.env ?? {})
     .filter(
       ([name, value]) => !excluded.has(name) && !('kind' in value && excluded.has(value.from_env)),

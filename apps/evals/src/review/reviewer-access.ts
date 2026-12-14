@@ -1,13 +1,24 @@
+import { randomUUID } from 'node:crypto';
 import { evalAgentCredentialEnv, type EvalConfig } from '@malm/eval-contracts';
-import { resolveEvaluationEnvironment, resolveEvaluationSecrets } from '../credentials.ts';
+import {
+  modelCredentialNames,
+  resolveEvaluationEnvironment,
+  resolveEvaluationSecrets,
+} from '../credentials.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 
-const secretConfig = (config: EvalConfig) => {
-  const names = new Set(config.agents.map(evalAgentCredentialEnv));
+/** Model credentials plus the MCP interface key, when the interface has one. */
+const credentialNames = (config: EvalConfig) => {
+  const names = new Set(modelCredentialNames(config));
   const auth = config.interface.kind === 'mcp-http' ? config.interface.auth : undefined;
   if (auth) {
     names.add(auth.key_env);
   }
+  return names;
+};
+
+const secretConfig = (config: EvalConfig) => {
+  const names = credentialNames(config);
   const env: NonNullable<EvalConfig['env']> = {};
   for (const [name, reference] of Object.entries(config.env ?? {})) {
     if (names.has(name) || /(?:TOKEN|KEY|SECRET|PASSWORD|AUTH|CREDENTIAL)/iu.test(name)) {
@@ -17,7 +28,7 @@ const secretConfig = (config: EvalConfig) => {
   for (const name of names) {
     env[name] = config.env?.[name] ?? { kind: 'env', from_env: name };
   }
-  return { agents: config.agents, env };
+  return { env };
 };
 
 export const resolveReviewerCredential = (
@@ -26,7 +37,10 @@ export const resolveReviewerCredential = (
   environment: NodeJS.ProcessEnv,
 ) => {
   const name = evalAgentCredentialEnv(reviewer);
-  return resolveEvaluationEnvironment(config, [name], environment)[name];
+  // A plan reviewer has no key; its login is mounted, and this nonce only redacts its output.
+  return name === undefined
+    ? randomUUID()
+    : resolveEvaluationEnvironment(config, [name], environment)[name];
 };
 
 export const reviewerSecrets = async (
