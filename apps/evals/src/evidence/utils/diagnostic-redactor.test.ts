@@ -63,3 +63,13 @@ test('Base64 and Base64url forms of a known value are redacted', () => {
     'payload [REDACTED] then [REDACTED]',
   );
 });
+
+test('a placeholder after a credential flag is kept, a value is still removed', () => {
+  const text = 'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; --secret e2b-live';
+  const expected =
+    'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; [REDACTED]';
+  expect({
+    diagnostic: createDiagnosticRedactor([])(text),
+    structured: JSON.parse(createDiagnosticRedactor([], 'structured')(JSON.stringify({ text }))),
+  }).toStrictEqual({ diagnostic: expected, structured: { text: expected } });
+});

@@ -22,9 +22,10 @@ const credentialRules: Rules = [
     replacement: EVALUATION_REDACTION_TEXT,
   },
   {
+    // A `<placeholder>` such as `--secret <name>` names a value; it never holds one.
     key: 'credential-assignment',
     pattern:
-      /(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?(?:\s*[:=]\s*|\s+)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
+      /(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?(?:\s*[:=]\s*|\s+)(?!<[\w.-]+>)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
     replacement: EVALUATION_REDACTION_TEXT,
   },
 ];
@@ -58,7 +59,7 @@ export const createDiagnosticRedactor = (
       ? {
           ...rule,
           pattern:
-            /(?:--[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
+            /(?:--[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?!<[\w.-]+>)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
         }
       : rule,
   );
