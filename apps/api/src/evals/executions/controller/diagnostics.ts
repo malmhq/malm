@@ -144,7 +144,7 @@ const nextSteps: Record<string, string> = {
   SANDBOX_ORPHAN_REMOVED:
     'Retry the execution; if it repeats, check the provider’s limits with malm sandboxes list.',
   SANDBOX_MODEL_SECRET_MISSING:
-    'Add a model secret with malm secrets add <name> --use model, then retry the execution.',
+    'Add a model secret named after the provider with malm secrets add <anthropic|openai|deepseek> --use model, then retry the execution.',
   SANDBOX_PROVIDER_UNREACHABLE:
     'Retry the execution; if the provider stays unreachable, keep the sandbox identity and check the provider’s status before releasing its evidence.',
   TRIAL_PLAN_SECRET_MISSING:
