@@ -145,7 +145,11 @@ export const acceptedSubmissionTests = (server: SubmissionServer) => {
     expect(created_at).toBe(new Date(String(row['created_at'])).toISOString());
     expect(updated_at).toBe(new Date(String(row['updated_at'])).toISOString());
     const selection = sealTrialSelection(config);
-    const [selectedTrial] = trialSelectionBatch(executionId, config, selection, 0, 64);
+    const [selectedTrial] = trialSelectionBatch(executionId, config, {
+      manifest: selection,
+      offset: 0,
+      limit: 64,
+    });
     expect.assert(selectedTrial);
     expect(stable).toStrictEqual({
       id: executionId,

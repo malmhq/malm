@@ -41,7 +41,7 @@ vi.mock('../../secrets/setup.ts', async (original) => {
   };
 });
 const api = vi.hoisted(() => ({
-  read: vi.fn<(origin: string, key: string, path: string) => Promise<unknown>>(),
+  read: vi.fn<(target: ApiClient.ApiTarget) => Promise<unknown>>(),
   write: vi.fn<(...args: Parameters<typeof ApiClient.requestApiJson>) => Promise<unknown>>(),
   account: vi.fn(),
 }));
@@ -55,7 +55,7 @@ vi.mock('../../client.ts', async (original) => ({
   requestApiJson: api.write,
 }));
 /** The options of the request the fake API is answering; read it before any await. */
-const writeOptions = () => api.write.mock.lastCall?.[4];
+const writeOptions = () => api.write.mock.lastCall?.[2];
 let directory: string;
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -166,10 +166,10 @@ test('setup ignores lock entries for another origin, organization or config file
     completed: number[];
   } | null = null;
   let definition: unknown;
-  api.read.mockImplementation((_origin, _key, requestPath) =>
+  api.read.mockImplementation(({ path: requestPath }) =>
     Promise.resolve(requestPath.includes('/uploads') ? plan : definition),
   );
-  api.write.mockImplementation(async (_origin, _key, requestPath) => {
+  api.write.mockImplementation(async ({ path: requestPath }) => {
     const { json } = writeOptions() ?? {};
     if (requestPath.endsWith('/evaluations')) {
       creates++;
@@ -272,10 +272,10 @@ test('an update merges the stored secret pin into the request body', async () =>
     state: string;
     completed: number[];
   } | null = null;
-  api.read.mockImplementation((_origin, _key, requestPath) =>
+  api.read.mockImplementation(({ path: requestPath }) =>
     Promise.resolve(requestPath.includes('/uploads') ? plan : current),
   );
-  api.write.mockImplementation((_origin, _key, requestPath) => {
+  api.write.mockImplementation(({ path: requestPath }) => {
     const { json } = writeOptions() ?? {};
     if (requestPath.endsWith('/secrets')) {
       return Promise.resolve({ items: [] });

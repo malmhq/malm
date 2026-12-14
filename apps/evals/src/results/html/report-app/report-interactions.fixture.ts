@@ -2,137 +2,50 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import type { RuntimeValue } from '@malm/contracts';
+import {
+  createAttempt,
+  createDialog,
+  type AddEventListener,
+  type Attempt,
+  type Dialog,
+  type Listener,
+} from './report-interactions-elements.fixture.ts';
 
 const script = readFileSync(new URL('../report.ts', import.meta.url), 'utf8');
 
-export const setup = (
-  attemptCount = 1,
-  clipboard?: { writeText: (value: string) => Promise<void> },
-  selectionCopy = false,
-) => {
-  const listeners = new Map<string, ((event: object) => void)[]>();
-  const addEventListener = (type: string, listener: (event: object) => void) => {
-    listeners.set(type, [...(listeners.get(type) ?? []), listener]);
-  };
-  const attempts = Array.from({ length: attemptCount }, (_, attempt) => {
-    let focused = '';
-    const tabs = ['feedback', 'trace'].map((name, index) => {
-      const attributes: Record<string, string> = {
-        'aria-selected': String(index === 0),
-        'aria-controls': `panel-${String(attempt)}-${name}`,
-      };
-      return {
-        dataset: { tab: name },
-        id: `tab-${String(attempt)}-${name}`,
-        tabIndex: index === 0 ? 0 : -1,
-        attributes,
-        setAttribute(key: string, value: string) {
-          this.attributes[key] = value;
-          if (key === 'tabindex') {
-            this.tabIndex = Number(value);
-          }
-        },
-        getAttribute(key: string) {
-          return this.attributes[key];
-        },
-        focus() {
-          focused = name;
-        },
-        closest(selector: string): object | null {
-          return selector.includes('[data-tab]')
-            ? this
-            : selector === '.trial-detail'
-              ? scope
-              : null;
-        },
-      };
-    });
-    const panels = ['feedback', 'trace'].map((name, index) => ({
-      dataset: { panel: name },
-      id: `panel-${String(attempt)}-${name}`,
-      hidden: index !== 0,
-    }));
-    const scope = {
-      dataset: { attempt: `attempt-${String(attempt)}` },
-      hidden: false,
-      addEventListener,
-      contains: () => true,
-      querySelectorAll: (selector: string) =>
-        selector.includes('data-tab') ? tabs : selector.includes('data-panel') ? panels : [],
-      querySelector: (selector: string) =>
-        panels.find((panel) => selector.includes(panel.id)) ?? null,
-    };
-    const support = {
-      dataset: { showTrace: '' },
-      closest(selector: string): object | null {
-        return selector.includes('[data-show-trace]')
-          ? this
-          : selector === '.trial-detail'
-            ? scope
-            : null;
-      },
-    };
-    return { tabs, panels, scope, support, focused: () => focused };
-  });
-  const dialog = {
-    addEventListener,
-    open: false,
-    scrollTop: 400,
-    showModal() {
-      this.open = true;
-      this.scrollTop = 600;
-    },
-    close() {
-      this.open = false;
-    },
-    querySelectorAll: (selector: string) =>
-      selector === '.trial-detail'
-        ? attempts.map((attempt) => attempt.scope)
-        : attempts.flatMap<object>((attempt) => attempt.scope.querySelectorAll(selector)),
-  };
-  const detailText = { scrollTop: 500, replaceChildren() {} };
-  const openListeners: (() => void)[] = [];
-  const closeListeners: (() => void)[] = [];
-  let closeFocus: { preventScroll?: boolean } | null = null;
-  const closeControl = {
-    addEventListener(_type: string, listener: () => void) {
-      closeListeners.push(listener);
-    },
-    focus(options?: { preventScroll?: boolean }) {
-      closeFocus = { ...options };
-    },
-  };
-  const cell = {
-    dataset: { detail: 'fixture-detail' },
-    querySelector: () => ({ innerHTML: 'Passed' }),
-    hasAttribute: () => false,
-    addEventListener(_type: string, listener: () => void) {
-      openListeners.push(listener);
-    },
-  };
+type FixtureState = {
+  printed: RuntimeValue[];
+  selectedCommand: string;
+  closeFocus: { preventScroll?: boolean } | null;
+  selectionCopies: string[];
+};
+
+type PageParts = {
+  attempts: Attempt[];
+  dialog: Dialog;
+  detailText: { scrollTop: number; replaceChildren: () => void };
+  closeControl: object;
+  cell: object;
+  printDetails: object;
+};
+
+const createPageDocument = (parts: PageParts, state: FixtureState, selectionCopy: boolean) => {
+  const { attempts, dialog, detailText, closeControl, cell, printDetails } = parts;
   const control = { addEventListener() {}, value: 'all', hidden: false };
-  let printed: RuntimeValue[] = [];
-  let selectedCommand = '';
-  const selectionCopies: string[] = [];
-  const printDetails = {
-    replaceChildren(...nodes: RuntimeValue[]) {
-      printed = nodes;
-    },
-  };
-  const document = {
+  return {
     ...dialog,
     createElement: () => ({
       value: '',
       readOnly: false,
       style: { position: '', opacity: '' },
       select() {
-        selectedCommand = this.value;
+        state.selectedCommand = this.value;
       },
       remove() {},
     }),
     execCommand: () => {
       if (selectionCopy) {
-        selectionCopies.push(selectedCommand);
+        state.selectionCopies.push(state.selectedCommand);
       }
       return selectionCopy;
     },
@@ -165,9 +78,142 @@ export const setup = (
         : attempts.flatMap((attempt) => attempt.panels).find((panel) => panel.id === id),
     documentElement: { classList: { toggle: () => true } },
   };
+};
+
+const clickListeners = (listeners: Map<string, Listener[]>, target: object) => {
+  for (const listener of listeners.get('click') ?? []) {
+    listener({ target });
+  }
+};
+
+const copyRerun = async (listeners: Map<string, Listener[]>, command: string) => {
+  const status = { textContent: '' };
+  const code = { hidden: true };
+  const control = {
+    dataset: { copyRerun: command },
+    parentElement: {
+      querySelector: (selector: string) => (selector === 'code' ? code : status),
+      append() {},
+    },
+  };
+  clickListeners(listeners, {
+    closest: (selector: string) => (selector === '[data-copy-rerun]' ? control : null),
+  });
+  await Promise.resolve();
+  return { message: status.textContent, commandVisible: !code.hidden };
+};
+
+const selectAttempt = (listeners: Map<string, Listener[]>, index: number) => {
+  const control = {
+    dataset: { selectAttempt: `attempt-${String(index)}` },
+    closest: () => ({ hidePopover() {} }),
+  };
+  clickListeners(listeners, {
+    closest: (selector: string) => (selector.includes('data-select-attempt') ? control : null),
+  });
+};
+
+const createControls = (
+  openListeners: (() => void)[],
+  closeListeners: (() => void)[],
+  state: FixtureState,
+) => ({
+  closeControl: {
+    addEventListener(_type: string, listener: () => void) {
+      closeListeners.push(listener);
+    },
+    focus(options?: { preventScroll?: boolean }) {
+      state.closeFocus = { ...options };
+    },
+  },
+  cell: {
+    dataset: { detail: 'fixture-detail' },
+    querySelector: () => ({ innerHTML: 'Passed' }),
+    hasAttribute: () => false,
+    addEventListener(_type: string, listener: () => void) {
+      openListeners.push(listener);
+    },
+  },
+  printDetails: {
+    replaceChildren(...nodes: RuntimeValue[]) {
+      state.printed = nodes;
+    },
+  },
+});
+
+const createTabDriver = (
+  listeners: Map<string, Listener[]>,
+  attempts: Attempt[],
+  dialog: Dialog,
+) => {
+  const entryAt = (attempt: number) => {
+    const entry = attempts[attempt];
+    assert.ok(entry);
+    return entry;
+  };
+  return {
+    dispatch(
+      type: string,
+      index: number | 'support',
+      options: { key?: string; attempt?: number } = {},
+    ) {
+      const entry = entryAt(options.attempt ?? 0);
+      const target = index === 'support' ? entry.support : entry.tabs[index];
+      for (const listener of listeners.get(type) ?? []) {
+        listener({ target, currentTarget: dialog, key: options.key, preventDefault() {} });
+      }
+    },
+    state: (attempt = 0) => {
+      const entry = entryAt(attempt);
+      return {
+        selected: entry.tabs.map((tab) => tab.attributes['aria-selected']),
+        tabIndex: entry.tabs.map((tab) => tab.tabIndex),
+        hidden: entry.panels.map((panel) => panel.hidden),
+      };
+    },
+    focused: (attempt = 0) => entryAt(attempt).focused(),
+    visibleAttempts: () =>
+      attempts
+        .filter((attempt) => !attempt.scope.hidden)
+        .map((attempt) => attempt.scope.dataset.attempt),
+  };
+};
+
+export const setup = (
+  attemptCount = 1,
+  clipboard?: { writeText: (value: string) => Promise<void> },
+  selectionCopy = false,
+) => {
+  const listeners = new Map<string, Listener[]>();
+  const addEventListener: AddEventListener = (type, listener) => {
+    listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+  };
+  const attempts = Array.from({ length: attemptCount }, (_, attempt) =>
+    createAttempt(attempt, addEventListener),
+  );
+  const dialog = createDialog(attempts, addEventListener);
+  const detailText = { scrollTop: 500, replaceChildren() {} };
+  const openListeners: (() => void)[] = [];
+  const closeListeners: (() => void)[] = [];
+  const state: FixtureState = {
+    printed: [],
+    selectedCommand: '',
+    closeFocus: null,
+    selectionCopies: [],
+  };
+  const document = createPageDocument(
+    {
+      attempts,
+      dialog,
+      detailText,
+      ...createControls(openListeners, closeListeners, state),
+    },
+    state,
+    selectionCopy,
+  );
   runInNewContext(script, { navigator: { clipboard }, document, window: { addEventListener } });
   return {
-    selectionCopies,
+    selectionCopies: state.selectionCopies,
     open: () => {
       for (const listener of openListeners) {
         listener();
@@ -181,79 +227,24 @@ export const setup = (
     scroll() {
       dialog.scrollTop = 900;
       detailText.scrollTop = 800;
-      closeFocus = null;
+      state.closeFocus = null;
     },
     dialogState: () => ({
       open: dialog.open,
       scrollTop: dialog.scrollTop,
       contentScrollTop: detailText.scrollTop,
-      closeFocus,
+      closeFocus: state.closeFocus,
     }),
-    async copyRerun(command: string) {
-      const status = { textContent: '' };
-      const code = { hidden: true };
-      const control = {
-        dataset: { copyRerun: command },
-        parentElement: {
-          querySelector: (selector: string) => (selector === 'code' ? code : status),
-          append() {},
-        },
-      };
-      for (const listener of listeners.get('click') ?? []) {
-        listener({
-          target: {
-            closest: (selector: string) => (selector === '[data-copy-rerun]' ? control : null),
-          },
-        });
-      }
-      await Promise.resolve();
-      return { message: status.textContent, commandVisible: !code.hidden };
-    },
-    dispatch(type: string, index: number | 'support', key?: string, attempt = 0) {
-      const entry = attempts[attempt];
-      assert.ok(entry);
-      const target = index === 'support' ? entry.support : entry.tabs[index];
-      for (const listener of listeners.get(type) ?? []) {
-        listener({ target, currentTarget: dialog, key, preventDefault() {} });
-      }
-    },
-    state: (attempt = 0) => {
-      const entry = attempts[attempt];
-      assert.ok(entry);
-      return {
-        selected: entry.tabs.map((tab) => tab.attributes['aria-selected']),
-        tabIndex: entry.tabs.map((tab) => tab.tabIndex),
-        hidden: entry.panels.map((panel) => panel.hidden),
-      };
-    },
-    focused: (attempt = 0) => {
-      const entry = attempts[attempt];
-      assert.ok(entry);
-      return entry.focused();
-    },
-    selectAttempt(index: number) {
-      const control = {
-        dataset: { selectAttempt: `attempt-${String(index)}` },
-        closest: () => ({ hidePopover() {} }),
-      };
-      for (const listener of listeners.get('click') ?? []) {
-        listener({
-          target: {
-            closest: (selector: string) =>
-              selector.includes('data-select-attempt') ? control : null,
-          },
-        });
-      }
+    copyRerun: (command: string) => copyRerun(listeners, command),
+    ...createTabDriver(listeners, attempts, dialog),
+    selectAttempt: (index: number) => {
+      selectAttempt(listeners, index);
     },
     print: () => {
       for (const listener of listeners.get('beforeprint') ?? []) {
         listener({});
       }
-      return printed;
+      return state.printed;
     },
-    visibleAttempts: () =>
-      attempts
-        .filter((attempt) => !attempt.scope.hidden)
-        .map((attempt) => attempt.scope.dataset.attempt),
   };
 };

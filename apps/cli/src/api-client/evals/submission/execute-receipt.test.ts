@@ -8,7 +8,11 @@ import { jsonHash as hash } from '../setup/definition.ts';
 import { executeOptionsSchema } from './submission.schema.ts';
 import { executeEvaluation } from './execute.ts';
 
-const api = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), account: vi.fn() }));
+const api = vi.hoisted(() => ({
+  read: vi.fn<typeof ApiClient.readApiJson>(),
+  write: vi.fn<typeof ApiClient.requestApiJson>(),
+  account: vi.fn(),
+}));
 vi.mock('../../account.ts', async (original) => ({
   ...(await original<typeof Account>()),
   loadAccount: api.account,
@@ -114,8 +118,8 @@ test('--resume replays the saved request id and records the accepted execution',
     execution: { id: executionId },
   });
   expect(api.write).toHaveBeenCalledTimes(1);
-  expect(api.write.mock.calls[0]?.[2]).toBe(`/v1/orgs/${orgId}/executions`);
-  expect(api.write.mock.calls[0]?.[4]).toMatchObject({ method: 'POST', json: request });
+  expect(api.write.mock.calls[0]?.[0].path).toBe(`/v1/orgs/${orgId}/executions`);
+  expect(api.write.mock.calls[0]?.[2]).toMatchObject({ method: 'POST', json: request });
   expect(JSON.parse(await readFile(receiptPath, 'utf8'))).toStrictEqual(
     receiptFor({ execution_id: executionId }),
   );
@@ -126,7 +130,7 @@ test('--resume reads an already accepted execution instead of submitting again',
   await expect(resume(receiptFor({ execution_id: executionId }))).resolves.toMatchObject({
     execution: { id: executionId },
   });
-  expect(api.read.mock.calls[0]?.[2]).toBe(`/v1/orgs/${orgId}/executions/${executionId}`);
+  expect(api.read.mock.calls[0]?.[0].path).toBe(`/v1/orgs/${orgId}/executions/${executionId}`);
   expect(api.write).not.toHaveBeenCalled();
 });
 

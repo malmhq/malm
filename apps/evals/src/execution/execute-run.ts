@@ -134,13 +134,11 @@ const createExecutionState = ({
 /** Prepare the execution environment, pin its secrets and save every scheduled trial. */
 const prepareExecution = async (run: ExecutionState) => {
   const { evaluationDirectory, config, execution, options } = run;
-  const prepared = await prepareExecutionEnvironment(
-    evaluationDirectory,
-    config,
-    run.scheduled,
-    options.environment,
-    options.modelCredentials,
-  );
+  const prepared = await prepareExecutionEnvironment(evaluationDirectory, config, {
+    attempts: run.scheduled,
+    assigned: options.environment,
+    modelCredentials: options.modelCredentials,
+  });
   run.prepared = prepared;
   run.secrets = prepared.secrets;
   await pinRedactionValues(execution.directory, execution.record, run.secrets);

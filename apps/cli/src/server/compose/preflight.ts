@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
-import { serverError } from '../failures.ts';
+import { CliError } from '../../errors.ts';
 import { minimumDockerMemoryBytes } from '../lifecycle/names.ts';
 import { dockerMemoryBytes } from '../lifecycle/docker.ts';
 import { isLoopbackPortInUse } from '../ports.ts';
@@ -44,30 +44,30 @@ const existingComposeRecord = async (): Promise<ComposeServerState | undefined> 
 const assertDockerMemory = async (run: Run) => {
   const memory = await dockerMemoryBytes(run);
   if (memory < minimumDockerMemoryBytes) {
-    throw serverError(
-      'LOW_MEMORY',
-      `Docker reports ${(memory / 1024 ** 3).toFixed(1)} GiB of memory; the local server needs at least 6 GiB.`,
-      'In Docker Desktop, open Settings, Resources, and set Memory to 6 GiB or more (8 GiB recommended), then retry.',
-      { available_bytes: memory, minimum_bytes: minimumDockerMemoryBytes },
-    );
+    throw new CliError({
+      code: 'LOW_MEMORY',
+      message: `Docker reports ${(memory / 1024 ** 3).toFixed(1)} GiB of memory; the local server needs at least 6 GiB.`,
+      hint: 'In Docker Desktop, open Settings, Resources, and set Memory to 6 GiB or more (8 GiB recommended), then retry.',
+      details: { available_bytes: memory, minimum_bytes: minimumDockerMemoryBytes },
+    });
   }
 };
 
 const portMismatch = (existing: ComposeServerState, port: number) =>
-  serverError(
-    'PORT_MISMATCH',
-    `The local server already publishes 127.0.0.1:${String(existing.port)}.`,
-    'Run malm server down, then malm server up with the new port.',
-    { current_port: existing.port, requested_port: port },
-  );
+  new CliError({
+    code: 'PORT_MISMATCH',
+    message: `The local server already publishes 127.0.0.1:${String(existing.port)}.`,
+    hint: 'Run malm server down, then malm server up with the new port.',
+    details: { current_port: existing.port, requested_port: port },
+  });
 
 const portTaken = (port: number) =>
-  serverError(
-    'PORT_IN_USE',
-    `Port ${String(port)} on loopback is already in use.`,
-    'Stop whatever listens on that port, or run malm server up --port <port> with a free one.',
-    { port },
-  );
+  new CliError({
+    code: 'PORT_IN_USE',
+    message: `Port ${String(port)} on loopback is already in use.`,
+    hint: 'Stop whatever listens on that port, or run malm server up --port <port> with a free one.',
+    details: { port },
+  });
 
 /** A recorded port wins unless the user names a new one, and a live server keeps its own port. */
 const projectRunning = async (

@@ -114,14 +114,14 @@ export const stageControllerSavedFiles = (
   target: { directory: string; files: CheckpointFile[]; trial: string },
   signal: AbortSignal,
 ) =>
-  stageCapturedFiles(
-    storage.store,
-    storage.config.S3_BUCKET,
-    transfer(storage, { staging: undefined, trial: target.trial }),
-    target.directory,
-    target.files,
+  stageCapturedFiles({
+    store: storage.store,
+    bucket: storage.config.S3_BUCKET,
+    transfer: transfer(storage, { staging: undefined, trial: target.trial }),
+    directory: target.directory,
+    files: target.files,
     signal,
-  );
+  });
 export const uploadControllerSavedFile = (
   storage: SavedStorage,
   target: {
@@ -132,11 +132,11 @@ export const uploadControllerSavedFile = (
   },
   signal: AbortSignal,
 ) =>
-  uploadCapturedFile(
-    storage.store,
-    storage.config.S3_BUCKET,
-    transfer(storage, target),
-    target.directory,
-    target.file,
+  uploadCapturedFile({
+    store: storage.store,
+    bucket: storage.config.S3_BUCKET,
+    transfer: transfer(storage, target),
+    directory: target.directory,
+    file: target.file,
     signal,
-  );
+  });

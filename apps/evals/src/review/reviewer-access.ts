@@ -2,12 +2,17 @@ import { evalAgentCredentialEnv, type EvalConfig } from '@malm/eval-contracts';
 import { resolveEvaluationEnvironment, resolveEvaluationSecrets } from '../credentials.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 
-const secretConfig = (config: EvalConfig) => {
+const credentialNames = (config: EvalConfig) => {
   const names = new Set(config.agents.map(evalAgentCredentialEnv));
   const auth = config.interface.kind === 'mcp-http' ? config.interface.auth : undefined;
   if (auth) {
     names.add(auth.key_env);
   }
+  return names;
+};
+
+const secretConfig = (config: EvalConfig) => {
+  const names = credentialNames(config);
   const env: NonNullable<EvalConfig['env']> = {};
   for (const [name, reference] of Object.entries(config.env ?? {})) {
     if (names.has(name) || /(?:TOKEN|KEY|SECRET|PASSWORD|AUTH|CREDENTIAL)/iu.test(name)) {

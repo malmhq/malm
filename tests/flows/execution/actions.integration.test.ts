@@ -92,7 +92,7 @@ const attemptCheckpoint = {
   bytes: 10,
 };
 const selectedTrials = (execution: string) =>
-  trialSelectionBatch(execution, config, selection, 0, 64).map(
+  trialSelectionBatch(execution, config, { manifest: selection, offset: 0, limit: 64 }).map(
     ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
       trial_id,
       scenario_id,
@@ -223,13 +223,11 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         : hostedEvalConfigSchema.parse({ ...config, evaluation_id: evaluationId });
     const executionSelection =
       evaluationId === evaluation ? selection : sealTrialSelection(executionConfig);
-    const executionTrials = trialSelectionBatch(
-      seed.execution,
-      executionConfig,
-      executionSelection,
-      0,
-      64,
-    ).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
+    const executionTrials = trialSelectionBatch(seed.execution, executionConfig, {
+      manifest: executionSelection,
+      offset: 0,
+      limit: 64,
+    }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
       trial_id,
       scenario_id,
       coding_agent_index,

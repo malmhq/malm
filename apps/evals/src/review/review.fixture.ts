@@ -8,6 +8,67 @@ export const writeReviewFixtureJson = async (root: string, path: string, value: 
   await writeFile(join(root, path), JSON.stringify(value, null, 2));
 };
 
+const writeFixtureTrial = async ({
+  directory,
+  runId,
+  index,
+  prompt,
+}: {
+  directory: string;
+  runId: string;
+  index: number;
+  prompt: string;
+}) => {
+  const trialId = `scenario-${String(index)}-coding-agent-0-repeat-1`;
+  const caseId = `invoice-case-${String(index)}`;
+  const harbor = join('evidence/harbor', caseId);
+  const trial = trialRecordSchema.parse({
+    trial_id: trialId,
+    execution_id: runId,
+    scenario_id: caseId,
+    coding_agent_index: 0,
+    repetition: 1,
+    status: 'completed',
+    harbor_directory: join(directory, harbor),
+  });
+  await writeReviewFixtureJson(directory, `trials/${trialId}/attempts/1/trial.json`, trial);
+  const steps = [
+    { step_id: 0, source: 'user', message: prompt },
+    {
+      step_id: 1,
+      source: 'agent',
+      tool_calls: [
+        {
+          tool_call_id: 'query-1',
+          function_name: 'invoices.list',
+          arguments: { customer: 'C17' },
+        },
+      ],
+      observation: {
+        results: [
+          {
+            source_call_id: 'query-1',
+            content: { invoices: [{ id: 'I1', amount: 100, status: 'unpaid' }] },
+          },
+        ],
+      },
+    },
+    { step_id: 2, source: 'agent', message: 'I1: EUR 100.' },
+  ];
+  await writeReviewFixtureJson(directory, `${harbor}/steps/task/agent/trajectory.json`, {
+    schema_version: 'ATIF-v1.5',
+    session_id: caseId,
+    steps,
+  });
+  await writeReviewFixtureJson(directory, `${harbor}/steps/task/artifacts/manifest.json`, []);
+  await writeReviewFixtureJson(directory, `${harbor}/steps/debrief/agent/trajectory.json`, {
+    steps: [{ message: 'DEBRIEF MUST NOT REACH THE REVIEWER: I passed every expectation.' }],
+  });
+  await writeReviewFixtureJson(directory, `grades/${trialId}/original.json`, {
+    preserved: 'official grade must remain unchanged',
+  });
+};
+
 /** Shared saved-task fixture for runner boundary tests, not a model accuracy benchmark. */
 export const createJudgeFixture = async (home: string) => {
   const expectation =
@@ -66,54 +127,7 @@ export const createJudgeFixture = async (home: string) => {
   });
   await writeReviewFixtureJson(directory, 'execution.json', run);
   for (const [index, scenario] of config.scenarios.entries()) {
-    const trialId = `scenario-${String(index)}-coding-agent-0-repeat-1`;
-    const caseId = `invoice-case-${String(index)}`;
-    const harbor = join('evidence/harbor', caseId);
-    const trial = trialRecordSchema.parse({
-      trial_id: trialId,
-      execution_id: runId,
-      scenario_id: caseId,
-      coding_agent_index: 0,
-      repetition: 1,
-      status: 'completed',
-      harbor_directory: join(directory, harbor),
-    });
-    await writeReviewFixtureJson(directory, `trials/${trialId}/attempts/1/trial.json`, trial);
-    const steps = [
-      { step_id: 0, source: 'user', message: scenario.prompt },
-      {
-        step_id: 1,
-        source: 'agent',
-        tool_calls: [
-          {
-            tool_call_id: 'query-1',
-            function_name: 'invoices.list',
-            arguments: { customer: 'C17' },
-          },
-        ],
-        observation: {
-          results: [
-            {
-              source_call_id: 'query-1',
-              content: { invoices: [{ id: 'I1', amount: 100, status: 'unpaid' }] },
-            },
-          ],
-        },
-      },
-      { step_id: 2, source: 'agent', message: 'I1: EUR 100.' },
-    ];
-    await writeReviewFixtureJson(directory, `${harbor}/steps/task/agent/trajectory.json`, {
-      schema_version: 'ATIF-v1.5',
-      session_id: caseId,
-      steps,
-    });
-    await writeReviewFixtureJson(directory, `${harbor}/steps/task/artifacts/manifest.json`, []);
-    await writeReviewFixtureJson(directory, `${harbor}/steps/debrief/agent/trajectory.json`, {
-      steps: [{ message: 'DEBRIEF MUST NOT REACH THE REVIEWER: I passed every expectation.' }],
-    });
-    await writeReviewFixtureJson(directory, `grades/${trialId}/original.json`, {
-      preserved: 'official grade must remain unchanged',
-    });
+    await writeFixtureTrial({ directory, runId, index, prompt: scenario.prompt });
   }
   return { directory, run, runId, config };
 };

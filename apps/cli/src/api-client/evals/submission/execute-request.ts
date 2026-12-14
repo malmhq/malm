@@ -49,9 +49,11 @@ export const selectionFor = (trial: string[]): Selection =>
 
 export const requestPreview = (target: Target, selection: Selection) =>
   requestApiJson(
-    target.account.origin,
-    target.account.key,
-    `${evaluationPath(target.binding.organization_id, target.id)}/executions/preview`,
+    {
+      origin: target.account.origin,
+      key: target.account.key,
+      path: `${evaluationPath(target.binding.organization_id, target.id)}/executions/preview`,
+    },
     previewSchema,
     { method: 'POST', json: toJsonValue(selection) },
   );
@@ -94,9 +96,11 @@ const sealedRequest = async (target: Target, selection: Selection, plan: PlanAut
   const { account, binding, id } = target;
   const evaluation = await readDefinition(account, id);
   const inputs = await readApiJson(
-    account.origin,
-    account.key,
-    `${evaluationPath(binding.organization_id, id)}/inputs`,
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `${evaluationPath(binding.organization_id, id)}/inputs`,
+    },
     inputReferenceSchema,
   );
   if (inputs.revision !== evaluation.revision) {

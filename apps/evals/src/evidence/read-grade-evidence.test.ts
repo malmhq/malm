@@ -187,7 +187,9 @@ test('a failed trial falls back to retained shell calls when no recorder invocat
   try {
     const observations = await readGradingEvidence(directory, run, trial);
     expect(observations.cli.map((call) => call.shell_call_id)).toStrictEqual(['bash-1']);
-    expect(gradeTrial(executionId, trialId, scenario, observations).result).toStrictEqual('passed');
+    expect(
+      gradeTrial({ runId: executionId, trialId, scenario, observations }).result,
+    ).toStrictEqual('passed');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -210,7 +212,9 @@ test('a completed trial never grades a shadowed command from its shell trajector
     const observations = await readGradingEvidence(directory, run, trial);
     expect(observations.cli).toStrictEqual([]);
     expect(observations.call_coverage).toStrictEqual('complete');
-    expect(gradeTrial(executionId, trialId, scenario, observations).result).toStrictEqual('failed');
+    expect(
+      gradeTrial({ runId: executionId, trialId, scenario, observations }).result,
+    ).toStrictEqual('failed');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

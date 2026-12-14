@@ -177,9 +177,11 @@ export const buildServers = async (options: ServerOptions) => {
     },
   });
   sandboxRoutes(publicApi, withTenant);
-  organizationApiKeyRoutes(publicApi, withTenant, options.builtInApiKeys, (request) =>
-    principals.get(request),
-  );
+  organizationApiKeyRoutes(publicApi, {
+    withTenant,
+    manage: options.builtInApiKeys,
+    principalOf: (request) => principals.get(request),
+  });
   secretOAuthPublicRoutes(publicApi, {
     pool: options.pool,
     secrets: options.secrets,

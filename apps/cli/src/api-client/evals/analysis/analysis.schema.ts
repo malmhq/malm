@@ -2,6 +2,23 @@ import { z } from 'zod';
 import { analysisRequestSchema, analysisSourceSchema, sha256Schema } from '@malm/eval-contracts';
 import { setupBindingSchema } from '../setup/setup.schema.ts';
 import { executionIdsSchema } from '../execution/execution.schema.ts';
+type AnalysisModes = {
+  dryRun: boolean;
+  yes: boolean;
+  replace: boolean;
+  inventory: boolean;
+  source: string;
+  receipt?: string | undefined;
+  resume?: string | undefined;
+};
+
+const analysisModesValid = (value: AnalysisModes) =>
+  !(value.dryRun && (value.yes || value.resume || value.receipt)) &&
+  !(value.resume && (value.receipt || value.replace));
+
+const analysisInventoryValid = (value: AnalysisModes) =>
+  !(value.inventory && !value.dryRun) && !(value.source === 'ready' && value.inventory);
+
 export const analysisOptionsSchema = executionIdsSchema
   .extend({
     dryRun: z.boolean().default(false),
@@ -15,11 +32,7 @@ export const analysisOptionsSchema = executionIdsSchema
   })
   .strict()
   .refine(
-    (value) =>
-      !(value.dryRun && (value.yes || value.resume || value.receipt)) &&
-      !(value.resume && (value.receipt || value.replace)) &&
-      !(value.inventory && !value.dryRun) &&
-      !(value.source === 'ready' && value.inventory),
+    (value) => analysisModesValid(value) && analysisInventoryValid(value),
     'Use a preview with optional inventory, new authorization or unchanged receipt replay. A ready source supports authorization but not --inventory.',
   );
 export const analysisReadOptionsSchema = executionIdsSchema

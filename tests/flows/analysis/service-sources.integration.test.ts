@@ -39,7 +39,7 @@ import {
 vi.mock('../../../apps/api/src/evals/executions/controller/capture/transfers.ts', () => ({
   stageCapturedFiles: vi.fn<typeof stageCapturedFiles>(async () => {
     // The production helper creates its own directory but requires the parent to exist.
-    const target = vi.mocked(stageCapturedFiles).mock.lastCall?.[3];
+    const target = vi.mocked(stageCapturedFiles).mock.lastCall?.[0].directory;
     expect.assert(target);
     expect((await stat(dirname(target))).mode & 0o777).toBe(0o700);
   }),
@@ -261,14 +261,14 @@ describe.skipIf(!dbUrl)(
         sql`UPDATE malm.execution_states SET result_head=jsonb_build_object('manifest_sha256',${'0'.repeat(64)}::text) WHERE org_id=${fixture.org} AND execution_id=${fixture.execution}`,
       );
       await expect(
-        stageAnalysisInputs(
-          controller,
-          fixture.store,
-          'fixture',
-          claimed,
-          join(dirname(fixture.root), 'stale-runtime'),
-          new AbortController().signal,
-        ),
+        stageAnalysisInputs({
+          pool: controller,
+          store: fixture.store,
+          bucket: 'fixture',
+          row: claimed,
+          directory: join(dirname(fixture.root), 'stale-runtime'),
+          signal: new AbortController().signal,
+        }),
       ).rejects.toMatchObject({ code: 'ANALYSIS_SOURCE_STALE' });
     });
     test('a stored ready source stages an exact partial preparation and stays current across a finalized result', async () => {
@@ -290,14 +290,14 @@ describe.skipIf(!dbUrl)(
         fixture.readySource,
         new AbortController().signal,
       );
-      const preparation = await stageAnalysisInputs(
-        controller,
-        fixture.store,
-        'fixture',
-        claimed,
+      const preparation = await stageAnalysisInputs({
+        pool: controller,
+        store: fixture.store,
+        bucket: 'fixture',
+        row: claimed,
         directory,
-        new AbortController().signal,
-      );
+        signal: new AbortController().signal,
+      });
       expect(preparation).toStrictEqual({
         protocol: 'analysis_prepare_v1',
         directory,
@@ -349,22 +349,22 @@ describe.skipIf(!dbUrl)(
       expect.assert(claimed);
       const directory = join(dirname(fixture.root), 'ready-runtime');
       const signal = new AbortController().signal;
-      const staged = await stageAnalysisInputs(
-        controller,
-        fixture.store,
-        'fixture',
-        claimed,
+      const staged = await stageAnalysisInputs({
+        pool: controller,
+        store: fixture.store,
+        bucket: 'fixture',
+        row: claimed,
         directory,
         signal,
-      );
-      const restaged = await stageAnalysisInputs(
-        controller,
-        fixture.store,
-        'fixture',
-        claimed,
+      });
+      const restaged = await stageAnalysisInputs({
+        pool: controller,
+        store: fixture.store,
+        bucket: 'fixture',
+        row: claimed,
         directory,
         signal,
-      );
+      });
       expect(restaged).toStrictEqual(staged);
       expect(await analysisCount(fixture)).toBe(1);
       expect(await grantCount()).toBe(0);
@@ -372,7 +372,14 @@ describe.skipIf(!dbUrl)(
         sql`UPDATE malm.execution_requests SET request=jsonb_set(request,'{request_id}',to_jsonb(${randomUUID()}::text)) WHERE org_id=${fixture.org} AND id=${fixture.source.manifest.request_id}`,
       );
       await expect(
-        stageAnalysisInputs(controller, fixture.store, 'fixture', claimed, directory, signal),
+        stageAnalysisInputs({
+          pool: controller,
+          store: fixture.store,
+          bucket: 'fixture',
+          row: claimed,
+          directory,
+          signal,
+        }),
       ).rejects.toMatchObject({ code: 'ANALYSIS_SOURCE_STALE' });
       await admin.execute(
         sql`UPDATE malm.execution_requests SET request=jsonb_set(request,'{request_id}',to_jsonb(${fixture.readySource.scope.request_id}::text)) WHERE org_id=${fixture.org} AND id=${fixture.source.manifest.request_id}`,
@@ -382,7 +389,14 @@ describe.skipIf(!dbUrl)(
         readVerified: () => Promise.reject(new Error('missing capture')),
       } satisfies ObjectStore;
       await expect(
-        stageAnalysisInputs(controller, missing, 'fixture', claimed, directory, signal),
+        stageAnalysisInputs({
+          pool: controller,
+          store: missing,
+          bucket: 'fixture',
+          row: claimed,
+          directory,
+          signal,
+        }),
       ).rejects.toThrow('missing capture');
 
       const changed = readySourceAround(fixture, (native) => {
@@ -406,7 +420,14 @@ describe.skipIf(!dbUrl)(
         },
       } satisfies ObjectStore;
       await expect(
-        stageAnalysisInputs(controller, lineageStore, 'fixture', lineageClaim, directory, signal),
+        stageAnalysisInputs({
+          pool: controller,
+          store: lineageStore,
+          bucket: 'fixture',
+          row: lineageClaim,
+          directory,
+          signal,
+        }),
       ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_INVALID' });
     });
     test('a stored ready source is tenant scoped', async () => {

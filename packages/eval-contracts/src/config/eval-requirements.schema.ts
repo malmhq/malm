@@ -196,7 +196,7 @@ export const validateRequirementReferences = (
   });
   requirements.forEach((requirement, index) => {
     if (requirement.kind === 'sequence') {
-      validateCallSequence(requirement, requirements, context, index);
+      validateCallSequence(requirement, requirements, { context, index });
       return;
     }
     if (

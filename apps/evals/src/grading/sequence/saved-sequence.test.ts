@@ -78,12 +78,12 @@ test('saved traces regrade offline, persist exact findings and explain order in 
       JSON.stringify({ schema_version: '1', session_id: 'saved', steps }),
     );
     const grade = async () => {
-      const result = gradeTrial(
-        run.execution_id,
+      const result = gradeTrial({
+        runId: run.execution_id,
         trialId,
         scenario,
-        await readGradingEvidence(root, run, trial),
-      );
+        observations: await readGradingEvidence(root, run, trial),
+      });
       return { ...result, path: await saveGrade(root, result.grade) };
     };
     const first = await grade();
@@ -94,7 +94,7 @@ test('saved traces regrade offline, persist exact findings and explain order in 
     });
     const saved = gradeSchema.parse(JSON.parse(await readFile(first.path, 'utf8')));
     expect(saved).toStrictEqual(first.grade);
-    const loaded = await readGrades(root, trialId, false);
+    const loaded = await readGrades(root, trialId, { active: false });
     expect(loaded.revisions.length).toStrictEqual(2);
     expect(loaded.latest?.data.checks).toStrictEqual(saved.checks);
     const sequence = saved.checks.findings.at(-1);

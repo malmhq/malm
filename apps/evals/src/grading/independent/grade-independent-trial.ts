@@ -46,7 +46,11 @@ export const gradeIndependentTrial = async (
   if (!scenario) {
     throw new Error('Independent grading requires the saved independent policy and scenario.');
   }
-  const source = await readAutomaticJudgeState(directory, run, trial, judgeState);
+  const source = await readAutomaticJudgeState(directory, {
+    execution: run,
+    trial,
+    reference: judgeState,
+  });
   const state = source.status === 'available' ? source.data : null;
   const terminal =
     run.status !== 'running' ||

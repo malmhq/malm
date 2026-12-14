@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { parseJson } from '@malm/contracts';
 import {
   platformBuildSchema,
   serverImagesSchema,
@@ -25,8 +26,7 @@ export const mergeServerImages = (
 };
 
 const readJson = async (path: string): Promise<unknown> => {
-  const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
-  return parsed;
+  return parseJson(await readFile(path, 'utf8'));
 };
 
 const main = async (): Promise<void> => {

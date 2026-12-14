@@ -120,14 +120,14 @@ export const renderReport = async (context: ReportContext, request: ReportReques
     throw new Error('The runtime did not return the interactive report.');
   }
   if (output.interactive) {
-    await uploadCapturedFile(
+    await uploadCapturedFile({
       store,
-      config.S3_BUCKET,
-      controllerReportTransfer(pool, action.scope),
+      bucket: config.S3_BUCKET,
+      transfer: controllerReportTransfer(pool, action.scope),
       directory,
-      output.interactive,
+      file: output.interactive,
       signal,
-    );
+    });
   }
   const rendered = renderedSchema.parse({
     ...request,

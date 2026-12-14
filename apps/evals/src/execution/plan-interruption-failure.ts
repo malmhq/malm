@@ -1,6 +1,12 @@
 import type { EvalAuthMethod, RunError, TrialRecord } from '@malm/eval-contracts';
 import { readTrialInterruption } from '../results/interruption/index.ts';
 
+interface InterruptionCandidate {
+  failure: RunError | undefined;
+  trials: ReadonlyArray<TrialRecord>;
+  reviewFailed: boolean;
+}
+
 /**
  * Replace an incomplete-trial failure only when every failed trial is an
  * interruption. A thrown Harbor/Docker failure stays as it is. With mixed quota
@@ -9,9 +15,7 @@ import { readTrialInterruption } from '../results/interruption/index.ts';
 export const selectPlanInterruptionFailure = async (
   directory: string,
   authMethod: EvalAuthMethod,
-  failure: RunError | undefined,
-  trials: ReadonlyArray<TrialRecord>,
-  reviewFailed: boolean,
+  { failure, trials, reviewFailed }: InterruptionCandidate,
 ): Promise<{ failure: RunError | undefined; replaced: RunError | null }> => {
   if (reviewFailed || failure?.code !== 'EVAL_TRIAL_OUTCOME_INCOMPLETE') {
     return { failure, replaced: null };

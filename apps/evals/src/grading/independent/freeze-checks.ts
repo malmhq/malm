@@ -125,8 +125,12 @@ export const freezeIndependentChecks = async (input: {
       task_execution_id: handoff.task_execution_id,
       task_outcome: handoff.outcome,
       evidence_sha256: input.snapshot.sha256,
-      checks: gradeTrial(input.run.execution_id, input.trial.trial_id, scenario, observations).grade
-        .checks,
+      checks: gradeTrial({
+        runId: input.run.execution_id,
+        trialId: input.trial.trial_id,
+        scenario,
+        observations,
+      }).grade.checks,
       limitations: [
         ...new Set([
           ...manifest.limitations,

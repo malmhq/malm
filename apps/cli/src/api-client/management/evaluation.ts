@@ -9,63 +9,99 @@ import { evalLockPath, evalPendingPath, applyConnectionPins } from '../evals/set
 import { accountOptionsSchema } from '../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../account.ts';
 import { chosenLocalServerOrigin, readyLocalServerOrigin } from '../origin.ts';
+import { blockedStep, readyStep, type SetupStepState } from './evaluation-step.ts';
 
-export const inspectEvaluation = async (
-  directory: string,
-  selected: string,
-  account: z.input<typeof accountOptionsSchema> = {},
-) => {
-  const path = resolve(directory, selected);
-  let config: z.infer<typeof evaluationSetupConfigSchema> | null = null;
-  let validation: {
-    code: string;
-    message: string;
-    hint: string;
-    details: CliError['details'];
-  } | null = null;
+type Config = z.infer<typeof evaluationSetupConfigSchema>;
+type LockEntry = z.infer<typeof evalLockSchema>['entries'][number];
+type PendingOperation = z.infer<typeof setupOperationSchema>;
+type AccountScope = z.input<typeof accountOptionsSchema>;
+type Validation = {
+  code: string;
+  message: string;
+  hint: string;
+  details: CliError['details'];
+};
+
+const readConfiguration = async (
+  path: string,
+): Promise<{ config: Config | null; validation: Validation | null }> => {
   try {
-    config = await readLocalJson(path, evaluationSetupConfigSchema, 1024 ** 2);
+    const config = await readLocalJson(path, evaluationSetupConfigSchema, 1024 ** 2);
+    return { config, validation: null };
   } catch (error) {
     if (!(error instanceof CliError)) {
       throw error;
     }
-    validation = {
-      code: error.code,
-      message: error.message,
-      hint: error.hint,
-      details: error.details,
-    };
+    const { code, message, hint, details } = error;
+    return { config: null, validation: { code, message, hint, details } };
   }
-  const lockPath = evalLockPath(dirname(path));
+};
+
+/** The retained setup state for this configuration: its pending operation and lock entries. */
+const readSetupState = async (path: string) => {
   const pendingPath = evalPendingPath(dirname(path), basename(path));
   let lockState: z.infer<typeof evalLockSchema> | null = null;
-  let pending: z.infer<typeof setupOperationSchema> | null = null;
+  let pending: PendingOperation | null = null;
   let lockError: string | null = null;
   try {
     pending = await optionalLocalJson(pendingPath, setupOperationSchema);
-    lockState = await optionalLocalJson(lockPath, evalLockSchema);
+    lockState = await optionalLocalJson(evalLockPath(dirname(path)), evalLockSchema);
   } catch (error) {
     if (!(error instanceof CliError)) {
       throw error;
     }
     lockError = error.code;
   }
-  const entries = lockState?.entries ?? [];
+  return {
+    pendingPath,
+    lockError,
+    entries: lockState?.entries ?? [],
+    pendingOperation: pending?.config_path === path ? pending : null,
+  };
+};
+
+const matchesConfig = (
+  candidate: LockEntry,
+  configName: string,
+  organization: string | undefined,
+) =>
+  candidate.config === configName &&
+  (organization === undefined || candidate.organization_id === organization);
+
+/** An origin named by the retained setup; several are ambiguous unless the local server is one. */
+const pickOrigin = (named: string[], localOrigin: string | undefined, configName: string) => {
+  if (named.length === 1) {
+    return named[0];
+  }
+  if (named.length === 0) {
+    return localOrigin;
+  }
+  if (localOrigin !== undefined && named.includes(localOrigin)) {
+    return localOrigin;
+  }
+  // Anything else is ambiguous: never fall back to the hosted API silently.
+  throw new CliError({
+    code: 'SETUP_ORIGIN_AMBIGUOUS',
+    message: `${configName} is retained for more than one API origin: ${named.join(', ')}.`,
+    hint: 'Pass --api-origin with the origin to inspect.',
+    exitCode: 2,
+  });
+};
+
+const selectRetained = async (
+  path: string,
+  account: AccountScope,
+  retained: { entries: LockEntry[]; pendingOperation: PendingOperation | null },
+) => {
   const configName = basename(path);
-  const pendingOperation = pending?.config_path === path ? pending : null;
-  const profile = account.profile ?? pendingOperation?.profile ?? 'default';
+  const { entries, pendingOperation } = retained;
   const explicitOrigin = account.apiOrigin ?? process.env['MALM_API_ORIGIN'];
-  const requestedOrg = account.org;
   const namedOrigins = pendingOperation
     ? [pendingOperation.origin]
     : [
         ...new Set(
           entries
-            .filter(
-              (candidate) =>
-                candidate.config === configName &&
-                (requestedOrg === undefined || candidate.organization_id === requestedOrg),
-            )
+            .filter((candidate) => matchesConfig(candidate, configName, account.org))
             .map((c) => c.origin),
         ),
       ];
@@ -75,165 +111,183 @@ export const inspectEvaluation = async (
     explicitOrigin === undefined && namedOrigins.length !== 1
       ? await chosenLocalServerOrigin()
       : await readyLocalServerOrigin();
-  // Anything else is ambiguous: never fall back to the hosted API silently.
-  let requestedOrigin = explicitOrigin;
-  if (requestedOrigin === undefined) {
-    if (namedOrigins.length === 1) {
-      requestedOrigin = namedOrigins[0];
-    } else if (namedOrigins.length === 0) {
-      requestedOrigin = localOrigin;
-    } else if (localOrigin !== undefined && namedOrigins.includes(localOrigin)) {
-      requestedOrigin = localOrigin;
-    } else {
-      throw new CliError({
-        code: 'SETUP_ORIGIN_AMBIGUOUS',
-        message: `${configName} is retained for more than one API origin: ${namedOrigins.join(', ')}.`,
-        hint: 'Pass --api-origin with the origin to inspect.',
-        exitCode: 2,
-      });
-    }
-  }
+  const requestedOrigin = explicitOrigin ?? pickOrigin(namedOrigins, localOrigin, configName);
   // Match only this configuration: the basename must agree, and any origin or
   // organization the caller named must agree too. An ambiguous match selects nothing
   // rather than an arbitrary entry.
   const candidates = entries.filter(
     (candidate) =>
-      candidate.config === configName &&
-      (requestedOrigin === undefined || candidate.origin === requestedOrigin) &&
-      (requestedOrg === undefined || candidate.organization_id === requestedOrg),
+      matchesConfig(candidate, configName, account.org) &&
+      (requestedOrigin === undefined || candidate.origin === requestedOrigin),
   );
-  const entry = candidates.length === 1 ? candidates[0] : undefined;
-  const retained = pendingOperation ?? entry;
-  const retainedOrigin = retained?.origin;
-  const retainedOrg = retained?.organization_id;
-  const apiOrigin = requestedOrigin ?? retainedOrigin;
-  const org = account.org ?? retainedOrg;
-  const selectedScope = {
-    apiOrigin,
-    profile,
-    org,
-    allowLoopbackHttp:
-      account.allowLoopbackHttp === true ||
-      (localOrigin !== undefined && apiOrigin === localOrigin) ||
-      retainedOrigin?.startsWith('http:') === true,
+  return {
+    entry: candidates.length === 1 ? candidates[0] : undefined,
+    requestedOrigin,
+    localOrigin,
   };
+};
+
+const allowsLoopbackHttp = (
+  flag: boolean | undefined,
+  origins: {
+    apiOrigin: string | undefined;
+    localOrigin: string | undefined;
+    retained: string | undefined;
+  },
+) =>
+  flag === true ||
+  (origins.localOrigin !== undefined && origins.apiOrigin === origins.localOrigin) ||
+  origins.retained?.startsWith('http:') === true;
+
+const profileFor = (account: AccountScope, pendingOperation: PendingOperation | null) =>
+  account.profile ?? pendingOperation?.profile ?? 'default';
+
+const selectedScopeFor = (
+  account: AccountScope,
+  pendingOperation: PendingOperation | null,
+  selection: Awaited<ReturnType<typeof selectRetained>>,
+) => {
+  const retained = pendingOperation ?? selection.entry;
+  const apiOrigin = selection.requestedOrigin ?? retained?.origin;
+  return {
+    apiOrigin,
+    profile: profileFor(account, pendingOperation),
+    org: account.org ?? retained?.organization_id,
+    allowLoopbackHttp: allowsLoopbackHttp(account.allowLoopbackHttp, {
+      apiOrigin,
+      localOrigin: selection.localOrigin,
+      retained: retained?.origin,
+    }),
+  };
+};
+
+const resolveScope = async (selectedScope: unknown, pendingOperation: PendingOperation | null) => {
   const parsedScope = accountOptionsSchema.safeParse(selectedScope);
-  let args: string[] = [];
-  let scopeError: string | null = null;
   if (!parsedScope.success) {
-    scopeError = 'SETUP_SCOPE_INVALID';
-  } else {
-    try {
-      args = await accountOptionArguments(parsedScope.data);
-      if (
-        pendingOperation &&
-        (args[1] !== pendingOperation.origin ||
-          parsedScope.data.org !== pendingOperation.organization_id)
-      ) {
-        scopeError = 'SETUP_SCOPE_INVALID';
-      }
-    } catch (error) {
-      if (!(error instanceof CliError)) {
-        throw error;
-      }
-      scopeError = error.code;
-    }
+    return { parsedScope, args: [], scopeError: 'SETUP_SCOPE_INVALID' };
   }
-  const prefix = ['malm', ...args];
-  const matches = Boolean(
+  try {
+    const args = await accountOptionArguments(parsedScope.data);
+    const mismatch =
+      pendingOperation &&
+      (args[1] !== pendingOperation.origin ||
+        parsedScope.data.org !== pendingOperation.organization_id);
+    return { parsedScope, args, scopeError: mismatch ? 'SETUP_SCOPE_INVALID' : null };
+  } catch (error) {
+    if (!(error instanceof CliError)) {
+      throw error;
+    }
+    return { parsedScope, args: [], scopeError: error.code };
+  }
+};
+
+const matchesLock = (config: Config | null, entry: LockEntry | undefined) =>
+  Boolean(
     config &&
     entry &&
     jsonHash({ ...applyConnectionPins(config, entry), evaluation_id: entry.evaluation_id }) ===
       entry.config_sha256,
   );
-  const pendingMatches = Boolean(
+
+const matchesPending = (config: Config | null, pendingOperation: PendingOperation | null) =>
+  Boolean(
     config && pendingOperation && jsonHash(config) === jsonHash(pendingOperation.authored_config),
   );
-  const blocked = Boolean(
-    lockError || scopeError || (retained && !config) || (pendingOperation && !pendingMatches),
+
+const describeConfiguration = (
+  config: Config | null,
+  validation: Validation | null,
+  path: string,
+) => ({
+  status: config ? 'valid' : validation?.code === 'LOCAL_FILE_MISSING' ? 'missing' : 'invalid',
+  path,
+  error_code: validation?.code ?? null,
+  validation,
+});
+
+const describeEntry = (entry: LockEntry | undefined, matches: boolean) =>
+  entry
+    ? {
+        evaluation_id: entry.evaluation_id,
+        revision: entry.revision,
+        matches_local_configuration: matches,
+        server_revision: 'not_checked',
+      }
+    : null;
+
+const describePending = (
+  pendingOperation: PendingOperation | null,
+  receipt: { path: string; matches: boolean },
+) =>
+  pendingOperation
+    ? {
+        receipt_path: receipt.path,
+        stage: pendingOperation.stage,
+        evaluation_id: pendingOperation.evaluation_id,
+        matches_local_configuration: receipt.matches,
+        input_paths: pendingOperation.files.map((file) => file.path),
+      }
+    : null;
+
+/** A plain setup is offered only for a valid, unblocked configuration that differs from its lock. */
+const canSetup = (state: SetupStepState, blocked: boolean, matches: boolean) =>
+  Boolean(state.config) && !state.pendingOperation && !blocked && !matches;
+
+const describeAccountSetup = async (
+  scope: Awaited<ReturnType<typeof resolveScope>>,
+  lockError: string | null,
+  directory: string,
+) =>
+  scope.parsedScope.success && !scope.scopeError && !lockError
+    ? await accountGuidance(scope.parsedScope.data, directory)
+    : null;
+
+export const inspectEvaluation = async (
+  directory: string,
+  selected: string,
+  account: AccountScope = {},
+) => {
+  const path = resolve(directory, selected);
+  const { config, validation } = await readConfiguration(path);
+  const setup = await readSetupState(path);
+  const { pendingOperation, lockError } = setup;
+  const selection = await selectRetained(path, account, setup);
+  const scope = await resolveScope(
+    selectedScopeFor(account, pendingOperation, selection),
+    pendingOperation,
   );
-  let argv: string[] | null = null;
-  let next: string;
-  if (lockError) {
-    next = 'Preserve the unreadable setup lock entry and resolve it before synchronization.';
-  } else if (scopeError) {
-    next = pendingOperation
-      ? `The selected account differs from the retained setup. Use the original origin and organization recorded in ${pendingPath} before recovery.`
-      : 'Select a valid API origin, profile and organization before continuing.';
-  } else if (retained && !config) {
-    next =
-      'Restore the original configuration for the retained setup; do not initialize a replacement draft.';
-  } else if (pendingOperation && !pendingMatches) {
-    next =
-      'Restore the original configuration before resuming the retained setup. Do not edit or delete its lock entry.';
-  } else if (pendingOperation) {
-    if (pendingOperation.evaluation_id) {
-      argv = [
-        ...prefix,
-        'eval',
-        'setup',
-        '--config',
-        path,
-        ...pendingOperation.files.flatMap((file) => ['--input', file.path]),
-        '--resume',
-        '--evaluation',
-        pendingOperation.evaluation_id,
-      ];
-      next =
-        'Resume the retained request with its original configuration and inputs. Resume verifies their hashes; status has not rechecked input bytes.';
-    } else {
-      argv = [...prefix, 'eval', 'list'];
-      next =
-        'Definition creation may already have succeeded. Locate it with eval list, then resume the original setup with --resume --evaluation <id> and the original inputs. Do not create a replacement.';
-    }
-  } else if (!config) {
-    if (validation?.code === 'LOCAL_FILE_MISSING') {
-      argv = [...prefix, 'eval', 'setup', '--init', '--config', path];
-      next =
-        'Create an offline starter, or ask your agent to author eval.json using malm-eval-setup.';
-    } else {
-      next = 'Repair the reported configuration fields before synchronization.';
-    }
-  } else {
-    argv = [...prefix, 'whoami'];
-    next =
-      'Review the configuration and inputs, then verify account access with whoami before synchronization or preview. Status has not checked credentials, input bytes or the cloud revision.';
-  }
+  const { entry } = selection;
+  const matches = matchesLock(config, entry);
+  const pendingMatches = matchesPending(config, pendingOperation);
+  const prefix = ['malm', ...scope.args];
+  const state: SetupStepState = {
+    lockError,
+    scopeError: scope.scopeError,
+    config,
+    retained: Boolean(pendingOperation ?? entry),
+    pendingOperation,
+    pendingMatches,
+    validationCode: validation?.code,
+    prefix,
+    path,
+    pendingPath: setup.pendingPath,
+  };
+  const blocked = blockedStep(state);
+  const step = blocked ?? readyStep(state);
   return {
-    configuration: {
-      status: config ? 'valid' : validation?.code === 'LOCAL_FILE_MISSING' ? 'missing' : 'invalid',
-      path,
-      error_code: validation?.code ?? null,
-      validation,
-    },
-    last_synchronization: entry
-      ? {
-          evaluation_id: entry.evaluation_id,
-          revision: entry.revision,
-          matches_local_configuration: matches,
-          server_revision: 'not_checked',
-        }
-      : null,
-    pending_synchronization: pendingOperation
-      ? {
-          receipt_path: pendingPath,
-          stage: pendingOperation.stage,
-          evaluation_id: pendingOperation.evaluation_id,
-          matches_local_configuration: pendingMatches,
-          input_paths: pendingOperation.files.map((file) => file.path),
-        }
-      : null,
+    configuration: describeConfiguration(config, validation, path),
+    last_synchronization: describeEntry(entry, matches),
+    pending_synchronization: describePending(pendingOperation, {
+      path: setup.pendingPath,
+      matches: pendingMatches,
+    }),
     receipt_error: lockError,
-    scope_error: scopeError,
-    next,
-    next_action: argv ? { argv, cwd: directory } : null,
-    setup_action:
-      config && !pendingOperation && !blocked && !matches
-        ? { argv: [...prefix, 'eval', 'setup', '--config', path], cwd: directory }
-        : null,
-    account_setup:
-      parsedScope.success && !scopeError && !lockError
-        ? await accountGuidance(parsedScope.data, directory)
-        : null,
+    scope_error: scope.scopeError,
+    next: step.next,
+    next_action: step.argv ? { argv: step.argv, cwd: directory } : null,
+    setup_action: canSetup(state, blocked !== undefined, matches)
+      ? { argv: [...prefix, 'eval', 'setup', '--config', path], cwd: directory }
+      : null,
+    account_setup: await describeAccountSetup(scope, lockError, directory),
   };
 };

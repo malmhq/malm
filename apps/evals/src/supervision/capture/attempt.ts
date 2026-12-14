@@ -167,7 +167,11 @@ export const captureAttempt = async (context: CaptureContext, selected: Selectio
   const chosen = await chooseGrade(context, trial, selected);
   progress.phase = 'grading';
   const { identity } = context.scope;
-  const gradeState = await retainGrade(files, identity.execution_id, trial, chosen?.grade ?? null);
+  const gradeState = await retainGrade(files, {
+    executionId: identity.execution_id,
+    trial,
+    grade: chosen?.grade ?? null,
+  });
   await retainDiagnostics(context, trial);
   progress.phase = 'recovery';
   const failure = await readTrialExecutionFailure({

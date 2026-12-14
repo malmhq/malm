@@ -2,39 +2,64 @@ import type { EvalRequirement } from '@malm/eval-contracts';
 import type { GradingObservations } from '../../evidence/observations.schema.ts';
 import { selectCallObservation } from '../shared/select-call-observation.ts';
 import { createCheckFinding, type Comparison } from '../shared/create-check-finding.ts';
-import { compareJsonFields } from '../shared/compare-json-fields.ts';
+import { compareCallJsonFields } from '../shared/compare-json-fields.ts';
+
+type ToolRequirement = Extract<EvalRequirement, { kind: 'mcp' | 'tool' }>;
+
+const toolExplanation = (passed: boolean, verdict: string, attemptCount: number) => {
+  if (passed) {
+    return `At least one of ${String(attemptCount)} matching calls satisfies every expectation. All attempts still count toward the call budget.`;
+  }
+  if (verdict === 'ungradable') {
+    return 'No confirmed passing call; missing or ambiguous evidence could change this result.';
+  }
+  return attemptCount
+    ? 'Every matching call failed at least one expectation.'
+    : 'No call in the complete retained evidence matched the required tool and arguments.';
+};
+
+const ungradableFinding = (
+  requirement: ToolRequirement,
+  explanation: string,
+  evidence: Comparison['evidence'],
+) => createCheckFinding(requirement.id, null, [{ verdict: 'ungradable', explanation, evidence }]);
+
+const observedCalls = (requirement: ToolRequirement, observations: GradingObservations) =>
+  (requirement.kind === 'tool' ? (observations.native_tools ?? []) : observations.mcp).map(
+    (call) => ({
+      call_id: call.id,
+      tool: call.tool,
+      arguments: call.arguments,
+    }),
+  );
+
+const toolVerdict = (passed: boolean, complete: boolean, attempts: { verdict: string }[]) => {
+  if (passed) {
+    return 'pass';
+  }
+  return complete && attempts.every((attempt) => attempt.verdict === 'fail')
+    ? 'fail'
+    : 'ungradable';
+};
 
 export const checkToolResult = (
-  requirement: Extract<EvalRequirement, { kind: 'mcp' | 'tool' }>,
+  requirement: ToolRequirement,
   requirements: EvalRequirement[],
   observations: GradingObservations,
 ) => {
   if (requirement.kind === 'tool' && observations.native_tools === undefined) {
-    return createCheckFinding(requirement.id, null, [
-      {
-        verdict: 'ungradable',
-        explanation: 'Native custom-tool evidence is not available for this agent.',
-        evidence: [],
-      },
-    ]);
+    return ungradableFinding(
+      requirement,
+      'Native custom-tool evidence is not available for this agent.',
+      [],
+    );
   }
   const { selected, attempts } = toolAttempts(requirement, requirements, observations);
   if (selected.limitation) {
-    return createCheckFinding(requirement.id, null, [
-      {
-        verdict: 'ungradable',
-        explanation: selected.limitation,
-        evidence: selected.evidence,
-      },
-    ]);
+    return ungradableFinding(requirement, selected.limitation, selected.evidence);
   }
   const passed = attempts.some((attempt) => attempt.verdict === 'pass');
-  const complete = observations.call_coverage === 'complete';
-  const verdict = passed
-    ? 'pass'
-    : complete && attempts.every((attempt) => attempt.verdict === 'fail')
-      ? 'fail'
-      : 'ungradable';
+  const verdict = toolVerdict(passed, observations.call_coverage === 'complete', attempts);
   return createCheckFinding(
     requirement.id,
     {
@@ -43,26 +68,12 @@ export const checkToolResult = (
         observation: attempt.observation,
         explanation: attempt.explanation,
       })),
-      observed_calls: attempts.length
-        ? []
-        : (requirement.kind === 'tool' ? (observations.native_tools ?? []) : observations.mcp).map(
-            (call) => ({
-              call_id: call.id,
-              tool: call.tool,
-              arguments: call.arguments,
-            }),
-          ),
+      observed_calls: attempts.length ? [] : observedCalls(requirement, observations),
     },
     [
       {
         verdict,
-        explanation: passed
-          ? `At least one of ${String(attempts.length)} matching calls satisfies every expectation. All attempts still count toward the call budget.`
-          : verdict === 'ungradable'
-            ? 'No confirmed passing call; missing or ambiguous evidence could change this result.'
-            : attempts.length
-              ? 'Every matching call failed at least one expectation.'
-              : 'No call in the complete retained evidence matched the required tool and arguments.',
+        explanation: toolExplanation(passed, verdict, attempts.length),
         evidence: [
           ...selected.evidence,
           ...attempts.flatMap((attempt) => attempt.evidence),
@@ -74,62 +85,73 @@ export const checkToolResult = (
 };
 
 export const toolAttempts = (
-  requirement: Extract<EvalRequirement, { kind: 'mcp' | 'tool' }>,
+  requirement: ToolRequirement,
   requirements: EvalRequirement[],
   observations: GradingObservations,
 ) => {
   const selected = selectCallObservation(requirement, observations, requirements);
   const attempts = selected.calls
     .filter((call) => 'success' in call)
-    .map((call) => {
-      const comparisons: Comparison[] = compareJsonFields(
-        requirement,
-        requirements,
-        observations,
-        call,
-      );
-      if (requirement.expect.success !== undefined) {
-        comparisons.push({
-          verdict:
-            call.success === null
-              ? 'ungradable'
-              : call.success === requirement.expect.success
-                ? 'pass'
-                : 'fail',
-          explanation:
-            call.success === null
-              ? 'Tool success/error status was not captured.'
-              : `Expected tool success ${String(requirement.expect.success)}; recorded ${String(call.success)}.`,
-          evidence: call.evidence,
-        });
-      }
-      if (requirement.expect.output_contains) {
-        const textOutput = call.text_output;
-        const available = call.output_complete && textOutput !== undefined && textOutput !== null;
-        comparisons.push({
-          verdict: !available
-            ? 'ungradable'
-            : requirement.expect.output_contains.every((text) => textOutput.includes(text))
-              ? 'pass'
-              : 'fail',
-          explanation: available
-            ? `Expected text output to contain ${requirement.expect.output_contains.map((text) => JSON.stringify(text)).join(', ')}.`
-            : 'Complete tool text output was not retained.',
-          evidence: call.evidence,
-        });
-      }
-      return createCheckFinding(
-        requirement.id,
-        {
-          call_id: call.id,
-          ...('server' in call ? { server: call.server } : {}),
-          tool: call.tool,
-          arguments: call.arguments,
-          success: call.success,
-          output: call.output,
-        },
-        comparisons,
-      );
-    });
+    .map((call) => gradeToolCall(call, requirement, { requirements, observations }));
   return { selected, calls: selected.calls.filter((call) => 'success' in call), attempts };
+};
+
+type SelectedCall = ReturnType<typeof selectCallObservation>['calls'][number];
+type ToolCall = Extract<SelectedCall, { success: boolean | null }>;
+
+const successComparison = (expected: boolean, call: ToolCall): Comparison => {
+  if (call.success === null) {
+    return {
+      verdict: 'ungradable',
+      explanation: 'Tool success/error status was not captured.',
+      evidence: call.evidence,
+    };
+  }
+  return {
+    verdict: call.success === expected ? 'pass' : 'fail',
+    explanation: `Expected tool success ${String(expected)}; recorded ${String(call.success)}.`,
+    evidence: call.evidence,
+  };
+};
+
+const outputComparison = (expectedOutput: string[], call: ToolCall): Comparison => {
+  const textOutput = call.text_output;
+  if (!call.output_complete || textOutput === undefined || textOutput === null) {
+    return {
+      verdict: 'ungradable',
+      explanation: 'Complete tool text output was not retained.',
+      evidence: call.evidence,
+    };
+  }
+  return {
+    verdict: expectedOutput.every((text) => textOutput.includes(text)) ? 'pass' : 'fail',
+    explanation: `Expected text output to contain ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}.`,
+    evidence: call.evidence,
+  };
+};
+
+const gradeToolCall = (
+  call: ToolCall,
+  requirement: ToolRequirement,
+  context: { requirements: EvalRequirement[]; observations: GradingObservations },
+) => {
+  const comparisons: Comparison[] = compareCallJsonFields(requirement, call, context);
+  if (requirement.expect.success !== undefined) {
+    comparisons.push(successComparison(requirement.expect.success, call));
+  }
+  if (requirement.expect.output_contains) {
+    comparisons.push(outputComparison(requirement.expect.output_contains, call));
+  }
+  return createCheckFinding(
+    requirement.id,
+    {
+      call_id: call.id,
+      ...('server' in call ? { server: call.server } : {}),
+      tool: call.tool,
+      arguments: call.arguments,
+      success: call.success,
+      output: call.output,
+    },
+    comparisons,
+  );
 };

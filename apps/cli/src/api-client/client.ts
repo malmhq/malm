@@ -139,16 +139,19 @@ export const retryApiRead = async <T>(read: () => Promise<T>, signal?: AbortSign
   }
 };
 
+/** Where an API request goes: the API origin, the organization key and the request path. */
+export type ApiTarget = { origin: string; key: string; path: string };
+
 export const readApiJson = async <T extends z.ZodType>(
-  origin: string,
-  key: string,
-  path: string,
+  target: ApiTarget,
   schema: T,
-  maxBytes = 65536,
-  signal?: AbortSignal,
-  headers?: Record<string, string>,
+  {
+    maxBytes = 65536,
+    signal,
+    headers,
+  }: { maxBytes?: number; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<z.infer<T>> =>
-  requestApiJson(origin, key, path, schema, {
+  requestApiJson(target, schema, {
     maxBytes,
     ...(signal ? { signal } : {}),
     ...(headers ? { headers } : {}),
@@ -215,9 +218,7 @@ const isSpentCliToken = (error: unknown) =>
   error instanceof ApiHttpError && error.status === 401 && error.code === 'ORG_CLI_TOKEN_INVALID';
 
 export const requestApiJson = async <T extends z.ZodType>(
-  origin: string,
-  key: string,
-  path: string,
+  { origin, key, path }: ApiTarget,
   schema: T,
   options: ApiRequestOptions = {},
 ): Promise<z.infer<T>> => {
@@ -253,19 +254,16 @@ export const requestApiJson = async <T extends z.ZodType>(
 export const readIdentity = async (
   origin: string,
   key: string,
-  signal?: AbortSignal,
-  identityDetails = false,
+  {
+    signal,
+    identityDetails = false,
+  }: { signal?: AbortSignal | undefined; identityDetails?: boolean } = {},
 ): Promise<z.infer<typeof accountIdentitySchema>> => {
   try {
-    const identity = await readApiJson(
-      origin,
-      key,
-      '/v1/me',
-      accountIdentitySchema,
-      65536,
-      signal,
-      identityDetails ? { 'malm-identity-details': '1' } : undefined,
-    );
+    const identity = await readApiJson({ origin, key, path: '/v1/me' }, accountIdentitySchema, {
+      ...(signal ? { signal } : {}),
+      ...(identityDetails ? { headers: { 'malm-identity-details': '1' } } : {}),
+    });
     if (identity.organization.status !== 'active') {
       throw apiClientError('ORGANIZATION_UNAVAILABLE', 'The organization is not active.');
     }

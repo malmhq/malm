@@ -33,7 +33,7 @@ vi.mock('node:fs/promises', () => ({
         mtimeMs: 1,
         ctimeMs: 1,
       }),
-      read: (buffer: Buffer, offset: number, length: number, position: number) => ({
+      read: (...[buffer, offset, length, position]: [Buffer, number, number, number]) => ({
         bytesRead: storage.bytes.copy(buffer, offset, position, position + length),
       }),
     }),

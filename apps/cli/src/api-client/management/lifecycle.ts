@@ -48,8 +48,10 @@ export const repairSkills = async (directory: string, packageRoot: string) => {
 export const inspectSkills = async (
   directory: string,
   packageRoot: string,
-  config = 'eval.json',
-  account: z.input<typeof accountOptionsSchema> = {},
+  {
+    config = 'eval.json',
+    account = {},
+  }: { config?: string | undefined; account?: z.input<typeof accountOptionsSchema> } = {},
 ) => {
   const root = await projectRoot(directory, false);
   const lifecycle = await inspectLifecycle(root, packageRoot);
@@ -67,8 +69,10 @@ export const inspectSkills = async (
 export const setupAfterSkillRepair = async <T>(
   packageRoot: string,
   configuration: string,
-  operation: () => Promise<T>,
-  account: z.input<typeof accountOptionsSchema> = {},
+  {
+    operation,
+    account = {},
+  }: { operation: () => Promise<T>; account?: z.input<typeof accountOptionsSchema> },
 ) => {
   let lifecycle: Awaited<ReturnType<typeof repairSkills>> | undefined;
   const optionArguments = await accountOptionArguments(account);

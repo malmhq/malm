@@ -563,49 +563,59 @@ test('the execution failure is replaced only for an incomplete all-interrupted e
     );
 
     expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', incomplete, [quotaTrial], false),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: incomplete,
+        trials: [quotaTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: evalErrors.planUsageLimit(executionId), replaced: incomplete });
 
     expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [quotaTrial, revokedTrial],
-        false,
-      ),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: incomplete,
+        trials: [quotaTrial, revokedTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: evalErrors.planUsageLimit(executionId), replaced: incomplete });
 
     expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [revokedTrial, quotaTrial],
-        false,
-      ),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: incomplete,
+        trials: [revokedTrial, quotaTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: evalErrors.planSessionInvalid(executionId), replaced: incomplete });
 
     expect(
-      await selectPlanInterruptionFailure(
-        root,
-        'chatgpt-plan',
-        incomplete,
-        [quotaTrial, unrelatedTrial],
-        false,
-      ),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: incomplete,
+        trials: [quotaTrial, unrelatedTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: incomplete, replaced: null });
 
     expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', thrown, [quotaTrial], false),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: thrown,
+        trials: [quotaTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: thrown, replaced: null });
 
     expect(
-      await selectPlanInterruptionFailure(root, 'api-key', incomplete, [quotaTrial], false),
+      await selectPlanInterruptionFailure(root, 'api-key', {
+        failure: incomplete,
+        trials: [quotaTrial],
+        reviewFailed: false,
+      }),
     ).toStrictEqual({ failure: incomplete, replaced: null });
 
     expect(
-      await selectPlanInterruptionFailure(root, 'chatgpt-plan', incomplete, [quotaTrial], true),
+      await selectPlanInterruptionFailure(root, 'chatgpt-plan', {
+        failure: incomplete,
+        trials: [quotaTrial],
+        reviewFailed: true,
+      }),
     ).toStrictEqual({ failure: incomplete, replaced: null });
   } finally {
     await rm(root, { recursive: true, force: true });

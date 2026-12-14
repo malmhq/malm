@@ -18,9 +18,11 @@ const checkpoint = async (
   baseline?: string,
 ) =>
   requestApiJson(
-    account.origin,
-    account.key,
-    `${root}/checkpoint${baseline ? `?baseline=${baseline}` : ''}`,
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `${root}/checkpoint${baseline ? `?baseline=${baseline}` : ''}`,
+    },
     resultCaptureManifestSchema,
     {
       maxBytes: savedCheckpointLimits.metadata,

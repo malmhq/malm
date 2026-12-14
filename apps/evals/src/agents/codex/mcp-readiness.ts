@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { parseJson } from '@malm/contracts';
 import { createInterface } from 'node:readline';
 import { writeFile } from 'node:fs/promises';
 
@@ -96,16 +97,35 @@ const request = (method, params) =>
     pending.set(key, { resolve, reject });
     child.stdin.write(`${JSON.stringify({ id: key, method, params })}\n`);
   });
-lines.on('line', (line) => {
+const readMessage = (line) => {
   let message;
   try {
-    message = JSON.parse(line);
+    message = parseJson(line);
   } catch {
     fail(new Error('Codex emitted a non-JSON readiness line.'));
-    return;
+    return null;
   }
   if (!message || typeof message !== 'object' || Array.isArray(message)) {
     fail(new Error('Codex emitted an invalid readiness message.'));
+    return null;
+  }
+  return message;
+};
+const rejectRequest = (message) => {
+  const error = new Error(describeFailure('Codex MCP readiness request failed', message.error));
+  const waiting = pending.get(message.id);
+  if (waiting) {
+    pending.delete(message.id);
+    waiting.reject(error);
+  } else {
+    // An error without a waiting request, including one after the final reply,
+    // invalidates readiness instead of being ignored.
+    fail(error);
+  }
+};
+lines.on('line', (line) => {
+  const message = readMessage(line);
+  if (!message) {
     return;
   }
   if (message.method === 'mcpServer/startupStatus/updated' && message.params?.status === 'failed') {
@@ -115,16 +135,7 @@ lines.on('line', (line) => {
     return;
   }
   if (message.error) {
-    const error = new Error(describeFailure('Codex MCP readiness request failed', message.error));
-    const waiting = pending.get(message.id);
-    if (waiting) {
-      pending.delete(message.id);
-      waiting.reject(error);
-    } else {
-      // An error without a waiting request, including one after the final reply,
-      // invalidates readiness instead of being ignored.
-      fail(error);
-    }
+    rejectRequest(message);
     return;
   }
   const waiting = pending.get(message.id);

@@ -9,98 +9,113 @@ import {
   type Grade,
   type TrialRecord,
 } from '@malm/eval-contracts';
+import type { z } from 'zod';
 import type { inventory } from './inventory.ts';
 import { CaptureError, frozenCheckSchema } from './capture.schema.ts';
 
+type Files = ReturnType<typeof inventory>;
+type State = z.infer<typeof automaticJudgmentStateSchema>;
+type Closure = {
+  files: Files;
+  executionId: string;
+  trial: TrialRecord;
+  taskId: string;
+  grade: Grade | null;
+  prefix: string;
+  state: State;
+};
+
 const invalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');
-export const retainGrade = async (
-  files: ReturnType<typeof inventory>,
-  executionId: string,
-  trial: TrialRecord,
-  grade: Grade | null,
-) => {
-  if (!trial.harbor_trial_id) {
-    if (grade?.basis?.task_execution_id) {
-      throw invalid();
-    }
-    return;
-  }
-  const prefix = `judgments/${trial.trial_id}/`;
-  const statePath = `${prefix}executions/${trial.harbor_trial_id}/state.json`;
-  const stateBody = await files.add(statePath, undefined, true);
-  if (!stateBody) {
-    if (grade?.basis?.evidence || grade?.basis?.checks) {
-      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
-    }
-    return;
-  }
-  const state = await files.json(statePath, automaticJudgmentStateSchema);
+
+const assertStateScope = ({ state, executionId, trial, taskId }: Closure) => {
   if (
     state.execution_id !== executionId ||
     state.trial_id !== trial.trial_id ||
-    state.task_execution_id !== trial.harbor_trial_id ||
+    state.task_execution_id !== taskId ||
     state.status === 'superseded'
   ) {
     throw invalid();
   }
+};
+
+const assertGradeBasis = ({ grade, taskId, state }: Closure) => {
   if (
     grade?.basis &&
-    (grade.basis.task_execution_id !== trial.harbor_trial_id ||
+    (grade.basis.task_execution_id !== taskId ||
       !isDeepStrictEqual(grade.basis.evidence, state.snapshot) ||
       !isDeepStrictEqual(grade.basis.checks, state.checks ?? null))
   ) {
     throw invalid();
   }
-  if (state.snapshot) {
-    const snapshot = state.snapshot.path;
-    if (
-      !snapshot.startsWith(prefix) ||
-      !/^[-a-f0-9]+\/evidence$/u.test(snapshot.slice(prefix.length))
-    ) {
+};
+
+const retainManifestSources = async (
+  files: Files,
+  snapshot: string,
+  manifest: z.infer<typeof judgeEvidenceManifestSchema>,
+) => {
+  for (const source of manifest.sources) {
+    if (source.status !== 'available') {
+      continue;
+    }
+    inputPathSchema.parse(source.path);
+    const path = posix.join(snapshot, source.path);
+    if (!path.startsWith(`${snapshot}/`) || source.path.startsWith('/')) {
       throw invalid();
     }
-    const manifest = await files.json(
-      `${snapshot}/manifest.json`,
-      judgeEvidenceManifestSchema,
-      state.snapshot.sha256,
-    );
-    if (manifest.execution_id !== executionId || manifest.trial_id !== trial.trial_id) {
-      throw invalid();
-    }
-    for (const source of manifest.sources) {
-      if (source.status !== 'available') {
-        continue;
-      }
-      inputPathSchema.parse(source.path);
-      const path = posix.join(snapshot, source.path);
-      if (!path.startsWith(`${snapshot}/`) || source.path.startsWith('/')) {
-        throw invalid();
-      }
-      const body = await files.required(path, source.sha256);
-      if (body.length !== source.bytes) {
-        throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
-      }
-    }
-    await files.required(`${snapshot}/timeline.jsonl`);
-  }
-  if (state.checks) {
-    if (
-      state.checks.path !== `${prefix}executions/${trial.harbor_trial_id}/checks.json` ||
-      !state.snapshot
-    ) {
-      throw invalid();
-    }
-    const frozen = await files.json(state.checks.path, frozenCheckSchema, state.checks.sha256);
-    if (
-      frozen.task_execution_id !== trial.harbor_trial_id ||
-      frozen.evidence_sha256 !== state.snapshot.sha256 ||
-      (grade &&
-        (!isDeepStrictEqual(frozen.checks, grade.checks) ||
-          frozen.task_outcome !== grade.basis?.task_outcome))
-    ) {
-      throw invalid();
+    const body = await files.required(path, source.sha256);
+    if (body.length !== source.bytes) {
+      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
     }
   }
+};
+
+const retainSnapshot = async ({ files, executionId, trial, prefix, state }: Closure) => {
+  if (!state.snapshot) {
+    return;
+  }
+  const snapshot = state.snapshot.path;
+  if (
+    !snapshot.startsWith(prefix) ||
+    !/^[-a-f0-9]+\/evidence$/u.test(snapshot.slice(prefix.length))
+  ) {
+    throw invalid();
+  }
+  const manifest = await files.json(
+    `${snapshot}/manifest.json`,
+    judgeEvidenceManifestSchema,
+    state.snapshot.sha256,
+  );
+  if (manifest.execution_id !== executionId || manifest.trial_id !== trial.trial_id) {
+    throw invalid();
+  }
+  await retainManifestSources(files, snapshot, manifest);
+  await files.required(`${snapshot}/timeline.jsonl`);
+};
+
+const gradeMatchesFrozen = (grade: Grade | null, frozen: z.infer<typeof frozenCheckSchema>) =>
+  !grade ||
+  (isDeepStrictEqual(frozen.checks, grade.checks) &&
+    frozen.task_outcome === grade.basis?.task_outcome);
+
+const retainChecks = async ({ files, taskId, grade, prefix, state }: Closure) => {
+  if (!state.checks) {
+    return;
+  }
+  if (state.checks.path !== `${prefix}executions/${taskId}/checks.json` || !state.snapshot) {
+    throw invalid();
+  }
+  const frozen = await files.json(state.checks.path, frozenCheckSchema, state.checks.sha256);
+  if (
+    frozen.task_execution_id !== taskId ||
+    frozen.evidence_sha256 !== state.snapshot.sha256 ||
+    !gradeMatchesFrozen(grade, frozen)
+  ) {
+    throw invalid();
+  }
+};
+
+const assertJudgmentsCompleted = ({ grade, state }: Closure) => {
   for (const review of grade?.reviews ?? []) {
     if (
       review.judgment &&
@@ -115,6 +130,52 @@ export const retainGrade = async (
       throw invalid();
     }
   }
+};
+
+const retainAttemptFiles = async (
+  files: Files,
+  path: string,
+  attempt: z.infer<typeof reviewAttemptSchema>,
+) => {
+  const directory = dirname(path);
+  await files.required(`${directory}/prompt.md`, attempt.prompt_sha256);
+  await files.required(`${directory}/schema.json`, attempt.schema_sha256);
+  if (attempt.raw_output !== 'raw-output.txt' || attempt.logs !== 'reviewer.log') {
+    throw invalid();
+  }
+  await files.required(`${directory}/${attempt.raw_output}`);
+  await files.required(`${directory}/${attempt.logs}`);
+  if ('session_usage' in attempt.usage) {
+    await files.required(`${directory}/session-usage.json`);
+  }
+};
+
+type StateReview = State['reviews'][number];
+type Attempt = z.infer<typeof reviewAttemptSchema>;
+type Accepted = Grade['reviews'][number]['judgment'] | undefined;
+
+const acceptedJudgment = (grade: Grade | null, review: StateReview): Accepted =>
+  grade?.reviews.find((item) => item.expectation_id === review.expectation_id)?.judgment;
+
+const attemptMatchesReview = (
+  { executionId, trial, taskId, prefix, state }: Closure,
+  review: StateReview,
+  attempt: Attempt,
+) =>
+  attempt.execution_id === executionId &&
+  attempt.trial_id === trial.trial_id &&
+  attempt.task_execution_id === taskId &&
+  attempt.attempt_id === review.attempt_id &&
+  attempt.expectation_id === review.expectation_id &&
+  attempt.evidence_sha256 === state.snapshot?.sha256 &&
+  review.path === `${prefix}${attempt.judgment_id}/attempts/${attempt.attempt_id}/attempt.json`;
+
+const attemptMatchesAccepted = (attempt: Attempt, accepted: Accepted) =>
+  !accepted ||
+  (accepted.attempt_id === attempt.attempt_id && accepted.judgment_id === attempt.judgment_id);
+
+const retainReviews = async (closure: Closure) => {
+  const { files, grade, prefix, state } = closure;
   for (const review of state.reviews) {
     if (!review.path) {
       continue;
@@ -122,37 +183,19 @@ export const retainGrade = async (
     if (!review.path.startsWith(prefix)) {
       throw invalid();
     }
-    const accepted = grade?.reviews.find(
-      (item) => item.expectation_id === review.expectation_id,
-    )?.judgment;
+    const accepted = acceptedJudgment(grade, review);
     const attempt = await files.json(review.path, reviewAttemptSchema, accepted?.sha256);
     if (
-      attempt.execution_id !== executionId ||
-      attempt.trial_id !== trial.trial_id ||
-      attempt.task_execution_id !== trial.harbor_trial_id ||
-      attempt.attempt_id !== review.attempt_id ||
-      attempt.expectation_id !== review.expectation_id ||
-      attempt.evidence_sha256 !== state.snapshot?.sha256 ||
-      review.path !==
-        `${prefix}${attempt.judgment_id}/attempts/${attempt.attempt_id}/attempt.json` ||
-      (accepted &&
-        (accepted.attempt_id !== attempt.attempt_id ||
-          accepted.judgment_id !== attempt.judgment_id))
+      !attemptMatchesReview(closure, review, attempt) ||
+      !attemptMatchesAccepted(attempt, accepted)
     ) {
       throw invalid();
     }
-    const directory = dirname(review.path);
-    await files.required(`${directory}/prompt.md`, attempt.prompt_sha256);
-    await files.required(`${directory}/schema.json`, attempt.schema_sha256);
-    if (attempt.raw_output !== 'raw-output.txt' || attempt.logs !== 'reviewer.log') {
-      throw invalid();
-    }
-    await files.required(`${directory}/${attempt.raw_output}`);
-    await files.required(`${directory}/${attempt.logs}`);
-    if ('session_usage' in attempt.usage) {
-      await files.required(`${directory}/session-usage.json`);
-    }
+    await retainAttemptFiles(files, review.path, attempt);
   }
+};
+
+const retainReferences = async ({ files, grade, prefix }: Closure) => {
   for (const reference of [
     ...(grade?.checks.findings.flatMap((finding) => finding.evidence) ?? []),
     ...(grade?.reviews.flatMap((review) => review.evidence) ?? []),
@@ -162,5 +205,41 @@ export const retainGrade = async (
     }
     await files.required(reference.path);
   }
+};
+
+const assertNoGradeBasis = (grade: Grade | null) => {
+  if (grade?.basis?.evidence || grade?.basis?.checks) {
+    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+  }
+};
+
+export const retainGrade = async (
+  files: Files,
+  subject: { executionId: string; trial: TrialRecord; grade: Grade | null },
+) => {
+  const { executionId, trial, grade } = subject;
+  const taskId = trial.harbor_trial_id;
+  if (!taskId) {
+    if (grade?.basis?.task_execution_id) {
+      throw invalid();
+    }
+    return;
+  }
+  const prefix = `judgments/${trial.trial_id}/`;
+  const statePath = `${prefix}executions/${taskId}/state.json`;
+  const stateBody = await files.add(statePath, undefined, true);
+  if (!stateBody) {
+    assertNoGradeBasis(grade);
+    return;
+  }
+  const state = await files.json(statePath, automaticJudgmentStateSchema);
+  const closure: Closure = { files, executionId, trial, taskId, grade, prefix, state };
+  assertStateScope(closure);
+  assertGradeBasis(closure);
+  await retainSnapshot(closure);
+  await retainChecks(closure);
+  assertJudgmentsCompleted(closure);
+  await retainReviews(closure);
+  await retainReferences(closure);
   return { path: statePath, sha256: sha256(stateBody) };
 };

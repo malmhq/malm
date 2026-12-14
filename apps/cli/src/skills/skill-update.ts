@@ -30,51 +30,61 @@ const parseStatusEnvelope = (output: string): LifecycleResult => {
   return { ready: result.data.data.skills_ready, skills: result.data.data.skills };
 };
 
+const asProcessError = (error: Error | JsonValue): object | undefined => {
+  if (error instanceof Error) {
+    return error;
+  }
+  return isJsonObject(error) ? error : undefined;
+};
+
+const processOutput = (processError: object): string | undefined => {
+  if ('stdout' in processError && typeof processError['stdout'] === 'string') {
+    return processError['stdout'];
+  }
+  if ('stderr' in processError && typeof processError['stderr'] === 'string') {
+    return processError['stderr'];
+  }
+  return undefined;
+};
+
+const readUpdatedCliError = (output: string) => {
+  try {
+    return updatedCliErrorSchema.safeParse(parseJson(output.trim()));
+  } catch {
+    return undefined;
+  }
+};
+
 const parseUpdatedCliError = (
   error: Error | JsonValue,
   previousVersion: string,
   version: string,
 ): CliError => {
-  const processError = error instanceof Error ? error : isJsonObject(error) ? error : undefined;
-  if (processError === undefined) {
+  const processError = asProcessError(error);
+  const output = processError === undefined ? undefined : processOutput(processError);
+  const result = output === undefined ? undefined : readUpdatedCliError(output);
+  if (!result?.success) {
     return cliErrors.updateFailed('updated_cli');
   }
-  const output =
-    'stdout' in processError && typeof processError['stdout'] === 'string'
-      ? processError['stdout']
-      : 'stderr' in processError && typeof processError['stderr'] === 'string'
-        ? processError['stderr']
-        : undefined;
-  if (output === undefined) {
-    return cliErrors.updateFailed('updated_cli');
-  }
-  try {
-    const result = updatedCliErrorSchema.safeParse(parseJson(output.trim()));
-    if (!result.success) {
-      throw new Error();
-    }
-    const value = result.data.error;
-    const sourceDetails = value.details ?? {};
-    const details: ErrorDetails = {
-      ...sourceDetails,
-      cli_version: version,
-      skill_version: previousVersion,
-    };
-    return new CliError(
-      {
-        code: value['code'],
-        message: value['message'],
-        hint:
-          typeof value['hint'] === 'string'
-            ? value['hint']
-            : 'The package was updated. Run malm eval setup to repair the Skill installation.',
-        details,
-      },
-      'external',
-    );
-  } catch {
-    return cliErrors.updateFailed('updated_cli');
-  }
+  const value = result.data.error;
+  const sourceDetails = value.details ?? {};
+  const details: ErrorDetails = {
+    ...sourceDetails,
+    cli_version: version,
+    skill_version: previousVersion,
+  };
+  return new CliError(
+    {
+      code: value['code'],
+      message: value['message'],
+      hint:
+        typeof value['hint'] === 'string'
+          ? value['hint']
+          : 'The package was updated. Run malm eval setup to repair the Skill installation.',
+      details,
+    },
+    'external',
+  );
 };
 
 const runUpdatedCli = async (packageRoot: string, args: string[]): Promise<string> => {
@@ -87,6 +97,30 @@ const runUpdatedCli = async (packageRoot: string, args: string[]): Promise<strin
   return result.stdout;
 };
 
+const installLatest = async (name: string, cwd: string): Promise<void> => {
+  try {
+    await execute(...npmCommand(['install', '--global', `${name}@latest`]), {
+      encoding: 'utf8',
+      cwd,
+    });
+  } catch {
+    throw cliErrors.updateFailed('package_update');
+  }
+};
+
+const readUpdatedVersion = async (packageRoot: string): Promise<string> => {
+  let version: string;
+  try {
+    version = (await runUpdatedCli(packageRoot, ['--version'])).trim();
+  } catch {
+    throw cliErrors.updateFailed('updated_cli');
+  }
+  if (!version) {
+    throw cliErrors.updateFailed('updated_cli');
+  }
+  return version;
+};
+
 export const updateCli = async (input: {
   packageRoot: string;
   projectDir?: string;
@@ -96,24 +130,8 @@ export const updateCli = async (input: {
   if (projectDir === undefined) {
     throw cliErrors.invalidArguments('Run update from an Malm workspace or pass --project-dir');
   }
-  try {
-    await execute(...npmCommand(['install', '--global', `${previous.name}@latest`]), {
-      encoding: 'utf8',
-      cwd: projectDir,
-    });
-  } catch {
-    throw cliErrors.updateFailed('package_update');
-  }
-
-  let version: string;
-  try {
-    version = (await runUpdatedCli(input.packageRoot, ['--version'])).trim();
-    if (!version) {
-      throw new Error();
-    }
-  } catch {
-    throw cliErrors.updateFailed('updated_cli');
-  }
+  await installLatest(previous.name, projectDir);
+  const version = await readUpdatedVersion(input.packageRoot);
 
   try {
     const lifecycle = parseStatusEnvelope(

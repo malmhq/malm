@@ -60,12 +60,12 @@ test.each([
   }
   const output = await execute(process.execPath, [join(fixtures, variant, 'project', 'index.js')]);
   expect(output.stderr).toStrictEqual('');
-  const graded = gradeTrial(
-    config.evaluation_id,
-    'scenario-1-coding-agent-1-repeat-1',
+  const graded = gradeTrial({
+    runId: config.evaluation_id,
+    trialId: 'scenario-1-coding-agent-1-repeat-1',
     scenario,
-    recorded(output.stdout),
-  );
+    observations: recorded(output.stdout),
+  });
   expect(graded.result).toStrictEqual(verdict === 'pass' ? 'passed' : 'failed');
   expect(graded.grade.checks.findings).toStrictEqual([
     {

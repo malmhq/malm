@@ -44,9 +44,15 @@ const registerList = (analysis: Command, { account, mode }: Context) => {
       const options = executionIdsSchema.parse(raw),
         selected = await loadAccount(account());
       const result = await readApiJson(
-        selected.origin,
-        selected.key,
-        analysisPath(selected.identity.organization.id, options.evaluation, options.execution),
+        {
+          origin: selected.origin,
+          key: selected.key,
+          path: analysisPath(
+            selected.identity.organization.id,
+            options.evaluation,
+            options.execution,
+          ),
+        },
         analysisOverviewSchema,
       );
       const foreign = [result.latest, result.matching_success].some(
@@ -150,13 +156,14 @@ const readStatus = async (
   signal: AbortSignal,
 ): Promise<Status> =>
   cancel
-    ? requestApiJson(selected.origin, selected.key, path + '/cancel', analysisStatusSchema, {
-        method: 'POST',
-        statuses: [200],
+    ? requestApiJson(
+        { origin: selected.origin, key: selected.key, path: path + '/cancel' },
+        analysisStatusSchema,
+        { method: 'POST', statuses: [200], signal },
+      )
+    : readApiJson({ origin: selected.origin, key: selected.key, path }, analysisStatusViewSchema, {
         signal,
-      })
-    : readApiJson(selected.origin, selected.key, path, analysisStatusViewSchema, 65536, signal, {
-        'malm-analysis-view': '1',
+        headers: { 'malm-analysis-view': '1' },
       });
 
 const checkStatusScope = (status: Status, options: ReadOptions) => {
@@ -185,12 +192,9 @@ const readCheckpoint = async (
   signal: AbortSignal,
 ) => {
   const manifest = await readApiJson(
-    selected.origin,
-    selected.key,
-    path + '/checkpoint',
+    { origin: selected.origin, key: selected.key, path: path + '/checkpoint' },
     analysisCheckpointSchema,
-    1024 ** 2,
-    signal,
+    { maxBytes: 1024 ** 2, signal },
   );
   if (!status.output || !status.released_at) {
     throw checkpointMismatch();
@@ -223,7 +227,12 @@ const downloadReport = async (
     'download-receipt.json',
   ]);
   for (const [index, file] of manifest.files.entries()) {
-    await writeArtifact(selected, `${path}/artifacts/${String(index)}`, output, file, signal);
+    await writeArtifact(selected, {
+      route: `${path}/artifacts/${String(index)}`,
+      root: output,
+      descriptor: file,
+      signal,
+    });
   }
   await writeLocalJson(join(output, 'analysis-checkpoint.json'), toJsonValue(manifest), true);
   await writeLocalJson(

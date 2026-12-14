@@ -38,9 +38,11 @@ export const authorizeSecret = async (
     });
   }
   const result = await requestApiJson(
-    account.origin,
-    account.key,
-    secretPath(account, `/${selected.id}/oauth/${poll ? 'poll' : 'authorize'}`),
+    {
+      origin: account.origin,
+      key: account.key,
+      path: secretPath(account, `/${selected.id}/oauth/${poll ? 'poll' : 'authorize'}`),
+    },
     secretOAuthStartReceiptSchema,
     { method: 'POST', json: toJsonValue({ expected_revision: selected.revision }) },
   );

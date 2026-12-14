@@ -42,9 +42,11 @@ const readSavedCheckpoint = async (
 ) => {
   const { grading, nativeHash } = trial;
   const revised = await requestApiJson(
-    run.context.account.origin,
-    run.context.account.key,
-    `${savedRoot}/checkpoint`,
+    {
+      origin: run.context.account.origin,
+      key: run.context.account.key,
+      path: `${savedRoot}/checkpoint`,
+    },
     controllerSavedTrialCheckpointSchema,
     { maxBytes: savedCheckpointLimits.metadata, timeoutMs: null, signal: run.signal },
   );
@@ -137,13 +139,12 @@ export const downloadSavedGrading = async (
     if (original) {
       await copyNativeFile(trial.directory, revisedDirectory, file);
     } else {
-      await writeArtifact(
-        run.context.account,
-        `${savedRoot}/artifacts/${String(index)}`,
-        revisedDirectory,
-        file,
-        run.signal,
-      );
+      await writeArtifact(run.context.account, {
+        route: `${savedRoot}/artifacts/${String(index)}`,
+        root: revisedDirectory,
+        descriptor: file,
+        signal: run.signal,
+      });
     }
     run.tally.files++;
     run.tally.bytes += file.bytes;

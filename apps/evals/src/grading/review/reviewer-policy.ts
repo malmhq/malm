@@ -7,19 +7,22 @@ const defaults = {
   opencode: 'deepseek/deepseek-v4-pro',
 };
 
-/** Review models are independent of the task matrix; credentials retain their configured billing method. */
-export const selectReviewers = (
-  configured: EvalAgent[],
-  task: EvalAgent,
-  options: ReviewSelectionOptions,
-): ReviewerChoice[] => {
+const openCodeClient = (entry: EvalAgent) => {
+  const provider = entry.model.split('/')[0];
+  if (provider === 'openai') {
+    return 'codex';
+  }
+  return provider === 'anthropic' ? 'claude' : null;
+};
+
+/** OpenCode credentials for a hosted provider also grant access to that provider's own client. */
+const withProviderAccess = (configured: EvalAgent[]) => {
   const access = [...configured];
   for (const entry of configured) {
     if (entry.kind !== 'opencode') {
       continue;
     }
-    const provider = entry.model.split('/')[0];
-    const client = provider === 'openai' ? 'codex' : provider === 'anthropic' ? 'claude' : null;
+    const client = openCodeClient(entry);
     if (client && !configured.some((item) => item.kind === client)) {
       access.push(
         evalAgentSchema.parse({
@@ -30,46 +33,57 @@ export const selectReviewers = (
       );
     }
   }
-  const choice = (reviewer: EvalAgent, source: ReviewerChoice['source']): ReviewerChoice => ({
-    reviewer,
-    source,
-    reasoning_effort:
-      reviewer.kind === 'codex' && reviewer.model === defaults.codex ? 'high' : null,
-  });
-  const credential = (entries: EvalAgent[]) => {
-    const distinct = new Map(entries.map((entry) => [JSON.stringify(entry.auth), entry]));
-    if (distinct.size > 1) {
-      throw new Error(
-        'Multiple authentication bindings match this review provider. Select an unambiguous evaluation configuration.',
-      );
-    }
-    return distinct.values().next().value;
-  };
-  if (options.codingAgent || options.model) {
-    const candidates = access.filter((entry) =>
-      options.codingAgent
-        ? entry.kind === options.codingAgent
-        : entry.model === options.model || defaults[entry.kind] === options.model,
+  return access;
+};
+
+const choice = (reviewer: EvalAgent, source: ReviewerChoice['source']): ReviewerChoice => ({
+  reviewer,
+  source,
+  reasoning_effort: reviewer.kind === 'codex' && reviewer.model === defaults.codex ? 'high' : null,
+});
+
+const credential = (entries: EvalAgent[]) => {
+  const distinct = new Map(entries.map((entry) => [JSON.stringify(entry.auth), entry]));
+  if (distinct.size > 1) {
+    throw new Error(
+      'Multiple authentication bindings match this review provider. Select an unambiguous evaluation configuration.',
     );
-    const exact = candidates.filter((entry) => entry.model === options.model);
-    const entries = exact.length ? exact : candidates;
-    const clients = new Set(entries.map((entry) => entry.kind));
-    const selected = credential(entries);
-    if (!selected || clients.size !== 1) {
-      throw new Error(
-        'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
-      );
-    }
-    const model =
-      options.model ??
-      (selected.kind === 'opencode' && !selected.model.startsWith('deepseek/')
-        ? selected.model
-        : defaults[selected.kind]);
-    if (selected.kind === 'opencode' && model.split('/')[0] !== selected.model.split('/')[0]) {
-      throw new Error('An OpenCode review override must use the configured credential provider.');
-    }
-    return [choice({ ...selected, model }, 'explicit')];
   }
+  return distinct.values().next().value;
+};
+
+const overrideModel = (options: ReviewSelectionOptions, selected: EvalAgent) => {
+  if (options.model !== undefined) {
+    return options.model;
+  }
+  return selected.kind === 'opencode' && !selected.model.startsWith('deepseek/')
+    ? selected.model
+    : defaults[selected.kind];
+};
+
+const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions) => {
+  const candidates = access.filter((entry) =>
+    options.codingAgent
+      ? entry.kind === options.codingAgent
+      : entry.model === options.model || defaults[entry.kind] === options.model,
+  );
+  const exact = candidates.filter((entry) => entry.model === options.model);
+  const entries = exact.length ? exact : candidates;
+  const clients = new Set(entries.map((entry) => entry.kind));
+  const selected = credential(entries);
+  if (!selected || clients.size !== 1) {
+    throw new Error(
+      'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
+    );
+  }
+  const model = overrideModel(options, selected);
+  if (selected.kind === 'opencode' && model.split('/')[0] !== selected.model.split('/')[0]) {
+    throw new Error('An OpenCode review override must use the configured credential provider.');
+  }
+  return [choice({ ...selected, model }, 'explicit')];
+};
+
+const defaultReviewers = (access: EvalAgent[], task: EvalAgent) => {
   const choices: ReviewerChoice[] = [];
   for (const client of ['codex', 'claude', 'opencode'] as const) {
     const entry = credential(
@@ -89,6 +103,19 @@ export const selectReviewers = (
         (other) => JSON.stringify(other.reviewer) === JSON.stringify(entry.reviewer),
       ) === index,
   );
+};
+
+/** Review models are independent of the task matrix; credentials retain their configured billing method. */
+export const selectReviewers = (
+  configured: EvalAgent[],
+  task: EvalAgent,
+  options: ReviewSelectionOptions,
+): ReviewerChoice[] => {
+  const access = withProviderAccess(configured);
+  if (options.codingAgent || options.model) {
+    return explicitReviewer(access, options);
+  }
+  return defaultReviewers(access, task);
 };
 
 export const reviewConcurrency = (choices: ReviewerChoice[][], configured: number) =>

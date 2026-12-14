@@ -83,9 +83,7 @@ const nativeReportPath = async (step: DownloadReports, hasSummary: boolean) => {
 const readInteractiveReport = async (step: DownloadReports, route: string) =>
   step.reportTrials && step.context.hash !== null
     ? await requestApiJson(
-        step.context.account.origin,
-        step.context.account.key,
-        route,
+        { origin: step.context.account.origin, key: step.context.account.key, path: route },
         interactiveReportResponseSchema,
         { maxBytes: 4096, timeoutMs: null, signal: step.deadline },
       ).catch((error: unknown) => {
@@ -106,24 +104,22 @@ const writeReports = async (step: DownloadReports) => {
   const reportQuery = `?baseline=${context.hash ?? ''}`;
   const interactive = await readInteractiveReport(step, reportRoute + reportQuery);
   if (interactive?.file) {
-    await writeArtifact(
-      context.account,
-      reportRoute + '/files/' + interactive.file.path + reportQuery,
-      output,
-      interactive.file,
-      step.deadline,
-    );
+    await writeArtifact(context.account, {
+      route: reportRoute + '/files/' + interactive.file.path + reportQuery,
+      root: output,
+      descriptor: interactive.file,
+      signal: step.deadline,
+    });
     const summaryPath = 'execution-summary.html';
     await rename(join(output, 'report.html'), join(output, summaryPath));
     await rename(join(output, interactive.file.path), join(output, 'report.html'));
     return { summaryPath, interactive };
   }
-  const summaryPath = await writeDownloadReport(
-    output,
+  const summaryPath = await writeDownloadReport(output, {
     name,
-    step.reportTrials ?? nativeReport ?? [],
+    selection: step.reportTrials ?? nativeReport ?? [],
     hasSummary,
-  );
+  });
   return { summaryPath, interactive };
 };
 
@@ -154,13 +150,12 @@ const downloadedBytes = (
 
 const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials'>) => {
   for (const [index, file] of step.manifest.files.entries()) {
-    await writeArtifact(
-      step.context.account,
-      `${step.context.root}/artifacts/${String(index)}`,
-      step.output,
-      file,
-      step.deadline,
-    );
+    await writeArtifact(step.context.account, {
+      route: `${step.context.root}/artifacts/${String(index)}`,
+      root: step.output,
+      descriptor: file,
+      signal: step.deadline,
+    });
   }
 };
 

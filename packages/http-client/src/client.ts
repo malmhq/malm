@@ -2,12 +2,17 @@ import axios from 'axios';
 import { Agent } from 'node:https';
 import type { Readable } from 'node:stream';
 
-/** One origin per client; no redirects, ambient proxies, credential defaults or implicit retries. */
-export const createHttpClient = (
-  origin: string,
-  ca?: string,
-  destination?: { address: string; family: number },
-) => {
+type Destination = { address: string; family: number };
+type HttpRequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  headers?: Record<string, string | number>;
+  body?: string | Buffer | Readable;
+  maxRequestBytes?: number;
+  timeoutMs?: number | null;
+  signal?: AbortSignal;
+};
+
+const assertExplicitOrigin = (origin: string): void => {
   const base = new URL(origin);
   if (
     base.origin !== origin ||
@@ -17,6 +22,60 @@ export const createHttpClient = (
   ) {
     throw new Error('HTTP client requires an explicit origin.');
   }
+};
+
+const httpsAgentOptions = (ca?: string, destination?: Destination) =>
+  ca || destination
+    ? {
+        httpsAgent: new Agent({
+          ...(ca ? { ca } : {}),
+          ...(destination
+            ? {
+                family: destination.family,
+                lookup: (_host, _options, callback) => {
+                  callback(null, destination.address, destination.family);
+                },
+              }
+            : {}),
+          rejectUnauthorized: true,
+          minVersion: 'TLSv1.2',
+          keepAlive: false,
+        }),
+      }
+    : {};
+
+const requestUrl = (path: string, origin: string): URL => {
+  const url = new URL(path, origin);
+  if (!path.startsWith('/') || url.origin !== origin || url.username || url.password || url.hash) {
+    throw new Error('HTTP request must stay within its configured origin.');
+  }
+  return url;
+};
+
+const requestSignal = (options: HttpRequestOptions): AbortSignal =>
+  AbortSignal.any([
+    ...(options.timeoutMs === null ? [] : [AbortSignal.timeout(options.timeoutMs ?? 10000)]),
+    ...(options.signal ? [options.signal] : []),
+  ]);
+
+const destroyOnAbort = (body: Readable, signal: AbortSignal): void => {
+  const abort = () =>
+    body.destroy(
+      signal.reason instanceof Error ? signal.reason : new Error('HTTP response cancelled.'),
+    );
+  signal.addEventListener('abort', abort, { once: true });
+  body.once('close', () => {
+    signal.removeEventListener('abort', abort);
+  });
+  body.on('error', () => {});
+  if (signal.aborted) {
+    abort();
+  }
+};
+
+/** One origin per client; no redirects, ambient proxies, credential defaults or implicit retries. */
+export const createHttpClient = (origin: string, ca?: string, destination?: Destination) => {
+  assertExplicitOrigin(origin);
   const client = axios.create({
     adapter: 'http',
     proxy: false,
@@ -25,50 +84,11 @@ export const createHttpClient = (
     responseType: 'stream',
     transformResponse: [(body: Readable) => body],
     validateStatus: () => true,
-    ...(ca || destination
-      ? {
-          httpsAgent: new Agent({
-            ...(ca ? { ca } : {}),
-            ...(destination
-              ? {
-                  family: destination.family,
-                  lookup: (_host, _options, callback) => {
-                    callback(null, destination.address, destination.family);
-                  },
-                }
-              : {}),
-            rejectUnauthorized: true,
-            minVersion: 'TLSv1.2',
-            keepAlive: false,
-          }),
-        }
-      : {}),
+    ...httpsAgentOptions(ca, destination),
   });
-  return async (
-    path: string,
-    options: {
-      method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-      headers?: Record<string, string | number>;
-      body?: string | Buffer | Readable;
-      maxRequestBytes?: number;
-      timeoutMs?: number | null;
-      signal?: AbortSignal;
-    } = {},
-  ) => {
-    const url = new URL(path, origin);
-    if (
-      !path.startsWith('/') ||
-      url.origin !== origin ||
-      url.username ||
-      url.password ||
-      url.hash
-    ) {
-      throw new Error('HTTP request must stay within its configured origin.');
-    }
-    const signal = AbortSignal.any([
-      ...(options.timeoutMs === null ? [] : [AbortSignal.timeout(options.timeoutMs ?? 10000)]),
-      ...(options.signal ? [options.signal] : []),
-    ]);
+  return async (path: string, options: HttpRequestOptions = {}) => {
+    const url = requestUrl(path, origin);
+    const signal = requestSignal(options);
     const response = await client.request<Readable>({
       url: url.href,
       method: options.method ?? 'GET',
@@ -83,18 +103,7 @@ export const createHttpClient = (
       signal,
     });
     const body = response.data;
-    const abort = () =>
-      body.destroy(
-        signal.reason instanceof Error ? signal.reason : new Error('HTTP response cancelled.'),
-      );
-    signal.addEventListener('abort', abort, { once: true });
-    body.once('close', () => {
-      signal.removeEventListener('abort', abort);
-    });
-    body.on('error', () => {});
-    if (signal.aborted) {
-      abort();
-    }
+    destroyOnAbort(body, signal);
     return { status: response.status, headers: response.headers, body };
   };
 };
