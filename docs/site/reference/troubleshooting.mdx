@@ -75,13 +75,15 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="A plan login is refused">
     A plan login runs on the local server only. On a hosted sandbox provider the refusal is
-    `SANDBOX_FEATURE_UNSUPPORTED`: add the organization's `model` secret for each agent's provider
-    with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
+    `SANDBOX_FEATURE_UNSUPPORTED`: set each plan agent's `auth` to `api-key` and add the organization's
+    `model` secret for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
     the eval again.
 
     `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with
-    `malm eval execute` from this machine, or run on an API key. `CHATGPT_PLAN_LOGIN_STALE` means the
-    saved Codex login expires too soon: run `codex login` again.
+    `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
+    means the saved Codex login expires too soon: run `codex login` again.
+    `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one
+    (`malm ai-providers add claude-plan` or `codex login`) or change `auth`.
 
   </Accordion>
   <Accordion title="An error code I don't recognize">
