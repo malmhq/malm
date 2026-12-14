@@ -224,7 +224,7 @@ test('an observation must cover every agent and repetition exactly once', () => 
 test('an observation refuses duplicate pairs, out-of-matrix trials and shared issues', () => {
   const twoAgents = {
     ...config,
-    agents: [...config.agents, { ...config.agents[0], model: 'gpt-5.6' }],
+    agents: { trials: [...config.agents.trials, { ...config.agents.trials[0], model: 'gpt-5.6' }] },
   };
   expect(
     mtestEvalConfigSchema.safeParse({

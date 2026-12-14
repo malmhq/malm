@@ -127,13 +127,15 @@ test.skipIf(!dbUrl)('controller secret reads are scoped to active static pins', 
     evaluation_id: evaluation,
     interface: { kind: 'mcp-stdio', server_name: 'fixture', command: 'fixture' },
     source: { kind: 'npm', package: 'fixture', version: '1.0.0' },
-    agents: [
-      {
-        kind: 'opencode',
-        model: 'deepseek/deepseek-flash',
-        auth: { kind: 'api-key', key_env: 'DEEPSEEK_API_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'opencode',
+          model: 'deepseek/deepseek-flash',
+          auth: { kind: 'api-key', key_env: 'DEEPSEEK_API_KEY' },
+        },
+      ],
+    },
     env: {
       DEEPSEEK_API_KEY: { kind: 'env', from_env: 'DEEPSEEK_API_KEY' },
       EXAMPLE_TOKEN: {

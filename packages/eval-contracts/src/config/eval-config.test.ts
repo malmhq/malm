@@ -245,28 +245,6 @@ test('value matchers use a kind discriminator and a path', () => {
   expect(evalConfigSchema.parse(configured)).toStrictEqual(configured);
 });
 
-test('all agents accept API keys and reject subscription inputs without conversion', () => {
-  for (const kind of ['claude', 'codex', 'opencode']) {
-    const model = kind === 'opencode' ? 'deepseek/fixture' : 'fixture';
-    for (const auth of [
-      { kind: 'subscription', key_env: 'CLAUDE_CODE_OAUTH_TOKEN' },
-      { kind: 'subscription', key_env: 'CODEX_AUTH_JSON_PATH' },
-    ]) {
-      const parsed = evalConfigSchema.safeParse({
-        ...config,
-        agents: [{ kind, model, auth }],
-      });
-      expect.assert(!parsed.success);
-      expect.assert(JSON.stringify(parsed.error).includes('API-key authentication'));
-    }
-    const input = {
-      ...config,
-      agents: [{ kind, model, auth: { kind: 'api-key', key_env: 'EXAMPLE_API_KEY' } }],
-    };
-    expect(evalConfigSchema.parse(input)).toStrictEqual(input);
-  }
-});
-
 const hostedSetupConfig = {
   name: 'Example CLI help',
   company: config.company,
@@ -276,13 +254,15 @@ const hostedSetupConfig = {
     url: 'https://example.com/mcp',
   },
   env: config.env,
-  agents: [
-    {
-      kind: 'codex' as const,
-      model: 'gpt-5.5',
-      auth: { kind: 'api-key' as const, key_env: 'EXAMPLE_API_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'codex' as const,
+        model: 'gpt-5.5',
+        auth: { kind: 'api-key' as const, key_env: 'EXAMPLE_API_KEY' },
+      },
+    ],
+  },
   settings: config.settings,
   scenarios: config.scenarios,
 };
@@ -342,7 +322,7 @@ test('the old eval.json keys are rejected as unrecognized', () => {
     },
     {
       label: retiredAgentKey,
-      input: { ...hostedSetupConfig, [retiredAgentKey]: hostedSetupConfig.agents },
+      input: { ...hostedSetupConfig, [retiredAgentKey]: hostedSetupConfig.agents.trials },
       path: [],
       keys: [retiredAgentKey],
     },

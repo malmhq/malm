@@ -18,16 +18,18 @@
     "command": "malm-local-fixture",
     "readiness_args": ["--version"]
   },
-  "agents": [
-    {
-      "kind": "claude",
-      "model": "claude-sonnet-5-5",
-      "auth": {
-        "key_env": "ANTHROPIC_API_KEY",
-        "kind": "api-key"
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "key_env": "ANTHROPIC_API_KEY",
+          "kind": "api-key"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "ANTHROPIC_API_KEY": {
       "kind": "env",
