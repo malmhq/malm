@@ -24,13 +24,14 @@ type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { executio
  */
 const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
-  plan: PlanAuth | undefined,
+  plans: PlanAuth[],
+  modelKey: boolean,
 ): Promise<string[]> => {
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKeyInSandboxWarning(settings.selection.provider),
-      planLoginInSandboxWarning(settings.selection.provider, plan),
+      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
+      planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {
     if (error instanceof CliError) {
@@ -104,12 +105,19 @@ const previewFields = (result: Preview) => [
     ? [
         [
           'Analysis',
-          `One analysis starts when the report is ready, run by the first agent (${result.analysis.kind} ${result.analysis.model}).`,
+          `One analysis starts when the report is ready, run by ${result.analysis.kind} ${result.analysis.model}.`,
         ] as const,
       ]
     : []),
-  ...(result.reviews && result.plan
-    ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
+  ...(result.plan_roles.length
+    ? [
+        [
+          'Plans',
+          result.plan_roles
+            .map(({ role, plan }) => `${role} on the ${planDisplayName(plan)} plan`)
+            .join('; ') + '; these count against plan usage limits',
+        ] as const,
+      ]
     : []),
 ];
 
@@ -162,8 +170,8 @@ export const registerEvaluationExecute = (
       // The run names the plan login it carries before the preview or the submit,
       // so its warning reaches the user before any trial can start.
       const result = await executeEvaluation(account(), query, {
-        onWarnings: async (plan) => {
-          warnings = await sandboxWarnings(account(), plan);
+        onWarnings: async (plans, modelKey) => {
+          warnings = await sandboxWarnings(account(), plans, modelKey);
           for (const warning of warnings) {
             process.stderr.write(`Warning: ${warning}\n`);
           }

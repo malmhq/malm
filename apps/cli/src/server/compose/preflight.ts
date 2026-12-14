@@ -11,8 +11,8 @@ import { readServerState } from '../state.ts';
 import type { ComposeEnv } from './compose.schema.ts';
 import type { ComposeInstall } from './images.ts';
 import { resolveComposeInstall } from './images.ts';
-import { listComposeServices, probeApi } from './services.ts';
-import { composeOrigin } from './project.ts';
+import { probeApi } from './services.ts';
+import { composeOrigin, composeProject } from './project.ts';
 import { readComposeEnv } from './settings.ts';
 import type { DockerSocket } from './socket.ts';
 import { detectDockerSocket } from './socket.ts';
@@ -69,13 +69,27 @@ const portTaken = (port: number) =>
     { port },
   );
 
-/** A recorded port wins unless the user names a new one, and a live server keeps its own port. */
+/**
+ * Whether Malm's own Compose project has a running container. It asks Docker by
+ * project label, not through the compose files, so deleted files cannot hide a
+ * live server and make its own port look taken by something else.
+ */
 const projectRunning = async (
   run: Run,
   existing: ComposeServerState | undefined,
-): Promise<boolean> =>
-  existing !== undefined &&
-  (await listComposeServices(run)).some((service) => service.State === 'running');
+): Promise<boolean> => {
+  if (existing === undefined) {
+    return false;
+  }
+  const listed = await run([
+    'docker',
+    'ps',
+    '--quiet',
+    '--filter',
+    `label=com.docker.compose.project=${composeProject}`,
+  ]);
+  return listed.code === 0 && listed.stdout.trim() !== '';
+};
 
 /** A recorded port wins unless the user names a new one. */
 const requestedPort = (

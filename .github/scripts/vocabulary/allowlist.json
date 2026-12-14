@@ -129,8 +129,7 @@
     "coding-agent": 1
   },
   "apps/api/src/evals/executions/controller/runtime/child-input.ts": {
-    "judge": 3,
-    "judge-type": 2
+    "judge": 2
   },
   "apps/api/src/evals/executions/controller/runtime/members.ts": {
     "coding-agent": 1
@@ -257,10 +256,6 @@
   "apps/cli/src/api-client/evals/saved/saved.schema.ts": {
     "judge": 1
   },
-  "apps/cli/src/api-client/files/config-errors.test.ts": {
-    "coding-agent": 2,
-    "coding-agent-type": 2
-  },
   "apps/cli/src/credentials/lock.ts": {
     "judge": 1
   },
@@ -307,7 +302,7 @@
     "runs-identifier": 2
   },
   "apps/evals/src/execution/errors.ts": {
-    "run-type": 23
+    "run-type": 22
   },
   "apps/evals/src/execution/execute-finalize.ts": {
     "runs-identifier": 5
@@ -351,10 +346,8 @@
     "coding-agent": 3
   },
   "apps/evals/src/execution/plan-interruption-failure.ts": {
+    "coding-agent": 1,
     "run-type": 4
-  },
-  "apps/evals/src/execution/plan-login.test.ts": {
-    "runs-identifier": 2
   },
   "apps/evals/src/execution/review/backends/opencode_backend.py": {
     "judge": 3
@@ -409,9 +402,6 @@
   "apps/evals/src/grading/grade-saved-trial.ts": {
     "runs-identifier": 2
   },
-  "apps/evals/src/grading/grade-trial.fixture-output.test.ts": {
-    "coding-agent": 1
-  },
   "apps/evals/src/grading/grade-trial.observation.test.ts": {
     "coding-agent": 1
   },
@@ -455,7 +445,7 @@
   },
   "apps/evals/src/grading/independent/validate-grade.ts": {
     "coding-agent": 1,
-    "judge": 10,
+    "judge": 9,
     "judge-type": 3
   },
   "apps/evals/src/grading/review/render-prompt.ts": {
@@ -530,7 +520,7 @@
     "judge": 5
   },
   "apps/evals/src/results/artifacts/evaluation/evaluation-results.test.ts": {
-    "coding-agent": 8
+    "coding-agent": 1
   },
   "apps/evals/src/results/artifacts/evaluation/evaluation-results.ts": {
     "coding-agent": 8,
@@ -592,7 +582,7 @@
     "run-type": 2
   },
   "apps/evals/src/results/html/trace/render-trace.test.ts": {
-    "coding-agent": 4
+    "coding-agent": 2
   },
   "apps/evals/src/results/interactive/interactive-report.ts": {
     "coding-agent": 1,
@@ -602,9 +592,7 @@
     "run-type": 6
   },
   "apps/evals/src/results/interruption/interruption.integration.test.ts": {
-    "coding-agent": 6,
-    "run-type": 2,
-    "runs-identifier": 2
+    "coding-agent": 1
   },
   "apps/evals/src/results/read-results.ts": {
     "coding-agent": 5,
@@ -646,7 +634,7 @@
   },
   "apps/evals/src/review/automatic/plan-model-admission.integration.test.ts": {
     "judge-constant": 1,
-    "judge-type": 8
+    "judge-type": 5
   },
   "apps/evals/src/review/automatic/save-state.ts": {
     "judge-type": 4
@@ -657,7 +645,6 @@
   "apps/evals/src/review/automatic/task-reviews.ts": {
     "coding-agent": 1,
     "judge": 1,
-    "judge-type": 2,
     "runs-identifier": 2
   },
   "apps/evals/src/review/concurrency.integration.test.ts": {
@@ -688,32 +675,28 @@
     "judge": 1,
     "judge-type": 5
   },
-  "apps/evals/src/review/provider-access.integration.test.ts": {
-    "coding-agent": 3,
-    "judge-constant": 1
-  },
   "apps/evals/src/review/review-attempt.ts": {
     "judge": 1
   },
   "apps/evals/src/review/review-retry.integration.test.ts": {
     "coding-agent": 5,
-    "judge": 6,
-    "judge-constant": 8,
+    "judge": 2,
+    "judge-constant": 4,
     "judge-type": 3,
-    "run-id": 6
+    "run-id": 4
   },
   "apps/evals/src/review/review-run.schema.ts": {
     "runs-identifier": 3
   },
   "apps/evals/src/review/review-runner.integration.test.ts": {
-    "coding-agent": 2,
-    "judge": 10,
-    "judge-constant": 2,
-    "judge-type": 3,
-    "run-id": 2
+    "coding-agent": 1,
+    "judge": 1,
+    "judge-constant": 1,
+    "judge-type": 2,
+    "run-id": 1
   },
   "apps/evals/src/review/review-saved-trials.ts": {
-    "judge-constant": 3,
+    "judge-constant": 2,
     "runs-identifier": 3
   },
   "apps/evals/src/review/review.fixture.ts": {
@@ -724,22 +707,14 @@
   },
   "apps/evals/src/review/routing.integration.test.ts": {
     "coding-agent": 2,
-    "judge": 1,
-    "judge-constant": 3,
-    "judge-type": 4,
-    "run-id": 3
+    "judge-constant": 1,
+    "judge-type": 2,
+    "run-id": 1
   },
   "apps/evals/src/review/run-trial-attempts.ts": {
     "judge": 1,
     "judge-constant": 4,
     "runs-identifier": 3
-  },
-  "apps/evals/src/review/trial-batch.integration.test.ts": {
-    "coding-agent": 1,
-    "judge": 1,
-    "judge-constant": 1,
-    "judge-type": 2,
-    "run-id": 1
   },
   "apps/evals/src/storage/execution-lock.ts": {
     "runs-identifier": 4
@@ -790,9 +765,6 @@
   "docs/site/docs.json": {
     "coding-agent": 1
   },
-  "fixtures/results-interruptions/cases.json": {
-    "coding-agent": 10
-  },
   "fixtures/results-interruptions/retained-api-key-results.json": {
     "coding-agent": 5,
     "judge": 4
@@ -822,9 +794,6 @@
   },
   "packages/eval-contracts/src/index.ts": {
     "judge": 4
-  },
-  "packages/eval-contracts/src/platform/analysis.schema.ts": {
-    "judge-type": 2
   },
   "packages/eval-contracts/src/platform/checkpoint.schema.ts": {
     "judge": 4
@@ -910,9 +879,6 @@
   "tests/flows/analysis/inventory.test.ts": {
     "coding-agent": 1
   },
-  "tests/flows/analysis/service-admission.integration.test.ts": {
-    "coding-agent": 1
-  },
   "tests/flows/analysis/service-ready-preview.integration.test.ts": {
     "coding-agent": 2
   },
@@ -939,9 +905,6 @@
   },
   "tests/flows/execution/startup-failure.test.ts": {
     "coding-agent": 3
-  },
-  "tests/flows/execution/submission-acceptance.fixture.ts": {
-    "coding-agent": 1
   },
   "tests/flows/publication/credential-provenance.test.ts": {
     "coding-agent": 4

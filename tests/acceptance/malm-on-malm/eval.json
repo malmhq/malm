@@ -21,32 +21,29 @@
       "--version"
     ]
   },
-  "agents": [
-    {
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "kind": "claude-plan"
+        }
+      },
+      {
+        "kind": "codex",
+        "model": "gpt-5.5",
+        "auth": {
+          "kind": "chatgpt-plan"
+        }
+      }
+    ],
+    "reviewer": {
       "kind": "claude",
       "model": "claude-sonnet-5-5",
       "auth": {
-        "kind": "api-key",
-        "key_env": "ANTHROPIC_API_KEY"
+        "kind": "claude-plan"
       }
-    },
-    {
-      "kind": "codex",
-      "model": "gpt-5.5",
-      "auth": {
-        "kind": "api-key",
-        "key_env": "OPENAI_API_KEY"
-      }
-    }
-  ],
-  "env": {
-    "ANTHROPIC_API_KEY": {
-      "kind": "env",
-      "from_env": "ANTHROPIC_API_KEY"
-    },
-    "OPENAI_API_KEY": {
-      "kind": "env",
-      "from_env": "OPENAI_API_KEY"
     }
   },
   "settings": {
@@ -112,7 +109,7 @@
         },
         {
           "id": "no-removed",
-          "text": "the answer does not mention the removed `malm plan` or `malm ai-providers` commands."
+          "text": "the answer does not mention the removed `malm plan` command."
         }
       ]
     },
@@ -246,7 +243,7 @@
         },
         {
           "id": "plan-logins",
-          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan reads the user's `codex login`, and that plan logins run on local Docker sandboxes only."
+          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan reads the user's `codex login`, that eval.json names each agent's credential, and that plan logins run on local Docker sandboxes only."
         },
         {
           "id": "no-secrets",

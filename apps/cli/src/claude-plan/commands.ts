@@ -68,7 +68,7 @@ export const registerClaudePlanCommands = (program: Command, mode: () => OutputM
       );
       printResult(result, mode(), {
         title: 'Claude plan token saved',
-        next: 'Run malm eval execute --evaluation <id>; a Claude agent on local Docker now uses the plan.',
+        next: 'Run malm eval execute --evaluation <id>; a Claude agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).',
       });
     });
 };

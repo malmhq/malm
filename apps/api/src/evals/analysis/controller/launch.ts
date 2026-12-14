@@ -1,11 +1,4 @@
-import { and, eq } from 'drizzle-orm';
-import {
-  agentExecutionsOnPlan,
-  analysisExecutionSchema,
-  type PlanAuth,
-} from '@malm/eval-contracts';
-import { withAnalysisController } from '../controller.ts';
-import { executions } from '../../database/tables/executions.ts';
+import { analysisExecutionSchema, evalAgentPlan, type PlanAuth } from '@malm/eval-contracts';
 import { analysisOutputSchema } from './controller.schema.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { analystChildInput, localAnalystPlanLogin } from './route.ts';
@@ -20,23 +13,7 @@ import {
   requireProviderPlanSupport,
 } from '../../executions/controller/runtime/provider-runtime.ts';
 
-/** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
-const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
-  (await withAnalysisController(job.pool, job.scope, async (client) => {
-    const [execution] = await client
-      .select({ plan: executions.plan })
-      .from(executions)
-      .where(
-        and(eq(executions.org_id, job.scope.org_id), eq(executions.id, job.scope.execution_id)),
-      );
-    return agentExecutionsOnPlan(execution?.plan, job.row.reviewer_agent) ? execution?.plan : null;
-  })) ?? null;
-
-const analysisModel = async (
-  job: AnalysisJob,
-  { anchor }: PreparedAnalysis,
-  plan: PlanAuth | null,
-) =>
+const analysisModel = async (job: AnalysisJob, { anchor }: PreparedAnalysis) =>
   controllerModelCredential({
     config: job.runtime,
     pool: job.pool,
@@ -51,7 +28,6 @@ const analysisModel = async (
     },
     agent: job.row.reviewer_agent,
     directory: job.root,
-    plan,
   });
 
 type AnalysisModel = Awaited<ReturnType<typeof analysisModel>>;
@@ -93,7 +69,6 @@ const executeAnalyst = async (
             pool: job.pool,
             scope: job.scope,
             agent: job.row.reviewer_agent,
-            plan,
             modelKey: 'delivered',
           });
     const invocation = analysisExecutionSchema.parse({
@@ -130,11 +105,11 @@ const executeAnalyst = async (
 
 /** Run the analyst from the start; a restart reruns it, never resumes it. */
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
-  const plan = await analysisPlan(job);
+  const plan = evalAgentPlan(job.row.reviewer_agent);
   if (job.sandboxProvider) {
-    requireProviderPlanSupport(job.sandboxProvider, plan);
+    requireProviderPlanSupport(job.sandboxProvider, plan ? [plan] : []);
   }
-  const model = await analysisModel(job, prepared, plan);
+  const model = await analysisModel(job, prepared);
   return executeAnalyst(job, prepared, { model, plan });
 };
 

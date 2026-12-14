@@ -1,5 +1,6 @@
 import type { EvalConfig, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
-import { evalAgentCredentialEnv, trialRecordSchema, trialForId } from '@malm/eval-contracts';
+import { trialRecordSchema, trialForId } from '@malm/eval-contracts';
+import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
 
 export const executionConcurrency = (requested: number, effective?: number) => {
@@ -40,14 +41,16 @@ export const assignedAttempts = (
 
 export const assignedEnvironmentConfig = (config: EvalConfig, attempts: TrialRecord[]) => {
   const selected = new Set(attempts.map((trial) => trial.coding_agent_index));
-  const agents = config.agents.filter((_agent, index) => selected.has(index));
-  const activeCredentials = new Set(agents.map(evalAgentCredentialEnv));
+  const trials = config.agents.trials.filter((_agent, index) => selected.has(index));
+  // The controller runs reviewers and analysts with their own keys; a runtime needs only its trials' keys.
+  const agents = { trials };
+  const activeCredentials = new Set(modelCredentialNames({ agents }));
   const unusedCredentials = new Set(
-    config.agents.map(evalAgentCredentialEnv).filter((name) => !activeCredentials.has(name)),
+    modelCredentialNames(config).filter((name) => !activeCredentials.has(name)),
   );
   return {
     ...config,
-    agents: agents,
+    agents,
     env: Object.fromEntries(
       Object.entries(config.env ?? {}).filter(([name]) => !unusedCredentials.has(name)),
     ),

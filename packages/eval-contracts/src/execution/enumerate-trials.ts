@@ -2,7 +2,7 @@ import type { EvalConfig } from '../config/eval-config.schema.ts';
 import type { TrialRecord } from './trial-record.schema.ts';
 
 export const trialMatrixSize = (config: EvalConfig) => {
-  const size = config.scenarios.length * config.agents.length * config.settings.repetitions;
+  const size = config.scenarios.length * config.agents.trials.length * config.settings.repetitions;
   if (!Number.isSafeInteger(size) || size < 1) {
     throw new RangeError('Trial matrix must have a positive safe integer size.');
   }
@@ -14,7 +14,7 @@ export const trialAt = (executionId: string, config: EvalConfig, ordinal: number
   if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= trialMatrixSize(config)) {
     throw new RangeError('Trial ordinal is outside the frozen matrix.');
   }
-  const agentCount = config.agents.length;
+  const agentCount = config.agents.trials.length;
   const repetitions = config.settings.repetitions;
   const scenarioIndex = Math.floor(ordinal / repetitions / agentCount);
   const codingAgentIndex = Math.floor(ordinal / repetitions) % agentCount;
@@ -46,12 +46,14 @@ export const trialOrdinal = (config: EvalConfig, id: string) => {
   if (
     ![scenario, agent, repetition].every(Number.isSafeInteger) ||
     scenario >= config.scenarios.length ||
-    agent >= config.agents.length ||
+    agent >= config.agents.trials.length ||
     repetition > config.settings.repetitions
   ) {
     return undefined;
   }
-  return (scenario * config.agents.length + agent) * config.settings.repetitions + repetition - 1;
+  return (
+    (scenario * config.agents.trials.length + agent) * config.settings.repetitions + repetition - 1
+  );
 };
 
 export const trialForId = (executionId: string, config: EvalConfig, id: string) => {

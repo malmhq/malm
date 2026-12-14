@@ -36,10 +36,3 @@ export const planModelRejectionSchema = z.looseObject({
     subreason: z.string().optional(),
   }),
 });
-
-export const interruptionFixtureSchema = z.object({
-  result: z.json(),
-  codex: z.array(z.string()),
-});
-
-export const interruptionFixturesSchema = z.record(z.string(), interruptionFixtureSchema);

@@ -92,13 +92,15 @@ export const evaluationFor = (
     source: { kind: 'npm', package: 'example', version: '1.0.0' },
     interface: interfaceValue,
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, ...env },
-    agents: [
-      {
-        kind: 'codex',
-        model: 'gpt-5.5',
-        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'codex',
+          model: 'gpt-5.5',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {
