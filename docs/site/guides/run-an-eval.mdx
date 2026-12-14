@@ -56,6 +56,9 @@ plan only where its frozen config names one. Plan logins run on local Docker onl
 provider refuses a plan run with `SANDBOX_FEATURE_UNSUPPORTED` and a hint to use an API key. See
 [Sandboxes](/reference/sandboxes#plan-logins).
 
+A ChatGPT plan runs only the models Codex offers that account. Check one with
+`codex exec -m <model> "Reply ok"`; Codex refuses others as not supported with a ChatGPT account.
+
 `agents.reviewer` and `agents.analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
 reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with
 Claude Code on the Claude plan, reviews with Codex on the ChatGPT plan, and the analysis with Claude
@@ -64,7 +67,7 @@ Code on an API key:
 ```json
 "agents": {
   "trials": [{ "kind": "claude", "model": "claude-sonnet-5-5", "auth": { "kind": "claude-plan" } }],
-  "reviewer": { "kind": "codex", "model": "gpt-5.5", "auth": { "kind": "chatgpt-plan" } },
+  "reviewer": { "kind": "codex", "model": "gpt-6-luna", "auth": { "kind": "chatgpt-plan" } },
   "analyst": {
     "kind": "claude",
     "model": "claude-sonnet-5-5",
