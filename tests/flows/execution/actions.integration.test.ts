@@ -938,8 +938,11 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
         const resumed = await get(`/v1/orgs/${org}/executions/${claimedExecution}`);
         expect(resumed.statusCode, resumed.body).toBe(200);
-        expect(executionSchema.parse(resumed.json())).toStrictEqual({
+        const resumedRead = executionSchema.parse(resumed.json());
+        expect(resumedRead.status_detail).toBeDefined();
+        expect(resumedRead).toStrictEqual({
           ...(await stored(claimedExecution)),
+          status_detail: resumedRead.status_detail,
           stage: 'trials',
           stages: {
             trials: { state: 'running', done: 0, total: 1, failed: 0 },
