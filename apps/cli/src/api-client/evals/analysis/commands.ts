@@ -111,7 +111,9 @@ const previewFields = (result: Extract<Submitted, { dry_run: true }>): Field[] =
 const registerStart = (analysis: Command, { account, mode }: Context) => {
   analysis
     .command('start')
-    .description('Explicitly analyze saved server evidence; never change grades or rerun tasks')
+    .description(
+      'Start a fresh or different analysis; one starts by itself after review. Never changes grades or reruns tasks',
+    )
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .requiredOption('--execution <id>', 'Execution ID')
     .option('--dry-run', 'Preview source and analyst')

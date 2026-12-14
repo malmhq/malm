@@ -1,4 +1,4 @@
-import type { PlanAuth } from '@malm/eval-contracts';
+import type { EvalAgent, PlanAuth } from '@malm/eval-contracts';
 import { accountArguments } from '../../account.ts';
 import type { Execution } from './execute-response.ts';
 import type { Submission, Target, requestPreview } from './execute-request.ts';
@@ -10,6 +10,7 @@ type PreviewOutput = Awaited<ReturnType<typeof requestPreview>> & {
   dry_run: boolean;
   plan?: PlanAuth;
   reviews?: string;
+  analysis: string;
   next_action?: undefined;
   receipt_path?: undefined;
 };
@@ -17,13 +18,14 @@ type PreviewOutput = Awaited<ReturnType<typeof requestPreview>> & {
 export const dryRunOutput = (
   { binding, id }: Target,
   preview: Awaited<ReturnType<typeof requestPreview>>,
-  plan: PlanAuth | undefined,
+  { plan, analyst }: { plan: PlanAuth | undefined; analyst: EvalAgent | undefined },
 ): PreviewOutput => {
   return {
     evaluation_id: id,
     organization_id: binding.organization_id,
     dry_run: true,
     ...preview,
+    analysis: `One analysis starts after the last review, run by the first agent${analyst ? ` (${analyst.kind} ${analyst.model})` : ''}.`,
     ...(plan
       ? {
           plan,

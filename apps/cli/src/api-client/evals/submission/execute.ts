@@ -109,11 +109,11 @@ const submitEvaluation = async (
   });
   await announceWarnings(dependencies, plan);
   if (options.dryRun) {
-    return dryRunOutput(
-      target,
-      await requestPreview(target, selection),
-      await previewOnPlan(target, plan),
-    );
+    const { config } = await readDefinition(account, options.evaluation);
+    return dryRunOutput(target, await requestPreview(target, selection), {
+      plan: await previewOnPlan(target, plan),
+      analyst: config.agents[0],
+    });
   }
   const receipt = saved ?? (await createReceipt(target, { ...options, plan }, selection));
   const login = await readPlanLogin(plan, receipt.receipt.request);

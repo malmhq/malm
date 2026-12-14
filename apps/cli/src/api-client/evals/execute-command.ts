@@ -100,6 +100,7 @@ const previewFields = (result: Preview) => [
   ...previewLimitFields(result),
   ...previewModelFields(result),
   ...previewAccessFields(result),
+  ['Analysis', result.analysis] as const,
   ...(result.reviews && result.plan
     ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
     : []),
