@@ -300,9 +300,8 @@ export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
   const script = [
     '#!/bin/sh',
     'set -eu',
-    // An existing empty cli-invocations directory means the recorder ran and saw zero commands; an absent one is a setup fault.
-    `mkdir -p /logs/agent${commands.length ? '/cli-invocations' : ''} /opt/malm/candidate-bin`,
-    'chown -R malm:malm /logs/agent',
+    'mkdir -p /logs/agent /opt/malm/candidate-bin',
+    'chown malm:malm /logs/agent',
     ...lines,
     ...(setup.length ? ['# eval.json setup', ...setup] : []),
     ...recorderLines(commands),

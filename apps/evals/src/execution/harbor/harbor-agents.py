@@ -196,6 +196,16 @@ class DirectModelCredential:
             log = ((result.stdout or '') + (result.stderr or '')).strip()
             raise RuntimeError(f'{MALM_SETUP_FAILED}: {_redact(log[-4096:], env.values())}')
 
+    async def run(self, instruction, environment, context):
+        # A sandbox without a bind mount empties /logs/agent before each step, after the
+        # install. An existing empty recorder directory means zero commands; an absent one is a setup fault.
+        if (self._malm_install or {}).get('records_cli'):
+            await environment.exec(
+                command='mkdir -p /logs/agent/cli-invocations && chown -R malm:malm /logs/agent',
+                user='root',
+            )
+        return await super().run(instruction, environment, context)
+
     async def _upload_config_text(self, environment, *, content, remote_path, filename):
         # A sandbox that runs the agent as an unprivileged user has no root, so
         # the file is made private from the host and its mode fixed as that user. A sandbox whose agent user is root keeps Harbor's upload.

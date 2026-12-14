@@ -81,6 +81,7 @@ const installKwarg = (input: WriteJobInput, plan: PlanAuth | null, installScript
         })),
         // The trial's own secrets reach setup; model and sandbox secrets never do.
         env_names: trialSecretNames(input, plan),
+        records_cli: input.candidate.install.commands.length > 0,
       }
     : undefined;
 

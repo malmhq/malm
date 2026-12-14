@@ -167,6 +167,11 @@ class MalmE2BEnvironment(E2BEnvironment):
         # user, and E2B names users rather than numeric ids.
         self.default_user = 'malm'
 
+    def with_default_user(self, user):
+        # Harbor scopes the task's agent user around the agent; a task naming none would
+        # drop to the sandbox's root, which can read the root-only install directory.
+        return super().with_default_user('malm' if user is None else user)
+
     def _model_key_rules(self):
         if self._model_secret is None:
             return None
