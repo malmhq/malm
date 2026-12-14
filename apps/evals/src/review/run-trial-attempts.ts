@@ -112,12 +112,11 @@ export const runTrialAttempts = async (
           };
         } else {
           try {
-            const review = await validateIndependentSubmission(
-              redact(output),
-              record.expectation_id,
-              work.snapshot.directory,
+            const review = await validateIndependentSubmission(redact(output), {
+              expectationId: record.expectation_id,
+              directory: work.snapshot.directory,
               manifest,
-            );
+            });
             final = { ...base, runtime, status: 'completed', judgment: review };
           } catch (error) {
             final = {

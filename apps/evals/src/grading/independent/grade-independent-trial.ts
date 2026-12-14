@@ -167,12 +167,11 @@ export const gradeIndependentTrial = async (
         ) {
           throw new Error('The selected review belongs to different task inputs.');
         }
-        const validated = await validateReviewAgainstManifest(
-          JSON.stringify(attempt.judgment),
-          expectation.id,
-          await resolveEvidencePath(directory, state.snapshot.path),
-          verifiedManifest,
-        );
+        const validated = await validateReviewAgainstManifest(JSON.stringify(attempt.judgment), {
+          expectationId: expectation.id,
+          directory: await resolveEvidencePath(directory, state.snapshot.path),
+          manifest: verifiedManifest,
+        });
         reviews.push({
           ...base,
           grade: validated.grade,

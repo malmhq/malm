@@ -159,12 +159,11 @@ test('saved evidence crosses the bounded runner and citation boundary without re
       evidence: [{ source_id: 'task.json', pointer: null, line: 1 }],
     };
     expect(
-      await validateIndependentReview(
-        JSON.stringify(lineReview),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
-      ),
+      await validateIndependentReview(JSON.stringify(lineReview), {
+        expectationId: 'invoice-status',
+        directory: snapshot,
+        snapshotHash: completed.evidence_sha256,
+      }),
     ).toStrictEqual(lineReview);
     await expect(
       validateIndependentReview(
@@ -172,18 +171,19 @@ test('saved evidence crosses the bounded runner and citation boundary without re
           ...lineReview,
           evidence: [{ source_id: 'task.json', pointer: '/id', line: null }],
         }),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
+        {
+          expectationId: 'invoice-status',
+          directory: snapshot,
+          snapshotHash: completed.evidence_sha256,
+        },
       ),
     ).rejects.toThrow(/expected null/u);
     await expect(
-      validateIndependentReview(
-        JSON.stringify({ ...lineReview, evidence: [] }),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
-      ),
+      validateIndependentReview(JSON.stringify({ ...lineReview, evidence: [] }), {
+        expectationId: 'invoice-status',
+        directory: snapshot,
+        snapshotHash: completed.evidence_sha256,
+      }),
     ).rejects.toThrow(/Too small/u);
     const manifest = await verifyReviewEvidence(snapshot, completed.evidence_sha256);
     const retainedPointer = {
@@ -191,12 +191,11 @@ test('saved evidence crosses the bounded runner and citation boundary without re
       evidence: [{ source_id: 'task.json', pointer: '/id', line: null }],
     };
     expect(
-      await validateReviewAgainstManifest(
-        JSON.stringify(retainedPointer),
-        'invoice-status',
-        snapshot,
+      await validateReviewAgainstManifest(JSON.stringify(retainedPointer), {
+        expectationId: 'invoice-status',
+        directory: snapshot,
         manifest,
-      ),
+      }),
     ).toStrictEqual(retainedPointer);
     await expect(
       validateIndependentReview(
@@ -204,34 +203,36 @@ test('saved evidence crosses the bounded runner and citation boundary without re
           ...lineReview,
           evidence: [{ source_id: 'task.json', pointer: null, line: 100000 }],
         }),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
+        {
+          expectationId: 'invoice-status',
+          directory: snapshot,
+          snapshotHash: completed.evidence_sha256,
+        },
       ),
     ).rejects.toThrow(/line does not exist/u);
     await expect(
-      validateIndependentReview(
-        JSON.stringify(invalid),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
-      ),
+      validateIndependentReview(JSON.stringify(invalid), {
+        expectationId: 'invoice-status',
+        directory: snapshot,
+        snapshotHash: completed.evidence_sha256,
+      }),
     ).rejects.toThrow(/unknown or unavailable/u);
     await expect(
       validateIndependentReview(
         JSON.stringify({ ...completed.judgment, expectation_id: 'wrong' }),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
+        {
+          expectationId: 'invoice-status',
+          directory: snapshot,
+          snapshotHash: completed.evidence_sha256,
+        },
       ),
     ).rejects.toThrow(/different expectation/u);
     const validate = (value: object) =>
-      validateIndependentReview(
-        JSON.stringify(value),
-        'invoice-status',
-        snapshot,
-        completed.evidence_sha256,
-      );
+      validateIndependentReview(JSON.stringify(value), {
+        expectationId: 'invoice-status',
+        directory: snapshot,
+        snapshotHash: completed.evidence_sha256,
+      });
     const failed = {
       ...completed.judgment,
       grade: 'failed',

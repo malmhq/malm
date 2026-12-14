@@ -155,12 +155,11 @@ export const validateIndependentGrade = async (
       if (!manifest || !evidenceDirectory) {
         return false;
       }
-      await validateReviewAgainstManifest(
-        JSON.stringify(attempt.judgment),
-        review.expectation_id,
-        evidenceDirectory,
+      await validateReviewAgainstManifest(JSON.stringify(attempt.judgment), {
+        expectationId: review.expectation_id,
+        directory: evidenceDirectory,
         manifest,
-      );
+      });
     }
     return true;
   } catch {

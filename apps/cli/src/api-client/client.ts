@@ -1,95 +1,88 @@
-import { CliError, type CliErrorCode } from '../errors.ts';
+import { CliError } from '../errors.ts';
 import { ZodError, type z } from 'zod';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
 import {
   accountIdentitySchema,
   apiErrorResponseSchema,
   cliVersionUnsupportedCode,
-  traceparentSchema,
+  parseJson,
 } from '@malm/contracts';
 import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { JsonValue } from '@malm/contracts';
 import { apiKeySchema } from './account.schema.ts';
+import {
+  apiClientError,
+  apiRequestUrl,
+  encodeRequestBody,
+  readTraceparent,
+  requestInit,
+  type ApiRequestOptions,
+  type PreparedRequest,
+} from './api-request.ts';
+import { currentApiKey, hasKeyRefresh, refreshSpentKey } from './key-refresh.ts';
 
-declare const MALM_CLI_VERSION: string | undefined;
+export { apiClientError, cliVersionHeaders, credentialHeaders } from './api-request.ts';
+export { currentApiKey, registerKeyRefresh } from './key-refresh.ts';
 
-/** Injected at build time; source and tests may omit it, so never send a placeholder. */
-export const cliVersionHeaders = (): Record<string, string> => {
-  const version = typeof MALM_CLI_VERSION === 'undefined' ? undefined : MALM_CLI_VERSION;
-  return version === undefined ? {} : { 'malm-cli-version': version };
+const isBareOrigin = (url: URL) =>
+  !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash;
+
+const isAcceptableOrigin = (url: URL, allowLoopback: boolean) => {
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  return (
+    isBareOrigin(url) &&
+    (url.protocol === 'https:' || (allowLoopback && loopback && url.protocol === 'http:'))
+  );
 };
 
-export const credentialHeaders = (key: string) =>
-  key.startsWith('oauth:')
-    ? { Authorization: `Bearer ${key.slice(6)}`, 'Malm-Credential-Type': 'oauth' }
-    : { Authorization: `Bearer ${key}` };
-
-/** Device sign-ins register how to replace a spent access token, keyed by the key loadAccount returned. */
-const keyRefreshers = new Map<string, (spent: string, signal?: AbortSignal) => Promise<string>>();
-const replacedKeys = new Map<string, string>();
-const pendingRefreshes = new Map<string, Promise<string>>();
-export const registerKeyRefresh = (
-  key: string,
-  refresh: (spent: string, signal?: AbortSignal) => Promise<string>,
-) => {
-  keyRefreshers.set(key, refresh);
+const parsedOrigin = (value: string | undefined, allowLoopback: boolean) => {
+  try {
+    const url = value ? new URL(value) : undefined;
+    return url && isAcceptableOrigin(url, allowLoopback) ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
 };
-/** The access key to send now for a key loadAccount returned, after any refresh. */
-export const currentApiKey = (key: string) => replacedKeys.get(key) ?? key;
-
-export const apiClientError = (code: CliErrorCode, message: string): CliError =>
-  new CliError({ code, message, hint: 'Check the selected API origin, profile and organization.' });
 
 export const apiOrigin = (value: string | undefined, allowLoopback: boolean): string => {
-  try {
-    if (!value) {
-      throw new Error();
-    }
-    const url = new URL(value);
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    if (
-      url.username ||
-      url.password ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash ||
-      (url.protocol !== 'https:' && !(allowLoopback && loopback && url.protocol === 'http:'))
-    ) {
-      throw new Error();
-    }
-    return url.origin;
-  } catch {
+  const origin = parsedOrigin(value, allowLoopback);
+  if (origin === undefined) {
     throw apiClientError(
       'ORIGIN_INVALID',
       'Select an HTTPS API origin without a path or credentials.',
     );
   }
+  return origin;
 };
+
+type ApiErrorBody = z.infer<typeof apiErrorResponseSchema>['error'];
+
+const rejectionDetails = (status: number, response: ApiErrorBody | undefined) => ({
+  ...response?.details,
+  status,
+  ...(response ? { request_id: response.request_id } : {}),
+});
+
+const rejectionText = (response: ApiErrorBody | undefined) => ({
+  code: response?.code ?? 'API_RESPONSE_REJECTED',
+  message: response?.message ?? 'The API rejected the request without a valid error response.',
+  hint:
+    response?.hint ?? 'Check the API origin and current operation state before retrying a write.',
+});
+
+const rejectionFields = (status: number, response: ApiErrorBody | undefined) => ({
+  ...rejectionText(response),
+  retryable: response?.retryable ?? false,
+  details: rejectionDetails(status, response),
+});
 
 export class ApiHttpError extends CliError {
   constructor(
     readonly status: number,
     readonly retryAfter?: string,
-    readonly response?: z.infer<typeof apiErrorResponseSchema>['error'],
+    readonly response?: ApiErrorBody,
   ) {
-    super(
-      {
-        code: response?.code ?? 'API_RESPONSE_REJECTED',
-        message:
-          response?.message ?? 'The API rejected the request without a valid error response.',
-        hint:
-          response?.hint ??
-          'Check the API origin and current operation state before retrying a write.',
-        retryable: response?.retryable ?? false,
-        details: {
-          ...response?.details,
-          status,
-          ...(response ? { request_id: response.request_id } : {}),
-        },
-      },
-      'external',
-    );
+    super(rejectionFields(status, response), 'external');
   }
 }
 
@@ -101,11 +94,34 @@ export const rejectedApiResponse = async (
 ) => {
   try {
     const bytes = await readHttpBody(body, 65536);
-    const parsed = apiErrorResponseSchema.safeParse(JSON.parse(bytes.toString('utf8')));
+    const parsed = apiErrorResponseSchema.safeParse(parseJson(bytes.toString('utf8')));
     return new ApiHttpError(status, retryAfter, parsed.success ? parsed.data.error : undefined);
   } catch {
     return new ApiHttpError(status, retryAfter);
   }
+};
+
+const isRetryable = (error: unknown, retries: number): error is ApiHttpError =>
+  error instanceof ApiHttpError &&
+  (error.status === 429 || (error.status === 503 && error.response?.retryable === true)) &&
+  retries !== 3;
+
+const retrySeconds = (error: ApiHttpError) => {
+  if (error.retryAfter !== undefined) {
+    return Number(error.retryAfter);
+  }
+  return error.status === 503 ? 5 : 1;
+};
+
+/** Milliseconds to wait before retrying, or undefined when the error must surface. */
+const retryDelayMs = (error: unknown, retries: number) => {
+  if (!isRetryable(error, retries)) {
+    return undefined;
+  }
+  const seconds = retrySeconds(error);
+  return Number.isFinite(seconds) && seconds >= 0 && seconds <= 5
+    ? Math.max(250, seconds * 1000)
+    : undefined;
 };
 
 export const retryApiRead = async <T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
@@ -114,19 +130,11 @@ export const retryApiRead = async <T>(read: () => Promise<T>, signal?: AbortSign
     try {
       return await read();
     } catch (error) {
-      if (
-        !(error instanceof ApiHttpError) ||
-        (error.status !== 429 && !(error.status === 503 && error.response?.retryable)) ||
-        retries === 3
-      ) {
+      const wait = retryDelayMs(error, retries);
+      if (wait === undefined) {
         throw error;
       }
-      const seconds =
-        error.retryAfter === undefined ? (error.status === 503 ? 5 : 1) : Number(error.retryAfter);
-      if (!Number.isFinite(seconds) || seconds < 0 || seconds > 5) {
-        throw error;
-      }
-      await delay(Math.max(250, seconds * 1000), undefined, { signal });
+      await delay(wait, undefined, { signal });
     }
   }
 };
@@ -146,142 +154,98 @@ export const readApiJson = async <T extends z.ZodType>(
     ...(headers ? { headers } : {}),
   });
 
+const parseApiBody = <T extends z.ZodType>(
+  schema: T,
+  bytes: Buffer,
+  request: PreparedRequest,
+): z.infer<T> => {
+  try {
+    return schema.parse(parseJson(bytes.toString('utf8')));
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof ZodError)) {
+      throw error;
+    }
+    throw new CliError({
+      code: 'API_RESPONSE_INVALID',
+      message: 'The API response does not match this CLI’s required format.',
+      hint: 'Ask the operator to check that the CLI, API and worker releases are compatible, or investigate a server response defect. Do not change credentials or create replacement requests to resolve this error.',
+      retryable: false,
+      details: {
+        origin: request.origin,
+        path: request.path,
+        method: request.options.method ?? 'GET',
+      },
+    });
+  }
+};
+
+const retryAfterHeader = (headers: Record<string, unknown>) => {
+  const value = headers['retry-after'];
+  return typeof value === 'string' ? value : undefined;
+};
+
+const sendOnce = async <T extends z.ZodType>(
+  request: PreparedRequest,
+  active: string,
+  schema: T,
+): Promise<z.infer<T>> => {
+  const { origin, url, options } = request;
+  const traceparent = readTraceparent();
+  const response = await createHttpClient(origin)(
+    url.pathname + url.search,
+    requestInit(request, { active, traceparent }),
+  );
+  if (!(options.statuses ?? [200]).includes(response.status)) {
+    throw await rejectedApiResponse(
+      response.status,
+      retryAfterHeader(response.headers),
+      response.body,
+    );
+  }
+  const bytes = await readHttpBody(response.body, options.maxBytes ?? 65536);
+  // A 204 carries no body; parse `undefined` so a no-content schema works.
+  if (response.status === 204) {
+    return schema.parse(undefined);
+  }
+  return parseApiBody(schema, bytes, request);
+};
+
+/** The server refuses a spent CLI token before handling the request, so one retry is safe. */
+const isSpentCliToken = (error: unknown) =>
+  error instanceof ApiHttpError && error.status === 401 && error.code === 'ORG_CLI_TOKEN_INVALID';
+
 export const requestApiJson = async <T extends z.ZodType>(
   origin: string,
   key: string,
   path: string,
   schema: T,
-  options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-    json?: JsonValue;
-    stream?: Readable;
-    bytes?: number;
-    maxBytes?: number;
-    statuses?: number[];
-    timeoutMs?: number | null;
-    signal?: AbortSignal;
-    headers?: Record<string, string>;
-  } = {},
+  options: ApiRequestOptions = {},
 ): Promise<z.infer<T>> => {
   if (!apiKeySchema.safeParse(key).success) {
     throw apiClientError('KEY_INVALID', 'The organization API key is invalid.');
   }
-  const url = new URL(path, origin);
-  if (
-    url.origin !== origin ||
-    !path.startsWith('/v1/') ||
-    url.username ||
-    url.password ||
-    url.hash
-  ) {
-    throw apiClientError('REQUEST_INVALID', 'The API request path is invalid.');
-  }
-  const body = options.json === undefined ? undefined : JSON.stringify(options.json);
-  if (
-    (body && options.stream) ||
-    (options.stream && (!Number.isSafeInteger(options.bytes) || (options.bytes ?? -1) < 0))
-  ) {
-    throw apiClientError(
-      'REQUEST_INVALID',
-      'API request has conflicting bodies or an invalid stream length.',
-    );
-  }
+  const url = apiRequestUrl(origin, path);
+  const request: PreparedRequest = { origin, path, url, body: encodeRequestBody(options), options };
   let active = currentApiKey(key);
   const read = async () => {
     try {
-      const trace = traceparentSchema.optional().safeParse(process.env['MALM_TRACEPARENT']);
-      if (!trace.success) {
-        throw new CliError({
-          code: 'TRACE_CONTEXT_INVALID',
-          message: 'MALM_TRACEPARENT is not a valid W3C trace context.',
-          hint: 'Use a valid traceparent or unset MALM_TRACEPARENT before retrying.',
-        });
-      }
-      const response = await createHttpClient(origin)(url.pathname + url.search, {
-        method: options.method ?? 'GET',
-        timeoutMs:
-          options.timeoutMs === undefined ? (options.stream ? 60000 : 10000) : options.timeoutMs,
-        ...(options.signal ? { signal: options.signal } : {}),
-        ...(options.stream
-          ? { body: options.stream, maxRequestBytes: options.bytes ?? 0 }
-          : body === undefined
-            ? {}
-            : { body, maxRequestBytes: Buffer.byteLength(body) }),
-        headers: {
-          ...(options.headers ?? {}),
-          ...cliVersionHeaders(),
-          ...credentialHeaders(active),
-          Accept: 'application/json',
-          ...(trace.data ? { traceparent: trace.data } : {}),
-          ...(body === undefined
-            ? {}
-            : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }),
-          ...(options.stream
-            ? { 'Content-Type': 'application/octet-stream', 'Content-Length': options.bytes ?? 0 }
-            : {}),
-        },
-      });
-      if (!(options.statuses ?? [200]).includes(response.status)) {
-        throw await rejectedApiResponse(
-          response.status,
-          typeof response.headers['retry-after'] === 'string'
-            ? response.headers['retry-after']
-            : undefined,
-          response.body,
-        );
-      }
-      const bytes = await readHttpBody(response.body, options.maxBytes ?? 65536);
-      // A 204 carries no body; parse `undefined` so a no-content schema works.
-      if (response.status === 204) {
-        return schema.parse(undefined);
-      }
-      try {
-        return schema.parse(JSON.parse(bytes.toString('utf8')));
-      } catch (error) {
-        if (!(error instanceof SyntaxError || error instanceof ZodError)) {
-          throw error;
-        }
-        throw new CliError({
-          code: 'API_RESPONSE_INVALID',
-          message: 'The API response does not match this CLI’s required format.',
-          hint: 'Ask the operator to check that the CLI, API and worker releases are compatible, or investigate a server response defect. Do not change credentials or create replacement requests to resolve this error.',
-          retryable: false,
-          details: { origin, path, method: options.method ?? 'GET' },
-        });
-      }
+      return await sendOnce(request, active, schema);
     } finally {
       options.stream?.destroy();
     }
   };
   const send = () =>
     (options.method ?? 'GET') === 'GET' ? retryApiRead(read, options.signal) : read();
-  const refresh = keyRefreshers.get(key);
-  if (!refresh || options.stream) {
+  if (!hasKeyRefresh(key) || options.stream) {
     return send();
   }
   try {
     return await send();
   } catch (error) {
-    // The server refuses a spent CLI token before handling the request, so one retry is safe.
-    if (!(
-      error instanceof ApiHttpError &&
-      error.status === 401 &&
-      error.code === 'ORG_CLI_TOKEN_INVALID'
-    )) {
+    if (!isSpentCliToken(error)) {
       throw error;
     }
-    // One refresh per spent key: parallel 401s share it, later ones use its result.
-    if (currentApiKey(key) === active) {
-      let pending = pendingRefreshes.get(key);
-      if (!pending) {
-        pending = refresh(active.slice('oauth:'.length), options.signal).finally(() =>
-          pendingRefreshes.delete(key),
-        );
-        pendingRefreshes.set(key, pending);
-      }
-      replacedKeys.set(key, await pending);
-    }
-    active = currentApiKey(key);
+    active = await refreshSpentKey(key, active, options.signal);
     return send();
   }
 };
