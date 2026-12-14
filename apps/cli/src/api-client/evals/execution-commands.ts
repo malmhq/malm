@@ -1,7 +1,7 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { loadAccount } from '../account.ts';
-import type { executionListQuerySchema } from '@malm/eval-contracts';
+import type { executionListQuerySchema, executionSchema } from '@malm/eval-contracts';
 import { CliError } from '../../errors.ts';
 import { apiClientError } from '../client.ts';
 import { printResult } from '../../presentation.ts';
@@ -57,6 +57,12 @@ const registerExecutionList = (
 
 type ShowOptions = z.input<typeof watchOptionsSchema> & { watch?: boolean };
 
+// The status object already owns the Stage and Trials rows; name the detail's own.
+const detailFields = (detail: NonNullable<z.infer<typeof executionSchema>['status_detail']>) =>
+  statusDetailFields(detail).flatMap(([label, value]) =>
+    label === 'Stage' ? [] : [[label === 'Trials' ? 'Trial counts' : label, value] as const],
+  );
+
 const showStatus = async (
   { account, mode }: EvaluationCommandContext,
   execution: string,
@@ -84,7 +90,7 @@ const showStatus = async (
           ? [
               ['Action', read.work_request.action] as const,
               ['Request', read.work_request.request_id] as const,
-              ...(read.status_detail ? statusDetailFields(read.status_detail) : []),
+              ...(read.status_detail ? detailFields(read.status_detail) : []),
             ]
           : []),
       ],

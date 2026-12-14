@@ -118,6 +118,11 @@ test('a cancelled execution with every stop and release verified reports the rel
   expect(result.exitCode).toBe(3);
   expect(result.data.observation.reason).toBe('terminal');
   expect(result.data.observation.resource_release).toBe('acknowledged');
+  expect(result.data.observation.next_action.argv.slice(-3)).toStrictEqual([
+    'execution',
+    'results',
+    id,
+  ]);
 });
 
 test.each([

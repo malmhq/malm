@@ -60,14 +60,14 @@ const observationMessage = (reason: WatchReason, grading: string) =>
         ? 'Execution finished with incomplete grading. Read the saved results for details.'
         : 'Observation ended; execution outcome and grade remain separate.';
 
-const continuationAction = (state: WatchState, reason: WatchReason, grading: string) => {
-  const incomplete = reason === 'terminal' && grading === 'incomplete';
+const continuationAction = (state: WatchState, reason: WatchReason) => {
+  const finished = reason === 'terminal';
   return {
     argv: [
       'malm',
       ...state.continuationOptions,
       'execution',
-      ...(incomplete
+      ...(finished
         ? ['results', state.options.execution]
         : [
             'show',
@@ -94,7 +94,7 @@ const watchResult = (state: WatchState, end: WatchEnd) => {
         grading,
         resource_release: last ? resourceRelease(last) : 'unverified',
         message: end.next?.message ?? observationMessage(end.reason, grading),
-        next_action: end.next?.next_action ?? continuationAction(state, end.reason, grading),
+        next_action: end.next?.next_action ?? continuationAction(state, end.reason),
       },
     },
     exitCode: end.exitCode,
