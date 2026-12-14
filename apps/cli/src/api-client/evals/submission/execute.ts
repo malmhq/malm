@@ -154,7 +154,7 @@ const submitEvaluation = async (
   if (options.dryRun) {
     return previewEvaluation(target, selection, {
       roles,
-      analyst: config.analyst ?? config.agents[0],
+      analyst: config.agents.analyst ?? config.agents.trials[0],
     });
   }
   return submitExecution(accountOptions, {
