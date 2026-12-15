@@ -13,6 +13,11 @@ const actions = [
   { name: 'render', action: 'render' },
 ] as const;
 
+const analysisNote = (action: (typeof actions)[number]['action']) =>
+  action === 'grade' || action === 'render'
+    ? '; submitting starts one analysis that calls a model'
+    : '';
+
 export const registerSavedExecutionActions = (
   executions: Command,
   account: () => z.infer<typeof accountOptionsSchema>,
@@ -67,7 +72,7 @@ export const registerSavedExecutionActions = (
             next:
               'next_action' in result && result.receipt_path
                 ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-                : 'Submit the same selection without --dry-run when ready. Preview does not reserve capacity or prove worker release.',
+                : `Submit the same selection without --dry-run when ready${analysisNote(action)}. Preview does not reserve capacity or prove worker release.`,
           },
         );
       });

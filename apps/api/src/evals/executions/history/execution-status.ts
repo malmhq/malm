@@ -106,8 +106,12 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
   const analysisRunning = analyses.some((row) =>
     ['queued', 'preparing', 'running'].includes(row.status),
   );
-  const analysisFailed = analyses.filter((row) => row.status === 'error').length;
-  const analysisState: StageState = !analyses.length
+  // While the run is unsettled an earlier failed analysis is history; see buildFailure.
+  const shown = settled.has(execution.status)
+    ? analyses
+    : analyses.filter((row) => row.status !== 'error');
+  const analysisFailed = shown.filter((row) => row.status === 'error').length;
+  const analysisState: StageState = !shown.length
     ? 'not_started'
     : analysisRunning
       ? 'running'
@@ -143,8 +147,8 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
     },
     analysis: {
       state: analysisState,
-      done: analyses.filter((row) => row.status === 'completed').length,
-      total: analyses.length,
+      done: shown.filter((row) => row.status === 'completed').length,
+      total: shown.length,
       failed: analysisFailed,
     },
   };
@@ -167,7 +171,10 @@ const buildFailure = (
   if (cause) {
     return { stage: 'trials', code: cause.code, message: cause.message, next: cause.next };
   }
-  const failedAnalysis = analyses.find((row) => row.status === 'error');
+  // While a retry is unsettled the old analysis failure is history, not the current failure.
+  const failedAnalysis = settled.has(execution.status)
+    ? analyses.find((row) => row.status === 'error')
+    : undefined;
   return failedAnalysis
     ? {
         stage: 'analysis',
