@@ -119,7 +119,12 @@ const records = async (directory: string) => {
 };
 export const assertReviewerAbsent = async (id: string) => {
   try {
-    await engineJson('GET', `/v1.56/containers/${id}/json`, null, reviewerExistsSchema);
+    await engineJson({
+      method: 'GET',
+      path: `/v1.56/containers/${id}/json`,
+      body: null,
+      result: reviewerExistsSchema,
+    });
   } catch (error) {
     if (error instanceof OwnedContainerError && error.status === 404) {
       return;
