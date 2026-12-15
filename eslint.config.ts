@@ -648,12 +648,11 @@ export default tseslint.config(
     },
   },
   {
-    // Lint debt allowed during #144: these four files keep their pre-existing max-params and
+    // Lint debt allowed during #144: these three files keep their pre-existing max-params and
     // complexity debt; only the dead price-catalog, prepared-image and loader wording changes here
     // (tracked in #359).
     files: [
       'apps/api/src/database/client.ts',
-      'apps/api/src/evals/analysis/submit.ts',
       'apps/evals/src/execution/errors.ts',
       'apps/evals/src/preparation/sources/native-executable/inspect-linux-executable.ts',
     ],

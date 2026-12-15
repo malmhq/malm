@@ -24,6 +24,7 @@ import {
 import { downloadControllerTrials } from './controller-download.ts';
 import {
   analysisDownloadFields,
+  analysisFileBytes,
   analysisFileCount,
   analysisReportPaths,
   analysisSummary,
@@ -279,7 +280,7 @@ export const downloadEvidence = async (
       ...currentSource(context),
       files: downloadedFiles(manifest, stats, interactive) + analysisFileCount(analysis),
       ...analysisDownloadFields(analysis),
-      bytes: downloadedBytes(manifest, stats, interactive),
+      bytes: downloadedBytes(manifest, stats, interactive) + analysisFileBytes(analysis),
       ...(stats ? { trial_index: stats } : {}),
       complete: true,
     };

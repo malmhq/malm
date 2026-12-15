@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Transaction } from '../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
@@ -9,11 +9,7 @@ import {
   analysisStatusSchema,
   evalAnalystAgent,
 } from '@malm/eval-contracts';
-import type {
-  analysisInventorySchema,
-  EvalAgent,
-  hostedEvalConfigSchema,
-} from '@malm/eval-contracts';
+import type { EvalAgent, hostedEvalConfigSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { analysisSourceCurrent } from './source.ts';
 import { analyses } from '../database/tables/analyses.ts';
@@ -55,11 +51,7 @@ const previewReviewer = (reviewer: EvalAgent) => {
   };
 };
 
-export const previewAnalysis = (
-  source: AnalysisFinalizedSource,
-  reviewerIndex: number,
-  inventory?: z.infer<typeof analysisInventorySchema>,
-) => {
+export const previewAnalysis = (source: AnalysisFinalizedSource, reviewerIndex: number) => {
   const reviewer = previewReviewer(analystAgent(source.config, reviewerIndex));
   return analysisPreviewSchema.parse({
     evaluation_id: source.manifest.evaluation_id,
@@ -71,7 +63,6 @@ export const previewAnalysis = (
     reviewer: reviewer.reviewer,
     trial_count: source.manifest.result_entries,
     not_checked: [...analysisNotChecked],
-    ...(inventory ? { inventory } : {}),
   });
 };
 
@@ -194,12 +185,15 @@ export const queueAutomaticAnalysis = async (client: Transaction, report: unknow
 export const cancelExecutionAnalyses = (client: Transaction, org: string, execution: string) =>
   client
     .update(analyses)
-    .set({ cancel_requested_at: new Date(), updated_at: new Date() })
+    .set({
+      cancel_requested_at: sql`COALESCE(${analyses.cancel_requested_at},clock_timestamp())`,
+      updated_at: new Date(),
+    })
     .where(
       and(
         eq(analyses.org_id, org),
         eq(analyses.execution_id, execution),
-        isNull(analyses.cancel_requested_at),
         sql`${analyses.status} IN ('queued','preparing','running')`,
       ),
-    );
+    )
+    .returning({ id: analyses.id });

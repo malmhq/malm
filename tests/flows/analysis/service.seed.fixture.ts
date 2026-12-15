@@ -68,7 +68,7 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
     source,
     new AbortController().signal,
   );
-  const preview = previewAnalysis(source, 0, selection.inventory);
+  const preview = previewAnalysis(source, 0);
   const request = {
     request_id: randomUUID(),
     baseline_sha256: preview.baseline_sha256,

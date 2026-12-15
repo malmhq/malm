@@ -198,6 +198,7 @@ export const cancelExecution = async (
     return {
       execution,
       cancellation_recorded: execution.cancel_requested_at !== null,
+      analysis_cancel_requested: execution.analysis_cancel_requested ?? false,
     };
   } catch (error) {
     throw normalize(error instanceof Error ? error : new Error(), 'cancel');

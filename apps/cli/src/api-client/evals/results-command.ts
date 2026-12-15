@@ -54,7 +54,19 @@ const analysisFields = (analysis: ResultAnalysis) =>
     ? [
         ['Analysis', `${analysis.state} · ${analysis.id}`] as const,
         ...(analysis.error ? [['Analysis error', analysis.error] as const] : []),
-        ...(analysis.view_url ? [['Analysis report', analysis.view_url] as const] : []),
+        ...(analysis.view_url
+          ? [
+              [
+                'Analysis report',
+                analysis.report_current === false
+                  ? `${analysis.view_url} (from an earlier report; not current evidence)`
+                  : analysis.view_url,
+              ] as const,
+            ]
+          : []),
+        ...(analysis.report_error
+          ? [['Analysis report unavailable', analysis.report_error] as const]
+          : []),
       ]
     : [];
 
