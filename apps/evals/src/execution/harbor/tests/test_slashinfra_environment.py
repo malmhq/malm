@@ -4,6 +4,7 @@ The fake runs posted job scripts for real, with a `sudo` shim, so the driver's
 shell wrapper is exercised, not only its HTTP calls.
 """
 
+import base64
 import json
 import os
 import subprocess
@@ -46,6 +47,7 @@ class Fake(ThreadingHTTPServer):
         self.secrets = {}
         self.created = []
         self.requests = []
+        self.token_requests = []
         self.waits = []
         self.transfers = []
         self.jobs = []
@@ -75,10 +77,9 @@ class Handler(BaseHTTPRequestHandler):
         server = self.server
         if url.path == '/oauth2/token':
             basic = self.headers.get('Authorization', '')
-            import base64
-
-            user = base64.b64decode(basic.removeprefix('Basic ')).decode().split(':')[0] if basic else ''
-            if user != 'good-key':
+            expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+            server.token_requests.append((basic, self.headers.get('Content-Type')))
+            if basic != expected:
                 return self.reply(401, {'error': 'invalid_client'})
             return self.reply(200, {'access_token': 'token', 'expires_in': 300})
         if self.headers.get('Authorization') != 'Bearer token':
@@ -167,7 +168,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         Thread(target=self.fake.serve_forever, daemon=True).start()
         patcher = patch.dict(
             os.environ,
-            {'SI_API_KEY': 'good-key', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
+            {'SI_API_KEY': 'si_key_abc.s3cret', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -296,11 +297,25 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await environment._model_key_rules(), [])
         self.assertEqual(environment._egress(), {'filtering': True, 'allowed_domains': []})
 
-    async def test_rejected_key_and_full_account_raise_typed_errors(self):
-        with patch.dict(os.environ, {'SI_API_KEY': 'bad-key'}):
+    async def test_token_requests_carry_basic_client_id_and_secret(self):
+        await module.kill_by_id('vm1')
+        expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+        self.assertEqual(
+            self.fake.token_requests[0], (expected, 'application/x-www-form-urlencoded')
+        )
+
+    async def test_key_without_a_dot_is_rejected_before_any_request(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'nodotsecret'}):
             with self.assertRaises(settings.ProviderKeyRejected) as raised:
                 await module.kill_by_id('vm1')
-        self.assertNotIn('bad-key', str(raised.exception))
+        self.assertNotIn('nodotsecret', str(raised.exception))
+        self.assertEqual(self.fake.token_requests, [])
+
+    async def test_rejected_key_and_full_account_raise_typed_errors(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'si_other.wrong'}):
+            with self.assertRaises(settings.ProviderKeyRejected) as raised:
+                await module.kill_by_id('vm1')
+        self.assertNotIn('wrong', str(raised.exception))
         self.fake.full = True
         environment = self.environment()
         with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
