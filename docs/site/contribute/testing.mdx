@@ -7,7 +7,7 @@ sidebarTitle: 'Testing'
 ## Check
 
 `pnpm check` runs typecheck (which builds first), ESLint on changed files, the architecture,
-structure and vocabulary lints, `knip` for unused code, and the Prettier check.
+structure, vocabulary and eval-field lints, `knip` for unused code, and the Prettier check.
 CI runs it in the `quality` job. Run it locally when you change exported types,
 lint, format, TypeScript or build configuration, or dependencies.
 
@@ -42,8 +42,7 @@ modules are in `tests/`:
 | `tests/database`   | Database baseline and typed JSON            |
 | `tests/docs`       | Docs links, `llms.txt` and references       |
 | `tests/flows`      | Analysis, execution, publication and schema |
-| `tests/helm`       | The Helm chart                              |
-| `tests/kubernetes` | Controller and download integration         |
+| `tests/sandboxes`  | Sandbox selection                           |
 | `tests/server`     | `malm server` commands                      |
 | `tests/support`    | Shared test fixtures                        |
 
@@ -55,11 +54,10 @@ maps each core flow to its tests.
 Both evals spend model tokens and need a Docker setup with 6 GiB of memory.
 Never run them in CI.
 
-- **Canary:** `bash tests/acceptance/canary/run.sh` rebuilds the local k3d
-  cluster, runs the committed evals and prints a pass or fail table. It takes
-  over 30 minutes. See the
+- **Canary:** committed evals with one trial each. Run one by hand against a
+  local server, or three of them through the shared sandbox suite. See the
   [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code runs 14 scenarios against the
+- **Malm on Malm:** one eval where Claude Code runs 15 scenarios against the
   Malm CLI: product questions, five user stories on real open-source products
   and two docs-page questions. With a local server running:
 

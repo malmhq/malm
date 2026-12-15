@@ -43,12 +43,10 @@ Install the CLI and start a local server:
 
 ```sh
 npm install -g @malmhq/malm
-git clone https://github.com/malmhq/malm.git
-cd malm
 malm server up
 ```
 
-`server up` asks nothing. It prints the web UI password for `admin@malm.local` once. Save it: Malm can't show it again. The CLI is ready to use.
+`server up` asks nothing. It saves the web UI password for `admin@malm.local` to `~/.malm/server/admin-password`. The CLI is ready to use.
 
 Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai` and `deepseek`.
 

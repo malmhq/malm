@@ -23,7 +23,7 @@ Part 2: interview me, then write the eval
    - Product: company name and product name.
    - Agent interface: a CLI, an MCP server (remote URL or local command) or an npm plugin (Claude Code, Codex or OpenCode format)?
    - Where it comes from: package name and exact version (npm or PyPI), a download URL with its sha256, or a local file.
-   - Agents and models to compare: Claude Code, Codex and/or OpenCode, with models my server serves (the preview in step 12 lists them).
+   - Agents and models to compare: Claude Code, Codex and/or OpenCode, and the model for each.
    - 1 to 3 tasks a real user would ask an agent to do. For each: the prompt in a user's words, and how to tell it succeeded (commands or tools that must run, files that must exist, what the answer must say).
    - How many repetitions per task (suggest 1 for a first run).
    - How the product's interface authenticates. Check the product's docs first, then confirm with me.
