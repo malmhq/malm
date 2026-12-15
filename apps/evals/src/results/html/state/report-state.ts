@@ -49,6 +49,27 @@ export const reportSourceSignature = (
     }),
   );
 
+interface ReceiptHashes {
+  source_signature: string;
+  html_sha256: string;
+  results_sha256?: string | undefined;
+}
+
+const receiptMatches = (
+  receipt: ReceiptHashes,
+  signature: string,
+  files: { html: Buffer; json: Awaited<ReturnType<typeof readArtifact>> },
+) => {
+  const { html, json } = files;
+  if (receipt.source_signature !== signature || receipt.html_sha256 !== reportHash(html)) {
+    return false;
+  }
+  return (
+    !receipt.results_sha256 ||
+    (json.status === 'available' && receipt.results_sha256 === reportHash(json.data))
+  );
+};
+
 export const readHtmlReportStatus = async (
   directory: string,
   signature: string,
@@ -91,11 +112,7 @@ export const readHtmlReportStatus = async (
     };
   }
   const json = await readArtifact(directory, join(prefix, 'results.json'));
-  const current =
-    metadata.data.source_signature === signature &&
-    metadata.data.html_sha256 === reportHash(artifact.data) &&
-    (!metadata.data.results_sha256 ||
-      (json.status === 'available' && metadata.data.results_sha256 === reportHash(json.data)));
+  const current = receiptMatches(metadata.data, signature, { html: artifact.data, json });
   return {
     status: current ? 'available' : 'stale',
     path,

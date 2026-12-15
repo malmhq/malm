@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseJson } from '@malm/contracts';
 import {
   savedAnalysisSchema,
   type SavedAnalysis,
@@ -27,13 +28,13 @@ export const readAnalysisState = async (directory: string) => {
   );
   return text === null
     ? { latest: null, successful: null }
-    : analysisStateSchema.parse(JSON.parse(text));
+    : analysisStateSchema.parse(parseJson(text));
 };
 
 export const readAnalysisRecord = async (directory: string, id: string) => {
   const key = savedAnalysisSchema.shape.analysis_id.parse(id);
   const record = savedAnalysisSchema.parse(
-    JSON.parse(await readFile(join(directory, 'analysis', key, 'record.json'), 'utf8')),
+    parseJson(await readFile(join(directory, 'analysis', key, 'record.json'), 'utf8')),
   );
   if (record.analysis_id !== key) {
     throw new Error('Analysis record identity mismatch.');
@@ -56,6 +57,49 @@ export const saveAnalysisRecord = async (directory: string, record: SavedAnalysi
   );
 };
 
+const readSuccessful = (
+  directory: string,
+  state: { latest: string; successful: string | null },
+  latest: SavedAnalysis,
+) => {
+  if (!state.successful) {
+    return null;
+  }
+  return state.successful === state.latest
+    ? latest
+    : readAnalysisRecord(directory, state.successful);
+};
+
+const analysisReason = (matching: boolean, latest: SavedAnalysis, successful: SavedAnalysis) => {
+  if (!matching) {
+    return 'Evidence or analyst settings changed. Analyze the saved execution again.';
+  }
+  return latest.analysis_id === successful.analysis_id
+    ? null
+    : 'Showing the last matching successful analysis; the newer attempt did not complete.';
+};
+
+const incompleteView = (
+  latest: SavedAnalysis,
+  last_attempt: NonNullable<EvaluationAnalysis['last_attempt']>,
+): EvaluationAnalysis => ({
+  status: latest.status === 'running' ? 'unavailable' : 'failed',
+  reason:
+    latest.status === 'running'
+      ? 'Analysis is unfinished. Check its owner before retrying.'
+      : 'Analysis did not complete. Inspect the saved attempt.',
+  result: null,
+  last_attempt,
+});
+
+const matchesCurrent = (successful: SavedAnalysis, source: string) => {
+  const settings = loadAnalystSettings(
+    { kind: successful.reviewer.coding_agent, model: successful.reviewer.model },
+    successful.reviewer.reasoning_effort ?? null,
+  );
+  return successful.source_sha256 === source && successful.settings_sha256 === settings.sha256;
+};
+
 /** Results remain usable when optional analysis is missing, invalid or out of date. */
 export const readAnalysisView = async (
   directory: string,
@@ -72,36 +116,15 @@ export const readAnalysisView = async (
       };
     }
     const latest = await readAnalysisRecord(directory, state.latest);
-    const successful = state.successful
-      ? state.successful === state.latest
-        ? latest
-        : await readAnalysisRecord(directory, state.successful)
-      : null;
+    const successful = await readSuccessful(directory, { ...state, latest: state.latest }, latest);
     const last_attempt = { analysis_id: latest.analysis_id, status: latest.status };
     if (!successful?.output) {
-      return {
-        status: latest.status === 'running' ? 'unavailable' : 'failed',
-        reason:
-          latest.status === 'running'
-            ? 'Analysis is unfinished. Check its owner before retrying.'
-            : 'Analysis did not complete. Inspect the saved attempt.',
-        result: null,
-        last_attempt,
-      };
+      return incompleteView(latest, last_attempt);
     }
-    const settings = loadAnalystSettings(
-      { kind: successful.reviewer.coding_agent, model: successful.reviewer.model },
-      successful.reviewer.reasoning_effort ?? null,
-    );
-    const matching =
-      successful.source_sha256 === source && successful.settings_sha256 === settings.sha256;
+    const matching = matchesCurrent(successful, source);
     return {
       status: matching ? 'ready' : 'stale',
-      reason: !matching
-        ? 'Evidence or analyst settings changed. Analyze the saved execution again.'
-        : latest.analysis_id !== successful.analysis_id
-          ? 'Showing the last matching successful analysis; the newer attempt did not complete.'
-          : null,
+      reason: analysisReason(matching, latest, successful),
       result: matching ? successful : null,
       last_attempt,
     };

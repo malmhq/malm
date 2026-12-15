@@ -21,17 +21,16 @@ import type { ResultRevisionSelection } from './selection/revision.schema.ts';
 
 export type { ResultArtifacts } from './write-result-artifacts.schema.ts';
 
-export const writeResultArtifactsFromResults = async (
-  evaluationResults: EvaluationResults,
-  generatedAt: string,
-  options: {
-    pdfAvailable?: boolean;
-    secrets?: string[];
-    retainedTraces?: EvaluationTraceArtifact[];
-    revision?: string;
-    promote?: boolean;
-  } = {},
-): Promise<ResultArtifacts> => {
+type ArtifactOptions = {
+  pdfAvailable?: boolean;
+  secrets?: string[];
+  retainedTraces?: EvaluationTraceArtifact[];
+  revision?: string;
+  promote?: boolean;
+};
+type ExecutionResult = EvaluationResults['executions'][number];
+
+const assertCompleteExecution = (evaluationResults: EvaluationResults) => {
   const [execution] = evaluationResults.executions;
   if (
     !execution ||
@@ -41,86 +40,131 @@ export const writeResultArtifactsFromResults = async (
   ) {
     throw new Error('Result artifact generation requires one complete saved execution.');
   }
+  return execution;
+};
+
+const renderResultFiles = async (
+  evaluationResults: EvaluationResults,
+  generatedAt: string,
+  options: ArtifactOptions,
+) => {
+  const traces = await prepareTraceArtifacts(evaluationResults, generatedAt, {
+    secrets: options.secrets,
+    retainedTraces: options.retainedTraces,
+  });
+  const artifact = toEvaluationResultsArtifact(
+    evaluationResults,
+    generatedAt,
+    new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
+  );
+  const [renderedHtml, artifactJson] = await Promise.all([
+    renderHtmlReport(evaluationResults, generatedAt, {
+      ...options,
+      ...(options.retainedTraces ? { retainedTraces: traces.map((entry) => entry.trace) } : {}),
+    }),
+    Promise.resolve(`${JSON.stringify(artifact, null, 2)}\n`),
+  ]);
+  const safeJson = createDiagnosticRedactor(
+    reportRedactionSecrets(options.secrets ?? []),
+    'structured',
+  )(artifactJson);
+  const json = `${JSON.stringify(evaluationResultsArtifactSchema.parse(parseJson(safeJson)), null, 2)}\n`;
+  return { traces, renderedHtml, json };
+};
+
+type RenderedFiles = Awaited<ReturnType<typeof renderResultFiles>>;
+
+const writeResultFiles = async (directory: string, rendered: RenderedFiles) => {
+  const tracesPath = join(directory, 'traces');
+  await durableDirectory(tracesPath);
+  await Promise.all(
+    rendered.traces.map((trace) =>
+      publish(join(tracesPath, trace.filename), `${JSON.stringify(trace.trace, null, 2)}\n`),
+    ),
+  );
+  await publish(join(directory, 'report.html'), rendered.renderedHtml);
+  await publish(join(directory, 'results.json'), rendered.json);
+};
+
+const writeReceipts = async (
+  directory: string,
+  receipt: {
+    execution: ExecutionResult;
+    revision: string;
+    generatedAt: string;
+    rendered: RenderedFiles;
+  },
+) => {
+  const { execution, revision, generatedAt, rendered } = receipt;
+  await publish(
+    join(directory, 'report-state.json'),
+    `${JSON.stringify(
+      {
+        status: 'available',
+        generated_at: generatedAt,
+        source_signature: reportSourceSignature(
+          execution.status,
+          execution.trials,
+          execution.analysis,
+        ),
+        html_sha256: reportHash(rendered.renderedHtml),
+        results_sha256: reportHash(rendered.json),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  await publish(
+    join(directory, 'manifest.json'),
+    `${JSON.stringify(
+      {
+        revision,
+        execution_id: execution.execution_id,
+        trials: execution.trials.map((entry) => ({
+          trial_id: entry.trial.trial_id,
+          attempt: entry.trial.attempt,
+          grade_id: entry.grade?.grade_id ?? null,
+        })),
+        files: [
+          { path: 'report.html', sha256: reportHash(rendered.renderedHtml) },
+          { path: 'results.json', sha256: reportHash(rendered.json) },
+          ...rendered.traces.map((trace) => ({
+            path: trace.path,
+            sha256: reportHash(`${JSON.stringify(trace.trace, null, 2)}\n`),
+          })),
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+};
+
+const failedArtifacts = (
+  paths: { report: string; results: string },
+  failure: { message: string; hint: string },
+): ResultArtifacts => ({
+  report: { status: 'failed', path: paths.report, ...failure },
+  results: { status: 'failed', path: paths.results, ...failure },
+});
+
+export const writeResultArtifactsFromResults = async (
+  evaluationResults: EvaluationResults,
+  generatedAt: string,
+  options: ArtifactOptions = {},
+): Promise<ResultArtifacts> => {
+  const execution = assertCompleteExecution(evaluationResults);
   const revision = resourceIdSchema.parse(options.revision ?? randomUUID());
   const directory = join(execution.directory, 'results/revisions', revision);
   const reportPath = join(directory, 'report.html');
   const resultsPath = join(directory, 'results.json');
-  const tracesPath = join(directory, 'traces');
   let stage = 'rendering saved results';
   try {
-    const traces = await prepareTraceArtifacts(evaluationResults, generatedAt, {
-      secrets: options.secrets,
-      retainedTraces: options.retainedTraces,
-    });
-    const artifact = toEvaluationResultsArtifact(
-      evaluationResults,
-      generatedAt,
-      new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
-    );
-    const [renderedHtml, artifactJson] = await Promise.all([
-      renderHtmlReport(evaluationResults, generatedAt, {
-        ...options,
-        ...(options.retainedTraces ? { retainedTraces: traces.map((entry) => entry.trace) } : {}),
-      }),
-      Promise.resolve(`${JSON.stringify(artifact, null, 2)}\n`),
-    ]);
-    const safeJson = createDiagnosticRedactor(
-      reportRedactionSecrets(options.secrets ?? []),
-      'structured',
-    )(artifactJson);
-    const json = `${JSON.stringify(evaluationResultsArtifactSchema.parse(parseJson(safeJson)), null, 2)}\n`;
+    const rendered = await renderResultFiles(evaluationResults, generatedAt, options);
     stage = 'writing result artifacts';
-    await durableDirectory(tracesPath);
-    await Promise.all(
-      traces.map((trace) =>
-        publish(join(tracesPath, trace.filename), `${JSON.stringify(trace.trace, null, 2)}\n`),
-      ),
-    );
-    await publish(reportPath, renderedHtml);
-    await publish(resultsPath, json);
+    await writeResultFiles(directory, rendered);
     stage = 'writing the result generation receipt';
-    await publish(
-      join(directory, 'report-state.json'),
-      `${JSON.stringify(
-        {
-          status: 'available',
-          generated_at: generatedAt,
-          source_signature: reportSourceSignature(
-            execution.status,
-            execution.trials,
-            execution.analysis,
-          ),
-          html_sha256: reportHash(renderedHtml),
-          results_sha256: reportHash(json),
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    await publish(
-      join(directory, 'manifest.json'),
-      `${JSON.stringify(
-        {
-          revision,
-          execution_id: execution.execution_id,
-          trials: execution.trials.map((entry) => ({
-            trial_id: entry.trial.trial_id,
-            attempt: entry.trial.attempt,
-            grade_id: entry.grade?.grade_id ?? null,
-          })),
-          files: [
-            { path: 'report.html', sha256: reportHash(renderedHtml) },
-            { path: 'results.json', sha256: reportHash(json) },
-            ...traces.map((trace) => ({
-              path: trace.path,
-              sha256: reportHash(`${JSON.stringify(trace.trace, null, 2)}\n`),
-            })),
-          ],
-        },
-        null,
-        2,
-      )}\n`,
-    );
+    await writeReceipts(directory, { execution, revision, generatedAt, rendered });
     if (options.promote !== false) {
       await publish(
         join(execution.directory, 'results/current.json'),
@@ -133,14 +177,27 @@ export const writeResultArtifactsFromResults = async (
       results: { status: 'available', path: resultsPath, generated_at: generatedAt },
     };
   } catch {
-    const message = `Result artifact generation failed while ${stage} for ${execution.execution_id}. Saved execution and grades are unchanged.`;
-    const hint = `Check that saved results and installed report assets are readable, and that ${directory} is writable with free disk space. Retry result generation with this evaluation and execution ID; no agent execution is needed.`;
-    return {
-      report: { status: 'failed', path: reportPath, message, hint },
-      results: { status: 'failed', path: resultsPath, message, hint },
-    };
+    return failedArtifacts(
+      { report: reportPath, results: resultsPath },
+      {
+        message: `Result artifact generation failed while ${stage} for ${execution.execution_id}. Saved execution and grades are unchanged.`,
+        hint: `Check that saved results and installed report assets are readable, and that ${directory} is writable with free disk space. Retry result generation with this evaluation and execution ID; no agent execution is needed.`,
+      },
+    );
   }
 };
+
+const readFailure = (redactionBlocked: boolean, executionId: string) =>
+  redactionBlocked
+    ? {
+        message:
+          'Public report rendering requires the original redaction values or verified sanitized evidence.',
+        hint: 'Keep private evidence and previous verified reports. Restore matching values privately or use a verified sanitized source before rendering again.',
+      }
+    : {
+        message: `Result artifact generation failed while reading saved results for ${executionId}. Saved execution and grades are unchanged.`,
+        hint: 'Check that the saved execution exists and is readable, then retry result generation; no agent execution is needed.',
+      };
 
 export const writeResultArtifacts = async (
   evaluationId: string,
@@ -160,8 +217,7 @@ export const writeResultArtifacts = async (
     const results = await readResults(
       evaluationId,
       { execution_id: executionId },
-      options.executionDirectory,
-      options.revisions,
+      { executionDirectory: options.executionDirectory, revisions: options.revisions },
     );
     const selected = results.executions[0];
     if (!selected) {
@@ -182,15 +238,9 @@ export const writeResultArtifacts = async (
       options.executionDirectory ?? join(evaluationRoot(evaluationId), 'executions', executionId),
       'results',
     );
-    const message = redactionBlocked
-      ? 'Public report rendering requires the original redaction values or verified sanitized evidence.'
-      : `Result artifact generation failed while reading saved results for ${executionId}. Saved execution and grades are unchanged.`;
-    const hint = redactionBlocked
-      ? 'Keep private evidence and previous verified reports. Restore matching values privately or use a verified sanitized source before rendering again.'
-      : 'Check that the saved execution exists and is readable, then retry result generation; no agent execution is needed.';
-    return {
-      report: { status: 'failed', path: join(directory, 'report.html'), message, hint },
-      results: { status: 'failed', path: join(directory, 'results.json'), message, hint },
-    };
+    return failedArtifacts(
+      { report: join(directory, 'report.html'), results: join(directory, 'results.json') },
+      readFailure(redactionBlocked, executionId),
+    );
   }
 };

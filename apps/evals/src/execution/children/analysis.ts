@@ -81,50 +81,46 @@ try {
       stop.abort();
     });
     const destination = join(input.directory, 'output');
-    const result = await analyzeBundleEvidence(
-      prepared,
-      reviewer,
-      input.model_key ?? input.model_nonce,
-      destination,
-      {
-        analysisId: input.analysis_id,
-        ...('kind' in input.source
-          ? {}
-          : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
-        signal: stop.signal,
-        prepareRuntime: async () => {
-          if (input.provider) {
-            // A provider analysis builds its analyst sandbox from the pinned review recipe.
-            const pinned = await reviewRuntimeRecipe(reviewer);
-            return {
-              image_id: pinned.image,
-              client_version: pinned.clientVersion,
-              rewardkit_version: '0.2.3',
-            };
-          }
-          return prepareReviewRuntime(reviewer, stop.signal);
-        },
-        execute: (job) =>
-          input.provider
-            ? executeProviderReview(
-                { ...job, ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}) },
-                {
-                  directory: input.directory,
-                  python: input.python,
-                  provider: input.provider,
-                },
-              )
-            : executeReview({
-                ...job,
-                ...(input.plan_login_file
-                  ? { planLogin: input.plan_login_file }
-                  : input.model_key
-                    ? {}
-                    : { forwardedModel: { base_url: input.model_base_url } }),
-                scratchRoot: localReviewScratch(input.directory),
-              }),
+    const result = await analyzeBundleEvidence(prepared, reviewer, {
+      credential: input.model_key ?? input.model_nonce,
+      outputDirectory: destination,
+      analysisId: input.analysis_id,
+      ...('kind' in input.source
+        ? {}
+        : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
+      signal: stop.signal,
+      prepareRuntime: async () => {
+        if (input.provider) {
+          // A provider analysis builds its analyst sandbox from the pinned review recipe.
+          const pinned = await reviewRuntimeRecipe(reviewer);
+          return {
+            image_id: pinned.image,
+            client_version: pinned.clientVersion,
+            rewardkit_version: '0.2.3',
+          };
+        }
+        return prepareReviewRuntime(reviewer, stop.signal);
       },
-    );
+      execute: (job) =>
+        input.provider
+          ? executeProviderReview(
+              { ...job, ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}) },
+              {
+                directory: input.directory,
+                python: input.python,
+                provider: input.provider,
+              },
+            )
+          : executeReview({
+              ...job,
+              ...(input.plan_login_file
+                ? { planLogin: input.plan_login_file }
+                : input.model_key
+                  ? {}
+                  : { forwardedModel: { base_url: input.model_base_url } }),
+              scratchRoot: localReviewScratch(input.directory),
+            }),
+    });
     if (result.recovery_required) {
       throw new Error('Analysis transport/capture is uncertain. Preserve its original workspace.');
     }

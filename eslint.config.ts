@@ -386,20 +386,10 @@ export default tseslint.config(
       'apps/evals/src/execution/harbor/record-trial-lifecycle.ts',
       'apps/evals/src/grading/independent/freeze-checks.ts',
       'apps/evals/src/grading/independent/grade-independent-trial.ts',
-      // The install-at-start path (#144 step 6): one branch per source kind and one
-      // record per interface kind; splitting them further would only add indirection.
-      'apps/evals/src/preparation/install/install-plan.ts',
-      'apps/evals/src/preparation/install/stage.ts',
       'apps/evals/src/preparation/projects/build-project.ts',
       // The provider flag pushes this task writer one branch past the complexity
       // limit; the file is split with the other step 13 lint work.
       'apps/evals/src/execution/harbor/write-scenario-tasks.ts',
-      'apps/evals/src/results/analysis/preparation/prepare.ts',
-      'apps/evals/src/results/html/components/render-scenario-table.ts',
-      'apps/evals/src/results/html/render-html-report.ts',
-      'apps/evals/src/results/html/state/report-state.ts',
-      'apps/evals/src/results/read-results.ts',
-      'apps/evals/src/results/write-result-artifacts.ts',
       'apps/evals/src/review/assigned/prepare.ts',
     ],
     rules: {
@@ -453,26 +443,6 @@ export default tseslint.config(
     },
   },
   {
-    // Lint debt allowed during #144: the analysis controller gains the local route without
-    // a structural rewrite of these files (tracked in #359).
-    files: ['apps/evals/src/results/analysis/bundles/analyze.ts'],
-    rules: {
-      complexity: 'off',
-      'max-params': 'off',
-      'max-lines': 'off',
-      'max-lines-per-function': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: the analysis result readers lose the retired recovery
-    // status; their existing complexity and raw JSON reads are fixed separately (tracked in #359).
-    files: [
-      'apps/evals/src/results/analysis/storage.ts',
-      'apps/evals/src/results/analysis/tests/analyze.integration.test.ts',
-    ],
-    rules: { complexity: 'off', 'no-restricted-properties': 'off' },
-  },
-  {
     // Lint debt allowed during #144: the size check is added without rewriting this reader.
     files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
     rules: { 'no-restricted-properties': 'off' },
@@ -488,9 +458,7 @@ export default tseslint.config(
     // files (tracked in #359).
     files: [
       'apps/evals/src/observation/linear/inspector.ts',
-      'apps/evals/src/preparation/docker/containers/engine.ts',
       'apps/evals/src/supervision/controller/files.ts',
-      'apps/evals/src/preparation/docker/containers/arguments.ts',
     ],
     rules: {
       complexity: 'off',
@@ -551,10 +519,7 @@ export default tseslint.config(
     // Lint debt allowed during #144: these three files keep their pre-existing max-params and
     // complexity debt; only the dead price-catalog, prepared-image and loader wording changes here
     // (tracked in #359).
-    files: [
-      'apps/evals/src/execution/errors.ts',
-      'apps/evals/src/preparation/sources/native-executable/inspect-linux-executable.ts',
-    ],
+    files: ['apps/evals/src/execution/errors.ts'],
     rules: {
       complexity: 'off',
       'max-params': 'off',
