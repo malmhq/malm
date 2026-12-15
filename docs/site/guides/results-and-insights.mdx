@@ -1,6 +1,6 @@
 ---
 title: 'Results and insights'
-description: 'Check the outcome, open the report and ask for insights.'
+description: 'Check the outcome, open the report and read the insights.'
 sidebarTitle: 'Results and insights'
 ---
 
@@ -8,13 +8,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/results-and-insights"
-  prompt="Read the results of my Malm eval execution. Download the report into a new folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Ask me before starting Insights, since it uses model tokens. Then suggest one or two concrete changes to my product or eval."
+  prompt="Read the results of my Malm eval execution. Download the report into a new folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Then suggest one or two concrete changes to my product or eval."
 />
 
 ## Check the outcome
 
 ```bash
-malm execution results --evaluation EVAL_ID --execution EXECUTION_ID
+malm execution results EXECUTION_ID
 ```
 
 This prints each trial's grade. Add `--check` to use it in CI:
@@ -51,31 +51,26 @@ The **Trace** tab shows every command and tool call the agent made.
 
 ## Get insights
 
-Insights is an optional AI analysis of a finished execution.
+Insights is an AI analysis of a finished execution. It starts by itself when the report is ready.
 
 ```bash
-malm analysis start --evaluation EVAL_ID --execution EXECUTION_ID --dry-run
-malm analysis start --evaluation EVAL_ID --execution EXECUTION_ID --yes
+malm execution show EXECUTION_ID
+malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./results
 ```
 
-The preview shows the source and analyst. `--yes` starts it.
-
-Then open the result:
-
-```bash
-malm analysis list --evaluation EVAL_ID --execution EXECUTION_ID
-malm analysis show --evaluation EVAL_ID --execution EXECUTION_ID --analysis ANALYSIS_ID --output ./insights
-```
+`show` lists the analysis state, its ID and its error, and the last successful analysis if the latest one failed. `results` and `download` include the report; `download` saves it under `analysis/`.
 
 Good to know:
 
 - Insights never changes your grades. It is saved separately.
+- A rerun, grading again, rendering or any new report starts a new analysis, which uses model tokens, and replaces the old one. That is also how you retry a failed one. A report marked as from an earlier report is not current evidence.
+- `malm execution cancel` also stops an analysis that is still running.
 
 ## Common problems
 
 | Problem                | Fix                                                                          |
 | ---------------------- | ---------------------------------------------------------------------------- |
 | A trial is ungradable  | The evidence is incomplete. Open the trial's Trace to see what was recorded. |
-| Results say incomplete | Run `malm execution watch` until the execution finishes.                     |
+| Results say incomplete | Run `malm execution show EXECUTION_ID --watch` until the execution finishes. |
 
 More in [Troubleshooting](/reference/troubleshooting).

@@ -58,10 +58,12 @@ retry of a trial is a new **attempt** with the same trial ID.
    of that provider through Harbor, and the provider's proxy adds the model key.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
-9. **Analysis (optional).** `malm analysis start` asks a model for a
-   report-level summary (`apps/api/src/evals/analysis/`). The analyst follows
-   the same rule as a review: a controller-local child that uses a container on
-   the controller's Docker daemon, or the organization's provider sandbox.
+9. **Analysis.** Committing a report queues one analysis, by the first agent,
+   that asks a model for a report-level summary (`apps/api/src/evals/analysis/`).
+   A later report from a rerun, grade or render replaces it, and cancelling the
+   execution stops it. The analyst follows the same rule as a review: a
+   controller-local child that uses a container on the controller's Docker
+   daemon, or the organization's provider sandbox.
 
 ## Saved actions
 
