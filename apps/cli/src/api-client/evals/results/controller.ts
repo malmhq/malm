@@ -66,13 +66,11 @@ const selectedTrialIds = (context: Evidence, selection: SelectionManifest, ids: 
   const selected = [...ids];
   if (!selected.length) {
     for (let offset = 0; offset < selection.count; offset += 250) {
-      const batch = trialSelectionBatch(
-        context.execution.id,
-        context.execution.config_snapshot,
-        selection,
+      const batch = trialSelectionBatch(context.execution.id, context.execution.config_snapshot, {
+        manifest: selection,
         offset,
-        250,
-      );
+        limit: 250,
+      });
       for (const trial of batch) {
         selected.push(trial.trial_id);
       }
@@ -98,9 +96,11 @@ const readSelectedAttempt = async (
     throw apiClientError('SAVED_SELECTION_INVALID', 'Select trial IDs from the frozen execution.');
   }
   const trial = await requestApiJson(
-    context.account.origin,
-    context.account.key,
-    `${context.root}/trials/${encodeURIComponent(id)}`,
+    {
+      origin: context.account.origin,
+      key: context.account.key,
+      path: `${context.root}/trials/${encodeURIComponent(id)}`,
+    },
     executionTrialPageSchema.shape.items.element,
     { maxBytes: 16384, timeoutMs: null, signal: request.signal },
   );
@@ -151,9 +151,11 @@ export const readControllerResultPage = async (read: ControllerPageRead) => {
   const { context, reference } = read;
   const cursor = Buffer.from(canonicalJson(toJsonValue(reference)).bytes).toString('base64url');
   const response = await requestApiJson(
-    context.account.origin,
-    context.account.key,
-    `${context.root}/result-pages?baseline=${read.baseline}&cursor=${cursor}`,
+    {
+      origin: context.account.origin,
+      key: context.account.key,
+      path: `${context.root}/result-pages?baseline=${read.baseline}&cursor=${cursor}`,
+    },
     controllerResultPageResponseSchema,
     { maxBytes: nativeCheckpointLimits.metadata + 1024, timeoutMs: null, signal: read.signal },
   );

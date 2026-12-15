@@ -92,9 +92,9 @@ test.each([null, '20000000-0000-4000-8000-000000000002'])(
     });
     await writeLocalJson(path, toJsonValue({ ...config, name: 'Changed' }));
     const changed = await inspectSkills(directory, packageRoot);
-    const wrongAccount = await inspectSkills(directory, packageRoot, 'eval.json', {
-      profile: 'another',
-      apiOrigin: 'https://other.example.com',
+    const wrongAccount = await inspectSkills(directory, packageRoot, {
+      config: 'eval.json',
+      account: { profile: 'another', apiOrigin: 'https://other.example.com' },
     });
     expect({
       changed: changed.next_action,

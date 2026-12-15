@@ -7,6 +7,68 @@ import { gradingObservationsSchema } from '../../evidence/observations.schema.ts
 import { readCliInvocations } from '../../evidence/cli-recorder/read-cli-invocations.ts';
 import { checkCommandResult } from './check-command-result.ts';
 
+const cliRequirement = (sample: { fields: boolean; requireZero: boolean }) => {
+  const requirement = evalRequirementSchema.parse({
+    id: 'logs',
+    kind: 'cli',
+    match: { any_of: [{ prefix: ['example', 'inspect'], flags: ['--logs'] }] },
+    expect: {
+      output_contains: ['ERR_BUILD'],
+      ...(sample.fields ? { output: [{ kind: 'equals', path: ['state'], value: 'READY' }] } : {}),
+      ...(sample.requireZero ? { exit_code: 0 } : {}),
+    },
+  });
+  if (requirement.kind !== 'cli') {
+    throw new Error('Expected CLI requirement');
+  }
+  return requirement;
+};
+
+const recordedObservations = (recorded: Awaited<ReturnType<typeof readCliInvocations>>) =>
+  gradingObservationsSchema.parse({
+    shell: [],
+    cli: recorded?.calls,
+    mcp: [],
+    files: [],
+    call_coverage: recorded?.coverage,
+    call_count_evidence: [{ path: 'cli' }],
+    limitations: [],
+  });
+
+const expectedSummary = (sample: { fields: boolean; stderr: string | null; verdict: string }) => ({
+  verdict: sample.verdict,
+  output: sample.fields ? { state: 'READY' } : '',
+  json_valid: sample.fields,
+  output_complete: true,
+  coverage: sample.stderr === null ? 'partial' : 'complete',
+});
+
+const writeRecordedCall = async (
+  root: string,
+  sample: { exit: number; stdout: string; stderr: string | null },
+) => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  await mkdir(join(root, 'cli'));
+  await writeFile(
+    join(root, `cli/${id}.json`),
+    JSON.stringify({
+      id,
+      command: ['example', 'inspect', '--logs'],
+      cwd: '/work',
+      started_at: '2026-10-24T12:00:00.000Z',
+      finished_at: '2026-10-24T12:00:01.000Z',
+      pid: 1,
+      exit_code: sample.exit,
+      signal: null,
+      error: null,
+    }),
+  );
+  await writeFile(join(root, `cli/${id}.stdout`), sample.stdout);
+  if (sample.stderr !== null) {
+    await writeFile(join(root, `cli/${id}.stderr`), sample.stderr);
+  }
+};
+
 test('missing CLI invocations retain the inspected ledger as evidence', () => {
   const requirement = {
     id: 'logs',
@@ -90,50 +152,11 @@ test.each([
   },
 ])('recorded CLI text grading: $name', async (sample) => {
   const root = await mkdtemp(join(tmpdir(), 'malm-stream-grading-'));
-  const id = '00000000-0000-4000-8000-000000000001';
   try {
-    await mkdir(join(root, 'cli'));
-    await writeFile(
-      join(root, `cli/${id}.json`),
-      JSON.stringify({
-        id,
-        command: ['example', 'inspect', '--logs'],
-        cwd: '/work',
-        started_at: '2026-10-24T12:00:00.000Z',
-        finished_at: '2026-10-24T12:00:01.000Z',
-        pid: 1,
-        exit_code: sample.exit,
-        signal: null,
-        error: null,
-      }),
-    );
-    await writeFile(join(root, `cli/${id}.stdout`), sample.stdout);
-    if (sample.stderr !== null) {
-      await writeFile(join(root, `cli/${id}.stderr`), sample.stderr);
-    }
-    const recorded = await readCliInvocations(root, 'cli', 'example', false);
-    const requirement = evalRequirementSchema.parse({
-      id: 'logs',
-      kind: 'cli',
-      match: { any_of: [{ prefix: ['example', 'inspect'], flags: ['--logs'] }] },
-      expect: {
-        output_contains: ['ERR_BUILD'],
-        ...(sample.fields ? { output: [{ kind: 'equals', path: ['state'], value: 'READY' }] } : {}),
-        ...(sample.requireZero ? { exit_code: 0 } : {}),
-      },
-    });
-    if (requirement.kind !== 'cli') {
-      throw new Error('Expected CLI requirement');
-    }
-    const observations = gradingObservationsSchema.parse({
-      shell: [],
-      cli: recorded?.calls,
-      mcp: [],
-      files: [],
-      call_coverage: recorded?.coverage,
-      call_count_evidence: [{ path: 'cli' }],
-      limitations: [],
-    });
+    await writeRecordedCall(root, sample);
+    const recorded = await readCliInvocations(root, 'cli', { command: 'example', active: false });
+    const requirement = cliRequirement(sample);
+    const observations = recordedObservations(recorded);
     const finding = checkCommandResult(requirement, [requirement], observations);
     expect({
       verdict: finding.verdict,
@@ -141,13 +164,7 @@ test.each([
       json_valid: observations.cli[0]?.json_valid,
       output_complete: observations.cli[0]?.output_complete,
       coverage: recorded?.coverage,
-    }).toStrictEqual({
-      verdict: sample.verdict,
-      output: sample.fields ? { state: 'READY' } : '',
-      json_valid: sample.fields,
-      output_complete: true,
-      coverage: sample.stderr === null ? 'partial' : 'complete',
-    });
+    }).toStrictEqual(expectedSummary(sample));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

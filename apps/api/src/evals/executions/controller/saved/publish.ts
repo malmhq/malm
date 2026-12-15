@@ -121,7 +121,7 @@ const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) 
   const { run, trial } = site;
   const body = canonicalJson(toJsonValue(manifest));
   const ref = {
-    key: controllerSavedKey(run.scope, trial.trial_id, trial.attempt, body.hash),
+    key: controllerSavedKey(run.scope, trial, body.hash),
     sha256: body.hash,
     bytes: body.bytes.length,
   };

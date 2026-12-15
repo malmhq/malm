@@ -37,13 +37,13 @@ const readBaseline = async (site: SavedTrialSite) => {
     return null;
   }
   await grantSavedTransfer(site, trial.baseline_checkpoint.bytes);
-  return readControllerSavedMetadata(
-    run.store,
-    run.config.S3_BUCKET,
-    trial.baseline_checkpoint,
-    controllerSavedTrialCheckpointSchema,
-    run.signal,
-  );
+  return readControllerSavedMetadata({
+    store: run.store,
+    bucket: run.config.S3_BUCKET,
+    ref: trial.baseline_checkpoint,
+    schema: controllerSavedTrialCheckpointSchema,
+    signal: run.signal,
+  });
 };
 
 /** Stage the observation copies once, into whatever tree the trial grades by then. */
@@ -76,13 +76,13 @@ const observer = (
 export const readSavedInputs = async (site: SavedTrialSite) => {
   const { run, trial } = site;
   await grantSavedTransfer(site, trial.native_checkpoint.bytes);
-  const source = await readControllerSavedMetadata(
-    run.store,
-    run.config.S3_BUCKET,
-    trial.native_checkpoint,
-    controllerTrialCheckpointSchema,
-    run.signal,
-  );
+  const source = await readControllerSavedMetadata({
+    store: run.store,
+    bucket: run.config.S3_BUCKET,
+    ref: trial.native_checkpoint,
+    schema: controllerTrialCheckpointSchema,
+    signal: run.signal,
+  });
   const baseline = await readBaseline(site);
   const invocation = controllerSavedGradeInvocationSchema.parse({
     protocol: 'controller_saved_grade_v1',

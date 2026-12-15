@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { z } from 'zod';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
+import { parseJson } from '@malm/contracts';
 import { CliError, type CliErrorCode } from '../errors.ts';
 import { cliVersionHeaders } from './client.ts';
 import {
@@ -49,18 +50,15 @@ const loginCancelled = () =>
     exitCode: 130,
   });
 
-/**
- * Signs in through the server's built-in device grant. Returns `undefined` when the
- * API answers 404, which means built-in auth is not configured for it; every other
- * failure is reported rather than silently falling back to another flow.
- */
-export const builtInDeviceLogin = async (
-  apiOrigin: string,
-  showCode: (url: string, code: string) => void,
-  signal?: AbortSignal,
-): Promise<DeviceTokens | undefined> => {
-  const client = createHttpClient(apiOrigin);
-  const post = async (path: string, body: Record<string, string>, abort?: AbortSignal) => {
+type DevicePost = (
+  path: string,
+  body: Record<string, string>,
+  abort?: AbortSignal,
+) => Promise<{ status: number; body: unknown }>;
+
+const devicePoster =
+  (client: ReturnType<typeof createHttpClient>): DevicePost =>
+  async (path, body, abort) => {
     const response = await client(path, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -71,79 +69,113 @@ export const builtInDeviceLogin = async (
     const text = (await readHttpBody(response.body, 65536)).toString('utf8');
     let parsed: unknown;
     try {
-      parsed = text.length === 0 ? undefined : JSON.parse(text);
+      parsed = text.length === 0 ? undefined : parseJson(text);
     } catch {
       parsed = undefined;
     }
     return { status: response.status, body: parsed };
   };
+
+/** Requests the device code; `undefined` means the API has no built-in auth (404). */
+const startDeviceCode = async (post: DevicePost, signal: AbortSignal | undefined) => {
+  const start = await post('/api/auth/device/code', { client_id: BUILT_IN_CLIENT_ID }, signal);
+  // Only a 404 means "no built-in auth here"; the body need not be ours, so decide
+  // before parsing and never let a gateway page hide that answer.
+  if (start.status === 404) {
+    return undefined;
+  }
+  if (start.status !== 200) {
+    throw loginError(
+      'DEVICE_LOGIN_UNAVAILABLE',
+      `This API did not start the built-in device login (HTTP ${String(start.status)}).`,
+    );
+  }
+  if (start.body === undefined) {
+    throw loginError(
+      'DEVICE_LOGIN_UNAVAILABLE',
+      'The API answered the device login with an unreadable response.',
+    );
+  }
+  return builtInDeviceCodeSchema.parse(start.body);
+};
+
+/** Reads a failed poll: `'wait'` and `'slow'` keep polling, everything else throws. */
+const pollVerdict = (polled: { status: number; body: unknown }): 'wait' | 'slow' => {
+  const decoded = deviceErrorSchema.safeParse(polled.body);
+  if (!decoded.success) {
+    // A throttled or failed poll is not a verdict on the code; say what happened.
+    throw loginError(
+      'DEVICE_LOGIN_UNAVAILABLE',
+      `The API answered the device login poll with HTTP ${String(polled.status)}.`,
+    );
+  }
+  const { error } = decoded.data;
+  if (error === 'authorization_pending') {
+    return 'wait';
+  }
+  if (error === 'slow_down') {
+    return 'slow';
+  }
+  if (error === 'expired_token') {
+    throw loginCodeExpired();
+  }
+  if (error === 'access_denied') {
+    throw new CliError({
+      code: 'DEVICE_LOGIN_DENIED',
+      message: 'Login was denied.',
+      hint: 'Run malm login again and approve the code in the browser.',
+    });
+  }
+  throw loginError(
+    'DEVICE_LOGIN_REJECTED',
+    'The API refused this device code. Run malm login again.',
+  );
+};
+
+const pollForTokens = async (
+  post: DevicePost,
+  code: z.infer<typeof builtInDeviceCodeSchema>,
+  signal: AbortSignal | undefined,
+): Promise<DeviceTokens> => {
+  const deadline = Date.now() + code.expires_in * 1000;
+  let interval = code.interval * 1000;
+  for (;;) {
+    await sleep(interval, undefined, signal === undefined ? {} : { signal });
+    if (Date.now() >= deadline) {
+      throw loginCodeExpired();
+    }
+    const polled = await post(
+      '/api/auth/cli/token',
+      { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
+      signal,
+    );
+    if (polled.status === 200) {
+      return toDeviceTokens(builtInTokenPairSchema.parse(polled.body));
+    }
+    if (pollVerdict(polled) === 'slow') {
+      interval += SLOW_DOWN_MILLISECONDS;
+    }
+  }
+};
+
+/**
+ * Signs in through the server's built-in device grant. Returns `undefined` when the
+ * API answers 404, which means built-in auth is not configured for it; every other
+ * failure is reported rather than silently falling back to another flow.
+ */
+export const builtInDeviceLogin = async (
+  apiOrigin: string,
+  showCode: (url: string, code: string) => void,
+  signal?: AbortSignal,
+): Promise<DeviceTokens | undefined> => {
+  const post = devicePoster(createHttpClient(apiOrigin));
   try {
-    const start = await post('/api/auth/device/code', { client_id: BUILT_IN_CLIENT_ID }, signal);
-    // Only a 404 means "no built-in auth here"; the body need not be ours, so decide
-    // before parsing and never let a gateway page hide that answer.
-    if (start.status === 404) {
+    const code = await startDeviceCode(post, signal);
+    if (code === undefined) {
       return undefined;
     }
-    if (start.status !== 200) {
-      throw loginError(
-        'DEVICE_LOGIN_UNAVAILABLE',
-        `This API did not start the built-in device login (HTTP ${String(start.status)}).`,
-      );
-    }
-    if (start.body === undefined) {
-      throw loginError(
-        'DEVICE_LOGIN_UNAVAILABLE',
-        'The API answered the device login with an unreadable response.',
-      );
-    }
-    const code = builtInDeviceCodeSchema.parse(start.body);
     showCode(code.verification_uri, code.user_code);
-    const deadline = Date.now() + code.expires_in * 1000;
-    let interval = code.interval * 1000;
-    for (;;) {
-      await sleep(interval, undefined, signal === undefined ? {} : { signal });
-      if (Date.now() >= deadline) {
-        throw loginCodeExpired();
-      }
-      const polled = await post(
-        '/api/auth/cli/token',
-        { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
-        signal,
-      );
-      if (polled.status === 200) {
-        return toDeviceTokens(builtInTokenPairSchema.parse(polled.body));
-      }
-      const decoded = deviceErrorSchema.safeParse(polled.body);
-      if (!decoded.success) {
-        // A throttled or failed poll is not a verdict on the code; say what happened.
-        throw loginError(
-          'DEVICE_LOGIN_UNAVAILABLE',
-          `The API answered the device login poll with HTTP ${String(polled.status)}.`,
-        );
-      }
-      const { error } = decoded.data;
-      if (error === 'authorization_pending') {
-        continue;
-      }
-      if (error === 'slow_down') {
-        interval += SLOW_DOWN_MILLISECONDS;
-        continue;
-      }
-      if (error === 'expired_token') {
-        throw loginCodeExpired();
-      }
-      if (error === 'access_denied') {
-        throw new CliError({
-          code: 'DEVICE_LOGIN_DENIED',
-          message: 'Login was denied.',
-          hint: 'Run malm login again and approve the code in the browser.',
-        });
-      }
-      throw loginError(
-        'DEVICE_LOGIN_REJECTED',
-        'The API refused this device code. Run malm login again.',
-      );
-    }
+    return await pollForTokens(post, code, signal);
   } catch (error) {
     if (error instanceof CliError) {
       throw error;
@@ -176,7 +208,7 @@ export const refreshDeviceTokens = async (
     if (response.status !== 200) {
       let refused: unknown;
       try {
-        refused = JSON.parse(text);
+        refused = parseJson(text);
       } catch {
         refused = undefined;
       }
@@ -196,7 +228,7 @@ export const refreshDeviceTokens = async (
         details: { status: response.status },
       });
     }
-    return toDeviceTokens(builtInTokenPairSchema.parse(JSON.parse(text)));
+    return toDeviceTokens(builtInTokenPairSchema.parse(parseJson(text)));
   } catch (error) {
     if (error instanceof CliError) {
       throw error;

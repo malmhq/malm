@@ -73,7 +73,7 @@ test('empty project status is read-only and distinguishes missing configuration 
 test('missing setup returns an initialization action without installing files or contacting cloud', async () => {
   const operation = vi.fn();
   await expect(
-    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), operation),
+    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), { operation }),
   ).rejects.toMatchObject({
     code: 'EVAL_CONFIG_MISSING',
     details: {
@@ -93,7 +93,7 @@ test('invalid JSON setup changes nothing on disk', async () => {
   await writeFile(join(directory, 'eval.json'), '{ "name": ');
   const operation = vi.fn();
   await expect(
-    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), operation),
+    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), { operation }),
   ).rejects.toMatchObject({ code: 'LOCAL_JSON_INVALID' });
   expect({ calls: operation.mock.calls, files: await readdir(directory) }).toStrictEqual({
     calls: [],

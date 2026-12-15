@@ -5,12 +5,9 @@ import { inputUploadPlanSchema } from '@malm/eval-contracts';
 
 export const reserveTransfer = async (
   client: Transaction,
-  orgId: string,
-  uploadId: string,
-  bytes: number,
-  _token: string,
-  operations = 2,
+  reservation: { orgId: string; uploadId: string; bytes: number; operations?: number },
 ) => {
+  const { orgId, uploadId, bytes, operations = 2 } = reservation;
   const rows = await client
     .select({ state: uploads.state, completed_at: uploads.completed_at })
     .from(uploads)

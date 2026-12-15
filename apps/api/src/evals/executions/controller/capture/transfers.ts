@@ -8,19 +8,22 @@ import type { ObjectStore } from '@malm/object-storage';
 import type { checkpointFileSchema } from '@malm/eval-contracts';
 import { openCaptureFile } from './files.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
-export const stageCapturedFiles = async (
-  store: ObjectStore,
-  bucket: string,
-  transfer: {
-    prefix: string;
-    staging: string;
-    grant: (bytes: number, operations: number) => Promise<void>;
-  },
-  directory: string,
-  files: z.infer<typeof checkpointFileSchema>[],
-  signal: AbortSignal,
-) => {
-  const prefix = transfer.prefix;
+
+type CheckpointFile = z.infer<typeof checkpointFileSchema>;
+type Transfer = {
+  prefix: string;
+  staging: string;
+  grant: (bytes: number, operations: number) => Promise<void>;
+};
+type Request = {
+  store: ObjectStore;
+  bucket: string;
+  transfer: Transfer;
+  directory: string;
+  signal: AbortSignal;
+};
+
+const ensurePrivateDirectory = async (directory: string) => {
   await mkdir(directory, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'EEXIST') {
       throw error;
@@ -35,79 +38,94 @@ export const stageCapturedFiles = async (
   ) {
     throw new Error('Saved source staging is not privately owned.');
   }
-  // A crashed attempt may have handed this tree to the runtime already. Take it
-  // back before creating anything inside it; callers seal it again before a child
-  // runs.
-  await reclaimTreeFromRuntime(directory);
-  for (const file of files) {
-    signal.throwIfAborted();
-    const target = join(directory, file.path);
-    await mkdir(dirname(target), { mode: 0o700, recursive: true });
-    const existing = await lstat(target).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') {
-        throw error;
-      }
-      return null;
-    });
-    if (existing) {
-      const source = await openCaptureFile(directory, file.path, file.bytes);
-      try {
-        if (sha256(await source.readFile()) !== file.sha256) {
-          throw new Error('Previously staged source bytes changed.');
-        }
-      } finally {
-        await source.close();
-      }
-      continue;
+};
+
+const verifyStagedFile = async (directory: string, file: CheckpointFile) => {
+  const source = await openCaptureFile(directory, file.path, file.bytes);
+  try {
+    if (sha256(await source.readFile()) !== file.sha256) {
+      throw new Error('Previously staged source bytes changed.');
     }
-    await transfer.grant(file.bytes, 1);
-    const pending = join(dirname(target), '.saved-input-' + randomUUID() + '.pending');
-    const output = await open(
-      pending,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-      0o440,
-    );
-    try {
-      const source = await store.readVerified(
-        { bucket, key: `${prefix}/objects/${file.sha256}`, ...file },
-        signal,
-      );
-      try {
-        await output.writeFile(source, { signal });
-      } finally {
-        source.destroy();
-      }
-      await output.chown(0, 2000);
-      await output.sync();
-      await link(pending, target);
-      const folder = await open(
-        dirname(target),
-        constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-      );
-      try {
-        await folder.sync();
-      } finally {
-        await folder.close();
-      }
-    } finally {
-      await output.close();
-      await unlink(pending);
-    }
+  } finally {
+    await source.close();
   }
 };
 
-export const uploadCapturedFile = async (
-  store: ObjectStore,
-  bucket: string,
-  transfer: {
-    prefix: string;
-    staging: string;
-    grant: (bytes: number, operations: number) => Promise<void>;
-  },
-  directory: string,
-  file: z.infer<typeof checkpointFileSchema>,
-  signal: AbortSignal,
+const syncDirectory = async (path: string) => {
+  const folder = await open(
+    path,
+    constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+  );
+  try {
+    await folder.sync();
+  } finally {
+    await folder.close();
+  }
+};
+
+const writePending = async (
+  request: Request & { file: CheckpointFile },
+  pending: string,
+  target: string,
 ) => {
+  const { store, bucket, transfer, signal, file } = request;
+  const output = await open(
+    pending,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+    0o440,
+  );
+  try {
+    const source = await store.readVerified(
+      { bucket, key: `${transfer.prefix}/objects/${file.sha256}`, ...file },
+      signal,
+    );
+    try {
+      await output.writeFile(source, { signal });
+    } finally {
+      source.destroy();
+    }
+    await output.chown(0, 2000);
+    await output.sync();
+    await link(pending, target);
+    await syncDirectory(dirname(target));
+  } finally {
+    await output.close();
+    await unlink(pending);
+  }
+};
+
+const stageFile = async (request: Request, file: CheckpointFile) => {
+  request.signal.throwIfAborted();
+  const target = join(request.directory, file.path);
+  await mkdir(dirname(target), { mode: 0o700, recursive: true });
+  const existing = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') {
+      throw error;
+    }
+    return null;
+  });
+  if (existing) {
+    await verifyStagedFile(request.directory, file);
+    return;
+  }
+  await request.transfer.grant(file.bytes, 1);
+  const pending = join(dirname(target), '.saved-input-' + randomUUID() + '.pending');
+  await writePending({ ...request, file }, pending, target);
+};
+
+export const stageCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
+  await ensurePrivateDirectory(request.directory);
+  // A crashed attempt may have handed this tree to the runtime already. Take it
+  // back before creating anything inside it; callers seal it again before a child
+  // runs.
+  await reclaimTreeFromRuntime(request.directory);
+  for (const file of request.files) {
+    await stageFile(request, file);
+  }
+};
+
+export const uploadCapturedFile = async (request: Request & { file: CheckpointFile }) => {
+  const { store, bucket, transfer, directory, file, signal } = request;
   const prefix = transfer.prefix;
   const staging = `${prefix}/staging/${transfer.staging}/${file.sha256}`;
   const handle = await openCaptureFile(directory, file.path, file.bytes);

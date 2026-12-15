@@ -62,12 +62,12 @@ export const analysisRoutes = (
         );
         const transfer = requestTransferSignal(request, reply);
         try {
-          const { manifest, prefix } = await readAnalysisCheckpoint(
+          const { manifest, prefix } = await readAnalysisCheckpoint({
             store,
             bucket,
             row,
-            transfer.signal,
-          );
+            signal: transfer.signal,
+          });
           if (!artifact) {
             return await reply.header('Cache-Control', 'private, no-store').send(manifest);
           }

@@ -86,6 +86,19 @@
     }
     remember({ evidence: null, trial: null });
   });
+  const findSource = (evidence, trial) => {
+    if (evidence) {
+      return Array.from(document.querySelectorAll('[data-analysis-evidence]')).find(
+        (item) => item.dataset.analysisEvidence === evidence && item.dataset.openAttempt === trial,
+      );
+    }
+    if (trial) {
+      return Array.from(document.querySelectorAll('[data-open-attempt]')).find(
+        (item) => item.dataset.openAttempt === trial,
+      );
+    }
+    return null;
+  };
   const restore = () => {
     const params = new URLSearchParams(location.hash.slice(1));
     applying = true;
@@ -94,18 +107,7 @@
     if (finding) {
       document.getElementById(finding)?.scrollIntoView({ block: 'nearest' });
     }
-    const evidence = params.get('evidence');
-    const trial = params.get('trial');
-    const source = evidence
-      ? Array.from(document.querySelectorAll('[data-analysis-evidence]')).find(
-          (item) =>
-            item.dataset.analysisEvidence === evidence && item.dataset.openAttempt === trial,
-        )
-      : trial
-        ? Array.from(document.querySelectorAll('[data-open-attempt]')).find(
-            (item) => item.dataset.openAttempt === trial,
-          )
-        : null;
+    const source = findSource(params.get('evidence'), params.get('trial'));
     if (source) {
       window.openMalmEvidence?.(source);
     } else if (dialog.open) {

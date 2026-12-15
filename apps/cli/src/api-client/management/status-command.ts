@@ -199,17 +199,15 @@ export const registerStatusCommand = (
     .option('--project-dir <directory>', 'Project directory to inspect')
     .action(async (raw: z.input<typeof managementOptionsSchema>) => {
       const query = managementOptionsSchema.parse(raw);
-      const local = await inspectSkills(
-        query.projectDir ?? process.cwd(),
-        packageRoot,
-        query.config,
-        {
+      const local = await inspectSkills(query.projectDir ?? process.cwd(), packageRoot, {
+        config: query.config,
+        account: {
           ...options(),
           profile:
             program.getOptionValueSource('profile') === 'default' ? undefined : options().profile,
           allowLoopbackHttp: options().allowLoopbackHttp || undefined,
         },
-      );
+      });
       const api_access = await signInStatus(options());
       const step = local.pending_synchronization ? null : await serverStep(api_access, options());
       const result = {

@@ -52,7 +52,10 @@ type Operation = {
 export const secretPath = (account: SecretAccount, suffix = '') =>
   `/v1/orgs/${account.identity.organization.id}/secrets${suffix}`;
 export const listSecrets = (account: SecretAccount) =>
-  requestApiJson(account.origin, account.key, secretPath(account), secretListSchema);
+  requestApiJson(
+    { origin: account.origin, key: account.key, path: secretPath(account) },
+    secretListSchema,
+  );
 export const selectSecret = async (account: SecretAccount, name: string) =>
   (await listSecrets(account)).items.find((item) => item.name === name);
 const accountBinding = (account: SecretAccount) => ({
@@ -152,9 +155,11 @@ const sendOperation = async (
   const { path, pending } = operation;
   try {
     const result = await requestApiJson(
-      account.origin,
-      account.key,
-      secretPath(account, operation.action === 'add' ? '' : `/${pending.id}`),
+      {
+        origin: account.origin,
+        key: account.key,
+        path: secretPath(account, operation.action === 'add' ? '' : `/${pending.id}`),
+      },
       secretMetadataSchema,
       operationRequest(operation, pending, value),
     );

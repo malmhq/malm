@@ -34,7 +34,9 @@ test('retained system and environment context is visible, while absent instructi
 });
 
 test('environment context shows only the saved working directory and escapes its content', () => {
-  const output = renderRecordedTrace(trajectory([]), [], '', '/custom/<workspace>');
+  const output = renderRecordedTrace(trajectory([]), [], {
+    workingDirectory: '/custom/<workspace>',
+  });
   expect(output).toMatch(
     /Environment context[\s\S]*Working directory[\s\S]*\/custom\/&lt;workspace&gt;/u,
   );
@@ -48,8 +50,7 @@ test('saved environment follows opening instructions and precedes the user task'
       { step_id: 2, source: 'user', message: 'Recorded task' },
     ]),
     [],
-    '',
-    '/recorded',
+    { workingDirectory: '/recorded' },
   );
   expect(output).toMatch(/Recorded instructions[\s\S]*Environment context[\s\S]*Recorded task/u);
 });
@@ -287,7 +288,7 @@ test('renderTrace refuses to render when redaction metadata is malformed and no 
     expect(output).toMatch(/Trace unavailable/u);
     expect(output).not.toMatch(/leaked-secret/u);
     // The same evidence renders when the caller supplies an explicit safe redaction list.
-    const explicit = await renderTrace(directory, entry, '', undefined, ['leaked-secret']);
+    const explicit = await renderTrace(directory, entry, { secrets: ['leaked-secret'] });
     expect(explicit).toMatch(/REDACTED/u);
     expect(explicit).not.toMatch(/leaked-secret/u);
   } finally {

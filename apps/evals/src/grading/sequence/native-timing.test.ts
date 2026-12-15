@@ -92,19 +92,23 @@ test('nested Codex MCP calls use retained execution times without invocation rec
         join(root, 'agent/sessions/session.jsonl'),
         records.map((r) => JSON.stringify(r)).join('\n'),
       );
-      const observations = await readCallObservations(
-        root,
+      const observations = await readCallObservations({
+        directory: root,
         path,
-        { kind: 'mcp-stdio', server_name: 'example', command: 'example' },
-        false,
-        'codex',
-      );
-      const grade = gradeTrial(
-        'run',
-        'trial',
-        { id: 'nested', prompt: 'Read records.', requirements },
-        gradingObservationsSchema.parse({ ...observations, files: [], call_count_evidence: [] }),
-      ).grade;
+        target: { kind: 'mcp-stdio', server_name: 'example', command: 'example' },
+        active: false,
+        agent: 'codex',
+      });
+      const grade = gradeTrial({
+        runId: 'run',
+        trialId: 'trial',
+        scenario: { id: 'nested', prompt: 'Read records.', requirements },
+        observations: gradingObservationsSchema.parse({
+          ...observations,
+          files: [],
+          call_count_evidence: [],
+        }),
+      }).grade;
       expect({
         coverage: observations.call_coverage,
         limitations: observations.limitations,

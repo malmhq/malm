@@ -108,14 +108,13 @@ test('one attempt is read by its attempt number', async () => {
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toStrictEqual(attemptSummary);
-  expect(mocks.readTrialAttempt).toHaveBeenCalledWith(
-    tenantClient(),
+  expect(mocks.readTrialAttempt).toHaveBeenCalledWith(tenantClient(), {
     org,
     evaluation,
     execution,
     trial,
-    1,
-  );
+    attempt: 1,
+  });
 });
 
 test('one grade is read by its grade id', async () => {
@@ -127,15 +126,14 @@ test('one grade is read by its grade id', async () => {
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toStrictEqual(gradeSummary);
-  expect(mocks.readTrialGrade).toHaveBeenCalledWith(
-    tenantClient(),
+  expect(mocks.readTrialGrade).toHaveBeenCalledWith(tenantClient(), {
     org,
     evaluation,
     execution,
     trial,
-    1,
+    attempt: 1,
     gradeId,
-  );
+  });
 });
 
 test('another organization cannot read an attempt or grade by id', async () => {

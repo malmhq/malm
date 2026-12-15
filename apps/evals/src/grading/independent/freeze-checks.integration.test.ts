@@ -86,12 +86,12 @@ const freeze = async (
     directory: fixture.directory,
     record,
     trial,
-    raw: gradeTrial(
-      record.execution_id,
-      trial.trial_id,
+    raw: gradeTrial({
+      runId: record.execution_id,
+      trialId: trial.trial_id,
       scenario,
-      await readGradingEvidence(fixture.directory, record, trial),
-    ),
+      observations: await readGradingEvidence(fixture.directory, record, trial),
+    }),
     body,
     frozen: frozenChecksSchema.parse(parseJson(body)),
     manifest: await readFile(join(fixture.directory, state.snapshot.path, 'manifest.json'), 'utf8'),

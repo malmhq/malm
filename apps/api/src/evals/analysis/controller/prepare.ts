@@ -29,14 +29,14 @@ const frozenAnalysisInput = async (job: AnalysisJob, observed: ObservedAnalysis)
   const path = join(job.root, 'input.json');
   let frozen = await optionalControllerFact(path, analysisIntentSchema);
   if (!frozen) {
-    const invocation = await stageAnalysisInputs(
-      job.pool,
-      job.store,
-      job.config.S3_BUCKET,
-      observed,
-      job.directory,
-      job.prepareSignal,
-    );
+    const invocation = await stageAnalysisInputs({
+      pool: job.pool,
+      store: job.store,
+      bucket: job.config.S3_BUCKET,
+      row: observed,
+      directory: job.directory,
+      signal: job.prepareSignal,
+    });
     if (Buffer.byteLength(JSON.stringify(invocation)) > 900 * 1024) {
       throw new Error('Analysis source metadata exceeds the durable input-record allowance.');
     }

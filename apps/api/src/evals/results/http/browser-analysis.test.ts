@@ -169,12 +169,13 @@ test('a member downloads the analysis report as an attachment', async () => {
   expect(response.rawPayload).toStrictEqual(Buffer.from(html));
   expect(member).toHaveBeenCalledWith(externalOrg, userId);
   expect(mocks.readAnalysis).toHaveBeenLastCalledWith(tenantClient(), org, analysis);
-  expect(mocks.readAnalysisCheckpoint).toHaveBeenLastCalledWith(
+  const anySignal: unknown = expect.any(AbortSignal);
+  expect(mocks.readAnalysisCheckpoint).toHaveBeenLastCalledWith({
     store,
     bucket,
     row,
-    expect.any(AbortSignal),
-  );
+    signal: anySignal,
+  });
   expect(readVerified).toHaveBeenLastCalledWith(
     { bucket, key: `${prefix}/objects/${sha256}`, ...file },
     expect.any(AbortSignal),

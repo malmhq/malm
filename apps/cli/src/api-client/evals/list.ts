@@ -20,14 +20,19 @@ export const listEvaluations = async (
   }
   try {
     const page = await readApiJson(
-      origin,
-      key,
-      `/v1/orgs/${identity.organization.id}/evaluations?${parameters.toString()}`,
+      {
+        origin,
+        key,
+        path: `/v1/orgs/${identity.organization.id}/evaluations?${parameters.toString()}`,
+      },
       evaluationListSchema,
-      1024 ** 2,
+      { maxBytes: 1024 ** 2 },
     );
     if (page.items.some((evaluation) => evaluation.org_id !== identity.organization.id)) {
-      throw new Error('Evaluation page organization differs.');
+      throw apiClientError(
+        'EVALUATIONS_UNAVAILABLE',
+        'Could not read a valid evaluation page securely. Use a smaller --limit if the page is too large.',
+      );
     }
     return page;
   } catch (error) {
