@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseJson, sandboxHeaderProxy, sandboxProviderNames } from '@malm/contracts';
+import { parseJson } from '@malm/contracts';
+import type { SandboxSelection } from '@malm/contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
-import type { ProviderSecretAnswer } from './model-secret.schema.ts';
+import type { HeldProviderSecret, ProviderSecretAnswer } from './model-secret.schema.ts';
 import { providerModelSecretName, sandboxProviderProfile } from './provider-profile.ts';
 
 /**
@@ -211,7 +212,7 @@ export const runProviderSecret = ({
 export const ensureProviderModelSecret = async ({
   config,
   orgId,
-  provider,
+  sandbox,
   secret,
   providerKey,
   run,
@@ -219,18 +220,21 @@ export const ensureProviderModelSecret = async ({
 }: {
   config: ExecutionControllerConfig;
   orgId: string;
-  provider: string;
+  /** The choice `providerKey` was read from; the copy is deleted with the same one. */
+  sandbox: SandboxSelection;
   secret: ControllerModelSecret;
   providerKey: string;
   run?: ProviderSecretRunner;
   signal?: AbortSignal;
 }): Promise<string> => {
   signal?.throwIfAborted();
+  const { provider } = sandbox;
   requireProvider(provider);
   requireProviderKey(provider, providerKey);
   // Recorded before the push, so a crash after it never leaves a key nothing remembers.
-  await holdProviderSecret(config, providerModelSecretName(orgId, provider, secret.name), {
-    provider,
+  await holdProviderSecret(config, {
+    name: providerModelSecretName(orgId, provider, secret.name),
+    sandbox,
     orgId,
     secretId: secret.id,
   });
@@ -253,10 +257,10 @@ export const ensureProviderModelSecret = async ({
   });
 };
 
-type HeldProviderSecret = { provider: string; orgId: string; secretId: string };
-
 /** What this controller pushed to the provider and must take back; mirrored to disk, so a restart remembers it. */
 const heldProviderSecrets = new Map<string, HeldProviderSecret>();
+/** One name can hold a copy in two provider accounts after the organization changes its sandbox secret. */
+const heldKey = ({ name, sandbox }: HeldProviderSecret) => JSON.stringify([name, sandbox.secret]);
 const heldFile = (config: ExecutionControllerConfig) =>
   join(config.CONTROLLER_STATE_DIRECTORY, 'provider-secrets.json');
 let persisting: Promise<void> = Promise.resolve();
@@ -265,43 +269,31 @@ let persisting: Promise<void> = Promise.resolve();
 const persistHeldProviderSecrets = (config: ExecutionControllerConfig) => {
   persisting = persisting.then(async () => {
     const pending = heldFile(config) + '.pending';
-    await writeFile(
-      pending,
-      JSON.stringify([...heldProviderSecrets].map(([name, held]) => ({ name, ...held }))),
-      { mode: 0o600 },
-    );
+    await writeFile(pending, JSON.stringify([...heldProviderSecrets.values()]), { mode: 0o600 });
     await rename(pending, heldFile(config));
   });
   return persisting;
 };
 
-const holdProviderSecret = (
-  config: ExecutionControllerConfig,
-  name: string,
-  held: HeldProviderSecret,
-) => {
-  heldProviderSecrets.set(name, held);
+const holdProviderSecret = (config: ExecutionControllerConfig, held: HeldProviderSecret) => {
+  heldProviderSecrets.set(heldKey(held), held);
   return persistHeldProviderSecrets(config);
 };
 
 /** Remember what an earlier controller process pushed, so a restart still cleans it up. */
 export const loadHeldProviderSecrets = async (config: ExecutionControllerConfig) => {
   const text = await readFile(heldFile(config), 'utf8').catch(() => '[]');
-  for (const { name, ...held } of heldProviderSecretsSchema.parse(parseJson(text))) {
-    heldProviderSecrets.set(name, held);
+  for (const held of heldProviderSecretsSchema.parse(parseJson(text))) {
+    heldProviderSecrets.set(heldKey(held), held);
   }
 };
 
 const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[]>) => {
   for (const held of [...heldProviderSecrets.values()]) {
     for (const modelSecret of await names(held.orgId)) {
-      for (const provider of sandboxProviderNames.filter((name) => sandboxHeaderProxy[name])) {
-        heldProviderSecrets.set(providerModelSecretName(held.orgId, provider, modelSecret), {
-          ...held,
-          provider,
-          secretId: '',
-        });
-      }
+      const name = providerModelSecretName(held.orgId, held.sandbox.provider, modelSecret);
+      const copy = { ...held, name, secretId: '' };
+      heldProviderSecrets.set(heldKey(copy), copy);
     }
   }
 };
@@ -310,17 +302,20 @@ const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[
  * Delete the provider-side copies of model keys this controller pushed: the ones whose
  * model secret is no longer active (`stillActive` says so), or all of them on start and shutdown.
  * The next run pushes the key again, so deleting too much is safe; leaking is not, as
- * the provider caps the live secrets per project.
+ * the provider caps the live secrets per project. A failed delete is reported and stays
+ * held for the next pass; it never stops the others.
  */
 export const deleteHeldProviderSecrets = async ({
   config,
   providerKeyOf,
+  report,
   stillActive,
   orgModelSecretNames,
 }: {
   config: ExecutionControllerConfig;
-  /** The organization's current provider key, read when the secret is deleted. */
-  providerKeyOf: (orgId: string) => Promise<string>;
+  /** The key of the sandbox the copy was pushed to, read when the copy is deleted. */
+  providerKeyOf: (held: HeldProviderSecret) => Promise<string>;
+  report: (error: unknown) => Promise<void>;
   stillActive?: (held: { orgId: string; secretId: string }) => Promise<boolean>;
   /** On start and shutdown: the names of every model secret of an organization this controller pushed for, in case a name's own record was lost. */
   orgModelSecretNames?: (orgId: string) => Promise<string[]>;
@@ -328,19 +323,23 @@ export const deleteHeldProviderSecrets = async ({
   if (orgModelSecretNames) {
     await holdEveryOrgModelSecret(orgModelSecretNames);
   }
-  for (const [name, held] of [...heldProviderSecrets]) {
-    if (stillActive && held.secretId && (await stillActive(held))) {
-      continue;
+  for (const [key, held] of [...heldProviderSecrets]) {
+    try {
+      if (stillActive && held.secretId && (await stillActive(held))) {
+        continue;
+      }
+      providerSecretAnswerSchema.parse(
+        await runProviderSecret({
+          config,
+          provider: held.sandbox.provider,
+          providerKey: await providerKeyOf(held),
+          request: { action: 'delete', name: held.name },
+        }),
+      );
+      heldProviderSecrets.delete(key);
+      await persistHeldProviderSecrets(config);
+    } catch (error) {
+      await report(error);
     }
-    providerSecretAnswerSchema.parse(
-      await runProviderSecret({
-        config,
-        provider: held.provider,
-        providerKey: await providerKeyOf(held.orgId),
-        request: { action: 'delete', name },
-      }),
-    );
-    heldProviderSecrets.delete(name);
-    await persistHeldProviderSecrets(config);
   }
 };

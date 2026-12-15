@@ -130,7 +130,7 @@ export const prepareProviderReview = async ({
     ? await ensureProviderModelSecret({
         config,
         orgId: scope.org_id,
-        provider: selection.provider,
+        sandbox: selection,
         secret,
         providerKey,
         signal,

@@ -21,6 +21,11 @@ export type SandboxProviderProfile = {
   environment: string;
   /** The environment variable the provider SDK reads its key from, if it needs one. */
   keyEnv: string | null;
+  /**
+   * The shape of this provider's keys. No two shapes may overlap: a secret does not record its
+   * provider, so this is what keeps one provider's key from being sent to another.
+   */
+  keyShape: RegExp | null;
   /** Whether the provider's proxy can add the model key, so an API key stays outside the sandbox. */
   headerProxy: boolean;
   /** The longest secret name the provider's proxy rule accepts. */
@@ -31,18 +36,23 @@ const profiles: Record<string, SandboxProviderProfile> = {
   e2b: {
     environment: 'e2b',
     keyEnv: sandboxProviderKeyEnv.e2b,
+    // One token; a dot marks a SlashInfra key.
+    keyShape: /^[^.]+$/u,
     headerProxy: sandboxHeaderProxy.e2b,
     secretNameMax: 64,
   },
   slashinfra: {
     environment: 'slashinfra',
     keyEnv: sandboxProviderKeyEnv.slashinfra,
+    // A client id and its secret, split at the first dot.
+    keyShape: /^[^.]+\..+$/u,
     headerProxy: sandboxHeaderProxy.slashinfra,
     secretNameMax: 32,
   },
   docker: {
     environment: 'docker',
     keyEnv: sandboxProviderKeyEnv.docker,
+    keyShape: null,
     headerProxy: sandboxHeaderProxy.docker,
     secretNameMax: 64,
   },
@@ -127,6 +137,11 @@ export const readSandboxProviderKey = async ({
   if (!value) {
     throw modelKeyRejected(
       `The ${selection.provider} sandbox secret ${selection.secret} holds no key; replace it before retrying.`,
+    );
+  }
+  if (!profile.keyShape?.test(value)) {
+    throw modelKeyRejected(
+      `The sandbox secret ${selection.secret} does not hold a ${selection.provider} key, so Malm did not send it there; store a ${selection.provider} key under that name.`,
     );
   }
   return value;
