@@ -66,13 +66,16 @@ test('Base64 and Base64url forms of a known value are redacted', () => {
 
 test('a placeholder after a credential flag is kept, a value is still removed', () => {
   const text =
-    'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; --secret e2b-live --token <a>live';
+    'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; --client-secret e2b-live --token <a>live';
   const expected =
     'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; [REDACTED] [REDACTED]';
-  expect({
-    diagnostic: createDiagnosticRedactor([])(text),
-    structured: JSON.parse(createDiagnosticRedactor([], 'structured')(JSON.stringify({ text }))),
-  }).toStrictEqual({ diagnostic: expected, structured: { text: expected } });
+  const structured: unknown = JSON.parse(
+    createDiagnosticRedactor([], 'structured')(JSON.stringify({ text })),
+  );
+  expect({ diagnostic: createDiagnosticRedactor([])(text), structured }).toStrictEqual({
+    diagnostic: expected,
+    structured: { text: expected },
+  });
 });
 
 test('prose naming a credential keeps the next word; flags and assignments still redact', () => {
@@ -80,4 +83,12 @@ test('prose naming a credential keeps the next word; flags and assignments still
   expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(
     'Run malm secrets add slashinfra-api-key --use trial; [REDACTED]; [REDACTED]',
   );
+});
+
+test('a secret name and an env entry are kept; a real credential beside them is removed', () => {
+  const text =
+    'malm sandboxes use e2b --secret e2b-key; { "secret": "mcp-api" }; "ANTHROPIC_API_KEY": { "kind": "env" }; "api_key": "live1"; secret=live2';
+  const expected =
+    'malm sandboxes use e2b --secret e2b-key; { "secret": "mcp-api" }; "ANTHROPIC_API_KEY": { "kind": "env" }; [REDACTED]; [REDACTED]';
+  expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(expected);
 });
