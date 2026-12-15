@@ -45,8 +45,8 @@ redacted from reports and publications.
    `malm eval setup` pins the secret's `id` and `revision`.
 2. When the trial starts, the controller reads that exact revision in the
    organization's scope and decrypts it with its own key file.
-3. The value goes into the trial's environment and its redaction list, and the
-   trial's network opens only to the secret's destinations.
+3. The value goes into the trial's environment and its redaction list. The
+   trial's network is open: destinations are checked at setup, not enforced.
 
 Only active `static` and `oauth2` secrets reach trials; the controller's
 database policy enforces this. An `oauth2` secret supplies the bearer token

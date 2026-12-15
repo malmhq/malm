@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import { trialGradeSummarySchema } from '@malm/eval-contracts';
 import { ApiError } from '@malm/contracts';
+import type { TrialAttemptScope } from './attempts.ts';
 
 const gradeSelect = sql`SELECT
        (req.request->>'action_revision')::integer AS revision,
@@ -18,17 +19,12 @@ const gradeSelect = sql`SELECT
 
 export const readTrialGrade = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-  trial: string,
-  attempt: number,
-  gradeId: string,
+  scope: TrialAttemptScope & { gradeId: string },
 ) => {
-  const scope = [org, evaluation, execution, trial, attempt, gradeId];
+  const { org, evaluation, execution, trial, attempt, gradeId } = scope;
   const result = await client.execute(sql`${gradeSelect}
-     WHERE ta.org_id=${scope[0]} AND exec.evaluation_id=${scope[1]} AND ta.execution_id=${scope[2]}
-       AND ta.trial_id=${scope[3]} AND ta.attempt=${scope[4]} AND ta.grade_id=${scope[5]}
+     WHERE ta.org_id=${org} AND exec.evaluation_id=${evaluation} AND ta.execution_id=${execution}
+       AND ta.trial_id=${trial} AND ta.attempt=${attempt} AND ta.grade_id=${gradeId}
        AND ta.kind IN ('grade','review')`);
   if (!result.rows.length) {
     throw new ApiError(404, 'NOT_FOUND', 'Grade not found.');
@@ -38,26 +34,22 @@ export const readTrialGrade = async (
 
 export const readTrialGrades = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-  trial: string,
-  attempt: number,
-  cursor: number,
-  limit: number,
+  scope: TrialAttemptScope,
+  page: { cursor: number; limit: number },
 ) => {
-  const scope = [org, evaluation, execution, trial, attempt];
+  const { org, evaluation, execution, trial, attempt } = scope;
+  const { cursor, limit } = page;
   if (
     !(
       await client.execute(sql`SELECT 1 FROM malm.executions e JOIN malm.attempts t ON t.org_id=e.org_id AND t.execution_id=e.id
-     WHERE e.org_id=${scope[0]} AND e.evaluation_id=${scope[1]} AND e.id=${scope[2]} AND t.trial_id=${scope[3]} AND t.attempt=${scope[4]}`)
+     WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution} AND t.trial_id=${trial} AND t.attempt=${attempt}`)
     ).rows.length
   ) {
     throw new ApiError(404, 'NOT_FOUND', 'Trial attempt not found.');
   }
   const result = await client.execute(sql`${gradeSelect}
-     WHERE ta.org_id=${scope[0]} AND ta.execution_id=${scope[2]}
-       AND ta.trial_id=${scope[3]} AND ta.attempt=${scope[4]}
+     WHERE ta.org_id=${org} AND ta.execution_id=${execution}
+       AND ta.trial_id=${trial} AND ta.attempt=${attempt}
        AND ta.kind IN ('grade','review')
        AND (req.request->>'action_revision')::integer>${cursor}
      ORDER BY revision LIMIT ${limit + 1}`);

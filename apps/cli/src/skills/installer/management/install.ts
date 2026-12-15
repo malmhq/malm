@@ -1,6 +1,7 @@
 import { inspectCompatibilityLinks, synchronizeCompatibilityPlan } from './compatibility.ts';
 import {
   PartialSkillInstallationError,
+  type CompatibilityPlan,
   type DestinationReceipt,
   type InstallationReceipt,
 } from './installation-types.ts';
@@ -35,6 +36,43 @@ function receiptForSuite(suite: BundledSuite): InstallationReceipt {
   };
 }
 
+const failureCode = (error: unknown) =>
+  error instanceof SkillInstallerError ? error.code : 'SKILL_INSTALLATION_FAILED';
+
+async function installDestination(
+  suite: BundledSuite,
+  destination: SkillDestination,
+): Promise<DestinationReceipt> {
+  try {
+    await synchronizeRoot(suite, destination);
+    return {
+      agents: destination.agents,
+      scope: destination.scope,
+      location: destination.location,
+      status: 'installed',
+    };
+  } catch (error) {
+    return { ...failedReceipt(destination), code: failureCode(error) };
+  }
+}
+
+async function installCompatibility(
+  suite: BundledSuite,
+  plan: CompatibilityPlan,
+  sourceInstalled: boolean,
+): Promise<DestinationReceipt> {
+  const target = { agents: plan.agents, scope: plan.scope, location: plan.location };
+  if (!sourceInstalled) {
+    return { ...target, status: 'failed', code: 'SKILL_INSTALLATION_FAILED' };
+  }
+  try {
+    await synchronizeCompatibilityPlan(suite, plan);
+    return { ...target, status: 'installed' };
+  } catch (error) {
+    return { ...target, status: 'failed', code: failureCode(error) };
+  }
+}
+
 export async function synchronizeSkillSuite(
   suite: BundledSuite,
   destinations: readonly SkillDestination[],
@@ -43,50 +81,16 @@ export async function synchronizeSkillSuite(
   const receipt = receiptForSuite(suite);
   const installedRoots = new Set<string>();
   for (const destination of destinations) {
-    try {
-      await synchronizeRoot(suite, destination);
+    const installed = await installDestination(suite, destination);
+    if (installed.status === 'installed') {
       installedRoots.add(destination.root);
-      receipt.destinations.push({
-        agents: destination.agents,
-        scope: destination.scope,
-        location: destination.location,
-        status: 'installed',
-      });
-    } catch (error) {
-      receipt.destinations.push({
-        ...failedReceipt(destination),
-        code: error instanceof SkillInstallerError ? error.code : 'SKILL_INSTALLATION_FAILED',
-      });
     }
+    receipt.destinations.push(installed);
   }
   for (const plan of compatibilityPlans) {
-    if (!installedRoots.has(plan.sourceRoot)) {
-      receipt.destinations.push({
-        agents: plan.agents,
-        scope: plan.scope,
-        location: plan.location,
-        status: 'failed',
-        code: 'SKILL_INSTALLATION_FAILED',
-      });
-      continue;
-    }
-    try {
-      await synchronizeCompatibilityPlan(suite, plan);
-      receipt.destinations.push({
-        agents: plan.agents,
-        scope: plan.scope,
-        location: plan.location,
-        status: 'installed',
-      });
-    } catch (error) {
-      receipt.destinations.push({
-        agents: plan.agents,
-        scope: plan.scope,
-        location: plan.location,
-        status: 'failed',
-        code: error instanceof SkillInstallerError ? error.code : 'SKILL_INSTALLATION_FAILED',
-      });
-    }
+    receipt.destinations.push(
+      await installCompatibility(suite, plan, installedRoots.has(plan.sourceRoot)),
+    );
   }
   if (receipt.destinations.some((destination) => destination.status === 'failed')) {
     throw new PartialSkillInstallationError(receipt);

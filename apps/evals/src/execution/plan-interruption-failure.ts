@@ -1,4 +1,4 @@
-import type { EvalAuthMethod, RunError, TrialRecord } from '@malm/eval-contracts';
+import type { EvalConfig, RunError, TrialRecord } from '@malm/eval-contracts';
 import { readTrialInterruption } from '../results/interruption/index.ts';
 
 /**
@@ -6,13 +6,19 @@ import { readTrialInterruption } from '../results/interruption/index.ts';
  * interruption. A thrown Harbor/Docker failure stays as it is. With mixed quota
  * and revoked trials, the earliest failed trial's interruption decides.
  */
-export const selectPlanInterruptionFailure = async (
-  directory: string,
-  authMethod: EvalAuthMethod,
-  failure: RunError | undefined,
-  trials: ReadonlyArray<TrialRecord>,
-  reviewFailed: boolean,
-): Promise<{ failure: RunError | undefined; replaced: RunError | null }> => {
+export const selectPlanInterruptionFailure = async ({
+  directory,
+  config,
+  failure,
+  trials,
+  reviewFailed,
+}: {
+  directory: string;
+  config: EvalConfig;
+  failure: RunError | undefined;
+  trials: ReadonlyArray<TrialRecord>;
+  reviewFailed: boolean;
+}): Promise<{ failure: RunError | undefined; replaced: RunError | null }> => {
   if (reviewFailed || failure?.code !== 'EVAL_TRIAL_OUTCOME_INCOMPLETE') {
     return { failure, replaced: null };
   }
@@ -21,10 +27,13 @@ export const selectPlanInterruptionFailure = async (
     return { failure, replaced: null };
   }
   const interruptions = await Promise.all(
-    failedTrials.map((trial) => readTrialInterruption(directory, trial, authMethod)),
+    failedTrials.map(async (trial) => {
+      const agent = config.agents.trials[trial.coding_agent_index];
+      return agent ? readTrialInterruption(directory, trial, agent.auth.kind) : null;
+    }),
   );
   const [first] = interruptions;
-  if (!first || interruptions.some((interruption) => interruption === null)) {
+  if (!first || interruptions.includes(null)) {
     return { failure, replaced: null };
   }
   return { failure: first, replaced: failure };

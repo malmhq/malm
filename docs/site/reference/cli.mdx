@@ -30,66 +30,27 @@ These options apply to every command.
 | `--org <id>`            | No       | Require this organization ID                                                                                      |             |
 | `--allow-loopback-http` | No       | Allow synthetic HTTP on a literal loopback origin only                                                            |             |
 
-## `malm analysis`
+## `malm ai-providers`
 
-Start, read and cancel advisory analyses
+Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth &#123;"kind": "chatgpt-plan"&#125; on a Codex agent in eval.json
 
-Subcommands: `malm analysis cancel`, `malm analysis list`, `malm analysis show`, `malm analysis start`.
+Subcommands: `malm ai-providers add`.
 
-### `malm analysis cancel`
+### `malm ai-providers add`
 
-Request analyst cancellation; retain evidence until stop and release are acknowledged
+Add a plan login
 
-Options:
+Subcommands: `malm ai-providers add claude-plan`.
 
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
-| `--analysis <id>`   | Yes      | Analysis ID   |         |
+#### `malm ai-providers add claude-plan`
 
-### `malm analysis list`
-
-List the latest attempt and last matching successful analysis; no model calls
+Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
 
 Options:
 
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
-
-### `malm analysis show`
-
-Read saved analysis status or download its verified offline report; no model calls
-
-Options:
-
-| Option                 | Required | Description                                                                                                 | Default |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
-| `--evaluation <id>`    | Yes      | Evaluation ID                                                                                               |         |
-| `--execution <id>`     | Yes      | Execution ID                                                                                                |         |
-| `--analysis <id>`      | Yes      | Analysis ID                                                                                                 |         |
-| `--output <directory>` | No       | New private directory beneath an existing parent. Parent links are allowed. The destination must be unused. |         |
-
-### `malm analysis start`
-
-Explicitly analyze saved server evidence; never change grades or rerun tasks
-
-Options:
-
-| Option               | Required | Description                                                           | Default       |
-| -------------------- | -------- | --------------------------------------------------------------------- | ------------- |
-| `--evaluation <id>`  | Yes      | Evaluation ID                                                         |               |
-| `--execution <id>`   | Yes      | Execution ID                                                          |               |
-| `--dry-run`          | No       | Preview source and analyst                                            |               |
-| `--yes`              | No       | Authorize the advisory model job                                      |               |
-| `--replace`          | No       | Request a fresh analysis instead of reusing matching success          |               |
-| `--reviewer <index>` | No       | Saved coding-agent index, starting at zero                            | `"0"`         |
-| `--inventory`        | No       | Include the verified selected-file count, bytes and digest in preview |               |
-| `--source <source>`  | No       | Preview source: finalized (default) or ready                          | `"finalized"` |
-| `--receipt <file>`   | No       | New private request receipt                                           |               |
-| `--resume <file>`    | No       | Replay the unchanged original request after an uncertain response     |               |
+| Option                  | Required | Description                                                                                                 | Default |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
+| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of a hidden prompt |         |
 
 ## `malm api-keys`
 
@@ -188,7 +149,7 @@ Options:
 
 Watch, grade, review and retrieve server executions
 
-Subcommands: `malm execution attempts`, `malm execution cancel`, `malm execution download`, `malm execution grade`, `malm execution grades`, `malm execution list`, `malm execution render`, `malm execution rerun`, `malm execution results`, `malm execution review`, `malm execution show`, `malm execution trials`, `malm execution watch`.
+Subcommands: `malm execution attempts`, `malm execution cancel`, `malm execution download`, `malm execution grade`, `malm execution grades`, `malm execution list`, `malm execution render`, `malm execution rerun`, `malm execution results`, `malm execution review`, `malm execution show`, `malm execution trials`.
 
 ### `malm execution attempts`
 
@@ -206,14 +167,13 @@ Options:
 
 ### `malm execution cancel`
 
-Explicitly request cancellation
+Explicitly request cancellation; also stops a queued or running analysis
 
-Options:
+Arguments:
 
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
 
 ### `malm execution download`
 
@@ -232,7 +192,7 @@ Options:
 
 ### `malm execution grade`
 
-Grade saved evidence without rerunning tasks or calling models
+Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model
 
 Options:
 
@@ -263,19 +223,19 @@ Options:
 
 ### `malm execution list`
 
-List execution summaries for one evaluation, newest first
+List execution summaries, newest first; filter to one evaluation with --evaluation
 
 Options:
 
 | Option              | Required | Description                            | Default |
 | ------------------- | -------- | -------------------------------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID                          |         |
+| `--evaluation <id>` | No       | Only this evaluation’s executions      |         |
 | `--limit <number>`  | No       | Page size from 1 to 100 (default: 25)  |         |
 | `--cursor <cursor>` | No       | Continue from the previous page cursor |         |
 
 ### `malm execution render`
 
-Regenerate a report from saved grades without changing grades or calling models
+Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model
 
 Options:
 
@@ -309,12 +269,16 @@ Options:
 
 Read verified grades; completed execution alone is not a passing result
 
+Arguments:
+
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
+
 Options:
 
 | Option                | Required | Description                                                             | Default |
 | --------------------- | -------- | ----------------------------------------------------------------------- | ------- |
-| `--evaluation <id>`   | Yes      | Evaluation ID                                                           |         |
-| `--execution <id>`    | Yes      | Execution ID                                                            |         |
 | `--check`             | No       | CI verdict: 0 passed, 2 failed checks, 3 incomplete or failed execution |         |
 | `--timeout <seconds>` | No       | Optional whole-read deadline in seconds                                 |         |
 
@@ -336,53 +300,56 @@ Options:
 
 ### `malm execution show`
 
-Read one execution, its request and its frozen configuration
+Read one execution’s status: its stages, verdict and any failure; --watch follows it until it is done
+
+Arguments:
+
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
 
 Options:
 
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
+| Option                 | Required | Description                                                                        | Default |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------- | ------- |
+| `--details`            | No       | Add the detailed status, the configuration snapshot, selected trials and resources |         |
+| `--watch`              | No       | Print the status again on each change until done, then exit by grades              |         |
+| `--request <id>`       | No       | With --watch: observe this exact action request; refuse another                    |         |
+| `--interval <seconds>` | No       | With --watch: polling interval from 1 to 30 seconds (default: 2)                   |         |
+| `--timeout <seconds>`  | No       | With --watch: optional observation deadline in seconds                             |         |
 
 ### `malm execution trials`
 
 Read a page of current trials and their retained evidence
 
-Options:
+Arguments:
 
-| Option              | Required | Description                           | Default |
-| ------------------- | -------- | ------------------------------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID                         |         |
-| `--execution <id>`  | Yes      | Execution ID                          |         |
-| `--limit <number>`  | No       | Page size from 1 to 100 (default: 25) |         |
-| `--cursor <id>`     | No       | Continue after this trial ID          |         |
-
-### `malm execution watch`
-
-Watch execution and verify required grades before reporting success
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
 
 Options:
 
-| Option                 | Required | Description                                               | Default |
-| ---------------------- | -------- | --------------------------------------------------------- | ------- |
-| `--evaluation <id>`    | Yes      | Evaluation ID                                             |         |
-| `--execution <id>`     | Yes      | Execution ID                                              |         |
-| `--request <id>`       | No       | Observe this exact action request; refuse another request |         |
-| `--once`               | No       | Read status once without waiting                          |         |
-| `--details`            | No       | Include the full immutable execution configuration        |         |
-| `--interval <seconds>` | No       | Polling interval from 1 to 30 seconds                     | `"2"`   |
-| `--timeout <seconds>`  | No       | Optional observation deadline in seconds                  |         |
+| Option             | Required | Description                           | Default |
+| ------------------ | -------- | ------------------------------------- | ------- |
+| `--limit <number>` | No       | Page size from 1 to 100 (default: 25) |         |
+| `--cursor <id>`    | No       | Continue after this trial ID          |         |
 
 ## `malm format`
 
-Format an editable Malm workflow JSON file
+Validate eval.json offline and rewrite it formatted in place
 
 Arguments:
 
 | Argument | Required | Description       |
 | -------- | -------- | ----------------- |
 | `<file>` | Yes      | Path to eval.json |
+
+Options:
+
+| Option    | Required | Description                         | Default |
+| --------- | -------- | ----------------------------------- | ------- |
+| `--check` | No       | Validate only; never write the file |         |
 
 ## `malm login`
 
@@ -418,7 +385,7 @@ No arguments or options.
 
 ### `malm sandboxes use`
 
-Choose where this organization’s trials run
+Choose where this organization’s trials run. An API key stays outside e2b, which has a header proxy; a plan login is delivered into any sandbox
 
 Arguments:
 
@@ -428,9 +395,9 @@ Arguments:
 
 Options:
 
-| Option            | Required | Description                                                                   | Default |
-| ----------------- | -------- | ----------------------------------------------------------------------------- | ------- |
-| `--secret <name>` | No       | Name of the sandbox secret holding the provider API key; never the key itself |         |
+| Option            | Required | Description                                                                                                                                    | Default |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--secret <name>` | No       | Name of the sandbox secret holding the provider API key; store it first with malm secrets add &lt;name&gt; --use sandbox; never the key itself |         |
 
 ## `malm secrets`
 
@@ -450,13 +417,13 @@ Arguments:
 
 Options:
 
-| Option                       | Required | Description                                        | Default |
-| ---------------------------- | -------- | -------------------------------------------------- | ------- |
-| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox    |         |
-| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only         |         |
-| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON |         |
-| `--from-env <VAR>`           | No       | Read the value from this environment variable      |         |
-| `--secret-stdin`             | No       | Read the value from an approved pipe               |         |
+| Option                       | Required | Description                                                                                                            | Default |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai or deepseek |         |
+| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only                                                                             |         |
+| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON                                                                     |         |
+| `--from-env <VAR>`           | No       | Read the value from this environment variable                                                                          |         |
+| `--secret-stdin`             | No       | Read the value from an approved pipe                                                                                   |         |
 
 ### `malm secrets authorize`
 

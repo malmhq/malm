@@ -8,6 +8,7 @@ import {
   readManagedManifest,
   SkillInstallerError,
   type BundledSuite,
+  type ManagedManifest,
 } from './manifest.ts';
 import type {
   agentTargetSchema,
@@ -140,51 +141,80 @@ export async function inspectDiscoveryCopies(input: {
     ...(input.scope ? { scope: input.scope } : {}),
   })) {
     const manifest = await readManagedManifest(destination.root, input.suite.binary);
+    const context = { suite: input.suite, projectDir: input.projectDir, destination, manifest };
     for (const [skill, expectedHash] of Object.entries(input.suite.skills)) {
-      if (!(await exists(containedPath(destination.root, skill)))) {
-        continue;
+      const copy = await inspectDiscoveryCopy(context, skill, expectedHash);
+      if (copy) {
+        copies.push(copy);
       }
-      const skillPath = containedPath(destination.root, skill);
-      const info = await lstat(skillPath);
-      if (
-        info.isDirectory() &&
-        !info.isSymbolicLink() &&
-        (await readdir(skillPath, { recursive: true, withFileTypes: true })).every((entry) =>
-          entry.isDirectory(),
-        )
-      ) {
-        continue;
-      }
-      const inspection = await inspectInstalledSkill(
-        destination.root,
-        skill,
-        expectedHash,
-        manifest,
-      );
-      let state: DiscoveryCopy['state'];
-      if (!manifest?.skills[skill]) {
-        state = 'unmanaged';
-      } else if (!ownsManifest(input.suite, manifest)) {
-        state = 'different_owner';
-      } else if (manifest.version !== input.suite.version) {
-        state = 'outdated';
-      } else {
-        state = inspection.state === 'installed' ? 'managed' : 'managed_modified';
-      }
-      copies.push({
-        agent: destination.agent,
-        scope: destination.scope,
-        root: destination.root,
-        location:
-          destination.scope === 'global'
-            ? destination.location
-            : relative(input.projectDir, destination.root) || '.',
-        skill,
-        state,
-      });
     }
   }
   return copies;
+}
+
+type DiscoveryContext = {
+  suite: BundledSuite;
+  projectDir: string;
+  destination: SkillDestination & { agent: AgentTarget };
+  manifest: ManagedManifest | undefined;
+};
+
+async function isEmptySkillDirectory(path: string): Promise<boolean> {
+  const info = await lstat(path);
+  return (
+    info.isDirectory() &&
+    !info.isSymbolicLink() &&
+    (await readdir(path, { recursive: true, withFileTypes: true })).every((entry) =>
+      entry.isDirectory(),
+    )
+  );
+}
+
+function discoveryState(input: {
+  suite: BundledSuite;
+  manifest: ManagedManifest | undefined;
+  skill: string;
+  installed: boolean;
+}): DiscoveryCopy['state'] {
+  const { suite, manifest, skill } = input;
+  if (!manifest?.skills[skill]) {
+    return 'unmanaged';
+  }
+  if (!ownsManifest(suite, manifest)) {
+    return 'different_owner';
+  }
+  if (manifest.version !== suite.version) {
+    return 'outdated';
+  }
+  return input.installed ? 'managed' : 'managed_modified';
+}
+
+async function inspectDiscoveryCopy(
+  context: DiscoveryContext,
+  skill: string,
+  expectedHash: string,
+): Promise<DiscoveryCopy | undefined> {
+  const { suite, projectDir, destination, manifest } = context;
+  const skillPath = containedPath(destination.root, skill);
+  if (!(await exists(skillPath)) || (await isEmptySkillDirectory(skillPath))) {
+    return undefined;
+  }
+  const inspection = await inspectInstalledSkill(
+    destination.root,
+    { name: skill, expectedHash },
+    manifest,
+  );
+  return {
+    agent: destination.agent,
+    scope: destination.scope,
+    root: destination.root,
+    location:
+      destination.scope === 'global'
+        ? destination.location
+        : relative(projectDir, destination.root) || '.',
+    skill,
+    state: discoveryState({ suite, manifest, skill, installed: inspection.state === 'installed' }),
+  };
 }
 
 export type SkillLifecycleStatus = z.infer<typeof skillLifecycleStatusSchema>;
@@ -194,6 +224,23 @@ export function aggregateDiscoveryStatus(
   copies: readonly DiscoveryCopy[],
   expectedSkills: readonly string[],
 ): SkillLifecycleStatus {
+  const uniqueCopies = uniqueByLocation(copies);
+  const conflicts = uniqueCopies.some(
+    (copy) => copy.state === 'unmanaged' || copy.state === 'different_owner',
+  );
+  if (conflicts) {
+    return 'conflicting';
+  }
+  if (isShadowed(uniqueCopies)) {
+    return 'shadowed';
+  }
+  const modified = uniqueCopies.some(
+    (copy) => copy.state === 'managed_modified' || copy.state === 'outdated',
+  );
+  return modified ? 'outdated' : completeness(uniqueCopies, expectedSkills);
+}
+
+function uniqueByLocation(copies: readonly DiscoveryCopy[]): DiscoveryCopy[] {
   const copiesByLocation = new Map<string, DiscoveryCopy>();
   for (const copy of copies) {
     const key = `${copy.root}:${copy.skill}`;
@@ -201,13 +248,10 @@ export function aggregateDiscoveryStatus(
       copiesByLocation.set(key, copy);
     }
   }
-  const uniqueCopies = [...copiesByLocation.values()];
-  const conflicts = uniqueCopies.some(
-    (copy) => copy.state === 'unmanaged' || copy.state === 'different_owner',
-  );
-  const modified = uniqueCopies.some(
-    (copy) => copy.state === 'managed_modified' || copy.state === 'outdated',
-  );
+  return [...copiesByLocation.values()];
+}
+
+function isShadowed(uniqueCopies: readonly DiscoveryCopy[]): boolean {
   const skillRoots = new Map<string, Set<string>>();
   for (const copy of uniqueCopies) {
     const key = `${copy.agent}:${copy.skill}`;
@@ -215,23 +259,22 @@ export function aggregateDiscoveryStatus(
     roots.add(copy.root);
     skillRoots.set(key, roots);
   }
-  const shadowed = [...skillRoots.entries()].some(
+  return [...skillRoots.entries()].some(
     ([key, roots]) =>
       roots.size > 1 &&
       uniqueCopies.some(
         (copy) => `${copy.agent}:${copy.skill}` === key && copy.state !== 'managed',
       ),
   );
+}
+
+function completeness(
+  uniqueCopies: readonly DiscoveryCopy[],
+  expectedSkills: readonly string[],
+): SkillLifecycleStatus {
   const present = new Set(uniqueCopies.map((copy) => copy.skill));
-  return conflicts
-    ? 'conflicting'
-    : shadowed
-      ? 'shadowed'
-      : modified
-        ? 'outdated'
-        : present.size === 0
-          ? 'missing'
-          : expectedSkills.every((skill) => present.has(skill))
-            ? 'installed'
-            : 'partial';
+  if (present.size === 0) {
+    return 'missing';
+  }
+  return expectedSkills.every((skill) => present.has(skill)) ? 'installed' : 'partial';
 }

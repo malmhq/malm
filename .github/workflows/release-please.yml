@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-please:
-    if: github.repository == 'themalmicompany/malm' && vars.MALM_RELEASE_ENABLED == 'true'
+    if: github.repository == 'malmhq/malm' && vars.MALM_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1,10 +1,15 @@
-import { constants } from 'node:fs';
+import { constants, type Stats } from 'node:fs';
 import { open, mkdir, rename, link, unlink, lstat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ZodError, type z } from 'zod';
-import { canonicalJson, toJsonValue, zodIssueDetails } from '@malm/contracts';
+import {
+  canonicalJson,
+  parseJson as parseJsonValue,
+  toJsonValue,
+  zodIssueDetails,
+} from '@malm/contracts';
 import { CliError } from '../../errors.ts';
 import type { JsonValue } from '@malm/contracts';
 import { apiClientError } from '../client.ts';
@@ -18,7 +23,7 @@ class JsonSyntaxError extends Error {
 
 const failsEarly = (text: string) => {
   try {
-    JSON.parse(text);
+    parseJsonValue(text);
   } catch (error) {
     // A cut-off prefix of valid JSON only fails by running out of input, at or past its end.
     const message = String(error);
@@ -52,8 +57,7 @@ const jsonErrorOffset = (text: string, message: string) => {
 
 const parseJson = (text: string) => {
   try {
-    const value: unknown = JSON.parse(text);
-    return value;
+    return parseJsonValue(text);
   } catch (error) {
     if (!(error instanceof SyntaxError)) {
       throw error;
@@ -67,6 +71,76 @@ const parseJson = (text: string) => {
   }
 };
 
+const changedWhileRead = (before: Stats, after: Stats, length: number) =>
+  length !== before.size ||
+  before.size !== after.size ||
+  before.mtimeMs !== after.mtimeMs ||
+  before.ctimeMs !== after.ctimeMs;
+
+const readBoundedText = async (file: FileHandle, maximum: number) => {
+  const before = await file.stat();
+  if (!before.isFile() || before.nlink !== 1 || before.size > maximum) {
+    throw apiClientError('LOCAL_FILE_NOT_REGULAR', 'Choose a bounded regular file without links.');
+  }
+  const bytes = Buffer.alloc(maximum + 1);
+  let length = 0;
+  while (length < bytes.length) {
+    const part = await file.read(bytes, length, bytes.length - length, length);
+    if (part.bytesRead === 0) {
+      break;
+    }
+    length += part.bytesRead;
+  }
+  if (changedWhileRead(before, await file.stat(), length)) {
+    throw apiClientError('LOCAL_FILE_CHANGED', 'The local file changed while it was read.');
+  }
+  return bytes.subarray(0, length).toString('utf8');
+};
+
+/** Turns a failed local read into its CliError; `undefined` means the error is unexpected. */
+const localReadFailure = (error: unknown, path: string): CliError | undefined => {
+  if (error instanceof ZodError) {
+    return new CliError({
+      code: 'LOCAL_SCHEMA_INVALID',
+      message: 'The local JSON file does not match the required configuration or receipt schema.',
+      hint: 'Correct the indicated fields, then repeat the same command. No replacement execution is needed.',
+      details: {
+        path,
+        ...zodIssueDetails(error.issues),
+      },
+    });
+  }
+  if (error instanceof JsonSyntaxError) {
+    return new CliError({
+      code: 'LOCAL_JSON_INVALID',
+      message: `The local file is not valid JSON (line ${String(error.location.line)}, column ${String(error.location.column)}).`,
+      hint: 'Fix the JSON syntax, then repeat the same command.',
+      details: { path, ...error.location },
+    });
+  }
+  return localFileFailure(errorCode(error), path);
+};
+
+const localFileFailure = (code: string | undefined, path: string): CliError | undefined => {
+  if (code === 'ENOENT') {
+    return new CliError({
+      code: 'LOCAL_FILE_MISSING',
+      message: 'The selected local JSON file does not exist.',
+      hint: 'Check the path or create the evaluation configuration before repeating the command.',
+      details: { path },
+    });
+  }
+  if (code !== undefined && ['EACCES', 'EPERM', 'EISDIR', 'ELOOP'].includes(code)) {
+    return new CliError({
+      code: 'LOCAL_FILE_UNREADABLE',
+      message: 'The local JSON file could not be opened safely.',
+      hint: 'Choose a readable regular file without symlinks and check its permissions.',
+      details: { path, reason: code },
+    });
+  }
+  return undefined;
+};
+
 export const readLocalJson = async <T extends z.ZodType>(
   path: string,
   schema: T,
@@ -75,69 +149,11 @@ export const readLocalJson = async <T extends z.ZodType>(
   let file: FileHandle | undefined;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    const before = await file.stat();
-    if (!before.isFile() || before.nlink !== 1 || before.size > maximum) {
-      throw apiClientError(
-        'LOCAL_FILE_NOT_REGULAR',
-        'Choose a bounded regular file without links.',
-      );
-    }
-    const bytes = Buffer.alloc(maximum + 1);
-    let length = 0;
-    while (length < bytes.length) {
-      const part = await file.read(bytes, length, bytes.length - length, length);
-      if (part.bytesRead === 0) {
-        break;
-      }
-      length += part.bytesRead;
-    }
-    const after = await file.stat();
-    if (
-      length !== before.size ||
-      before.size !== after.size ||
-      before.mtimeMs !== after.mtimeMs ||
-      before.ctimeMs !== after.ctimeMs
-    ) {
-      throw apiClientError('LOCAL_FILE_CHANGED', 'The local file changed while it was read.');
-    }
-    const text = bytes.subarray(0, length).toString('utf8');
-    return schema.parse(parseJson(text));
+    return schema.parse(parseJson(await readBoundedText(file, maximum)));
   } catch (error) {
-    if (error instanceof ZodError) {
-      throw new CliError({
-        code: 'LOCAL_SCHEMA_INVALID',
-        message: 'The local JSON file does not match the required configuration or receipt schema.',
-        hint: 'Correct the indicated fields, then repeat the same command. No replacement execution is needed.',
-        details: {
-          path,
-          ...zodIssueDetails(error.issues),
-        },
-      });
-    }
-    if (error instanceof JsonSyntaxError) {
-      throw new CliError({
-        code: 'LOCAL_JSON_INVALID',
-        message: `The local file is not valid JSON (line ${String(error.location.line)}, column ${String(error.location.column)}).`,
-        hint: 'Fix the JSON syntax, then repeat the same command.',
-        details: { path, ...error.location },
-      });
-    }
-    if (errorCode(error) === 'ENOENT') {
-      throw new CliError({
-        code: 'LOCAL_FILE_MISSING',
-        message: 'The selected local JSON file does not exist.',
-        hint: 'Check the path or create the evaluation configuration before repeating the command.',
-        details: { path },
-      });
-    }
-    const code = errorCode(error);
-    if (code !== undefined && ['EACCES', 'EPERM', 'EISDIR', 'ELOOP'].includes(code)) {
-      throw new CliError({
-        code: 'LOCAL_FILE_UNREADABLE',
-        message: 'The local JSON file could not be opened safely.',
-        hint: 'Choose a readable regular file without symlinks and check its permissions.',
-        details: { path, reason: code },
-      });
+    const failure = localReadFailure(error, path);
+    if (failure) {
+      throw failure;
     }
     throw error;
   } finally {

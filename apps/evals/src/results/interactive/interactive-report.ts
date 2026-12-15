@@ -20,124 +20,197 @@ import { buildAnalysisTakeaway } from '../analysis/input/facts.ts';
 
 import { retainedCheckpointSchema, metricsSchema } from './interactive-report.schema.ts';
 
-/** Render only from the controller's staged, hash-verified evidence. */
-export const renderInteractiveControllerReport = async (
-  directory: string,
-  summary: z.infer<typeof controllerReportInvocationSchema>['summary'],
-) => {
-  const read = async (path: string) => parseJson(await readFile(path, 'utf8'));
-  const root = join(directory, 'evidence');
-  const ordinals = (await readdir(root)).sort((a, b) => Number(a) - Number(b));
-  const traces: EvaluationTraceArtifact[] = [];
-  const generatedAt = new Date().toISOString();
-  const usage = new Map<string, RetainedTaskUsage>();
-  const trials: EvaluationResults['executions'][number]['trials'] = [];
-  let results: EvaluationResults | undefined;
-  for (const ordinal of ordinals) {
-    const trialDirectory = join(root, ordinal);
-    const checkpoint = retainedCheckpointSchema.parse(
-      await read(join(trialDirectory, 'checkpoint.json')),
-    );
-    const native = 'source' in checkpoint ? checkpoint.source : checkpoint;
-    const attempt = 'source' in checkpoint ? checkpoint.attempt : checkpoint.attempts[0];
-    if (
-      !attempt ||
-      !native.redaction_checked ||
-      native.org_id !== summary.org_id ||
-      native.evaluation_id !== summary.evaluation_id ||
-      native.execution_id !== summary.execution_id ||
-      native.config_sha256 !== summary.config_sha256
-    ) {
-      throw new Error('Report evidence differs from the frozen execution.');
-    }
-    const grade = attempt.grade
-      ? gradeSchema.parse(await read(join(trialDirectory, attempt.grade)))
-      : null;
-    const view = await readResults(
-      summary.evaluation_id,
-      { execution_id: summary.execution_id },
-      trialDirectory,
-      [
-        {
-          trial_id: attempt.trial_id,
-          attempt: attempt.attempt,
-          grade_id: grade?.grade_id ?? null,
-          ...(attempt.judge_state ? { judge_state: attempt.judge_state } : {}),
-        },
-      ],
-    );
-    const execution = view.executions[0];
-    const entry = execution?.trials[0];
-    if (execution?.trials.length !== 1 || entry?.trial.trial_id !== attempt.trial_id) {
-      throw new Error('Report evidence differs from its selected trial.');
-    }
-    results ??= view;
-    trials.push(entry);
-    if ((await readdir(trialDirectory)).includes('judge-failed')) {
-      entry.judging.status = 'error';
-      entry.judging.message = 'Independent review failed before a new grade could be saved.';
-    }
-    const traceFile = checkpoint.files.find(
-      (file) =>
-        file.path.startsWith('results/revisions/') &&
-        file.path.endsWith(`/traces/${attempt.trial_id}.json`),
-    );
-    if (traceFile) {
-      traces.push(
-        evaluationTraceArtifactSchema.parse(await read(join(trialDirectory, traceFile.path))),
-      );
-    }
-    const evidence = entry.grade?.basis?.evidence;
-    if (
-      !evidence ||
-      !checkpoint.files.some((file) => file.path === `${evidence.path}/manifest.json`)
-    ) {
-      continue;
-    }
-    const manifest = judgeEvidenceManifestSchema.parse(
-      await read(join(trialDirectory, evidence.path, 'manifest.json')),
-    );
-    const source = manifest.sources.find(
-      (file) =>
-        file.status === 'available' &&
-        file.role === 'trajectory' &&
-        file.original.path.endsWith('/steps/task/agent/trajectory.json'),
-    );
-    if (source?.status !== 'available') {
-      continue;
-    }
-    const path = `${evidence.path}/${source.path}`;
-    if (!checkpoint.files.some((file) => file.path === path && file.sha256 === source.sha256)) {
-      continue;
-    }
-    const trajectory = await read(join(trialDirectory, path));
-    if (!traceFile) {
-      const parsed = harborTrajectorySchema.safeParse(trajectory);
-      if (parsed.success) {
-        traces.push(
-          toEvaluationTraceArtifact(parsed.data, {
-            generatedAt,
-            evaluationId: summary.evaluation_id,
-            executionId: summary.execution_id,
-            trialId: attempt.trial_id,
-            attempt: attempt.attempt,
-            scenarioId: entry.scenario.id,
-            secrets: [],
-            workingDirectory: execution.runtime.working_directory,
-          }),
-        );
-      }
-    }
-    const metrics = metricsSchema.safeParse(trajectory).data?.final_metrics;
-    if (metrics) {
-      usage.set(attempt.trial_id, {
-        input_tokens: metrics.total_prompt_tokens,
-        cache_tokens: metrics.total_cached_tokens ?? null,
-        output_tokens: metrics.total_completion_tokens,
-        cost_usd: metrics.total_cost_usd ?? null,
-      });
-    }
+type Summary = z.infer<typeof controllerReportInvocationSchema>['summary'];
+type Execution = EvaluationResults['executions'][number];
+type TrialEntry = Execution['trials'][number];
+type Checkpoint = z.infer<typeof retainedCheckpointSchema>;
+type Attempt = Awaited<ReturnType<typeof readCheckpoint>>['attempt'];
+
+type Collected = {
+  traces: EvaluationTraceArtifact[];
+  usage: Map<string, RetainedTaskUsage>;
+  trials: TrialEntry[];
+  results: EvaluationResults | undefined;
+  generatedAt: string;
+};
+
+type Retained = {
+  directory: string;
+  checkpoint: Checkpoint;
+  attempt: Attempt;
+  entry: TrialEntry;
+  execution: Execution;
+};
+
+const read = async (path: string) => parseJson(await readFile(path, 'utf8'));
+
+type FrozenIdentity = Pick<
+  Summary,
+  'org_id' | 'evaluation_id' | 'execution_id' | 'config_sha256'
+> & {
+  redaction_checked?: boolean | undefined;
+};
+
+const matchesFrozenExecution = (native: FrozenIdentity, summary: Summary) =>
+  native.redaction_checked &&
+  native.org_id === summary.org_id &&
+  native.evaluation_id === summary.evaluation_id &&
+  native.execution_id === summary.execution_id &&
+  native.config_sha256 === summary.config_sha256;
+
+const readCheckpoint = async (trialDirectory: string, summary: Summary) => {
+  const checkpoint = retainedCheckpointSchema.parse(
+    await read(join(trialDirectory, 'checkpoint.json')),
+  );
+  const native = 'source' in checkpoint ? checkpoint.source : checkpoint;
+  const attempt = 'source' in checkpoint ? checkpoint.attempt : checkpoint.attempts[0];
+  if (!attempt || !matchesFrozenExecution(native, summary)) {
+    throw new Error('Report evidence differs from the frozen execution.');
   }
+  return { checkpoint, attempt };
+};
+
+const readAttemptView = async (summary: Summary, trialDirectory: string, attempt: Attempt) => {
+  const grade = attempt.grade
+    ? gradeSchema.parse(await read(join(trialDirectory, attempt.grade)))
+    : null;
+  return readResults(
+    summary.evaluation_id,
+    { execution_id: summary.execution_id },
+    trialDirectory,
+    [
+      {
+        trial_id: attempt.trial_id,
+        attempt: attempt.attempt,
+        grade_id: grade?.grade_id ?? null,
+        ...(attempt.judge_state ? { judge_state: attempt.judge_state } : {}),
+      },
+    ],
+  );
+};
+
+const readSelectedTrial = async (summary: Summary, trialDirectory: string, attempt: Attempt) => {
+  const view = await readAttemptView(summary, trialDirectory, attempt);
+  const execution = view.executions[0];
+  const entry = execution?.trials[0];
+  if (execution?.trials.length !== 1 || entry?.trial.trial_id !== attempt.trial_id) {
+    throw new Error('Report evidence differs from its selected trial.');
+  }
+  return { view, execution, entry };
+};
+
+const collectTraceFile = async (retained: Retained, collected: Collected) => {
+  const { directory, checkpoint, attempt } = retained;
+  const traceFile = checkpoint.files.find(
+    (file) =>
+      file.path.startsWith('results/revisions/') &&
+      file.path.endsWith(`/traces/${attempt.trial_id}.json`),
+  );
+  if (traceFile) {
+    collected.traces.push(
+      evaluationTraceArtifactSchema.parse(await read(join(directory, traceFile.path))),
+    );
+  }
+  return traceFile;
+};
+
+/** The trajectory path in the checkpoint, only when its hash is verified. */
+const verifiedTrajectoryPath = async (retained: Retained) => {
+  const { directory, checkpoint, entry } = retained;
+  const evidence = entry.grade?.basis?.evidence;
+  if (
+    !evidence ||
+    !checkpoint.files.some((file) => file.path === `${evidence.path}/manifest.json`)
+  ) {
+    return null;
+  }
+  const manifest = judgeEvidenceManifestSchema.parse(
+    await read(join(directory, evidence.path, 'manifest.json')),
+  );
+  const source = manifest.sources.find(
+    (file) =>
+      file.status === 'available' &&
+      file.role === 'trajectory' &&
+      file.original.path.endsWith('/steps/task/agent/trajectory.json'),
+  );
+  if (source?.status !== 'available') {
+    return null;
+  }
+  const path = `${evidence.path}/${source.path}`;
+  const verified = checkpoint.files.some(
+    (file) => file.path === path && file.sha256 === source.sha256,
+  );
+  return verified ? path : null;
+};
+
+const collectDerivedTrace = (
+  trajectory: unknown,
+  retained: Retained,
+  context: { summary: Summary; collected: Collected },
+) => {
+  const { summary, collected } = context;
+  const { attempt, entry, execution } = retained;
+  const parsed = harborTrajectorySchema.safeParse(trajectory);
+  if (parsed.success) {
+    collected.traces.push(
+      toEvaluationTraceArtifact(parsed.data, {
+        generatedAt: collected.generatedAt,
+        evaluationId: summary.evaluation_id,
+        executionId: summary.execution_id,
+        trialId: attempt.trial_id,
+        attempt: attempt.attempt,
+        scenarioId: entry.scenario.id,
+        secrets: [],
+        workingDirectory: execution.runtime.working_directory,
+      }),
+    );
+  }
+};
+
+const collectUsage = (trajectory: unknown, trialId: string, collected: Collected) => {
+  const metrics = metricsSchema.safeParse(trajectory).data?.final_metrics;
+  if (metrics) {
+    collected.usage.set(trialId, {
+      input_tokens: metrics.total_prompt_tokens,
+      cache_tokens: metrics.total_cached_tokens ?? null,
+      output_tokens: metrics.total_completion_tokens,
+      cost_usd: metrics.total_cost_usd ?? null,
+    });
+  }
+};
+
+const collectTrajectory = async (
+  retained: Retained,
+  hasTraceFile: boolean,
+  context: { summary: Summary; collected: Collected },
+) => {
+  const path = await verifiedTrajectoryPath(retained);
+  if (!path) {
+    return;
+  }
+  const trajectory = await read(join(retained.directory, path));
+  if (!hasTraceFile) {
+    collectDerivedTrace(trajectory, retained, context);
+  }
+  collectUsage(trajectory, retained.attempt.trial_id, context.collected);
+};
+
+const collectTrial = async (trialDirectory: string, summary: Summary, collected: Collected) => {
+  const { checkpoint, attempt } = await readCheckpoint(trialDirectory, summary);
+  const { view, execution, entry } = await readSelectedTrial(summary, trialDirectory, attempt);
+  collected.results ??= view;
+  collected.trials.push(entry);
+  if ((await readdir(trialDirectory)).includes('judge-failed')) {
+    entry.judging.status = 'error';
+    entry.judging.message = 'Independent review failed before a new grade could be saved.';
+  }
+  const retained = { directory: trialDirectory, checkpoint, attempt, entry, execution };
+  const traceFile = await collectTraceFile(retained, collected);
+  await collectTrajectory(retained, Boolean(traceFile), { summary, collected });
+};
+
+const applySelection = (collected: Collected, summary: Summary) => {
+  const { results, trials } = collected;
   const execution = results?.executions[0];
   if (
     !results ||
@@ -157,10 +230,32 @@ export const renderInteractiveControllerReport = async (
       outcomes.filter((trial) => trial.coding_agent_index === index),
     );
   });
-  const artifacts = await prepareTraceArtifacts(results, generatedAt, [], traces);
+  return results;
+};
+
+/** Render only from the controller's staged, hash-verified evidence. */
+export const renderInteractiveControllerReport = async (directory: string, summary: Summary) => {
+  const root = join(directory, 'evidence');
+  const ordinals = (await readdir(root)).sort((a, b) => Number(a) - Number(b));
+  const collected: Collected = {
+    traces: [],
+    usage: new Map(),
+    trials: [],
+    results: undefined,
+    generatedAt: new Date().toISOString(),
+  };
+  for (const ordinal of ordinals) {
+    await collectTrial(join(root, ordinal), summary, collected);
+  }
+  const results = applySelection(collected, summary);
+  const { generatedAt } = collected;
+  const artifacts = await prepareTraceArtifacts(results, generatedAt, {
+    secrets: [],
+    retainedTraces: collected.traces,
+  });
   return renderHtmlReport(results, generatedAt, {
     secrets: [],
     retainedTraces: artifacts.map((entry) => entry.trace),
-    retainedUsage: usage,
+    retainedUsage: collected.usage,
   });
 };

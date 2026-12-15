@@ -88,12 +88,12 @@ test('api-keys create sends the name and prints the key once with a warning', as
   boundary.request.mockResolvedValue(createdKey);
   await run(['api-keys', 'create', 'continuous integration']);
   expect(boundary.request).toHaveBeenCalledTimes(1);
-  const [origin, key, path, , options] = firstCall(boundary.request);
-  expect([origin, key, path]).toStrictEqual([
-    'https://api.malmhq.com',
-    'fixture-only-key',
-    `/v1/orgs/${organization.id}/api-keys`,
-  ]);
+  const [target, , options] = firstCall(boundary.request);
+  expect(target).toStrictEqual({
+    origin: 'https://api.malmhq.com',
+    key: 'fixture-only-key',
+    path: `/v1/orgs/${organization.id}/api-keys`,
+  });
   expect(options).toMatchObject({
     method: 'POST',
     statuses: [201],
@@ -125,12 +125,12 @@ test('api-keys list shows keys without their secrets', async () => {
   boundary.request.mockResolvedValue(listedKeys);
   await run(['api-keys', 'list']);
   expect(boundary.request).toHaveBeenCalledTimes(1);
-  const [origin, key, path] = firstCall(boundary.request);
-  expect([origin, key, path]).toStrictEqual([
-    'https://api.malmhq.com',
-    'fixture-only-key',
-    `/v1/orgs/${organization.id}/api-keys`,
-  ]);
+  const [target] = firstCall(boundary.request);
+  expect(target).toStrictEqual({
+    origin: 'https://api.malmhq.com',
+    key: 'fixture-only-key',
+    path: `/v1/orgs/${organization.id}/api-keys`,
+  });
   const [, mode, human] = firstCall(boundary.print);
   expect(mode).toBe('human');
   expect(human).toStrictEqual({
@@ -152,12 +152,12 @@ test('api-keys delete sends DELETE and reports the deleted id', async () => {
   boundary.request.mockResolvedValue(undefined);
   await run(['api-keys', 'delete', 'key_fixture']);
   expect(boundary.request).toHaveBeenCalledTimes(1);
-  const [origin, key, path, , options] = firstCall(boundary.request);
-  expect([origin, key, path]).toStrictEqual([
-    'https://api.malmhq.com',
-    'fixture-only-key',
-    `/v1/orgs/${organization.id}/api-keys/key_fixture`,
-  ]);
+  const [target, , options] = firstCall(boundary.request);
+  expect(target).toStrictEqual({
+    origin: 'https://api.malmhq.com',
+    key: 'fixture-only-key',
+    path: `/v1/orgs/${organization.id}/api-keys/key_fixture`,
+  });
   expect(options).toMatchObject({ method: 'DELETE', statuses: [204] });
   const [data, mode, human] = firstCall(boundary.print);
   expect([data, mode]).toStrictEqual([{ id: 'key_fixture', deleted: true }, 'human']);
@@ -179,11 +179,11 @@ test('api-keys delete URL-encodes an id that contains a slash', async () => {
   boundary.request.mockResolvedValue(undefined);
   await run(['api-keys', 'delete', 'key/with/slash']);
   expect(boundary.request).toHaveBeenCalledTimes(1);
-  const [origin, key, path, , options] = firstCall(boundary.request);
-  expect([origin, key, path]).toStrictEqual([
-    'https://api.malmhq.com',
-    'fixture-only-key',
-    `/v1/orgs/${organization.id}/api-keys/key%2Fwith%2Fslash`,
-  ]);
+  const [target, , options] = firstCall(boundary.request);
+  expect(target).toStrictEqual({
+    origin: 'https://api.malmhq.com',
+    key: 'fixture-only-key',
+    path: `/v1/orgs/${organization.id}/api-keys/key%2Fwith%2Fslash`,
+  });
   expect(options).toMatchObject({ method: 'DELETE', statuses: [204] });
 });

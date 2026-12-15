@@ -46,7 +46,11 @@ export const gradeIndependentTrial = async (
   if (!scenario) {
     throw new Error('Independent grading requires the saved independent policy and scenario.');
   }
-  const source = await readAutomaticJudgeState(directory, run, trial, judgeState);
+  const source = await readAutomaticJudgeState(directory, {
+    execution: run,
+    trial,
+    reference: judgeState,
+  });
   const state = source.status === 'available' ? source.data : null;
   const terminal =
     run.status !== 'running' ||
@@ -170,8 +174,10 @@ export const gradeIndependentTrial = async (
         const validated = await validateReviewAgainstManifest(
           JSON.stringify(attempt.judgment),
           expectation.id,
-          await resolveEvidencePath(directory, state.snapshot.path),
-          verifiedManifest,
+          {
+            directory: await resolveEvidencePath(directory, state.snapshot.path),
+            manifest: verifiedManifest,
+          },
         );
         reviews.push({
           ...base,

@@ -17,7 +17,7 @@ import { readLocalJson } from '../../files/local.ts';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { setupEvaluation } from './setup.ts';
 import { evalLockSchema } from './setup.schema.ts';
-import { applyConnectionPins } from './lock.ts';
+import { applySecretPins } from './lock.ts';
 import { evaluationStarter } from './starter.ts';
 import { id, lockEntry, objectFixture, storedDefinition } from './setup-lock.fixture.ts';
 
@@ -41,7 +41,7 @@ vi.mock('../../secrets/setup.ts', async (original) => {
   };
 });
 const api = vi.hoisted(() => ({
-  read: vi.fn<(origin: string, key: string, path: string) => Promise<unknown>>(),
+  read: vi.fn<(target: ApiClient.ApiTarget) => Promise<unknown>>(),
   write: vi.fn<(...args: Parameters<typeof ApiClient.requestApiJson>) => Promise<unknown>>(),
   account: vi.fn(),
 }));
@@ -55,7 +55,7 @@ vi.mock('../../client.ts', async (original) => ({
   requestApiJson: api.write,
 }));
 /** The options of the request the fake API is answering; read it before any await. */
-const writeOptions = () => api.write.mock.lastCall?.[4];
+const writeOptions = () => api.write.mock.lastCall?.[2];
 let directory: string;
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -100,7 +100,7 @@ test('a secret pin applies only while the authored secret still matches', () => 
     ...authoredBase,
     scenarios: [{ ...authoredBase.scenarios[0], observation: observationFixture }],
   });
-  const pinned = applyConnectionPins(authored, {
+  const pinned = applySecretPins(authored, {
     secrets: { LINEAR_TOKEN: pin },
     observations: { [starterScenario.id]: pin },
   });
@@ -118,7 +118,7 @@ test('a secret pin applies only while the authored secret still matches', () => 
   });
 
   expect.assert(pinnedScenario.observation);
-  const renamed = applyConnectionPins(
+  const renamed = applySecretPins(
     {
       ...authored,
       env: {
@@ -166,10 +166,10 @@ test('setup ignores lock entries for another origin, organization or config file
     completed: number[];
   } | null = null;
   let definition: unknown;
-  api.read.mockImplementation((_origin, _key, requestPath) =>
+  api.read.mockImplementation(({ path: requestPath }) =>
     Promise.resolve(requestPath.includes('/uploads') ? plan : definition),
   );
-  api.write.mockImplementation(async (_origin, _key, requestPath) => {
+  api.write.mockImplementation(async ({ path: requestPath }) => {
     const { json } = writeOptions() ?? {};
     if (requestPath.endsWith('/evaluations')) {
       creates++;
@@ -272,10 +272,10 @@ test('an update merges the stored secret pin into the request body', async () =>
     state: string;
     completed: number[];
   } | null = null;
-  api.read.mockImplementation((_origin, _key, requestPath) =>
+  api.read.mockImplementation(({ path: requestPath }) =>
     Promise.resolve(requestPath.includes('/uploads') ? plan : current),
   );
-  api.write.mockImplementation((_origin, _key, requestPath) => {
+  api.write.mockImplementation(({ path: requestPath }) => {
     const { json } = writeOptions() ?? {};
     if (requestPath.endsWith('/secrets')) {
       return Promise.resolve({ items: [] });

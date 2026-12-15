@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
-import { dockerSandboxProvider } from '@malm/contracts';
-import { agentExecutionsOnPlan, planDisplayName } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
+import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
@@ -61,28 +60,8 @@ const providerModelRule = async ({
 };
 
 /**
- * A provider's proxy owns the model credential, so a plan login has nowhere to go.
- * Refuse it here, before any sandbox starts, with the API-key recovery step.
- */
-export const requireProviderPlanSupport = (
-  provider: string,
-  plan: RuntimeMember['work']['plan'],
-) => {
-  if (!plan || provider === dockerSandboxProvider) {
-    return;
-  }
-  throw new ControllerOperationError(
-    'SANDBOX_FEATURE_UNSUPPORTED',
-    `A ${planDisplayName(plan)} plan run needs the local Docker sandbox; a provider run is not supported yet.`,
-    {
-      hint: `Plan logins work on the local Docker sandbox only. Add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then retry the execution on an API key.`,
-    },
-  );
-};
-
-/**
- * A delivered sandbox has no proxy to swap a placeholder for the real key, so the
- * organization's model secret itself travels in the trial's credential variable.
+ * A delivered API key travels in the trial's credential variable, because the sandbox
+ * has no proxy to swap a placeholder for it.
  * The value is redacted from every recorded output like a trial secret.
  */
 export const deliveredModelKey = async ({
@@ -90,21 +69,19 @@ export const deliveredModelKey = async ({
   pool,
   scope,
   agent,
-  plan,
-  modelKey,
+  delivery,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: Pick<ControllerScope, 'org_id'>;
   agent: EvalAgent;
-  plan: PlanAuth | null;
-  modelKey: string;
+  delivery: 'proxy' | 'delivered';
 }) => {
-  if (modelKey !== 'delivered') {
+  if (delivery !== 'delivered') {
     return '';
   }
-  // An agent of the plan kind carries its own login; every other agent still needs its key.
-  if (agentExecutionsOnPlan(plan, agent)) {
+  // A plan agent carries its own login; every API-key agent still needs its key.
+  if (evalAgentPlan(agent)) {
     return '';
   }
   const secret = await controllerModelSecret({
@@ -119,25 +96,31 @@ export const deliveredModelKey = async ({
 const deliveredKeyFile = /^delivered-model-key-[0-9a-f]{64}\.json$/u;
 
 /**
- * The key a delivered sandbox received stays on the controller's private disk with the
+ * The key or plan login a delivered sandbox received stays on the controller's private disk with the
  * attempt, so capture redacts what the container held even after the organization's
  * secret is rotated or deleted. A retry with a rotated key adds a second file.
  */
-const recordDeliveredModelKey = async (root: string, key: string) => {
+export const recordDeliveredModelKey = async (root: string, key: string, ephemeral = false) => {
   if (key) {
     const name = `delivered-model-key-${createHash('sha256').update(key).digest('hex')}.json`;
-    await saveControllerFact(join(root, name), { key });
+    await saveControllerFact(join(root, name), ephemeral ? { key, ephemeral } : { key });
   }
 };
 
-/** Every key the attempt's sandboxes were launched with; empty when none was delivered. */
-export const readDeliveredModelKeys = async (root: string) => {
+/**
+ * Every key or plan login value the attempt's sandboxes were launched with; empty when none was
+ * delivered. A plan login is ephemeral: the controller staged it from the CLI's own file, so no
+ * organization secret backs it and the publisher accepts it by provenance, as it does the nonce.
+ */
+export const readDeliveredSecrets = async (root: string) => {
   const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));
-  return Promise.all(
-    names.map(
-      async (name) => (await readControllerFact(join(root, name), deliveredKeyFactSchema)).key,
-    ),
+  const facts = await Promise.all(
+    names.map((name) => readControllerFact(join(root, name), deliveredKeyFactSchema)),
   );
+  return {
+    secrets: facts.map(({ key }) => key),
+    ephemeral: facts.flatMap(({ key, ephemeral }) => (ephemeral ? [key] : [])),
+  };
 };
 
 /**
@@ -162,13 +145,14 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
-  requireProviderPlanSupport(selection.provider, member.work.plan);
+  // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
+  const delivery = evalAgentDelivery(member.agent, profile);
   const key =
     profile.keyEnv === null
       ? ''
       : await readSandboxProviderKey({ config, pool, orgId: scope.org_id, selection });
   const modelSecret =
-    profile.modelKey === 'secret' && key
+    delivery === 'proxy' && key
       ? await providerModelRule({
           config,
           pool,
@@ -184,8 +168,7 @@ export const prepareProviderRuntime = async ({
     pool,
     scope,
     agent: member.agent,
-    plan: member.work.plan,
-    modelKey: profile.modelKey,
+    delivery,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.
   launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));

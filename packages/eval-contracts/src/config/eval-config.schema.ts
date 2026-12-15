@@ -97,6 +97,29 @@ export const evalAgentPairRefinement = (
   });
 };
 
+/** Who runs the trials, reviews them and analyzes the results, each with its own credential. */
+export const evalAgentsSchema = z
+  .strictObject({
+    trials: z
+      .array(evalAgentSchema)
+      .min(1)
+      .superRefine(evalAgentPairRefinement)
+      .describe('The agents every scenario runs on. Each one is a separate set of trials.'),
+    reviewer: evalAgentSchema
+      .optional()
+      .describe(
+        'The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential.',
+      ),
+    analyst: evalAgentSchema
+      .optional()
+      .describe(
+        'The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential.',
+      ),
+  })
+  .describe(
+    'Who runs the trials, reviews them and analyzes the results. Each agent names its own credential in auth.',
+  );
+
 export const evalSettingsSchema = z
   .object({
     repetitions: z
@@ -151,7 +174,7 @@ const evalConfigBaseSchema = z
         'Explicit customer-authorized connection check in the prepared sandbox before paid model calls; may call external APIs. Never include secret values.',
       ),
     env: z.record(envName, evalEnvValueSchema).describe(evalEnvDescription).optional(),
-    agents: z.array(evalAgentSchema).min(1).superRefine(evalAgentPairRefinement),
+    agents: evalAgentsSchema,
     settings: evalSettingsSchema.optional().default({ repetitions: 1, concurrency: 1 }),
     scenarios: z.array(evalScenarioSchema).min(1),
   })
@@ -177,11 +200,11 @@ export const mtestEvalConfigSchema = z
       const pairs = new Set<string>();
       observation.allocations.forEach((allocation, allocationIndex) => {
         const path = ['scenarios', index, 'observation', 'allocations', allocationIndex];
-        if (allocation.agent_index >= config.agents.length) {
+        if (allocation.agent_index >= config.agents.trials.length) {
           context.addIssue({
             code: 'custom',
             path: [...path, 'agent_index'],
-            message: 'Set observation.allocations[].agent_index below agents.length.',
+            message: 'Set observation.allocations[].agent_index below agents.trials.length.',
           });
         }
         if (allocation.repetition > config.settings.repetitions) {
@@ -210,7 +233,7 @@ export const mtestEvalConfigSchema = z
         }
         observedIssues.add(allocation.issue_id);
       });
-      config.agents.forEach((_agent, agentIndex) => {
+      config.agents.trials.forEach((_agent, agentIndex) => {
         for (let repetition = 1; repetition <= config.settings.repetitions; repetition += 1) {
           if (!pairs.has(String(agentIndex) + ':' + String(repetition))) {
             context.addIssue({

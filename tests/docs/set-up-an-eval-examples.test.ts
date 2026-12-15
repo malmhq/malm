@@ -25,7 +25,7 @@ test('each agents example is valid inside a full configuration and Codex, OpenCo
   const kinds = examples.map((example) => {
     expect.assert(isJsonObject(example));
     const config = evaluationSetupConfigSchema.parse({ ...base, ...example });
-    return config.agents.map((agent) => agent.kind);
+    return config.agents.trials.map((agent) => agent.kind);
   });
   expect(kinds).toStrictEqual([
     ['claude'],

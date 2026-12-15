@@ -31,15 +31,14 @@ export const readControllerJudgeSource = async (
   return {
     native,
     saved: request
-      ? await readControllerSavedResultRow(
-          client,
+      ? await readControllerSavedResultRow(client, {
           org,
           evaluation,
           execution,
-          trial.trial_id,
-          trial.attempt,
-          request,
-        )
+          trial: trial.trial_id,
+          attempt: trial.attempt,
+          gradeId: request,
+        })
       : null,
     trial,
   };
@@ -53,22 +52,22 @@ export const checkControllerJudgeSource = async (
 ) => {
   const native = await readControllerResultCheckpoint({ store, bucket }, row.native, signal);
   const saved = row.saved
-    ? await readControllerSavedCheckpoint(store, bucket, row.saved, signal)
+    ? await readControllerSavedCheckpoint({ store, bucket, row: row.saved, signal })
     : null;
   const baseline = {
     ...native,
     files: saved?.files ?? native.files,
     attempts: saved ? [saved.attempt] : native.attempts,
   };
-  const result = await selectJudgeSources(
+  const result = await selectJudgeSources({
     baseline,
-    [row.trial],
-    row.native.config_snapshot,
+    trials: [row.trial],
+    config: row.native.config_snapshot,
     store,
     bucket,
-    row.native.prefix,
+    prefix: row.native.prefix,
     signal,
-  );
+  });
   if (!judgeCheckpointFits(baseline, 1, result.reviews)) {
     throw new ApiError(
       409,

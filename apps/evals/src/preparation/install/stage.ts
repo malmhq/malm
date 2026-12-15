@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { extract } from 'tar';
 import { sha256 } from '@malm/contracts';
 import type { EvalConfig, EvalSource, ProviderPreparationSandbox } from '@malm/eval-contracts';
+import { sandboxPlatform } from '../runtime/build-image.ts';
 import { inspectLinuxExecutable } from '../sources/native-executable/inspect-linux-executable.ts';
 import { downloadHostedExecutable } from '../sources/native-executable/download/download.ts';
 import { commandNameSchema } from '../sources/native-executable/prepare-native-executable.schema.ts';
@@ -123,8 +124,7 @@ const stageExecutable = async (input: StageInput): Promise<StagedExecutable> => 
       'Downloaded executable SHA-256 does not match source.sha256. Nothing was installed. Verify the release URL and checksum from the publisher; do not replace the checksum merely to bypass this check.',
     );
   }
-  const platform = process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
-  inspectLinuxExecutable(bytes, platform);
+  inspectLinuxExecutable(bytes, sandboxPlatform(input.provider));
   hosted?.signal.throwIfAborted();
   const path = join(input.preparationDirectory, 'candidate.bin');
   await writeFile(path, bytes, { mode: 0o600 });
@@ -241,7 +241,7 @@ const inspectedPlugin = async (
     throw new Error('A plugin project requires a plugin interface.');
   }
   const plugin = await inspectPlugin(path, config.interface);
-  requirePluginCompatibility(config.agents, plugin.format);
+  requirePluginCompatibility(config.agents.trials, plugin.format);
   return plugin;
 };
 

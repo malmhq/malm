@@ -201,6 +201,14 @@ export const analysisCapturedTrialSchema = z
     baseline: controllerSavedTrialCheckpointSchema.nullable(),
   })
   .strict();
+/** Per-trial metadata is too large for the bounded stdin record; it lives in `trials.json` beside the staged files. */
+export const analysisTrialsSchema = z
+  .object({
+    trials: z.array(analysisCapturedTrialSchema).min(1).max(analysisInputLimits.attempts),
+    unavailable: z.array(controllerResultEntrySchema).max(analysisInputLimits.attempts),
+    inventory: analysisInventorySchema,
+  })
+  .strict();
 export const analysisPreparationSchema = z
   .object({
     protocol: z.literal('analysis_prepare_v1'),
@@ -209,14 +217,12 @@ export const analysisPreparationSchema = z
     source_sha256: sha256Schema,
     settings_sha256: sha256Schema,
     reviewer_index: z.number().int().min(0).max(7),
-    /** The agent that runs the analysis, resolved at admission; it may differ from `config.agents[reviewer_index]`. */
+    /** The agent that runs the analysis, resolved at admission; it may differ from `config.agents.trials[reviewer_index]`. */
     reviewer: evalAgentSchema,
     source: z.union([controllerExecutionCheckpointSchema, analysisReadySourceSchema]),
     config: hostedEvalConfigSchema,
-    trials: z.array(analysisCapturedTrialSchema).min(1).max(analysisInputLimits.attempts),
-    unavailable: z.array(controllerResultEntrySchema).max(analysisInputLimits.attempts),
-    /** Absent on frozen inputs created before the verified inventory contract. */
-    inventory: analysisInventorySchema.optional(),
+    /** Digest of the exact bytes of `trials.json` in `directory`. */
+    trials_sha256: sha256Schema,
   })
   .strict();
 export const analysisExecutionSchema = analysisPreparationSchema
@@ -230,13 +236,10 @@ export const analysisExecutionSchema = analysisPreparationSchema
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     /** Docker has no proxy to swap a nonce: the local analyst carries the model key itself, like a trial. */
     model_key: z.string().min(1).optional(),
-    /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
+    /** The plan login the analyst's sandbox receives: mounted read-only locally, uploaded to a provider. */
     plan_login_file: planLoginFileSchema.optional(),
   })
-  .strict()
-  .refine((input) => !input.provider || !input.plan_login_file, {
-    error: 'A provider analyst reads no controller-local plan login.',
-  });
+  .strict();
 
 export const analysisRequestSchema = z
   .object({
@@ -245,19 +248,6 @@ export const analysisRequestSchema = z
     settings_sha256: sha256Schema,
     reviewer_index: z.number().int().min(0).max(7).default(0),
     replaces_existing: z.boolean().default(false),
-  })
-  .strict();
-export const analysisPreviewQuerySchema = z
-  .object({
-    source: analysisSourceSchema.default('finalized'),
-    reviewer_index: z.coerce
-      .number()
-      .pipe(analysisRequestSchema.shape.reviewer_index.unwrap())
-      .default(0),
-    include_inventory: z
-      .union([z.boolean(), z.literal('true'), z.literal('false'), z.literal('1'), z.literal('0')])
-      .transform((value) => value === true || value === 'true' || value === '1')
-      .default(false),
   })
   .strict();
 export const analysisStatusSchema = z
@@ -333,10 +323,3 @@ export const analysisCheckpointSchema = z
       value.files.reduce((sum, file) => sum + file.bytes, 0) <= analysisArtifactLimits.bytes,
     'Analysis output must have one bounded, unambiguous artifact inventory.',
   );
-
-export const analysisOverviewSchema = z
-  .object({
-    latest: analysisStatusSchema.nullable(),
-    matching_success: analysisStatusSchema.nullable(),
-  })
-  .strict();

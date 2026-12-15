@@ -82,6 +82,27 @@ const creditExhaustionCause = (
   };
 };
 
+const setupExit = /setup\.sh exited with code (\d+)/u;
+const setupExitHints: Record<string, string> = {
+  '126':
+    'the preparation script or a command it runs is not executable (permission denied). Make the file executable or run it through its interpreter.',
+  '127':
+    'a command in the preparation script was not found in the sandbox. Install it in the preparation script or use an image that has it.',
+  '137':
+    'the preparation script was killed, usually for running out of memory. Reduce its memory use or give the sandbox more.',
+};
+
+const setupExitCause = (text: string): ControllerFailureCause | undefined => {
+  const hint = setupExitHints[setupExit.exec(text)?.[1] ?? ''];
+  return hint
+    ? {
+        code: 'TRIAL_TASK_EXECUTION_FAILED',
+        message: `Scenario setup failed: ${hint} ${text}`,
+        next,
+      }
+    : undefined;
+};
+
 const taskExceptionCause = (exception: HarborException, redact: Redact): ControllerFailureCause => {
   const type = controlStripped(redact(exception.exception_type));
   const detail = boundedDiagnostic(exception.exception_message ?? '', redact);
@@ -89,6 +110,10 @@ const taskExceptionCause = (exception: HarborException, redact: Redact): Control
   // Reserve the type so a long diagnostic never pushes it out of the bound.
   const available = Math.max(0, maximumMessage - prefix.length);
   const tail = detail.length > available ? detail.slice(-available) : detail;
+  const hinted = setupExitCause(`${prefix}${tail}`);
+  if (hinted) {
+    return hinted;
+  }
   return {
     code: 'TRIAL_TASK_EXECUTION_FAILED',
     message: `${prefix}${tail}`.trim() || type || 'The trial ended failed without a usable cause.',

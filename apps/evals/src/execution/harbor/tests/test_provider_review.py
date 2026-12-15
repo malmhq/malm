@@ -95,6 +95,36 @@ class EnvironmentTest(unittest.TestCase):
                 review.assert_environment(value)
 
 
+class PlanLoginTest(unittest.TestCase):
+    def test_a_plan_login_is_uploaded_for_the_reviewer_user_and_its_value_stays_out_of_commands(self):
+        commands = []
+        uploads = []
+
+        class Environment:
+            async def exec(self, command, **kwargs):
+                commands.append((command, kwargs.get('user')))
+                return types.SimpleNamespace(return_code=0, stdout='', stderr='')
+
+            async def upload_file(self, source, target):
+                uploads.append((source, target))
+
+        with tempfile.TemporaryDirectory() as root:
+            login = Path(root) / 'claude-token'
+            login.write_text('plan-token-sentinel')
+            asyncio.run(review.upload_plan_login(Environment(), login))
+        self.assertEqual(uploads, [(login, '/run/malm-plan/login')])
+        self.assertEqual([user for _, user in commands], ['root', 'root'])
+        self.assertTrue(all('plan-token-sentinel' not in command for command, _ in commands))
+
+    def test_a_missing_login_file_fails_before_any_upload(self):
+        class Environment:
+            async def exec(self, command, **kwargs):
+                raise AssertionError('nothing may run')
+
+        with self.assertRaisesRegex(RuntimeError, 'plan login file is missing'):
+            asyncio.run(review.upload_plan_login(Environment(), Path('/nonexistent/login')))
+
+
 class CancellationTest(unittest.TestCase):
     def test_the_controller_cancellation_signal_cancels_the_review(self):
         loop = mock.Mock()
@@ -181,5 +211,21 @@ class CancellationTest(unittest.TestCase):
         self.assertEqual(stopped, [True])
 
 
+class FailureRecordTest(unittest.TestCase):
+    def test_the_helper_writes_no_failure_file_so_only_the_redacting_writer_does(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as root:
+            request = {'directory': root, 'key_file': str(Path(root) / 'missing-key')}
+            result = subprocess.run(
+                [sys.executable, '-I', str(Path(review.__file__))],
+                input=json.dumps(request).encode(),
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(list(Path(root).iterdir()), [])
+
+
 if __name__ == '__main__':
     unittest.main()
+

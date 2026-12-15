@@ -31,6 +31,19 @@ export const runtimeImageSchema = z.strictObject({
   }),
 });
 
+const hasInconsistentReference = (image: z.infer<typeof runtimeImageSchema>): boolean =>
+  !image.reference.startsWith(image.kind === 'agent' ? 'malm-eval-runtime:' : 'malm-judge:') ||
+  (image.kind === 'judge' && image.installations.length !== 1);
+
+const hasInconsistentIdentity = (
+  image: z.infer<typeof runtimeImageSchema>,
+  references: Set<string>,
+): boolean =>
+  references.has(image.reference) ||
+  new Set(image.installations).size !== image.installations.length ||
+  image.archive.key !== `runtime-images/objects/${image.archive.sha256}.tar.gz` ||
+  hasInconsistentReference(image);
+
 export const runtimeImagesSchema = z
   .strictObject({
     schema_version: z.literal(1),
@@ -41,15 +54,7 @@ export const runtimeImagesSchema = z
   .superRefine((catalog, context) => {
     const references = new Set<string>();
     for (const image of catalog.images) {
-      if (
-        references.has(image.reference) ||
-        new Set(image.installations).size !== image.installations.length ||
-        image.archive.key !== `runtime-images/objects/${image.archive.sha256}.tar.gz` ||
-        !image.reference.startsWith(
-          image.kind === 'agent' ? 'malm-eval-runtime:' : 'malm-judge:',
-        ) ||
-        (image.kind === 'judge' && image.installations.length !== 1)
-      ) {
+      if (hasInconsistentIdentity(image, references)) {
         context.addIssue({
           code: 'custom',
           message: 'Runtime catalog image identity is inconsistent.',

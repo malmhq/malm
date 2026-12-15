@@ -38,9 +38,11 @@ export const authorizeSecret = async (
     });
   }
   const result = await requestApiJson(
-    account.origin,
-    account.key,
-    secretPath(account, `/${selected.id}/oauth/${poll ? 'poll' : 'authorize'}`),
+    {
+      origin: account.origin,
+      key: account.key,
+      path: secretPath(account, `/${selected.id}/oauth/${poll ? 'poll' : 'authorize'}`),
+    },
     secretOAuthStartReceiptSchema,
     { method: 'POST', json: toJsonValue({ expected_revision: selected.revision }) },
   );
@@ -209,7 +211,10 @@ const saveCommand = (command: Command, action: SaveAction) => {
     );
   if (action === 'add') {
     item
-      .requiredOption('--use <use>', 'Who receives the value: trial, model or sandbox')
+      .requiredOption(
+        '--use <use>',
+        'Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai or deepseek',
+      )
       .option('--destination <origins...>', 'Approved HTTPS origins; trial secrets only')
       .option('--oauth-config <path>', 'Nonsecret standard OAuth client configuration JSON');
   }

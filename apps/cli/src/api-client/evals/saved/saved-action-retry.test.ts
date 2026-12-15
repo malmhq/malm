@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +16,27 @@ test('saved action --resume replays the same request and receipt after 408 then 
   const requestId = '20000000-0000-4000-8000-000000000004';
   const bodies: string[] = [];
   let attempts = 0;
+  const serveRerun = async (request: IncomingMessage, response: ServerResponse) => {
+    let body = '';
+    for await (const chunk of request) {
+      body += String(chunk);
+    }
+    bodies.push(body);
+    attempts++;
+    const uncertain = attempts === 1;
+    response.statusCode = uncertain ? 408 : 429;
+    response.end(
+      JSON.stringify({
+        error: {
+          code: uncertain ? 'REQUEST_TIMEOUT' : 'RATE_LIMITED',
+          message: uncertain ? 'The request timed out.' : 'Too many requests.',
+          retryable: true,
+          request_id: `correlation-${String(attempts)}`,
+          hint: uncertain ? 'Read the current state.' : 'Wait before retrying.',
+        },
+      }),
+    );
+  };
   const server = createServer((request, response) => {
     void (async () => {
       response.setHeader('Content-Type', 'application/json');
@@ -36,25 +57,7 @@ test('saved action --resume replays the same request and receipt after 408 then 
         request.method === 'POST' &&
         request.url === `/v1/orgs/${org}/executions/${execution}/rerun`
       ) {
-        let body = '';
-        for await (const chunk of request) {
-          body += String(chunk);
-        }
-        bodies.push(body);
-        attempts++;
-        const uncertain = attempts === 1;
-        response.statusCode = uncertain ? 408 : 429;
-        response.end(
-          JSON.stringify({
-            error: {
-              code: uncertain ? 'REQUEST_TIMEOUT' : 'RATE_LIMITED',
-              message: uncertain ? 'The request timed out.' : 'Too many requests.',
-              retryable: true,
-              request_id: `correlation-${String(attempts)}`,
-              hint: uncertain ? 'Read the current state.' : 'Wait before retrying.',
-            },
-          }),
-        );
+        await serveRerun(request, response);
         return;
       }
       response.statusCode = 404;

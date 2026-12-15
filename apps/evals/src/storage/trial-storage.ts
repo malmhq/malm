@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { enoentErrorSchema } from './trial-storage.schema.ts';
+import { parseJson } from '@malm/contracts';
 import { trialRecordSchema, type TrialRecord } from '@malm/eval-contracts';
 import { atomicFile, durableDirectory } from './io/atomic-file.ts';
 
@@ -68,7 +69,7 @@ export const readTrialRecords = async (
         trialAttemptDirectory(directory, { trial_id: id, attempt: attempt }),
         'trial.json',
       );
-      const parsed = trialRecordSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+      const parsed = trialRecordSchema.parse(parseJson(await readFile(path, 'utf8')));
       if (parsed.trial_id !== id || parsed.attempt !== attempt) {
         throw new Error(
           'Trial record identity differs from its attempt directory. Preserve it for diagnosis.',

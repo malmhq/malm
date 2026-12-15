@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { FileHandle } from 'node:fs/promises';
 import { lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
 import type { RuntimeValue } from '@malm/contracts';
@@ -48,6 +49,54 @@ async function readLock(path: string): Promise<LockRecord | null | undefined> {
   }
 }
 
+/** Create the lock file; false means another process already holds it. */
+async function tryCreateLock(path: string, record: LockRecord): Promise<boolean> {
+  let handle: FileHandle;
+  try {
+    handle = await open(path, 'wx', 0o600);
+  } catch (error) {
+    if (errorCode(error) === 'EEXIST') {
+      return false;
+    }
+    throw error;
+  }
+  try {
+    try {
+      await handle.writeFile(`${JSON.stringify(record)}\n`, 'utf8');
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    await unlink(path).catch(() => undefined);
+    throw error;
+  }
+  return true;
+}
+
+/** Remove a lock whose owner is gone, or refuse while a live installation holds it. */
+async function clearStaleLock(path: string, token: string): Promise<void> {
+  const current = await readLock(path);
+  if (current === null) {
+    return;
+  }
+  if (!current || processIsAlive(current.pid)) {
+    throw new SkillInstallerError(
+      'SKILL_INSTALLATION_BUSY',
+      'Another Skill installation is already running',
+      'Wait for it to finish, then retry setup.',
+    );
+  }
+  const stalePath = `${path}.${token}.stale`;
+  try {
+    await rename(path, stalePath);
+    await unlink(stalePath);
+  } catch (claimError) {
+    if (errorCode(claimError) !== 'ENOENT') {
+      throw claimError;
+    }
+  }
+}
+
 export async function acquireMutationLock(root: string, binary: string): Promise<MutationLock> {
   await mkdir(root, { recursive: true });
   const rootInfo = await lstat(root);
@@ -62,45 +111,8 @@ export async function acquireMutationLock(root: string, binary: string): Promise
   const token = randomUUID();
   const record: LockRecord = { pid: process.pid, created_at: new Date().toISOString(), token };
 
-  for (;;) {
-    let created = false;
-    try {
-      const handle = await open(path, 'wx', 0o600);
-      created = true;
-      try {
-        await handle.writeFile(`${JSON.stringify(record)}\n`, 'utf8');
-      } finally {
-        await handle.close();
-      }
-      break;
-    } catch (error) {
-      if (created) {
-        await unlink(path).catch(() => undefined);
-      }
-      if (errorCode(error) !== 'EEXIST') {
-        throw error;
-      }
-      const current = await readLock(path);
-      if (current === null) {
-        continue;
-      }
-      if (!current || processIsAlive(current.pid)) {
-        throw new SkillInstallerError(
-          'SKILL_INSTALLATION_BUSY',
-          'Another Skill installation is already running',
-          'Wait for it to finish, then retry setup.',
-        );
-      }
-      const stalePath = `${path}.${token}.stale`;
-      try {
-        await rename(path, stalePath);
-        await unlink(stalePath);
-      } catch (claimError) {
-        if (errorCode(claimError) !== 'ENOENT') {
-          throw claimError;
-        }
-      }
-    }
+  while (!(await tryCreateLock(path, record))) {
+    await clearStaleLock(path, token);
   }
 
   const prefixes = [`.${binary}-stage-`, `.${binary}-backup-`];

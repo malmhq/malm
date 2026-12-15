@@ -9,7 +9,10 @@ export const sandboxPath = (account: SandboxAccount) =>
   `/v1/orgs/${account.identity.organization.id}/sandbox`;
 
 export const listSandboxes = (account: SandboxAccount): Promise<SandboxSettings> =>
-  requestApiJson(account.origin, account.key, sandboxPath(account), sandboxSettingsSchema);
+  requestApiJson(
+    { origin: account.origin, key: account.key, path: sandboxPath(account) },
+    sandboxSettingsSchema,
+  );
 
 /**
  * Choose the organization's sandbox; local `docker` takes no secret. Repeating
@@ -22,9 +25,7 @@ export const chooseSandbox = async (
 ): Promise<SandboxSettings> => {
   try {
     return await requestApiJson(
-      account.origin,
-      account.key,
-      sandboxPath(account),
+      { origin: account.origin, key: account.key, path: sandboxPath(account) },
       sandboxSettingsSchema,
       {
         method: 'PUT',

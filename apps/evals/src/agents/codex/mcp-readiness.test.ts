@@ -15,6 +15,19 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const parseRequest = (line: string) => {
+  const request = parseJson(line);
+  expect.assert(
+    request &&
+      typeof request === 'object' &&
+      'id' in request &&
+      'method' in request &&
+      typeof request['id'] === 'number' &&
+      typeof request['method'] === 'string',
+  );
+  return request;
+};
+
 const server = (
   options: {
     failure?: string;
@@ -44,15 +57,7 @@ const server = (
           child.stdout.write(`${options.rawStartupLine}\n`);
           return;
         }
-        const request = parseJson(line);
-        expect.assert(
-          request &&
-            typeof request === 'object' &&
-            'id' in request &&
-            'method' in request &&
-            typeof request['id'] === 'number' &&
-            typeof request['method'] === 'string',
-        );
+        const request = parseRequest(line);
         let result: unknown = {};
         if (request['method'] === 'mcpServerStatus/list') {
           lists += 1;

@@ -14,20 +14,25 @@ export const apiKeysPath = (account: ApiKeyAccount, suffix = '') =>
 
 /** Creates a key; `key` is the secret and appears in this response only. */
 export const createApiKey = (account: ApiKeyAccount, name: string) =>
-  requestApiJson(account.origin, account.key, apiKeysPath(account), apiKeyCreatedSchema, {
-    method: 'POST',
-    statuses: [201],
-    json: { name },
-  });
+  requestApiJson(
+    { origin: account.origin, key: account.key, path: apiKeysPath(account) },
+    apiKeyCreatedSchema,
+    { method: 'POST', statuses: [201], json: { name } },
+  );
 
 export const listApiKeys = (account: ApiKeyAccount) =>
-  requestApiJson(account.origin, account.key, apiKeysPath(account), apiKeyListSchema);
+  requestApiJson(
+    { origin: account.origin, key: account.key, path: apiKeysPath(account) },
+    apiKeyListSchema,
+  );
 
 export const deleteApiKey = async (account: ApiKeyAccount, id: string) => {
   await requestApiJson(
-    account.origin,
-    account.key,
-    apiKeysPath(account, `/${encodeURIComponent(id)}`),
+    {
+      origin: account.origin,
+      key: account.key,
+      path: apiKeysPath(account, `/${encodeURIComponent(id)}`),
+    },
     apiKeyRevokeResponseSchema,
     {
       method: 'DELETE',

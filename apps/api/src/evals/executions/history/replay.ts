@@ -11,10 +11,9 @@ import { executionRowProjection, parseExecutionRow } from '../records.ts';
  */
 export const readInitialSubmissionReplay = async (
   client: Transaction,
-  orgId: string,
-  requestId: string,
-  requestHash: string,
+  request: { orgId: string; requestId: string; requestHash: string },
 ) => {
+  const { orgId, requestId, requestHash } = request;
   const result = await client.execute(
     sql`SELECT ${executionRowProjection},lookup.request_sha256 AS request_sha256
       FROM malm.execution_requests lookup

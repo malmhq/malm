@@ -2,6 +2,7 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
+import { sandboxHeaderProxy } from '@malm/contracts';
 import type { SandboxSelection } from '@malm/contracts';
 import {
   loadSecretCipher,
@@ -19,16 +20,13 @@ export type SandboxProviderProfile = {
   environment: string;
   /** The environment variable the provider SDK reads its key from, if it needs one. */
   keyEnv: string | null;
-  /**
-   * `secret` means the provider's proxy adds the model key and the sandbox holds a
-   * placeholder; `delivered` means the key enters the sandbox and Malm warns first.
-   */
-  modelKey: 'secret' | 'delivered';
+  /** Whether the provider's proxy can add the model key, so an API key stays outside the sandbox. */
+  headerProxy: boolean;
 };
 
 const profiles: Record<string, SandboxProviderProfile> = {
-  e2b: { environment: 'e2b', keyEnv: 'E2B_API_KEY', modelKey: 'secret' },
-  docker: { environment: 'docker', keyEnv: null, modelKey: 'delivered' },
+  e2b: { environment: 'e2b', keyEnv: 'E2B_API_KEY', headerProxy: sandboxHeaderProxy.e2b },
+  docker: { environment: 'docker', keyEnv: null, headerProxy: sandboxHeaderProxy.docker },
 };
 
 const unsupported = (provider: string) =>

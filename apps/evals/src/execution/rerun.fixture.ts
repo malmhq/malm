@@ -29,14 +29,16 @@ export const config = evalConfigSchema.parse({
     server_name: 'inventory',
     url: 'https://example.invalid/mcp',
   },
-  agents: [
-    { kind: 'codex', model: 'model-a', auth: { kind: 'api-key', key_env: 'FIRST_KEY' } },
-    {
-      kind: 'claude',
-      model: 'model-b',
-      auth: { kind: 'api-key', key_env: 'SECOND_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      { kind: 'codex', model: 'model-a', auth: { kind: 'api-key', key_env: 'FIRST_KEY' } },
+      {
+        kind: 'claude',
+        model: 'model-b',
+        auth: { kind: 'api-key', key_env: 'SECOND_KEY' },
+      },
+    ],
+  },
   env: {
     FIRST_KEY: { kind: 'env', from_env: 'FIRST_KEY' },
     SECOND_KEY: { kind: 'env', from_env: 'SECOND_KEY' },

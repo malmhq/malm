@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { executionSchema } from '../execution.schema.ts';
 import { resourceIdSchema, parseJson } from '@malm/contracts';
 import { evaluationListQuerySchema } from '../evaluation.schema.ts';
+import { executionActiveStageSchema, executionVerdictSchema } from '../execution-status.schema.ts';
 
 export const executionCursorSchema = z
   .object({ created_at: z.iso.datetime({ precision: 3 }), id: resourceIdSchema })
@@ -26,14 +27,15 @@ export const executionListItemSchema = z
   .object(executionSchema.shape)
   .pick({
     id: true,
-    org_id: true,
     evaluation_id: true,
     status: true,
-    cancel_requested_at: true,
     created_at: true,
-    updated_at: true,
   })
-  .extend({ created_at: executionCursorSchema.shape.created_at })
+  .extend({
+    stage: executionActiveStageSchema,
+    verdict: executionVerdictSchema.nullable(),
+    created_at: executionCursorSchema.shape.created_at,
+  })
   .strict();
 export const executionListSchema = z
   .object({

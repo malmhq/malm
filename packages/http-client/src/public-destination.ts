@@ -53,7 +53,7 @@ export const resolvePublicDestination = async (
 ) => {
   signal.throwIfAborted();
   assertPublicUrl(url);
-  const host = url.hostname.replace(/^\[|\]$/gu, ''),
+  const host = url.hostname.replaceAll(/^\[|\]$/gu, ''),
     family = isIP(host);
   const denied = () => new Error('Outbound HTTPS destination is not permitted.');
   const protectedIps = new BlockList();

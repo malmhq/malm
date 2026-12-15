@@ -1,23 +1,44 @@
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 
-/** Reviewer-written paths are untrusted even after the container exits. */
-export const readReviewerLogs = async (review: string) => {
-  const root = await realpath(review);
-  const directory = join(root, 'logs');
-  const metadata = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
+const lstatIfPresent = (path: string) =>
+  lstat(path).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
       return null;
     }
     throw error;
   });
-  if (!metadata) {
-    return [];
-  }
+
+const assertLogDirectory = async (root: string, directory: string, metadata: Stats) => {
   if (!metadata.isDirectory() || (await resolveEvidencePath(root, 'logs')) !== directory) {
     throw new Error('Reviewer logs must be a regular directory inside reviewer scratch.');
   }
+};
+
+const readLogBytes = async (directory: string, name: string, remaining: number) => {
+  const file = join(directory, name);
+  const entry = await lstat(file);
+  if (
+    !entry.isFile() ||
+    (await resolveEvidencePath(directory, name)) !== file ||
+    entry.size > remaining
+  ) {
+    throw new Error('Reviewer log is unsafe or exceeds the supported capture budget.');
+  }
+  return readFile(file);
+};
+
+/** Reviewer-written paths are untrusted even after the container exits. */
+export const readReviewerLogs = async (review: string) => {
+  const root = await realpath(review);
+  const directory = join(root, 'logs');
+  const metadata = await lstatIfPresent(directory);
+  if (!metadata) {
+    return [];
+  }
+  await assertLogDirectory(root, directory, metadata);
   const names = await readdir(directory);
   if (names.length > 128) {
     throw new Error('Reviewer log count exceeds the supported capture budget.');
@@ -25,16 +46,7 @@ export const readReviewerLogs = async (review: string) => {
   let remaining = 16 * 1024 * 1024;
   const logs: string[] = [];
   for (const name of names.sort()) {
-    const file = join(directory, name);
-    const entry = await lstat(file);
-    if (
-      !entry.isFile() ||
-      (await resolveEvidencePath(directory, name)) !== file ||
-      entry.size > remaining
-    ) {
-      throw new Error('Reviewer log is unsafe or exceeds the supported capture budget.');
-    }
-    const bytes = await readFile(file);
+    const bytes = await readLogBytes(directory, name, remaining);
     remaining -= bytes.length;
     if (remaining < 0) {
       throw new Error('Reviewer logs exceed the supported capture budget.');

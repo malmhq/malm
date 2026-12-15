@@ -1,5 +1,6 @@
 import type { executionStatusDetailSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
+import type { executionStatus } from './access.ts';
 
 type StatusDetail = z.infer<typeof executionStatusDetailSchema>;
 
@@ -88,3 +89,42 @@ export const statusDetailFields = (status: StatusDetail): Array<readonly [string
       : []),
   ];
 };
+
+type Status = ReturnType<typeof executionStatus>;
+type StatusObject = {
+  [K in 'stage' | 'stages' | 'verdict' | 'failure' | 'analysis']?: Status[K] | undefined;
+};
+type StageProgress = NonNullable<Status['stages']>['trials'];
+
+const stageText = ({ state, done, total, failed }: StageProgress): string =>
+  state === 'not_started'
+    ? 'not started'
+    : `${state} · ${String(done)}/${String(total)} done${failed ? ` · ${String(failed)} failed` : ''}`;
+
+const analysisFields = (analysis: StatusObject['analysis']): Array<readonly [string, string]> =>
+  analysis
+    ? [
+        ['Analysis ID', analysis.id],
+        ...(analysis.error ? [['Analysis error', analysis.error] as const] : []),
+        ...(analysis.last_success_id && analysis.last_success_id !== analysis.id
+          ? [['Last successful analysis', analysis.last_success_id] as const]
+          : []),
+      ]
+    : [];
+
+/** The stage rows of the status object, for human output. */
+export const stageFields = (status: StatusObject): Array<readonly [string, string]> => [
+  ['Stage', status.stage ?? 'Not reported'],
+  ...(status.stages
+    ? [
+        ['Trials', stageText(status.stages.trials)] as const,
+        ['Review', stageText(status.stages.review)] as const,
+        ['Analysis', stageText(status.stages.analysis)] as const,
+      ]
+    : []),
+  ...analysisFields(status.analysis),
+  ...(status.verdict ? [['Verdict', status.verdict] as const] : []),
+  ...(status.failure
+    ? [['Failure', `${status.failure.stage}: ${failureCauseText(status.failure)}`] as const]
+    : []),
+];

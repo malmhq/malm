@@ -24,7 +24,7 @@ const harborBaselineEnvironment = {
   PATH: '/usr/local/bin:/usr/bin:/bin',
 };
 const runtimeFiles: [string, string][] = [
-  ['execution/connections/files.mjs', 'connection-files.mjs'],
+  ['execution/secrets/files.mjs', 'secret-files.mjs'],
   ['execution/proxies/mcp-forwarder.mjs', 'mcp-forwarder.mjs'],
   ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
   ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],

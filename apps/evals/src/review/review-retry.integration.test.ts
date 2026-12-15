@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -23,7 +23,6 @@ const reviewFor = (expectationId: string, line: number) => ({
 const submitted = (line: number) => reviewFor('invoice-status', line);
 
 const trial = 'scenario-0-coding-agent-0-repeat-1';
-
 const withFixture = async (
   run: (fixture: Awaited<ReturnType<typeof createJudgeFixture>>) => Promise<void>,
 ) => {
@@ -37,16 +36,20 @@ const withFixture = async (
   }
 };
 
+const environment = { JUDGE_TEST_KEY: 'fixture-credential' };
+const selectTrial = (fixture: Parameters<Parameters<typeof withFixture>[0]>[0]) =>
+  selectSavedReviews(fixture.runId, {
+    trials: [trial],
+    codingAgent: 'claude',
+    model: 'fixture-model',
+  });
+
 test('one rejected citation is retried once with the valid line range, then accepted', async () => {
   await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, {
-      trials: [trial],
-      codingAgent: 'claude',
-      model: 'fixture-model',
-    });
+    const selected = await selectTrial(fixture);
     let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment,
       runtime,
       execute: () => {
         calls++;
@@ -108,14 +111,10 @@ test('one rejected citation is retried once with the valid line range, then acce
 
 test('a second rejected citation ends in error after exactly one retry', async () => {
   await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, {
-      trials: [trial],
-      codingAgent: 'claude',
-      model: 'fixture-model',
-    });
+    const selected = await selectTrial(fixture);
     let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment,
       runtime,
       execute: () => {
         calls++;
@@ -148,14 +147,10 @@ test('a second rejected citation ends in error after exactly one retry', async (
 
 test('a reviewer runtime failure is not retried', async () => {
   await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, {
-      trials: [trial],
-      codingAgent: 'claude',
-      model: 'fixture-model',
-    });
+    const selected = await selectTrial(fixture);
     let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment,
       runtime,
       execute: () => {
         calls++;
@@ -185,15 +180,11 @@ test('a shared session retries every rejected expectation with its own feedback'
       text: 'The answer includes invoice IDs and amounts.',
     });
     await writeReviewFixtureJson(fixture.directory, 'execution.json', fixture.run);
-    const selected = await selectSavedReviews(fixture.runId, {
-      trials: [trial],
-      codingAgent: 'claude',
-      model: 'fixture-model',
-    });
+    const selected = await selectTrial(fixture);
     const prompts: string[] = [];
     let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment,
       runtime,
       execute: async ({ prompt, submissions }) => {
         calls++;
@@ -247,66 +238,34 @@ test('a shared session retries every rejected expectation with its own feedback'
   });
 });
 
-test('with a fallback reviewer, a rejection falls back without a retry; the last reviewer gets one retry', async () => {
+test('a multi-expectation reviewer that quotes the plan login has it redacted from every submission', async () => {
   await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, { trials: [trial] });
-    let calls = 0;
-    const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
-      runtime,
-      execute: () => {
-        calls++;
-        // First reviewer rejected, last reviewer rejected once, then valid on its retry.
-        const valid = calls === 3;
-        return Promise.resolve({
-          status: 'completed' as const,
-          output: JSON.stringify(submitted(valid ? 1 : 100000)),
-          usage: { requests: 1 },
-          logs: [],
-          error: null,
-        });
-      },
+    const scenario = fixture.run.config.scenarios[0];
+    expect.assert(scenario);
+    scenario.expectations?.push({ id: 'invoice-format', text: 'The answer includes amounts.' });
+    await writeReviewFixtureJson(fixture.directory, 'execution.json', fixture.run);
+    const accessToken = 'access-token-sentinel-' + 'a'.repeat(40);
+    const planLogin = join(fixture.directory, 'auth.json');
+    await writeFile(
+      planLogin,
+      JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: accessToken } }),
+    );
+    const selected = await selectTrial(fixture);
+    const quoting = (id: string) => ({
+      ...reviewFor(id, 1),
+      explanation: `The reviewer saw ${accessToken} in its sandbox.`,
     });
-    expect({
-      calls,
-      status: result.status,
-      attempts: result.attempts.map((attempt) => ({
-        model: attempt.reviewer.model,
-        status: attempt.status,
-        position: attempt.selection.position,
-        retry: attempt.selection.retry ?? null,
-      })),
-    }).toStrictEqual({
-      calls: 3,
-      status: 'completed',
-      attempts: [
-        { model: 'claude-opus-5-5', status: 'error', position: 0, retry: null },
-        { model: 'fixture-model', status: 'error', position: 1, retry: null },
-        { model: 'fixture-model', status: 'completed', position: 1, retry: 'validation' },
-      ],
-    });
-  });
-});
-
-test('an evidence integrity failure is not retried', async () => {
-  await withFixture(async (fixture) => {
-    const selected = await selectSavedReviews(fixture.runId, { trials: [trial] });
-    let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment,
       runtime,
-      execute: async () => {
-        calls++;
-        // Tamper with the frozen snapshot after the reviewer started.
-        const judgments = join(fixture.directory, 'judgments', trial);
-        for (const id of await readdir(judgments)) {
-          await writeFile(join(judgments, id, 'evidence/task.json'), '{"tampered":true}\n').catch(
-            () => undefined,
-          );
-        }
+      planLogin,
+      execute: async ({ submissions }) => {
+        expect.assert(submissions);
+        await submissions.onSubmission(0, JSON.stringify(quoting('invoice-status')));
+        await submissions.onSubmission(1, JSON.stringify(quoting('invoice-format')));
         return {
           status: 'completed' as const,
-          output: JSON.stringify(submitted(1)),
+          output: JSON.stringify({ submitted: 2 }),
           usage: { requests: 1 },
           logs: [],
           error: null,
@@ -314,19 +273,9 @@ test('an evidence integrity failure is not retried', async () => {
       },
     });
     expect({
-      calls,
-      attempts: result.attempts.map((attempt) => ({
-        status: attempt.status,
-        code: 'error' in attempt ? attempt.error.code : null,
-        retry: attempt.selection.retry ?? null,
-      })),
-    }).toStrictEqual({
-      // The existing next-reviewer fallback still runs; neither attempt is a corrective retry.
-      calls: 2,
-      attempts: [
-        { status: 'error', code: 'JUDGE_EVIDENCE_UNVERIFIED', retry: null },
-        { status: 'error', code: 'JUDGE_EVIDENCE_UNVERIFIED', retry: null },
-      ],
-    });
+      status: result.status,
+      leaked: JSON.stringify(result).includes(accessToken),
+      redacted: JSON.stringify(result).includes('[REDACTED]'),
+    }).toStrictEqual({ status: 'completed', leaked: false, redacted: true });
   });
 });

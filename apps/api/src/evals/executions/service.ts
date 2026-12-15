@@ -19,8 +19,8 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
-import { readStatusDetail } from './history/status-read.ts';
-import { readTrialProgress } from './history/trials.ts';
+import { cancelExecutionAnalyses } from '../analysis/admission.ts';
+import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
 export const cancelExecution = async (
@@ -50,8 +50,13 @@ export const cancelExecution = async (
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
   const current = parseExecutionRow(row);
+  // Analysis runs after the execution completes, so a finished execution still has one to stop.
+  const analysisCancelField =
+    (await cancelExecutionAnalyses(client, org.id, current.id)).length > 0
+      ? { analysis_cancel_requested: true }
+      : {};
   if (['completed', 'failed', 'cancelled'].includes(current.status)) {
-    return current;
+    return { ...current, ...analysisCancelField };
   }
   await client.execute(
     sql`UPDATE malm.attempts SET status='cancelled',released_at=clock_timestamp(),
@@ -73,17 +78,13 @@ export const cancelExecution = async (
   if (!updated) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
-  return updated;
+  return { ...updated, ...analysisCancelField };
 };
 
 export const readExecution = async (
   client: Transaction,
   org: Organization,
-  context: {
-    params: z.infer<typeof executionParamsSchema>;
-    includeWait?: boolean;
-    includeStatus?: boolean;
-  },
+  context: { params: z.infer<typeof executionParamsSchema> },
 ) => {
   const { params } = context;
 
@@ -93,18 +94,11 @@ export const readExecution = async (
   }
   return {
     ...execution,
-    progress: await readTrialProgress(client, org.id, params.evaluationId, params.executionId, {
-      wait: context.includeWait === true,
-    }),
-    ...(context.includeStatus
-      ? {
-          status_detail: await readStatusDetail(client, {
-            org: org.id,
-            evaluation: params.evaluationId,
-            execution,
-          }),
-        }
-      : {}),
+    ...(await readExecutionStatus(client, {
+      org: org.id,
+      evaluation: params.evaluationId,
+      execution,
+    })),
   };
 };
 
@@ -142,7 +136,7 @@ const sealPreviewSelection = (
   }
 };
 
-type PreviewBlocker = { code: string; message: string };
+type PreviewBlocker = { code: string; message: string; hint: string };
 
 /** Runs one admission check; an ApiError becomes a preview blocker instead of failing the preview. */
 const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T | null => {
@@ -152,7 +146,7 @@ const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T
     if (!(error instanceof ApiError)) {
       throw error;
     }
-    blockers.push({ code: error.code, message: error.message });
+    blockers.push({ code: error.code, message: error.message, hint: error.hint });
     return null;
   }
 };
@@ -163,21 +157,24 @@ export const previewExecution = async (
   context: {
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
+    localPlanSecrets: boolean;
   },
 ) => {
-  const { body, evaluationId } = context;
+  const { body, evaluationId, localPlanSecrets } = context;
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
-  const trials = trialSelectionBatch('preview', row.config, selection, 0, 64).map(
-    ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
-      trial_id,
-      scenario_id,
-      coding_agent_index,
-      repetition,
-      attempt,
-    }),
-  );
+  const trials = trialSelectionBatch('preview', row.config, {
+    manifest: selection,
+    offset: 0,
+    limit: 64,
+  }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
+    trial_id,
+    scenario_id,
+    coding_agent_index,
+    repetition,
+    attempt,
+  }));
   const trialCount = selection.count;
   const blockers: PreviewBlocker[] = [];
   recordApiErrorBlocker(blockers, () => {
@@ -188,9 +185,10 @@ export const previewExecution = async (
     blockers.push({
       code: 'EVALUATION_INPUTS_STALE',
       message: 'Seal inputs for the current revision with eval setup.',
+      hint: 'Run malm eval setup to seal the current inputs, then preview again.',
     });
   }
-  const readiness = await executionCredentialReadiness(client, row.config);
+  const readiness = await executionCredentialReadiness(client, row.config, localPlanSecrets);
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
   const resources = executionResourcesFor(row.config, trialCount);

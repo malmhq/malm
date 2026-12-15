@@ -38,17 +38,17 @@ vi.mock('./actions/ownership.ts', async (importOriginal) => ({
   withControllerAction: (await import('./credentials.fixture.ts')).host.withAction,
 }));
 vi.mock('./credential-gates.ts', async () => ({
-  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeConnections,
+  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeSecrets,
 }));
 vi.mock('../../secrets.ts', async (importOriginal) => ({
   ...(await importOriginal()),
-  readExecutionSecrets: (await import('./credentials.fixture.ts')).host.readConnections,
+  readExecutionSecrets: (await import('./credentials.fixture.ts')).host.readSecrets,
 }));
 
 beforeEach(resetCredentialHost);
 
 import { controllerTargetCredentials, type TargetCredentialRequest } from './credentials.ts';
-import { secretCipher as connectionCipher } from '../../../secrets/encryption.ts';
+import { secretCipher } from '../../../secrets/encryption.ts';
 
 const deliver = (
   database: TargetCredentialRequest['pool'],
@@ -66,15 +66,15 @@ const deliver = (
     },
   );
 
-test('a connection field is delivered with its approved origin and never the store policy', async () => {
+test('a secret field is delivered with its approved origin and never the store policy', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
   const evaluation = evaluationFor({
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
-  const cipher = connectionCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
+  const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
   host.loadCipher.mockResolvedValue(cipher);
-  host.readConnections.mockResolvedValue([
+  host.readSecrets.mockResolvedValue([
     {
       org_id: scope.org_id,
       id,
@@ -116,9 +116,9 @@ test('an HTTP MCP header credential is delivered like a stdio one and redacted',
       auth: { header: 'Authorization', key_env: 'LINEAR_KEY', prefix: 'Bearer ' },
     },
   );
-  const cipher = connectionCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
+  const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
   host.loadCipher.mockResolvedValue(cipher);
-  host.readConnections.mockResolvedValue([
+  host.readSecrets.mockResolvedValue([
     {
       org_id: scope.org_id,
       id,
@@ -147,15 +147,15 @@ test('an HTTP MCP header credential is delivered like a stdio one and redacted',
   }
 });
 
-test('a preparation claim resolves a stored static connection into its environment field', async () => {
+test('a preparation claim resolves a stored static secret into its environment field', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = actionScopeFor(id);
   const evaluation = evaluationFor({
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
-  const cipher = connectionCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
+  const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
   host.loadCipher.mockResolvedValue(cipher);
-  host.readConnections.mockResolvedValue([
+  host.readSecrets.mockResolvedValue([
     {
       org_id: scope.org_id,
       id,
@@ -178,10 +178,10 @@ test('a preparation claim resolves a stored static connection into its environme
     expect(result.candidate_env).toStrictEqual(['TARGET']);
     expect(result.secrets).toStrictEqual(['target-secret']);
     expect(result.policy).toStrictEqual([]);
-    // The action claim reads its connections through the action transaction, not the trial path.
+    // The action claim reads its secrets through the action transaction, not the trial path.
     expect(host.withAction).toHaveBeenCalledWith(database, scope, expect.any(Function));
     expect(host.withAttempt).not.toHaveBeenCalled();
-    expect(host.readConnections.mock.calls[0]?.[1]).toStrictEqual({
+    expect(host.readSecrets.mock.calls[0]?.[1]).toStrictEqual({
       orgId: scope.org_id,
       config: evaluation,
     });
@@ -190,17 +190,17 @@ test('a preparation claim resolves a stored static connection into its environme
   }
 });
 
-test('a preparation claim refuses a connection it cannot read in its own organization', async () => {
+test('a preparation claim refuses a secret it cannot read in its own organization', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = actionScopeFor(id);
   const evaluation = evaluationFor({
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
-  host.readConnections.mockRejectedValue(
+  host.readSecrets.mockRejectedValue(
     new ApiError(
       409,
       'SECRET_CHANGED',
-      'The selected connection or credential field changed or was disabled.',
+      'The selected secret or credential field changed or was disabled.',
     ),
   );
   const database = pool();
@@ -208,8 +208,8 @@ test('a preparation claim refuses a connection it cannot read in its own organiz
     await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
       code: 'SECRET_CHANGED',
     });
-    // Tenant scoping comes from the claim, so a foreign connection is never returned.
-    expect(host.readConnections.mock.calls[0]?.[1]?.orgId).toBe(scope.org_id);
+    // Tenant scoping comes from the claim, so a foreign secret is never returned.
+    expect(host.readSecrets.mock.calls[0]?.[1]?.orgId).toBe(scope.org_id);
     expect(host.loadCipher).not.toHaveBeenCalled();
   } finally {
     await database.$client.end();
@@ -230,7 +230,7 @@ test('a preparation claim whose ownership changed is refused', async () => {
     await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
       code: 'EXECUTION_ACTION_STALE',
     });
-    expect(host.readConnections).not.toHaveBeenCalled();
+    expect(host.readSecrets).not.toHaveBeenCalled();
     expect(host.loadCipher).not.toHaveBeenCalled();
   } finally {
     await database.$client.end();
@@ -249,7 +249,7 @@ test('a cancelled preparation claim is refused before any credential is read', a
     await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
       code: 'EXECUTION_PREPARATION_DENIED',
     });
-    expect(host.readConnections).not.toHaveBeenCalled();
+    expect(host.readSecrets).not.toHaveBeenCalled();
     expect(host.loadCipher).not.toHaveBeenCalled();
   } finally {
     await database.$client.end();
@@ -262,11 +262,11 @@ test('a preparation claim keeps SECRET_CHANGED for a revision that moved on', as
   const evaluation = evaluationFor({
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
-  host.readConnections.mockRejectedValue(
+  host.readSecrets.mockRejectedValue(
     new ApiError(
       409,
       'SECRET_CHANGED',
-      'The selected connection or credential field changed or was disabled.',
+      'The selected secret or credential field changed or was disabled.',
     ),
   );
   const database = pool();
@@ -288,7 +288,7 @@ test('a target credential cannot alias infrastructure environment names', async 
     DATABASE_URL: { secret: 'target-conn', id, revision: 1 },
   });
   host.loadCipher.mockResolvedValue(undefined);
-  host.readConnections.mockResolvedValue([]);
+  host.readSecrets.mockResolvedValue([]);
   const database = pool();
   try {
     await expect(deliver(database, scope, evaluation)).rejects.toThrow(
@@ -304,7 +304,7 @@ test('a hosted environment reference is refused before any value is delivered', 
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
   const evaluation = evaluationFor({ TARGET: { kind: 'env', from_env: 'TARGET_REF' } });
-  host.readConnections.mockResolvedValue([]);
+  host.readSecrets.mockResolvedValue([]);
   const database = pool();
   try {
     await expect(deliver(database, scope, evaluation)).rejects.toThrow(
@@ -328,13 +328,15 @@ test('a target credential cannot reuse the scenario observer secret', async () =
     source: { kind: 'npm', package: 'example', version: '1.0.0' },
     interface: { kind: 'cli', command: 'example' },
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, TARGET: observer },
-    agents: [
-      {
-        kind: 'codex',
-        model: 'gpt-5.5',
-        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'codex',
+          model: 'gpt-5.5',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {
@@ -349,7 +351,7 @@ test('a target credential cannot reuse the scenario observer secret', async () =
       },
     ],
   });
-  host.readConnections.mockResolvedValue([]);
+  host.readSecrets.mockResolvedValue([]);
   const database = pool();
   try {
     await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
@@ -361,16 +363,16 @@ test('a target credential cannot reuse the scenario observer secret', async () =
   }
 });
 
-test('a connection row that decrypts to non-JSON is rejected without leaking the plaintext', async () => {
+test('a secret row that decrypts to non-JSON is rejected without leaking the plaintext', async () => {
   const marker = 'PLAINTEXT-MARKER-7f3';
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
   const evaluation = evaluationFor({
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
-  const cipher = connectionCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
+  const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
   host.loadCipher.mockResolvedValue(cipher);
-  host.readConnections.mockResolvedValue([
+  host.readSecrets.mockResolvedValue([
     {
       org_id: scope.org_id,
       id,

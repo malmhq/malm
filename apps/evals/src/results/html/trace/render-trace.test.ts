@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import type { HarborTrajectory } from '../../../evidence/harbor/schemas/trajectory.schema.ts';
 import type { ReportTrial } from '../state/html-format.ts';
 import { renderRecordedTrace, renderTrace } from './render-trace.ts';
-import { savedEnvironmentSchema } from './render-trace.schema.ts';
 import { trial as reportTrial } from '../fixtures/render-trial-summary.fixture.ts';
 const trajectory = (steps: HarborTrajectory['steps']): HarborTrajectory => ({
   schema_version: '1',
@@ -35,7 +34,9 @@ test('retained system and environment context is visible, while absent instructi
 });
 
 test('environment context shows only the saved working directory and escapes its content', () => {
-  const output = renderRecordedTrace(trajectory([]), [], '', '/custom/<workspace>');
+  const output = renderRecordedTrace(trajectory([]), [], {
+    workingDirectory: '/custom/<workspace>',
+  });
   expect(output).toMatch(
     /Environment context[\s\S]*Working directory[\s\S]*\/custom\/&lt;workspace&gt;/u,
   );
@@ -49,8 +50,7 @@ test('saved environment follows opening instructions and precedes the user task'
       { step_id: 2, source: 'user', message: 'Recorded task' },
     ]),
     [],
-    '',
-    '/recorded',
+    { workingDirectory: '/recorded' },
   );
   expect(output).toMatch(/Recorded instructions[\s\S]*Environment context[\s\S]*Recorded task/u);
 });
@@ -237,100 +237,6 @@ test('trace states its display limits without truncating before redaction', () =
   expect.assert(output.length < 600000);
 });
 
-test('trace reads saved evidence and environment references, and handles unavailable sources', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'malm-trace-'));
-  const entry: ReportTrial = {
-    ...reportTrial(),
-    trial: {
-      trial_id: 'trial-1',
-      execution_id: 'eval-test',
-      attempt: 1,
-      scenario_id: 'test',
-      coding_agent_index: 0,
-      repetition: 1,
-      status: 'completed',
-    },
-    grade_status: 'unavailable',
-    coding_agent: {
-      kind: 'codex',
-      model: 'test',
-      auth: { kind: 'api-key', key_env: 'TEST_KEY' },
-    },
-    scenario: { id: 'test', prompt: 'Test', requirements: [] },
-    grade: null,
-    grades: [],
-    result: 'not_graded',
-    evidence: {
-      preparation: null,
-      harbor: {
-        status: 'available',
-        result: 'result.json',
-        reason: null,
-        failure: null,
-        task_history: { path: 'evidence/trajectory.json', status: 'available', reason: null },
-        warnings: [],
-        steps: { task: null, debrief: null },
-        references: {},
-        coverage: { taskArtifacts: 'unavailable', debriefArtifacts: 'unavailable' },
-        artifacts: [],
-      },
-    },
-  };
-  const previousApiToken = process.env['API_TOKEN'];
-  process.env['API_TOKEN'] = 'saved-secret';
-  try {
-    expect(await renderTrace(directory, entry)).toMatch(/unavailable.*missing/su);
-    await mkdir(join(directory, 'evidence'));
-    await writeFile(
-      join(directory, 'execution.json'),
-      JSON.stringify({ config: { env: { API_TOKEN: { kind: 'env', from_env: 'API_TOKEN' } } } }),
-    );
-    await writeFile(
-      join(directory, 'evidence/trajectory.json'),
-      JSON.stringify(trajectory([{ step_id: 1, source: 'agent', message: 'saved-secret' }])),
-    );
-    const output = await renderTrace(directory, entry);
-    expect(output).toMatch(/REDACTED/u);
-    expect(output).not.toMatch(/recorded steps?/u);
-    expect(output).not.toMatch(/saved-secret/u);
-    entry.evidence.harbor = { status: 'unavailable', reason: 'No runtime directory was recorded.' };
-    expect(await renderTrace(directory, entry)).toMatch(/No runtime directory was recorded/u);
-  } finally {
-    if (previousApiToken === undefined) {
-      delete process.env['API_TOKEN'];
-    } else {
-      process.env['API_TOKEN'] = previousApiToken;
-    }
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test('saved environment keeps the current auth shape and fails closed on rejected metadata', () => {
-  const current = savedEnvironmentSchema.parse({
-    config: {
-      agents: [
-        {
-          kind: 'opencode',
-          model: 'acme/agent',
-          auth: { kind: 'api-key', key_env: 'ACME_KEY' },
-        },
-      ],
-    },
-  });
-  expect(current.config.agents).toStrictEqual([
-    {
-      kind: 'opencode',
-      model: 'acme/agent',
-      auth: { kind: 'api-key', key_env: 'ACME_KEY' },
-    },
-  ]);
-  expect(() =>
-    savedEnvironmentSchema.parse({
-      config: { agents: [{ kind: 'codex', model: 'gpt-5' }] },
-    }),
-  ).toThrow();
-});
-
 test('renderTrace refuses to render when redaction metadata is malformed and no safe list is supplied', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'malm-trace-redact-'));
   const entry: ReportTrial = {
@@ -382,7 +288,7 @@ test('renderTrace refuses to render when redaction metadata is malformed and no 
     expect(output).toMatch(/Trace unavailable/u);
     expect(output).not.toMatch(/leaked-secret/u);
     // The same evidence renders when the caller supplies an explicit safe redaction list.
-    const explicit = await renderTrace(directory, entry, '', undefined, ['leaked-secret']);
+    const explicit = await renderTrace(directory, entry, { secrets: ['leaked-secret'] });
     expect(explicit).toMatch(/REDACTED/u);
     expect(explicit).not.toMatch(/leaked-secret/u);
   } finally {

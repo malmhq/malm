@@ -1,15 +1,12 @@
 import { evaluations } from '../database/tables/evaluations.ts';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
-import type { EvalAgent, executionSubmissionSchema, PlanAuth } from '@malm/eval-contracts';
+import type { executionSubmissionSchema } from '@malm/eval-contracts';
 import {
   inputManifestSchema,
   sealTrialSelection,
   trialSelectionBatch,
   executionResourcesSchema,
-  planAgentName,
-  planAuthKind,
-  planDisplayName,
 } from '@malm/eval-contracts';
 import {
   executionResourcesFor,
@@ -29,38 +26,6 @@ import type { TenantTransaction } from '../database/client.ts';
 type SubmissionBody = z.infer<typeof executionSubmissionSchema>;
 type Definition = z.infer<typeof definitionRowSchema>;
 type InputRef = NonNullable<Definition['input_manifest']>;
-
-/** Accept plan auth only on a local server; it applies to the evaluation's agents of that plan's kind. */
-export const assertPlanAuthSubmission = ({
-  body,
-  localPlanSecrets,
-  config,
-}: {
-  body: Pick<SubmissionBody, 'auth'>;
-  localPlanSecrets: boolean;
-  config: { agents: readonly EvalAgent[] };
-}): PlanAuth | null => {
-  const plan = body.auth?.method ?? null;
-  if (!plan) {
-    return null;
-  }
-  if (!localPlanSecrets) {
-    throw new ApiError(
-      400,
-      'TRIAL_PLAN_UNSUPPORTED',
-      `${planDisplayName(plan)} plan authentication is available only on a local Malm server started by malm server up. Connect an API key for Malm Cloud execution.`,
-    );
-  }
-  const kind = planAuthKind(plan);
-  if (!config.agents.some((agent) => agent.kind === kind)) {
-    throw new ApiError(
-      400,
-      'TRIAL_PLAN_UNSUPPORTED',
-      `${planDisplayName(plan)} plan authentication requires an evaluation with at least one ${planAgentName(plan)} agent. Other agents keep using their provider API keys.`,
-    );
-  }
-  return plan;
-};
 
 export type SubmissionRequest = {
   tenant: TenantTransaction;
@@ -115,21 +80,15 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant, body, options } = request;
+  const { tenant, options } = request;
   requireSupportedProfile(definition.config);
-  const plan = assertPlanAuthSubmission({
-    body,
-    localPlanSecrets: options?.localPlanSecrets === true,
-    config: definition.config,
-  });
   const { blockers: credentialBlockers } = await tenant((client) =>
-    executionCredentialReadiness(client, definition.config),
+    executionCredentialReadiness(client, definition.config, options?.localPlanSecrets === true),
   );
   const blockers = credentialBlockers;
   if (blockers[0]) {
-    throw new ApiError(409, blockers[0].code, blockers[0].message);
+    throw new ApiError(409, blockers[0].code, blockers[0].message, { hint: blockers[0].hint });
   }
-  return plan;
 };
 
 const requireVerifiedManifest = async (
@@ -168,7 +127,7 @@ const selectTrials = (
   const trials =
     selection.count > 64
       ? []
-      : trialSelectionBatch(id, config, selection, 0, 64).map(
+      : trialSelectionBatch(id, config, { manifest: selection, offset: 0, limit: 64 }).map(
           ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
             trial_id,
             scenario_id,
@@ -185,14 +144,13 @@ type Admission = {
   hash: string;
   definition: Definition;
   ref: InputRef;
-  plan: PlanAuth | null;
   selection: ReturnType<typeof sealTrialSelection>;
   trials: ReturnType<typeof selectTrials>['trials'];
 };
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
-  const { tenant, evaluationId, body, acceptedTrace } = request;
-  const { id, hash, definition, ref, plan, selection, trials } = admission;
+  const { tenant, evaluationId, body, acceptedTrace, options } = request;
+  const { id, hash, definition, ref, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
       .select({ revision: evaluations.revision, input_manifest: evaluations.inputs })
@@ -201,7 +159,11 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
       .for('update');
     // The evaluation lock serializes same-evaluation submissions, so a concurrent
     // request that won the race is visible here before this transaction inserts.
-    const existing = await readInitialSubmissionReplay(client, org.id, body.request_id, hash);
+    const existing = await readInitialSubmissionReplay(client, {
+      orgId: org.id,
+      requestId: body.request_id,
+      requestHash: hash,
+    });
     if (existing) {
       return existing;
     }
@@ -215,9 +177,12 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const { blockers: changedCredentials } = await executionCredentialReadiness(
       client,
       definition.config,
+      options?.localPlanSecrets === true,
     );
     if (changedCredentials[0]) {
-      throw new ApiError(409, changedCredentials[0].code, changedCredentials[0].message);
+      throw new ApiError(409, changedCredentials[0].code, changedCredentials[0].message, {
+        hint: changedCredentials[0].hint,
+      });
     }
     const resources = executionResourcesSchema.parse(
       executionResourcesFor(definition.config, selection.count),
@@ -235,11 +200,11 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const storedSelection = { manifest: selection, trials };
     // One row per thing: the execution, its accepted request, and its controller state.
     await client.execute(sql`INSERT INTO malm.executions
-      (id, org_id, evaluation_id, config, inputs, selection, status, plan,
+      (id, org_id, evaluation_id, config, inputs, selection, status,
        current_request_id, created_by_kind, created_by_id, is_materialized, materialized_count)
       VALUES (${id}::uuid, ${org.id}::uuid, ${evaluationId}::uuid,
         ${JSON.stringify(definition.config)}::jsonb, ${JSON.stringify(ref)}::jsonb,
-        ${JSON.stringify(storedSelection)}::jsonb, 'queued', ${plan},
+        ${JSON.stringify(storedSelection)}::jsonb, 'queued',
         ${body.request_id}::uuid, ${actor.kind}, ${actor.id}, false, 0)`);
     await client.execute(sql`INSERT INTO malm.execution_requests
       (id, execution_id, org_id, kind, request, resources, request_sha256)
@@ -254,14 +219,18 @@ export const submitExecution = async (request: SubmissionRequest) => {
   const { tenant, evaluationId, body } = request;
   const hash = submissionHash(body);
   const previous = await tenant((client, org) =>
-    readInitialSubmissionReplay(client, org.id, body.request_id, hash),
+    readInitialSubmissionReplay(client, {
+      orgId: org.id,
+      requestId: body.request_id,
+      requestHash: hash,
+    }),
   );
   if (previous) {
     return previous;
   }
   const definition = await readDefinition(tenant, evaluationId);
   const ref = requireSealedInputs(definition, body);
-  const plan = await requireAdmissible(request, definition);
+  await requireAdmissible(request, definition);
   await requireVerifiedManifest(request, definition, ref);
   const id = randomUUID();
   const { selection, trials } = selectTrials(id, definition.config, body.trials);
@@ -270,7 +239,6 @@ export const submitExecution = async (request: SubmissionRequest) => {
     hash,
     definition,
     ref,
-    plan,
     selection,
     trials,
   });

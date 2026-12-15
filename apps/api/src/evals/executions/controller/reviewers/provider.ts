@@ -5,7 +5,7 @@ import { providerReviewRecordSchema } from './provider.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
-import { providerReviewSandboxSchema } from '@malm/eval-contracts';
+import { evalAgentDelivery, providerReviewSandboxSchema } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
@@ -16,6 +16,7 @@ import {
   providerKeyPath,
   readSandboxProviderKey,
   removeProviderKeyFile,
+  sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
 
@@ -114,20 +115,26 @@ export const prepareProviderReview = async ({
     orgId: scope.org_id,
     selection,
   });
-  const secret = await controllerModelSecret({
-    pool,
-    keysFile: config.SECRET_KEYS_FILE,
-    orgId: scope.org_id,
-    agent,
-  });
-  const name = await ensureProviderModelSecret({
-    config,
-    orgId: scope.org_id,
-    provider: selection.provider,
-    secret,
-    providerKey,
-    signal,
-  });
+  // A plan login is delivered into the sandbox, so only an API key needs the proxy rule.
+  const proxied = evalAgentDelivery(agent, sandboxProviderProfile(provider)) === 'proxy';
+  const secret = proxied
+    ? await controllerModelSecret({
+        pool,
+        keysFile: config.SECRET_KEYS_FILE,
+        orgId: scope.org_id,
+        agent,
+      })
+    : undefined;
+  const name = secret
+    ? await ensureProviderModelSecret({
+        config,
+        orgId: scope.org_id,
+        provider: selection.provider,
+        secret,
+        providerKey,
+        signal,
+      })
+    : undefined;
   const keyFile = providerKeyPath(directory);
   const sandbox = providerReviewSandboxSchema.parse({
     protocol: 'controller_provider_review_v1',
@@ -140,7 +147,7 @@ export const prepareProviderReview = async ({
       // One review per label set, so a requeue stops exactly this sandbox.
       'malm.io/review': sessionId,
     },
-    model_secret: { name, ...modelProxyRule(secret.provider) },
+    ...(secret && name ? { model_secret: { name, ...modelProxyRule(secret.provider) } } : {}),
     key_file: keyFile,
     session_id: sessionId,
   });

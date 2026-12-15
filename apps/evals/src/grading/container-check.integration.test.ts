@@ -230,13 +230,15 @@ test(
         },
         source: { kind: 'npm', package: 'grading-fixture', version: '1.0.0' },
         interface: { kind: 'plugin', commands: ['example'] },
-        agents: [
-          {
-            kind: 'claude',
-            model: 'claude-fixture',
-            auth: { kind: 'api-key', key_env: 'GRADING_KEY' },
-          },
-        ],
+        agents: {
+          trials: [
+            {
+              kind: 'claude',
+              model: 'claude-fixture',
+              auth: { kind: 'api-key', key_env: 'GRADING_KEY' },
+            },
+          ],
+        },
         env: { GRADING_KEY: { kind: 'env', from_env: 'GRADING_KEY' } },
         settings: { repetitions: 1, concurrency: 1 },
         scenarios: [scenario],
@@ -277,12 +279,12 @@ test(
         harbor_directory: harbor,
       });
 
-      const graded = gradeTrial(
-        run.execution_id,
-        trial.trial_id,
+      const graded = gradeTrial({
+        runId: run.execution_id,
+        trialId: trial.trial_id,
         scenario,
-        await readGradingEvidence(root, run, trial),
-      );
+        observations: await readGradingEvidence(root, run, trial),
+      });
 
       expect(gradeSchema.parse(graded.grade)).toStrictEqual(graded.grade);
       expect(graded.grade.basis).toBeUndefined();

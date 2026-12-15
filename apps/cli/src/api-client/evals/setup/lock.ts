@@ -124,10 +124,7 @@ const matchesAuthoredReference = (pin: SecretPin, reference: { secret: string })
  * secret changed is skipped, so an edit to eval.json never reuses a
  * stale id from another secret.
  */
-export const applyConnectionPins = (
-  config: EvalConfigDraft,
-  pins: EvaluationPins,
-): EvalConfigDraft => {
+export const applySecretPins = (config: EvalConfigDraft, pins: EvaluationPins): EvalConfigDraft => {
   let env = config.env;
   if (env !== undefined) {
     env = { ...env };

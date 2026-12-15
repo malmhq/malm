@@ -4,7 +4,7 @@
 
 Please do not report security vulnerabilities in a public issue or discussion.
 Send a confidential report to [duc.ngo@malmhq.com](mailto:duc.ngo@malmhq.com), or
-use GitHub's [Report a vulnerability](https://github.com/themalmicompany/malm/security/advisories/new)
+use GitHub's [Report a vulnerability](https://github.com/malmhq/malm/security/advisories/new)
 form, which is private. Include:
 
 - a description of the vulnerability and its impact;

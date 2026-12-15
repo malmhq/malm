@@ -48,7 +48,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm server up
     ```
 
-    It asks nothing. It prints the password for `admin@malm.local` once: save it for the web UI. The CLI is ready to use when `up` finishes.
+    It asks nothing. It saves the password for `admin@malm.local` to `~/.malm/server/admin-password` (mode 0600) and prints the path: read it for the web UI. The CLI is ready to use when `up` finishes.
 
     Trials run in local Docker on this machine by default. To run them in a hosted sandbox instead, store its key as a `sandbox` secret and select it with [malm sandboxes use](/reference/sandboxes).
 
@@ -80,16 +80,18 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
           "1.2.3"
         ]
       },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "claude-sonnet-5-5",
-          "auth": {
-            "key_env": "ANTHROPIC_API_KEY",
-            "kind": "api-key"
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "claude-sonnet-5-5",
+            "auth": {
+              "key_env": "ANTHROPIC_API_KEY",
+              "kind": "api-key"
+            }
           }
-        }
-      ],
+        ]
+      },
       "env": {
         "ANTHROPIC_API_KEY": {
           "kind": "env",
@@ -131,6 +133,8 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     }
     ```
 
+    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (delivered into any sandbox; `--dry-run` warns that the agent can read it). See [eval.json](/guides/run-an-eval#plan-logins).
+
     For your own product, run `malm eval setup --init` instead and edit `eval.json`: your interface and one task. The starter points at a placeholder MCP server. See [Set up an eval](/guides/set-up-an-eval).
 
   </Step>
@@ -155,7 +159,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
   <Step title="Run">
     ```bash
     malm eval execute --evaluation EVAL_ID
-    malm execution watch --evaluation EVAL_ID --execution EXECUTION_ID
+    malm execution show EXECUTION_ID --watch
     ```
   </Step>
   <Step title="Read the report">

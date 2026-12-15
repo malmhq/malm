@@ -42,7 +42,9 @@ All agents apply these rules when scoping, implementing or reviewing work.
 6. Keep every CLI command usable by agents: it honors the global `--json`
    envelope, its result names a follow-up step (`HumanResult.next` is
    required and appears in JSON as `next`), and its failures throw a
-   `CliError` with a declared code and a recovery hint. Lint rejects a bare
+   `CliError` with a declared code and a recovery hint. A long-running
+   command may print `{"event":"progress",…}` lines on stdout first; the
+   envelope is always the last line. Lint rejects a bare
    `throw new Error` in `apps/cli/src`.
 7. Follow the [PR documentation requirements](CONTRIBUTING.md#documentation).
    Update affected authoritative docs or explain in the PR why they still apply.

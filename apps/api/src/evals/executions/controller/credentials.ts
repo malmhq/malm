@@ -4,26 +4,23 @@ import type { Database, Transaction } from '../../../database/connection.ts';
 import {
   ApiError,
   canonicalJson,
-  connectionRedactionValues,
+  secretRedactionValues,
   isReservedEnvironmentName,
   toJsonValue,
 } from '@malm/contracts';
-import { evalAgentCredentialEnv } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalModelAgents } from '@malm/eval-contracts';
 import type {
   EvalConfig,
   ControllerScope,
   controllerActionClaimSchema,
 } from '@malm/eval-contracts';
-import {
-  observationSecretReference as observationConnectionReference,
-  readExecutionSecrets as readExecutionConnections,
-} from '../../secrets.ts';
+import { observationSecretReference, readExecutionSecrets } from '../../secrets.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
-import { secretOAuth as connectionOAuth } from '../../../secrets/oauth.ts';
+import { secretOAuth } from '../../../secrets/oauth.ts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerActionEligible, withControllerAction } from './actions/ownership.ts';
 import {
-  secretKeyUnavailable as connectionKeyUnavailable,
+  secretKeyUnavailable,
   loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
@@ -42,13 +39,13 @@ export const controllerTargetRedactionValues = (
     const value = credentials.environment[reference];
     return vault && value ? [value] : [];
   });
-  return [...new Set([...credentials.secrets, ...connectionRedactionValues(storeValues)])];
+  return [...new Set([...credentials.secrets, ...secretRedactionValues(storeValues)])];
 };
 
 type TargetCredentials = z.infer<typeof controllerTargetCredentialsSchema>;
-type ConnectionRow = Awaited<ReturnType<typeof readExecutionConnections>>[number];
+type SecretRow = Awaited<ReturnType<typeof readExecutionSecrets>>[number];
 type ConfiguredValue = NonNullable<EvalConfig['env']>[string];
-type ConnectionReference = Extract<ConfiguredValue, { secret: string }>;
+type SecretReference = Extract<ConfiguredValue, { secret: string }>;
 type ControllerCredentialConfig = Pick<
   ExecutionControllerConfig,
   'SECRET_KEYS_FILE' | 'CONTROLLER_REHEARSAL'
@@ -65,22 +62,22 @@ export type TargetCredentialRequest = {
 
 type SecretSource = {
   request: TargetCredentialRequest;
-  rows: ConnectionRow[];
+  rows: SecretRow[];
   values: Map<string, string | undefined>;
   observerIds: Set<string | undefined>;
-  oauthService: ReturnType<typeof connectionOAuth> | undefined;
+  oauthService: ReturnType<typeof secretOAuth> | undefined;
 };
 
-const readScopedConnections = async (
+const readScopedSecrets = async (
   client: Transaction,
   { scope, evaluation }: TargetCredentialRequest,
 ) => {
   await scopeControllerSecrets(client, scope.org_id);
-  return readExecutionConnections(client, { orgId: scope.org_id, config: evaluation });
+  return readExecutionSecrets(client, { orgId: scope.org_id, config: evaluation });
 };
 
-/** Read the referenced Connections only while the trial or preparation still owns its work. */
-const ownedTargetConnections = (request: TargetCredentialRequest) => {
+/** Read the referenced secrets only while the trial or preparation still owns its work. */
+const ownedTargetSecrets = (request: TargetCredentialRequest) => {
   const { pool, scope } = request;
   if ('trial_id' in scope) {
     return withControllerAttempt(pool, scope, async (client, _attempt, startable) => {
@@ -91,7 +88,7 @@ const ownedTargetConnections = (request: TargetCredentialRequest) => {
           'Trial ownership or policy prevents credential delivery.',
         );
       }
-      return readScopedConnections(client, request);
+      return readScopedSecrets(client, request);
     });
   }
   return withControllerAction(pool, scope, async (client, row, action) => {
@@ -102,7 +99,7 @@ const ownedTargetConnections = (request: TargetCredentialRequest) => {
         'Preparation cannot start under current policy.',
       );
     }
-    return readScopedConnections(client, request);
+    return readScopedSecrets(client, request);
   });
 };
 
@@ -120,7 +117,7 @@ const savedTargetCredentials = (
   return { ...existing, secrets: controllerTargetRedactionValues(existing) };
 };
 
-const connectionSecretSource = async (
+const secretSource = async (
   config: ControllerCredentialConfig,
   request: TargetCredentialRequest,
   { rows, observerIds }: Pick<SecretSource, 'rows' | 'observerIds'>,
@@ -129,7 +126,7 @@ const connectionSecretSource = async (
   const values = new Map<string, string | undefined>();
   if (rows.length) {
     if (!cipher) {
-      throw connectionKeyUnavailable();
+      throw secretKeyUnavailable();
     }
     for (const row of rows) {
       values.set(row.id, readCredentialsPayload(cipher, row).value);
@@ -140,14 +137,14 @@ const connectionSecretSource = async (
     rows,
     values,
     observerIds,
-    oauthService: cipher ? connectionOAuth(cipher) : undefined,
+    oauthService: cipher ? secretOAuth(cipher) : undefined,
   };
 };
 
 const refreshedOAuth = async (
   request: TargetCredentialRequest,
-  service: ReturnType<typeof connectionOAuth>,
-  row: ConnectionRow,
+  service: ReturnType<typeof secretOAuth>,
+  row: SecretRow,
 ) => {
   const { pool, scope } = request;
   const tenant: Parameters<typeof service.runtime>[0] = (work) =>
@@ -164,8 +161,8 @@ const refreshedOAuth = async (
     ) {
       throw error;
     }
-    // A concurrent trial of the same Connection may have rotated the grant first: use its tokens.
-    const current = (await pool.transaction((tx) => readScopedConnections(tx, request))).find(
+    // A concurrent trial of the same secret may have rotated the grant first: use its tokens.
+    const current = (await pool.transaction((tx) => readScopedSecrets(tx, request))).find(
       (item) => item.id === row.id,
     );
     if (!current || current.encrypted_token === row.encrypted_token) {
@@ -175,11 +172,11 @@ const refreshedOAuth = async (
   }
 };
 
-const approvedConnectionReference = (
+const approvedSecretReference = (
   name: string,
   value: ConfiguredValue,
   observerIds: Set<string | undefined>,
-): ConnectionReference => {
+): SecretReference => {
   if (!('secret' in value)) {
     throw new Error('Hosted target credentials must use approved secret references.');
   }
@@ -199,17 +196,17 @@ const approvedConnectionReference = (
 };
 
 // Only the MCP header variable may take an OAuth token; every other reference stays static.
-const takesOAuthToken = (evaluation: EvalConfig, name: string, row: ConnectionRow) =>
+const takesOAuthToken = (evaluation: EvalConfig, name: string, row: SecretRow) =>
   row.auth.type === 'oauth2' &&
   evaluation.interface.kind === 'mcp-http' &&
   evaluation.interface.auth?.key_env === name;
 
 /**
- * An OAuth Connection supplies its access token, refreshed first when it is
+ * An OAuth secret supplies its access token, refreshed first when it is
  * too close to expiry; the rotated tokens are stored by the existing refresh.
  * Every other reference must be a static secret.
  */
-const connectionSecret = async (source: SecretSource, name: string, row: ConnectionRow) => {
+const storedSecret = async (source: SecretSource, name: string, row: SecretRow) => {
   if (!source.oauthService || !takesOAuthToken(source.request.evaluation, name, row)) {
     return row.auth.type === 'static'
       ? { secret: source.values.get(row.id), history: [] }
@@ -219,11 +216,11 @@ const connectionSecret = async (source: SecretSource, name: string, row: Connect
   return { secret: payload.oauth?.access_token, history: payload.history };
 };
 
-const targetSecret = async (source: SecretSource, name: string, reference: ConnectionReference) => {
+const targetSecret = async (source: SecretSource, name: string, reference: SecretReference) => {
   const row = source.rows.find(
     (item) => item.id === reference.id && item.revision === reference.revision,
   );
-  const resolved = row && (await connectionSecret(source, name, row));
+  const resolved = row && (await storedSecret(source, name, row));
   if (!row || !resolved?.secret) {
     throw new ApiError(
       409,
@@ -242,10 +239,10 @@ const resolveTargetEnvironment = async (
   const secrets: string[] = [];
   for (const [name, value] of configured) {
     source.request.signal.throwIfAborted();
-    const reference = approvedConnectionReference(name, value, source.observerIds);
+    const reference = approvedSecretReference(name, value, source.observerIds);
     const { secret, history } = await targetSecret(source, name, reference);
     environment[name] = secret;
-    secrets.push(...connectionRedactionValues([secret, ...history]));
+    secrets.push(...secretRedactionValues([secret, ...history]));
   }
   return { environment, secrets };
 };
@@ -269,10 +266,11 @@ export const controllerTargetCredentials = async (
   const path = join(request.directory, 'target-credentials.json');
   const hash = canonicalJson(toJsonValue(evaluation)).hash;
   const configured = Object.entries(evaluation.env ?? {}).filter(
-    ([name]) => !evaluation.agents.some((agent) => evalAgentCredentialEnv(agent) === name),
+    ([name]) =>
+      !evalModelAgents(evaluation).some((agent) => evalAgentCredentialEnv(agent) === name),
   );
-  const observerIds = new Set(observationConnectionReference(evaluation).map(({ id }) => id));
-  const rows = configured.length ? await ownedTargetConnections(request) : [];
+  const observerIds = new Set(observationSecretReference(evaluation).map(({ id }) => id));
+  const rows = configured.length ? await ownedTargetSecrets(request) : [];
   const existing = await optionalControllerFact(path, controllerTargetCredentialsSchema);
   if (existing) {
     return savedTargetCredentials(existing, scope, hash);
@@ -280,7 +278,7 @@ export const controllerTargetCredentials = async (
   if (config.CONTROLLER_REHEARSAL === '1' && configured.length) {
     throw new Error('Rehearsal target credentials require their separately approved fixture path.');
   }
-  const source = await connectionSecretSource(config, request, { rows, observerIds });
+  const source = await secretSource(config, request, { rows, observerIds });
   const { environment, secrets } = await resolveTargetEnvironment(source, configured);
   requireHttpsTarget(config, evaluation);
   const output = controllerTargetCredentialsSchema.parse({

@@ -24,8 +24,8 @@ export const host: {
   saveFact: Mock;
   withAttempt: Mock<WithAttempt>;
   withAction: Mock<WithAction>;
-  scopeConnections: Mock<(client: unknown, orgId: string) => Promise<void>>;
-  readConnections: Mock<
+  scopeSecrets: Mock<(client: unknown, orgId: string) => Promise<void>>;
+  readSecrets: Mock<
     (client: unknown, read: { orgId: string; config: unknown }) => Promise<unknown[]>
   >;
   provider: Mock<(url: unknown, options: unknown) => Promise<Response>>;
@@ -35,8 +35,8 @@ export const host: {
   saveFact: vi.fn(),
   withAttempt: vi.fn<WithAttempt>(),
   withAction: vi.fn<WithAction>(),
-  scopeConnections: vi.fn<(client: unknown, orgId: string) => Promise<void>>(),
-  readConnections:
+  scopeSecrets: vi.fn<(client: unknown, orgId: string) => Promise<void>>(),
+  readSecrets:
     vi.fn<(client: unknown, read: { orgId: string; config: unknown }) => Promise<unknown[]>>(),
   provider: vi.fn<(url: unknown, options: unknown) => Promise<Response>>(),
 };
@@ -54,7 +54,7 @@ export const resetCredentialHost = () => {
   host.optionalFact.mockResolvedValue(null);
   host.withAttempt.mockImplementation((_pool, _scope, work) => work(undefined, {}, true));
   lockedAction({ organization_live: true, cancelled: false });
-  host.scopeConnections.mockResolvedValue(undefined);
+  host.scopeSecrets.mockResolvedValue(undefined);
 };
 
 export const company = {
@@ -92,13 +92,15 @@ export const evaluationFor = (
     source: { kind: 'npm', package: 'example', version: '1.0.0' },
     interface: interfaceValue,
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, ...env },
-    agents: [
-      {
-        kind: 'codex',
-        model: 'gpt-5.5',
-        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'codex',
+          model: 'gpt-5.5',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {

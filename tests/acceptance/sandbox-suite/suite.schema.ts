@@ -22,9 +22,7 @@ export const executeResultSchema = envelope(
   z.looseObject({ execution: z.looseObject({ execution_id: z.string() }) }),
 );
 
-export const statusResultSchema = envelope(
-  z.looseObject({ execution: z.looseObject({ status: z.string() }) }),
-);
+export const statusResultSchema = envelope(z.looseObject({ status: z.string() }));
 
 export const downloadResultSchema = envelope(
   z.looseObject({ output: z.string(), files: z.number().int().nonnegative() }),

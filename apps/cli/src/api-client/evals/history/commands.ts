@@ -20,12 +20,11 @@ export const registerExecutionHistory = (
   executions
     .command('trials')
     .description('Read a page of current trials and their retained evidence')
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
-    .requiredOption('--execution <id>', 'Execution ID')
+    .argument('<execution-id>', 'Execution ID')
     .option('--limit <number>', 'Page size from 1 to 100 (default: 25)')
     .option('--cursor <id>', 'Continue after this trial ID')
-    .action(async (query: z.input<typeof trialOptionsSchema>) => {
-      const page = await listTrials(account(), query);
+    .action(async (execution: string, query: z.input<typeof trialOptionsSchema>) => {
+      const page = await listTrials(account(), { ...query, execution });
       printResult(page, mode(), {
         title: page.items.length ? 'Execution trials' : 'No further trials',
         fields: page.items.map((item) => [
@@ -35,7 +34,7 @@ export const registerExecutionHistory = (
         next:
           page.next_cursor === null
             ? `Run malm execution attempts --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial <id> to read a trial’s attempts.`
-            : `Continue with malm execution trials --evaluation ${page.evaluation_id} --execution ${page.execution_id} --limit ${String(page.items.length)} --cursor ${page.next_cursor}.`,
+            : `Continue with malm execution trials ${page.execution_id} --limit ${String(page.items.length)} --cursor ${page.next_cursor}.`,
       });
     });
   executions
@@ -57,7 +56,7 @@ export const registerExecutionHistory = (
         ]),
         next:
           page.next_cursor === null
-            ? `Run malm execution results --evaluation ${page.evaluation_id} --execution ${page.execution_id} to read verified results.`
+            ? `Run malm execution results ${page.execution_id} to read verified results.`
             : `Continue with malm execution grades --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --attempt ${String(page.attempt)} --limit ${String(page.items.length)} --cursor ${String(page.next_cursor)}.`,
       });
     });

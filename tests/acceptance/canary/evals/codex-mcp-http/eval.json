@@ -14,16 +14,18 @@
     "server_name": "microsoft-learn",
     "url": "https://learn.microsoft.com/api/mcp"
   },
-  "agents": [
-    {
-      "kind": "codex",
-      "model": "gpt-5.5",
-      "auth": {
-        "kind": "api-key",
-        "key_env": "OPENAI_API_KEY"
+  "agents": {
+    "trials": [
+      {
+        "kind": "codex",
+        "model": "gpt-5.5",
+        "auth": {
+          "kind": "api-key",
+          "key_env": "OPENAI_API_KEY"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "OPENAI_API_KEY": {
       "kind": "env",

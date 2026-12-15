@@ -12,7 +12,7 @@ const formatJsonPath = (path: Array<string | number>): string => {
     if (typeof segment === 'number') {
       text += `[${String(segment)}]`;
     } else {
-      const key = segment.replace(/\p{Cc}/gu, '');
+      const key = segment.replaceAll(/\p{Cc}/gu, '');
       text += text === '' ? key : `.${key}`;
     }
   }
@@ -20,6 +20,24 @@ const formatJsonPath = (path: Array<string | number>): string => {
     return '$';
   }
   return text.length > maxPathLength ? `${text.slice(0, maxPathLength).toWellFormed()}…` : text;
+};
+
+const findInEntries = (
+  entries: Iterable<[string | number, z.infer<typeof jsonValueSchema>]>,
+  path: Array<string | number>,
+): Array<string | number> | null => {
+  for (const [key, nested] of entries) {
+    if (typeof key === 'string' && !key.isWellFormed()) {
+      return [...path];
+    }
+    path.push(key);
+    const found = findUnpairedSurrogate(nested, path);
+    path.pop();
+    if (found) {
+      return found;
+    }
+  }
+  return null;
 };
 
 /** Returns the path of the first ill-formed string, or of the object holding an ill-formed key. */
@@ -31,28 +49,10 @@ const findUnpairedSurrogate = (
     return value.isWellFormed() ? null : [...path];
   }
   if (Array.isArray(value)) {
-    for (const [index, nested] of value.entries()) {
-      path.push(index);
-      const found = findUnpairedSurrogate(nested, path);
-      path.pop();
-      if (found) {
-        return found;
-      }
-    }
-    return null;
+    return findInEntries(value.entries(), path);
   }
   if (typeof value === 'object' && value !== null) {
-    for (const [key, nested] of Object.entries(value)) {
-      if (!key.isWellFormed()) {
-        return [...path];
-      }
-      path.push(key);
-      const found = findUnpairedSurrogate(nested, path);
-      path.pop();
-      if (found) {
-        return found;
-      }
-    }
+    return findInEntries(Object.entries(value), path);
   }
   return null;
 };

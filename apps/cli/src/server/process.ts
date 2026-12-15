@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { z } from 'zod';
+import { cliErrors } from '../errors.ts';
 import type { processResultSchema } from './server.schema.ts';
 
 const maximumCapturedBytes = 4 * 1024 ** 2;
@@ -39,7 +40,7 @@ export const streamProcess = (
 ): Promise<number> => {
   const [command, ...args] = argv;
   if (!command) {
-    throw new Error('A process needs a command.');
+    throw cliErrors.internal();
   }
   const spawnChild: SpawnStreamChild = dependencies.spawn ?? spawn;
   const signals = dependencies.signals ?? process;
@@ -85,7 +86,7 @@ export const runProcess = async (
 ): Promise<z.infer<typeof processResultSchema>> => {
   const [command, ...args] = argv;
   if (!command) {
-    throw new Error('A process needs a command.');
+    throw cliErrors.internal();
   }
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {

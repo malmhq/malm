@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { ApiError, secretAuthSchema as connectionAuthSchema } from '@malm/contracts';
+import { ApiError, secretAuthSchema } from '@malm/contracts';
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../../database/connection.ts';
@@ -31,22 +31,19 @@ vi.mock('./actions/ownership.ts', async (importOriginal) => ({
   withControllerAction: (await import('./credentials.fixture.ts')).host.withAction,
 }));
 vi.mock('./credential-gates.ts', async () => ({
-  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeConnections,
+  scopeControllerSecrets: (await import('./credentials.fixture.ts')).host.scopeSecrets,
 }));
 vi.mock('../../secrets.ts', async (importOriginal) => ({
   ...(await importOriginal()),
-  readExecutionSecrets: (await import('./credentials.fixture.ts')).host.readConnections,
+  readExecutionSecrets: (await import('./credentials.fixture.ts')).host.readSecrets,
 }));
 
 beforeEach(resetCredentialHost);
 
 import { controllerTargetCredentials } from './credentials.ts';
-import {
-  secretCipher as connectionCipher,
-  readCredentialsPayload,
-} from '../../../secrets/encryption.ts';
+import { secretCipher, readCredentialsPayload } from '../../../secrets/encryption.ts';
 
-describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
+describe('an OAuth secret supplies the HTTP MCP bearer token', () => {
   const id = '70000000-0000-4000-8000-000000000003';
   const scope = scopeFor(id);
   const issuer = 'https://oauth.example.com';
@@ -59,14 +56,14 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
       auth: { header: 'Authorization', key_env: 'LINEAR_KEY', prefix: 'Bearer ' },
     },
   );
-  const cipher = connectionCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
+  const cipher = secretCipher({ active: 'a', keys: { a: '11'.repeat(32) } });
   const rowWith = (expiresInMs: number) => ({
     org_id: scope.org_id,
     id,
     revision: 1,
     name: 'linear',
     status: 'active',
-    auth: connectionAuthSchema.parse({
+    auth: secretAuthSchema.parse({
       type: 'oauth2',
       flow: 'authorization_code',
       issuer,
@@ -116,7 +113,7 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
   };
   const run = async (rows: ReturnType<typeof rowWith>[], database: Database) => {
     host.loadCipher.mockResolvedValue(cipher);
-    host.readConnections.mockResolvedValue(rows);
+    host.readSecrets.mockResolvedValue(rows);
     try {
       return await controllerTargetCredentials(
         { CONTROLLER_REHEARSAL: '0' },
@@ -194,7 +191,7 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
       ),
     };
     const { database } = storing();
-    host.readConnections.mockResolvedValueOnce([rowWith(60_000)]).mockResolvedValueOnce([rotated]);
+    host.readSecrets.mockResolvedValueOnce([rowWith(60_000)]).mockResolvedValueOnce([rotated]);
     host.loadCipher.mockResolvedValue(cipher);
     const result = await controllerTargetCredentials(
       { CONTROLLER_REHEARSAL: '0' },
@@ -218,7 +215,7 @@ describe('an OAuth Connection supplies the HTTP MCP bearer token', () => {
       evaluation.interface,
     );
     host.loadCipher.mockResolvedValue(cipher);
-    host.readConnections.mockResolvedValue([rowWith(3_600_000)]);
+    host.readSecrets.mockResolvedValue([rowWith(3_600_000)]);
     await expect(
       controllerTargetCredentials(
         { CONTROLLER_REHEARSAL: '0' },

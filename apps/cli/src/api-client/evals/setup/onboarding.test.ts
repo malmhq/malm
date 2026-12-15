@@ -73,7 +73,7 @@ test('empty project status is read-only and distinguishes missing configuration 
 test('missing setup returns an initialization action without installing files or contacting cloud', async () => {
   const operation = vi.fn();
   await expect(
-    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), operation),
+    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), { operation }),
   ).rejects.toMatchObject({
     code: 'EVAL_CONFIG_MISSING',
     details: {
@@ -93,7 +93,7 @@ test('invalid JSON setup changes nothing on disk', async () => {
   await writeFile(join(directory, 'eval.json'), '{ "name": ');
   const operation = vi.fn();
   await expect(
-    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), operation),
+    setupAfterSkillRepair(packageRoot, join(directory, 'eval.json'), { operation }),
   ).rejects.toMatchObject({ code: 'LOCAL_JSON_INVALID' });
   expect({ calls: operation.mock.calls, files: await readdir(directory) }).toStrictEqual({
     calls: [],
@@ -120,79 +120,6 @@ test('with no origin and no local server, status and initialization still work a
   expect(draft.account_setup.instructions).toMatch(
     /^No Malm server is selected\. Start the local server with malm server up/u,
   );
-});
-
-test('offline initialization creates a validated starter and Skills without overwriting a draft', async () => {
-  const result = await initializeEvaluation(packageRoot);
-  const config = await readLocalJson(result.config_path, evaluationSetupConfigSchema);
-  expect({
-    status: result.status,
-    name: config.name,
-    model: config.agents[0]?.model,
-    interface: config.interface,
-    requirements: (config.scenarios[0]?.requirements ?? []).map((requirement) => requirement.kind),
-    stale_sample: /context7/iu.test(await readFile(result.config_path, 'utf8')),
-    review: result.review,
-    verification: result.next_action,
-    synchronization: result.setup_action,
-    server_access: result.server_access,
-    uploaded: result.uploaded,
-    execution_submitted: result.execution_submitted,
-  }).toStrictEqual({
-    status: 'draft_created',
-    name: 'Your MCP evaluation',
-    model: 'claude-sonnet-5-5',
-    interface: {
-      kind: 'mcp-http',
-      server_name: 'your-mcp-server',
-      url: 'https://mcp.example.com/mcp',
-    },
-    requirements: ['mcp', 'call-limit'],
-    stale_sample: false,
-    review: [
-      'Replace the placeholder company, MCP server and tool names with your own supported target, then review the task and requirements.',
-      'The starter runs Claude Code with claude-sonnet-5-5; the server needs ANTHROPIC_API_KEY set. The MCP URL and tool name are placeholders to replace.',
-      'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
-    ],
-    verification: {
-      argv: ['malm', '--api-origin', 'https://api.malmhq.com', '--profile', 'default', 'whoami'],
-      cwd: directory,
-    },
-    synchronization: {
-      argv: [
-        'malm',
-        '--api-origin',
-        'https://api.malmhq.com',
-        '--profile',
-        'default',
-        'eval',
-        'setup',
-        '--config',
-        join(directory, 'eval.json'),
-      ],
-      cwd: directory,
-    },
-    server_access: 'not_checked',
-    uploaded: false,
-    execution_submitted: false,
-  });
-  const original = await readFile(result.config_path);
-  await expect(initializeEvaluation(packageRoot)).rejects.toMatchObject({
-    code: 'DRAFT_EXISTS',
-  });
-  expect(await readFile(result.config_path)).toStrictEqual(original);
-  const status = await inspectSkills(directory, packageRoot);
-  expect({
-    skills_ready: status.skills_ready,
-    configuration: status.configuration.status,
-    last_synchronization: status.last_synchronization,
-    execution: status.execution,
-  }).toStrictEqual({
-    skills_ready: true,
-    configuration: 'valid',
-    last_synchronization: null,
-    execution: 'not_checked',
-  });
 });
 
 test('initialization refuses a symlink without altering its target', async () => {

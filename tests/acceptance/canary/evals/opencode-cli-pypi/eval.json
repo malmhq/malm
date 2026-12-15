@@ -19,16 +19,18 @@
     "command": "sqlite-utils",
     "readiness_args": ["--version"]
   },
-  "agents": [
-    {
-      "kind": "opencode",
-      "model": "deepseek/deepseek-flash",
-      "auth": {
-        "kind": "api-key",
-        "key_env": "DEEPSEEK_API_KEY"
+  "agents": {
+    "trials": [
+      {
+        "kind": "opencode",
+        "model": "deepseek/deepseek-flash",
+        "auth": {
+          "kind": "api-key",
+          "key_env": "DEEPSEEK_API_KEY"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "DEEPSEEK_API_KEY": {
       "kind": "env",

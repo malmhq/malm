@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { adminPasswordPath, writeAdminPassword } from './api-key-file.ts';
 import { printProgress, printResult, type OutputMode } from '../presentation.ts';
 import { composeLogService, serverLogs } from './compose/logs.ts';
 import { composeReset } from './compose/reset.ts';
@@ -16,16 +17,32 @@ export const serverProgress = (mode: OutputMode, message: string): void => {
   }
 };
 
-/** The password is shown once, on stderr in every mode, so stdout and --json never carry it. */
-export const printAdminPassword = <T extends { admin: { email: string; password: string } | null }>(
+/**
+ * The password goes to a user-only file, and to stderr only for a person at a
+ * terminal, so stdout, --json and a redirected log never carry it.
+ */
+export const printAdminPassword = async <
+  T extends { admin: { email: string; password: string } | null; next: string[] },
+>(
   result: T,
-): Omit<T, 'admin'> & { admin: { email: string } | null } => {
-  if (result.admin) {
+): Promise<Omit<T, 'admin'> & { admin: { email: string } | null }> => {
+  if (!result.admin) {
+    return { ...result, admin: null };
+  }
+  await writeAdminPassword(result.admin.password);
+  if (process.stderr.isTTY) {
     process.stderr.write(
-      `Admin email: ${result.admin.email}\nAdmin password: ${result.admin.password}\nSave the password now. It is not shown again.\n`,
+      `Admin email: ${result.admin.email}\nAdmin password: ${result.admin.password}\nThe password is also saved in ${adminPasswordPath()}.\n`,
     );
   }
-  return { ...result, admin: result.admin && { email: result.admin.email } };
+  return {
+    ...result,
+    admin: { email: result.admin.email },
+    next: [
+      `The admin password for ${result.admin.email} is in ${adminPasswordPath()} (mode 0600). The user reads it for the web UI; an agent must not.`,
+      ...result.next,
+    ],
+  };
 };
 
 const imagesKeptNote =
@@ -55,7 +72,8 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
           },
         },
       );
-      printResult(printAdminPassword(result), selectedMode, {
+      const shown = await printAdminPassword(result);
+      printResult(shown, selectedMode, {
         title: 'Local Malm server is running',
         fields: [
           ['API', result.origin],
@@ -63,7 +81,7 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
           ['Compose', result.directory],
           ['Profile', result.profile],
         ],
-        next: [...result.next, ...result.warnings].join('\n'),
+        next: [...shown.next, ...result.warnings].join('\n'),
         ...(result.warnings.length ? { tone: 'warning' as const } : {}),
       });
     });
@@ -168,7 +186,8 @@ const registerReset = (server: Command, mode: () => OutputMode, packageRoot: str
           serverProgress(selectedMode, message);
         },
       });
-      printResult(printAdminPassword(result), selectedMode, {
+      const shown = await printAdminPassword(result);
+      printResult(shown, selectedMode, {
         title: 'Local Malm server was reset',
         fields: [
           ['API', result.origin],
@@ -176,7 +195,7 @@ const registerReset = (server: Command, mode: () => OutputMode, packageRoot: str
           ['Compose', result.directory],
           ['Profile', result.profile],
         ],
-        next: [...result.next, ...result.warnings].join('\n'),
+        next: [...shown.next, ...result.warnings].join('\n'),
         ...(result.warnings.length ? { tone: 'warning' as const } : {}),
       });
     });

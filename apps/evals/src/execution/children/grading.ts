@@ -18,6 +18,7 @@ import { reader } from '../../supervision/capture/files.ts';
 import { localReviewScratch, localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
+import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { executeProviderReview } from '../review/provider/execute.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
@@ -81,6 +82,7 @@ try {
     let revisions;
     const reviewerCapture = { uncertain: false };
     if (input.protocol === 'controller_saved_judge_v1') {
+      const keyEnv = evalAgentCredentialEnv(input.reviewer);
       const local = input.model_key !== undefined || input.plan_login_file !== undefined;
       if (!attempt.judge_state) {
         throw new Error('Saved reviewing needs its frozen independent-review state.');
@@ -98,11 +100,13 @@ try {
         },
         {
           signal: stop.signal,
-          // A local container reads its credential from the agent's own variable: the model key,
-          // or, on a plan login, the nonce that only redacts output. No forwarder binds either.
-          environment: local
-            ? { [evalAgentCredentialEnv(input.reviewer)]: input.model_key ?? input.model_nonce }
-            : { MALM_REVIEWER_NONCE: input.model_nonce },
+          // A local container reads its API key from the agent's own variable; a plan reviewer has
+          // none and reads its mounted login. No forwarder binds either.
+          environment: !local
+            ? { MALM_REVIEWER_NONCE: input.model_nonce }
+            : keyEnv === undefined
+              ? {}
+              : { [keyEnv]: input.model_key ?? input.model_nonce },
           ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
           ...(local
             ? {}
@@ -226,6 +230,9 @@ try {
         scenarioId: trialRecordValue.scenario_id,
       });
     }
+    const loginSecrets = await readPlanLoginSecrets(
+      'plan_login_file' in input ? input.plan_login_file : undefined,
+    );
     for (const path of keep) {
       const body = await source.read(path);
       if (
@@ -233,7 +240,8 @@ try {
         body.length > 64 * 1024 ** 2 ||
         (input.protocol === 'controller_saved_judge_v1' &&
           (body.includes(Buffer.from(input.model_nonce)) ||
-            (input.model_key && body.includes(Buffer.from(input.model_key)))))
+            (input.model_key && body.includes(Buffer.from(input.model_key))) ||
+            loginSecrets.some((secret) => body.includes(Buffer.from(secret)))))
       ) {
         throw new Error(
           'Saved review evidence is missing, oversized or contains its forwarding nonce.',

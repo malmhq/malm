@@ -23,19 +23,24 @@ MALM_UPLOAD_DIRECTORY = f'{MALM_INSTALL_DIRECTORY}/upload'
 MALM_SETUP_FAILED = 'MALM_SETUP_FAILED'
 
 
+async def agent_user(environment):
+    """The user that runs the agent in the sandbox, as a name or numeric id."""
+    if environment.default_user is not None:
+        return str(environment.default_user)
+    # A Docker trial runs as the compose user, not as the environment's default user.
+    who = await environment.exec('id -u')
+    owner = (who.stdout or '').strip() if who.return_code == 0 else ''
+    if not owner.isdigit():
+        raise RuntimeError('Could not tell which user runs the agent in the sandbox.')
+    return owner
+
+
 async def upload_plan_login(environment, source, target):
     """Upload the controller's private plan login and keep it private to the agent user."""
     path = Path(source)
     if not path.is_file():
         raise RuntimeError('The plan login file is missing from the controller.')
-    if environment.default_user is not None:
-        owner = str(environment.default_user)
-    else:
-        # A Docker trial runs as the compose user, not as the environment's default user.
-        who = await environment.exec('id -u')
-        owner = (who.stdout or '').strip() if who.return_code == 0 else ''
-        if not owner.isdigit():
-            raise RuntimeError('Could not tell which user runs the agent in the sandbox.')
+    owner = await agent_user(environment)
     directory = str(Path(target).parent)
     prepared = await environment.exec(
         'mkdir -p ' + shlex.quote(directory)
@@ -211,7 +216,18 @@ class DirectModelCredential:
         # the file is made private from the host and its mode fixed as that user. A sandbox whose agent user is root keeps Harbor's upload.
         default_user = getattr(environment, 'default_user', None)
         if default_user in (None, 'root'):
-            return await super()._upload_config_text(environment, content=content, remote_path=remote_path, filename=filename)
+            await super()._upload_config_text(environment, content=content, remote_path=remote_path, filename=filename)
+            if default_user is None:
+                # Harbor only chowns when the environment has a default user, so a
+                # Docker upload stays root-owned and the agent user cannot read it.
+                owner = await agent_user(environment)
+                result = await environment.exec(
+                    f'chmod 600 {shlex.quote(remote_path)} && chown {shlex.quote(owner)} {shlex.quote(remote_path)}',
+                    user='root',
+                )
+                if result.return_code != 0:
+                    raise RuntimeError('Could not protect the prepared agent configuration.')
+            return
         with tempfile.TemporaryDirectory(prefix='malm-agent-config-') as directory:
             source = Path(directory) / filename
             source.write_text(content)
@@ -244,7 +260,7 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         self, *args, mounted_oauth_token_path=None, plan_login_file=None, **kwargs
     ):
         self._mounted_oauth_token_path = mounted_oauth_token_path
-        # A local Docker trial uploads this host file.
+        # Every sandbox uploads this host file.
         self._plan_login_file = plan_login_file
         self._workdir = None
         super().__init__(*args, **kwargs)
@@ -317,10 +333,6 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         return f"echo {shlex.quote(json.dumps({'mcpServers': servers}, indent=2))} > $CLAUDE_CONFIG_DIR/.claude.json"
 
     async def setup(self, environment):
-        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
-            await upload_plan_login(
-                environment, self._plan_login_file, self._mounted_oauth_token_path
-            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:
@@ -328,6 +340,11 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
             if not await self._installed_claude_satisfies_version(environment):
                 raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
         await self.install_candidate(environment)
+        # Upload the login last: the candidate's install step must never be able to read it.
+        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_oauth_token_path
+            )
 
 
 class PreparedCodex(DirectModelCredential, Codex):
@@ -335,7 +352,7 @@ class PreparedCodex(DirectModelCredential, Codex):
         self, *args, mcp_env_vars=None, mounted_auth_json_path=None, plan_login_file=None, **kwargs
     ):
         # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod,
-        # or uploaded into a local Docker trial from this host file.
+        # or uploaded into the sandbox from this host file.
         self._mounted_auth_json_path = mounted_auth_json_path
         self._plan_login_file = plan_login_file
         super().__init__(*args, **kwargs)
@@ -350,10 +367,6 @@ class PreparedCodex(DirectModelCredential, Codex):
         return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
 
     async def setup(self, environment):
-        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
-            await upload_plan_login(
-                environment, self._plan_login_file, self._mounted_auth_json_path
-            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:
@@ -361,6 +374,11 @@ class PreparedCodex(DirectModelCredential, Codex):
             if not await self._installed_codex_satisfies_version(environment):
                 raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
         await self.install_candidate(environment)
+        # Upload the login last: the candidate's install step must never be able to read it.
+        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_auth_json_path
+            )
 
     def _resolve_auth_json_path(self):
         # Ignore ambient Codex login configuration on API-key runs.

@@ -17,13 +17,10 @@ import type { loadAccount } from '../../account.ts';
 import { CliError } from '../../../errors.ts';
 import { apiKeySchema } from '../../account.schema.ts';
 
-export const artifactBytes = async (
-  account: Awaited<ReturnType<typeof loadAccount>>,
-  path: string,
-  expected: z.infer<typeof checkpointFileSchema>,
-  consume: (chunk: Uint8Array) => Promise<void>,
-  signal: AbortSignal,
-) => {
+type ArtifactAccount = Awaited<ReturnType<typeof loadAccount>>;
+type ArtifactDescriptor = z.infer<typeof checkpointFileSchema>;
+
+const artifactUrl = (account: ArtifactAccount, path: string) => {
   const url = new URL(path, account.origin);
   if (
     url.origin !== account.origin ||
@@ -38,6 +35,52 @@ export const artifactBytes = async (
       'The artifact request origin or path is invalid.',
     );
   }
+  return url;
+};
+
+const assertArtifactHeaders = (headers: Record<string, unknown>, expected: ArtifactDescriptor) => {
+  if (
+    headers['content-length'] !== String(expected.bytes) ||
+    headers['x-content-sha256'] !== expected.sha256 ||
+    (headers['content-encoding'] && headers['content-encoding'] !== 'identity')
+  ) {
+    throw apiClientError('ARTIFACT_INVALID', 'Artifact headers differ from the frozen manifest.');
+  }
+};
+
+const consumeArtifactBody = async (
+  body: AsyncIterable<unknown>,
+  expected: ArtifactDescriptor,
+  consume: (chunk: Uint8Array) => Promise<void>,
+) => {
+  let bytes = 0;
+  const hash = createHash('sha256');
+  for await (const chunk of body) {
+    if (!(chunk instanceof Uint8Array)) {
+      throw apiClientError('ARTIFACT_INVALID', 'Invalid artifact stream.');
+    }
+    bytes += chunk.byteLength;
+    if (bytes > expected.bytes) {
+      throw apiClientError('ARTIFACT_INVALID', 'Artifact exceeds its byte limit.');
+    }
+    hash.update(chunk);
+    await consume(chunk);
+  }
+  if (bytes !== expected.bytes || hash.digest('hex') !== expected.sha256) {
+    throw apiClientError('ARTIFACT_INVALID', 'Artifact bytes differ from the frozen manifest.');
+  }
+};
+
+export type ArtifactRead = {
+  path: string;
+  expected: ArtifactDescriptor;
+  consume: (chunk: Uint8Array) => Promise<void>;
+  signal: AbortSignal;
+};
+
+export const artifactBytes = async (account: ArtifactAccount, read: ArtifactRead) => {
+  const { path, expected, consume, signal } = read;
+  const url = artifactUrl(account, path);
   await retryApiRead(async () => {
     const response = await createHttpClient(account.origin)(url.pathname + url.search, {
       timeoutMs: null,
@@ -58,33 +101,8 @@ export const artifactBytes = async (
           response.body,
         );
       }
-      if (
-        response.headers['content-length'] !== String(expected.bytes) ||
-        response.headers['x-content-sha256'] !== expected.sha256 ||
-        (response.headers['content-encoding'] &&
-          response.headers['content-encoding'] !== 'identity')
-      ) {
-        throw apiClientError(
-          'ARTIFACT_INVALID',
-          'Artifact headers differ from the frozen manifest.',
-        );
-      }
-      let bytes = 0;
-      const hash = createHash('sha256');
-      for await (const chunk of response.body) {
-        if (!(chunk instanceof Uint8Array)) {
-          throw new Error('Invalid artifact stream.');
-        }
-        bytes += chunk.byteLength;
-        if (bytes > expected.bytes) {
-          throw new Error('Artifact exceeds its byte limit.');
-        }
-        hash.update(chunk);
-        await consume(chunk);
-      }
-      if (bytes !== expected.bytes || hash.digest('hex') !== expected.sha256) {
-        throw apiClientError('ARTIFACT_INVALID', 'Artifact bytes differ from the frozen manifest.');
-      }
+      assertArtifactHeaders(response.headers, expected);
+      await consumeArtifactBody(response.body, expected, consume);
     } finally {
       response.body.destroy();
     }
@@ -138,13 +156,15 @@ export const createArtifactDirectories = async (root: string, path: string) => {
   return { directory, parents };
 };
 
-export const writeArtifact = async (
-  account: Awaited<ReturnType<typeof loadAccount>>,
-  route: string,
-  root: string,
-  descriptor: z.infer<typeof checkpointFileSchema>,
-  signal: AbortSignal,
-) => {
+export type ArtifactWrite = {
+  route: string;
+  root: string;
+  descriptor: ArtifactDescriptor;
+  signal: AbortSignal;
+};
+
+export const writeArtifact = async (account: ArtifactAccount, write: ArtifactWrite) => {
+  const { route, root, descriptor, signal } = write;
   const { directory, parents } = await createArtifactDirectories(root, descriptor.path);
   const path = join(directory, basename(descriptor.path));
   const file = await open(
@@ -153,15 +173,14 @@ export const writeArtifact = async (
     0o600,
   );
   try {
-    await artifactBytes(
-      account,
-      route,
-      descriptor,
-      async (chunk) => {
+    await artifactBytes(account, {
+      path: route,
+      expected: descriptor,
+      consume: async (chunk) => {
         await file.writeFile(chunk);
       },
       signal,
-    );
+    });
     const stored = await file.stat(),
       target = await lstat(path);
     if (

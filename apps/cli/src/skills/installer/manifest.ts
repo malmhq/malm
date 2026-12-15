@@ -220,7 +220,11 @@ export async function readManagedManifest(
   try {
     const info = await lstat(path);
     if (!info.isFile() || info.isSymbolicLink()) {
-      throw new Error('unsafe manifest');
+      throw new SkillInstallerError(
+        'SKILL_CONFLICT',
+        'The managed Skill manifest cannot be read safely',
+        'Inspect or remove the invalid manifest before retrying setup.',
+      );
     }
     return parseManifest(parseJson(await readFile(path, 'utf8')), binary);
   } catch (error) {
@@ -240,10 +244,10 @@ export async function readManagedManifest(
 
 export async function inspectInstalledSkill(
   root: string,
-  name: string,
-  expectedHash: string,
+  skill: { name: string; expectedHash: string },
   manifest?: ManagedManifest,
 ): Promise<InstalledSkillInspection> {
+  const { name, expectedHash } = skill;
   const path = containedPath(root, name);
   try {
     const actualHash = await hashSkillDirectory(path);

@@ -66,9 +66,11 @@ const postSavedAction = async (saved: SavedPost, prepared: SavedReceipt) => {
   try {
     const execution = scopedExecution(
       await requestApiJson(
-        account.origin,
-        account.key,
-        `/v1/orgs/${binding.organization_id}/executions/${options.execution}/${label}`,
+        {
+          origin: account.origin,
+          key: account.key,
+          path: `/v1/orgs/${binding.organization_id}/executions/${options.execution}/${label}`,
+        },
         executionSchema,
         {
           method: 'POST',
@@ -102,11 +104,9 @@ const postSavedAction = async (saved: SavedPost, prepared: SavedReceipt) => {
           'malm',
           ...accountArguments(account),
           'execution',
-          'watch',
-          '--evaluation',
-          execution.evaluation_id,
-          '--execution',
+          'show',
           execution.id,
+          '--watch',
           '--request',
           execution.work_request.request_id,
         ],

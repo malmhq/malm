@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { CliError } from '../../errors.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
 import type { ServerAdminIdentity } from '../lifecycle/admin.ts';
 import { serverAdminFor } from '../lifecycle/admin.ts';
@@ -67,12 +68,12 @@ const startProject = async (context: ComposeContext): Promise<void> => {
   );
   if (started.code !== 0) {
     const stderr = redactToolOutput(started.stderr);
-    throw serverError(
-      'COMPOSE_UP_FAILED',
-      'The local server did not start.',
-      'Run malm server logs api to read what Docker reported, fix it, then run malm server up again.',
-      stderr ? { stderr } : {},
-    );
+    throw new CliError({
+      code: 'COMPOSE_UP_FAILED',
+      message: 'The local server did not start.',
+      hint: 'Run malm server logs api to read what Docker reported, fix it, then run malm server up again.',
+      details: stderr ? { stderr } : {},
+    });
   }
 };
 

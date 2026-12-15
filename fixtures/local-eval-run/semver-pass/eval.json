@@ -19,16 +19,18 @@
     "command": "semver",
     "readiness_args": ["1.2.3"]
   },
-  "agents": [
-    {
-      "kind": "claude",
-      "model": "claude-sonnet-5-5",
-      "auth": {
-        "key_env": "ANTHROPIC_API_KEY",
-        "kind": "api-key"
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "key_env": "ANTHROPIC_API_KEY",
+          "kind": "api-key"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "ANTHROPIC_API_KEY": {
       "kind": "env",

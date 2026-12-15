@@ -64,7 +64,11 @@ export const prepareAssignedReviews = async (
     if (!assigned || !scenario) {
       throw new Error('Assigned reviews require exact saved trials and a supported reviewer.');
     }
-    const source = await readAutomaticJudgeState(directory, run, trial, assigned.source_state);
+    const source = await readAutomaticJudgeState(directory, {
+      execution: run,
+      trial,
+      reference: assigned.source_state,
+    });
     if (source.status !== 'available' || !source.data.checks || !source.data.snapshot) {
       throw new Error(
         'Assigned reviews require a verified sealed task snapshot and frozen checks.',

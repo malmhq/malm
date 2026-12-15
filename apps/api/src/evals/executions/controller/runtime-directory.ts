@@ -94,6 +94,29 @@ const assertTreeOwner = (path: string, info: Stats) => {
   throw notOwned(path, info.uid);
 };
 
+const reclaimEntry = async (directory: string, entry: { name: string }) => {
+  const path = join(directory, entry.name);
+  const nested = await lstat(path);
+  if (nested.isSymbolicLink()) {
+    return;
+  }
+  if (nested.isDirectory()) {
+    await reclaimTreeFromRuntime(path);
+    return;
+  }
+  if (!nested.isFile()) {
+    return;
+  }
+  assertTreeOwner(path, nested);
+  if (nested.uid !== runtimeUid) {
+    return;
+  }
+  if (nested.nlink > 1) {
+    throw hardLinked(path);
+  }
+  await lchown(path, controllerUid, runtimeUid);
+};
+
 /**
  * Reclaim a stopped runtime tree so the controller can traverse it. Children are
  * visited only after their parent is controller-owned. Agent output commonly
@@ -122,25 +145,6 @@ export const reclaimTreeFromRuntime = async (directory: string) => {
     await lchown(directory, controllerUid, runtimeUid);
   }
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    const nested = await lstat(path);
-    if (nested.isSymbolicLink()) {
-      continue;
-    }
-    if (nested.isDirectory()) {
-      await reclaimTreeFromRuntime(path);
-      continue;
-    }
-    if (!nested.isFile()) {
-      continue;
-    }
-    assertTreeOwner(path, nested);
-    if (nested.uid !== runtimeUid) {
-      continue;
-    }
-    if (nested.nlink > 1) {
-      throw hardLinked(path);
-    }
-    await lchown(path, controllerUid, runtimeUid);
+    await reclaimEntry(directory, entry);
   }
 };

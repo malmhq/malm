@@ -10,7 +10,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server up or down, because down deletes all data."
 />
 
-`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, Postgres and the object store, and puts nothing else on your machine.
+`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, the report publisher, Postgres and the object store, and puts nothing else on your machine.
 
 ## Requirements
 
@@ -30,6 +30,7 @@ Docker Desktop shares your home directory with its virtual machine, and OrbStack
 | `malm server status`            | Show the services Docker reports, whether the API answers, and what to run next.                         |
 | `malm server logs api --follow` | Stream one service's logs. Also `controller`, `postgresql`, `object-store` and `report-publisher`.       |
 | `malm server down`              | Stop the services, delete their volumes and credentials. Add `--remove-images` to delete the images too. |
+| `malm server reset`             | Delete all local Malm data and install the server again.                                                 |
 
 Run `up` again at any time: it upgrades in place and keeps your data, because Postgres and the object store keep it in named Docker volumes.
 
@@ -52,7 +53,7 @@ The API listens on `http://127.0.0.1:3100`.
 
 ## Admin account
 
-The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It prints the password once, on stderr only and never in `--json`. Save it for the web UI: Malm can't show it again, and a new one needs `malm server reset`, which deletes all data.
+The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path; stdout and `--json` never carry the password. In a terminal it also prints the password once on stderr. Read the file for the web UI: Malm can't show it again once the file is deleted, and a new one needs `malm server reset`, which deletes all data.
 
 The CLI doesn't sign in to this server. `up` saves a URL-scoped organization API key in a file only you can read, under `~/.malm/server/`, and the CLI reads it for the local server. `malm logout` deletes it and the next `server up` saves a new one; `down` and `reset` remove it too. `malm status` also checks this sign-in and the Node.js runtime. Other servers use `malm login`.
 
@@ -98,7 +99,7 @@ malm sandboxes use e2b --secret e2b
 
 ## Plan logins
 
-A Claude plan or ChatGPT plan login runs on the local server: its agents of that kind use the saved plan login instead of a `model` secret. On local Docker the trial can read the delivered login, so Malm warns about it when a plan run is submitted. A hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
+A Claude plan or ChatGPT plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 

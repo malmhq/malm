@@ -23,7 +23,7 @@ fixture_dir=$(mktemp -d)
 cp -R fixtures/local-eval-run/claude-pass fixtures/local-eval-run/claude-fail "$fixture_dir/"
 malm eval setup --config "$fixture_dir/claude-pass/eval.json"
 malm eval execute --evaluation <evaluation_id>
-malm execution watch --evaluation <evaluation_id> --execution <execution_id>
+malm execution show <execution_id> --watch
 ```
 
 `claude-pass` should pass `fixture-output` and `claude-fail` should fail it. The built binaries

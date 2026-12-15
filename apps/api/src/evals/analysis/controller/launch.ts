@@ -1,11 +1,9 @@
-import { and, eq } from 'drizzle-orm';
 import {
-  agentExecutionsOnPlan,
   analysisExecutionSchema,
+  evalAgentDelivery,
+  evalAgentPlan,
   type PlanAuth,
 } from '@malm/eval-contracts';
-import { withAnalysisController } from '../controller.ts';
-import { executions } from '../../database/tables/executions.ts';
 import { analysisOutputSchema } from './controller.schema.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { analystChildInput, localAnalystPlanLogin } from './route.ts';
@@ -15,28 +13,9 @@ import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
-import {
-  deliveredModelKey,
-  requireProviderPlanSupport,
-} from '../../executions/controller/runtime/provider-runtime.ts';
+import { deliveredModelKey } from '../../executions/controller/runtime/provider-runtime.ts';
 
-/** An analyst of the execution's plan kind runs on the plan login, as its reviewers do. */
-const analysisPlan = async (job: AnalysisJob): Promise<PlanAuth | null> =>
-  (await withAnalysisController(job.pool, job.scope, async (client) => {
-    const [execution] = await client
-      .select({ plan: executions.plan })
-      .from(executions)
-      .where(
-        and(eq(executions.org_id, job.scope.org_id), eq(executions.id, job.scope.execution_id)),
-      );
-    return agentExecutionsOnPlan(execution?.plan, job.row.reviewer_agent) ? execution?.plan : null;
-  })) ?? null;
-
-const analysisModel = async (
-  job: AnalysisJob,
-  { anchor }: PreparedAnalysis,
-  plan: PlanAuth | null,
-) =>
+const analysisModel = async (job: AnalysisJob, { anchor }: PreparedAnalysis) =>
   controllerModelCredential({
     config: job.runtime,
     pool: job.pool,
@@ -51,7 +30,6 @@ const analysisModel = async (
     },
     agent: job.row.reviewer_agent,
     directory: job.root,
-    plan,
   });
 
 type AnalysisModel = Awaited<ReturnType<typeof analysisModel>>;
@@ -84,27 +62,20 @@ const executeAnalyst = async (
   job.workSignal.throwIfAborted();
   const provider = await analystProvider(job);
   try {
-    // A local container has no proxy to swap the nonce, so it carries the model key like a trial.
-    const modelKey =
-      provider || planLogin
-        ? ''
-        : await deliveredModelKey({
-            config: job.runtime,
-            pool: job.pool,
-            scope: job.scope,
-            agent: job.row.reviewer_agent,
-            plan,
-            modelKey: 'delivered',
-          });
+    // A sandbox with no header proxy cannot swap the nonce, so its container carries the model key like a trial.
+    const modelKey = await deliveredModelKey({
+      config: job.runtime,
+      pool: job.pool,
+      scope: job.scope,
+      agent: job.row.reviewer_agent,
+      delivery: evalAgentDelivery(job.row.reviewer_agent, { headerProxy: job.sandboxHeaderProxy }),
+    });
     const invocation = analysisExecutionSchema.parse({
       ...prepared.frozen.invocation,
       protocol: 'analysis_execute_v1',
       input_sha256: prepared.inputSha256,
-      ...(provider
-        ? { provider: provider.sandbox }
-        : planLogin
-          ? { plan_login_file: planLogin }
-          : {}),
+      ...(provider ? { provider: provider.sandbox } : {}),
+      ...(planLogin ? { plan_login_file: planLogin } : {}),
       python: job.config.CONTROLLER_PYTHON,
       model_base_url: model.base_url,
       model_nonce: model.nonce,
@@ -130,11 +101,8 @@ const executeAnalyst = async (
 
 /** Run the analyst from the start; a restart reruns it, never resumes it. */
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
-  const plan = await analysisPlan(job);
-  if (job.sandboxProvider) {
-    requireProviderPlanSupport(job.sandboxProvider, plan);
-  }
-  const model = await analysisModel(job, prepared, plan);
+  const plan = evalAgentPlan(job.row.reviewer_agent);
+  const model = await analysisModel(job, prepared);
   return executeAnalyst(job, prepared, { model, plan });
 };
 

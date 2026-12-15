@@ -185,7 +185,6 @@ export const executionTrialProgressSchema = z
     effective_concurrency: z.number().int().positive().optional(),
     admitted_pending: z.number().int().nonnegative().optional(),
     materialized: z.number().int().nonnegative().optional(),
-    wait: executionWaitSchema.optional(),
     admission_blocker: z
       .object({ code: z.string(), message: z.string() })
       .strict()
@@ -198,8 +197,45 @@ export const executionTrialProgressSchema = z
       counts.retained <= counts.total &&
       (counts.materialized === undefined || counts.materialized <= counts.total) &&
       (counts.admitted_pending === undefined || counts.admitted_pending <= counts.retained) &&
-      (counts.wait === undefined || counts.wait.trials <= counts.retained) &&
       executionStatusSchema.options.reduce((sum, status) => sum + counts[status], 0) ===
         counts.total,
     'Trial counts must account for the complete selection.',
   );
+
+const stageProgressSchema = z
+  .object({
+    state: z.enum(['not_started', 'running', 'completed', 'failed', 'cancelled']),
+    done: executionCount,
+    total: executionCount,
+    failed: executionCount,
+  })
+  .strict();
+/** The three stages of one execution, in order. */
+export const executionStagesSchema = z
+  .object({
+    trials: stageProgressSchema,
+    review: stageProgressSchema,
+    analysis: stageProgressSchema,
+  })
+  .strict();
+/** The active stage, or `done` once analysis has ended. */
+export const executionActiveStageSchema = z.enum(['trials', 'review', 'analysis', 'done']);
+/** The grading result: `null` until review ends. */
+export const executionVerdictSchema = z.enum(['passed', 'failed', 'incomplete']);
+export const executionFailureSchema = z
+  .object({
+    stage: executionActiveStageSchema.exclude(['done']),
+    code: z.string(),
+    message: z.string(),
+    next: z.string(),
+  })
+  .strict();
+/** The execution's one analysis: its latest attempt, and the newest completed one (the latest itself once it completed). */
+export const executionAnalysisSchema = z
+  .object({
+    id: z.uuid(),
+    state: z.enum(['queued', 'preparing', 'running', 'completed', 'error', 'cancelled']),
+    error: z.string().nullable(),
+    last_success_id: z.uuid().nullable(),
+  })
+  .strict();
