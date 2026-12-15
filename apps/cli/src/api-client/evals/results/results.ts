@@ -175,7 +175,7 @@ export const readResults = async (
   if (!parsed.success) {
     throw apiClientError(
       'RESULT_OPTIONS_INVALID',
-      'Select valid execution IDs and, if supplied, a timer-safe timeout.',
+      'Select a valid execution ID and, if supplied, a timer-safe timeout.',
     );
   }
   const query = parsed.data,

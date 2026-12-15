@@ -12,7 +12,6 @@ type TrialQuery = z.infer<typeof trialOptionsSchema>;
 
 const trialScopeDiffers = (page: TrialPage, query: TrialQuery, org: string) =>
   page.org_id !== org ||
-  page.evaluation_id !== query.evaluation ||
   page.execution_id !== query.execution ||
   page.items.length > query.limit;
 
@@ -39,7 +38,7 @@ export const listTrials = async (
   if (!parsed.success) {
     throw apiClientError(
       'TRIAL_OPTIONS_INVALID',
-      'Select valid execution IDs, a limit from 1 to 100 and a trial ID cursor.',
+      'Select a valid execution ID, a limit from 1 to 100 and a trial ID cursor.',
     );
   }
   const query = parsed.data,

@@ -1,5 +1,5 @@
 import { CliError } from '../../../errors.ts';
-import { parseJson, resourceIdSchema } from '@malm/contracts';
+import { parseJson } from '@malm/contracts';
 
 import {
   executionSchema,
@@ -17,17 +17,17 @@ import {
   unsupportedCliVersion,
 } from '../../client.ts';
 
-import { executionIdsSchema } from './execution.schema.ts';
+import { executionIdSchema } from './execution.schema.ts';
 
 export const scopedExecution = (
   execution: z.infer<typeof executionSchema>,
   org: string,
-  evaluation: string,
+  evaluation: string | undefined,
   id?: string,
 ) => {
   if (
     execution.org_id !== org ||
-    execution.evaluation_id !== evaluation ||
+    (evaluation && execution.evaluation_id !== evaluation) ||
     (id && execution.id !== id)
   ) {
     throw apiClientError(
@@ -39,7 +39,7 @@ export const scopedExecution = (
 };
 export const readExecution = async (
   account: Awaited<ReturnType<typeof loadAccount>>,
-  ids: z.infer<typeof executionIdsSchema>,
+  ids: z.infer<typeof executionIdSchema> & { evaluation?: string },
   signal?: AbortSignal,
 ) => {
   return scopedExecution(
@@ -79,7 +79,7 @@ const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
       ? 'The API may have recorded cancellation.'
       : `Could not ${action} the selected execution securely.`,
     hint: uncertain
-      ? 'Read status with malm execution watch --once. Repeat cancellation only explicitly; do not create a replacement execution.'
+      ? 'Read status with malm execution show <execution-id>. Repeat cancellation only explicitly; do not create a replacement execution.'
       : 'Check the selected account and execution IDs, then retry the read or explicit cancellation.',
     retryable: action === 'read' && (status === undefined || status === 429 || status >= 500),
     ...(status === undefined
@@ -104,24 +104,25 @@ const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
 
 export const executionHistory = async (
   options: z.infer<typeof accountOptionsSchema>,
-  evaluationId: string,
   rawQuery: z.input<typeof executionListQuerySchema> = {},
 ) => {
-  const parsed = resourceIdSchema.safeParse(evaluationId);
   const query = executionListQuerySchema.safeParse(rawQuery);
-  if (!parsed.success || !query.success) {
+  if (!query.success) {
     throw apiClientError(
       'EXECUTION_OPTIONS_INVALID',
       'Select a valid evaluation ID, limit from 1 to 100 and execution cursor.',
     );
   }
+  const evaluation = query.data.evaluation_id;
   const account = await loadAccount(options);
   try {
     const parameters = new URLSearchParams({ limit: String(query.data.limit) });
     if (query.data.cursor) {
       parameters.set('cursor', query.data.cursor);
     }
-    parameters.set('evaluation_id', parsed.data);
+    if (evaluation) {
+      parameters.set('evaluation_id', evaluation);
+    }
     const page = await requestApiJson(
       {
         origin: account.origin,
@@ -139,7 +140,7 @@ export const executionHistory = async (
       throw new Error('Execution page exceeds its requested limit.');
     }
     for (const execution of page.items) {
-      if (execution.evaluation_id !== parsed.data) {
+      if (evaluation && execution.evaluation_id !== evaluation) {
         throw apiClientError(
           'EXECUTION_SCOPE_INVALID',
           'The execution page differs from the selected evaluation.',
@@ -169,7 +170,7 @@ export const executionHistory = async (
         throw new Error('Execution page cursor differs from its final item.');
       }
     }
-    return { evaluation_id: parsed.data, ...page, limit: query.data.limit };
+    return { ...page, limit: query.data.limit };
   } catch (error) {
     throw normalize(error instanceof Error ? error : new Error(), 'read');
   }
@@ -177,14 +178,11 @@ export const executionHistory = async (
 
 export const cancelExecution = async (
   options: z.infer<typeof accountOptionsSchema>,
-  raw: z.input<typeof executionIdsSchema>,
+  raw: z.input<typeof executionIdSchema>,
 ) => {
-  const parsed = executionIdsSchema.safeParse(raw);
+  const parsed = executionIdSchema.safeParse(raw);
   if (!parsed.success) {
-    throw apiClientError(
-      'EXECUTION_OPTIONS_INVALID',
-      'Select valid --evaluation and --execution IDs.',
-    );
+    throw apiClientError('EXECUTION_OPTIONS_INVALID', 'Select a valid execution ID.');
   }
   const account = await loadAccount(options),
     ids = parsed.data;
@@ -200,7 +198,7 @@ export const cancelExecution = async (
         { method: 'POST', maxBytes: 2 * 1024 ** 2 },
       ),
       account.identity.organization.id,
-      ids.evaluation,
+      undefined,
       ids.execution,
     );
     return {
@@ -213,6 +211,19 @@ export const cancelExecution = async (
 };
 
 export const executionReadError = (error: Error) => normalize(error, 'read');
+
+/** The one status object every execution read returns: where the run is, not how it was configured. */
+export const executionStatus = (execution: z.infer<typeof executionSchema>) => ({
+  id: execution.id,
+  evaluation_id: execution.evaluation_id,
+  status: execution.status,
+  stage: execution.stage ?? null,
+  stages: execution.stages ?? null,
+  verdict: execution.verdict ?? null,
+  failure: execution.failure ?? null,
+  created_at: execution.created_at,
+  updated_at: execution.updated_at,
+});
 
 export const executionSummary = (execution: z.infer<typeof executionSchema>) => ({
   evaluation_id: execution.evaluation_id,

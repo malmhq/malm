@@ -29,7 +29,7 @@ export const renderControllerSummary = (
   input: z.infer<typeof controllerExecutionSummarySchema>,
 ) => {
   const summary = controllerExecutionSummarySchema.parse(input);
-  const command = `malm execution trials --evaluation ${summary.evaluation_id} --execution ${summary.execution_id}`;
+  const command = `malm execution trials ${summary.execution_id}`;
   const states = ['completed', 'failed', 'cancelled', 'unknown'] as const;
   return `<section aria-label="Execution summary"><p>${html(summary.progress.total)} selected trials. Execution status describes task completion. Grade outcomes and their evidence remain in each native trial report.</p>
 <div class="table-wrap" role="region" aria-label="Trial execution status" tabindex="0"><table><caption class="sr-only">Selected trial execution states</caption><thead><tr><th scope="col">Task state</th><th scope="col">Trials</th></tr></thead><tbody>${states.map((state) => `<tr><th scope="row">${html(state)}</th><td>${html(summary.progress[state])}</td></tr>`).join('')}</tbody></table></div>
