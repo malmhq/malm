@@ -11,9 +11,7 @@ type TrialPage = z.infer<typeof executionTrialPageSchema>;
 type TrialQuery = z.infer<typeof trialOptionsSchema>;
 
 const trialScopeDiffers = (page: TrialPage, query: TrialQuery, org: string) =>
-  page.org_id !== org ||
-  page.execution_id !== query.execution ||
-  page.items.length > query.limit;
+  page.org_id !== org || page.execution_id !== query.execution || page.items.length > query.limit;
 
 const trialPageInvalid = (page: TrialPage, query: TrialQuery, org: string) => {
   let previous = query.cursor;
