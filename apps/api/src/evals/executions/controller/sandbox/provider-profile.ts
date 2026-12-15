@@ -34,6 +34,12 @@ const profiles: Record<string, SandboxProviderProfile> = {
     headerProxy: sandboxHeaderProxy.e2b,
     secretNameMax: 64,
   },
+  slashinfra: {
+    environment: 'slashinfra',
+    keyEnv: sandboxProviderKeyEnv.slashinfra,
+    headerProxy: sandboxHeaderProxy.slashinfra,
+    secretNameMax: 32,
+  },
   docker: {
     environment: 'docker',
     keyEnv: sandboxProviderKeyEnv.docker,
@@ -45,7 +51,7 @@ const profiles: Record<string, SandboxProviderProfile> = {
 const unsupported = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `Malm offers only the docker and e2b sandboxes, not ${provider}.`,
+    `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
   );
 
 export const sandboxProviderProfile = (provider: string): SandboxProviderProfile => {

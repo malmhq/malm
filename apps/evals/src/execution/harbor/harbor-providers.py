@@ -10,7 +10,10 @@ from pathlib import Path
 
 SETTINGS_FILE = 'harbor-provider-settings.py'
 SETTINGS_MODULE = 'malm_provider_settings'
-PROVIDERS = {'e2b': 'harbor-e2b-environment.py'}
+PROVIDERS = {
+    'e2b': 'harbor-e2b-environment.py',
+    'slashinfra': 'harbor-slashinfra-environment.py',
+}
 
 
 def _load(name, filename):
