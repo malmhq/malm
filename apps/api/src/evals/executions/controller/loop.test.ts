@@ -26,8 +26,8 @@ vi.mock('pg', async (importOriginal) => {
 const orgId = '00000000-0000-4000-8000-000000000002';
 const id = '00000000-0000-4000-8000-000000000003';
 const keyFile = { active: 'k', keys: { k: 'a'.repeat(64) } };
-const e2bKey = 'e2b_fixture';
-const slashinfraKey = 'si_client.secret';
+const e2bKey = 'e2b_fixture.dotted';
+const slashinfraKey = 'si_key_client.secret';
 let root: string;
 let config: ExecutionControllerConfig;
 
