@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { secretRedactionValues } from '@malm/contracts';
+import { planLoginSecrets } from '@malm/contracts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
@@ -64,10 +64,12 @@ export const deliverPlanLogins = async ({
       directory: join(root, 'plan-login'),
     });
     // The sandbox's agent can read the login. Launch failures redact it here, and capture and
-    // settlement redact it from the fact recorded beside the attempt; each token inside it counts.
+    // settlement redact it from the facts recorded beside the attempt; each credential field counts.
     const value = (await readFile(login.file, 'utf8')).trim();
-    launchSecretValues.push(...secretRedactionValues([value]));
-    await recordDeliveredModelKey(root, value);
+    for (const secret of planLoginSecrets(value)) {
+      launchSecretValues.push(secret);
+      await recordDeliveredModelKey(root, secret, true);
+    }
     planLogins.push(login);
   }
   return planLogins;

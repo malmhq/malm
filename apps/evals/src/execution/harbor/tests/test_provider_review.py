@@ -211,5 +211,21 @@ class CancellationTest(unittest.TestCase):
         self.assertEqual(stopped, [True])
 
 
+class FailureRecordTest(unittest.TestCase):
+    def test_the_helper_writes_no_failure_file_so_only_the_redacting_writer_does(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as root:
+            request = {'directory': root, 'key_file': str(Path(root) / 'missing-key')}
+            result = subprocess.run(
+                [sys.executable, '-I', str(Path(review.__file__))],
+                input=json.dumps(request).encode(),
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(list(Path(root).iterdir()), [])
+
+
 if __name__ == '__main__':
     unittest.main()
+

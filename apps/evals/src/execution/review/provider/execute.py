@@ -242,19 +242,7 @@ async def main_async(request):
     await run(request)
 
 
-def report(error, request):
-    directory = request.get('directory') if isinstance(request, dict) else None
-    if isinstance(directory, str):
-        try:
-            log = Path(directory) / 'provider-review-error.txt'
-            log.write_text(str(error)[-65536:])
-            log.chmod(0o600)
-        except OSError:
-            pass
-
-
 if __name__ == '__main__':
-    request = None
     key = ''
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
@@ -265,10 +253,9 @@ if __name__ == '__main__':
         os.environ['E2B_API_KEY'] = key
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
-        report('The review was cancelled; its sandbox was stopped and deleted.', request)
+        # The controller's TypeScript side writes the one, redacted, failure record.
         sys.exit(130)
     except Exception as error:  # noqa: BLE001 - the helper reports every runtime failure.
         message = str(error).replace(key, '[redacted]') if key else str(error)
-        report(message, request)
         print(json.dumps({'error': message[-8192:]}), file=sys.stderr)
         sys.exit(1)

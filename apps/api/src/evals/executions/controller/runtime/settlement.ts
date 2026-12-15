@@ -6,7 +6,7 @@ import { ControllerLaunchSkippedError, controlStrippedText } from '../diagnostic
 import { holdTrialFinalization, markTrialUncertain } from '../ownership-release.ts';
 import { saveControllerFact } from '../state.ts';
 import type { RuntimeMember } from './members.ts';
-import { deliveredRedactionValues } from './provider-runtime.ts';
+import { readDeliveredSecrets } from './provider-runtime.ts';
 import { stopPlacement } from './session.ts';
 import type { RuntimeSession } from './session.ts';
 
@@ -152,7 +152,7 @@ const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: Child
 export const settleRuntime = async (session: RuntimeSession, child: ChildExit) => {
   const members = [...session.members.values()];
   const delivered = await Promise.all(
-    members.map((member) => deliveredRedactionValues(member.root)),
+    members.map(async (member) => (await readDeliveredSecrets(member.root)).secrets),
   );
   const secrets = [
     ...members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]),

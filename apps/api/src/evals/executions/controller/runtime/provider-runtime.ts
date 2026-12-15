@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
-import { secretRedactionValues } from '@malm/contracts';
 import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
@@ -101,26 +100,28 @@ const deliveredKeyFile = /^delivered-model-key-[0-9a-f]{64}\.json$/u;
  * attempt, so capture redacts what the container held even after the organization's
  * secret is rotated or deleted. A retry with a rotated key adds a second file.
  */
-export const recordDeliveredModelKey = async (root: string, key: string) => {
+export const recordDeliveredModelKey = async (root: string, key: string, ephemeral = false) => {
   if (key) {
     const name = `delivered-model-key-${createHash('sha256').update(key).digest('hex')}.json`;
-    await saveControllerFact(join(root, name), { key });
+    await saveControllerFact(join(root, name), ephemeral ? { key, ephemeral } : { key });
   }
 };
 
-/** Every key or plan login the attempt's sandboxes were launched with; empty when none was delivered. */
-const readDeliveredModelKeys = async (root: string) => {
+/**
+ * Every key or plan login value the attempt's sandboxes were launched with; empty when none was
+ * delivered. A plan login is ephemeral: the controller staged it from the CLI's own file, so no
+ * organization secret backs it and the publisher accepts it by provenance, as it does the nonce.
+ */
+export const readDeliveredSecrets = async (root: string) => {
   const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));
-  return Promise.all(
-    names.map(
-      async (name) => (await readControllerFact(join(root, name), deliveredKeyFactSchema)).key,
-    ),
+  const facts = await Promise.all(
+    names.map((name) => readControllerFact(join(root, name), deliveredKeyFactSchema)),
   );
+  return {
+    secrets: facts.map(({ key }) => key),
+    ephemeral: facts.flatMap(({ key, ephemeral }) => (ephemeral ? [key] : [])),
+  };
 };
-
-/** What capture and settlement redact: each delivered value, and every token inside a JSON login. */
-export const deliveredRedactionValues = async (root: string) =>
-  secretRedactionValues(await readDeliveredModelKeys(root));
 
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may
