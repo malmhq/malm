@@ -24,8 +24,8 @@ export const host: {
   saveFact: Mock;
   withAttempt: Mock<WithAttempt>;
   withAction: Mock<WithAction>;
-  scopeConnections: Mock<(client: unknown, orgId: string) => Promise<void>>;
-  readConnections: Mock<
+  scopeSecrets: Mock<(client: unknown, orgId: string) => Promise<void>>;
+  readSecrets: Mock<
     (client: unknown, read: { orgId: string; config: unknown }) => Promise<unknown[]>
   >;
   provider: Mock<(url: unknown, options: unknown) => Promise<Response>>;
@@ -35,8 +35,8 @@ export const host: {
   saveFact: vi.fn(),
   withAttempt: vi.fn<WithAttempt>(),
   withAction: vi.fn<WithAction>(),
-  scopeConnections: vi.fn<(client: unknown, orgId: string) => Promise<void>>(),
-  readConnections:
+  scopeSecrets: vi.fn<(client: unknown, orgId: string) => Promise<void>>(),
+  readSecrets:
     vi.fn<(client: unknown, read: { orgId: string; config: unknown }) => Promise<unknown[]>>(),
   provider: vi.fn<(url: unknown, options: unknown) => Promise<Response>>(),
 };
@@ -54,7 +54,7 @@ export const resetCredentialHost = () => {
   host.optionalFact.mockResolvedValue(null);
   host.withAttempt.mockImplementation((_pool, _scope, work) => work(undefined, {}, true));
   lockedAction({ organization_live: true, cancelled: false });
-  host.scopeConnections.mockResolvedValue(undefined);
+  host.scopeSecrets.mockResolvedValue(undefined);
 };
 
 export const company = {

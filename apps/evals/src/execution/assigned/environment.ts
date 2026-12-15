@@ -1,4 +1,4 @@
-import { connectionFilesSchema, connectionRedactionValues } from '@malm/contracts';
+import { parseJson, secretFilesSchema, secretRedactionValues } from '@malm/contracts';
 import type { EvalConfig, TrialRecord } from '@malm/eval-contracts';
 import {
   loadEvaluationEnvironment,
@@ -28,11 +28,9 @@ export const prepareExecutionEnvironment = async (
     ...hostEnvironment,
     ...environment,
   });
-  if (hostEnvironment['MALM_CONNECTION_FILES']) {
+  if (hostEnvironment['MALM_SECRET_FILES']) {
     secrets.push(
-      ...Object.values(
-        connectionFilesSchema.parse(JSON.parse(hostEnvironment['MALM_CONNECTION_FILES'])),
-      ),
+      ...Object.values(secretFilesSchema.parse(parseJson(hostEnvironment['MALM_SECRET_FILES']))),
     );
   }
   for (const binding of modelCredentials ?? []) {
@@ -46,6 +44,6 @@ export const prepareExecutionEnvironment = async (
     configuredEnvironment,
     hostEnvironment,
     environment,
-    secrets: connectionRedactionValues(secrets),
+    secrets: secretRedactionValues(secrets),
   };
 };

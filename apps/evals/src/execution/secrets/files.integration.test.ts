@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, writeFile, rm, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { secretFilePathSchema, connectionRedactionValues } from '@malm/contracts';
+import { secretFilePathSchema, secretRedactionValues } from '@malm/contracts';
 
 const execute = promisify(execFile);
 test('private credential paths reject escape and noncanonical paths', () => {
@@ -29,11 +29,11 @@ import assert from 'node:assert/strict';
 import { readFile, stat, symlink, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { materializeSecretFiles } from '/runtime/execution/connections/files.mjs';
+import { materializeSecretFiles } from '/runtime/execution/secrets/files.mjs';
 import { forwardHttpMcp } from '/runtime/execution/proxies/http-mcp-forwarder.mjs';
 const path='/home/malm/.config/example/auth.json';
 await writeFile('/tmp/malm-secret-input.json',JSON.stringify({[path]:'synthetic-file-secret\\n'}),{mode:0o600});
-execFileSync('node',['/runtime/execution/connections/files.mjs','/tmp/malm-secret-input.json']);
+execFileSync('node',['/runtime/execution/secrets/files.mjs','/tmp/malm-secret-input.json']);
 await assert.rejects(stat('/tmp/malm-secret-input.json'));
 assert.equal(await readFile(path,'utf8'),'synthetic-file-secret\\n');
 assert.equal((await stat(path)).mode & 0o777,0o600);
@@ -105,7 +105,7 @@ try {
 );
 
 test('JSON credential-file strings stay redacted after tools parse or reformat them', () => {
-  const secrets = connectionRedactionValues(['{"opaque":{"value":"synthetic-file-value"}}']);
+  const secrets = secretRedactionValues(['{"opaque":{"value":"synthetic-file-value"}}']);
   expect(secrets).toStrictEqual([
     '{"opaque":{"value":"synthetic-file-value"}}',
     'synthetic-file-value',
