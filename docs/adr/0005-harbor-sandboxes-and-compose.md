@@ -12,9 +12,9 @@ machine in front of them.
 
 ## Decision
 
-- Every sandbox is a Harbor environment that Malm does not implement: a hosted
-  provider (E2B, SlashInfra), or Harbor's own local `docker` environment, which
-  is the default. Kubernetes and k3d are removed.
+- Every sandbox runs through Harbor's environment interface: a hosted provider
+  (E2B, SlashInfra), or Harbor's own local `docker` environment, which is the
+  default. Kubernetes and k3d are removed.
 - Malm runs every hosted provider through Harbor's environment interface,
   loaded by name from a provider registry. Where Harbor has no environment for
   a provider (SlashInfra, amended 15 Dec 2026), Malm may write one driver file
