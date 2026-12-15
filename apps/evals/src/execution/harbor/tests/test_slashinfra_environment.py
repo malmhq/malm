@@ -4,6 +4,7 @@ The fake runs posted job scripts for real, with a `sudo` shim, so the driver's
 shell wrapper is exercised, not only its HTTP calls.
 """
 
+import asyncio
 import base64
 import json
 import os
@@ -77,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
         server = self.server
         if url.path == '/oauth2/token':
             basic = self.headers.get('Authorization', '')
-            expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+            expected = 'Basic ' + base64.b64encode(b'id:pw').decode()
             server.token_requests.append((basic, self.headers.get('Content-Type')))
             if basic != expected:
                 return self.reply(401, {'error': 'invalid_client'})
@@ -89,11 +90,39 @@ class Handler(BaseHTTPRequestHandler):
         if parts[0] == 'svms':
             return self.svms(parts, query, body)
         if parts[0] == 'secrets':
-            secret = server.secrets.get(parts[1])
-            return self.reply(200, secret) if secret else self.reply(404, {'code': 'not_found'})
+            return self.secrets(parts, body)
         if url.path == '/usr/bin/job':
             return self.job(query, body)
         return self.file(url.path, body)
+
+    def secrets(self, parts, body):
+        # The documented API: list, create, replace value, describe, delete; no read by name.
+        secrets = self.server.secrets
+        if len(parts) == 1:
+            if self.command == 'GET':
+                return self.reply(200, list(secrets.values()))
+            request = json.loads(body)
+            if request['name'] in secrets:
+                return self.reply(409, {'code': 'name_taken'})
+            secrets[request['name']] = {
+                'id': f'sec_{len(secrets) + 1}',
+                'name': request['name'],
+                'description': request.get('description', ''),
+                'version': 1,
+            }
+            return self.reply(200, secrets[request['name']])
+        secret = secrets.get(parts[1])
+        if secret is None or self.command == 'GET':
+            return self.reply(404, {'code': 'secret_not_found'})
+        request = json.loads(body or b'{}')
+        if self.command == 'DELETE':
+            del secrets[parts[1]]
+            return self.reply(204)
+        if self.command == 'PUT':
+            secret['version'] += 1
+        else:
+            secret['description'] = request['description']
+        return self.reply(200, secret)
 
     def svms(self, parts, query, body):
         server = self.server
@@ -153,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
             server.transfers.append(('GET', len(data)))
         return self.reply(200, data)
 
-    do_GET = do_PUT = do_POST = do_DELETE = handle_any
+    do_GET = do_PUT = do_PATCH = do_POST = do_DELETE = handle_any
 
 
 class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
@@ -168,7 +197,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         Thread(target=self.fake.serve_forever, daemon=True).start()
         patcher = patch.dict(
             os.environ,
-            {'SI_API_KEY': 'si_key_abc.s3cret', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
+            {'SI_API_KEY': 'si_id.pw', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -241,7 +270,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await module.kill_by_id('a1'))  # 404 means already gone
 
     async def test_create_carries_labels_ttl_egress_and_the_model_host_rule_only(self):
-        self.fake.secrets['model-key'] = {'id': 'sec_1', 'name': 'x'}
+        self.fake.secrets['model-key'] = {'id': 'sec_7', 'name': 'model-key'}
         environment = self.environment(
             module.Environment,
             network=NetworkPolicy(network_mode=NetworkMode.ALLOWLIST, allowed_hosts=['github.com']),
@@ -277,7 +306,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
                     'secret_injections': [
                         {
                             'domain': 'api.example.com',
-                            'secret_id': 'sec_1',
+                            'secret_id': 'sec_7',
                             'header': 'authorization',
                             'value_prefix': 'Bearer ',
                             'value_format': 'raw',
@@ -287,6 +316,17 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertNotIn('sk-live', json.dumps([self.fake.created, [r[1] for r in self.fake.requests]]))
+
+    async def test_secret_store_finds_by_list_and_create_twice_updates(self):
+        store = module.secret_store
+        self.assertIsNone(await asyncio.to_thread(store.get, 'k1'))
+        first = await asyncio.to_thread(store.create, 'k1', 'v1', {'a': 1})
+        second = await asyncio.to_thread(store.create, 'k1', 'v2', {'a': 2})
+        self.assertEqual((second['secret_id'], second['version']), (first['secret_id'], 2))
+        self.assertEqual(
+            await asyncio.to_thread(store.get, 'k1'),
+            {'name': 'k1', 'secret_id': first['secret_id'], 'metadata': {'a': 2}},
+        )
 
     async def test_no_network_blocks_everything_and_injects_nothing(self):
         environment = self.environment(
@@ -299,7 +339,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_token_requests_carry_basic_client_id_and_secret(self):
         await module.kill_by_id('vm1')
-        expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+        expected = 'Basic ' + base64.b64encode(b'id:pw').decode()
         self.assertEqual(
             self.fake.token_requests[0], (expected, 'application/x-www-form-urlencoded')
         )
