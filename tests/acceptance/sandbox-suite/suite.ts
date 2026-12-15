@@ -189,6 +189,7 @@ export const parseSuiteArguments = (argv: readonly string[]): ParsedArguments =>
 export type SuiteCheckId =
   | 'passing'
   | 'analysis'
+  | 'review'
   | 'failing'
   | 'mcp'
   | 'cancel'
@@ -216,6 +217,12 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     label: 'analysis',
     evalName: 'claude-cli-npm',
     expected: 'analysis completed',
+  },
+  {
+    id: 'review',
+    label: 'review',
+    evalName: 'claude-fail-call-limit',
+    expected: 'review accepted (exit 0), execution completed',
   },
   {
     id: 'failing',
@@ -273,6 +280,7 @@ export type Observation = {
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
   readonly attemptsSeen: number | null;
   readonly analysisState: string | null;
+  readonly reviewExit: number | null;
 };
 
 export const emptyObservation = (): Observation => ({
@@ -283,6 +291,7 @@ export const emptyObservation = (): Observation => ({
   leftoverSandboxes: null,
   attemptsSeen: null,
   analysisState: null,
+  reviewExit: null,
 });
 
 const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
@@ -300,6 +309,8 @@ const rerunVerdict = (observed: Observation): Verdict =>
   observed.status === 'completed' && observed.attemptsSeen === 2 ? 'ok' : 'bad';
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
+const reviewVerdict = (observed: Observation): Verdict =>
+  observed.reviewExit === 0 && observed.status === 'completed' ? 'ok' : 'bad';
 const analysisVerdict = (observed: Observation): Verdict =>
   observed.analysisState === 'completed' ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
@@ -308,6 +319,7 @@ const leftoverVerdict = (observed: Observation): Verdict =>
 const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) => Verdict> = {
   passing: (observed) => resultsVerdict(observed, 0),
   analysis: (observed) => analysisVerdict(observed),
+  review: (observed) => reviewVerdict(observed),
   failing: (observed) => resultsVerdict(observed, 2),
   mcp: (observed) => resultsVerdict(observed, 0),
   cancel: (observed) => statusVerdict(observed),

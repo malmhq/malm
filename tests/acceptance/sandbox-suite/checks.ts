@@ -14,6 +14,7 @@ import {
   executeEvaluation,
   executionStatus,
   resultsCheck,
+  reviewExecution,
   waitForAnalysis,
   setupEvaluation,
   waitForSettled,
@@ -353,6 +354,18 @@ const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise
   }
 };
 
+/** Review the failing trial's unresolved expectation; it must be accepted and the execution settle completed. */
+const rowForReview = async (run: SuiteContext, trial: TrialIds): Promise<Row> => {
+  const review = await reviewExecution(run.loop, trial);
+  await waitForSettled(run.loop, trial);
+  const status = await executionStatus(run.loop, trial);
+  return toRow(run, {
+    check: checkOf(run, 'review'),
+    observed: { ...emptyObservation(), status, reviewExit: review.code },
+    actual: `review ${review.failure ?? 'accepted'}, execution ${status}`,
+  });
+};
+
 const rowsForResults = async (
   run: SuiteContext,
   id: SuiteCheckId,
@@ -363,13 +376,14 @@ const rowsForResults = async (
     const status = await waitForTerminal(run.loop, trial);
     await waitForSettled(run.loop, trial);
     const results = await resultsCheck(run.loop, trial);
-    return [
+    const rows = [
       toRow(run, {
         check: checkOf(run, id),
         observed: { ...emptyObservation(), status, resultsExit: results.code },
         actual: describeResultsExit(results.code, results.failure),
       }),
     ];
+    return id === 'failing' ? [...rows, await rowForReview(run, trial)] : rows;
   });
 };
 
@@ -495,7 +509,7 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   );
   run.notify(`Failing trial ${preparedOf(run, 'failing').pick.name}`);
   rows.push(
-    ...(await attempt(run, ['failing'], () =>
+    ...(await attempt(run, ['failing', 'review'], () =>
       rowsForResults(run, 'failing', preparedOf(run, 'failing')),
     )),
   );
