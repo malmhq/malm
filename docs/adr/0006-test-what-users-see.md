@@ -1,12 +1,12 @@
 # 6. Test what users see
 
-**Status:** proposed, December 2026
+**Status:** accepted, December 2026
 
 ## Context
 
-After [5](0005-harbor-sandboxes-and-compose.md), Malm has 241 unit test files
-and 67 integration test files. 83 unit test files mock collaborators, and 29
-integration test files import the code they test. A refactor that keeps
+After [5](0005-harbor-sandboxes-and-compose.md), Malm has 249 unit test files
+and 62 integration test files. 88 unit test files mock collaborators, and 45
+integration test files import code from `apps/` or `packages/`. A refactor that keeps
 behavior the same still breaks them, so a passing suite says little about what
 a user gets.
 
@@ -31,9 +31,13 @@ model keys, so it runs only by hand. Nothing runs the packed `malm` CLI against
   costly to get wrong and slow to reach from outside: validation, error codes
   and hints, secret redaction, auth checks, admission and resource math,
   parsers. A unit test is deleted when a black-box flow covers its behavior.
-- **Real models run before a release, not per change.** The canary evals, the
-  sandbox suite with real keys and Malm on Malm run before a release, and the
-  release notes record their results.
+- **Real models run before a release, not per change.** The canary evals run
+  on local Docker inside the release workflow, and a failure blocks publish.
+  The same workflow can be started by hand. There is no nightly run for now.
+  Malm on Malm and the sandbox suite with real keys are manual runs before a
+  release, and the release notes record their results.
+- **Flows land as small pull requests to `main`.** Each step of this plan is
+  its own pull request, and every pull request keeps the existing CI.
 
 ## Consequences
 
