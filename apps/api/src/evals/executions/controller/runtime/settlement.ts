@@ -6,6 +6,7 @@ import { ControllerLaunchSkippedError, controlStrippedText } from '../diagnostic
 import { holdTrialFinalization, markTrialUncertain } from '../ownership-release.ts';
 import { saveControllerFact } from '../state.ts';
 import type { RuntimeMember } from './members.ts';
+import { readDeliveredSecrets } from './provider-runtime.ts';
 import { stopPlacement } from './session.ts';
 import type { RuntimeSession } from './session.ts';
 
@@ -150,10 +151,14 @@ const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: Child
 /** Journal every member's exit and outcome, then surface the runtime's first failure. */
 export const settleRuntime = async (session: RuntimeSession, child: ChildExit) => {
   const members = [...session.members.values()];
+  const delivered = await Promise.all(
+    members.map(async (member) => (await readDeliveredSecrets(member.root)).secrets),
+  );
   const secrets = [
     ...members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]),
     ...(session.provider.key ? [session.provider.key] : []),
     ...(session.provider.deliveredModelKey ? [session.provider.deliveredModelKey] : []),
+    ...delivered.flat(),
   ];
   const redact = (output: string) =>
     secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), output);

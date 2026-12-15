@@ -5,6 +5,7 @@ import {
   resolveEvaluationEnvironment,
   resolveEvaluationSecrets,
 } from '../credentials.ts';
+import { readPlanLoginSecrets } from '../execution/review/credentials.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 
 /** Model credentials plus the MCP interface key, when the interface has one. */
@@ -46,7 +47,9 @@ export const resolveReviewerCredential = (
 export const reviewerSecrets = async (
   selection: Awaited<ReturnType<typeof selectSavedReviews>>,
   environment: NodeJS.ProcessEnv,
+  planLogin?: string,
 ) => [
   ...(await resolveEvaluationSecrets(secretConfig(selection.config), environment)),
   ...(await resolveEvaluationSecrets(secretConfig(selection.record.config), environment)),
+  ...(await readPlanLoginSecrets(planLogin)),
 ];

@@ -57,7 +57,7 @@ export const registerClaudePlanCommands = (program: Command, mode: () => OutputM
     .description('Add a plan login')
     .command('claude-plan')
     .description(
-      'Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and only on local Docker sandboxes',
+      'Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',
     )
     .option(
       '--from-env [variable]',

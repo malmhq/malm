@@ -143,9 +143,14 @@ const frozenSecretValues = async (
 };
 
 /** Every redaction fingerprint the record carries is the checkpoint's own or one of `values`. */
-const checkRecordProvenance = (
-  scope: ExecutionScope,
-  evidence: { manifest: CheckedManifest; record: ExecutionRecord },
+export const checkRecordProvenance = (
+  scope: Pick<ExecutionScope, 'executionId' | 'evaluationId'>,
+  evidence: {
+    manifest: Pick<CheckedManifest, 'config_sha256' | 'ephemeral_redaction_sha256'>;
+    record: Pick<ExecutionRecord, 'execution_id' | 'evaluation_id' | 'redaction_sha256'> & {
+      config: Parameters<typeof toJsonValue>[0];
+    };
+  },
   values: string[],
 ) => {
   const { manifest, record } = evidence;

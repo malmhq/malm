@@ -13,7 +13,7 @@ and its neighbours).
 | --- | --- |
 | `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`, with a `source` (npm, PyPI, local, download, git repository or marketplace) except for `mcp-http`. |
 | `setup` | Optional shell commands that install or configure the interface inside every trial, after Malm installs `source` and before the agent starts. |
-| `agents[]` | `kind` `claude`, `codex` or `opencode`, a `model` and its auth. Each kind and model pair appears once. |
+| `agents` | `trials[]`: `kind` `claude`, `codex` or `opencode`, a `model` and its `auth` (`api-key`, `claude-plan` or `chatgpt-plan`). Each kind and model pair appears once. Optional `reviewer` and `analyst` override who reviews and analyses. |
 | `scenarios[]` | `id`, `prompt`, optional `preparation`, and at least one requirement or expectation. |
 | `requirements[]` | Deterministic rules on what the agent did: `cli`, `mcp`, `tool`, `file`, `call-limit`, `sequence`. |
 | `expectations[]` | `{ id, text }` statements an AI review decides after the trial. |
@@ -39,7 +39,7 @@ retry of a trial is a new **attempt** with the same trial ID.
    failed install with `PREPARATION_INSTALL_FAILED` and its log. Nothing builds
    an image per eval.
 4. **Run trials.** `controller/runtime/` runs one attempt per Harbor job in its
-   own container (`apps/evals/src/execution/provider.js`), after recording the
+   own container (`apps/evals/src/execution/provider/main.ts`), after recording the
    sandbox name and intent. Harbor starts the sandbox from the shared runtime
    image; the agent's setup runs the install script as root, then the agent
    adapter (`apps/evals/src/agents/`) runs the agent on the scenario. Proxies
@@ -51,11 +51,12 @@ retry of a trial is a new **attempt** with the same trial ID.
    A verdict is `pass`, `fail`, `ungradable` or `error`.
 7. **Review.** `controller/reviews.ts` schedules a reviewer
    (`controller/reviewers/`, `apps/evals/src/review/`), the trial's own agent
-   with its model and credential, that decides each
+   with its model and credential unless `agents.reviewer` names another, that decides each
    expectation from the evidence. The controller runs the judge as a child of
    its own container. On local Docker it starts the reviewer in a hardened
    container on the Docker daemon it mounts; on a provider it runs in a sandbox
-   of that provider through Harbor, and the provider's proxy adds the model key.
+   of that provider through Harbor; the provider's proxy adds an API key, and a plan
+   login is uploaded into the sandbox.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis.** Committing a report queues one analysis, by the first agent,
@@ -73,8 +74,8 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 
 ## Models
 
-The model is set in the agent's configuration in `eval.json`. Malm no longer
-sends model calls straight from the sandbox to the model provider: on a provider,
+The model is set in the agent's configuration in `eval.json`. Model calls
+go straight from the sandbox to the model provider: on a provider,
 the provider's proxy adds the organization's `model` secret named after the
 model's provider; on local Docker the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.

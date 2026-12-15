@@ -13,7 +13,7 @@ export const reviewRunOptionsSchema = z.custom<{
   onStarted?: (attempt: ReviewAttempt) => Promise<void>;
   onFatal?: (error: Error) => void;
   runtime?: ReviewRuntime;
-  /** The private plan login a controller-local reviewer mounts; no API key is used. */
+  /** The private plan login the reviewer receives, mounted or uploaded; no API key is used. */
   planLogin?: string;
   execute?: typeof executeReview;
   prepareRuntime?: typeof prepareReviewRuntime;

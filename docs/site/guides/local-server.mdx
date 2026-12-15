@@ -10,7 +10,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server up or down, because down deletes all data."
 />
 
-`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, Postgres and the object store, and puts nothing else on your machine.
+`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, the report publisher, Postgres and the object store, and puts nothing else on your machine.
 
 ## Requirements
 
@@ -30,6 +30,7 @@ Docker Desktop shares your home directory with its virtual machine, and OrbStack
 | `malm server status`            | Show the services Docker reports, whether the API answers, and what to run next.                         |
 | `malm server logs api --follow` | Stream one service's logs. Also `controller`, `postgresql`, `object-store` and `report-publisher`.       |
 | `malm server down`              | Stop the services, delete their volumes and credentials. Add `--remove-images` to delete the images too. |
+| `malm server reset`             | Delete all local Malm data and install the server again.                                                 |
 
 Run `up` again at any time: it upgrades in place and keeps your data, because Postgres and the object store keep it in named Docker volumes.
 
@@ -98,7 +99,7 @@ malm sandboxes use e2b --secret e2b
 
 ## Plan logins
 
-A Claude plan or ChatGPT plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`). On local Docker the trial can read the delivered login, so Malm warns about it when a plan run is submitted. A hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
+A Claude plan or ChatGPT plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 

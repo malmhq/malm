@@ -30,3 +30,32 @@ export const evalAgentPlans = (agents: readonly { auth: { kind: string } }[]): P
 
 /** The private login file the controller stages for a sandbox or reviewer. */
 export const planLoginFileSchema = z.string().startsWith('/').max(4096);
+
+/**
+ * What each plan login is, as data: the file the controller stages for a run and the
+ * file the agent reads inside the sandbox. A new login type is a new entry here.
+ */
+export const planCredentials: Record<PlanAuth, { stagedFile: string; sandboxPath: string }> = {
+  'claude-plan': { stagedFile: 'claude-token', sandboxPath: '/run/malm-plan/claude/oauth-token' },
+  'chatgpt-plan': {
+    stagedFile: 'chatgpt-auth.json',
+    sandboxPath: '/run/malm-plan/chatgpt/auth.json',
+  },
+};
+
+/**
+ * The one delivery rule. A plan login is always delivered into the sandbox, where the
+ * agent can read it. An API key goes through the sandbox's header proxy when it has one,
+ * and is delivered otherwise.
+ */
+export const credentialDelivery = (
+  credential: PlanAuth | 'api-key',
+  sandbox: { headerProxy: boolean },
+): 'proxy' | 'delivered' =>
+  credential === 'api-key' && sandbox.headerProxy ? 'proxy' : 'delivered';
+
+/** The delivery of the credential one agent names in eval.json. */
+export const evalAgentDelivery = (
+  agent: { auth: { kind: string } },
+  sandbox: { headerProxy: boolean },
+) => credentialDelivery(evalAgentPlan(agent) ?? 'api-key', sandbox);

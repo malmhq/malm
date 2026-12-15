@@ -31,7 +31,7 @@ const collectSecrets = async (
   options: ReviewRunOptions,
   environment: NodeJS.ProcessEnv,
 ) => [
-  ...(await reviewerSecrets(selection, environment)),
+  ...(await reviewerSecrets(selection, environment, options.planLogin)),
   ...(options.modelCredentials ?? [])
     .map((binding) => environment[binding.credential_env])
     .filter((value): value is string => Boolean(value)),

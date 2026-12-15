@@ -24,7 +24,7 @@ export type RuntimePlan = {
   unit: string;
   runtime: string;
   stdio: boolean;
-  /** The plan logins a local Docker trial uploads into its sandbox, from the CLI's own files. */
+  /** The plan logins every trial sandbox receives, copied from the CLI's own files. */
   planLogins: { plan: PlanAuth; file: string }[];
   /** The Harbor provider that runs this attempt's sandbox. */
   provider: {

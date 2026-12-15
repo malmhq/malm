@@ -137,6 +137,7 @@ export const runControllerSaved = async (
     trialUnit: savedTrialUnit(action),
     sandboxMode,
     sandboxProvider: route.provider,
+    sandboxHeaderProxy: route.headerProxy,
     confirm: (unit: string) => controllerHostProof(host.config, { mode: sandboxMode, unit }),
   };
   const heartbeat = keepLease(run, lifetime);

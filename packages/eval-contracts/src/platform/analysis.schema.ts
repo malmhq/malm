@@ -230,13 +230,10 @@ export const analysisExecutionSchema = analysisPreparationSchema
     model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
     /** Docker has no proxy to swap a nonce: the local analyst carries the model key itself, like a trial. */
     model_key: z.string().min(1).optional(),
-    /** The plan login a controller-local analyst mounts read-only; a provider analyst has none. */
+    /** The plan login the analyst's sandbox receives: mounted read-only locally, uploaded to a provider. */
     plan_login_file: planLoginFileSchema.optional(),
   })
-  .strict()
-  .refine((input) => !input.provider || !input.plan_login_file, {
-    error: 'A provider analyst reads no controller-local plan login.',
-  });
+  .strict();
 
 export const analysisRequestSchema = z
   .object({

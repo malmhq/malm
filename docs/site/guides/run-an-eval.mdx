@@ -52,8 +52,9 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 `chatgpt-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
 it available: `malm ai-providers add claude-plan` (a hidden prompt, or `--from-env [VARIABLE]`,
 default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, or `codex login` for ChatGPT. The execution uses a
-plan only where its frozen config names one. Plan logins run on local Docker only. A hosted sandbox
-provider refuses a plan run with `SANDBOX_FEATURE_UNSUPPORTED` and a hint to use an API key. See
+plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
+agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
+sandbox. An API key stays outside a sandbox with a header proxy (E2B). See
 [Sandboxes](/reference/sandboxes#plan-logins).
 
 A ChatGPT plan runs only the models Codex offers that account. Check one with

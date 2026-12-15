@@ -15,6 +15,12 @@ export type SandboxProvider = z.infer<typeof sandboxProviderSchema>;
 export const isSandboxProvider = (value: string): value is SandboxProvider =>
   sandboxProviderSchema.safeParse(value).success;
 
+/**
+ * The one fact each sandbox declares about credentials: whether its proxy can add a
+ * model-key header for a host, so an API key never has to enter the sandbox.
+ */
+export const sandboxHeaderProxy: Record<SandboxProvider, boolean> = { docker: false, e2b: true };
+
 /** The organization's choice, with the name of the secret that holds a provider's API key. */
 export const sandboxSelectionSchema = z.strictObject({
   provider: sandboxProviderSchema,

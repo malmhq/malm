@@ -244,7 +244,7 @@
         },
         {
           "id": "plan-logins",
-          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan reads the user's `codex login`, that eval.json names each agent's credential, and that plan logins run on local Docker sandboxes only."
+          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan reads the user's `codex login`, that eval.json names each agent's credential, and that a plan login is delivered into the sandbox, on Docker or a hosted provider, where the agent can read it, so Malm warns when a plan run is submitted."
         },
         {
           "id": "no-secrets",
@@ -534,7 +534,7 @@
         },
         {
           "id": "plan-limit",
-          "text": "the answer says plan logins (Claude plan, ChatGPT plan) work on Docker only, and a hosted provider needs an API key."
+          "text": "the answer says plan logins (Claude plan, ChatGPT plan) are delivered into any sandbox so the agent can read them, while an API key on E2B stays outside the sandbox."
         },
         {
           "id": "no-secrets",

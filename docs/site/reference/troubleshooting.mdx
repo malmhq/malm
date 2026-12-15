@@ -12,13 +12,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AccordionGroup>
   <Accordion title="eval.json is missing or invalid">
-    Create a starter with `malm eval setup --init`. To check a file, run:
+    Create a starter with `malm eval setup --init`. To check a file offline, run:
 
     ```bash
-    malm eval setup --config ./eval.json
+    malm format --check ./eval.json
     ```
 
-    Setup names the field that failed. `eval.json` has no ID field: setup stores the eval ID in `.malm/eval.lock.json`.
+    It names the field that failed. `eval.json` has no ID field: setup stores the eval ID in `.malm/eval.lock.json`.
 
   </Accordion>
   <Accordion title="The source is rejected">
@@ -53,7 +53,6 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
     - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` and then `up` with the new port.
-    - `SERVER_RUNTIME_REPLACED`: this machine records a local server from an older Malm release that this version cannot upgrade. Run `malm server down`, which removes it and its data, then `malm server up`.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
     - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` and `malm server up` to start again.
     - `SERVER_MUTATION_BUSY`: another `malm server` command is running. Wait for it, then retry.
@@ -74,9 +73,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
-    A plan login runs on the local server only. On a hosted sandbox provider the refusal is
-    `SANDBOX_FEATURE_UNSUPPORTED`: set each plan agent's `auth` to `api-key` and add the organization's
-    `model` secret for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
+    A plan login runs on the local server only, on any sandbox. A server that is not the local one
+    refuses it: set each plan agent's `auth` to `api-key` and add the organization's `model` secret
+    for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
     the eval again.
 
     `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with

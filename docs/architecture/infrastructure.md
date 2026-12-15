@@ -100,9 +100,9 @@ organization's choice.
 - **A provider** builds the reviewer sandbox from the pinned reviewer base and
   the same agent CLI, then starts it through Harbor, like a trial. The model key
   is pushed to the provider's secret store and the proxy adds it at the model
-  host, so the sandbox only holds a placeholder. Provider reviews are refused for
-  a provider that cannot hide the key, and the controller touches the Docker
-  daemon only for Docker.
+  host, so the sandbox only holds a placeholder. A plan login is uploaded into the
+  sandbox instead, never proxied. A provider that cannot hide the key keeps its
+  review on Docker, and the controller touches the Docker daemon only for Docker.
 
 A saved action records a controller-local stop proof (`controller_local_child_v1`):
 the child cannot outlive the controller's container, and a crashed review is
