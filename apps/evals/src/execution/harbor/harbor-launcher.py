@@ -50,20 +50,30 @@ SANDBOX_PROXY_KEY_ENV = 'MALM_SANDBOX_PROXY_KEY'
 SANDBOX_PROXY_KEY = 'malm-sandbox-proxy-placeholder'
 
 
-def configure_environment(config):
+def read_job_config(raw):
+    """Validate the job; a registered provider name is not a Harbor type, so it is set aside first."""
+    environment = raw['environment']
+    name = environment.get('type')
+    if name in registry.PROVIDERS:
+        environment['type'] = None
+        return JobConfig.model_validate(raw), name
+    return JobConfig.model_validate(raw), None
+
+
+def configure_environment(config, name=None):
     """Accept a stock local or registered provider environment; return how it runs and its module."""
     environment = config.environment
     if environment.import_path is not None:
         raise RuntimeError('Unsupported Malm environment adapter')
-    if environment.type in LOCAL_ENVIRONMENTS:
-        # Harbor constructs its own DockerEnvironment; Malm adds no subclass.
-        return 'local', None
-    name = environment.type.value if environment.type is not None else 'unknown'
-    if name not in registry.PROVIDERS:
-        raise RuntimeError(f'The {name} sandbox environment is not supported by Malm yet.')
+    if name is None:
+        if environment.type in LOCAL_ENVIRONMENTS:
+            # Harbor constructs its own DockerEnvironment; Malm adds no subclass.
+            return 'local', None
+        unknown = environment.type.value if environment.type is not None else 'unknown'
+        raise RuntimeError(f'The {unknown} sandbox environment is not supported by Malm yet.')
     module = registry.load_provider(name)
     environment.import_path = f'{module.__name__}:Environment'
-    environment.type = None
+    environment.type = None  # Harbor defaults an unset type to docker during validation
     return 'provider', module
 
 
@@ -191,7 +201,7 @@ async def main():
     if version("harbor") != "0.22.0":
         raise RuntimeError("Evaluation requires Harbor 0.22.0")
     root = Path(sys.argv[1])
-    config = JobConfig.model_validate(json.loads((root / "harbor-job.json").read_text()))
+    config, provider_name = read_job_config(json.loads((root / "harbor-job.json").read_text()))
     assignment = json.loads((root / 'malm-assignment.json').read_text())
     workspace_value = assignment.get('workspace_directory') if isinstance(assignment, dict) else None
     if not isinstance(workspace_value, str):
@@ -200,7 +210,7 @@ async def main():
     if workspace != root.resolve().parent.parent:
         raise RuntimeError('Assignment workspace differs from the launcher directory')
     passed = list(sys.argv[2:])
-    kind, _ = configure_environment(config)
+    kind, _ = configure_environment(config, provider_name)
     provider = kind == 'provider'
     provider_settings = None
     if provider:
