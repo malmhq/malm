@@ -1,9 +1,9 @@
 # Shared sandbox suite
 
-One command runs the same checks against a chosen sandbox. Local Docker and E2B
-are the sandboxes it drives: Harbor starts Docker's trial containers in the
-daemon on this machine, and E2B's sandboxes are listed, probed and waited out
-through E2B's own API. Malm offers no other sandbox. It is a manual, local suite: it spends
+One command runs the same checks against a chosen sandbox. Local Docker, E2B and
+SlashInfra are the sandboxes it drives: Harbor starts Docker's trial containers in the
+daemon on this machine, and the hosted sandboxes are listed, probed and waited out
+through the provider's own API. Malm offers no other sandbox. It is a manual, local suite: it spends
 model tokens, starts the Compose server and must never run in CI.
 
 ## What it checks
@@ -31,7 +31,7 @@ model tokens, starts the Compose server and must never run in CI.
   place. Only a SHA-256 digest of the key enters the sandbox, and the check
   reads back one word. Local Docker has no model proxy, so the expected answer
   is `present`: the key Malm holds for the trial is delivered into the container
-  and the check proves the delivery. E2B's proxy adds the key to model calls, so
+  and the check proves the delivery. The E2B and SlashInfra proxies add the key to model calls, so
   the expected answer there is `absent`.
 - **Evidence complete.** `execution download` must write a complete controller
   receipt for the trial, its inventory must include the trial record, the
@@ -75,7 +75,7 @@ pnpm suite:sandbox --sandbox slashinfra
 ```
 
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
-`claude-sonnet-5-5` tokens. An E2B run builds its one template on the first run
+`claude-sonnet-5-5` tokens. An E2B or SlashInfra run builds its one template (SlashInfra: snapshot) on the first run
 (a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
 stop time. The estimates come from the canary evals' size and the model's
 published token prices; they are not measured runs.

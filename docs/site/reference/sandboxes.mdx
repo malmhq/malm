@@ -137,30 +137,29 @@ malm sandboxes use slashinfra --secret slashinfra
 ```
 
 - The first run builds the snapshot, which takes a few minutes. Later runs reuse it.
-- Each trial runs in its own VM. SlashInfra's proxy adds the model API key and it
-  never enters the VM; plan logins are delivered into it. A VM has a lifetime
+- Each trial runs in its own VM. A VM has a lifetime
   cap, and the controller removes leftovers after a crash.
 - Your SlashInfra plan limits concurrent VMs, and a run needs one per concurrent
   trial. Check the limit in the SlashInfra console.
 
-## What changes on E2B
+## What changes on a hosted provider
 
-- E2B isolates the sandbox, so local Docker's access to your machine does not
+- E2B and SlashInfra isolate the sandbox, so local Docker's access to your machine does not
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
-- Setup, reviews and analysis run in an E2B sandbox too, built the same way and
+- Setup, reviews and analysis run in a provider sandbox too, built the same way and
   stopped as soon as they exit: `malm eval setup` fetches a pinned Git source and
   runs the install check there. The controller does not touch this machine's
   Docker daemon for any of it. An MCP server over HTTP is not listed at setup but
   when the first trial runs.
-- Malm stores the organization's `model` secret in E2B's own secret store before
+- Malm stores the organization's `model` secret in the provider's own secret store before
   the first run, under a name derived from the organization and provider. The
   sandbox's network rule only names it, and replacing the secret replaces the
   stored value on the next run. The key itself never enters the sandbox or
-  evidence; the sandbox gets a placeholder. The controller deletes E2B's copy
+  evidence; the sandbox gets a placeholder. The controller deletes the provider's copy
   within a minute of the model secret being deleted or disabled, and when it
-  stops (`malm server down` included); the next run stores it again. E2B caps a
+  stops (`malm server down` included); the next run stores it again. A provider caps a
   project's secrets, and a full project fails the run with
   `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
 - A model secret is required for each `api-key` agent: a run with none fails with
