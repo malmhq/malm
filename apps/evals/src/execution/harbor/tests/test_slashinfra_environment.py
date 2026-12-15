@@ -1,0 +1,300 @@
+"""The SlashInfra driver against a fake SlashInfra HTTP server.
+
+The fake runs posted job scripts for real, with a `sudo` shim, so the driver's
+shell wrapper is exercised, not only its HTTP calls.
+"""
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+from threading import Thread
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+
+from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
+from harbor.models.trial.paths import TrialPaths
+
+spec = spec_from_file_location(
+    'slashinfra_environment',
+    Path(__file__).parent.parent / 'harbor-slashinfra-environment.py',
+)
+module = module_from_spec(spec)
+spec.loader.exec_module(module)
+settings = module.settings
+
+WAIT_CAP_SEC = 0.5
+SHIMS = {
+    'sudo': 'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\nexec "$@"\n',
+    'chown': 'exit 0\n',
+}
+
+
+class Fake(ThreadingHTTPServer):
+    def __init__(self, shims):
+        super().__init__(('127.0.0.1', 0), Handler)
+        self.shims = shims
+        self.vms = {}
+        self.secrets = {}
+        self.created = []
+        self.requests = []
+        self.waits = []
+        self.transfers = []
+        self.jobs = []
+        self.full = False
+        self.origin = f'http://127.0.0.1:{self.server_address[1]}'
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status=200, body=b'', headers=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode()
+        self.send_response(status)
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_any(self):
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        length = int(self.headers.get('Content-Length') or 0)
+        body = self.rfile.read(length)
+        server = self.server
+        if url.path == '/oauth2/token':
+            basic = self.headers.get('Authorization', '')
+            import base64
+
+            user = base64.b64decode(basic.removeprefix('Basic ')).decode().split(':')[0] if basic else ''
+            if user != 'good-key':
+                return self.reply(401, {'error': 'invalid_client'})
+            return self.reply(200, {'access_token': 'token', 'expires_in': 300})
+        if self.headers.get('Authorization') != 'Bearer token':
+            return self.reply(401, {'error': 'unauthorized'})
+        server.requests.append((self.command, self.path, body))
+        parts = url.path.strip('/').split('/')
+        if parts[0] == 'svms':
+            return self.svms(parts, query, body)
+        if parts[0] == 'secrets':
+            secret = server.secrets.get(parts[1])
+            return self.reply(200, secret) if secret else self.reply(404, {'code': 'not_found'})
+        if url.path == '/usr/bin/job':
+            return self.job(query, body)
+        return self.file(url.path, body)
+
+    def svms(self, parts, query, body):
+        server = self.server
+        if len(parts) == 1 and self.command == 'POST':
+            if server.full:
+                return self.reply(409, {'code': 'svm_limit', 'limit': 5})
+            request = json.loads(body)
+            server.created.append(request)
+            vm_id = f'vm{len(server.created)}'
+            server.vms[vm_id] = {'id': vm_id, 'labels': request.get('labels', {})}
+            return self.reply(200, {'id': vm_id, 'url': f'{server.origin}/bin/bash'})
+        if len(parts) == 1:
+            wanted = {key[6:]: values[0] for key, values in query.items() if key.startswith('label.')}
+            vms = [vm for vm in server.vms.values() if all(vm['labels'].get(k) == v for k, v in wanted.items())]
+            return self.reply(200, {'svms': vms, 'next_cursor': None})
+        vm = server.vms.get(parts[1])
+        if vm is None:
+            return self.reply(404, {'code': 'svm_not_found'})
+        if self.command == 'DELETE':
+            del server.vms[parts[1]]
+            return self.reply(204)
+        return self.reply(200, vm)
+
+    def job(self, query, body):
+        server = self.server
+        args = query['arg']
+        if args[0] == '-q':
+            env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}'}
+            env.update(item.split('=', 1) for item in query.get('env', []))
+            process = subprocess.Popen(
+                ['bash', '-c', body.decode()], env=env, cwd=(query.get('cwd') or [None])[0]
+            )
+            server.jobs.append(process)
+            return self.reply(200, str(len(server.jobs)).encode())
+        process = server.jobs[int(args[1]) - 1]
+        if args[0] == 'kill':
+            process.kill()
+            return self.reply(200)
+        server.waits.append(query['timeout'][0])
+        try:
+            code = process.wait(timeout=min(float(query['timeout'][0]), WAIT_CAP_SEC))
+        except subprocess.TimeoutExpired:
+            return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
+        return self.reply(200, headers={'X-Exit-Code': str(code)})
+
+    def file(self, path, body):
+        server = self.server
+        if self.command == 'PUT':
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_bytes(body)
+            server.transfers.append(('PUT', len(body)))
+            return self.reply(200)
+        if not Path(path).is_file():
+            return self.reply(404, {'code': 'not_found'})
+        data = Path(path).read_bytes()
+        if not path.startswith(('/tmp/harbor-job-',)):
+            server.transfers.append(('GET', len(data)))
+        return self.reply(200, data)
+
+    do_GET = do_PUT = do_POST = do_DELETE = handle_any
+
+
+class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        shims = self.tmp / 'shims'
+        shims.mkdir()
+        for name, text in SHIMS.items():
+            (shims / name).write_text('#!/bin/bash\n' + text)
+            (shims / name).chmod(0o755)
+        self.fake = Fake(shims)
+        Thread(target=self.fake.serve_forever, daemon=True).start()
+        patcher = patch.dict(
+            os.environ,
+            {'SI_API_KEY': 'good-key', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self.fake.server_close)
+        self.addCleanup(self.fake.shutdown)
+        staging = patch.object(module, 'STAGING', str(self.tmp / 'staging'))
+        staging.start()
+        self.addCleanup(staging.stop)
+
+    def environment(self, cls=module.SlashInfraEnvironment, network=None, **kwargs):
+        directory = self.tmp / 'environment'
+        directory.mkdir(exist_ok=True)
+        (directory / 'Dockerfile').write_text('FROM debian\nENV A=1\nWORKDIR /w\n')
+        environment = cls(
+            environment_dir=directory,
+            environment_name='task',
+            session_id='task__abc__env',
+            trial_paths=TrialPaths(trial_dir=self.tmp / 'trial'),
+            task_env_config=EnvironmentConfig(),
+            network_policy=network,
+            **kwargs,
+        )
+        environment._api = module._Api()
+        self.addAsyncCleanup(environment._api.aclose)
+        environment._vm = {'id': 'vm1', 'origin': self.fake.origin}
+        return environment
+
+    async def test_exec_polls_past_one_wait_and_returns_the_real_exit_code(self):
+        environment = self.environment()
+        result = await environment.exec('echo out; echo err >&2; sleep 1.3; exit 7', user='malm', cwd=str(self.tmp))
+        self.assertEqual((result.stdout, result.stderr, result.return_code), ('out\n', 'err\n', 7))
+        self.assertGreaterEqual(len(self.fake.waits), 2)
+        self.assertEqual(set(self.fake.waits), {'30'})
+
+    async def test_files_over_the_limit_move_in_parts(self):
+        environment = self.environment()
+        payload = bytes(range(35))
+        source = self.tmp / 'source.bin'
+        source.write_bytes(payload)
+        target = self.tmp / 'deep' / 'target.bin'
+        with patch.object(module, 'TRANSFER_LIMIT', 10):
+            await environment.upload_file(source, str(target))
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertEqual([size for kind, size in self.fake.transfers if kind == 'PUT'], [10, 10, 10, 5])
+            self.fake.transfers.clear()
+            fetched = self.tmp / 'fetched.bin'
+            await environment.download_file(str(target), fetched)
+            self.assertEqual(fetched.read_bytes(), payload)
+            self.assertEqual([size for kind, size in self.fake.transfers if kind == 'GET'], [10, 10, 10, 5])
+
+    async def test_find_and_kill_by_label_and_id(self):
+        self.fake.vms['a1'] = {'id': 'a1', 'labels': {'x': '1', 'y': '2'}}
+        self.fake.vms['b2'] = {'id': 'b2', 'labels': {'x': '1'}}
+        self.assertEqual(
+            await module.find_by_labels({'x': '1', 'y': '2'}),
+            {'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}},
+        )
+        self.assertIsNone(await module.find_by_labels({'x': '9'}))
+        self.assertEqual(await module.find_by_id('b2'), {'sandbox_id': 'b2', 'labels': {'x': '1'}})
+        self.assertIsNone(await module.find_by_id('gone'))
+        self.assertTrue(await module.kill_by_id('a1'))
+        self.assertNotIn('a1', self.fake.vms)
+        self.assertTrue(await module.kill_by_id('a1'))  # 404 means already gone
+
+    async def test_create_carries_labels_ttl_egress_and_the_model_host_rule_only(self):
+        self.fake.secrets[module.secret_name('model-key')] = {'id': 'sec_1', 'name': 'x'}
+        environment = self.environment(
+            module.Environment,
+            network=NetworkPolicy(network_mode=NetworkMode.ALLOWLIST, allowed_hosts=['github.com']),
+            malm_provider={
+                'sandbox_timeout_sec': 600,
+                'labels': {'malm.attempt': 'a1'},
+                'model_secret': {'name': 'model-key', 'host': 'api.example.com', 'header': 'Authorization', 'prefix': 'Bearer '},
+            },
+        )
+        environment._injections = await environment._model_key_rules()
+        await environment._create_vm(
+            snapshot='harbor-snap',
+            labels=environment._vm_labels(),
+            ttl_sec=environment._vm_ttl_sec(),
+            egress=environment._egress(),
+            injections=environment._injections,
+        )
+        self.assertEqual(
+            self.fake.created,
+            [
+                {
+                    'labels': {
+                        'malm.attempt': 'a1',
+                        'environment_name': 'task',
+                        'session_id': 'task__abc__env',
+                        'malm_managed': 'true',
+                        'malm_sandbox_provider': 'slashinfra',
+                    },
+                    'ttl_s': 600,
+                    'memory_mib': 2048,
+                    'snapshot': 'harbor-snap',
+                    'egress': {'filtering': True, 'allowed_domains': ['github.com', 'api.example.com']},
+                    'secret_injections': [
+                        {
+                            'domain': 'api.example.com',
+                            'secret_id': 'sec_1',
+                            'header': 'authorization',
+                            'value_prefix': 'Bearer ',
+                            'value_format': 'raw',
+                        }
+                    ],
+                }
+            ],
+        )
+        self.assertNotIn('sk-live', json.dumps([self.fake.created, [r[1] for r in self.fake.requests]]))
+
+    async def test_no_network_blocks_everything_and_injects_nothing(self):
+        environment = self.environment(
+            module.Environment,
+            network=NetworkPolicy(network_mode=NetworkMode.NO_NETWORK),
+            malm_provider={'model_secret': {'name': 'k', 'host': 'api.example.com', 'header': 'x-api-key'}},
+        )
+        self.assertEqual(await environment._model_key_rules(), [])
+        self.assertEqual(environment._egress(), {'filtering': True, 'allowed_domains': []})
+
+    async def test_rejected_key_and_full_account_raise_typed_errors(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'bad-key'}):
+            with self.assertRaises(settings.ProviderKeyRejected) as raised:
+                await module.kill_by_id('vm1')
+        self.assertNotIn('bad-key', str(raised.exception))
+        self.fake.full = True
+        environment = self.environment()
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
+            await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+
+
+if __name__ == '__main__':
+    unittest.main()
