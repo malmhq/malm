@@ -77,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
         server = self.server
         if url.path == '/oauth2/token':
             basic = self.headers.get('Authorization', '')
-            expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+            expected = 'Basic ' + base64.b64encode(b'client:pass').decode()
             server.token_requests.append((basic, self.headers.get('Content-Type')))
             if basic != expected:
                 return self.reply(401, {'error': 'invalid_client'})
@@ -168,7 +168,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         Thread(target=self.fake.serve_forever, daemon=True).start()
         patcher = patch.dict(
             os.environ,
-            {'SI_API_KEY': 'si_key_abc.s3cret', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
+            {'SI_API_KEY': 'si_client.pass', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -299,7 +299,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_token_requests_carry_basic_client_id_and_secret(self):
         await module.kill_by_id('vm1')
-        expected = 'Basic ' + base64.b64encode(b'key_abc:s3cret').decode()
+        expected = 'Basic ' + base64.b64encode(b'client:pass').decode()
         self.assertEqual(
             self.fake.token_requests[0], (expected, 'application/x-www-form-urlencoded')
         )
