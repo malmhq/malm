@@ -42,6 +42,8 @@ const describeFile = (path: string, content: string) => ({
   sha256: sha256(Buffer.from(content)),
 });
 
+const savedCheckpointObject = 'fixture/saved';
+
 const artifactWriter =
   (content: (route: string, file: ArtifactFile) => string | Buffer | Promise<string | Buffer>) =>
   async (...[, write]: [unknown, { route: string; root: string; descriptor: ArtifactFile }]) => {
@@ -299,7 +301,7 @@ test('current controller report uses the verified grade while its exact historic
       attempt: selected.entry.attempt,
       source_sha256: nativeEncoded.hash,
       checkpoint: {
-        key: 'fixture/saved',
+        key: savedCheckpointObject,
         sha256: revisedEncoded.hash,
         bytes: revisedEncoded.bytes.length,
       },
