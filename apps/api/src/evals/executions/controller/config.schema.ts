@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiConfigShape } from '../../../config.schema.ts';
-import { blankIsUnset, jsonEnv } from '../../../env.schema.ts';
+import { jsonEnv } from '../../../env.schema.ts';
 import { executionControllerConfigChecks } from './config.checks.ts';
 import {
   sha256Schema,
@@ -61,12 +61,6 @@ export const executionControllerConfigSchema = z
       })
       .optional(),
     CONTROLLER_REHEARSAL_MODEL_KEY: z.string().min(20).max(200).optional(),
-    /** Local install only: agents and reviewers call this model origin instead of the provider's, for keyless acceptance runs. */
-    CONTROLLER_LOCAL_MODEL_URL: blankIsUnset(
-      z.url().refine((value) => {
-        return URL.canParse(value) && value === new URL(value).origin && value.startsWith('http:');
-      }, 'Use a plain http origin with no path, credentials, query or fragment.'),
-    ),
     /** Local-only: mount a CLI-owned Claude plan Secret into each plan trial pod. */
     LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
   })

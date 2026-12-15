@@ -197,8 +197,6 @@ services:
       CONTROLLER_STATE_DIRECTORY: ${MALM_HOME}/server/controller
       CONTROLLER_CHILD_HOME: ${MALM_HOME}/server/controller/runtime-user
       CONTROLLER_LOCAL_INSTALL: '1'
-      # Empty on a normal install. Acceptance runs export it to point models at a fake.
-      CONTROLLER_LOCAL_MODEL_URL: ${MALM_LOCAL_MODEL_URL:-}
       CONTROLLER_TRIAL_APPARMOR: local-unavailable
       # A Compose controller starts every sandbox through Harbor.
       # The CLI writes each plan login under MALM_HOME; this controller reads it.

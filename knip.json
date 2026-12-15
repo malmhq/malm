@@ -4,12 +4,7 @@
   "ignoreBinaries": ["codex", "where.exe"],
   "workspaces": {
     ".": {
-      "entry": [
-        "tests/**/*.test.ts",
-        "infra/**/*.test.ts",
-        ".github/scripts/*.ts",
-        "tests/acceptance/sandbox-suite/fake-model.ts"
-      ],
+      "entry": ["tests/**/*.test.ts", "infra/**/*.test.ts", ".github/scripts/*.ts"],
       "project": ["eslint/**/*.ts", "tests/**/*.ts", "infra/**/*.ts", ".github/**/*.ts"]
     },
     "apps/api": {

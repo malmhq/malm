@@ -24,15 +24,13 @@ const placeholderValues: Record<string, string> = {
 };
 
 const interpolate = (value: string) =>
-  value
-    .replaceAll(/\$\{[A-Z0-9_]+:-([^}]*)\}/gu, '$1')
-    .replaceAll(/\$\{([A-Z0-9_]+)\}/gu, (_match, name: string) => {
-      const resolved = placeholderValues[name];
-      if (resolved === undefined) {
-        throw new Error(`No fixture value for ${name}.`);
-      }
-      return resolved;
-    });
+  value.replaceAll(/\$\{([A-Z0-9_]+)\}/gu, (_match, name: string) => {
+    const resolved = placeholderValues[name];
+    if (resolved === undefined) {
+      throw new Error(`No fixture value for ${name}.`);
+    }
+    return resolved;
+  });
 
 const composeTemplate = async () => composeTemplateSchema.parse(parse(await composeSource()));
 
