@@ -16,12 +16,11 @@ import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-ADAPTERS = {'e2b': ('malm_e2b', 'harbor-e2b-environment.py')}
 KEY_REJECTED = 'SANDBOX_PROVIDER_KEY_REJECTED'
 
 
-def load_environment_module(name, filename):
-    spec = spec_from_file_location(name, Path(__file__).with_name(filename))
+def load_registry():
+    spec = spec_from_file_location('malm_providers', Path(__file__).with_name('harbor-providers.py'))
     module = module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -35,9 +34,10 @@ def read_key(request):
     return Path(path).read_text().strip()
 
 
-def configure_key(provider, key):
-    if provider == 'e2b' and key:
-        os.environ['E2B_API_KEY'] = key
+def configure_key(module, key):
+    if key:
+        for name in module.key_env:
+            os.environ[name] = key
 
 
 def compose_project(labels):
@@ -137,14 +137,13 @@ def docker_kill(request):
 
 
 async def provider_find(request, module):
-    environment = module.MalmE2BEnvironment
     if request.get('sandbox_id'):
-        found = await environment.find_by_id(request['sandbox_id'])
+        found = await module.find_by_id(request['sandbox_id'])
     else:
         labels = request.get('labels')
         if not isinstance(labels, dict) or not labels:
             raise ValueError('A sandbox lookup needs its id or its Malm labels.')
-        found = await environment.find_by_labels(labels)
+        found = await module.find_by_labels(labels)
     if found is None:
         return {'found': False}
     return {
@@ -159,18 +158,27 @@ async def run(request):
     action = request.get('action')
     if provider == 'docker':
         return docker_find(request) if action == 'find' else docker_kill(request)
-    if provider not in ADAPTERS:
-        raise RuntimeError(f'The {provider} sandbox provider is not supported by this helper.')
-    module_name, module_file = ADAPTERS[provider]
-    configure_key(provider, read_key(request))
-    module = load_environment_module(module_name, module_file)
+    registry = load_registry()
+    module = registry.load_provider(provider)
+    configure_key(module, read_key(request))
     if action == 'find':
         return await provider_find(request, module)
     if action == 'kill':
         sandbox_id = request.get('sandbox_id')
         if not sandbox_id:
             raise ValueError('A sandbox stop needs its provider id.')
-        return {'stopped': await module.MalmE2BEnvironment.kill_by_id(sandbox_id)}
+        labels = request.get('labels')
+        if not isinstance(labels, dict) or not labels:
+            raise ValueError('A sandbox stop needs the Malm labels it was recorded with.')
+        found = await module.find_by_id(sandbox_id)
+        if found is None:
+            return {'stopped': True}
+        carried = found.get('labels') or {}
+        if any(carried.get(key) != value for key, value in labels.items()):
+            raise registry.load_settings().SandboxLabelMismatch(
+                'The sandbox does not carry the Malm labels recorded for it; it was not stopped.'
+            )
+        return {'stopped': await module.kill_by_id(sandbox_id)}
     raise ValueError(f'Unknown sandbox control action {action!r}.')
 
 
@@ -179,11 +187,14 @@ def main():
     try:
         result = asyncio.run(run(request))
     except Exception as error:  # one stable line the controller maps to a code
-        text = str(error)
-        if '401' in text or '403' in text or 'Unauthorized' in text or 'Forbidden' in text:
+        code = getattr(error, 'code', None)
+        if code == KEY_REJECTED:
             sys.stderr.write(KEY_REJECTED + ': the provider rejected the sandbox key.\n')
             sys.exit(2)
-        sys.stderr.write(f'The sandbox provider call failed: {text[:300]}\n')
+        if code:
+            sys.stderr.write(f'{code}: {str(error)[:300]}\n')
+            sys.exit(1)
+        sys.stderr.write(f'The sandbox provider call failed: {str(error)[:300]}\n')
         sys.exit(1)
     sys.stdout.write(json.dumps(result) + '\n')
 

@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson, sandboxHeaderProxy, sandboxProviderNames } from '@malm/contracts';
@@ -9,11 +8,11 @@ import { ControllerOperationError } from '../diagnostics.ts';
 import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { ProviderSecretAnswer } from './model-secret.schema.ts';
-import { sandboxProviderProfile } from './provider-profile.ts';
+import { providerModelSecretName, sandboxProviderProfile } from './provider-profile.ts';
 
 /**
  * The provider's own SDK stores the model key; Malm only names it in the proxy rule.
- * The controller runs this beside Harbor with the sandbox secret's key in E2B_API_KEY.
+ * The controller runs this beside Harbor with the sandbox secret's key in the provider's key variable.
  */
 const HELPER = 'dist/eval-runtime/execution/harbor/harbor-model-secret.py';
 const SECRET_ID_METADATA = 'malm_secret_id';
@@ -23,19 +22,6 @@ export type ProviderSecretRunner = (request: object) => Promise<unknown>;
 
 /** What the provider store records about the pushed model secret, beyond its value. */
 export type ModelSecretRecord = Pick<ControllerModelSecret, 'id' | 'revision' | 'value'>;
-
-/**
- * The provider-side name for one organization's model key. It is opaque and
- * stable per organization, sandbox provider and model secret, so two model
- * providers never overwrite each other's key in the same project. Harbor's
- * `model_secret` setting caps the name at 64 characters; 51 stays inside it.
- */
-export const providerModelSecretName = (orgId: string, provider: string, modelSecret: string) =>
-  'malm-model-' +
-  createHash('sha256')
-    .update(JSON.stringify([orgId, provider, modelSecret]))
-    .digest('hex')
-    .slice(0, 40);
 
 const rejectedKey = (message: string) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message);
@@ -167,24 +153,27 @@ const helperFailure = (code: number | string | null, stderr: string) => {
 /** Run the sealed helper beside the controller runtime; the key crosses on stdin only. */
 export const runProviderSecret = ({
   config,
+  provider,
   providerKey,
   request,
   signal,
 }: {
   config: ExecutionControllerConfig;
+  provider: string;
   providerKey: string;
   request: object;
   signal?: AbortSignal;
 }) =>
   new Promise<unknown>((resolve, reject) => {
     signal?.throwIfAborted();
+    const { keyEnv } = sandboxProviderProfile(provider);
     const child = execFile(
       config.CONTROLLER_PYTHON,
       [join(config.CONTROLLER_RUNTIME_DIRECTORY, HELPER)],
       {
         env: {
           ...controllerChildEnvironment(config),
-          E2B_API_KEY: providerKey,
+          ...(keyEnv ? { [keyEnv]: providerKey } : {}),
           PYTHONDONTWRITEBYTECODE: '1',
         },
         maxBuffer: 1024 ** 2,
@@ -211,7 +200,7 @@ export const runProviderSecret = ({
       },
     );
     child.stdin?.on('error', reject);
-    child.stdin?.end(JSON.stringify(request));
+    child.stdin?.end(JSON.stringify({ ...request, provider }));
   });
 
 /**
@@ -241,6 +230,7 @@ export const ensureProviderModelSecret = async ({
   requireProviderKey(provider, providerKey);
   // Recorded before the push, so a crash after it never leaves a key nothing remembers.
   await holdProviderSecret(config, providerModelSecretName(orgId, provider, secret.name), {
+    provider,
     orgId,
     secretId: secret.id,
   });
@@ -253,11 +243,17 @@ export const ensureProviderModelSecret = async ({
     run:
       run ??
       ((request) =>
-        runProviderSecret({ config, providerKey, request, ...(signal ? { signal } : {}) })),
+        runProviderSecret({
+          config,
+          provider,
+          providerKey,
+          request,
+          ...(signal ? { signal } : {}),
+        })),
   });
 };
 
-type HeldProviderSecret = { orgId: string; secretId: string };
+type HeldProviderSecret = { provider: string; orgId: string; secretId: string };
 
 /** What this controller pushed to the provider and must take back; mirrored to disk, so a restart remembers it. */
 const heldProviderSecrets = new Map<string, HeldProviderSecret>();
@@ -302,6 +298,7 @@ const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[
       for (const provider of sandboxProviderNames.filter((name) => sandboxHeaderProxy[name])) {
         heldProviderSecrets.set(providerModelSecretName(held.orgId, provider, modelSecret), {
           ...held,
+          provider,
           secretId: '',
         });
       }
@@ -338,6 +335,7 @@ export const deleteHeldProviderSecrets = async ({
     providerSecretAnswerSchema.parse(
       await runProviderSecret({
         config,
+        provider: held.provider,
         providerKey: await providerKeyOf(held.orgId),
         request: { action: 'delete', name },
       }),

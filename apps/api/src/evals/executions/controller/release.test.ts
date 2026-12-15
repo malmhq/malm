@@ -33,7 +33,8 @@ const absent = () => Object.assign(new Error('Absent'), { code: 'ENOENT' });
 const releaseContents = {
   'dist/provider.js': 'provider',
   'dist/trial-capture.js': 'trial-capture',
-  'dist/eval-runtime/execution/harbor/harbor-e2b-environment.py': 'e2b',
+  'dist/eval-runtime/execution/harbor/harbor-providers.py': 'providers',
+  'dist/eval-runtime/execution/harbor/harbor-provider-settings.py': 'settings',
   'dist/eval-runtime/execution/harbor/harbor-sandbox-control.py': 'sandbox-control',
   'dist/eval-runtime/execution/harbor/harbor-model-secret.py': 'model-secret',
 };

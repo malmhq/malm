@@ -19,13 +19,17 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
 
+registry_spec = spec_from_file_location('malm_providers', Path(__file__).parent.parent / 'harbor-providers.py')
+registry = module_from_spec(registry_spec)
+registry_spec.loader.exec_module(registry)
+settings = registry.load_settings()
+# The wiring PR adds the registry line; until then load the module the way the registry does.
 spec = spec_from_file_location(
-    'slashinfra_environment',
+    'malm_provider_slashinfra',
     Path(__file__).parent.parent / 'harbor-slashinfra-environment.py',
 )
 module = module_from_spec(spec)
 spec.loader.exec_module(module)
-settings = module.settings
 
 WAIT_CAP_SEC = 0.5
 SHIMS = {
@@ -236,7 +240,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await module.kill_by_id('a1'))  # 404 means already gone
 
     async def test_create_carries_labels_ttl_egress_and_the_model_host_rule_only(self):
-        self.fake.secrets[module.secret_name('model-key')] = {'id': 'sec_1', 'name': 'x'}
+        self.fake.secrets['model-key'] = {'id': 'sec_1', 'name': 'x'}
         environment = self.environment(
             module.Environment,
             network=NetworkPolicy(network_mode=NetworkMode.ALLOWLIST, allowed_hosts=['github.com']),

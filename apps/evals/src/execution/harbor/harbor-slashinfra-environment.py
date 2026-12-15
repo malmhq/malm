@@ -25,7 +25,6 @@ import time
 import uuid
 from string import Template
 from concurrent.futures import ThreadPoolExecutor
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -34,15 +33,8 @@ from harbor.environments.base import BaseEnvironment, ExecResult
 from harbor.environments.capabilities import EnvironmentCapabilities
 from harbor.models.task.config import NetworkMode
 
-# One module instance, shared with the launcher, so the installed reporter is seen here.
-settings = sys.modules.get('malm_provider_settings')
-if settings is None:
-    _spec = spec_from_file_location(
-        'malm_provider_settings', Path(__file__).with_name('harbor-provider-settings.py')
-    )
-    settings = module_from_spec(_spec)
-    sys.modules[_spec.name] = settings
-    _spec.loader.exec_module(settings)
+# The registry loads the shared module before any provider module.
+settings = sys.modules['malm_provider_settings']
 
 DEFAULT_API_URL = 'https://api.slashinfra.com'
 DEFAULT_AUTH_URL = 'https://auth.slashinfra.com'
@@ -550,9 +542,16 @@ class SlashInfraEnvironment(BaseEnvironment):
 SLASHINFRA_METADATA = {**settings.MALM_METADATA, 'malm_sandbox_provider': 'slashinfra'}
 
 
+SECRET_NAME = re.compile(r'[a-z][a-z0-9-]{0,31}')
+
+
 def secret_name(name):
-    """SlashInfra secret names are 32 lowercase characters at most; derive one from Malm's name."""
-    return f'malm-{hashlib.sha256(name.encode()).hexdigest()[:24]}'
+    """Malm's secret name is used as is; SlashInfra takes 32 lowercase letters, digits and hyphens."""
+    if not SECRET_NAME.fullmatch(name):
+        raise ValueError(
+            f'Secret name {name!r} must be 1 to 32 lowercase letters, digits or hyphens, starting with a letter.'
+        )
+    return name
 
 
 class Environment(SlashInfraEnvironment):
@@ -667,19 +666,27 @@ class _SecretStore:
         response = _run_sync(self._call('GET', name, ok=(404,)))
         if response.status_code == 404:
             return None
+        found = response.json()
         try:
-            metadata = json.loads(response.json().get('description') or '{}')
+            metadata = json.loads(found.get('description') or '{}')
         except ValueError:
             metadata = {}
-        return {'name': name, 'metadata': metadata}
+        return {'name': name, 'secret_id': found['id'], 'metadata': metadata}
 
     def create(self, name, value, metadata):
+        """Create the value; a 409 for an existing name means replace it, otherwise the project's limit."""
         body = {'name': secret_name(name), 'value': value, 'description': self._description(metadata)}
-        _run_sync(self._call('POST', name, json=body))
+        response = _run_sync(self._call('POST', name, json=body, ok=(409,)))
+        if response.status_code == 409:
+            if self.get(name) is None:
+                raise settings.ProviderQuotaExceeded('SlashInfra holds its maximum number of secrets for the project.')
+            return self.update(name, value, metadata)
+        return {'secret_id': response.json()['id'], 'version': response.json()['version']}
 
     def update(self, name, value, metadata):
-        _run_sync(self._call('PUT', name, json={'value': value}))
+        replaced = _run_sync(self._call('PUT', name, json={'value': value})).json()
         _run_sync(self._call('PATCH', name, json={'description': self._description(metadata)}))
+        return {'secret_id': replaced['id'], 'version': replaced['version']}
 
     def delete(self, name):
         _run_sync(self._call('DELETE', name, ok=(404,)))
