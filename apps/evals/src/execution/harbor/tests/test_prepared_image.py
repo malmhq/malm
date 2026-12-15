@@ -114,19 +114,47 @@ class AgentFileTest(unittest.IsolatedAsyncioTestCase):
             agent = module.DirectClaudeCode(
                 logs_dir=Path(directory), model_name='claude-haiku-4-5-20251001'
             )
-            for default_user in ('root', None):
-                with self.subTest(default_user=default_user):
-                    environment = SimpleNamespace(default_user=default_user)
-                    with patch.object(
-                        BaseInstalledAgent, '_upload_config_text', new_callable=AsyncMock
-                    ) as stock:
-                        await agent._upload_config_text(
-                            environment,
-                            content='{}',
-                            remote_path='/logs/agent/settings.json',
-                            filename='settings.json',
-                        )
-                    stock.assert_awaited_once()
+            environment = SimpleNamespace(default_user='root')
+            with patch.object(
+                BaseInstalledAgent, '_upload_config_text', new_callable=AsyncMock
+            ) as stock:
+                await agent._upload_config_text(
+                    environment,
+                    content='{}',
+                    remote_path='/logs/agent/settings.json',
+                    filename='settings.json',
+                )
+            stock.assert_awaited_once()
+
+    async def test_a_docker_sandbox_hands_the_config_to_the_agent_user(self):
+        with tempfile.TemporaryDirectory() as directory:
+            agent = module.DirectClaudeCode(
+                logs_dir=Path(directory), model_name='claude-haiku-4-5-20251001'
+            )
+            commands = []
+
+            async def run(command, user=None):
+                commands.append((command, user))
+                return SimpleNamespace(return_code=0, stdout='1000\n')
+
+            environment = SimpleNamespace(default_user=None, exec=run)
+            with patch.object(
+                BaseInstalledAgent, '_upload_config_text', new_callable=AsyncMock
+            ) as stock:
+                await agent._upload_config_text(
+                    environment,
+                    content='{}',
+                    remote_path='/logs/agent/settings.json',
+                    filename='settings.json',
+                )
+            stock.assert_awaited_once()
+            self.assertEqual(
+                commands,
+                [
+                    ('id -u', None),
+                    ('chmod 600 /logs/agent/settings.json && chown 1000 /logs/agent/settings.json', 'root'),
+                ],
+            )
 
 
 class MountedTokenTest(unittest.IsolatedAsyncioTestCase):
