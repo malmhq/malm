@@ -94,7 +94,7 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the server platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
+              "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
             }
           },
           "required": ["kind", "path"],

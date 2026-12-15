@@ -132,7 +132,7 @@ export const localSourceSchema = z
   .object({
     kind: z.literal('local'),
     path: relativePath.describe(
-      'Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the server platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files.',
+      'Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files.',
     ),
   })
   .strict();
