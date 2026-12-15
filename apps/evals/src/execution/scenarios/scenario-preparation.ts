@@ -157,12 +157,15 @@ const writeSetupScript = async (workdir: string) => {
     path,
     [
       '#!/usr/bin/env bash',
+      'exec 3>&2',
       'exec >>/logs/agent/scenario-preparation.log 2>&1',
       'printf "%s preparation started\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"',
       'bash ./.malm-preparation.sh',
       'status=$?',
       'rm -f ./.malm-preparation.sh',
       'printf "%s preparation exited %s\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$status"',
+      // Harbor reports only this script's stderr, so surface the log tail there.
+      'if [ "$status" -ne 0 ]; then tail -n 20 /logs/agent/scenario-preparation.log >&3; fi',
       'exit "$status"',
       '',
     ].join('\n'),
