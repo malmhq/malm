@@ -893,6 +893,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           },
           verdict: null,
           failure: null,
+          analysis: null,
         });
         expect(detail).toMatchObject({ stage: 'queued', total: 1 });
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
@@ -953,6 +954,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           },
           verdict: null,
           failure: null,
+          analysis: null,
         });
         // Nothing was lost or duplicated: three executions, one attempt each, and the other
         // organization still has its own untouched queued work.

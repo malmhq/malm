@@ -95,10 +95,7 @@ jobs:
           MALM_TEST_CLI_ENTRY="$packed/package/dist/index.js" \
             pnpm exec vitest run tests/flows/execution/setup-sync.integration.test.ts
 
-      - name: Verify CLI analysis submission over HTTP with PostgreSQL
-        run: pnpm exec vitest run tests/flows/analysis/submission.integration.test.ts
-
-      - name: Verify hosted analysis sources with PostgreSQL
+      - name: Verify automatic analysis with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/service-*.integration.test.ts
 
       - name: Verify customer secrets with PostgreSQL and the packaged CLI
