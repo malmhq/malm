@@ -38,6 +38,8 @@ def write_definition(directory, request):
     (definition / 'Dockerfile').write_text(request['dockerfile'])
     shutil.copytree(request['readiness'], definition / 'mcp-readiness-check')
     (definition / 'cli-recorder.mjs').write_text(request['recorder'])
+    for name, script in request['scripts'].items():
+        (definition / name).write_text(script)
     return definition
 
 

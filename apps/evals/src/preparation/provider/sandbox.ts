@@ -68,6 +68,7 @@ export const runProviderPreparation = async (
       key_file: provider.key_file,
       session_id: provider.session_id,
       dockerfile: definition.dockerfile,
+      scripts: definition.scripts,
       readiness: definition.readiness,
       recorder: definition.recorder.toString('utf8'),
       ...request,

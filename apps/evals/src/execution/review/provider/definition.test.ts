@@ -28,6 +28,7 @@ test('the provider reviewer builds one stage from the same pinned Python base', 
     expect(dockerfile.startsWith(`FROM ${pinned}\n`)).toBe(true);
     expect(dockerfile).not.toContain('runtime-base AS');
     expect(Object.keys(files).toSorted()).toStrictEqual([
+      `install-${kind}.sh`,
       'model-proxy.py',
       'opencode_backend.py',
       'review-adapter.py',
@@ -43,12 +44,12 @@ test('the provider reviewer builds one stage from the same pinned Python base', 
 test('each reviewer kind installs its own pinned client', async () => {
   const versions = { claude: claudeVersion, codex: codexVersion, opencode: opencodeVersion };
   for (const kind of ['claude', 'codex', 'opencode'] as const) {
-    const { dockerfile } = await providerReviewDefinition(
+    const { dockerfile, files } = await providerReviewDefinition(
       agent(kind, 'anthropic/claude-sonnet-5-5'),
     );
-    expect(dockerfile).toContain(`agents/${kind}`);
-    expect(dockerfile).toContain(versions[kind]);
-    expect(dockerfile).toContain(`/usr/local/bin/${kind}`);
+    expect(dockerfile).toContain(`RUN bash /tmp/malm/install-${kind}.sh`);
+    expect(files[`install-${kind}.sh`]).toContain(versions[kind]);
+    expect(files[`install-${kind}.sh`]).toContain(`/usr/local/bin/${kind}`);
   }
 });
 
