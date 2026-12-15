@@ -1,0 +1,695 @@
+"""Harbor environment for SlashInfra VMs, with Malm's lifetime, labels and model-key rule.
+
+The first part, `SlashInfraEnvironment`, knows nothing about Malm so that Harbor's
+own SlashInfra class can replace it. It talks to SlashInfra over raw HTTP (no SDK):
+a Dockerfile limited to FROM, COPY, RUN, ENV, WORKDIR and USER is replayed once on a
+build VM and snapshotted, and each trial VM starts from that snapshot. Every command
+runs as a background job because one request may last 30 seconds at most.
+
+The second part adds what only Malm needs: the lifetime cap, labels, the `malm`
+agent user, the key-proxy rule for the model host and the sandbox report.
+"""
+
+import asyncio
+import hashlib
+import json
+import logging
+import math
+import os
+import re
+import shlex
+import sys
+import tarfile
+import tempfile
+import time
+import uuid
+from string import Template
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+import httpx
+from harbor.environments.base import BaseEnvironment, ExecResult
+from harbor.environments.capabilities import EnvironmentCapabilities
+from harbor.models.task.config import NetworkMode
+
+# The registry loads the shared module before any provider module.
+settings = sys.modules['malm_provider_settings']
+
+DEFAULT_API_URL = 'https://api.slashinfra.com'
+DEFAULT_AUTH_URL = 'https://auth.slashinfra.com'
+# SlashInfra refuses a file transfer above 95 MiB; larger ones travel as parts.
+TRANSFER_LIMIT = 95 * 1024 * 1024
+WAIT_SEC = 30  # the longest one request may block
+STAGING = '/home/user/.harbor-transfer'
+JOB_ROOT = '/tmp'
+BUILD_TTL_SEC = 3600
+BUILD_STEP_TIMEOUT_SEC = 1800
+READY_TIMEOUT_SEC = 60
+SNAPSHOT_TIMEOUT_SEC = 300
+MEMORY_SIZES_MIB = (2048, 4096, 8192, 16384)
+ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+INSTRUCTIONS = {'FROM', 'COPY', 'RUN', 'ENV', 'WORKDIR', 'USER'}
+SECRET_DESCRIPTION_LIMIT = 200
+
+key_env = ('SI_API_KEY',)
+
+
+def _fail(response):
+    """Map an error answer to a typed error; the key is never part of a message."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    code = body.get('code') or body.get('error')
+    if response.status_code == 401:
+        raise settings.ProviderKeyRejected('SlashInfra rejected the API key in SI_API_KEY.')
+    if response.status_code == 409 and code == 'svm_limit':
+        limit = body.get('limit')
+        raise settings.ProviderQuotaExceeded(
+            f'Your SlashInfra plan allows {limit} VMs and all are in use.'
+            if isinstance(limit, int)
+            else 'Your SlashInfra plan has no VM left; delete one or upgrade the plan.'
+        )
+    detail = body.get('message') or body.get('error') or ''
+    raise settings.ProviderError(
+        f'SlashInfra answered {response.status_code} {code or ""}: {str(detail)[:200]}'.rstrip(': ')
+    )
+
+
+class _Api:
+    """HTTP with SlashInfra's bearer tokens: one for the API, one per VM host."""
+
+    def __init__(self):
+        key = os.environ.get('SI_API_KEY')
+        if not key:
+            raise settings.ProviderKeyRejected('SI_API_KEY is not set.')
+        self._key = key
+        self.base = os.environ.get('SI_API_URL', DEFAULT_API_URL).rstrip('/')
+        self._auth = os.environ.get('SI_AUTH_URL', DEFAULT_AUTH_URL).rstrip('/')
+        self._client = httpx.AsyncClient(timeout=httpx.Timeout(120, connect=15))
+        self._tokens = {}
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        await self._client.aclose()
+
+    aclose = __aexit__
+
+    async def _token(self, resource):
+        cached = self._tokens.get(resource)
+        if cached and cached[1] > time.monotonic() + 30:
+            return cached[0]
+        if resource is None:
+            form = {'grant_type': 'client_credentials', 'resource': self.base}
+        else:
+            form = {
+                'grant_type': 'urn:ietf:params:oauth:grant-type:token-exchange',
+                'subject_token': await self._token(None),
+                'subject_token_type': 'urn:ietf:params:oauth:token-type:access_token',
+                'resource': resource,
+            }
+        response = await self._client.post(
+            f'{self._auth}/oauth2/token', data=form, auth=(self._key, '')
+        )
+        if response.status_code >= 400:
+            _fail(response)
+        body = response.json()
+        self._tokens[resource] = (
+            body['access_token'],
+            time.monotonic() + int(body.get('expires_in', 300)),
+        )
+        return body['access_token']
+
+    async def request(self, method, url, *, vm=None, ok=(), **kwargs):
+        """Call the API (`url` is a path) or a VM (`vm` is its https origin and `url` a full URL)."""
+        if vm is None:
+            url = self.base + url
+        headers = {'Authorization': f'Bearer {await self._token(vm)}'}
+        response = await self._client.request(method, url, headers=headers, **kwargs)
+        if response.status_code >= 400 and response.status_code not in ok:
+            _fail(response)
+        return response
+
+
+def _run_sync(coroutine):
+    # A fresh loop in a worker thread works whether or not the caller already runs one.
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, coroutine).result()
+
+
+def _read_dockerfile(path):
+    """The Dockerfile as (INSTRUCTION, arguments) pairs, or ValueError on anything else."""
+    steps = []
+    pending = ''
+    for line in path.read_text().splitlines():
+        stripped = line.strip()
+        if not pending and (not stripped or stripped.startswith('#')):
+            continue
+        pending += stripped
+        if pending.endswith('\\'):
+            pending = pending[:-1] + ' '
+            continue
+        word, _, args = pending.partition(' ')
+        instruction = word.upper()
+        if instruction not in INSTRUCTIONS:
+            raise ValueError(
+                f'SlashInfra builds support only {", ".join(sorted(INSTRUCTIONS))}; {path} uses {word}.'
+            )
+        args = args.strip()
+        if args.startswith('--') and instruction != 'FROM':
+            raise ValueError(f'SlashInfra builds do not support flags: {instruction} {args.split()[0]}.')
+        steps.append((instruction, args))
+        pending = ''
+    return steps
+
+
+def _walk_state(steps):
+    """Replay ENV, WORKDIR and USER over the steps; yield each step with the state before it."""
+    state = {'env': {}, 'workdir': None, 'user': 'root'}
+    for instruction, args in steps:
+        yield instruction, args, dict(state, env=dict(state['env']))
+        if instruction == 'ENV':
+            words = shlex.split(args)
+            pairs = (
+                [word.split('=', 1) for word in words]
+                if '=' in words[0]
+                else [[words[0], ' '.join(words[1:])]]
+            )
+            for key, value in pairs:  # like Docker, $PATH and ${VAR} expand from earlier ENV
+                state['env'][key] = Template(value).safe_substitute({'PATH': DEFAULT_PATH, **state['env']})
+        elif instruction == 'WORKDIR':
+            state['workdir'] = os.path.normpath(os.path.join(state['workdir'] or '/', args))
+        elif instruction == 'USER':
+            state['user'] = args
+
+
+class SlashInfraEnvironment(BaseEnvironment):
+    @staticmethod
+    def type():
+        return 'slashinfra'
+
+    @property
+    def capabilities(self):
+        return EnvironmentCapabilities(
+            disable_internet=True,
+            network_allowlist=True,
+            network_allowlist_hostnames=True,
+            network_allowlist_wildcard_hostnames=True,
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        steps = _read_dockerfile(self.environment_dir / 'Dockerfile')
+        final = {'env': {}, 'workdir': None}
+        for _, _, final in _walk_state(steps + [('RUN', 'true')]):
+            pass
+        self._steps = steps
+        self._image_env = final['env']
+        self._workdir = final['workdir']
+        self._injections = []
+        self._api = None
+        self._vm = None
+        self._staging_ready = False
+
+    def _validate_definition(self):
+        if not (self.environment_dir / 'Dockerfile').is_file():
+            raise FileNotFoundError(f'{self.environment_dir}/Dockerfile is required.')
+
+    # Hooks the Malm part overrides.
+    def _vm_labels(self):
+        return {'environment_name': self.environment_name, 'session_id': self.session_id}
+
+    def _vm_ttl_sec(self):
+        return 86_400
+
+    def _build_labels(self):
+        return {'harbor_build': 'true'}
+
+    # ---- VM lifecycle -------------------------------------------------
+
+    @property
+    def _snapshot_name(self):
+        digest = hashlib.sha256()
+        for path in sorted(self.environment_dir.rglob('*')):
+            if path.is_file():
+                relative = path.relative_to(self.environment_dir).as_posix()
+                digest.update(relative.encode() + b'\0' + path.read_bytes() + b'\0')
+        return f'harbor-{digest.hexdigest()[:24]}'
+
+    def _egress(self):
+        mode = self.network_policy.network_mode
+        if mode == NetworkMode.PUBLIC:
+            return None
+        if mode == NetworkMode.NO_NETWORK:
+            return {'filtering': True, 'allowed_domains': []}
+        domains = list(self.network_policy.allowed_hosts) + [rule['domain'] for rule in self._injections]
+        return {'filtering': True, 'allowed_domains': list(dict.fromkeys(domains))}
+
+    def _memory_mib(self):
+        wanted = self.task_env_config.memory_mb or 0
+        return next((size for size in MEMORY_SIZES_MIB if size >= wanted), MEMORY_SIZES_MIB[-1])
+
+    async def _create_vm(self, *, snapshot, labels, ttl_sec, egress, injections):
+        body = {'labels': labels, 'ttl_s': ttl_sec, 'memory_mib': self._memory_mib()}
+        if snapshot:
+            body['snapshot'] = snapshot
+        if egress is not None:
+            body['egress'] = egress
+        if injections:
+            body['secret_injections'] = injections
+        response = await self._api.request('POST', '/svms', json=body)
+        created = response.json()
+        origin = urlsplit(created['url'])
+        return {'id': created['id'], 'origin': f'{origin.scheme}://{origin.netloc}'}
+
+    async def _delete_vm(self, vm):
+        await self._api.request('DELETE', f'/svms/{vm["id"]}', ok=(404,))
+
+    async def _wait_ready(self):
+        deadline = time.monotonic() + READY_TIMEOUT_SEC
+        while True:
+            try:
+                await self._run_ok('true')
+                return
+            except (httpx.HTTPError, settings.ProviderError) as error:
+                if isinstance(error, settings.ProviderKeyRejected) or time.monotonic() > deadline:
+                    raise
+                await asyncio.sleep(1)
+
+    async def _ensure_snapshot(self, force_build):
+        name = self._snapshot_name
+        existing = await self._api.request('GET', f'/snapshots/{name}', ok=(404,))
+        if existing.status_code == 200 and not force_build and existing.json().get('state') != 'failed':
+            return name  # a snapshot still being captured is accepted by a VM create
+        if existing.status_code == 200:
+            await self._api.request('DELETE', f'/snapshots/{name}', ok=(404,))
+        build = await self._create_vm(
+            snapshot=None, labels=self._build_labels(), ttl_sec=BUILD_TTL_SEC, egress=None, injections=[]
+        )
+        self._vm = build
+        try:
+            await self._wait_ready()
+            await self._replay_dockerfile()
+            # Another start may have captured the same name meanwhile: reuse that one.
+            await self._api.request(
+                'POST', f'/svms/{build["id"]}/snapshots', json={'name': name}, ok=(409,)
+            )
+            await self._wait_snapshot(name)
+        finally:
+            self._vm = None
+            try:
+                await self._delete_vm(build)
+            except Exception as error:
+                self.logger.error(f'Could not delete build VM {build["id"]}: {type(error).__name__}')
+        return name
+
+    async def _wait_snapshot(self, name):
+        deadline = time.monotonic() + SNAPSHOT_TIMEOUT_SEC
+        while True:
+            state = (await self._api.request('GET', f'/snapshots/{name}')).json().get('state')
+            if state == 'ready':
+                return
+            if state == 'failed' or time.monotonic() > deadline:
+                raise settings.ProviderError(f'SlashInfra snapshot {name} did not become ready ({state}).')
+            await asyncio.sleep(1)
+
+    async def _replay_dockerfile(self):
+        for instruction, args, state in _walk_state(self._steps):
+            if instruction == 'RUN':
+                if args.startswith('['):
+                    args = shlex.join(json.loads(args))
+                await self._run_ok(
+                    args,
+                    user=state['user'],
+                    cwd=state['workdir'],
+                    env=state['env'],
+                    timeout_sec=BUILD_STEP_TIMEOUT_SEC,
+                )
+            elif instruction == 'WORKDIR':
+                path = os.path.normpath(os.path.join(state['workdir'] or '/', args))
+                await self._run_ok(f'mkdir -p {shlex.quote(path)}')
+            elif instruction == 'COPY':
+                await self._replay_copy(args, state['workdir'])
+
+    async def _replay_copy(self, args, workdir):
+        *sources, destination = shlex.split(args)
+        destination = os.path.join(workdir or '/', destination)
+        root = self.environment_dir.resolve()
+        for source in sources:
+            path = (root / source).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError(f'COPY source {source} is outside the environment directory.')
+            if path.is_dir():
+                await self._upload_dir(path, destination, None)
+            else:
+                into = destination.endswith('/') or len(sources) > 1
+                await self._upload_file(path, os.path.join(destination, path.name) if into else destination, None)
+
+    async def start(self, force_build):
+        self._api = _Api()
+        snapshot = await self._ensure_snapshot(force_build)
+        self._vm = await self._create_vm(
+            snapshot=snapshot,
+            labels=self._vm_labels(),
+            ttl_sec=self._vm_ttl_sec(),
+            egress=self._egress(),
+            injections=self._injections,
+        )
+        await self._wait_ready()
+
+    async def stop(self, delete):
+        vm, self._vm = self._vm, None
+        try:
+            if vm is not None:
+                await self._delete_vm(vm)
+        except Exception as error:
+            self.logger.error(f'Error deleting SlashInfra VM {vm["id"]}: {type(error).__name__}')
+        finally:
+            if self._api is not None:
+                await self._api.aclose()
+                self._api = None
+
+    # ---- commands ------------------------------------------------------
+
+    async def _vm_request(self, method, path, **kwargs):
+        return await self._api.request(
+            method, self._vm['origin'] + quote(path, safe='/') + kwargs.pop('query', ''),
+            vm=self._vm['origin'], **kwargs,
+        )
+
+    async def _job(self, args, *, params=(), body=None):
+        query = '?' + '&'.join(f'arg={quote(arg)}' for arg in args) + ''.join(
+            f'&{quote(key)}={quote(value)}' for key, value in params
+        )
+        return await self._vm_request('POST', '/usr/bin/job', query=query, content=body)
+
+    async def _run(self, command, *, user, cwd=None, env=None, timeout_sec=None):
+        """Run a command as a background job; return (exit code, stdout, stderr)."""
+        directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
+        # Env values go in the script body, never in the URL: they can carry credentials.
+        assignments = []
+        for key, value in (env or {}).items():
+            if not ENV_NAME.fullmatch(key):
+                raise ValueError(f'{key!r} is not a valid environment variable name.')
+            assignments.append(shlex.quote(f'{key}={value}'))
+        if user is None or str(user) == 'root' or str(user) == '0':
+            prefix = 'sudo'
+        else:
+            prefix = f'sudo -u {shlex.quote(str(user))} -H'
+        prefix = ' '.join([prefix, 'env', *assignments])
+        quoted = shlex.quote(directory)
+        # A job reports the exit code of its last line, so the command writes its own result files.
+        script = (
+            f'mkdir -p {quoted}\n'
+            f'{prefix} bash -c {shlex.quote(command)} >{quoted}/stdout 2>{quoted}/stderr\n'
+            f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
+        )
+        params = []
+        if cwd:
+            params.append(('cwd', cwd))
+        started = await self._job(['-q'], params=params, body=script.encode())
+        job = started.text.strip()
+        deadline = None if timeout_sec is None else time.monotonic() + timeout_sec
+        timed_out = False
+        while True:
+            wait = WAIT_SEC if deadline is None else min(WAIT_SEC, max(1, math.ceil(deadline - time.monotonic())))
+            answer = await self._job(['wait', job], params=[('timeout', str(wait))])
+            if (await self._vm_request('GET', f'{directory}/code', ok=(404,))).status_code == 200:
+                break
+            if answer.headers.get('X-Timeout') != '1':
+                break  # the job ended without its code file, e.g. the VM restarted
+            if deadline is not None and time.monotonic() >= deadline:
+                await self._job(['kill', job])
+                timed_out = True
+                break
+        files = {}
+        for name in ('stdout', 'stderr', 'code'):
+            response = await self._vm_request('GET', f'{directory}/{name}', ok=(404,))
+            files[name] = response.content if response.status_code == 200 else b''
+        code = 124 if timed_out else int(files['code'].strip() or answer.headers.get('X-Exit-Code', 1))
+        return code, files['stdout'].decode(errors='replace'), files['stderr'].decode(errors='replace')
+
+    async def _run_ok(self, command, *, user='root', cwd=None, env=None, timeout_sec=120):
+        code, stdout, stderr = await self._run(command, user=user, cwd=cwd, env=env, timeout_sec=timeout_sec)
+        if code != 0:
+            raise settings.ProviderError(f'SlashInfra command failed with exit code {code}: {(stderr or stdout)[-500:]}')
+        return stdout
+
+    async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
+        user = self._resolve_user(user)
+        env = {**self._image_env, **(self._merge_env(env) or {})}
+        cwd = cwd or self.task_env_config.workdir or self._workdir
+        code, stdout, stderr = await self._run(command, user=user, cwd=cwd, env=env, timeout_sec=timeout_sec)
+        return ExecResult(stdout=stdout, stderr=stderr, return_code=code)
+
+    # ---- files ---------------------------------------------------------
+
+    async def _stage(self):
+        if not self._staging_ready:
+            await self._run_ok(f'mkdir -p {shlex.quote(STAGING)} && chown user: {shlex.quote(STAGING)}')
+            self._staging_ready = True
+
+    async def _send(self, source):
+        """Upload a local file to a temporary path as `user`, in parts when it is large."""
+        await self._stage()
+        temporary = f'{STAGING}/{uuid.uuid4().hex}'
+        with open(source, 'rb') as handle:
+            if source.stat().st_size <= TRANSFER_LIMIT:
+                await self._vm_request('PUT', temporary, content=handle.read())
+                return temporary
+            number = 0
+            while chunk := handle.read(TRANSFER_LIMIT):
+                await self._vm_request('PUT', f'{temporary}.part{number:05d}', content=chunk)
+                number += 1
+        await self._run_ok(f'cat {shlex.quote(temporary)}.part* >{shlex.quote(temporary)} && rm -f {shlex.quote(temporary)}.part*', user='user')
+        return temporary
+
+    async def _fetch(self, remote, local):
+        """Download a (possibly root-only) remote file by copying it where `user` can read it."""
+        await self._stage()
+        temporary = f'{STAGING}/{uuid.uuid4().hex}'
+        quoted = shlex.quote(temporary)
+        size = int(
+            await self._run_ok(
+                f'cp {shlex.quote(remote)} {quoted} && chown user: {quoted} && wc -c <{quoted}'
+            )
+        )
+        try:
+            if size <= TRANSFER_LIMIT:
+                names = [temporary]
+            else:
+                await self._run_ok(
+                    f'split -b {TRANSFER_LIMIT} -d -a 5 {quoted} {quoted}.part && chown user: {quoted}.part*'
+                )
+                names = [f'{temporary}.part{number:05d}' for number in range(math.ceil(size / TRANSFER_LIMIT))]
+            with open(local, 'wb') as handle:
+                for name in names:
+                    handle.write((await self._vm_request('GET', name)).content)
+        finally:
+            await self._run_ok(f'rm -f {quoted} {quoted}.part*')
+
+    async def _upload_file(self, source, target, owner):
+        temporary = await self._send(Path(source))
+        await self._run_ok(
+            f'mkdir -p "$(dirname "$target")" && mv "$temporary" "$target"'
+            + (f' && chown {shlex.quote(str(owner))}: "$target"' if owner is not None else ''),
+            env={'temporary': temporary, 'target': target},
+        )
+
+    async def _upload_dir(self, source, target, owner):
+        with tempfile.NamedTemporaryFile(suffix='.tar') as archive:
+            with tarfile.open(archive.name, 'w') as tar:
+                for path in sorted(Path(source).rglob('*')):
+                    tar.add(path, arcname=path.relative_to(source).as_posix(), recursive=False)
+            temporary = await self._send(Path(archive.name))
+        await self._run_ok(
+            'mkdir -p "$target" && tar -xf "$temporary" -C "$target" && rm -f "$temporary"'
+            + (f' && chown -R {shlex.quote(str(owner))}: "$target"' if owner is not None else ''),
+            env={'temporary': temporary, 'target': target},
+        )
+
+    async def upload_file(self, source_path, target_path):
+        await self._upload_file(source_path, target_path, self.default_user)
+
+    async def upload_dir(self, source_dir, target_dir):
+        await self._upload_dir(source_dir, target_dir, self.default_user)
+
+    async def download_file(self, source_path, target_path):
+        await self._fetch(source_path, target_path)
+
+    async def download_dir(self, source_dir, target_dir):
+        temporary = f'{STAGING}/{uuid.uuid4().hex}.tar'
+        await self._stage()
+        await self._run_ok(
+            f'tar -cf {shlex.quote(temporary)} -C {shlex.quote(source_dir)} . && chown user: {shlex.quote(temporary)}'
+        )
+        with tempfile.NamedTemporaryFile(suffix='.tar') as archive:
+            await self._fetch(temporary, archive.name)
+            Path(target_dir).mkdir(parents=True, exist_ok=True)
+            with tarfile.open(archive.name) as tar:
+                tar.extractall(target_dir, filter='data')
+        await self._run_ok(f'rm -f {shlex.quote(temporary)}')
+
+
+# ---- Malm -----------------------------------------------------------------
+
+SLASHINFRA_METADATA = {**settings.MALM_METADATA, 'malm_sandbox_provider': 'slashinfra'}
+
+
+SECRET_NAME = re.compile(r'[a-z][a-z0-9-]{0,31}')
+
+
+def secret_name(name):
+    """Malm's secret name is used as is; SlashInfra takes 32 lowercase letters, digits and hyphens."""
+    if not SECRET_NAME.fullmatch(name):
+        raise ValueError(
+            f'Secret name {name!r} must be 1 to 32 lowercase letters, digits or hyphens, starting with a letter.'
+        )
+    return name
+
+
+class Environment(SlashInfraEnvironment):
+    # Provider VMs run Malm's one runtime image, which already carries the agent.
+    prepared_agent_image = True
+
+    def __init__(self, *args, malm_provider=None, **kwargs):
+        provider = settings.read_provider_settings(malm_provider)
+        self._sandbox_timeout_sec = provider['sandbox_timeout_sec']
+        self._labels = provider['labels']
+        self._model_secret = provider['model_secret']
+        super().__init__(*args, **kwargs)
+        # The candidate install runs as root; the agent runs as `malm`.
+        self.default_user = 'malm'
+
+    def with_default_user(self, user):
+        # A task naming no user would otherwise drop to root, which can read the install directory.
+        return super().with_default_user('malm' if user is None else user)
+
+    def _vm_labels(self):
+        return {**self._labels, **super()._vm_labels(), **SLASHINFRA_METADATA}
+
+    def _vm_ttl_sec(self):
+        return self._sandbox_timeout_sec
+
+    def _build_labels(self):
+        return {**super()._build_labels(), **SLASHINFRA_METADATA}
+
+    async def _model_key_rules(self):
+        # The key rule applies on every mode that can reach the model host.
+        if self._model_secret is None or self.network_policy.network_mode == NetworkMode.NO_NETWORK:
+            return []
+        secret = self._model_secret
+        async with _Api() as api:
+            found = await api.request('GET', f'/secrets/{secret_name(secret["name"])}', ok=(404,))
+        if found.status_code == 404:
+            raise settings.ProviderError('The model key secret is not stored in SlashInfra.')
+        return [
+            {
+                'domain': secret['host'],
+                'secret_id': found.json()['id'],
+                'header': secret['header'].lower(),
+                'value_prefix': secret['prefix'],
+                'value_format': 'raw',
+            }
+        ]
+
+    async def start(self, force_build):
+        """Create the VM, then report its identity before the agent may run."""
+        self._injections = await self._model_key_rules()
+        await super().start(force_build)
+        await self._run_ok('id malm >/dev/null 2>&1 || useradd -m -s /bin/bash malm')
+        # A denial raises here: Harbor records the trial failure and its
+        # finalization stops (deletes) the VM this call created.
+        await settings.report_sandbox(
+            {'kind': 'slashinfra', 'id': self._vm['id'], 'labels': dict(self._labels)},
+            self.session_id,
+        )
+
+
+async def find_by_labels(labels):
+    """The VM carrying every Malm label, as SlashInfra reports it."""
+    async with _Api() as api:
+        cursor = None
+        while True:
+            params = {'limit': '200', **{f'label.{key}': value for key, value in labels.items()}}
+            if cursor:
+                params['cursor'] = cursor
+            page = (await api.request('GET', '/svms', params=params)).json()
+            for vm in page['svms']:
+                found = vm.get('labels') or {}
+                if all(found.get(key) == value for key, value in labels.items()):
+                    return {'sandbox_id': vm['id'], 'labels': found}
+            cursor = page.get('next_cursor')
+            if not cursor:
+                return None
+
+
+async def find_by_id(sandbox_id):
+    """The VM with this id, or None when SlashInfra no longer holds it."""
+    async with _Api() as api:
+        response = await api.request('GET', f'/svms/{quote(sandbox_id, safe="")}', ok=(404,))
+    if response.status_code == 404:
+        return None
+    return {'sandbox_id': response.json()['id'], 'labels': response.json().get('labels') or {}}
+
+
+async def kill_by_id(sandbox_id):
+    """Delete a VM by id; one SlashInfra no longer knows (404) is already gone."""
+    async with _Api() as api:
+        await api.request('DELETE', f'/svms/{quote(sandbox_id, safe="")}', ok=(404,))
+    return True
+
+
+class _SecretStore:
+    """Project secrets for the key proxy; Malm's metadata lives in the description as JSON."""
+
+    @staticmethod
+    def _description(metadata):
+        text = json.dumps(metadata, separators=(',', ':'), sort_keys=True)
+        if len(text) > SECRET_DESCRIPTION_LIMIT:
+            raise ValueError('Secret metadata must fit in 200 characters.')
+        return text
+
+    @staticmethod
+    async def _call(method, name, **kwargs):
+        async with _Api() as api:
+            path = '/secrets' if method == 'POST' else f'/secrets/{secret_name(name)}'
+            return await api.request(method, path, **kwargs)
+
+    def get(self, name):
+        response = _run_sync(self._call('GET', name, ok=(404,)))
+        if response.status_code == 404:
+            return None
+        found = response.json()
+        try:
+            metadata = json.loads(found.get('description') or '{}')
+        except ValueError:
+            metadata = {}
+        return {'name': name, 'secret_id': found['id'], 'metadata': metadata}
+
+    def create(self, name, value, metadata):
+        """Create the value; a 409 for an existing name means replace it, otherwise the project's limit."""
+        body = {'name': secret_name(name), 'value': value, 'description': self._description(metadata)}
+        response = _run_sync(self._call('POST', name, json=body, ok=(409,)))
+        if response.status_code == 409:
+            if self.get(name) is None:
+                raise settings.ProviderQuotaExceeded('SlashInfra holds its maximum number of secrets for the project.')
+            return self.update(name, value, metadata)
+        return {'secret_id': response.json()['id'], 'version': response.json()['version']}
+
+    def update(self, name, value, metadata):
+        replaced = _run_sync(self._call('PUT', name, json={'value': value})).json()
+        _run_sync(self._call('PATCH', name, json={'description': self._description(metadata)}))
+        return {'secret_id': replaced['id'], 'version': replaced['version']}
+
+    def delete(self, name):
+        _run_sync(self._call('DELETE', name, ok=(404,)))
+
+
+secret_store = _SecretStore()
