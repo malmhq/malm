@@ -30,12 +30,13 @@ export const denied = (
   );
 export const oauthDiscoveryUnavailable = (message: string) =>
   new ApiError(409, 'SECRET_OAUTH_DISCOVERY', message);
-export const secretChanged = () =>
-  new ApiError(
-    409,
-    'SECRET_CHANGED',
-    'The secret revision or authorization state changed. Read metadata before retrying.',
-  );
+export const secretChanged = (
+  message = 'The secret revision or authorization state changed. Read metadata before retrying.',
+) => new ApiError(409, 'SECRET_CHANGED', message);
+export const secretNotFound = (
+  message = 'Secret not found in this organization.',
+  recovery?: ConstructorParameters<typeof ApiError>[3],
+) => new ApiError(404, 'SECRET_NOT_FOUND', message, recovery);
 /**
  * A provider request failed before a usable response: destination policy, DNS,
  * timeout, abort, socket error or an unreadable body. These are authorization

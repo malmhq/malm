@@ -5,17 +5,16 @@ import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { v4 as randomUUID } from 'uuid';
 import { inputPathSchema } from '@malm/eval-contracts';
-import { CaptureError } from './capture.schema.ts';
+import { trialCheckpointIncomplete } from './capture.schema.ts';
 import { errorCode } from '@malm/os-compat';
 
 export const digest = (body: Uint8Array) => createHash('sha256').update(body).digest('hex');
-const incomplete = () => new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
 // Linux directory descriptors anchor every lookup, including concurrent path replacements.
 export const anchored = async (path: string) => {
   if (process.platform !== 'linux' || resolve(path) !== path) {
-    throw incomplete();
+    throw trialCheckpointIncomplete();
   }
   let handle = await open('/', directoryFlags);
   try {
@@ -27,7 +26,7 @@ export const anchored = async (path: string) => {
     return handle;
   } catch {
     await handle.close();
-    throw incomplete();
+    throw trialCheckpointIncomplete();
   }
 };
 
@@ -52,7 +51,7 @@ export const reader = async (directory: string, secrets: string[]) => {
     const parts = path.split('/');
     const name = parts.pop();
     if (!name) {
-      throw incomplete();
+      throw trialCheckpointIncomplete();
     }
     let handle = await open(`/proc/self/fd/${String(root.fd)}/.`, directoryFlags);
     try {
@@ -83,14 +82,14 @@ export const reader = async (directory: string, secrets: string[]) => {
         );
         const before = await file.stat();
         if (!before.isFile()) {
-          throw incomplete();
+          throw trialCheckpointIncomplete();
         }
         const body = Buffer.alloc(before.size);
         let offset = 0;
         while (offset < body.length) {
           const read = await file.read(body, offset, body.length - offset, offset);
           if (!read.bytesRead) {
-            throw incomplete();
+            throw trialCheckpointIncomplete();
           }
           offset += read.bytesRead;
         }
@@ -100,20 +99,20 @@ export const reader = async (directory: string, secrets: string[]) => {
           before.mtimeMs !== after.mtimeMs ||
           before.ctimeMs !== after.ctimeMs
         ) {
-          throw incomplete();
+          throw trialCheckpointIncomplete();
         }
         if (needles.some((needle) => body.includes(needle))) {
           if (optional === 'diagnostic') {
             return null;
           }
-          throw incomplete();
+          throw trialCheckpointIncomplete();
         }
         return body;
       } catch (error) {
         if (optional && errorCode(error) === 'ENOENT') {
           return null;
         }
-        throw incomplete();
+        throw trialCheckpointIncomplete();
       } finally {
         await file?.close();
         await folder?.handle.close();
@@ -133,7 +132,7 @@ export const reader = async (directory: string, secrets: string[]) => {
         if (errorCode(error) === 'ENOENT') {
           return [];
         }
-        throw incomplete();
+        throw trialCheckpointIncomplete();
       } finally {
         await handle?.close();
         await folder?.handle.close();
@@ -151,12 +150,12 @@ export const publishSpool = async (
   const metadata = await parent.stat();
   if (metadata.uid !== process.getuid?.() || metadata.mode & 0o077) {
     await parent.close();
-    throw incomplete();
+    throw trialCheckpointIncomplete();
   }
   const name = relative(dirname(directory), directory);
   if (!name || isAbsolute(name) || name.includes('/')) {
     await parent.close();
-    throw incomplete();
+    throw trialCheckpointIncomplete();
   }
   const temporary = `.checkpoint-${randomUUID()}`;
   const base = `/proc/self/fd/${String(parent.fd)}`;

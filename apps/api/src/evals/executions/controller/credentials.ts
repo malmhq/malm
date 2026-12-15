@@ -27,6 +27,7 @@ import {
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { controllerTargetCredentialsSchema } from './credentials.schema.ts';
+import { secretChanged } from '../../../secrets/oauth-errors.ts';
 
 // A token must outlive the trial (runtime adds a 15 s margin). shortcut: no trial timeout
 // exists yet, so this reuses the 20 minute preparation default; use the real limit when one does.
@@ -186,11 +187,7 @@ const approvedSecretReference = (
     );
   }
   if (value.id && observerIds.has(value.id)) {
-    throw new ApiError(
-      409,
-      'SECRET_CHANGED',
-      'Use a separate secret for target credentials and scenario observation.',
-    );
+    throw secretChanged('Use a separate secret for target credentials and scenario observation.');
   }
   return value;
 };

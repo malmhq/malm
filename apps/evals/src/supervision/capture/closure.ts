@@ -11,7 +11,11 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { inventory } from './inventory.ts';
-import { CaptureError, frozenCheckSchema } from './capture.schema.ts';
+import {
+  frozenCheckSchema,
+  trialCheckpointIncomplete,
+  trialCheckpointScopeInvalid,
+} from './capture.schema.ts';
 
 type Files = ReturnType<typeof inventory>;
 type State = z.infer<typeof automaticJudgmentStateSchema>;
@@ -25,8 +29,6 @@ type Closure = {
   state: State;
 };
 
-const invalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');
-
 const assertStateScope = ({ state, executionId, trial, taskId }: Closure) => {
   if (
     state.execution_id !== executionId ||
@@ -34,7 +36,7 @@ const assertStateScope = ({ state, executionId, trial, taskId }: Closure) => {
     state.task_execution_id !== taskId ||
     state.status === 'superseded'
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
 };
 
@@ -45,7 +47,7 @@ const assertGradeBasis = ({ grade, taskId, state }: Closure) => {
       !isDeepStrictEqual(grade.basis.evidence, state.snapshot) ||
       !isDeepStrictEqual(grade.basis.checks, state.checks ?? null))
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
 };
 
@@ -61,11 +63,11 @@ const retainManifestSources = async (
     inputPathSchema.parse(source.path);
     const path = posix.join(snapshot, source.path);
     if (!path.startsWith(`${snapshot}/`) || source.path.startsWith('/')) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     const body = await files.required(path, source.sha256);
     if (body.length !== source.bytes) {
-      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+      throw trialCheckpointIncomplete();
     }
   }
 };
@@ -79,7 +81,7 @@ const retainSnapshot = async ({ files, executionId, trial, prefix, state }: Clos
     !snapshot.startsWith(prefix) ||
     !/^[-a-f0-9]+\/evidence$/u.test(snapshot.slice(prefix.length))
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   const manifest = await files.json(
     `${snapshot}/manifest.json`,
@@ -87,7 +89,7 @@ const retainSnapshot = async ({ files, executionId, trial, prefix, state }: Clos
     state.snapshot.sha256,
   );
   if (manifest.execution_id !== executionId || manifest.trial_id !== trial.trial_id) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   await retainManifestSources(files, snapshot, manifest);
   await files.required(`${snapshot}/timeline.jsonl`);
@@ -103,7 +105,7 @@ const retainChecks = async ({ files, taskId, grade, prefix, state }: Closure) =>
     return;
   }
   if (state.checks.path !== `${prefix}executions/${taskId}/checks.json` || !state.snapshot) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   const frozen = await files.json(state.checks.path, frozenCheckSchema, state.checks.sha256);
   if (
@@ -111,7 +113,7 @@ const retainChecks = async ({ files, taskId, grade, prefix, state }: Closure) =>
     frozen.evidence_sha256 !== state.snapshot.sha256 ||
     !gradeMatchesFrozen(grade, frozen)
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
 };
 
@@ -127,7 +129,7 @@ const assertJudgmentsCompleted = ({ grade, state }: Closure) => {
           entry.attempt_id === review.judgment.attempt_id,
       )
     ) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
   }
 };
@@ -141,7 +143,7 @@ const retainAttemptFiles = async (
   await files.required(`${directory}/prompt.md`, attempt.prompt_sha256);
   await files.required(`${directory}/schema.json`, attempt.schema_sha256);
   if (attempt.raw_output !== 'raw-output.txt' || attempt.logs !== 'reviewer.log') {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   await files.required(`${directory}/${attempt.raw_output}`);
   await files.required(`${directory}/${attempt.logs}`);
@@ -181,7 +183,7 @@ const retainReviews = async (closure: Closure) => {
       continue;
     }
     if (!review.path.startsWith(prefix)) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     const accepted = acceptedJudgment(grade, review);
     const attempt = await files.json(review.path, reviewAttemptSchema, accepted?.sha256);
@@ -189,7 +191,7 @@ const retainReviews = async (closure: Closure) => {
       !attemptMatchesReview(closure, review, attempt) ||
       !attemptMatchesAccepted(attempt, accepted)
     ) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     await retainAttemptFiles(files, review.path, attempt);
   }
@@ -201,7 +203,7 @@ const retainReferences = async ({ files, grade, prefix }: Closure) => {
     ...(grade?.reviews.flatMap((review) => review.evidence) ?? []),
   ]) {
     if (!reference.path.startsWith(prefix)) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     await files.required(reference.path);
   }
@@ -209,7 +211,7 @@ const retainReferences = async ({ files, grade, prefix }: Closure) => {
 
 const assertNoGradeBasis = (grade: Grade | null) => {
   if (grade?.basis?.evidence || grade?.basis?.checks) {
-    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+    throw trialCheckpointIncomplete();
   }
 };
 
@@ -221,7 +223,7 @@ export const retainGrade = async (
   const taskId = trial.harbor_trial_id;
   if (!taskId) {
     if (grade?.basis?.task_execution_id) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     return;
   }

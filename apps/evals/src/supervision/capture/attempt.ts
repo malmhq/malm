@@ -3,15 +3,14 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseJson } from '@malm/contracts';
 import { gradeSchema, trialRecordSchema, type TrialRecord } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { CaptureError } from './capture.schema.ts';
-import type { resultManifestSchema } from './capture.schema.ts';
+import { trialCheckpointIncomplete, trialCheckpointScopeInvalid } from './capture.schema.ts';
+import type { CaptureError, resultManifestSchema } from './capture.schema.ts';
 import { retainGrade } from './closure.ts';
 import { configuredRequirements } from '../../grading/shared/configured-requirements.ts';
 import type { CaptureExecution } from './execution-record.ts';
 import { digest } from './files.ts';
 import type { inventory } from './inventory.ts';
 import { retainRecoveryMinimum } from './minimum/recovery.ts';
-import { invalid } from './scope.ts';
 import type { CaptureScope } from './scope.ts';
 import { readTrialExecutionFailure } from './trial-failure.ts';
 
@@ -60,7 +59,7 @@ const foreignTrial = (scope: CaptureScope, trial: TrialRecord, selected: Selecti
 const readTrial = async (context: CaptureContext, selected: Selection, recordPath: string) => {
   const trial = await context.files.json(recordPath, trialRecordSchema);
   if (foreignTrial(context.scope, trial, selected)) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   return trial;
 };
@@ -69,7 +68,7 @@ const readCandidate = async (context: CaptureContext, trial: TrialRecord, name: 
   const path = `grades/${trial.trial_id}/${name}`;
   const body = await context.files.source.read(path);
   if (!body) {
-    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+    throw trialCheckpointIncomplete();
   }
   const grade = gradeSchema.parse(parseJson(body.toString('utf8')));
   if (
@@ -77,7 +76,7 @@ const readCandidate = async (context: CaptureContext, trial: TrialRecord, name: 
     grade.execution_id !== context.scope.identity.execution_id ||
     grade.trial_id !== trial.trial_id
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   return grade.basis?.task_execution_id === (trial.harbor_trial_id ?? null)
     ? { path, grade, sha256: digest(body) }
@@ -108,7 +107,7 @@ type Candidate = Awaited<ReturnType<typeof gradeCandidates>>[number];
 const pinnedGrade = (context: CaptureContext, trial: TrialRecord) => {
   const pinned = context.result?.trials.find((entry) => entry.trial_id === trial.trial_id);
   if (pinned && pinned.attempt !== trial.attempt) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   return pinned;
 };
@@ -123,7 +122,7 @@ const pickGrade = (context: CaptureContext, trial: TrialRecord, candidates: Cand
     (pinned?.grade_id && !chosen) ||
     (context.scope.identity.status === 'completed' && trial.status === 'completed' && !chosen)
   ) {
-    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+    throw trialCheckpointIncomplete();
   }
   return chosen;
 };
@@ -137,7 +136,7 @@ const retainChosen = async (context: CaptureContext, chosen: Candidate, selected
     !scenario ||
     !isDeepStrictEqual(chosen.grade.checks.requirements, configuredRequirements(scenario))
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   await context.files.required(chosen.path, chosen.sha256);
 };

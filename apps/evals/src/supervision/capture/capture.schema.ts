@@ -39,3 +39,11 @@ export class CaptureError extends Error {
     this.name = 'CaptureError';
   }
 }
+
+type CapturePhase = ConstructorParameters<typeof CaptureError>[1];
+
+export const trialCheckpointIncomplete = (phase?: CapturePhase) =>
+  new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE', phase);
+
+export const trialCheckpointScopeInvalid = (phase?: CapturePhase) =>
+  new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID', phase);

@@ -14,6 +14,7 @@ import {
 import type { Database, Transaction } from '../database/connection.ts';
 import { sandboxSelections } from '../evals/database/tables/sandbox-selections.ts';
 import { secrets } from '../evals/database/tables/secrets.ts';
+import { secretNotFound } from '../secrets/oauth-errors.ts';
 
 const isLocalSandbox = (provider: string) =>
   localSandboxProviders.some((local) => local === provider);
@@ -96,14 +97,9 @@ const sandboxSecret = async (
     .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`)
     .limit(1);
   if (!row) {
-    throw new ApiError(
-      404,
-      'SECRET_NOT_FOUND',
-      `No secret named ${name} exists in this organization.`,
-      {
-        hint: 'Run malm secrets list to check the names in this organization.',
-      },
-    );
+    throw secretNotFound(`No secret named ${name} exists in this organization.`, {
+      hint: 'Run malm secrets list to check the names in this organization.',
+    });
   }
   if (row.use !== 'sandbox') {
     throw new ApiError(

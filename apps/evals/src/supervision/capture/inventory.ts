@@ -3,14 +3,14 @@ import { parseJson } from '@malm/contracts';
 import { inputPathSchema } from '@malm/eval-contracts';
 import type { reader } from './files.ts';
 import { digest } from './files.ts';
-import { CaptureError } from './capture.schema.ts';
+import { trialCheckpointIncomplete } from './capture.schema.ts';
 
 export const inventory = (source: Awaited<ReturnType<typeof reader>>) => {
   const files = new Map<string, Buffer>();
   const remember = (path: string, body: Buffer) => {
     inputPathSchema.parse(path);
     if (files.has(path)) {
-      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+      throw trialCheckpointIncomplete();
     }
     files.set(path, body);
     return body;
@@ -21,7 +21,7 @@ export const inventory = (source: Awaited<ReturnType<typeof reader>>) => {
       return null;
     }
     if (hash && digest(body) !== hash) {
-      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+      throw trialCheckpointIncomplete();
     }
     if (!files.has(path)) {
       remember(path, body);
@@ -31,7 +31,7 @@ export const inventory = (source: Awaited<ReturnType<typeof reader>>) => {
   const required = async (path: string, hash?: string) => {
     const body = await add(path, hash);
     if (!body) {
-      throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+      throw trialCheckpointIncomplete();
     }
     return body;
   };

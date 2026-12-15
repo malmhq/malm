@@ -23,11 +23,10 @@ import {
 } from './controller-execution.schema.ts';
 import { controllerReportKey } from '../executions/controller/actions/report.ts';
 import { capturePrefix } from '../execution-workers/evidence/allocation.ts';
+import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
 
 const unavailable = () =>
-  new ApiError(
-    409,
-    'TRIAL_CHECKPOINT_UNAVAILABLE',
+  trialCheckpointUnavailable(
     'Parent results are not completely acknowledged yet. Retain the selected trial evidence.',
   );
 

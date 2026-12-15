@@ -1,7 +1,7 @@
 import type { z } from 'zod';
-import { ApiError } from '@malm/contracts';
 import type { workerCaptureManifestSchema } from '@malm/eval-contracts';
 import type { workerExecutionRowSchema } from '../worker.schema.ts';
+import { trialCheckpointScopeInvalid } from '../../trial-checkpoint-errors.ts';
 
 export const capturePrefix = (
   row: Pick<z.infer<typeof workerExecutionRowSchema>, 'org_id' | 'evaluation_id' | 'id'>,
@@ -31,11 +31,7 @@ export const validateNativeFileScope = (
 ) => {
   for (const file of manifest.files) {
     if (fileOutsideSelection(file.path, selected)) {
-      throw new ApiError(
-        409,
-        'TRIAL_CHECKPOINT_SCOPE_INVALID',
-        'Checkpoint file is outside selected work.',
-      );
+      throw trialCheckpointScopeInvalid('Checkpoint file is outside selected work.');
     }
   }
 };
