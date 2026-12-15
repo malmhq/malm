@@ -109,6 +109,7 @@ const runtimeFiles = [
   'execution/harbor/harbor-providers.py',
   'execution/harbor/harbor-provider-settings.py',
   'execution/harbor/harbor-e2b-environment.py',
+  'execution/harbor/harbor-slashinfra-environment.py',
   'execution/harbor/harbor-model-secret.py',
   'execution/harbor/handoff/harbor-task-handoff.py',
   'preparation/runtime/runtime-base.Dockerfile',
