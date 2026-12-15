@@ -32,20 +32,22 @@ export type SandboxProviderProfile = {
   secretNameMax: number;
 };
 
+/** SlashInfra documents `si_key_<client id>.<secret>`; its older keys start with `si_` alone. */
+const slashinfraKeyShape = /^si_[^.]+\..+$/su;
+
 const profiles: Record<string, SandboxProviderProfile> = {
   e2b: {
     environment: 'e2b',
     keyEnv: sandboxProviderKeyEnv.e2b,
-    // One token; a dot marks a SlashInfra key.
-    keyShape: /^[^.]+$/u,
+    // E2B publishes no key format, so only a SlashInfra key is refused.
+    keyShape: new RegExp(`^(?!${slashinfraKeyShape.source}).`, 'su'),
     headerProxy: sandboxHeaderProxy.e2b,
     secretNameMax: 64,
   },
   slashinfra: {
     environment: 'slashinfra',
     keyEnv: sandboxProviderKeyEnv.slashinfra,
-    // A client id and its secret, split at the first dot.
-    keyShape: /^[^.]+\..+$/u,
+    keyShape: slashinfraKeyShape,
     headerProxy: sandboxHeaderProxy.slashinfra,
     secretNameMax: 32,
   },
