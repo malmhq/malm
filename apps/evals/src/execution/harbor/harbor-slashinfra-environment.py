@@ -87,7 +87,13 @@ class _Api:
         key = os.environ.get('SI_API_KEY')
         if not key:
             raise settings.ProviderKeyRejected('SI_API_KEY is not set.')
-        self._key = key
+        # Like the official SDK: an optional `si_` prefix, then client id and secret split at the first dot.
+        client_id, dot, secret = key.removeprefix('si_').partition('.')
+        if not client_id or not dot or not secret:
+            raise settings.ProviderKeyRejected(
+                'SI_API_KEY is not a SlashInfra API key; create a key in the SlashInfra console.'
+            )
+        self._credentials = (client_id, secret)
         self.base = os.environ.get('SI_API_URL', DEFAULT_API_URL).rstrip('/')
         self._auth = os.environ.get('SI_AUTH_URL', DEFAULT_AUTH_URL).rstrip('/')
         self._client = httpx.AsyncClient(timeout=httpx.Timeout(120, connect=15))
@@ -115,7 +121,7 @@ class _Api:
                 'resource': resource,
             }
         response = await self._client.post(
-            f'{self._auth}/oauth2/token', data=form, auth=(self._key, '')
+            f'{self._auth}/oauth2/token', data=form, auth=self._credentials
         )
         if response.status_code >= 400:
             _fail(response)
