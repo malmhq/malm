@@ -592,13 +592,13 @@ class Environment(SlashInfraEnvironment):
             return []
         secret = self._model_secret
         async with _Api() as api:
-            found = await api.request('GET', f'/secrets/{secret_name(secret["name"])}', ok=(404,))
-        if found.status_code == 404:
+            found = await _find_secret(api, secret['name'])
+        if found is None:
             raise settings.ProviderError('The model key secret is not stored in SlashInfra.')
         return [
             {
                 'domain': secret['host'],
-                'secret_id': found.json()['id'],
+                'secret_id': found['id'],
                 'header': secret['header'].lower(),
                 'value_prefix': secret['prefix'],
                 'value_format': 'raw',
@@ -652,6 +652,12 @@ async def kill_by_id(sandbox_id):
     return True
 
 
+async def _find_secret(api, name):
+    """SlashInfra has no read by name; the project's list (a bare array, unpaginated) is the only lookup."""
+    listed = (await api.request('GET', '/secrets')).json()
+    return next((item for item in listed if item.get('name') == secret_name(name)), None)
+
+
 class _SecretStore:
     """Project secrets for the key proxy; Malm's metadata lives in the description as JSON."""
 
@@ -668,11 +674,15 @@ class _SecretStore:
             path = '/secrets' if method == 'POST' else f'/secrets/{secret_name(name)}'
             return await api.request(method, path, **kwargs)
 
+    @staticmethod
+    async def _find(name):
+        async with _Api() as api:
+            return await _find_secret(api, name)
+
     def get(self, name):
-        response = _run_sync(self._call('GET', name, ok=(404,)))
-        if response.status_code == 404:
+        found = _run_sync(self._find(name))
+        if found is None:
             return None
-        found = response.json()
         try:
             metadata = json.loads(found.get('description') or '{}')
         except ValueError:
@@ -680,13 +690,15 @@ class _SecretStore:
         return {'name': name, 'secret_id': found['id'], 'metadata': metadata}
 
     def create(self, name, value, metadata):
-        """Create the value; a 409 for an existing name means replace it, otherwise the project's limit."""
+        """Create the value; a 409 for a listed name means replace it, a limit code means quota."""
         body = {'name': secret_name(name), 'value': value, 'description': self._description(metadata)}
         response = _run_sync(self._call('POST', name, json=body, ok=(409,)))
         if response.status_code == 409:
-            if self.get(name) is None:
+            if self.get(name) is not None:
+                return self.update(name, value, metadata)
+            if 'limit' in str((response.json() or {}).get('code') or ''):
                 raise settings.ProviderQuotaExceeded('SlashInfra holds its maximum number of secrets for the project.')
-            return self.update(name, value, metadata)
+            _fail(response)
         return {'secret_id': response.json()['id'], 'version': response.json()['version']}
 
     def update(self, name, value, metadata):
