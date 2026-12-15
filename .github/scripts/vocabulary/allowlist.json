@@ -227,7 +227,7 @@
     "judge": 1
   },
   "apps/cli/src/api-client/evals/saved/commands.ts": {
-    "judge": 3
+    "judge": 2
   },
   "apps/cli/src/api-client/evals/saved/request-receipt.ts": {
     "judge": 5,
@@ -670,11 +670,11 @@
     "judge": 1
   },
   "apps/evals/src/review/review-retry.integration.test.ts": {
-    "coding-agent": 5,
+    "coding-agent": 2,
     "judge": 2,
-    "judge-constant": 4,
+    "judge-constant": 1,
     "judge-type": 3,
-    "run-id": 4
+    "run-id": 1
   },
   "apps/evals/src/review/review-run.schema.ts": {
     "runs-identifier": 3

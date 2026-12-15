@@ -73,9 +73,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
-    A plan login runs on the local server only. On a hosted sandbox provider the refusal is
-    `SANDBOX_FEATURE_UNSUPPORTED`: set each plan agent's `auth` to `api-key` and add the organization's
-    `model` secret for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
+    A plan login runs on the local server only, on any sandbox. A server that is not the local one
+    refuses it: set each plan agent's `auth` to `api-key` and add the organization's `model` secret
+    for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
     the eval again.
 
     `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with

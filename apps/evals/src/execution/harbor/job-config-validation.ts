@@ -1,29 +1,22 @@
 import {
   evalAgentPlan,
+  planCredentials,
   planAgentName,
   planDisplayName,
   type EvalAgent,
-  type PlanAuth,
 } from '@malm/eval-contracts';
 import { nativeSecurityProfileSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { readTrialSecurityProfile } from '../../runtime/container-security.ts';
 import type { SecurityProfile, TaskEnforcement, WriteJobInput } from './job-config.types.ts';
 
-/** The in-sandbox file a local Docker trial uploads each plan kind's login to. */
-const CLAUDE_PLAN_LOGIN_PATH = '/run/malm-plan/claude/oauth-token';
-const CHATGPT_PLAN_LOGIN_PATH = '/run/malm-plan/chatgpt/auth.json';
-
-const planLoginPath = (plan: PlanAuth) =>
-  plan === 'claude-plan' ? CLAUDE_PLAN_LOGIN_PATH : CHATGPT_PLAN_LOGIN_PATH;
-
-/** The mount path a plan agent reads, for a local upload file. */
+/** The mount path a plan agent reads; the sandbox gets the login uploaded there. */
 export const planMounts = (input: WriteJobInput, agent: EvalAgent) => {
   const plan = evalAgentPlan(agent);
   return plan === null || !planLoginForAgent(input, agent)
     ? {}
     : plan === 'claude-plan'
-      ? { claude: planLoginPath(plan) }
-      : { codex: planLoginPath(plan) };
+      ? { claude: planCredentials[plan].sandboxPath }
+      : { codex: planCredentials[plan].sandboxPath };
 };
 
 /** The delivered login file for the plan this agent names, if the run delivers one. */

@@ -21,6 +21,7 @@ import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/pre
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { localReviewScratch } from './bounded-scope.ts';
+import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 
 try {
@@ -96,11 +97,14 @@ try {
         },
         execute: (job) =>
           input.provider
-            ? executeProviderReview(job, {
-                directory: input.directory,
-                python: input.python,
-                provider: input.provider,
-              })
+            ? executeProviderReview(
+                { ...job, ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}) },
+                {
+                  directory: input.directory,
+                  python: input.python,
+                  provider: input.provider,
+                },
+              )
             : executeReview({
                 ...job,
                 ...(input.plan_login_file
@@ -119,6 +123,7 @@ try {
       parseJson(await readFile(join(destination, 'analysis.json'), 'utf8')),
     );
     const inventory = [];
+    const loginSecrets = await readPlanLoginSecrets(input.plan_login_file);
     for (const path of [
       'analysis.json',
       'report.html',
@@ -134,7 +139,8 @@ try {
       const body = await readFile(join(destination, path));
       if (
         body.includes(Buffer.from(input.model_nonce)) ||
-        (input.model_key && body.includes(Buffer.from(input.model_key)))
+        (input.model_key && body.includes(Buffer.from(input.model_key))) ||
+        loginSecrets.some((secret) => body.includes(Buffer.from(secret)))
       ) {
         throw new Error('Analysis output contains its forwarding nonce.');
       }

@@ -18,6 +18,7 @@ import { reader } from '../../supervision/capture/files.ts';
 import { localReviewScratch, localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
+import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { executeProviderReview } from '../review/provider/execute.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
@@ -229,6 +230,9 @@ try {
         scenarioId: trialRecordValue.scenario_id,
       });
     }
+    const loginSecrets = await readPlanLoginSecrets(
+      'plan_login_file' in input ? input.plan_login_file : undefined,
+    );
     for (const path of keep) {
       const body = await source.read(path);
       if (
@@ -236,7 +240,8 @@ try {
         body.length > 64 * 1024 ** 2 ||
         (input.protocol === 'controller_saved_judge_v1' &&
           (body.includes(Buffer.from(input.model_nonce)) ||
-            (input.model_key && body.includes(Buffer.from(input.model_key)))))
+            (input.model_key && body.includes(Buffer.from(input.model_key))) ||
+            loginSecrets.some((secret) => body.includes(Buffer.from(secret)))))
       ) {
         throw new Error(
           'Saved review evidence is missing, oversized or contains its forwarding nonce.',

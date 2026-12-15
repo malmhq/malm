@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ControllerOperationError } from './diagnostics.ts';
-import { cliPlanLoginPath, stagePlanLogin } from './plan-login.ts';
+import { cliPlanLoginPath, deliveredPlanLogin, stagePlanLogin } from './plan-login.ts';
 
 const executionId = '00000000-0000-4000-8000-000000000001';
 const token = `sk-ant-oat01-${'a'.repeat(80)}-plan-token-sentinel`;
@@ -85,4 +85,13 @@ test('an empty login fails as invalid rather than reaching the trial', async () 
       }),
     ),
   ).toStrictEqual('TRIAL_PLAN_SECRET_INVALID');
+});
+
+test('a plan login is delivered whichever sandbox runs the trial', async () => {
+  await writeLogin(token);
+  const directory = join(home, 'server', 'controller', 'run-3');
+  expect(await deliveredPlanLogin({ plan: 'claude-plan', executionId, directory })).toStrictEqual({
+    plan: 'claude-plan',
+    file: join(directory, 'claude-token'),
+  });
 });

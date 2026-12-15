@@ -1,4 +1,4 @@
-import { parseJson, type JsonValue } from './serialization/canonical-json.ts';
+import { isJsonObject, parseJson, type JsonValue } from './serialization/canonical-json.ts';
 
 const addJsonStrings = (secrets: Set<string>, parsed: JsonValue) => {
   const pending = [parsed];
@@ -29,6 +29,30 @@ export const secretRedactionValues = (values: string[]) => {
       continue;
     }
     addJsonStrings(secrets, parsed);
+  }
+  return [...secrets];
+};
+
+const planLoginTokenFields = ['access_token', 'refresh_token', 'id_token'];
+
+/**
+ * What to redact for a delivered plan login: the whole file and its credential fields only.
+ * The file also holds labels such as `auth_mode: "chatgpt"` that eval records legitimately
+ * contain, so it must not go through `secretRedactionValues`. A Claude login is one token.
+ */
+export const planLoginSecrets = (login: string) => {
+  const secrets = new Set([login.trim()].filter(Boolean));
+  try {
+    const parsed = parseJson(login);
+    const tokens = isJsonObject(parsed) ? parsed['tokens'] : undefined;
+    const fields = isJsonObject(tokens) ? planLoginTokenFields.map((name) => tokens[name]) : [];
+    for (const value of fields) {
+      if (typeof value === 'string' && value) {
+        secrets.add(value);
+      }
+    }
+  } catch {
+    // A Claude login is a bare token, not JSON.
   }
   return [...secrets];
 };

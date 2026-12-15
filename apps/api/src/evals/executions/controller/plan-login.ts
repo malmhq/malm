@@ -3,17 +3,15 @@ import { access, chmod, mkdir, open, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { setTimeout } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
-import { dockerSandboxProvider } from '@malm/contracts';
 import type { PlanAuth } from '@malm/eval-contracts';
-import { planDisplayName } from '@malm/eval-contracts';
+import { planCredentials, planDisplayName } from '@malm/eval-contracts';
 import { ControllerOperationError } from './diagnostics.ts';
 
 /** A plan login is one private file; larger is not a login. */
 const maximumLoginBytes = 64 * 1024;
 
 /** The file name the CLI writes for one plan kind under `MALM_HOME/server/plan-secrets`. */
-export const planLoginFileName = (plan: PlanAuth): string =>
-  plan === 'claude-plan' ? 'claude-token' : 'chatgpt-auth.json';
+export const planLoginFileName = (plan: PlanAuth): string => planCredentials[plan].stagedFile;
 
 /** The same MALM_HOME the CLI wrote to; Compose mounts it at this absolute path. */
 export const controllerMalmHome = (): string =>
@@ -73,24 +71,16 @@ const waitForCliPlanLogin = async (plan: PlanAuth, executionId: string) => {
   }
 };
 
-/**
- * The login a local Docker run delivers. A provider refuses a plan before this
- * point, so any other provider has no login to deliver.
- */
+/** The login every sandbox receives for a plan agent, staged where the run owns it. */
 export const deliveredPlanLogin = async ({
   plan,
-  provider,
   executionId,
   directory,
 }: {
   plan: PlanAuth;
-  provider: string;
   executionId: string;
   directory: string;
-}): Promise<{ plan: PlanAuth; file: string } | undefined> => {
-  if (provider !== dockerSandboxProvider) {
-    return undefined;
-  }
+}): Promise<{ plan: PlanAuth; file: string }> => {
   await waitForCliPlanLogin(plan, executionId);
   return { plan, file: await stagePlanLogin({ plan, executionId, directory }) };
 };

@@ -47,7 +47,7 @@ const assignmentShape = z
     /** A Harbor sandbox provider: the controller drives it one attempt at a time. */
     provider: providerSandboxSettingsSchema.optional(),
     /**
-     * The plan logins the controller delivers into a local Docker sandbox: each
+     * The plan logins the controller delivers into the sandbox: each
      * plan kind and the private host file the sandbox agent of that kind uploads.
      */
     plan_logins: z

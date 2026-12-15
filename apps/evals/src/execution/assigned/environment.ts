@@ -1,4 +1,10 @@
-import { parseJson, secretFilesSchema, secretRedactionValues } from '@malm/contracts';
+import { readFile } from 'node:fs/promises';
+import {
+  parseJson,
+  planLoginSecrets,
+  secretFilesSchema,
+  secretRedactionValues,
+} from '@malm/contracts';
 import type { EvalConfig, TrialRecord } from '@malm/eval-contracts';
 import {
   loadEvaluationEnvironment,
@@ -15,6 +21,7 @@ export const prepareExecutionEnvironment = async (
   attempts: TrialRecord[],
   assigned?: Record<string, string>,
   modelCredentials?: TrialModelCredential[],
+  planLogins: { file: string }[] = [],
 ) => {
   const configuredEnvironment = assigned ?? (await loadEvaluationEnvironment(directory)).values;
   const hostEnvironment = assigned ?? process.env;
@@ -40,10 +47,14 @@ export const prepareExecutionEnvironment = async (
     }
     secrets.push(value);
   }
+  const logins = await Promise.all(
+    planLogins.map(async (login) => planLoginSecrets(await readFile(login.file, 'utf8'))),
+  );
   return {
     configuredEnvironment,
     hostEnvironment,
     environment,
-    secrets: secretRedactionValues(secrets),
+    // A plan login is not expanded: its labels are not secrets.
+    secrets: [...new Set([...secretRedactionValues(secrets), ...logins.flat()])],
   };
 };

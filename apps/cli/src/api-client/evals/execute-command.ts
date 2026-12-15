@@ -16,13 +16,13 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warnings this run needs when its sandbox cannot hide the model key or the
- * plan login. They are printed before the submit and repeated in the result's
+ * The warnings this run needs when a credential is delivered into its sandbox: a plan
+ * login always, the model key where the sandbox has no header proxy. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
  * fails stops the submit: a quiet fallback to local Docker would run the trials
  * somewhere the user did not choose.
  */
-const sandboxWarnings = async (
+export const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
   plans: PlanAuth[],
   modelKey: boolean,
