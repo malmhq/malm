@@ -12,6 +12,7 @@ import { isJsonObject, parseJson } from '@malm/contracts';
 import {
   downloadResultSchema,
   executeResultSchema,
+  resultsAnalysisSchema,
   failureEnvelopeSchema,
   setupResultSchema,
   statusResultSchema,
@@ -89,6 +90,7 @@ export const baseEnvironment = (
   delete environment['ANTHROPIC_API_KEY_DUC'];
   delete environment['ANTHROPIC_API_KEY'];
   delete environment['E2B_API_KEY'];
+  delete environment['SLASH_INFRA_API_KEY'];
   delete environment['MALM_API_KEY'];
   delete environment['MALM_API_ORIGIN'];
   return { ...environment, MALM_HOME: home, ...extra };
@@ -422,4 +424,35 @@ export const downloadEvidence = async (
   });
   const result = downloadResultSchema.parse(requireSuccess('execution download', outcome));
   return { files: result.data.files };
+};
+
+/** Malm's own review of the saved trials; the new request waits for settled grades. */
+export const reviewExecution = async (loop: MalmLoop, trial: TrialIds): Promise<ResultsOutcome> => {
+  const outcome = await malmCommand(loop, {
+    label: 'execution-review',
+    args: [...accountArguments(), 'execution', 'review', ...executionArguments(trial)],
+    cwd: loop.repoRoot,
+    useApiKey: true,
+  });
+  return { code: outcome.code, failure: outcome.code === 0 ? null : describeFailure(outcome) };
+};
+
+/** The analysis state `execution results` reports, polled until it is final or the deadline passes. */
+export const waitForAnalysis = async (loop: MalmLoop, trial: TrialIds): Promise<string> => {
+  const deadline = Date.now() + loop.timeoutMs;
+  for (;;) {
+    const outcome = await malmCommand(loop, {
+      label: 'execution-analysis',
+      args: [...accountArguments(), 'execution', 'results', trial.execution],
+      cwd: loop.repoRoot,
+      useApiKey: true,
+    });
+    const state =
+      resultsAnalysisSchema.parse(requireSuccess('execution results', outcome)).data.analysis
+        ?.state ?? 'none';
+    if (state === 'completed' || state === 'failed' || Date.now() >= deadline) {
+      return state;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
 };

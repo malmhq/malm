@@ -14,6 +14,8 @@ import {
   executeEvaluation,
   executionStatus,
   resultsCheck,
+  reviewExecution,
+  waitForAnalysis,
   setupEvaluation,
   waitForSettled,
   type MalmLoop,
@@ -310,6 +312,7 @@ const rowsForPassing = async (
       observed: { ...emptyObservation(), status: outcome.status, resultsExit: outcome.resultsExit },
       actual: describeResultsExit(outcome.resultsExit, outcome.resultsFailure),
     }),
+    await rowForReview(run, outcome),
     toRow(run, {
       check: checkOf(run, 'model-key'),
       observed: { ...emptyObservation(), modelKeyFound: outcome.keyFound },
@@ -324,6 +327,33 @@ const rowsForPassing = async (
       actual: problems === null ? 'passing trial did not pass' : describeEvidence(problems),
     }),
   ];
+};
+
+/** Malm's own review, then the analysis the passing execution produced. */
+const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
+  if (outcome.resultsExit !== 0) {
+    return toRow(run, {
+      check: checkOf(run, 'review'),
+      observed: emptyObservation(),
+      actual: 'passing trial did not pass',
+    });
+  }
+  try {
+    const review = await reviewExecution(run.loop, outcome.trial);
+    await waitForSettled(run.loop, outcome.trial);
+    const analysisState = await waitForAnalysis(run.loop, outcome.trial);
+    return toRow(run, {
+      check: checkOf(run, 'review'),
+      observed: { ...emptyObservation(), reviewExit: review.code, analysisState },
+      actual: `review ${review.failure ?? 'accepted'}, analysis ${analysisState}`,
+    });
+  } catch (error) {
+    return toRow(run, {
+      check: checkOf(run, 'review'),
+      observed: emptyObservation(),
+      actual: describeError(error),
+    });
+  }
 };
 
 const rowsForResults = async (
@@ -462,7 +492,7 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   const rows: Row[] = [];
   run.notify(`Passing trial ${passing.pick.name}`);
   rows.push(
-    ...(await attempt(run, ['passing', 'model-key', 'evidence'], () =>
+    ...(await attempt(run, ['passing', 'review', 'model-key', 'evidence'], () =>
       rowsForPassing(run, passing),
     )),
   );

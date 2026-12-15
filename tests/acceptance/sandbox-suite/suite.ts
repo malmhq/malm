@@ -3,9 +3,9 @@
  * a check result reads. Everything here is pure, so the plan mode and the unit
  * tests exercise the same selection and result logic the real suite uses.
  *
- * Issue #144 step 3. Local Docker and E2B are the sandboxes this suite drives:
- * Docker's sandboxes are containers on this machine, and E2B's are listed and
- * inspected through the provider's own API. Malm offers no other sandbox.
+ * Issue #144 step 3. Docker, E2B and SlashInfra are the sandboxes this suite
+ * drives: Docker's are containers on this machine, and a hosted provider's are
+ * listed and inspected through its own API. Malm offers no other sandbox.
  */
 import { parseArgs } from 'node:util';
 
@@ -28,7 +28,7 @@ export const trialContainerLabel = 'com.malm.evaluation-run';
 export const providerExecutionLabel = 'malm.io/execution';
 
 /** The only names the suite may read from the repo `.env` or the environment. */
-export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY'] as const;
+export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY', 'SLASH_INFRA_API_KEY'] as const;
 export type SuiteKeyName = (typeof suiteKeyNames)[number];
 
 /**
@@ -59,6 +59,12 @@ export const sandboxes: readonly Sandbox[] = [
     providerKeyEnv: 'E2B_API_KEY',
     modelKey: 'absent',
     modelKeyReason: 'The provider proxy adds the key to model calls, so the sandbox holds nothing.',
+  },
+  {
+    name: 'slashinfra',
+    providerKeyEnv: 'SLASH_INFRA_API_KEY',
+    modelKey: 'absent',
+    modelKeyReason: 'The header proxy adds the key to model calls, so the sandbox holds nothing.',
   },
 ];
 
@@ -98,7 +104,7 @@ type ParsedArguments =
 
 export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
 
-Runs the shared sandbox checks with one command. Supported: docker, e2b.
+Runs the shared sandbox checks with one command. Supported: docker, e2b, slashinfra.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})
@@ -181,7 +187,15 @@ export const parseSuiteArguments = (argv: readonly string[]): ParsedArguments =>
 };
 
 export type SuiteCheckId =
-  'passing' | 'failing' | 'mcp' | 'cancel' | 'rerun' | 'model-key' | 'evidence' | 'leftovers';
+  | 'passing'
+  | 'review'
+  | 'failing'
+  | 'mcp'
+  | 'cancel'
+  | 'rerun'
+  | 'model-key'
+  | 'evidence'
+  | 'leftovers';
 
 export type SuiteCheck = {
   readonly id: SuiteCheckId;
@@ -196,6 +210,12 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     label: 'passing trial',
     evalName: 'claude-cli-npm',
     expected: 'checks pass (exit 0)',
+  },
+  {
+    id: 'review',
+    label: 'review and analysis',
+    evalName: 'claude-cli-npm',
+    expected: 'review accepted (exit 0), analysis completed',
   },
   {
     id: 'failing',
@@ -252,6 +272,8 @@ export type Observation = {
   readonly leftoverSandboxes: number | null;
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
   readonly attemptsSeen: number | null;
+  readonly reviewExit: number | null;
+  readonly analysisState: string | null;
 };
 
 export const emptyObservation = (): Observation => ({
@@ -261,6 +283,8 @@ export const emptyObservation = (): Observation => ({
   evidenceProblems: null,
   leftoverSandboxes: null,
   attemptsSeen: null,
+  reviewExit: null,
+  analysisState: null,
 });
 
 const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
@@ -278,11 +302,14 @@ const rerunVerdict = (observed: Observation): Verdict =>
   observed.status === 'completed' && observed.attemptsSeen === 2 ? 'ok' : 'bad';
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
+const reviewVerdict = (observed: Observation): Verdict =>
+  observed.reviewExit === 0 && observed.analysisState === 'completed' ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
   observed.leftoverSandboxes === 0 ? 'ok' : 'bad';
 
 const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) => Verdict> = {
   passing: (observed) => resultsVerdict(observed, 0),
+  review: (observed) => reviewVerdict(observed),
   failing: (observed) => resultsVerdict(observed, 2),
   mcp: (observed) => resultsVerdict(observed, 0),
   cancel: (observed) => statusVerdict(observed),

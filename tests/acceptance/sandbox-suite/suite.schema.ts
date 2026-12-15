@@ -34,3 +34,16 @@ export const evidenceReceiptSchema = z.looseObject({
     files: z.array(z.looseObject({ path: z.string(), bytes: z.number().int().nonnegative() })),
   }),
 });
+
+/** `execution results` carries the analysis the execution ran; the check reads only its state. */
+export const resultsAnalysisSchema = envelope(
+  z.looseObject({ analysis: z.looseObject({ state: z.string() }).nullable() }),
+);
+
+/** SlashInfra's token, VM and VM-list responses, as the suite reads them. */
+export const vmSchema = z.looseObject({ id: z.string(), url: z.string() });
+export const tokenSchema = z.looseObject({ access_token: z.string() });
+export const pageSchema = z.looseObject({
+  svms: z.array(vmSchema),
+  next_cursor: z.string().nullable(),
+});

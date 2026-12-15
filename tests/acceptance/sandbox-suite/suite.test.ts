@@ -119,10 +119,11 @@ describe('sandbox selection', () => {
 });
 
 describe('checks', () => {
-  test('all eight checks appear in the documented order', () => {
+  test('all nine checks appear in the documented order', () => {
     const ids = suiteChecks(loadingSandbox()).map((check) => check.id);
     expect(ids).toStrictEqual([
       'passing',
+      'review',
       'failing',
       'mcp',
       'cancel',
