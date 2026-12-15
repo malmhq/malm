@@ -17,19 +17,6 @@ export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
 });
 
-export const showSchema = z.looseObject({
-  execution: z.looseObject({
-    status: z.string(),
-    stage: z.string(),
-    stages: z.looseObject({
-      trials: z.looseObject({ state: z.string() }),
-      review: z.looseObject({ state: z.string() }),
-      analysis: z.looseObject({ state: z.string() }),
-    }),
-    verdict: z.string().nullish(),
-  }),
-});
-
 export const resultsSchema = z.looseObject({ verdict: z.string().nullish() });
 export const downloadSchema = z.looseObject({ complete: z.boolean() });
 
