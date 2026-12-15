@@ -115,10 +115,12 @@ provider's API key as a `sandbox` secret, then select it:
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.
 - `malm sandboxes use docker` goes back to local Docker.
+- An authenticated HTTP MCP server does not run on E2B or SlashInfra yet. Run
+  those evals in local Docker.
 
 ## Run trials on E2B
 
-Export your E2B API key as `E2B_API_KEY`, then:
+Create an API key in the E2B dashboard and export it as `E2B_API_KEY`, then:
 
 ```bash
 malm secrets add e2b --use sandbox --from-env E2B_API_KEY
@@ -165,9 +167,6 @@ malm sandboxes use slashinfra --secret slashinfra
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
   `malm eval execute --dry-run` fails with the same code, or with "is not a Secret" when
   `env` names the key without a Secret.
-- An authenticated HTTP MCP server does not run on E2B or SlashInfra yet: the
-  sandbox has no local MCP forwarder, and an authenticated interface is wired
-  through one. Run those evals in local Docker for now.
 
 ## Errors
 
