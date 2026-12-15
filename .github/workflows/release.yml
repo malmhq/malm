@@ -101,6 +101,16 @@ jobs:
       push: true
       ref: ${{ needs.release.outputs.release_sha }}
 
+  # Real-model check of the exact release commit on local Docker. A failure
+  # blocks `publish`. It reads its model key from the `canary` environment.
+  canary:
+    needs: [release, verify-approval-gate]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/canary.yml
+    with:
+      ref: ${{ needs.release.outputs.release_sha }}
+
   # Packs the CLI with the released server-images.json. This job holds no
   # publish credentials.
   package:
@@ -146,7 +156,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: [release, verify-approval-gate, package]
+    needs: [release, verify-approval-gate, package, canary]
     concurrency:
       group: public-release
       cancel-in-progress: false

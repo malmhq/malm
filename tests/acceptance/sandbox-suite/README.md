@@ -3,8 +3,10 @@
 One command runs the same checks against a chosen sandbox. Local Docker and E2B
 are the sandboxes it drives: Harbor starts Docker's trial containers in the
 daemon on this machine, and E2B's sandboxes are listed, probed and waited out
-through E2B's own API. Malm offers no other sandbox. It is a manual, local suite: it spends
-model tokens, starts the Compose server and must never run in CI.
+through E2B's own API. Malm offers no other sandbox. It spends model tokens and starts the
+Compose server, so it never runs per change. The release workflow runs it on local Docker through
+`.github/workflows/canary.yml` (the `canary` environment holds the key), and you can start that
+workflow by hand from the Actions tab.
 
 ## What it checks
 

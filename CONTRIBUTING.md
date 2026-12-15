@@ -208,12 +208,17 @@ the one `Release CLI` run (`.github/workflows/release.yml`, dispatched from `mai
 builds and pushes the images, writes the image manifest, then publishes to npm.
 
 1. On the Release Please PR's branch, run **Release dry run** by hand and wait for green.
-   (Release Please PRs don't trigger it automatically.)
+   (Release Please PRs don't trigger it automatically.) Also run Malm on Malm by hand
+   (`tests/acceptance/malm-on-malm`) and put its result in the release notes.
 2. Merge the release PR. Release Please creates the `vX.Y.Z` tag and a draft release,
    and starts the run.
-3. Approve the `publish` job when it asks. It never starts, and the run shows no npm
+3. Approve the `canary` job when it asks for the `canary` environment. It runs the sandbox suite
+   with a real model key on local Docker, and a failure blocks `publish`. Run the same workflow
+   by hand from the Actions tab to check a ref earlier. The owner creates the environment with
+   required reviewers and the `ANTHROPIC_API_KEY` secret.
+4. Approve the `publish` job when it asks. It never starts, and the run shows no npm
    step, until you approve; cancelling the run while it waits stops the release there.
-4. Check `npm view @malmhq/malm@X.Y.Z` and the GitHub release assets.
+5. Check `npm view @malmhq/malm@X.Y.Z` and the GitHub release assets.
 
 The image build fails the run when a runtime image layer is uncompressed.
 
