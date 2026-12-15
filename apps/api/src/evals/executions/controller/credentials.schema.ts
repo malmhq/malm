@@ -49,7 +49,7 @@ export const controllerModelNonceFactSchema = z
   })
   .loose();
 
-/** The model key a delivered sandbox received, kept so capture redacts what the container held. */
+/** The model key or plan login a delivered sandbox received, kept so capture redacts what the container held. */
 export const controllerDeliveredKeyFactSchema = z
   .object({ key: z.string().min(1).max(65536) })
   .strict();

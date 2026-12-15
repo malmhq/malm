@@ -1,6 +1,7 @@
 """The launcher accepts Harbor's stock environments by name and keeps the model key out."""
 
 import signal
+from collections import deque
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -102,6 +103,25 @@ class ProviderCredentialTest(unittest.TestCase):
         module.require_provider_model_rule(settings, [api_key])
         with self.assertRaisesRegex(RuntimeError, 'model secret rule'):
             module.require_provider_model_rule({**settings, 'model_secret': None}, [api_key])
+
+    def test_a_mixed_job_needs_a_rule_only_when_this_attempt_runs_the_api_key_agent(self):
+        settings = {'sandbox_timeout_sec': 3600, 'labels': {}, 'model_secret': None}
+        plan = AgentConfig(
+            import_path='malm_agents:DirectClaudeCode',
+            model_name='m',
+            kwargs={'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token'},
+        )
+        api_key = AgentConfig(
+            import_path='malm_agents:DirectCodex',
+            model_name='m',
+            kwargs={'direct_credential': {'source': 'K', 'target': 'K'}},
+        )
+        agents = [plan, api_key]
+        plan_attempt = {('task', 0): deque([{}]), ('task', 1): deque()}
+        module.require_provider_model_rule(settings, module.assigned_agents(agents, plan_attempt))
+        key_attempt = {('task', 0): deque(), ('task', 1): deque([{}])}
+        with self.assertRaisesRegex(RuntimeError, 'model secret rule'):
+            module.require_provider_model_rule(settings, module.assigned_agents(agents, key_attempt))
 
     def test_a_plan_only_provider_run_needs_no_proxy_rule(self):
         settings = {'sandbox_timeout_sec': 3600, 'labels': {}, 'model_secret': None}

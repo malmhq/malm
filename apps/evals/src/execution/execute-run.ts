@@ -50,7 +50,7 @@ export type ExecuteOptions = {
   taskEnforcement?: z.infer<typeof taskEnforcementSchema>;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: ProviderSandboxSettings;
-  /** The plan logins a local Docker trial uploads, from the controller's private copies. */
+  /** The plan logins every trial sandbox receives, from the controller's private copies. */
   planLogins?: { plan: PlanAuth; file: string }[];
   onAgentActivity?: (event: ControllerAgentActivity) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
@@ -138,6 +138,7 @@ const prepareExecution = async (run: ExecutionState) => {
     run.scheduled,
     options.environment,
     options.modelCredentials,
+    options.planLogins,
   );
   run.prepared = prepared;
   run.secrets = prepared.secrets;

@@ -8,7 +8,7 @@ import type { providerReviewSandboxSchema } from '@malm/eval-contracts';
 import { evidenceDigest } from '../../../evidence/review/package-evidence.ts';
 import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
 import { evaluationRuntimeFile } from '../../../runtime-file.ts';
-import { acquireReviewCredentials } from '../credentials.ts';
+import { acquireReviewCredentials, readPlanLoginSecrets } from '../credentials.ts';
 import { reviewBackendResultSchema } from '../review-runtime.schema.ts';
 import type { ReviewBackendResult, ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { readReviewerLogs } from '../read-reviewer-logs.ts';
@@ -62,7 +62,8 @@ const adapterRequest = async (
       reasoning_effort: input.reasoningEffort ?? null,
     },
     model_environment: placeholderEnvironment(
-      acquireReviewCredentials(input.reviewer, input.credential).environment,
+      acquireReviewCredentials(input.reviewer, input.credential, input.planLogin !== undefined)
+        .environment,
     ),
     ...(input.submissions
       ? { submissions: { count: input.submissions.count, schema: input.submissions.schema } }
@@ -144,7 +145,12 @@ export const executeProviderReview = async (
   input: ReviewExecutionInput,
   options: { directory: string; python: string; provider: ProviderSandbox },
 ): Promise<ReviewBackendResult> => {
-  const credentials = acquireReviewCredentials(input.reviewer, input.credential);
+  const credentials = acquireReviewCredentials(
+    input.reviewer,
+    input.credential,
+    input.planLogin !== undefined,
+  );
+  credentials.secrets.push(...(await readPlanLoginSecrets(input.planLogin)));
   const redact = createDiagnosticRedactor(credentials.secrets, 'structured');
   input.signal?.throwIfAborted();
   await mkdir(options.directory, { recursive: true, mode: 0o700 });

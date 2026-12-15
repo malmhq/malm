@@ -27,7 +27,7 @@ export type WriteJobInput = {
   securityProfile?: z.infer<typeof nativeSecurityProfileSchema>;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: z.infer<typeof providerSandboxSettingsSchema>;
-  /** The plan logins a local Docker trial uploads into its sandbox, one per plan its agents name. */
+  /** The plan logins every trial sandbox receives, one per plan its agents name. */
   planLogins?: { plan: PlanAuth; file: string }[];
   agentIndexes?: number[];
   /** Harbor writes its job/trial evidence here directly, including while trials are active. */

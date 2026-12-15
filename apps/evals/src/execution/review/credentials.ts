@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { secretRedactionValues } from '@malm/contracts';
 import type { EvalAgent } from '@malm/eval-contracts';
 
 const providerKeys = new Map([
@@ -36,3 +38,9 @@ export const acquireReviewCredentials = (reviewer: EvalAgent, credential: string
   }
   return { environment: { [key]: credential }, secrets: [credential] };
 };
+
+/** A delivered plan login, whole and as each token inside it, so output can be redacted by value. */
+export const readPlanLoginSecrets = async (planLogin: string | undefined) =>
+  planLogin === undefined
+    ? []
+    : secretRedactionValues([(await readFile(planLogin, 'utf8')).trim()]);

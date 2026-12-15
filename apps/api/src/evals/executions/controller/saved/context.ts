@@ -31,8 +31,10 @@ export type SavedActionContext = SavedHost & {
   trialUnit: (trial: string) => string;
   /** The organization's sandbox route captured when the action started. */
   sandboxMode: ControllerSandboxMode;
-  /** The provider a review runs in; null for local Docker. */
+  /** The provider a review runs in; null when its sandbox has no header proxy. */
   sandboxProvider: string | null;
+  /** Whether the sandbox's header proxy keeps an API key outside it. */
+  sandboxHeaderProxy: boolean;
   /** Every site proves its child stopped and retires orphans a crash left behind. */
   confirm: (unit: string) => ReturnType<typeof controllerHostProof>;
 };

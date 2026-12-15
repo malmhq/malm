@@ -7,8 +7,7 @@ import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
-import { credentialDelivery, planDisplayName } from '@malm/eval-contracts';
-import { sandboxHeaderProxy } from '@malm/contracts';
+import { planDisplayName } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
@@ -31,12 +30,7 @@ export const sandboxWarnings = async (
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKey &&
-      credentialDelivery('api-key', {
-        headerProxy: sandboxHeaderProxy[settings.selection.provider],
-      }) === 'delivered'
-        ? modelKeyInSandboxWarning(settings.selection.provider)
-        : null,
+      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
       planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {

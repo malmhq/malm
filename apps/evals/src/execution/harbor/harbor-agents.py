@@ -244,7 +244,7 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         self, *args, mounted_oauth_token_path=None, plan_login_file=None, **kwargs
     ):
         self._mounted_oauth_token_path = mounted_oauth_token_path
-        # A local Docker trial uploads this host file.
+        # Every sandbox uploads this host file.
         self._plan_login_file = plan_login_file
         self._workdir = None
         super().__init__(*args, **kwargs)
@@ -335,7 +335,7 @@ class PreparedCodex(DirectModelCredential, Codex):
         self, *args, mcp_env_vars=None, mounted_auth_json_path=None, plan_login_file=None, **kwargs
     ):
         # A ChatGPT plan run reads the access-token-only auth.json mounted in the pod,
-        # or uploaded into a local Docker trial from this host file.
+        # or uploaded into the sandbox from this host file.
         self._mounted_auth_json_path = mounted_auth_json_path
         self._plan_login_file = plan_login_file
         super().__init__(*args, **kwargs)

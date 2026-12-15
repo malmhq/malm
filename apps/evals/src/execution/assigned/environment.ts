@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { parseJson, secretFilesSchema, secretRedactionValues } from '@malm/contracts';
 import type { EvalConfig, TrialRecord } from '@malm/eval-contracts';
 import {
@@ -15,6 +16,7 @@ export const prepareExecutionEnvironment = async (
   attempts: TrialRecord[],
   assigned?: Record<string, string>,
   modelCredentials?: TrialModelCredential[],
+  planLogins: { file: string }[] = [],
 ) => {
   const configuredEnvironment = assigned ?? (await loadEvaluationEnvironment(directory)).values;
   const hostEnvironment = assigned ?? process.env;
@@ -39,6 +41,9 @@ export const prepareExecutionEnvironment = async (
       throw new Error('An assigned per-trial model credential is unavailable.');
     }
     secrets.push(value);
+  }
+  for (const login of planLogins) {
+    secrets.push((await readFile(login.file, 'utf8')).trim());
   }
   return {
     configuredEnvironment,

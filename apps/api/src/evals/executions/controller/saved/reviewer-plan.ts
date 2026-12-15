@@ -47,7 +47,7 @@ export type SavedReviewerPlan = {
   model: Awaited<ReturnType<typeof reviewerModel>> | null;
   reviewer: null;
   local: boolean;
-  /** The private login a controller-local plan reviewer mounts. */
+  /** The private login a controller-local plan reviewer mounts; a provider reviewer uploads it. */
   planLogin?: string;
 };
 

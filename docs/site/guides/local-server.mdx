@@ -98,7 +98,7 @@ malm sandboxes use e2b --secret e2b
 
 ## Plan logins
 
-A Claude plan or ChatGPT plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`). On local Docker the trial can read the delivered login, so Malm warns about it when a plan run is submitted. A hosted sandbox provider refuses a plan run. See [Sandboxes](/reference/sandboxes#plan-logins).
+A Claude plan or ChatGPT plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 

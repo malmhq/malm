@@ -1,8 +1,8 @@
 import type { Database } from '../../../../database/connection.ts';
-import { dockerSandboxProvider } from '@malm/contracts';
 import { readSandboxSelection } from '../../../../sandboxes/service.ts';
 import type { SandboxSelection } from '@malm/contracts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
+import { sandboxProviderProfile } from './provider-profile.ts';
 
 /**
  * The organization's sandbox choice under the controller's own tenant scope. The
@@ -27,18 +27,24 @@ export type ControllerSandboxMode = 'local';
  */
 export type ControllerSandboxRoute = {
   mode: ControllerSandboxMode;
-  /** The provider a review or analysis runs in; null for local Docker. */
+  /** The provider a review or analysis runs in; null when its sandbox has no header proxy. */
   provider: string | null;
+  /** The sandbox's one credential fact: whether an API key can stay outside it. */
+  headerProxy: boolean;
 };
 
 export const readControllerSandboxRoute = async (
   pool: Database,
   orgId: string,
 ): Promise<ControllerSandboxRoute> => {
-  const selection = await readControllerSandboxSelection(pool, orgId);
-  // Local Docker has no provider proxy: its review keeps the local container.
-  return {
-    mode: 'local',
-    provider: selection.provider === dockerSandboxProvider ? null : selection.provider,
-  };
+  return controllerSandboxRoute((await readControllerSandboxSelection(pool, orgId)).provider);
+};
+
+/**
+ * A sandbox with no header proxy cannot hold the key outside it: its review keeps the local
+ * container, where the key is delivered like a trial's.
+ */
+export const controllerSandboxRoute = (provider: string): ControllerSandboxRoute => {
+  const { headerProxy } = sandboxProviderProfile(provider);
+  return { mode: 'local', provider: headerProxy ? provider : null, headerProxy };
 };

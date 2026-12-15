@@ -11,7 +11,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { readControllerFact, optionalControllerFact, saveControllerFact } from '../state.ts';
 import { controllerRuntimeLocation } from '../runtime/paths.ts';
 import { runBoundedChild } from '../runtime/child.ts';
-import { readDeliveredModelKeys } from '../runtime/provider-runtime.ts';
+import { deliveredRedactionValues } from '../runtime/provider-runtime.ts';
 import { readCaptureOutcome } from './outcome.ts';
 import { readControllerCaptureWork } from './work.ts';
 import { controllerRuntimeExitSchema } from './capture.schema.ts';
@@ -114,8 +114,7 @@ const sealProviderCapture = async (
   const { identity } = await captureIdentity(config, subject, outcome.result.status);
   const redaction = await readCaptureSecrets(config, root, undefined);
   // The key a delivered sandbox received is redacted like a trial secret, so evidence can be checked.
-  const delivered = await readDeliveredModelKeys(root);
-  const secrets = [...redaction.secrets, ...delivered];
+  const secrets = [...redaction.secrets, ...(await deliveredRedactionValues(root))];
   const { ephemeralSecrets } = redaction;
   const invocation = controllerCaptureInvocationSchema.parse({
     protocol: 'controller_capture_v1',

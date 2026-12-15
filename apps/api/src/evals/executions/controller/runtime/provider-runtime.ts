@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
+import { secretRedactionValues } from '@malm/contracts';
 import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
@@ -96,19 +97,19 @@ export const deliveredModelKey = async ({
 const deliveredKeyFile = /^delivered-model-key-[0-9a-f]{64}\.json$/u;
 
 /**
- * The key a delivered sandbox received stays on the controller's private disk with the
+ * The key or plan login a delivered sandbox received stays on the controller's private disk with the
  * attempt, so capture redacts what the container held even after the organization's
  * secret is rotated or deleted. A retry with a rotated key adds a second file.
  */
-const recordDeliveredModelKey = async (root: string, key: string) => {
+export const recordDeliveredModelKey = async (root: string, key: string) => {
   if (key) {
     const name = `delivered-model-key-${createHash('sha256').update(key).digest('hex')}.json`;
     await saveControllerFact(join(root, name), { key });
   }
 };
 
-/** Every key the attempt's sandboxes were launched with; empty when none was delivered. */
-export const readDeliveredModelKeys = async (root: string) => {
+/** Every key or plan login the attempt's sandboxes were launched with; empty when none was delivered. */
+const readDeliveredModelKeys = async (root: string) => {
   const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));
   return Promise.all(
     names.map(
@@ -116,6 +117,10 @@ export const readDeliveredModelKeys = async (root: string) => {
     ),
   );
 };
+
+/** What capture and settlement redact: each delivered value, and every token inside a JSON login. */
+export const deliveredRedactionValues = async (root: string) =>
+  secretRedactionValues(await readDeliveredModelKeys(root));
 
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may

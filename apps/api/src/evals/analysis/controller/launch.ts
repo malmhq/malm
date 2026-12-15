@@ -1,4 +1,9 @@
-import { analysisExecutionSchema, evalAgentPlan, type PlanAuth } from '@malm/eval-contracts';
+import {
+  analysisExecutionSchema,
+  evalAgentDelivery,
+  evalAgentPlan,
+  type PlanAuth,
+} from '@malm/eval-contracts';
 import { analysisOutputSchema } from './controller.schema.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { analystChildInput, localAnalystPlanLogin } from './route.ts';
@@ -57,17 +62,14 @@ const executeAnalyst = async (
   job.workSignal.throwIfAborted();
   const provider = await analystProvider(job);
   try {
-    // A local container has no proxy to swap the nonce, so it carries the model key like a trial.
-    const modelKey =
-      provider || planLogin
-        ? ''
-        : await deliveredModelKey({
-            config: job.runtime,
-            pool: job.pool,
-            scope: job.scope,
-            agent: job.row.reviewer_agent,
-            delivery: 'delivered',
-          });
+    // A sandbox with no header proxy cannot swap the nonce, so its container carries the model key like a trial.
+    const modelKey = await deliveredModelKey({
+      config: job.runtime,
+      pool: job.pool,
+      scope: job.scope,
+      agent: job.row.reviewer_agent,
+      delivery: evalAgentDelivery(job.row.reviewer_agent, { headerProxy: job.sandboxHeaderProxy }),
+    });
     const invocation = analysisExecutionSchema.parse({
       ...prepared.frozen.invocation,
       protocol: 'analysis_execute_v1',

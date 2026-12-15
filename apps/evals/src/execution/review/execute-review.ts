@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { parseJson } from '@malm/contracts';
 import { createDiagnosticRedactor } from '../../evidence/utils/diagnostic-redactor.ts';
-import { acquireReviewCredentials } from './credentials.ts';
+import { acquireReviewCredentials, readPlanLoginSecrets } from './credentials.ts';
 import { readReviewerLogs } from './read-reviewer-logs.ts';
 import { ReviewCleanupError, openReviewNetwork } from './runtime/network.ts';
 import { reviewTimeouts } from './limits.ts';
@@ -51,6 +51,7 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
       input.credential,
       input.planLogin !== undefined,
     );
+    credentials.secrets.push(...(await readPlanLoginSecrets(input.planLogin)));
     input.signal?.throwIfAborted();
     await mkdir(join(scratch, 'review'), { mode: 0o700 });
     await mkdir(join(scratch, 'request'), { mode: 0o700 });

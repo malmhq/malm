@@ -105,6 +105,13 @@ def plan_agent_for_trial(planned_agent):
     return planned_agent.model_copy(deep=True)
 
 
+def assigned_agents(agents, selected):
+    """The configured agents this attempt runs; the job config lists every agent of the evaluation."""
+    return [agent for index, agent in enumerate(agents) if any(
+        queue for (_scenario, agent_index), queue in selected.items() if agent_index == index
+    )]
+
+
 def require_provider_model_rule(settings, agents):
     """An API-key agent in a provider sandbox holds only a placeholder; refuse a run with no rule to fill it."""
     if settings['model_secret'] is None and not all(is_plan_agent(agent) for agent in agents):
@@ -215,11 +222,12 @@ async def main():
         provider_settings = environment_module.read_provider_settings(
             config.environment.kwargs.get('malm_provider')
         )
-        require_provider_model_rule(provider_settings, config.agents)
         os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
     elif kind in ('docker', 'local'):
         provider_settings = stock_docker_settings(config, kind, environment_module)
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
+    if provider:
+        require_provider_model_rule(provider_settings, assigned_agents(config.agents, selected))
     install_sigterm_handler()
 
     # Harbor 0.22.0 builds a Cartesian matrix; narrow its plan before any trial starts.
