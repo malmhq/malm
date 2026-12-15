@@ -55,17 +55,16 @@ export const registerExecutionResults = (
   executions
     .command('results')
     .description('Read verified grades; completed execution alone is not a passing result')
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
-    .requiredOption('--execution <id>', 'Execution ID')
+    .argument('<execution-id>', 'Execution ID')
     .option('--check', 'CI verdict: 0 passed, 2 failed checks, 3 incomplete or failed execution')
     .option('--timeout <seconds>', 'Optional whole-read deadline in seconds')
-    .action(async (query: z.input<typeof resultOptionsSchema>) => {
-      const result = await readResults(account(), query);
+    .action(async (execution: string, query: z.input<typeof resultOptionsSchema>) => {
+      const result = await readResults(account(), { ...query, execution });
       printResult(result.data, mode(), {
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
-          : `Run malm analysis list --evaluation ${query.evaluation} --execution ${query.execution} to find the analysis of these results.`,
+          : `Run malm analysis list --evaluation ${result.data.evaluation_id} --execution ${execution} to find the analysis of these results.`,
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],

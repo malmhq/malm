@@ -125,7 +125,6 @@ test('the recovery hint names the first trial whose final verdict is incomplete'
   boundary.request.mockReset();
   const { hash } = fixture(['passed', 'incomplete']);
   const result = await readResults(account, {
-    evaluation: ids.evaluation,
     execution: ids.execution,
     check: true,
   });
@@ -156,7 +155,6 @@ test('a fully passed execution gives no recovery hint or result page read', asyn
   boundary.request.mockReset();
   fixture(['passed', 'passed']);
   const result = await readResults(account, {
-    evaluation: ids.evaluation,
     execution: ids.execution,
     check: true,
   });
@@ -171,7 +169,6 @@ test('an incomplete trial without independent reviews gets no judge hint', async
   boundary.request.mockReset();
   fixture(['passed', 'incomplete'], false);
   const result = await readResults(account, {
-    evaluation: ids.evaluation,
     execution: ids.execution,
     check: true,
   });

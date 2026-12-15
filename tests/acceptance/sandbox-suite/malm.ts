@@ -334,18 +334,18 @@ const executionArguments = (trial: TrialIds): readonly string[] => [
 export const executionStatus = async (loop: MalmLoop, trial: TrialIds): Promise<string> => {
   const outcome = await malmCommand(loop, {
     label: 'execution-status',
-    args: [...accountArguments(), 'execution', 'watch', ...executionArguments(trial), '--once'],
+    args: [...accountArguments(), 'execution', 'show', trial.execution],
     cwd: loop.repoRoot,
     useApiKey: true,
     timeoutMs: 120_000,
   });
-  return statusResultSchema.parse(requireSuccess('execution watch', outcome)).data.execution.status;
+  return statusResultSchema.parse(requireSuccess('execution show', outcome)).data.status;
 };
 
 export const cancelExecution = async (loop: MalmLoop, trial: TrialIds): Promise<void> => {
   const outcome = await malmCommand(loop, {
     label: 'execution-cancel',
-    args: [...accountArguments(), 'execution', 'cancel', ...executionArguments(trial)],
+    args: [...accountArguments(), 'execution', 'cancel', trial.execution],
     cwd: loop.repoRoot,
     useApiKey: true,
   });
@@ -359,8 +359,9 @@ export const waitForSettled = async (loop: MalmLoop, trial: TrialIds): Promise<v
     args: [
       ...accountArguments(),
       'execution',
-      'watch',
-      ...executionArguments(trial),
+      'show',
+      trial.execution,
+      '--watch',
       '--interval',
       '5',
       '--timeout',
@@ -394,7 +395,7 @@ export const readResultsOutcome = (stdout: string, code: number): ResultsOutcome
 export const resultsCheck = async (loop: MalmLoop, trial: TrialIds): Promise<ResultsOutcome> => {
   const outcome = await malmCommand(loop, {
     label: 'execution-results',
-    args: [...accountArguments(), 'execution', 'results', ...executionArguments(trial), '--check'],
+    args: [...accountArguments(), 'execution', 'results', trial.execution, '--check'],
     cwd: loop.repoRoot,
     useApiKey: true,
   });

@@ -17,10 +17,8 @@ vi.mock('../results/results.ts', () => ({
 }));
 
 import { statusProgressLine, statusDetailFields } from './status.ts';
-import { watchExecution } from './watch.ts';
 
 const id = '20000000-0000-4000-8000-000000000001';
-const account = { profile: 'fixture', allowLoopbackHttp: false };
 const status = {
   observed_at: '2026-11-24T10:00:00.000Z',
   stage: 'running' as const,
@@ -211,137 +209,6 @@ test('Status detail names a failed report instead of claiming readiness', () => 
     ['Report', 'Ready · failed'],
     ['Waiting', 'Trial evidence capture is still pending. (2 trials)'],
   ]);
-});
-
-test('watch preserves timeout and same-request continuation', async () => {
-  const observed: unknown[] = [];
-  const reading = watchExecution(
-    account,
-    { evaluation: id, execution: id, timeout: 1 },
-    {
-      onUpdate: (update) => {
-        observed.push(update.status_detail);
-      },
-    },
-  );
-  const result = await reading;
-  expect(boundary.execution).toHaveBeenCalledTimes(1);
-  expect(boundary.execution).toHaveBeenCalledWith(
-    expect.anything(),
-    { evaluation: id, execution: id },
-    expect.anything(),
-  );
-  expect(observed[0]).toStrictEqual(status);
-  expect(result.exitCode).toBe(1);
-  expect(result.data.execution).toMatchObject({ status_detail: status });
-  expect(result.data.observation).toStrictEqual({
-    reason: 'timeout',
-    grading: 'not_checked',
-    resource_release: 'unverified',
-    message:
-      'Observation timed out; execution may still be running. This command did not cancel or resubmit work.',
-    next_action: {
-      argv: [
-        'malm',
-        '--api-origin',
-        'https://fixture.invalid',
-        '--profile',
-        'fixture',
-        '--org',
-        id,
-        'execution',
-        'watch',
-        '--evaluation',
-        id,
-        '--execution',
-        id,
-        '--request',
-        id,
-      ],
-      cwd: process.cwd(),
-    },
-  });
-});
-
-test('watch keeps observing a terminal execution while cleanup is explicitly pending', async () => {
-  vi.useFakeTimers();
-  boundary.execution.mockResolvedValue({
-    ...execution,
-    status: 'completed',
-    status_detail: {
-      ...status,
-      stage: 'finalizing',
-      wait: {
-        code: 'awaiting_receipt',
-        message:
-          'Trial release is committed; the release acknowledgement receipt is still pending.',
-        trials: 1,
-      },
-    },
-  });
-  try {
-    const observed = watchExecution(account, {
-      evaluation: id,
-      execution: id,
-      interval: 1,
-      timeout: 1,
-    });
-    await vi.advanceTimersByTimeAsync(1000);
-    const result = await observed;
-    expect(boundary.execution).toHaveBeenCalledTimes(1);
-    expect(boundary.results).not.toHaveBeenCalled();
-    expect(result.exitCode).toBe(1);
-    expect(result.data.execution).toMatchObject({
-      status: 'completed',
-      status_detail: { wait: { code: 'awaiting_receipt' } },
-    });
-    expect(result.data.observation).toMatchObject({ reason: 'timeout', grading: 'not_checked' });
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test('watch does not wait on report readiness without an explicit cleanup wait', async () => {
-  boundary.execution.mockResolvedValue({
-    ...execution,
-    status: 'completed',
-    status_detail: {
-      ...status,
-      stage: 'completed',
-      wait: null,
-      report: { ready: false, status: null },
-    },
-  });
-  boundary.results.mockResolvedValue({ data: { verdict: 'passed' }, exitCode: 0 });
-  const result = await watchExecution(account, { evaluation: id, execution: id });
-  expect(boundary.results).toHaveBeenCalledTimes(1);
-  expect(result.exitCode).toBe(0);
-  expect(result.data.observation).toStrictEqual({
-    reason: 'terminal',
-    grading: 'passed',
-    resource_release: 'unverified',
-    message: 'Observation ended; execution outcome and grade remain separate.',
-    next_action: {
-      argv: [
-        'malm',
-        '--api-origin',
-        'https://fixture.invalid',
-        '--profile',
-        'fixture',
-        '--org',
-        id,
-        'execution',
-        'watch',
-        '--evaluation',
-        id,
-        '--execution',
-        id,
-        '--request',
-        id,
-      ],
-      cwd: process.cwd(),
-    },
-  });
 });
 
 test('Status detail fields name a failed preparation with its code, reason and next step', () => {

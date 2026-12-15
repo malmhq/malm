@@ -6,7 +6,7 @@ import {
 } from '@malm/eval-contracts';
 import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
-import type { executionIdsSchema } from '../execution/execution.schema.ts';
+import type { executionIdSchema } from '../execution/execution.schema.ts';
 import { readExecution } from '../execution/access.ts';
 import { jsonHash } from '../setup/definition.ts';
 import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
@@ -30,7 +30,7 @@ const checkpoint = async (
   );
 export const loadEvidence = async (
   options: z.infer<typeof accountOptionsSchema>,
-  ids: z.infer<typeof executionIdsSchema>,
+  ids: z.infer<typeof executionIdSchema> & { evaluation?: string },
   signal: AbortSignal,
   baseline?: string,
 ) => {
@@ -181,10 +181,7 @@ export const unchanged = async (
   const hash = jsonHash(await checkpoint(context.account, context.root, signal, context.baseline));
   const execution = await readExecution(
     context.account,
-    {
-      evaluation: context.execution.evaluation_id,
-      execution: context.execution.id,
-    },
+    { execution: context.execution.id },
     signal,
   );
   if (

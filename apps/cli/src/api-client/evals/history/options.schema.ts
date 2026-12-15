@@ -1,17 +1,11 @@
 import {
-  executionListQuerySchema,
   trialAttemptHistoryQuerySchema,
   trialRecordSchema,
   executionTrialQuerySchema,
 } from '@malm/eval-contracts';
-import { z } from 'zod';
-import { executionIdsSchema } from '../execution/execution.schema.ts';
+import { executionIdSchema, executionIdsSchema } from '../execution/execution.schema.ts';
 
-export const executionListOptionsSchema = executionListQuerySchema.safeExtend({
-  evaluation: z.uuid(),
-});
-
-export const trialOptionsSchema = executionIdsSchema
+export const trialOptionsSchema = executionIdSchema
   .extend(executionTrialQuerySchema.shape)
   .strict();
 

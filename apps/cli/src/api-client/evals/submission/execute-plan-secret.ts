@@ -99,10 +99,7 @@ const planLoginHint = (
 const planLoginFailure = async (upload: PlanLoginUpload, remove: () => Promise<boolean>) => {
   const { accountOptions, submission, executionId } = upload;
   const removed = await remove().catch(() => false);
-  const cancelled = await cancelExecution(accountOptions, {
-    evaluation: submission.id,
-    execution: executionId,
-  }).then(
+  const cancelled = await cancelExecution(accountOptions, { execution: executionId }).then(
     () => true,
     () => false,
   );
@@ -114,9 +111,6 @@ const planLoginFailure = async (upload: PlanLoginUpload, remove: () => Promise<b
     ...accountArguments(submission.account),
     'execution',
     'cancel',
-    '--evaluation',
-    submission.id,
-    '--execution',
     executionId,
   ].join(' ');
   return new CliError({
