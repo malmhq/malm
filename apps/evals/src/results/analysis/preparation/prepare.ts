@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { z } from 'zod';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
-import type { analysisPreparationSchema } from '@malm/eval-contracts';
+import type { analysisPreparationSchema, analysisTrialsSchema } from '@malm/eval-contracts';
 import {
   analysisSourceIdentity,
   gradeSchema,
@@ -29,7 +29,10 @@ import { credentialFile } from '../../../evidence/review/package-evidence.ts';
 import { observationDocumentReferences } from './observation-documents.ts';
 
 /** Project exactly the acknowledged attempts; retained bodies remain immutable and hash checked. */
-export const prepareAnalysis = async (input: z.infer<typeof analysisPreparationSchema>) => {
+export const prepareAnalysis = async (
+  input: z.infer<typeof analysisPreparationSchema> &
+    Pick<z.infer<typeof analysisTrialsSchema>, 'trials' | 'unavailable'>,
+) => {
   const identity = analysisSourceIdentity(input.source);
   const ready = 'kind' in input.source ? input.source : null;
   const status = 'kind' in input.source ? ('running' as const) : input.source.status;
