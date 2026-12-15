@@ -1,6 +1,6 @@
 import { join, relative } from 'node:path';
 import type { z } from 'zod';
-import { parseJson, type JsonValue } from '@malm/contracts';
+import { tryParseJson, type JsonValue } from '@malm/contracts';
 import type { EvalAuthMethod, RunError, TrialRecord } from '@malm/eval-contracts';
 import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
 import { readArtifact, resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
@@ -33,10 +33,8 @@ type CodexErrorEvent = {
  * plain 400 without either field stays unclassified.
  */
 const classifyModelRejection = (message: string, executionId: string): RunError | null => {
-  let value: JsonValue;
-  try {
-    value = parseJson(message);
-  } catch {
+  const value = tryParseJson(message);
+  if (value === undefined) {
     return null;
   }
   const rejection = planModelRejectionSchema.safeParse(value);
@@ -96,10 +94,8 @@ const toErrorEvent = (data: z.infer<typeof codexErrorEventSchema>): CodexErrorEv
 };
 
 const parseCodexErrorLine = (line: string): CodexErrorEvent | null => {
-  let value: JsonValue;
-  try {
-    value = parseJson(line);
-  } catch {
+  const value = tryParseJson(line);
+  if (value === undefined) {
     // Codex writes connection diagnostics around the JSON events.
     return null;
   }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { accessClaimsSchema, hostAuthSchema } from './login.schema.ts';
 
@@ -18,13 +18,10 @@ const loginMissing = (message: string) =>
 const codexHome = (): string => process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
 
 const decodeClaims = (token: string) => {
-  try {
-    return accessClaimsSchema.parse(
-      parseJson(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')),
-    );
-  } catch {
-    return undefined;
-  }
+  const claims = accessClaimsSchema.safeParse(
+    tryParseJson(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')),
+  );
+  return claims.success ? claims.data : undefined;
 };
 
 /**
@@ -40,15 +37,7 @@ export const readChatgptLogin = async (now = Date.now()): Promise<ChatgptLogin> 
   } catch {
     throw loginMissing(`No Codex login was found at ${path}.`);
   }
-  const parsed = hostAuthSchema.safeParse(
-    (() => {
-      try {
-        return parseJson(text);
-      } catch {
-        return null;
-      }
-    })(),
-  );
+  const parsed = hostAuthSchema.safeParse(tryParseJson(text));
   if (!parsed.success) {
     throw loginMissing(`The Codex login at ${path} is not a ChatGPT login.`);
   }

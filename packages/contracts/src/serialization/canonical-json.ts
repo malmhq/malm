@@ -74,6 +74,15 @@ export function parseJson(source: string): JsonValue {
   return jsonValueSchema.parse(JSON.parse(source));
 }
 
+/** Like `parseJson`, but returns `undefined` for text that is not a JSON value. */
+export function tryParseJson(source: string): JsonValue | undefined {
+  try {
+    return parseJson(source);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Names a rejected object by its constructor without echoing its contents. */
 function javascriptTypeName(value: object): string {
   const constructorValue: unknown = value.constructor;

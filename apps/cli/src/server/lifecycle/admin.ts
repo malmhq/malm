@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson } from '@malm/contracts';
 import { CliError } from '../../errors.ts';
 import { redactToolOutput } from '../failures.ts';
 import type { runProcess } from '../process.ts';
@@ -35,22 +35,14 @@ export const generateAdminPassword = (): string => randomBytes(18).toString('bas
 /** The admin command prints one JSON line on stderr when it fails. */
 const adminErrorFrom = (stderr: string) => {
   const line = stderr.trim().split('\n').findLast(Boolean);
-  try {
-    const parsed = adminErrorSchema.safeParse(parseJson(line ?? ''));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
+  const parsed = adminErrorSchema.safeParse(tryParseJson(line ?? ''));
+  return parsed.success ? parsed.data : undefined;
 };
 
 export const adminResultFrom = (stdout: string) => {
   const line = stdout.trim().split('\n').findLast(Boolean);
-  try {
-    const parsed = adminCreateResultSchema.safeParse(parseJson(line ?? ''));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
+  const parsed = adminCreateResultSchema.safeParse(tryParseJson(line ?? ''));
+  return parsed.success ? parsed.data : undefined;
 };
 
 export const adminCreateFailure = (result: Awaited<ReturnType<typeof runProcess>>) => {

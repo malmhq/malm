@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { parseJson, isJsonObject } from '@malm/contracts';
+import { tryParseJson, isJsonObject, type JsonValue } from '@malm/contracts';
 import {
   expectedMtestObservationFinding,
   mtestObservationEvidencePaths,
@@ -11,16 +11,10 @@ import { retainedFrozenChecksSchema } from './frozen-checks.schema.ts';
 import { invalid, type RetainedGrading, type RetainedManifest } from './retained.ts';
 import type { RetainedSnapshot } from './snapshot.ts';
 
-type Receipts = { before: ReturnType<typeof parseJson>; after: ReturnType<typeof parseJson> };
+type Receipts = { before: JsonValue; after: JsonValue };
 type ChecksRevision = NonNullable<NonNullable<Grade['basis']>['checks']>;
 
-const decodeReceipt = (bytes: Buffer) => {
-  try {
-    return parseJson(bytes.toString('utf8'));
-  } catch {
-    return undefined;
-  }
-};
+const decodeReceipt = (bytes: Buffer) => tryParseJson(bytes.toString('utf8'));
 
 /** Observation receipts count only when both exist and the snapshot has no colliding source. */
 const readReceipts = async (
@@ -50,7 +44,7 @@ const readReceipts = async (
     : undefined;
 };
 
-const boundReceipt = (receipt: ReturnType<typeof parseJson>, manifest: RetainedManifest) =>
+const boundReceipt = (receipt: JsonValue, manifest: RetainedManifest) =>
   isJsonObject(receipt) &&
   receipt['config_sha256'] === manifest.config_sha256 &&
   receipt['source_sha256'] === manifest.input_sha256;

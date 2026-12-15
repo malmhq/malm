@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { isJsonObject, parseJson, type JsonValue } from '@malm/contracts';
+import { isJsonObject, parseJson, tryParseJson, type JsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 
 import { CliError, cliErrors, type ErrorDetails } from '../errors.ts';
@@ -48,11 +48,8 @@ const processOutput = (processError: object): string | undefined => {
 };
 
 const readUpdatedCliError = (output: string) => {
-  try {
-    return updatedCliErrorSchema.safeParse(parseJson(output.trim()));
-  } catch {
-    return undefined;
-  }
+  const value = tryParseJson(output.trim());
+  return value === undefined ? undefined : updatedCliErrorSchema.safeParse(value);
 };
 
 const parseUpdatedCliError = (

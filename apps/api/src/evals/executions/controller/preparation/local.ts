@@ -1,4 +1,4 @@
-import { parseJson } from '@malm/contracts';
+import { parseJson, tryParseJson } from '@malm/contracts';
 import type { ProviderPreparationSandbox } from '@malm/eval-contracts';
 import {
   controllerPreparationInvocationSchema,
@@ -55,11 +55,7 @@ const lastJsonLine = (stderr: string) => {
   if (!last) {
     return undefined;
   }
-  try {
-    return parseJson(last);
-  } catch {
-    return undefined;
-  }
+  return tryParseJson(last);
 };
 
 /** The stable refusal a local child writes as its last stderr line. */

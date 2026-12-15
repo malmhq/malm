@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson, type JsonValue } from '@malm/contracts';
 import type { CallOrdering } from '../../evidence/observations.schema.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { readArtifact, resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
@@ -19,7 +19,7 @@ type NativeEvent = {
 };
 
 type SessionRecord = {
-  value: ReturnType<typeof parseJson>;
+  value: JsonValue;
   line: number;
   session: string;
   turn?: string;
@@ -57,12 +57,9 @@ const endsTurn = (type: string, payload: SessionRecordPayload): boolean =>
 const startsTurn = (type: string, payload: SessionRecordPayload): boolean =>
   type === 'turn_context' || (type === 'event_msg' && payload.type === 'task_started');
 
-const parseLine = (line: string): { value: ReturnType<typeof parseJson> } | null => {
-  try {
-    return { value: parseJson(line) };
-  } catch {
-    return null;
-  }
+const parseLine = (line: string): { value: JsonValue } | null => {
+  const value = tryParseJson(line);
+  return value === undefined ? null : { value };
 };
 
 const trackInvocation = (scan: SessionScan, callId: string, line: number): void => {
