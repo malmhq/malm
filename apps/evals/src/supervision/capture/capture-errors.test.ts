@@ -7,9 +7,9 @@ test('capture errors name their code and the evidence to preserve', () => {
   expect(incomplete.message).toBe(
     'Worker evidence capture failed: TRIAL_CHECKPOINT_INCOMPLETE. Preserve the native evidence.',
   );
-  const invalid = trialCheckpointScopeInvalid('grading');
+  const invalid = trialCheckpointScopeInvalid();
   expect(invalid.code).toBe('TRIAL_CHECKPOINT_SCOPE_INVALID');
   expect(invalid.message).toBe(
-    'Worker evidence capture failed: TRIAL_CHECKPOINT_SCOPE_INVALID during grading. Preserve the native evidence.',
+    'Worker evidence capture failed: TRIAL_CHECKPOINT_SCOPE_INVALID. Preserve the native evidence.',
   );
 });

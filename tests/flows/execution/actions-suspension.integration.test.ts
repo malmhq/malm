@@ -40,7 +40,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         process.execPath,
         [
           '--experimental-strip-types',
-          join(import.meta.dirname, '../../../apps/suite.api/src/auth/lifecycle/main.ts'),
+          join(import.meta.dirname, '../../../apps/api/src/auth/lifecycle/main.ts'),
         ],
         {
           env: {
