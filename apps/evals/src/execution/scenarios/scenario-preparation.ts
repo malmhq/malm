@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { EvalScenario } from '@malm/eval-contracts';
 import { errorCode } from '@malm/os-compat';
@@ -151,9 +151,10 @@ const writeEntry = async (entry: PreparationEntry, locations: PreparationLocatio
 
 // Harbor bind-mounts agent logs, so setup output survives even if setup fails
 // before normal artifact collection. No prompt or model call performs setup.
-const writeSetupScript = (workdir: string) =>
-  writeFile(
-    join(workdir, 'setup.sh'),
+const writeSetupScript = async (workdir: string) => {
+  const path = join(workdir, 'setup.sh');
+  await writeFile(
+    path,
     [
       '#!/usr/bin/env bash',
       'exec >>/logs/agent/scenario-preparation.log 2>&1',
@@ -165,8 +166,11 @@ const writeSetupScript = (workdir: string) =>
       'exit "$status"',
       '',
     ].join('\n'),
-    { mode: 0o644 },
+    { mode: 0o755 },
   );
+  // writeFile's mode applies only on create; a staged setup.sh may already exist.
+  await chmod(path, 0o755);
+};
 
 /** Freeze source bytes once per scenario; Harbor copies them separately into each trial. */
 export const writeScenarioPreparation = async (input: {
