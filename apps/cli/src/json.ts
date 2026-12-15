@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { parseJson, type RuntimeValue } from '@malm/contracts';
+import { parseJson, zodIssueDetails, type RuntimeValue } from '@malm/contracts';
 import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import { CliError } from './errors.ts';
 import { writeFileAtomic } from './files.ts';
@@ -18,13 +18,15 @@ export const formatWorkflowJson = async (path: string, check = false): Promise<v
   const value = parseJson(await readFile(path, 'utf8'));
   const checked = evaluationSetupConfigSchema.safeParse(value);
   if (!checked.success) {
-    const problems = checked.error.issues.map(
-      (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
+    const details = zodIssueDetails(checked.error.issues);
+    const problems = details.fields.map(
+      (field) => `${field.path.join('.') || '(root)'}: ${field.message}`,
     );
     throw new CliError({
       code: 'INVALID_ARGUMENTS',
       message: `${basename(path)} is not a valid evaluation:\n${problems.join('\n')}`,
-      hint: 'Fix each listed path in eval.json, then run malm format --check eval.json again.',
+      hint: `Fix each listed path, then run malm format --check ${path} again.`,
+      details,
       exitCode: 2,
     });
   }

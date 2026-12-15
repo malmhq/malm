@@ -30,7 +30,7 @@ test('an invalid eval.json lists each problem with its path and stays unchanged'
       'agents: Invalid input: expected object, received undefined',
       'scenarios: Invalid input: expected array, received undefined',
     ].join('\n'),
-    hint: 'Fix each listed path in eval.json, then run malm format --check eval.json again.',
+    hint: `Fix each listed path, then run malm format --check ${path} again.`,
     exitCode: 2,
   });
   expect(await readFile(path, 'utf8')).toStrictEqual(text);
