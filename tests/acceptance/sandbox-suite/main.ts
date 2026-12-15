@@ -9,6 +9,7 @@
  * Keys come from the environment or the repo `.env`, in the only names the
  * suite reads, and are never printed.
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -109,6 +110,8 @@ const nextStep = (runDirectory: string, failed: boolean): string =>
     : 'Next: keep the run directory for reference, or remove it when done.';
 
 const runSuite = async (request: SuiteRequest): Promise<number> => {
+  // A project of its own, so this run's server never shares containers with another Malm server.
+  process.env['MALM_COMPOSE_PROJECT'] = `malm-suite-${randomBytes(4).toString('hex')}`;
   const { options, sandbox, checks, modelKey, providerKey } = request;
   const loaded = await loadSuiteEvals(canaryDirectory);
   const runDirectory = await createSuiteDirectory(options.output);
