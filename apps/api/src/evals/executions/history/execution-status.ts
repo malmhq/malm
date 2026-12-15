@@ -7,7 +7,12 @@ import type {
 } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { readStatusDetail } from './status-read.ts';
-import { executionAnalysisRowSchema, type statusDetailExecutionSchema } from './status.schema.ts';
+import {
+  executionAnalysisRowSchema,
+  executionAnalysisSuccessSchema,
+  executionLatestAnalysisSchema,
+  type statusDetailExecutionSchema,
+} from './status.schema.ts';
 
 type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type Detail = z.infer<typeof executionStatusDetailSchema>;
@@ -17,6 +22,7 @@ type Failure = z.infer<typeof executionFailureSchema>;
 
 type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
+const stageNames = ['trials', 'review', 'analysis'] as const;
 const ended = new Set(['completed', 'failed', 'cancelled']);
 const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
@@ -29,6 +35,31 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
         ORDER BY reviewer_index,created_at DESC,id DESC`,
     )
   ).rows.map((row) => executionAnalysisRowSchema.parse(row));
+
+/** The execution's latest analysis, and the newest completed one for when the latest failed. */
+const buildAnalysis = async (client: Transaction, org: string, execution: string) => {
+  const [latest] = (
+    await client.execute(
+      sql`SELECT id,status,message FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
+        ORDER BY created_at DESC,id DESC LIMIT 1`,
+    )
+  ).rows.map((row) => executionLatestAnalysisSchema.parse(row));
+  if (!latest) {
+    return null;
+  }
+  const [success] = (
+    await client.execute(
+      sql`SELECT id FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
+        AND status='completed' AND output IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 1`,
+    )
+  ).rows;
+  return {
+    id: latest.id,
+    state: latest.status,
+    error: latest.status === 'error' ? (latest.message ?? 'The analysis failed.') : null,
+    last_success_id: success ? executionAnalysisSuccessSchema.parse(success).id : null,
+  };
+};
 
 type Tally = {
   open: number;
@@ -75,8 +106,12 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
   const analysisRunning = analyses.some((row) =>
     ['queued', 'preparing', 'running'].includes(row.status),
   );
-  const analysisFailed = analyses.filter((row) => row.status === 'error').length;
-  const analysisState: StageState = !analyses.length
+  // While the run is unsettled an earlier failed analysis is history; see buildFailure.
+  const shown = settled.has(execution.status)
+    ? analyses
+    : analyses.filter((row) => row.status !== 'error');
+  const analysisFailed = shown.filter((row) => row.status === 'error').length;
+  const analysisState: StageState = !shown.length
     ? 'not_started'
     : analysisRunning
       ? 'running'
@@ -112,8 +147,8 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
     },
     analysis: {
       state: analysisState,
-      done: analyses.filter((row) => row.status === 'completed').length,
-      total: analyses.length,
+      done: shown.filter((row) => row.status === 'completed').length,
+      total: shown.length,
       failed: analysisFailed,
     },
   };
@@ -136,15 +171,26 @@ const buildFailure = (
   if (cause) {
     return { stage: 'trials', code: cause.code, message: cause.message, next: cause.next };
   }
-  const failedAnalysis = analyses.find((row) => row.status === 'error');
+  // While a retry is unsettled the old analysis failure is history, not the current failure.
+  const failedAnalysis = settled.has(execution.status)
+    ? analyses.find((row) => row.status === 'error')
+    : undefined;
   return failedAnalysis
     ? {
         stage: 'analysis',
         code: 'ANALYSIS_FAILED',
         message: failedAnalysis.message ?? 'The analysis failed.',
-        next: `Run malm analysis start --evaluation ${execution.evaluation_id} --execution ${execution.id} --reviewer ${String(failedAnalysis.reviewer_index)} --replace --dry-run to preview a fresh analysis.`,
+        next: `Run malm execution render --evaluation ${execution.evaluation_id} --execution ${execution.id} to regenerate the report; a new report starts a new analysis.`,
       }
     : null;
+};
+
+const activeStage = (execution: Execution, unfinished: (typeof stageNames)[number] | undefined) => {
+  if (settled.has(execution.status)) {
+    return execution.status === 'completed' ? (unfinished ?? 'done') : 'done';
+  }
+  // An earlier analysis can have ended while the run still produces its replacement.
+  return unfinished ?? 'analysis';
 };
 
 /** The stage, stages, verdict and failure of one execution, from its `status_detail` and analyses. */
@@ -154,11 +200,11 @@ export const buildExecutionStatus = (
   analyses: AnalysisRow[],
 ) => {
   const stages = buildStages(execution, detail, analyses);
-  const names = ['trials', 'review', 'analysis'] as const;
-  const stage =
-    settled.has(execution.status) && execution.status !== 'completed'
-      ? 'done'
-      : (names.find((name) => !ended.has(stages[name].state)) ?? 'done');
+  const names = stageNames;
+  const stage = activeStage(
+    execution,
+    names.find((name) => !ended.has(stages[name].state)),
+  );
   const { verdicts } = detail;
   return {
     stage,
@@ -183,6 +229,7 @@ export const readExecutionStatus = async (
   const analyses = await readAnalyses(client, scope.org, scope.execution.id);
   return {
     status_detail: detail,
+    analysis: await buildAnalysis(client, scope.org, scope.execution.id),
     ...buildExecutionStatus(scope.execution, detail, analyses),
   };
 };

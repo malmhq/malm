@@ -13,6 +13,11 @@ const actions = [
   { name: 'render', action: 'render' },
 ] as const;
 
+const analysisNote = (action: (typeof actions)[number]['action']) =>
+  action === 'grade' || action === 'render'
+    ? '; submitting starts one analysis that calls a model'
+    : '';
+
 export const registerSavedExecutionActions = (
   executions: Command,
   account: () => z.infer<typeof accountOptionsSchema>,
@@ -25,9 +30,9 @@ export const registerSavedExecutionActions = (
         action === 'judge'
           ? 'Review unresolved saved expectations; never rerun tasks'
           : action === 'grade'
-            ? 'Grade saved evidence without rerunning tasks or calling models'
+            ? 'Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model'
             : action === 'render'
-              ? 'Regenerate a report from saved grades without changing grades or calling models'
+              ? 'Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model'
               : 'Rerun selected saved trials as new attempts; tasks may cause external side effects',
       )
       .requiredOption('--evaluation <id>', 'Evaluation ID')
@@ -57,12 +62,17 @@ export const registerSavedExecutionActions = (
             fields: [
               ['Execution', query.execution],
               ['Task reruns', action !== 'rerun' ? 'None' : 'Selected trials'],
-              ['Model calls', action !== 'rerun' && action !== 'judge' ? '0' : 'May occur'],
+              [
+                'Model calls',
+                action === 'grade' || action === 'render'
+                  ? 'One analysis, started by the new report'
+                  : 'May occur',
+              ],
             ],
             next:
               'next_action' in result && result.receipt_path
                 ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-                : 'Submit the same selection without --dry-run when ready. Preview does not reserve capacity or prove worker release.',
+                : `Submit the same selection without --dry-run when ready${analysisNote(action)}. Preview does not reserve capacity or prove worker release.`,
           },
         );
       });

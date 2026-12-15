@@ -4,17 +4,8 @@ import { sql } from 'drizzle-orm';
 import { inOrganization } from '../../../apps/api/src/database/client.ts';
 import { toJsonValue, canonicalJson } from '@malm/contracts';
 import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
-import {
-  previewAnalysis,
-  previewReadyAnalysis,
-  readAnalysis,
-} from '../../../apps/api/src/evals/analysis/admission.ts';
+import { previewAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
 import { selectAnalysisInventory } from '../../../apps/api/src/evals/analysis/selection.ts';
-import {
-  selectReadyAnalysis,
-  storedReadySource,
-} from '../../../apps/api/src/evals/analysis/ready.ts';
-import { executionRowProjection } from '../../../apps/api/src/evals/executions/records.ts';
 import { analysisFixture } from './analysis.fixture.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { admin, api, directory, objectStore, executionResources } from './service.fixture.ts';
@@ -77,7 +68,7 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
     source,
     new AbortController().signal,
   );
-  const preview = previewAnalysis(source, 0, selection.inventory);
+  const preview = previewAnalysis(source, 0);
   const request = {
     request_id: randomUUID(),
     baseline_sha256: preview.baseline_sha256,
@@ -156,168 +147,3 @@ export const insertAttempt = async (fixture: Seeded, input: AttemptFixture) => {
       CASE WHEN ${released}::boolean THEN clock_timestamp() ELSE NULL END)`);
   return sha;
 };
-export const gradeFields = (
-  fixture: Seeded,
-  requestId: string,
-  value: {
-    trial_id: string;
-    attempt: number;
-    source_sha256: string;
-    checkpoint_sha256: string;
-    action_revision?: number;
-  },
-) => {
-  const checkpoint = {
-    key: `fixture/saved/${value.checkpoint_sha256}`,
-    bytes: 128,
-    sha256: value.checkpoint_sha256,
-  };
-  const actionRevision = value.action_revision ?? 1;
-  const outcome = {
-    protocol: 'controller_saved_trial_head_v1',
-    grade_id: randomUUID(),
-    org_id: fixture.org,
-    execution_id: fixture.execution,
-    request_id: requestId,
-    trial_id: value.trial_id,
-    attempt: String(value.attempt),
-    action_revision: String(actionRevision),
-    checkpoint,
-    source_sha256: value.source_sha256,
-    verdict: 'passed',
-  };
-  return { checkpoint, outcome, actionRevision };
-};
-/** Each saved grade is its own request; the saved-head read joins back to its action revision. */
-export const insertGradeRequest = async (
-  fixture: Seeded,
-  requestId: string,
-  actionRevision: number,
-) => {
-  const request = {
-    action: 'grade',
-    action_revision: actionRevision,
-    request_id: requestId,
-    request_sha256: 'a'.repeat(64),
-    state: 'finished',
-    requested_by: { kind: 'api-key', id: 'fixture' },
-    requested_at: new Date().toISOString(),
-  };
-  await admin.execute(sql`INSERT INTO malm.execution_requests(id,execution_id,org_id,kind,request,resources,request_sha256)
-    VALUES(${requestId},${fixture.execution},${fixture.org},'grade',${toJsonValue(request)}::jsonb,
-      ${toJsonValue(executionResources)}::jsonb,${'a'.repeat(64)})`);
-};
-export const insertGrade = async (
-  fixture: Seeded,
-  value: {
-    trial_id: string;
-    attempt: number;
-    source_sha256: string;
-    checkpoint_sha256: string;
-    action_revision?: number;
-  },
-) => {
-  const requestId = randomUUID();
-  const { checkpoint, outcome, actionRevision } = gradeFields(fixture, requestId, value);
-  await insertGradeRequest(fixture, requestId, actionRevision);
-  await admin.execute(sql`INSERT INTO malm.trial_actions(
-    org_id,execution_id,request_id,trial_id,attempt,kind,grade_id,
-    native_checkpoint,state,checkpoint,outcome)
-    VALUES(${fixture.org},${fixture.execution},${requestId},${value.trial_id},${value.attempt},'grade',
-      ${randomUUID()},${toJsonValue({ sha256: value.source_sha256 })}::jsonb,'verified',
-      ${toJsonValue(checkpoint)}::jsonb,${toJsonValue(outcome)}::jsonb)`);
-  return requestId;
-};
-/**
- * A saved head that satisfies the strict saved-head contract. Ready submits freeze the exact
- * revision, so unlike the lenient preview fixtures these rows must parse strictly.
- */
-export const insertReadyGrade = async (
-  fixture: Seeded,
-  value: {
-    trial_id: string;
-    attempt: number;
-    source_sha256: string;
-    checkpoint_sha256: string;
-    action_revision?: number;
-  },
-) => {
-  const requestId = randomUUID();
-  const checkpoint = {
-    key: `fixture/saved/${value.checkpoint_sha256}`,
-    bytes: 128,
-    sha256: value.checkpoint_sha256,
-  };
-  const actionRevision = value.action_revision ?? 1;
-  const outcome = {
-    protocol: 'controller_saved_trial_head_v1',
-    grade_id: randomUUID(),
-    org_id: fixture.org,
-    evaluation_id: fixture.evaluation,
-    execution_id: fixture.execution,
-    request_id: requestId,
-    controller_id: fixture.controller,
-    trial_id: value.trial_id,
-    attempt: value.attempt,
-    action_revision: actionRevision,
-    source_sha256: value.source_sha256,
-    checkpoint,
-    grade_sha256: 'a'.repeat(64),
-    verdict: 'passed',
-  };
-  await insertGradeRequest(fixture, requestId, actionRevision);
-  await admin.execute(sql`INSERT INTO malm.trial_actions(
-    org_id,execution_id,request_id,trial_id,attempt,kind,grade_id,
-    native_checkpoint,state,checkpoint,outcome)
-    VALUES(${fixture.org},${fixture.execution},${requestId},${value.trial_id},${value.attempt},'grade',
-      ${randomUUID()},${toJsonValue({ sha256: value.source_sha256 })}::jsonb,'verified',
-      ${toJsonValue(checkpoint)}::jsonb,${toJsonValue(outcome)}::jsonb)`);
-  return requestId;
-};
-export const insertReady = async (fixture: Seeded, source = fixture.readySource) => {
-  const id = randomUUID();
-  await admin.execute(sql`INSERT INTO malm.analyses(
-    id,org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,replaces_existing,
-    settings_sha256,status,artifact_sha256)
-    VALUES(${id},${fixture.org},${fixture.execution},${randomUUID()},${'b'.repeat(64)},
-      ${toJsonValue(source)}::jsonb,0,${toJsonValue(source.config.agents.trials[0])}::jsonb,false,
-      ${fixture.input.settings_sha256},'queued',${'f'.repeat(64)})`);
-  return fixture.tenant((client) => readAnalysis(client, fixture.org, id));
-};
-export const readyOf = (fixture: Seeded) =>
-  fixture.tenant((client) => selectReadyAnalysis(client, fixture));
-export const readyPrepared = async (fixture: Seeded) => {
-  const ready = await readyOf(fixture);
-  const preview = previewReadyAnalysis(ready.config, 0, ready);
-  return {
-    ready,
-    preview,
-    request: {
-      request_id: randomUUID(),
-      baseline_sha256: preview.baseline_sha256,
-      settings_sha256: preview.settings_sha256,
-      reviewer_index: 0,
-      replaces_existing: false,
-    },
-    source: storedReadySource(ready),
-  };
-};
-export const executionRows = async (fixture: Seeded) =>
-  (
-    await admin.execute(
-      sql`SELECT ${executionRowProjection},s.result_head,s.checkpoint
-      FROM malm.executions e
-      JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
-      LEFT JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id
-      WHERE e.id=${fixture.execution}`,
-    )
-  ).rows;
-export const analysisCount = async (fixture: Seeded) =>
-  Number(
-    (
-      await admin.execute(
-        sql`SELECT count(*) AS count FROM malm.analyses WHERE execution_id=${fixture.execution}`,
-      )
-    ).rows[0]?.['count'],
-  );
-export const grantCount = () => Promise.resolve(0);

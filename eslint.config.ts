@@ -661,18 +661,31 @@ export default tseslint.config(
     },
   },
   {
-    // Lint debt allowed during #144: these four files keep their pre-existing max-params and
+    // Lint debt allowed during #144: these three files keep their pre-existing max-params and
     // complexity debt; only the dead price-catalog, prepared-image and loader wording changes here
     // (tracked in #359).
     files: [
       'apps/api/src/database/client.ts',
-      'apps/api/src/evals/analysis/submit.ts',
       'apps/evals/src/execution/errors.ts',
       'apps/evals/src/preparation/sources/native-executable/inspect-linux-executable.ts',
     ],
     rules: {
       complexity: 'off',
       'max-params': 'off',
+    },
+  },
+  {
+    // Existing size and complexity debt in files #363 edits for removed analysis commands
+    // (tracked in #359).
+    files: [
+      'apps/evals/src/results/html/components/render-analysis.ts',
+      'tests/flows/analysis/inventory.test.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'unicorn/prefer-includes': 'off',
     },
   },
   prettier,

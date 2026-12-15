@@ -142,16 +142,22 @@ const registerExecutionCancel = (
   executions
     .command('cancel')
     .hook('postAction', sweepAfter)
-    .description('Explicitly request cancellation')
+    .description('Explicitly request cancellation; also stops a queued or running analysis')
     .argument('<execution-id>', 'Execution ID')
     .action(async (execution: string) => {
       const result = await cancelExecution(account(), { execution });
       printResult(result, mode(), {
         title: result.cancellation_recorded
           ? 'Cancellation recorded'
-          : 'Execution already terminal',
+          : result.analysis_cancel_requested
+            ? 'Analysis cancellation recorded'
+            : 'Execution already terminal',
         fields: [['Status', result.execution.status]],
-        next: `Run malm execution show ${execution} --watch until the execution is terminal.`,
+        next: result.cancellation_recorded
+          ? `Run malm execution show ${execution} --watch until the execution is terminal.`
+          : result.analysis_cancel_requested
+            ? `Run malm execution show ${execution} to see the analysis settle as cancelled.`
+            : `Run malm execution results ${execution} to read the finished execution.`,
       });
     });
 };
@@ -159,6 +165,16 @@ const registerExecutionCancel = (
 const downloadFields = (result: Awaited<ReturnType<typeof downloadEvidence>>) => [
   ['Output', result.output] as const,
   ['Files', String(result.files)] as const,
+  ...('analysis_id' in result
+    ? [
+        [
+          'Analysis report',
+          result.analysis_current
+            ? `${result.output}/analysis`
+            : `${result.output}/analysis (from an earlier report; not current evidence)`,
+        ] as const,
+      ]
+    : []),
   ...('historical_attempt' in result
     ? [
         [
