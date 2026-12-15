@@ -10,7 +10,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server up or down, because down deletes all data."
 />
 
-`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, Postgres and the object store, and puts nothing else on your machine.
+`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, the report publisher, Postgres and the object store, and puts nothing else on your machine.
 
 ## Requirements
 
@@ -30,6 +30,7 @@ Docker Desktop shares your home directory with its virtual machine, and OrbStack
 | `malm server status`            | Show the services Docker reports, whether the API answers, and what to run next.                         |
 | `malm server logs api --follow` | Stream one service's logs. Also `controller`, `postgresql`, `object-store` and `report-publisher`.       |
 | `malm server down`              | Stop the services, delete their volumes and credentials. Add `--remove-images` to delete the images too. |
+| `malm server reset`             | Delete all local Malm data and install the server again.                                                 |
 
 Run `up` again at any time: it upgrades in place and keeps your data, because Postgres and the object store keep it in named Docker volumes.
 
