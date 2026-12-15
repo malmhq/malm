@@ -135,7 +135,7 @@ export const analysisDownloadFields = (report: AnalysisDownload) => ({
   ...(report
     ? {
         analysis_id: report.status.id,
-        analysis_current: report.status.is_source_current && report.status.is_settings_current,
+        analysis_current: report.status.is_source_current,
       }
     : {}),
 });
@@ -211,8 +211,8 @@ export const analysisSummary = async (
     ...analysis,
     report_id: report ? id : null,
     view_url: report?.view_url ?? null,
-    // False when the report is from an earlier report or settings than the execution's current ones.
-    report_current: report ? report.is_source_current && report.is_settings_current : null,
+    // False when the report is from earlier evidence than the execution's current evidence.
+    report_current: report ? report.is_source_current : null,
     report_error: error,
   };
 };

@@ -509,6 +509,32 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       expect(await stored(execution)).toStrictEqual(before);
     });
 
+    test('cancelling a completed execution still stops its running analysis and says so', async () => {
+      const execution = id(90);
+      await insertExecution({
+        execution,
+        request: id(190),
+        status: 'completed',
+        state: 'finished',
+      });
+      await admin.execute(sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,
+        request_sha256,source,reviewer_index,reviewer_agent,status)
+        VALUES (${org}::uuid,${execution}::uuid,${id(290)}::uuid,${'a'.repeat(64)},
+          ${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'running')`);
+      const response = await cancellation(execution);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        status: 'completed',
+        analysis_cancel_requested: true,
+      });
+      const [row] = (
+        await admin.execute(
+          sql`SELECT cancel_requested_at IS NOT NULL AS cancel_requested FROM malm.analyses WHERE execution_id=${execution}::uuid`,
+        )
+      ).rows;
+      expect(row).toStrictEqual({ cancel_requested: true });
+    });
+
     test('a cancel without held work cancels the execution and its queued attempts', async () => {
       const execution = id(16);
       const request = id(116);

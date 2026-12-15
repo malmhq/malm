@@ -153,10 +153,11 @@ const registerExecutionCancel = (
             ? 'Analysis cancellation recorded'
             : 'Execution already terminal',
         fields: [['Status', result.execution.status]],
-        next:
-          result.cancellation_recorded || !result.analysis_cancel_requested
-            ? `Run malm execution show ${execution} --watch until the execution is terminal.`
-            : `Run malm execution show ${execution} to see the analysis settle as cancelled.`,
+        next: result.cancellation_recorded
+          ? `Run malm execution show ${execution} --watch until the execution is terminal.`
+          : result.analysis_cancel_requested
+            ? `Run malm execution show ${execution} to see the analysis settle as cancelled.`
+            : `Run malm execution results ${execution} to read the finished execution.`,
       });
     });
 };

@@ -46,6 +46,17 @@ test('a report from an earlier report is labelled as not current', async () => {
   });
 });
 
+test('changed analysis settings alone do not make a report earlier', async () => {
+  boundary.read.mockResolvedValueOnce({
+    id: earlier,
+    execution_id: execution,
+    is_source_current: true,
+    is_settings_current: false,
+    view_url: 'https://fixture.invalid/view',
+  });
+  expect(await run()).toMatchObject({ report_current: true });
+});
+
 test('an unreadable analysis report does not fail the results read', async () => {
   boundary.read.mockRejectedValueOnce(new Error('Not found'));
   expect(await run()).toMatchObject({
