@@ -123,7 +123,7 @@ describe('checks', () => {
     const ids = suiteChecks(loadingSandbox()).map((check) => check.id);
     expect(ids).toStrictEqual([
       'passing',
-      'review',
+      'analysis',
       'failing',
       'mcp',
       'cancel',

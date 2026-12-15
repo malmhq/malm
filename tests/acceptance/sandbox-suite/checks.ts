@@ -332,7 +332,7 @@ const rowsForPassing = async (
 const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
   if (outcome.resultsExit !== 0) {
     return toRow(run, {
-      check: checkOf(run, 'review'),
+      check: checkOf(run, 'analysis'),
       observed: emptyObservation(),
       actual: 'passing trial did not pass',
     });
@@ -340,13 +340,13 @@ const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise
   try {
     const analysisState = await waitForAnalysis(run.loop, outcome.trial);
     return toRow(run, {
-      check: checkOf(run, 'review'),
+      check: checkOf(run, 'analysis'),
       observed: { ...emptyObservation(), analysisState },
       actual: `analysis ${analysisState}`,
     });
   } catch (error) {
     return toRow(run, {
-      check: checkOf(run, 'review'),
+      check: checkOf(run, 'analysis'),
       observed: emptyObservation(),
       actual: describeError(error),
     });
@@ -489,7 +489,7 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   const rows: Row[] = [];
   run.notify(`Passing trial ${passing.pick.name}`);
   rows.push(
-    ...(await attempt(run, ['passing', 'review', 'model-key', 'evidence'], () =>
+    ...(await attempt(run, ['passing', 'analysis', 'model-key', 'evidence'], () =>
       rowsForPassing(run, passing),
     )),
   );

@@ -188,7 +188,7 @@ export const parseSuiteArguments = (argv: readonly string[]): ParsedArguments =>
 
 export type SuiteCheckId =
   | 'passing'
-  | 'review'
+  | 'analysis'
   | 'failing'
   | 'mcp'
   | 'cancel'
@@ -212,7 +212,7 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     expected: 'checks pass (exit 0)',
   },
   {
-    id: 'review',
+    id: 'analysis',
     label: 'analysis',
     evalName: 'claude-cli-npm',
     expected: 'analysis completed',
@@ -300,14 +300,14 @@ const rerunVerdict = (observed: Observation): Verdict =>
   observed.status === 'completed' && observed.attemptsSeen === 2 ? 'ok' : 'bad';
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
-const reviewVerdict = (observed: Observation): Verdict =>
+const analysisVerdict = (observed: Observation): Verdict =>
   observed.analysisState === 'completed' ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
   observed.leftoverSandboxes === 0 ? 'ok' : 'bad';
 
 const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) => Verdict> = {
   passing: (observed) => resultsVerdict(observed, 0),
-  review: (observed) => reviewVerdict(observed),
+  analysis: (observed) => analysisVerdict(observed),
   failing: (observed) => resultsVerdict(observed, 2),
   mcp: (observed) => resultsVerdict(observed, 0),
   cancel: (observed) => statusVerdict(observed),
