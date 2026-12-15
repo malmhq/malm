@@ -1,0 +1,146 @@
+/**
+ * Evaluations and executions, driven only through the CLI: set an eval up from
+ * a canary `eval.json`, execute it, watch it, read its verdict and download its
+ * evidence. Each helper returns the CLI run so a test judges what a user sees.
+ */
+import { execFile } from 'node:child_process';
+import { copyFile, mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { dataOf, malm, repoRoot } from './cli.ts';
+import type { Account, CliRun } from './cli.ts';
+import { executeSchema, receiptSchema, resultsSchema, setupSchema } from './shapes.schema.ts';
+
+const docker = promisify(execFile);
+const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
+
+export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliRun };
+
+/** Copy a canary eval into its own directory (setup writes a lock file beside it) and set it up. */
+export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
+  const directory = await mkdtemp(join(tmpdir(), `malm-black-box-${name}-`));
+  await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
+  const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
+    cwd: directory,
+  });
+  if (!setup.envelope.ok) {
+    throw new Error(`eval setup ${name} failed: ${setup.stdout}`);
+  }
+  return { id: dataOf(setupSchema, setup).evaluation_id, directory, setup };
+};
+
+export const executeEval = async (account: Account, evaluation: Eval): Promise<string> => {
+  const run = await malm(account, ['eval', 'execute', '--evaluation', evaluation.id], {
+    cwd: evaluation.directory,
+  });
+  if (!run.envelope.ok) {
+    throw new Error(`eval execute failed: ${run.stdout}`);
+  }
+  return dataOf(executeSchema, run).execution.execution_id;
+};
+
+/** Block until the execution is terminal; exits as `results --check` would, and never cancels. */
+export const watchExecution = (account: Account, execution: string, timeoutSeconds = 900) =>
+  malm(
+    account,
+    [
+      'execution',
+      'show',
+      execution,
+      '--watch',
+      '--interval',
+      '3',
+      '--timeout',
+      String(timeoutSeconds),
+    ],
+    { timeoutMs: (timeoutSeconds + 60) * 1000 },
+  );
+
+export const checkResults = (account: Account, execution: string) =>
+  malm(account, ['execution', 'results', execution, '--check']);
+
+export const resultsVerdict = (run: CliRun) => dataOf(resultsSchema, run).verdict;
+
+type Target = { readonly evaluation: Eval; readonly execution: string };
+
+/** Download an execution's evidence into a fresh directory named `name`. */
+export const downloadEvidence = async (account: Account, target: Target, name: string) => {
+  const output = join(await mkdtemp(join(tmpdir(), 'malm-black-box-download-')), name);
+  const run = await malm(account, [
+    'execution',
+    'download',
+    '--evaluation',
+    target.evaluation.id,
+    '--execution',
+    target.execution,
+    '--output',
+    output,
+  ]);
+  return { run, output };
+};
+
+/** What a finished trial's checkpoint keeps; a missing item is named so the failure says what is gone. */
+const requiredEvidence: readonly (readonly [string, RegExp])[] = [
+  ['trial record', /^trials\/[^/]+\/attempts\/\d+\/trial\.json$/u],
+  ['grade', /^grades\//u],
+  ['recovery envelope', /^trials\/[^/]+\/attempts\/\d+\/recovery\.json$/u],
+  ['public trace', /\/traces\//u],
+];
+
+const fileSize = (path: string) =>
+  stat(path).then(
+    (info) => info.size,
+    () => null,
+  );
+
+const trialProblems = async (name: string, directory: string): Promise<string[]> => {
+  const receipt = receiptSchema.parse(
+    JSON.parse(await readFile(join(directory, '.malm-download.json'), 'utf8')),
+  );
+  const problems = receipt.complete ? [] : [`trial ${name}: receipt is not complete`];
+  for (const [label, pattern] of requiredEvidence) {
+    if (!receipt.manifest.files.some((file) => pattern.test(file.path))) {
+      problems.push(`trial ${name}: no ${label}`);
+    }
+  }
+  for (const file of receipt.manifest.files) {
+    const size = await fileSize(join(directory, file.path));
+    if (size !== file.bytes) {
+      problems.push(`trial ${name}: ${file.path} ${size === null ? 'missing' : 'wrong size'}`);
+    }
+  }
+  return problems;
+};
+
+/**
+ * Problems in a downloaded evidence directory: a receipt that is not complete,
+ * a listed file that is missing or the wrong size, or a missing kind of record.
+ * Empty means the user holds everything the receipt promised.
+ */
+export const evidenceProblems = async (output: string): Promise<string[]> => {
+  const root = join(output, 'trial-results');
+  const trials = (await readdir(root, { withFileTypes: true })).filter((entry) =>
+    entry.isDirectory(),
+  );
+  if (trials.length === 0) {
+    return ['no trial evidence downloaded'];
+  }
+  const problems: string[] = [];
+  for (const trial of trials) {
+    problems.push(...(await trialProblems(trial.name, join(root, trial.name))));
+  }
+  return problems;
+};
+
+const names = (...outputs: string[]) =>
+  outputs.flatMap((output) => output.split('\n')).filter((name) => name.trim() !== '');
+
+/** Containers and volumes still labelled as part of the Malm server's Compose project. */
+export const serverLeftovers = async (): Promise<string[]> => {
+  const filter = ['--filter', 'label=com.docker.compose.project=malm-server'];
+  const containers = await docker('docker', ['ps', '--all', '--format', '{{.Names}}', ...filter]);
+  const volumes = await docker('docker', ['volume', 'ls', '--format', '{{.Name}}', ...filter]);
+  return names(containers.stdout, volumes.stdout);
+};

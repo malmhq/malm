@@ -1,0 +1,48 @@
+name: Black box
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: black-box-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  flows:
+    # Real server, real Docker sandboxes and a fake model: no model key is used.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MALM_BLACK_BOX_LOGS: ${{ github.workspace }}/black-box-logs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - name: Install locked dependencies
+        run: |
+          npm install --global npm@11.5.1
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild esbuild
+      - name: Build the CLI
+        run: pnpm --filter @malmhq/malm... build
+      - name: Run the black-box flows
+        run: pnpm test:black-box
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: black-box-logs
+          path: black-box-logs
+          if-no-files-found: warn

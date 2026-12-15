@@ -1,7 +1,9 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // Needs Docker and a real server: run with `pnpm test:black-box`.
+    exclude: [...configDefaults.exclude, 'tests/black-box/**'],
     include: [
       'eslint.config.test.ts',
       'tests/**/*.test.ts',
