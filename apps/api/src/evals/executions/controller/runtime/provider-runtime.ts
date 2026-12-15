@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
+import type { SandboxSelection } from '@malm/contracts';
 import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
@@ -30,7 +31,7 @@ const providerModelRule = async ({
   pool,
   scope,
   member,
-  provider,
+  sandbox,
   providerKey,
   signal,
 }: {
@@ -38,7 +39,7 @@ const providerModelRule = async ({
   pool: Database;
   scope: ControllerScope;
   member: RuntimeMember;
-  provider: string;
+  sandbox: SandboxSelection;
   providerKey: string;
   signal: AbortSignal;
 }): Promise<ProviderRuntime['modelSecret']> => {
@@ -51,7 +52,7 @@ const providerModelRule = async ({
   const name = await ensureProviderModelSecret({
     config,
     orgId: scope.org_id,
-    provider,
+    sandbox,
     secret,
     providerKey,
     signal,
@@ -158,7 +159,7 @@ export const prepareProviderRuntime = async ({
           pool,
           scope,
           member,
-          provider: selection.provider,
+          sandbox: selection,
           providerKey: key,
           signal: shutdown,
         })
