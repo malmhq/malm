@@ -23,6 +23,7 @@ import tarfile
 import tempfile
 import time
 import uuid
+from string import Template
 from concurrent.futures import ThreadPoolExecutor
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -55,6 +56,8 @@ BUILD_STEP_TIMEOUT_SEC = 1800
 READY_TIMEOUT_SEC = 60
 SNAPSHOT_TIMEOUT_SEC = 300
 MEMORY_SIZES_MIB = (2048, 4096, 8192, 16384)
+ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 INSTRUCTIONS = {'FROM', 'COPY', 'RUN', 'ENV', 'WORKDIR', 'USER'}
 SECRET_DESCRIPTION_LIMIT = 200
 
@@ -181,10 +184,13 @@ def _walk_state(steps):
         yield instruction, args, dict(state, env=dict(state['env']))
         if instruction == 'ENV':
             words = shlex.split(args)
-            if '=' in words[0]:
-                state['env'].update(word.split('=', 1) for word in words)
-            else:
-                state['env'][words[0]] = ' '.join(words[1:])
+            pairs = (
+                [word.split('=', 1) for word in words]
+                if '=' in words[0]
+                else [[words[0], ' '.join(words[1:])]]
+            )
+            for key, value in pairs:  # like Docker, $PATH and ${VAR} expand from earlier ENV
+                state['env'][key] = Template(value).safe_substitute({'PATH': DEFAULT_PATH, **state['env']})
         elif instruction == 'WORKDIR':
             state['workdir'] = os.path.normpath(os.path.join(state['workdir'] or '/', args))
         elif instruction == 'USER':
@@ -229,6 +235,9 @@ class SlashInfraEnvironment(BaseEnvironment):
 
     def _vm_ttl_sec(self):
         return 86_400
+
+    def _build_labels(self):
+        return {'harbor_build': 'true'}
 
     # ---- VM lifecycle -------------------------------------------------
 
@@ -289,7 +298,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         if existing.status_code == 200:
             await self._api.request('DELETE', f'/snapshots/{name}', ok=(404,))
         build = await self._create_vm(
-            snapshot=None, labels={'harbor_build': 'true'}, ttl_sec=BUILD_TTL_SEC, egress=None, injections=[]
+            snapshot=None, labels=self._build_labels(), ttl_sec=BUILD_TTL_SEC, egress=None, injections=[]
         )
         self._vm = build
         try:
@@ -391,10 +400,17 @@ class SlashInfraEnvironment(BaseEnvironment):
     async def _run(self, command, *, user, cwd=None, env=None, timeout_sec=None):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
         directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
+        # Env values go in the script body, never in the URL: they can carry credentials.
+        assignments = []
+        for key, value in (env or {}).items():
+            if not ENV_NAME.fullmatch(key):
+                raise ValueError(f'{key!r} is not a valid environment variable name.')
+            assignments.append(shlex.quote(f'{key}={value}'))
         if user is None or str(user) == 'root' or str(user) == '0':
-            prefix = 'sudo -E'
+            prefix = 'sudo'
         else:
-            prefix = f'sudo -u {shlex.quote(str(user))} -H -E'
+            prefix = f'sudo -u {shlex.quote(str(user))} -H'
+        prefix = ' '.join([prefix, 'env', *assignments])
         quoted = shlex.quote(directory)
         # A job reports the exit code of its last line, so the command writes its own result files.
         script = (
@@ -402,7 +418,7 @@ class SlashInfraEnvironment(BaseEnvironment):
             f'{prefix} bash -c {shlex.quote(command)} >{quoted}/stdout 2>{quoted}/stderr\n'
             f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
         )
-        params = [('env', f'{key}={value}') for key, value in (env or {}).items()]
+        params = []
         if cwd:
             params.append(('cwd', cwd))
         started = await self._job(['-q'], params=params, body=script.encode())
@@ -561,6 +577,9 @@ class Environment(SlashInfraEnvironment):
 
     def _vm_ttl_sec(self):
         return self._sandbox_timeout_sec
+
+    def _build_labels(self):
+        return {**super()._build_labels(), **SLASHINFRA_METADATA}
 
     async def _model_key_rules(self):
         # The key rule applies on every mode that can reach the model host.

@@ -14,7 +14,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
@@ -193,8 +193,15 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_exec_polls_past_one_wait_and_returns_the_real_exit_code(self):
         environment = self.environment()
-        result = await environment.exec('echo out; echo err >&2; sleep 1.3; exit 7', user='malm', cwd=str(self.tmp))
-        self.assertEqual((result.stdout, result.stderr, result.return_code), ('out\n', 'err\n', 7))
+        result = await environment.exec(
+            'echo out $TOKEN $A; echo err >&2; sleep 1.3; exit 7',
+            user='malm',
+            cwd=str(self.tmp),
+            env={'TOKEN': 's3cr3t value'},
+        )
+        self.assertEqual((result.stdout, result.stderr, result.return_code), ('out s3cr3t value 1\n', 'err\n', 7))
+        # Env values can be credentials: none may appear in a URL the provider logs.
+        self.assertFalse([path for _, path, _ in self.fake.requests if 's3cr3t' in path or 's3cr3t' in unquote(path)])
         self.assertGreaterEqual(len(self.fake.waits), 2)
         self.assertEqual(set(self.fake.waits), {'30'})
 
