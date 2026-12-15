@@ -230,7 +230,7 @@ export const executionFailureSchema = z
     next: z.string(),
   })
   .strict();
-/** The execution's one analysis: its latest attempt, and the last one that completed when that failed. */
+/** The execution's one analysis: its latest attempt, and the newest completed one (the latest itself once it completed). */
 export const executionAnalysisSchema = z
   .object({
     id: z.uuid(),

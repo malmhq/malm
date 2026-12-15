@@ -25,9 +25,9 @@ export const registerSavedExecutionActions = (
         action === 'judge'
           ? 'Review unresolved saved expectations; never rerun tasks'
           : action === 'grade'
-            ? 'Grade saved evidence without rerunning tasks or calling models'
+            ? 'Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model'
             : action === 'render'
-              ? 'Regenerate a report from saved grades without changing grades or calling models'
+              ? 'Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model'
               : 'Rerun selected saved trials as new attempts; tasks may cause external side effects',
       )
       .requiredOption('--evaluation <id>', 'Evaluation ID')
@@ -57,7 +57,12 @@ export const registerSavedExecutionActions = (
             fields: [
               ['Execution', query.execution],
               ['Task reruns', action !== 'rerun' ? 'None' : 'Selected trials'],
-              ['Model calls', action !== 'rerun' && action !== 'judge' ? '0' : 'May occur'],
+              [
+                'Model calls',
+                action === 'grade' || action === 'render'
+                  ? 'One analysis, started by the new report'
+                  : 'May occur',
+              ],
             ],
             next:
               'next_action' in result && result.receipt_path

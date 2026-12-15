@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import { queueAutomaticAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
+import {
+  cancelExecutionAnalyses,
+  queueAutomaticAnalysis,
+} from '../../../apps/api/src/evals/analysis/admission.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { admin, controller, useAnalysisService } from './service.fixture.ts';
 import { seed, insertAttempt, type Seeded } from './service.seed.fixture.ts';
@@ -115,5 +118,21 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
       },
       { request_id: rerun.manifest.request_id, status: 'queued', cancel_requested: false },
     ]);
+  });
+
+  test('cancelling the execution asks its running analysis to stop and reports it, repeatably', async () => {
+    const fixture = await seed();
+    await saveEvidence(fixture);
+    await queue(fixture);
+    const cancel = () =>
+      fixture.tenant((client) => cancelExecutionAnalyses(client, fixture.org, fixture.execution));
+    expect(await cancel()).toHaveLength(1);
+    const [row] = (
+      await admin.execute(
+        sql`SELECT cancel_requested_at IS NOT NULL AS cancel_requested FROM malm.analyses WHERE execution_id=${fixture.execution}`,
+      )
+    ).rows;
+    expect(row).toStrictEqual({ cancel_requested: true });
+    expect(await cancel()).toHaveLength(1);
   });
 });

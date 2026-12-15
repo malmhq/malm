@@ -200,6 +200,8 @@ export const executionSchema = z
     verdict: executionVerdictSchema.nullable().optional(),
     failure: executionFailureSchema.nullable().optional(),
     analysis: executionAnalysisSchema.nullable().optional(),
+    /** Cancel responses only: whether a queued or running analysis was asked to stop. */
+    analysis_cancel_requested: z.boolean().optional(),
     org_id: resourceIdSchema,
     evaluation_id: resourceIdSchema,
     config_snapshot: hostedEvalConfigSchema,

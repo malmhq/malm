@@ -6,6 +6,7 @@ import {
   type executionSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
+import { CliError } from '../../../errors.ts';
 import { apiClientError, readApiJson } from '../../client.ts';
 import type { loadAccount } from '../../account.ts';
 import { writeLocalJson } from '../../files/local.ts';
@@ -13,18 +14,22 @@ import { jsonHash } from '../setup/definition.ts';
 import { writeArtifact } from './transfer.ts';
 
 type Account = Awaited<ReturnType<typeof loadAccount>>;
+/** What reading an analysis needs from the account. */
+type ReadAccount = Pick<Account, 'origin' | 'key'> & {
+  identity: { organization: Pick<Account['identity']['organization'], 'id'> };
+};
 type Analysis = NonNullable<z.infer<typeof executionSchema>['analysis']>;
 
 /** The analysis whose report to read: the latest if it completed, else the last that did. */
 export const reportAnalysisId = (analysis: Analysis | null | undefined) =>
   analysis ? (analysis.state === 'completed' ? analysis.id : analysis.last_success_id) : null;
 
-const analysisPath = (account: Account, id: string) =>
+const analysisPath = (account: ReadAccount, id: string) =>
   `/v1/orgs/${account.identity.organization.id}/analyses/${id}`;
 
 /** The analysis status with its browser view link, checked against the execution it belongs to. */
 export const readAnalysisReport = async (
-  account: Account,
+  account: ReadAccount,
   { execution, id }: { execution: string; id: string },
   signal: AbortSignal,
 ) => {
@@ -102,8 +107,19 @@ export const loadAnalysisDownload = async (
   if (!id) {
     return null;
   }
-  const status = await readAnalysisReport(account, { execution: execution.id, id }, signal);
-  return { status, ...(await readAnalysisCheckpoint(account, status, signal)) };
+  try {
+    const status = await readAnalysisReport(account, { execution: execution.id, id }, signal);
+    return { status, ...(await readAnalysisCheckpoint(account, status, signal)) };
+  } catch (error) {
+    if (signal.aborted || !(error instanceof Error)) {
+      throw error;
+    }
+    throw new CliError({
+      code: 'DOWNLOAD_INCOMPLETE',
+      message: `The analysis report could not be read, so nothing was downloaded: ${error.message}`,
+      hint: 'Retry with a new output directory. No cloud execution was changed.',
+    });
+  }
 };
 
 /** Every path the analysis report writes, relative to the download directory. */
@@ -116,12 +132,21 @@ export const analysisReportPaths = (report: AnalysisDownload) =>
 
 /** The receipt and result fields for the analysis report, if any. */
 export const analysisDownloadFields = (report: AnalysisDownload) => ({
-  ...(report ? { analysis_id: report.status.id } : {}),
+  ...(report
+    ? {
+        analysis_id: report.status.id,
+        analysis_current: report.status.is_source_current && report.status.is_settings_current,
+      }
+    : {}),
 });
 
 /** The number of files the analysis report adds to a download. */
 export const analysisFileCount = (report: AnalysisDownload) =>
   report ? report.manifest.files.length + 1 : 0;
+
+/** The bytes of the report files; the small checkpoint JSON is not counted. */
+export const analysisFileBytes = (report: AnalysisDownload) =>
+  report ? report.manifest.files.reduce((sum, file) => sum + file.bytes, 0) : 0;
 
 /** Write the verified analysis report files under `analysis/` of an existing download directory. */
 export const writeAnalysisReport = async (
@@ -149,10 +174,29 @@ export const writeAnalysisReport = async (
   );
 };
 
+/** The analysis is advisory: an unreadable report is returned as an error, not thrown. */
+const tryReadReport = async (
+  account: ReadAccount,
+  ids: { execution: string; id: string },
+  signal: AbortSignal,
+) => {
+  try {
+    return { report: await readAnalysisReport(account, ids, signal), error: null };
+  } catch (error) {
+    if (signal.aborted) {
+      throw error;
+    }
+    return {
+      report: null,
+      error: error instanceof Error ? error.message : 'The analysis could not be read.',
+    };
+  }
+};
+
 /** The execution's analysis for a results read, with the link to its report when one completed. */
 export const analysisSummary = async (
-  account: Account,
-  execution: z.infer<typeof executionSchema>,
+  account: ReadAccount,
+  execution: Pick<z.infer<typeof executionSchema>, 'id' | 'analysis'>,
   signal: AbortSignal,
 ) => {
   const { analysis } = execution;
@@ -160,8 +204,15 @@ export const analysisSummary = async (
     return null;
   }
   const id = reportAnalysisId(analysis);
-  const report = id
-    ? await readAnalysisReport(account, { execution: execution.id, id }, signal)
-    : null;
-  return { ...analysis, report_id: id, view_url: report?.view_url ?? null };
+  const { report, error } = id
+    ? await tryReadReport(account, { execution: execution.id, id }, signal)
+    : { report: null, error: null };
+  return {
+    ...analysis,
+    report_id: report ? id : null,
+    view_url: report?.view_url ?? null,
+    // False when the report is from an earlier report or settings than the execution's current ones.
+    report_current: report ? report.is_source_current && report.is_settings_current : null,
+    report_error: error,
+  };
 };

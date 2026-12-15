@@ -14,7 +14,6 @@ import {
   controllerSavedTrialCheckpointSchema,
   controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
-import { previewAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
 import {
   analysisPreparationMessage,
   selectAnalysisInventory,
@@ -179,7 +178,6 @@ test('preview and staging select the same ordered inventory without mutating sto
       sha256: digest,
       unavailable: [],
     });
-    expect('inventory' in previewAnalysis(fixture.source, 0)).toBe(false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

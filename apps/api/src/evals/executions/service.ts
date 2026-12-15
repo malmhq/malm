@@ -51,9 +51,12 @@ export const cancelExecution = async (
   }
   const current = parseExecutionRow(row);
   // Analysis runs after the execution completes, so a finished execution still has one to stop.
-  await cancelExecutionAnalyses(client, org.id, current.id);
+  const analysisCancelField =
+    (await cancelExecutionAnalyses(client, org.id, current.id)).length > 0
+      ? { analysis_cancel_requested: true }
+      : {};
   if (['completed', 'failed', 'cancelled'].includes(current.status)) {
-    return current;
+    return { ...current, ...analysisCancelField };
   }
   await client.execute(
     sql`UPDATE malm.attempts SET status='cancelled',released_at=clock_timestamp(),
@@ -75,7 +78,7 @@ export const cancelExecution = async (
   if (!updated) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
-  return updated;
+  return { ...updated, ...analysisCancelField };
 };
 
 export const readExecution = async (

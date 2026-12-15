@@ -22,6 +22,7 @@ type Failure = z.infer<typeof executionFailureSchema>;
 
 type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
+const stageNames = ['trials', 'review', 'analysis'] as const;
 const ended = new Set(['completed', 'failed', 'cancelled']);
 const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
@@ -177,6 +178,14 @@ const buildFailure = (
     : null;
 };
 
+const activeStage = (execution: Execution, unfinished: (typeof stageNames)[number] | undefined) => {
+  if (settled.has(execution.status)) {
+    return execution.status === 'completed' ? (unfinished ?? 'done') : 'done';
+  }
+  // An earlier analysis can have ended while the run still produces its replacement.
+  return unfinished ?? 'analysis';
+};
+
 /** The stage, stages, verdict and failure of one execution, from its `status_detail` and analyses. */
 export const buildExecutionStatus = (
   execution: Execution,
@@ -184,11 +193,11 @@ export const buildExecutionStatus = (
   analyses: AnalysisRow[],
 ) => {
   const stages = buildStages(execution, detail, analyses);
-  const names = ['trials', 'review', 'analysis'] as const;
-  const stage =
-    settled.has(execution.status) && execution.status !== 'completed'
-      ? 'done'
-      : (names.find((name) => !ended.has(stages[name].state)) ?? 'done');
+  const names = stageNames;
+  const stage = activeStage(
+    execution,
+    names.find((name) => !ended.has(stages[name].state)),
+  );
   const { verdicts } = detail;
   return {
     stage,
