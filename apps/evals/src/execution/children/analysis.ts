@@ -25,6 +25,42 @@ import { localReviewScratch } from './bounded-scope.ts';
 import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 
+const inventoryAnalysisOutput = async (
+  destination: string,
+  secrets: {
+    analysisId: string;
+    modelNonce: string;
+    modelKey: string | undefined;
+    planLoginFile: string | undefined;
+  },
+) => {
+  const inventory = [];
+  const loginSecrets = await readPlanLoginSecrets(secrets.planLoginFile);
+  for (const path of [
+    'analysis.json',
+    'report.html',
+    ...(
+      await readdir(join(destination, 'analysis', secrets.analysisId, 'evidence'), {
+        recursive: true,
+        withFileTypes: true,
+      })
+    )
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1)),
+  ]) {
+    const body = await readFile(join(destination, path));
+    if (
+      body.includes(Buffer.from(secrets.modelNonce)) ||
+      (secrets.modelKey && body.includes(Buffer.from(secrets.modelKey))) ||
+      loginSecrets.some((secret) => body.includes(Buffer.from(secret)))
+    ) {
+      throw new Error('Analysis output contains its forwarding nonce.');
+    }
+    inventory.push({ path, bytes: body.length, sha256: sha256(body) });
+  }
+  return inventory;
+};
+
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
     throw new Error('Analysis requires its credential-free runtime.');
@@ -127,30 +163,12 @@ try {
     const record = savedAnalysisSchema.parse(
       parseJson(await readFile(join(destination, 'analysis.json'), 'utf8')),
     );
-    const inventory = [];
-    const loginSecrets = await readPlanLoginSecrets(input.plan_login_file);
-    for (const path of [
-      'analysis.json',
-      'report.html',
-      ...(
-        await readdir(join(destination, 'analysis', input.analysis_id, 'evidence'), {
-          recursive: true,
-          withFileTypes: true,
-        })
-      )
-        .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1)),
-    ]) {
-      const body = await readFile(join(destination, path));
-      if (
-        body.includes(Buffer.from(input.model_nonce)) ||
-        (input.model_key && body.includes(Buffer.from(input.model_key))) ||
-        loginSecrets.some((secret) => body.includes(Buffer.from(secret)))
-      ) {
-        throw new Error('Analysis output contains its forwarding nonce.');
-      }
-      inventory.push({ path, bytes: body.length, sha256: sha256(body) });
-    }
+    const inventory = await inventoryAnalysisOutput(destination, {
+      analysisId: input.analysis_id,
+      modelNonce: input.model_nonce,
+      modelKey: input.model_key,
+      planLoginFile: input.plan_login_file,
+    });
     const manifest = analysisCheckpointSchema.parse({
       protocol: 'evaluation_analysis_v1',
       org_id: identity.org_id,

@@ -156,17 +156,16 @@ const openLifecycle = (
         'The runtime lifecycle pipe could not be opened. No reliable trial status can be recorded.',
       );
     }
-    await readHostRequests(
-      channel,
+    await readHostRequests(channel, {
       recordEvent,
-      input.handleRequest,
-      (error) => {
+      handle: input.handleRequest,
+      onFailure: (error) => {
         input.cancelRequests(error);
         abort();
       },
-      input.onTrialStart,
-      input.onTrialSandbox,
-    );
+      onTrialStart: input.onTrialStart,
+      onTrialSandbox: input.onTrialSandbox,
+    });
   };
   // Attach rejection handlers immediately. A bad event stops Harbor, but we
   // still await process cleanup and every pending write before finalization.
@@ -245,12 +244,11 @@ export const launchHarbor = async (
     return 'cancelled';
   }
   await copyRuntimeFiles(input.directory);
-  const recordEvent = await createTrialLifecycleRecorder(
-    input.workspaceDirectory,
-    input.trialIds,
-    input.agentIndexes,
-    input.onTrialCompleted,
-  );
+  const recordEvent = await createTrialLifecycleRecorder(input.workspaceDirectory, {
+    selectedTrialIds: input.trialIds,
+    agentIndexes: input.agentIndexes,
+    onCompleted: input.onTrialCompleted,
+  });
   const harbor = startHarbor(input.directory, input.environment);
   return awaitHarbor(input, harbor, openLifecycle(harbor.child, recordEvent, input));
 };

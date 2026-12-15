@@ -200,7 +200,10 @@ export const renderTrace = async (
   }
   const [source, execution] = await Promise.all([
     readHarborTrajectory(directory, harbor.task_history.path, entry.trial.status === 'running'),
-    readEvidenceJson(directory, 'execution.json', savedEnvironmentSchema, false),
+    readEvidenceJson(directory, 'execution.json', {
+      schema: savedEnvironmentSchema,
+      active: false,
+    }),
   ]);
   if (source.status !== 'available') {
     return unavailable(`${source.status}: ${source.reason}`);

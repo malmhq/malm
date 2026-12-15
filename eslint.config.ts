@@ -378,109 +378,6 @@ export default tseslint.config(
     ),
   },
   {
-    // Lint debt allowed during #144: these files carry the step 13 audit fixes and
-    // are refactored for structure separately (tracked in #359).
-    files: [
-      'apps/evals/src/evidence/review/package-evidence.ts',
-      'apps/evals/src/evidence/utils/read-evidence-file.ts',
-      'apps/evals/src/execution/harbor/record-trial-lifecycle.ts',
-      'apps/evals/src/grading/independent/freeze-checks.ts',
-      'apps/evals/src/grading/independent/grade-independent-trial.ts',
-      'apps/evals/src/preparation/projects/build-project.ts',
-      // The provider flag pushes this task writer one branch past the complexity
-      // limit; the file is split with the other step 13 lint work.
-      'apps/evals/src/execution/harbor/write-scenario-tasks.ts',
-      'apps/evals/src/review/assigned/prepare.ts',
-    ],
-    rules: {
-      complexity: 'off',
-      'max-depth': 'off',
-      'max-params': 'off',
-      'max-lines': 'off',
-      'max-lines-per-function': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: the provider sandbox report adds one hook and one
-    // branch to the local run and its request reader (tracked in #359).
-    files: [
-      'apps/evals/src/execution/execute-run.ts',
-      'apps/evals/src/execution/harbor/handoff/read-host-requests.ts',
-    ],
-    rules: {
-      complexity: 'off',
-      'max-lines': 'off',
-      'max-lines-per-function': 'off',
-      'max-params': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: the review and analysis children gain the Docker and
-    // provider path without a structural rewrite (tracked in #359).
-    files: [
-      'apps/evals/src/execution/children/analysis.ts',
-      'apps/evals/src/execution/children/grading.ts',
-    ],
-    rules: {
-      complexity: 'off',
-      'max-depth': 'off',
-      'max-lines': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: the reviewer scratch root is added without rewriting
-    // the local review runner (tracked in #359).
-    files: [
-      'apps/evals/src/execution/review/execute-review.ts',
-      'apps/evals/src/execution/review/forwarding/lifecycle.ts',
-      'apps/evals/src/review/run-trial-attempts.ts',
-    ],
-    rules: {
-      complexity: 'off',
-      'max-depth': 'off',
-      'max-lines-per-function': 'off',
-      'max-params': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: the size check is added without rewriting this reader.
-    files: ['apps/evals/src/evidence/utils/read-evidence-file.ts'],
-    rules: { 'no-restricted-properties': 'off' },
-  },
-  {
-    // Lint debt allowed during #144: only the seal order is changed in this checkpoint writer
-    // (tracked in #359).
-    files: ['apps/evals/src/supervision/capture/files.ts'],
-    rules: { complexity: 'off', 'max-lines-per-function': 'off' },
-  },
-  {
-    // Lint debt allowed during #144: the Kubernetes deletion only removes dead code from these
-    // files (tracked in #359).
-    files: [
-      'apps/evals/src/observation/linear/inspector.ts',
-      'apps/evals/src/supervision/controller/files.ts',
-    ],
-    rules: {
-      complexity: 'off',
-      'max-lines': 'off',
-      'max-lines-per-function': 'off',
-      'max-params': 'off',
-      'no-restricted-properties': 'off',
-    },
-  },
-  {
-    // Lint debt allowed during #144: step 14 only removes the stop proof from these files
-    // (tracked in #359).
-    files: ['apps/evals/src/supervision/capture/minimum/recovery.ts'],
-    rules: {
-      complexity: 'off',
-      'max-depth': 'off',
-      'max-params': 'off',
-      'max-lines-per-function': 'off',
-      'no-restricted-syntax': 'off',
-    },
-  },
-  {
     ...vitest.configs.recommended,
     files: testFiles,
     rules: {
@@ -513,16 +410,6 @@ export default tseslint.config(
           })),
         },
       ],
-    },
-  },
-  {
-    // Lint debt allowed during #144: these three files keep their pre-existing max-params and
-    // complexity debt; only the dead price-catalog, prepared-image and loader wording changes here
-    // (tracked in #359).
-    files: ['apps/evals/src/execution/errors.ts'],
-    rules: {
-      complexity: 'off',
-      'max-params': 'off',
     },
   },
   {

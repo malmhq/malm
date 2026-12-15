@@ -81,13 +81,59 @@ const read = async <T extends z.ZodType>(directory: string, name: string, schema
 const write = async <T extends z.ZodType<object>>(
   directory: string,
   name: string,
-  schema: T,
-  value: z.input<T>,
+  options: { schema: T; value: z.input<T> },
 ) => {
+  const { schema, value } = options;
   const parsed = schema.parse(value);
   await atomicFile(join(directory, name), canonicalJson(toJsonValue(parsed)).bytes);
   return parsed;
 };
+type Intent = z.infer<typeof reviewerLaunchIntentSchema>;
+type Created = z.infer<typeof reviewerCreatedSchema>;
+type Start = z.infer<typeof reviewerStartSchema>;
+type Started = z.infer<typeof reviewerStartedSchema>;
+type Settled = z.infer<typeof reviewerSettledSchema>;
+const createdMatches = (intent: Intent, created: Created | null) =>
+  !created || created.intent_sha256 === hash(intent);
+const startMatches = (created: Created | null, start: Start | null) =>
+  !start ||
+  (created !== null &&
+    start.created_sha256 === hash(created) &&
+    start.container_id === created.container_id);
+const startedMatches = (start: Start | null, started: Started | null) =>
+  !started ||
+  (start !== null &&
+    started.start_sha256 === hash(start) &&
+    started.container_id === start.container_id);
+const settledMatches = (
+  records: {
+    intent: Intent;
+    created: Created | null;
+    start: Start | null;
+    started: Started | null;
+  },
+  settled: Settled | null,
+) => {
+  const { intent, created, start, started } = records;
+  return (
+    !settled ||
+    (created !== null &&
+      settled.intent_sha256 === hash(intent) &&
+      settled.container_id === created.container_id &&
+      !(start && !started))
+  );
+};
+const recordsConsistent = (value: {
+  intent: Intent;
+  created: Created | null;
+  start: Start | null;
+  started: Started | null;
+  settled: Settled | null;
+}) =>
+  createdMatches(value.intent, value.created) &&
+  startMatches(value.created, value.start) &&
+  startedMatches(value.start, value.started) &&
+  settledMatches(value, value.settled);
 const records = async (directory: string) => {
   const intent = await read(directory, 'intent.json', reviewerLaunchIntentSchema);
   if (!intent) {
@@ -97,22 +143,7 @@ const records = async (directory: string) => {
   const start = await read(directory, 'start.json', reviewerStartSchema);
   const started = await read(directory, 'started.json', reviewerStartedSchema);
   const settled = await read(directory, 'settled.json', reviewerSettledSchema);
-  if (
-    (created && created.intent_sha256 !== hash(intent)) ||
-    (start &&
-      (!created ||
-        start.created_sha256 !== hash(created) ||
-        start.container_id !== created.container_id)) ||
-    (started &&
-      (!start ||
-        started.start_sha256 !== hash(start) ||
-        started.container_id !== start.container_id)) ||
-    (settled &&
-      (!created ||
-        settled.intent_sha256 !== hash(intent) ||
-        settled.container_id !== created.container_id ||
-        (start && !started)))
-  ) {
+  if (!recordsConsistent({ intent, created, start, started, settled })) {
     throw held();
   }
   return { directory, intent, created, start, started, settled };
@@ -140,9 +171,12 @@ export const settleReviewerLaunch = async (directory: string, absent = assertRev
   }
   await absent(value.created.container_id);
   if (!value.settled) {
-    await write(directory, 'settled.json', reviewerSettledSchema, {
-      intent_sha256: hash(value.intent),
-      container_id: value.created.container_id,
+    await write(directory, 'settled.json', {
+      schema: reviewerSettledSchema,
+      value: {
+        intent_sha256: hash(value.intent),
+        container_id: value.created.container_id,
+      },
     });
   }
 };
@@ -163,12 +197,15 @@ export const reviewerLifecycle = (
       }
       await durableDirectory(directory);
       await privateDirectory(directory);
-      const saved = await write(directory, 'intent.json', reviewerLaunchIntentSchema, intent);
+      const saved = await write(directory, 'intent.json', {
+        schema: reviewerLaunchIntentSchema,
+        value: intent,
+      });
       issued = true;
       const result = await work();
-      await write(directory, 'created.json', reviewerCreatedSchema, {
-        intent_sha256: hash(saved),
-        container_id: result.stdout.trim(),
+      await write(directory, 'created.json', {
+        schema: reviewerCreatedSchema,
+        value: { intent_sha256: hash(saved), container_id: result.stdout.trim() },
       });
       return result;
     },
@@ -180,14 +217,14 @@ export const reviewerLifecycle = (
       if (!value.created) {
         throw held();
       }
-      const start = await write(directory, 'start.json', reviewerStartSchema, {
-        created_sha256: hash(value.created),
-        container_id: value.created.container_id,
+      const start = await write(directory, 'start.json', {
+        schema: reviewerStartSchema,
+        value: { created_sha256: hash(value.created), container_id: value.created.container_id },
       });
       const result = await work();
-      await write(directory, 'started.json', reviewerStartedSchema, {
-        start_sha256: hash(start),
-        container_id: value.created.container_id,
+      await write(directory, 'started.json', {
+        schema: reviewerStartedSchema,
+        value: { start_sha256: hash(start), container_id: value.created.container_id },
       });
       return result;
     },

@@ -13,12 +13,12 @@ Run the tests with `pnpm test apps/evals/src/grading`. The entry point is
 Each matching call is checked on its own; one call must meet every expectation. The grader never
 combines one call's output with another call's exit code.
 
-| Recorded evidence                                          | Verdict      |
-| ---------------------------------------------------------- | ------------ |
-| At least one matching call meets every expectation         | Pass         |
-| Complete coverage, every matching call fails or none match | Fail         |
+| Recorded evidence                                          | Verdict    |
+| ---------------------------------------------------------- | ---------- |
+| At least one matching call meets every expectation         | Pass       |
+| Complete coverage, every matching call fails or none match | Fail       |
 | No passing call, and missing evidence could change that    | Ungradable |
-| The grading code throws                                    | Error        |
+| The grading code throws                                    | Error      |
 
 A failed attempt followed by a successful retry passes; both count toward call budgets. An
 `interface-call-count` above `expect.max_calls` fails even with partial coverage; at or below it

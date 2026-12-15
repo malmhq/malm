@@ -81,12 +81,10 @@ const readState = (
 ) =>
   located.selected
     ? readSelectedRevision(directory, located.path, located.selected)
-    : readEvidenceJson(
-        directory,
-        located.path,
-        automaticJudgmentStateSchema,
-        execution.status === 'running',
-      );
+    : readEvidenceJson(directory, located.path, {
+        schema: automaticJudgmentStateSchema,
+        active: execution.status === 'running',
+      });
 
 /** Select only the current execution. Historical or superseded reviews cannot attach to a rerun. */
 export const readAutomaticJudgeState = async (

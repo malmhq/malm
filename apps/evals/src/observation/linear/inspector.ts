@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { request as httpsRequest } from 'node:https';
 import type { RequestOptions } from 'node:https';
 import { StringDecoder } from 'node:string_decoder';
-import { parseJson } from '@malm/contracts';
+import { parseJson, tryParseJson } from '@malm/contracts';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
   MTEST_LINEAR_HOST,
@@ -49,6 +49,105 @@ const httpsSnapshotRequest: LinearSnapshotRequest = (options, callback) =>
     callback(response);
   });
 
+type Settle = {
+  fail: (error: LinearObservationError) => void;
+  succeed: (payload: unknown) => void;
+  isSettled: () => boolean;
+};
+
+const snapshotInputError = (
+  input: { address: string; token: string; issue_id: string },
+  body: string,
+) => {
+  if (isIP(input.address) !== 4) {
+    return new LinearObservationError(
+      'LINEAR_OBSERVATION_INVOCATION',
+      'The pinned address is invalid.',
+    );
+  }
+  if (!uuid.test(input.issue_id)) {
+    return new LinearObservationError('LINEAR_OBSERVATION_INVOCATION', 'The issue id is invalid.');
+  }
+  if (input.token.length === 0 || /\s/u.test(input.token)) {
+    return new LinearObservationError(
+      'LINEAR_OBSERVATION_INVOCATION',
+      'The read credential is invalid.',
+    );
+  }
+  if (Buffer.byteLength(body) > maxRequestBodyBytes) {
+    return new LinearObservationError(
+      'LINEAR_OBSERVATION_LIMIT',
+      'The GraphQL request is too large.',
+    );
+  }
+  return undefined;
+};
+
+const readSnapshotBody = (response: LinearSnapshotResponse, settle: Settle) => {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  response.on('data', (chunk: Buffer) => {
+    bytes += chunk.byteLength;
+    if (bytes > maxResponseBytes) {
+      response.destroy();
+      settle.fail(
+        new LinearObservationError(
+          'LINEAR_OBSERVATION_LIMIT',
+          'The Linear response exceeds its allowance.',
+        ),
+      );
+      return;
+    }
+    chunks.push(chunk);
+  });
+  response.on('error', () => {
+    settle.fail(
+      new LinearObservationError(
+        'LINEAR_OBSERVATION_TRANSPORT',
+        'The Linear response could not be read.',
+      ),
+    );
+  });
+  response.on('end', () => {
+    if (settle.isSettled()) {
+      return;
+    }
+    const payload = tryParseJson(Buffer.concat(chunks).toString('utf8'));
+    if (payload === undefined) {
+      settle.fail(
+        new LinearObservationError(
+          'LINEAR_OBSERVATION_GRAPHQL',
+          'Linear returned a malformed response.',
+        ),
+      );
+      return;
+    }
+    settle.succeed(payload);
+  });
+};
+
+const handleSnapshotResponse = (response: LinearSnapshotResponse, settle: Settle) => {
+  const status = response.statusCode;
+  if (status === 401 || status === 403) {
+    response.resume();
+    settle.fail(
+      new LinearObservationError('LINEAR_OBSERVATION_AUTH', 'Linear refused the read credential.'),
+    );
+    return;
+  }
+  if (status !== 200) {
+    response.resume();
+    settle.fail(
+      new LinearObservationError(
+        'LINEAR_OBSERVATION_HTTP',
+        'Linear did not return a successful response.',
+      ),
+    );
+    return;
+  }
+  readSnapshotBody(response, settle);
+};
+
 /**
  * One HTTPS POST to the fixed host and path, pinned to the controller-resolved
  * address. There is no redirect or retry path.
@@ -57,40 +156,28 @@ export const postMtestSnapshot = (
   input: { address: string; token: string; issue_id: string; timeout_ms?: number },
   send: LinearSnapshotRequest = httpsSnapshotRequest,
 ): Promise<unknown> => {
-  if (isIP(input.address) !== 4) {
-    return Promise.reject(
-      new LinearObservationError('LINEAR_OBSERVATION_INVOCATION', 'The pinned address is invalid.'),
-    );
-  }
-  if (!uuid.test(input.issue_id)) {
-    return Promise.reject(
-      new LinearObservationError('LINEAR_OBSERVATION_INVOCATION', 'The issue id is invalid.'),
-    );
-  }
-  if (input.token.length === 0 || /\s/u.test(input.token)) {
-    return Promise.reject(
-      new LinearObservationError(
-        'LINEAR_OBSERVATION_INVOCATION',
-        'The read credential is invalid.',
-      ),
-    );
-  }
   const body = JSON.stringify({
     query: MTEST_SNAPSHOT_DOCUMENT,
     variables: { id: input.issue_id },
   });
-  if (Buffer.byteLength(body) > maxRequestBodyBytes) {
-    return Promise.reject(
-      new LinearObservationError('LINEAR_OBSERVATION_LIMIT', 'The GraphQL request is too large.'),
-    );
+  const inputError = snapshotInputError(input, body);
+  if (inputError) {
+    return Promise.reject(inputError);
   }
   return new Promise((resolve, reject) => {
     let settled = false;
-    const fail = (error: LinearObservationError) => {
-      if (!settled) {
+    const settle: Settle = {
+      fail: (error) => {
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      },
+      succeed: (payload) => {
         settled = true;
-        reject(error);
-      }
+        resolve(payload);
+      },
+      isSettled: () => settled,
     };
     const request = send(
       {
@@ -112,72 +199,11 @@ export const postMtestSnapshot = (
         signal: AbortSignal.timeout(input.timeout_ms ?? 10_000),
       },
       (response) => {
-        const status = response.statusCode;
-        if (status === 401 || status === 403) {
-          response.resume();
-          fail(
-            new LinearObservationError(
-              'LINEAR_OBSERVATION_AUTH',
-              'Linear refused the read credential.',
-            ),
-          );
-          return;
-        }
-        if (status !== 200) {
-          response.resume();
-          fail(
-            new LinearObservationError(
-              'LINEAR_OBSERVATION_HTTP',
-              'Linear did not return a successful response.',
-            ),
-          );
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let bytes = 0;
-        response.on('data', (chunk: Buffer) => {
-          bytes += chunk.byteLength;
-          if (bytes > maxResponseBytes) {
-            response.destroy();
-            fail(
-              new LinearObservationError(
-                'LINEAR_OBSERVATION_LIMIT',
-                'The Linear response exceeds its allowance.',
-              ),
-            );
-            return;
-          }
-          chunks.push(chunk);
-        });
-        response.on('error', () => {
-          fail(
-            new LinearObservationError(
-              'LINEAR_OBSERVATION_TRANSPORT',
-              'The Linear response could not be read.',
-            ),
-          );
-        });
-        response.on('end', () => {
-          if (settled) {
-            return;
-          }
-          try {
-            const payload: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            settled = true;
-            resolve(payload);
-          } catch {
-            fail(
-              new LinearObservationError(
-                'LINEAR_OBSERVATION_GRAPHQL',
-                'Linear returned a malformed response.',
-              ),
-            );
-          }
-        });
+        handleSnapshotResponse(response, settle);
       },
     );
     request.on('error', () => {
-      fail(
+      settle.fail(
         new LinearObservationError(
           'LINEAR_OBSERVATION_TRANSPORT',
           'The Linear request could not be completed.',

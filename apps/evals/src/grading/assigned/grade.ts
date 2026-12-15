@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
-import { gradeIndependentTrial } from '../independent/grade-independent-trial.ts';
+import { gradeIndependent } from '../independent/grade-independent-trial.ts';
 import type { AssignedGrading } from './assignment.schema.ts';
 import { loadAssignedTrials } from './selection.ts';
 
@@ -14,13 +14,13 @@ export const gradeAssignedTrials = async (
   const revisions = [];
   for (const { assignment, trial } of selected) {
     signal?.throwIfAborted();
-    const result = await gradeIndependentTrial(
+    const result = await gradeIndependent({
       directory,
       run,
       trial,
-      assignment,
-      assignment.judge_state,
-    );
+      revision: assignment,
+      judgeState: assignment.judge_state,
+    });
     revisions.push({
       trial_id: trial.trial_id,
       attempt: trial.attempt,

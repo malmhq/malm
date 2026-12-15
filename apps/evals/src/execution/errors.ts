@@ -5,15 +5,24 @@ import { messageOnlyErrorSchema, systemCodeErrorSchema, type EvalStage } from '.
 export class EvaluationError extends Error {
   readonly detail: RunError;
 
+  readonly originalFailure?: RunError | undefined;
+  readonly secondaryErrors: RunError[];
+  readonly cancelled: boolean;
+
   constructor(
     detail: RunError,
-    readonly originalFailure?: RunError,
-    readonly secondaryErrors: RunError[] = [],
-    readonly cancelled = false,
+    options: {
+      originalFailure?: RunError | undefined;
+      secondaryErrors?: RunError[];
+      cancelled?: boolean;
+    } = {},
   ) {
     super(detail.message);
     this.name = 'EvaluationError';
     this.detail = runErrorSchema.parse(detail);
+    this.originalFailure = options.originalFailure;
+    this.secondaryErrors = options.secondaryErrors ?? [];
+    this.cancelled = options.cancelled ?? false;
   }
 }
 
@@ -21,6 +30,23 @@ export class EvaluationError extends Error {
 export class RuntimeExitError extends Error {
   override name = 'RuntimeExitError';
 }
+
+const errorContext = (
+  fallback: RunError,
+  systemCode: string | undefined,
+  detail: string | undefined,
+): Pick<RunError, 'context'> | Record<string, never> => {
+  if (!systemCode && !detail) {
+    return {};
+  }
+  return {
+    context: {
+      ...fallback.context,
+      ...(systemCode ? { system_code: systemCode } : {}),
+      ...(detail ? { detail } : {}),
+    },
+  };
+};
 
 export const describeExecutionError = (
   error: RuntimeValue | Error,
@@ -35,18 +61,7 @@ export const describeExecutionError = (
     error instanceof Error && error.message
       ? redactSecrets(error.message, []).slice(0, 512)
       : undefined;
-  return {
-    ...fallback,
-    ...(systemCode || detail
-      ? {
-          context: {
-            ...fallback.context,
-            ...(systemCode ? { system_code: systemCode } : {}),
-            ...(detail ? { detail } : {}),
-          },
-        }
-      : {}),
-  };
+  return { ...fallback, ...errorContext(fallback, systemCode, detail) };
 };
 
 export const evalErrors = {

@@ -73,12 +73,9 @@ test('an install failure in the sandbox is a trial setup failure with its log, n
   const trial = enumerateTrials(execution.record.execution_id, config)[0];
   expect.assert(trial);
   const completed = vi.fn();
-  const record = await createTrialLifecycleRecorder(
-    execution.directory,
-    undefined,
-    undefined,
-    completed,
-  );
+  const record = await createTrialLifecycleRecorder(execution.directory, {
+    onCompleted: completed,
+  });
   await record({
     event: 'trial_started',
     harbor_trial_id: '22222222-2222-4222-8222-222222222222',

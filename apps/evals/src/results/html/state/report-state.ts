@@ -74,23 +74,19 @@ export const readHtmlReportStatus = async (
   directory: string,
   signature: string,
 ): Promise<HtmlReportStatus> => {
-  const pointer = await readEvidenceJson(
-    directory,
-    'results/current.json',
-    reportPointerSchema,
-    false,
-  );
+  const pointer = await readEvidenceJson(directory, 'results/current.json', {
+    schema: reportPointerSchema,
+    active: false,
+  });
   const prefix =
     pointer.status === 'available'
       ? join('results/revisions', pointer.data.revision)
       : 'results/missing';
   const path = join(directory, prefix, 'report.html');
-  const metadata = await readEvidenceJson(
-    directory,
-    join(prefix, 'report-state.json'),
-    savedReportSchema,
-    false,
-  );
+  const metadata = await readEvidenceJson(directory, join(prefix, 'report-state.json'), {
+    schema: savedReportSchema,
+    active: false,
+  });
   const artifact = await readArtifact(directory, join(prefix, 'report.html'));
   if (metadata.status !== 'available') {
     return {

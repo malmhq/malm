@@ -30,9 +30,8 @@ export const anchored = async (path: string) => {
   }
 };
 
-export const reader = async (directory: string, secrets: string[]) => {
-  const root = await anchored(directory);
-  const needles = secrets
+const secretNeedles = (secrets: string[]) =>
+  secrets
     .filter(Boolean)
     .flatMap((secret) => [
       secret,
@@ -46,68 +45,82 @@ export const reader = async (directory: string, secrets: string[]) => {
         .replaceAll("'", '&#39;'),
     ])
     .map((secret) => Buffer.from(secret));
-  const parent = async (path: string) => {
-    inputPathSchema.parse(path);
-    const parts = path.split('/');
-    const name = parts.pop();
-    if (!name) {
+
+const openParent = async (root: FileHandle, path: string) => {
+  inputPathSchema.parse(path);
+  const parts = path.split('/');
+  const name = parts.pop();
+  if (!name) {
+    throw trialCheckpointIncomplete();
+  }
+  let handle = await open(`/proc/self/fd/${String(root.fd)}/.`, directoryFlags);
+  try {
+    for (const part of parts) {
+      const next = await open(`/proc/self/fd/${String(handle.fd)}/${part}`, directoryFlags);
+      await handle.close();
+      handle = next;
+    }
+    return { handle, name };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+};
+
+const readStableFile = async (file: FileHandle) => {
+  const before = await file.stat();
+  if (!before.isFile()) {
+    throw trialCheckpointIncomplete();
+  }
+  const body = Buffer.alloc(before.size);
+  let offset = 0;
+  while (offset < body.length) {
+    const read = await file.read(body, offset, body.length - offset, offset);
+    if (!read.bytesRead) {
       throw trialCheckpointIncomplete();
     }
-    let handle = await open(`/proc/self/fd/${String(root.fd)}/.`, directoryFlags);
-    try {
-      for (const part of parts) {
-        const next = await open(`/proc/self/fd/${String(handle.fd)}/${part}`, directoryFlags);
-        await handle.close();
-        handle = next;
-      }
-      return { handle, name };
-    } catch (error) {
-      await handle.close();
-      throw error;
+    offset += read.bytesRead;
+  }
+  const after = await file.stat();
+  if (
+    before.size !== after.size ||
+    before.mtimeMs !== after.mtimeMs ||
+    before.ctimeMs !== after.ctimeMs
+  ) {
+    throw trialCheckpointIncomplete();
+  }
+  return body;
+};
+
+const readWithoutSecrets = async (file: FileHandle, needles: Buffer[], diagnostic: boolean) => {
+  const body = await readStableFile(file);
+  if (needles.some((needle) => body.includes(needle))) {
+    if (diagnostic) {
+      return null;
     }
-  };
+    throw trialCheckpointIncomplete();
+  }
+  return body;
+};
+
+export const reader = async (directory: string, secrets: string[]) => {
+  const root = await anchored(directory);
+  const needles = secretNeedles(secrets);
   return {
     close: () => root.close(),
     read: async (
       path: string,
       optional: boolean | 'diagnostic' = false,
     ): Promise<Buffer | null> => {
-      let folder: Awaited<ReturnType<typeof parent>> | undefined;
+      let folder: Awaited<ReturnType<typeof openParent>> | undefined;
       let file: FileHandle | undefined;
       try {
-        folder = await parent(path);
+        folder = await openParent(root, path);
         file = await open(
           `/proc/self/fd/${String(folder.handle.fd)}/${folder.name}`,
           constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
         );
-        const before = await file.stat();
-        if (!before.isFile()) {
-          throw trialCheckpointIncomplete();
-        }
-        const body = Buffer.alloc(before.size);
-        let offset = 0;
-        while (offset < body.length) {
-          const read = await file.read(body, offset, body.length - offset, offset);
-          if (!read.bytesRead) {
-            throw trialCheckpointIncomplete();
-          }
-          offset += read.bytesRead;
-        }
-        const after = await file.stat();
-        if (
-          before.size !== after.size ||
-          before.mtimeMs !== after.mtimeMs ||
-          before.ctimeMs !== after.ctimeMs
-        ) {
-          throw trialCheckpointIncomplete();
-        }
-        if (needles.some((needle) => body.includes(needle))) {
-          if (optional === 'diagnostic') {
-            return null;
-          }
-          throw trialCheckpointIncomplete();
-        }
-        return body;
+        return await readWithoutSecrets(file, needles, optional === 'diagnostic');
       } catch (error) {
         if (optional && errorCode(error) === 'ENOENT') {
           return null;
@@ -119,10 +132,10 @@ export const reader = async (directory: string, secrets: string[]) => {
       }
     },
     list: async (path: string): Promise<string[]> => {
-      let folder: Awaited<ReturnType<typeof parent>> | undefined;
+      let folder: Awaited<ReturnType<typeof openParent>> | undefined;
       let handle: FileHandle | undefined;
       try {
-        folder = await parent(path);
+        folder = await openParent(root, path);
         handle = await open(
           `/proc/self/fd/${String(folder.handle.fd)}/${folder.name}`,
           directoryFlags,
