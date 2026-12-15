@@ -312,7 +312,7 @@ const rowsForPassing = async (
       observed: { ...emptyObservation(), status: outcome.status, resultsExit: outcome.resultsExit },
       actual: describeResultsExit(outcome.resultsExit, outcome.resultsFailure),
     }),
-    await rowForReview(run, outcome),
+    await rowForAnalysis(run, outcome),
     toRow(run, {
       check: checkOf(run, 'model-key'),
       observed: { ...emptyObservation(), modelKeyFound: outcome.keyFound },
@@ -330,7 +330,7 @@ const rowsForPassing = async (
 };
 
 /** The analysis Malm ran on the passing execution; the canary has nothing for `execution review`. */
-const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
+const rowForAnalysis = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
   if (outcome.resultsExit !== 0) {
     return toRow(run, {
       check: checkOf(run, 'analysis'),
