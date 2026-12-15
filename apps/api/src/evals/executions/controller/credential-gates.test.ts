@@ -61,7 +61,7 @@ const config = mtestEvalConfigSchema.parse({
 });
 
 test.skipIf(!databaseUrl)(
-  'trial and preparation gates enforce connection pin liveness and isolation',
+  'trial and preparation gates enforce secret pin liveness and isolation',
   async () => {
     expect.assert(databaseUrl);
     const url = new URL(databaseUrl);
@@ -129,7 +129,7 @@ test.skipIf(!databaseUrl)(
               label,
             ).toBe(live);
           }
-          // The connection is live, but the execution config carries no pin for it.
+          // The secret is live, but the execution config carries no pin for it.
           // Setup writes pins from the lock or the stored evaluation, so an unpinned
           // reference must keep the gate closed.
           await client.execute(
@@ -138,17 +138,16 @@ test.skipIf(!databaseUrl)(
           await client.execute(
             sql`UPDATE malm.executions SET config=jsonb_set(config,'{env,TARGET}','{"secret":"unpinned-target"}'::jsonb)`,
           );
-          expect(await controllerCredentialsLive(client, scope), 'unpinned connection').toBe(false);
-          expect(
-            await controllerCredentialsLive(client, scope, [policy]),
-            'unpinned connection',
-          ).toBe(false);
+          expect(await controllerCredentialsLive(client, scope), 'unpinned secret').toBe(false);
+          expect(await controllerCredentialsLive(client, scope, [policy]), 'unpinned secret').toBe(
+            false,
+          );
           expect(
             await controllerPreparationCredentialsLive(client, scope.org_id, {
               config,
               policy: [policy],
             }),
-            'unpinned connection does not affect preparation',
+            'unpinned secret does not affect preparation',
           ).toBe(true);
           // An authorized OAuth secret delivers its access token.
           const oauthId = '70000000-0000-4000-8000-000000000004';

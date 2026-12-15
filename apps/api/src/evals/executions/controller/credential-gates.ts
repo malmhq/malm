@@ -3,7 +3,7 @@ import type { Transaction } from '../../../database/connection.ts';
 import type { JsonValue } from '@malm/contracts';
 import {
   evalAgentCredentialEnv,
-  observationSecretReference as observationConnectionReference,
+  observationSecretReference,
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -18,7 +18,7 @@ export const scopeControllerSecrets = async (client: Transaction, orgId: string)
  * One pinned credential: a stored static trial secret whose revision and
  * destination still match the frozen reference.
  */
-const connectionLive = ({
+const secretLive = ({
   orgId,
   reference,
   revision,
@@ -52,7 +52,7 @@ export const controllerPreparationCredentialsLive = async (
   if (!references.length) {
     return true;
   }
-  const observers = observationConnectionReference(config).flatMap(({ id }) => (id ? [id] : []));
+  const observers = observationSecretReference(config).flatMap(({ id }) => (id ? [id] : []));
   const observerIds = sql`${JSON.stringify(observers)}::jsonb`;
   await scopeControllerSecrets(client, orgId);
   const result = await client.execute(sql`SELECT NOT EXISTS(
@@ -60,7 +60,7 @@ export const controllerPreparationCredentialsLive = async (
     WHERE NOT EXISTS(
       SELECT 1 FROM jsonb_array_elements(${JSON.stringify(policy)}::jsonb) p
       WHERE p->>'reference'=r.reference
-        AND ${connectionLive({
+        AND ${secretLive({
           orgId: sql`${orgId}::uuid`,
           reference: sql`r.reference`,
           revision: sql`p->>'revision'`,
@@ -72,7 +72,7 @@ export const controllerPreparationCredentialsLive = async (
   return controllerGateRowSchema.parse(result.rows[0]).live;
 };
 
-/** Binding and Connection changes fence launch, start and lease renewal. */
+/** Binding and secret changes fence launch, start and lease renewal. */
 export const controllerCredentialsLive = async (
   client: Transaction,
   scope: {
@@ -96,7 +96,7 @@ export const controllerCredentialsLive = async (
     WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid
       AND NOT EXISTS(
         SELECT 1 FROM LATERAL (${policies}) policy(p)
-        WHERE NOT COALESCE((${connectionLive({
+        WHERE NOT COALESCE((${secretLive({
           orgId: sql`e.org_id`,
           reference: sql`p->>'reference'`,
           revision: sql`p->>'revision'`,

@@ -153,7 +153,7 @@ export const secretEnvironmentSchema = z.record(
   secretValueSchema,
 );
 /** Credential files delivered to a run, keyed by normalized sandbox path. */
-export const connectionFilesSchema = z.record(secretFilePathSchema, secretValueSchema);
+export const secretFilesSchema = z.record(secretFilePathSchema, secretValueSchema);
 /**
  * Secret material resolved for a worker or trial: environment, files and
  * values to redact, plus the MCP OAuth credential variable.
@@ -163,7 +163,7 @@ export const secretDeliverySchema = z.strictObject({
     .strictObject({ credential_env: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u) })
     .optional(),
   environment: secretEnvironmentSchema,
-  files: connectionFilesSchema,
+  files: secretFilesSchema,
   redaction_values: z.array(secretValueSchema).max(256),
 });
 /** Request body for starting or polling secret OAuth, guarding the revision the caller read. */

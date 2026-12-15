@@ -1,5 +1,5 @@
 import {
-  connectionRedactionValues,
+  secretRedactionValues,
   canonicalJson,
   toJsonValue,
   parseJson,
@@ -109,7 +109,7 @@ const referencedValues = (secrets: SecretCipher, row: SecretRow, record: Executi
       if (!value) {
         throw unavailable();
       }
-      values.push(...connectionRedactionValues([value]));
+      values.push(...secretRedactionValues([value]));
     }
   }
   values.push(...payload.history);

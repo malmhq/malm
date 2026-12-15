@@ -1,4 +1,4 @@
-/** Environment a sealed child must never receive: controller, database, storage, cloud and connection secrets. */
+/** Environment a sealed child must never receive: controller, database, storage, cloud and stored secrets. */
 export const secretEnvironment = /^CONTROLLER_|DATABASE|S3_|HCLOUD|LINEAR_|SECRET_KEYS_FILE/u;
 
 /** A controller-local child runs in the controller's container, so it proves a credential-free environment. */
