@@ -12,6 +12,10 @@ import { imageExists } from './runtime-images.ts';
 const platform = (): 'linux/amd64' | 'linux/arm64' =>
   process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
 
+/** The platform evaluation sandboxes run on: provider sandboxes are x86-64, local Docker matches this machine. */
+export const sandboxPlatform = (provider: unknown): 'linux/amd64' | 'linux/arm64' =>
+  provider ? 'linux/amd64' : platform();
+
 const digest = (value: string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex');
 
@@ -133,7 +137,7 @@ export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
     kind: 'docker',
     image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,
     image_id: id,
-    platform: 'linux/amd64',
+    platform: sandboxPlatform(true),
     working_directory: '/workspace',
     agent_installations: runtimeImageAgents,
     runtime_digest: id,
