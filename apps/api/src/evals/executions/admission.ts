@@ -48,13 +48,15 @@ const requireSupportedSecrets = (config: EvalConfig) => {
   if (
     config.connection_check ||
     (references.length > 0 &&
-      ((config.interface.kind !== 'mcp-stdio' && config.interface.kind !== 'mcp-http') ||
+      ((config.interface.kind !== 'mcp-stdio' &&
+        config.interface.kind !== 'mcp-http' &&
+        config.interface.kind !== 'cli') ||
         anAgentUsesSecret(config)))
   ) {
     throw new ApiError(
       400,
       'EXECUTION_PROFILE_UNAVAILABLE',
-      'Trial secrets support static environment values for stdio and HTTP MCP only.',
+      'Trial secrets support static environment values for CLI, stdio MCP and HTTP MCP only.',
     );
   }
 };
