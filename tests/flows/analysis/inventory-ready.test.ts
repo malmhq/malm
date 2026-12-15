@@ -100,12 +100,11 @@ test('the selector verifies a frozen ready source with the same per-entry checks
   try {
     const fixture = await analysisFixture(join(directory, 'fixture'));
     const store = storeFor(new Map([[fixture.native.hash, fixture.native.bytes]]));
-    const selection = await selectAnalysisInventory(
-      store,
-      'fixture',
-      fixture.readySource,
-      new AbortController().signal,
-    );
+    const selection = await selectAnalysisInventory(fixture.readySource, {
+      store: store,
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     const native = controllerTrialCheckpointSchema.parse(
       parseJson(Buffer.from(fixture.native.bytes).toString('utf8')),
     );
@@ -124,12 +123,11 @@ test('the selector verifies a frozen ready source with the same per-entry checks
     const lineageSha = lineage.source.entries[0]?.checkpoint?.sha256;
     expect.assert(lineageSha);
     await expect(
-      selectAnalysisInventory(
-        storeFor(new Map([[lineageSha, lineage.bytes]])),
-        'fixture',
-        lineage.source,
-        new AbortController().signal,
-      ),
+      selectAnalysisInventory(lineage.source, {
+        store: storeFor(new Map([[lineageSha, lineage.bytes]])),
+        bucket: 'fixture',
+        signal: new AbortController().signal,
+      }),
     ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_INVALID' });
 
     const config = readySourceAround(fixture, (checkpoint) => {
@@ -138,12 +136,11 @@ test('the selector verifies a frozen ready source with the same per-entry checks
     const configSha = config.source.entries[0]?.checkpoint?.sha256;
     expect.assert(configSha);
     await expect(
-      selectAnalysisInventory(
-        storeFor(new Map([[configSha, config.bytes]])),
-        'fixture',
-        config.source,
-        new AbortController().signal,
-      ),
+      selectAnalysisInventory(config.source, {
+        store: storeFor(new Map([[configSha, config.bytes]])),
+        bucket: 'fixture',
+        signal: new AbortController().signal,
+      }),
     ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_INVALID' });
   } finally {
     await rm(directory, { recursive: true, force: true });

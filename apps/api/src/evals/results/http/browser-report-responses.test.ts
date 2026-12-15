@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../database/client.ts', () => ({
   checkRuntimeRole: mocks.checkRuntimeRole,
   inOrganization: mocks.inOrganization,
+  inOrganizationWrite: mocks.inOrganization,
 }));
 vi.mock('../../executions/records.ts', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -91,9 +92,7 @@ test('a browser navigation renders the reader page and never the report bytes', 
   expect(member).toHaveBeenCalledWith(org, userId);
   expect(mocks.readControllerExecutionResultRow).toHaveBeenLastCalledWith(
     tenantClient(),
-    org,
-    evaluation,
-    execution,
+    { org, evaluation, execution },
     revision,
   );
   expect(readVerified).not.toHaveBeenCalled();
@@ -120,9 +119,7 @@ test('the frame response serves the stored report with the sandbox content polic
   expect(member).toHaveBeenCalledWith(org, userId);
   expect(mocks.readControllerExecutionResultRow).toHaveBeenLastCalledWith(
     tenantClient(),
-    org,
-    evaluation,
-    execution,
+    { org, evaluation, execution },
     revision,
   );
 });
@@ -188,7 +185,7 @@ test('each revision keeps its own reader label and frame bytes', async () => {
       ...reportRow,
       ref: {
         ...reportRow.ref,
-        sha256: String(mocks.readControllerExecutionResultRow.mock.lastCall?.[4]),
+        sha256: String(mocks.readControllerExecutionResultRow.mock.lastCall?.[2]),
       },
     }),
   );

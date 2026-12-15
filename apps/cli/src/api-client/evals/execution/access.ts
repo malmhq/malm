@@ -21,14 +21,12 @@ import { executionIdSchema } from './execution.schema.ts';
 
 export const scopedExecution = (
   execution: z.infer<typeof executionSchema>,
-  org: string,
-  evaluation: string | undefined,
-  id?: string,
+  scope: { org: string; evaluation?: string | undefined; id?: string },
 ) => {
   if (
-    execution.org_id !== org ||
-    (evaluation && execution.evaluation_id !== evaluation) ||
-    (id && execution.id !== id)
+    execution.org_id !== scope.org ||
+    (scope.evaluation && execution.evaluation_id !== scope.evaluation) ||
+    (scope.id && execution.id !== scope.id)
   ) {
     throw apiClientError(
       'EXECUTION_SCOPE_INVALID',
@@ -56,50 +54,113 @@ export const readExecution = async (
         ...(signal ? { signal } : {}),
       },
     ),
-    account.identity.organization.id,
-    ids.evaluation,
-    ids.execution,
+    { org: account.identity.organization.id, evaluation: ids.evaluation, id: ids.execution },
   );
 };
 
-const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
-  if (unsupportedCliVersion(error)) {
-    return error;
+const isUncertainCancel = (status: number | undefined, action: 'read' | 'cancel') =>
+  action === 'cancel' && (status === undefined || status < 400 || status >= 500 || status === 408);
+
+const failureDetails = (error: Error, status: number | undefined) => {
+  if (status === undefined) {
+    return {};
   }
-  if (error instanceof CliError && action === 'read') {
+  const apiError =
+    error instanceof ApiHttpError
+      ? {
+          api_error: {
+            code: error.code,
+            message: error.message,
+            hint: error.hint,
+            ...error.details,
+          },
+        }
+      : {};
+  return { details: { status, ...apiError } };
+};
+
+const failureFields = (uncertain: boolean, action: 'read' | 'cancel') =>
+  uncertain
+    ? {
+        code: 'CANCELLATION_UNCERTAIN' as const,
+        message: 'The API may have recorded cancellation.',
+        hint: 'Read status with malm execution show <execution-id>. Repeat cancellation only explicitly; do not create a replacement execution.',
+      }
+    : {
+        code: 'EXECUTION_UNAVAILABLE' as const,
+        message: `Could not ${action} the selected execution securely.`,
+        hint: 'Check the selected account and execution IDs, then retry the read or explicit cancellation.',
+      };
+
+const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
+  if (unsupportedCliVersion(error) || (error instanceof CliError && action === 'read')) {
     return error;
   }
   const status = error instanceof ApiHttpError ? error.status : undefined;
-  const uncertain =
-    action === 'cancel' &&
-    (status === undefined || status < 400 || status >= 500 || status === 408);
   return new CliError({
-    code: uncertain ? 'CANCELLATION_UNCERTAIN' : 'EXECUTION_UNAVAILABLE',
-    message: uncertain
-      ? 'The API may have recorded cancellation.'
-      : `Could not ${action} the selected execution securely.`,
-    hint: uncertain
-      ? 'Read status with malm execution show <execution-id>. Repeat cancellation only explicitly; do not create a replacement execution.'
-      : 'Check the selected account and execution IDs, then retry the read or explicit cancellation.',
+    ...failureFields(isUncertainCancel(status, action), action),
     retryable: action === 'read' && (status === undefined || status === 429 || status >= 500),
-    ...(status === undefined
-      ? {}
-      : {
-          details: {
-            status,
-            ...(error instanceof ApiHttpError
-              ? {
-                  api_error: {
-                    code: error.code,
-                    message: error.message,
-                    hint: error.hint,
-                    ...error.details,
-                  },
-                }
-              : {}),
-          },
-        }),
+    ...failureDetails(error, status),
   });
+};
+
+const decodeCursor = (cursor: string) =>
+  executionCursorSchema.parse(parseJson(Buffer.from(cursor, 'base64url').toString('utf8')));
+
+type ExecutionPage = z.infer<typeof executionListSchema>;
+type ExecutionCursor = z.infer<typeof executionCursorSchema>;
+
+// A malformed page is read as an unavailable execution list, the same as a transport failure.
+const invalidPage = (message: string) => executionReadError(new Error(message));
+
+const advances = (execution: ExecutionPage['items'][number], previous: ExecutionCursor | null) =>
+  !previous ||
+  execution.created_at < previous.created_at ||
+  (execution.created_at === previous.created_at && execution.id < previous.id);
+
+const verifyItems = (
+  page: ExecutionPage,
+  evaluation: string | undefined,
+  start: ExecutionCursor | null,
+) => {
+  let previous = start;
+  const seen = new Set<string>();
+  for (const execution of page.items) {
+    if (evaluation && execution.evaluation_id !== evaluation) {
+      throw apiClientError(
+        'EXECUTION_SCOPE_INVALID',
+        'The execution page differs from the selected evaluation.',
+      );
+    }
+    if (seen.has(execution.id) || !advances(execution, previous)) {
+      throw invalidPage('Execution page order does not advance.');
+    }
+    seen.add(execution.id);
+    previous = { created_at: execution.created_at, id: execution.id };
+  }
+  return previous;
+};
+
+const verifyPage = (
+  page: ExecutionPage,
+  query: z.infer<typeof executionListQuerySchema>,
+  evaluation: string | undefined,
+) => {
+  if (page.items.length > query.limit) {
+    throw invalidPage('Execution page exceeds its requested limit.');
+  }
+  const previous = verifyItems(page, evaluation, query.cursor ? decodeCursor(query.cursor) : null);
+  if (page.next_cursor) {
+    const next = decodeCursor(page.next_cursor);
+    if (
+      page.items.length !== query.limit ||
+      !previous ||
+      next.created_at !== previous.created_at ||
+      next.id !== previous.id
+    ) {
+      throw invalidPage('Execution page cursor differs from its final item.');
+    }
+  }
 };
 
 export const executionHistory = async (
@@ -132,44 +193,7 @@ export const executionHistory = async (
       executionListSchema,
       { maxBytes: 1024 ** 2 },
     );
-    const decode = (cursor: string) =>
-      executionCursorSchema.parse(parseJson(Buffer.from(cursor, 'base64url').toString('utf8')));
-    let previous = query.data.cursor ? decode(query.data.cursor) : null;
-    const seen = new Set<string>();
-    if (page.items.length > query.data.limit) {
-      throw new Error('Execution page exceeds its requested limit.');
-    }
-    for (const execution of page.items) {
-      if (evaluation && execution.evaluation_id !== evaluation) {
-        throw apiClientError(
-          'EXECUTION_SCOPE_INVALID',
-          'The execution page differs from the selected evaluation.',
-        );
-      }
-      if (
-        seen.has(execution.id) ||
-        (previous &&
-          !(
-            execution.created_at < previous.created_at ||
-            (execution.created_at === previous.created_at && execution.id < previous.id)
-          ))
-      ) {
-        throw new Error('Execution page order does not advance.');
-      }
-      seen.add(execution.id);
-      previous = { created_at: execution.created_at, id: execution.id };
-    }
-    if (page.next_cursor) {
-      const next = decode(page.next_cursor);
-      if (
-        page.items.length !== query.data.limit ||
-        !previous ||
-        next.created_at !== previous.created_at ||
-        next.id !== previous.id
-      ) {
-        throw new Error('Execution page cursor differs from its final item.');
-      }
-    }
+    verifyPage(page, query.data, evaluation);
     return { ...page, limit: query.data.limit };
   } catch (error) {
     throw normalize(error instanceof Error ? error : new Error(), 'read');
@@ -197,9 +221,7 @@ export const cancelExecution = async (
         executionSchema,
         { method: 'POST', maxBytes: 2 * 1024 ** 2 },
       ),
-      account.identity.organization.id,
-      undefined,
-      ids.execution,
+      { org: account.identity.organization.id, id: ids.execution },
     );
     return {
       execution,

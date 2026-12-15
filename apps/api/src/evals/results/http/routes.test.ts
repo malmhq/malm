@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../database/client.ts', () => ({
   checkRuntimeRole: mocks.checkRuntimeRole,
   inOrganization: mocks.inOrganization,
+  inOrganizationWrite: mocks.inOrganization,
 }));
 vi.mock('../controller-execution.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof ControllerExecutionService>()),
@@ -136,14 +137,11 @@ test('the execution checkpoint prefers the parent result for the requested basel
   expect(response.headers).toMatchObject(jsonHeaders);
   // The tenant client is the first argument.
   expect(mocks.readControllerExecutionResultRow.mock.lastCall?.slice(1)).toStrictEqual([
-    org,
-    evaluation,
-    execution,
+    { org, evaluation, execution },
     baseline,
   ]);
   expect(mocks.readControllerExecutionCheckpoint).toHaveBeenCalledWith(
-    store,
-    bucket,
+    { store, bucket },
     parentRow,
     expect.any(AbortSignal),
   );
@@ -261,10 +259,12 @@ test('result pages read the parent index at the requested cursor', async () => {
   expect(found.json()).toStrictEqual({ checkpoint_sha256: baseline, page: { items: [] } });
   expect(found.headers).toMatchObject(jsonHeaders);
   expect(mocks.readControllerResultPage).toHaveBeenCalledWith(
-    store,
-    bucket,
+    { store, bucket },
     parentRow,
-    'next',
+    expect.objectContaining({ cursor: 'next' }),
+  );
+  expect(mocks.readControllerResultPage.mock.lastCall?.[2]).toHaveProperty(
+    'signal',
     expect.any(AbortSignal),
   );
 });

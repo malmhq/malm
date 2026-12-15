@@ -30,13 +30,13 @@ export const redactSecrets = (value: string, secrets: readonly string[]): string
     }
   }
   return result
-    .replace(/Bearer\s+[^\s"']+/giu, 'Bearer [redacted]')
-    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu, '$1[redacted]@')
-    .replace(
+    .replaceAll(/Bearer\s+[^\s"']+/giu, 'Bearer [redacted]')
+    .replaceAll(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu, '$1[redacted]@')
+    .replaceAll(
       /((?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*)[^\r\n]+/giu,
       '$1[redacted]',
     )
-    .replace(
+    .replaceAll(
       /((?:api[_-]?key|token|secret|password)["']?\s*[=:]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,"']+)/giu,
       '$1[redacted]',
     );

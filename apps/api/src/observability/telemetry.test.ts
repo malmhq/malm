@@ -24,8 +24,7 @@ test('worker phase and dependency retain the accepted trace, safe scope and fail
     await expect(
       telemetry.phase(
         'execution',
-        scope,
-        '00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01',
+        { scope, parent: '00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01' },
         () => telemetry.operations.run('model.issue', () => Promise.reject(failure)),
       ),
     ).rejects.toBe(failure);
@@ -75,7 +74,9 @@ test('worker phase and dependency retain the accepted trace, safe scope and fail
       'malm_eval_phases_total{phase="execution",outcome="failed"} 1',
     );
     expect(
-      await telemetry.phase('cleanup', scope, undefined, () => Promise.resolve('released')),
+      await telemetry.phase('cleanup', { scope, parent: undefined }, () =>
+        Promise.resolve('released'),
+      ),
     ).toBe('released');
   } finally {
     await telemetry.shutdown();
@@ -94,7 +95,9 @@ test('failed telemetry export preserves completed work and reports failure', asy
   });
   try {
     await expect(
-      telemetry.phase('evidence', scope, undefined, () => Promise.resolve({ retained: true })),
+      telemetry.phase('evidence', { scope, parent: undefined }, () =>
+        Promise.resolve({ retained: true }),
+      ),
     ).resolves.toStrictEqual({ retained: true });
     await telemetry.flush();
     expect(telemetry.metrics()).toContain('malm_telemetry_export_failed_spans_total 1');

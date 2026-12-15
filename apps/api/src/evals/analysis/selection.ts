@@ -6,25 +6,23 @@ import {
   analysisSourceIdentity,
   controllerActionClaimSchema,
   controllerResultPageSchema,
-  controllerSavedTrialCheckpointSchema,
-  controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
 import type {
   analysisInventorySchema,
-  checkpointFileSchema,
-  checkpointReferenceSchema,
-  controllerResultEntrySchema,
+  controllerSavedTrialCheckpointSchema,
+  controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
 import { controllerReportKey } from '../executions/controller/actions/report.ts';
-import { trialCaptureKey, trialCapturePrefix } from '../executions/controller/capture/verify.ts';
+import { trialCapturePrefix } from '../executions/controller/capture/verify.ts';
 import { capturePrefix } from '../execution-workers/evidence/allocation.ts';
-import { controllerSavedKey, readControllerSavedMetadata } from '../results/controller-saved.ts';
+import { readControllerSavedMetadata } from '../results/controller-saved.ts';
 import type { AnalysisStoredSource } from './analysis.schema.ts';
+import { invalid, noCaptured, tooLarge, verifyTrial } from './trial-verification.ts';
+import type { Entry, File, Metadata, Reference, Scope } from './trial-verification.ts';
+
+export { analysisInventoryErrorMessage } from './trial-verification.ts';
 
 type Source = AnalysisStoredSource;
-type Entry = z.infer<typeof controllerResultEntrySchema>;
-type File = z.infer<typeof checkpointFileSchema>;
-type Reference = z.infer<typeof checkpointReferenceSchema>;
 
 export type AnalysisSelectedTrial = {
   entry: Entry;
@@ -33,21 +31,6 @@ export type AnalysisSelectedTrial = {
   files: File[];
   prefix: string;
 };
-
-export const analysisInventoryErrorMessage = {
-  invalid: 'Retained analysis attempts, pages or checkpoints do not match the finalized source.',
-  noCaptured:
-    'No captured attempts are available for analysis. Retain at least one captured attempt before requesting analysis.',
-  tooLarge:
-    'Retained analysis input exceeds 500 selected attempts or 128 MiB. No partial input is accepted.',
-} as const;
-
-const invalid = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_INVALID', analysisInventoryErrorMessage.invalid);
-const noCaptured = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_INVALID', analysisInventoryErrorMessage.noCaptured);
-const tooLarge = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_TOO_LARGE', analysisInventoryErrorMessage.tooLarge);
 
 export const analysisRuntimeUnavailableMessage =
   'Analysis could not start: the sealed runtime this analysis was pinned to is missing or failed verification on the controller. No model was launched. Start a new analysis after the server is updated.';
@@ -66,21 +49,6 @@ export const analysisPreparationMessage = (error: unknown) =>
   error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
     ? `${error.code}: ${error.message}`
     : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
-
-/**
- * A finalized report renders its own HTML under each captured trial's results directory. The
- * analyst never reads that derived copy; excluding it avoids counting the same report once per
- * attempt. All other captured files remain in the selected inventory.
- */
-const derivedReportHtml = (file: File) =>
-  /^results\/revisions\/[^/]+\/report\.html$/u.test(file.path);
-
-const codePointOrder = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
-
-const orderedFiles = (files: readonly File[]) =>
-  files
-    .filter((file) => !derivedReportHtml(file))
-    .toSorted((left, right) => codePointOrder(left.path, right.path));
 
 export const analysisInventoryDigest = (
   trials: readonly AnalysisSelectedTrial[],
@@ -113,77 +81,15 @@ export type AnalysisSelection = {
   unavailable: Entry[];
 };
 
-type Metadata = <S extends z.ZodType<object>>(ref: Reference, schema: S) => Promise<z.infer<S>>;
-
-type Scope = { org_id: string; evaluation_id: string; execution_id: string };
+type Grant = (bytes: number, operations: number) => Promise<void>;
 
 const readMetadata =
-  (
-    store: ObjectStore,
-    bucket: string,
-    signal: AbortSignal,
-    grant: (bytes: number, operations: number) => Promise<void>,
-  ): Metadata =>
+  (options: { store: ObjectStore; bucket: string; signal: AbortSignal; grant: Grant }): Metadata =>
   async (ref, schema) => {
+    const { store, bucket, signal, grant } = options;
     await grant(ref.bytes, 1);
     return readControllerSavedMetadata({ store, bucket, ref, schema, signal });
   };
-
-/**
- * Verify one acknowledged captured attempt against its source scope, configuration and the exact
- * selected input/preparation. Shared by finalized result pages and frozen ready entries so a ready
- * source cannot accept a checkpoint that a finalized report would reject.
- */
-const verifyTrial = async (
-  metadata: Metadata,
-  entry: Entry,
-  ref: Reference,
-  scope: Scope,
-  configSha256: string,
-  expected: { input_sha256: string; preparation_sha256: string | null } | null,
-): Promise<{
-  checkpoint: z.infer<typeof controllerTrialCheckpointSchema>;
-  baseline: z.infer<typeof controllerSavedTrialCheckpointSchema> | null;
-  files: File[];
-}> => {
-  const checkpoint = await metadata(ref, controllerTrialCheckpointSchema);
-  if (
-    ref.key !== trialCaptureKey(checkpoint, ref.sha256) ||
-    checkpoint.org_id !== scope.org_id ||
-    checkpoint.evaluation_id !== scope.evaluation_id ||
-    checkpoint.execution_id !== scope.execution_id ||
-    checkpoint.trial_id !== entry.trial_id ||
-    checkpoint.attempt !== entry.attempt ||
-    checkpoint.config_sha256 !== configSha256 ||
-    (expected !== null &&
-      (checkpoint.input_sha256 !== expected.input_sha256 ||
-        checkpoint.preparation_sha256 !== expected.preparation_sha256)) ||
-    !checkpoint.redaction_checked
-  ) {
-    throw invalid();
-  }
-  const revision = entry.grading_revision;
-  const baseline = revision
-    ? await metadata(revision.checkpoint, controllerSavedTrialCheckpointSchema)
-    : null;
-  if (
-    baseline &&
-    revision &&
-    (revision.checkpoint.key !== controllerSavedKey(revision, entry, revision.checkpoint.sha256) ||
-      !sameJson(baseline.source, checkpoint) ||
-      !sameJson(baseline.source_checkpoint, ref) ||
-      !sameJson(
-        controllerActionClaimSchema.strip().parse(baseline),
-        controllerActionClaimSchema.strip().parse(revision),
-      ) ||
-      baseline.attempt.grade === null ||
-      baseline.files.find((file) => file.path === baseline.attempt.grade)?.sha256 !==
-        revision.grade_sha256)
-  ) {
-    throw invalid();
-  }
-  return { checkpoint, baseline, files: orderedFiles(baseline?.files ?? checkpoint.files) };
-};
 
 const capturePrefixFor = (scope: Scope) =>
   capturePrefix({
@@ -204,11 +110,23 @@ const selectedTrial = (
   prefix: verified.baseline ? capturePrefixFor(scope) : trialCapturePrefix(verified.checkpoint),
 });
 
-/** Read and verify a frozen ready source: one entry per selected trial, no result pages. */
-const selectReadyInventory = async (
-  source: Extract<Source, { kind: 'ready' }>,
-  metadata: Metadata,
-): Promise<AnalysisSelection> => {
+/** The accepted attempts and their running file and byte totals. */
+type Tally = { trials: AnalysisSelectedTrial[]; files: number; bytes: number };
+
+const addVerified = (
+  tally: Tally,
+  accepted: { entry: Entry; verified: Awaited<ReturnType<typeof verifyTrial>>; scope: Scope },
+) => {
+  const { entry, verified, scope } = accepted;
+  tally.bytes += verified.files.reduce((total, file) => total + file.bytes, 0);
+  if (tally.bytes > analysisInputLimits.bytes) {
+    throw tooLarge();
+  }
+  tally.files += verified.files.length;
+  tally.trials.push(selectedTrial(entry, verified, scope));
+};
+
+const assertReadySelection = (source: Extract<Source, { kind: 'ready' }>) => {
   const { selection } = source;
   if (
     selection.selected < 1 ||
@@ -220,141 +138,152 @@ const selectReadyInventory = async (
   if (source.entries.length > analysisInputLimits.attempts) {
     throw tooLarge();
   }
+};
+
+/** Read and verify a frozen ready source: one entry per selected trial, no result pages. */
+const selectReadyInventory = async (
+  source: Extract<Source, { kind: 'ready' }>,
+  metadata: Metadata,
+): Promise<AnalysisSelection> => {
+  assertReadySelection(source);
   const configSha256 = canonicalJson(toJsonValue(source.config)).hash;
   let expected: { input_sha256: string; preparation_sha256: string | null } | null = null;
-  const trials: AnalysisSelectedTrial[] = [];
-  let fileCount = 0;
-  let totalBytes = 0;
+  const tally: Tally = { trials: [], files: 0, bytes: 0 };
   for (const entry of source.entries) {
     if (!entry.checkpoint) {
       throw invalid();
     }
-    const verified = await verifyTrial(
-      metadata,
+    const scope = source.scope;
+    const verified = await verifyTrial(metadata, {
       entry,
-      entry.checkpoint,
-      source.scope,
+      ref: entry.checkpoint,
+      scope,
       configSha256,
       expected,
-    );
+    });
     expected ??= {
       input_sha256: verified.checkpoint.input_sha256,
       preparation_sha256: verified.checkpoint.preparation_sha256,
     };
-    totalBytes += verified.files.reduce((total, file) => total + file.bytes, 0);
-    if (totalBytes > analysisInputLimits.bytes) {
-      throw tooLarge();
-    }
-    fileCount += verified.files.length;
-    trials.push(selectedTrial(entry, verified, source.scope));
+    addVerified(tally, { entry, verified, scope });
   }
-  if (!trials.length) {
+  if (!tally.trials.length) {
     throw noCaptured();
   }
   return {
     inventory: {
-      source_sha256: selection.sha256,
-      captured_attempts: trials.length,
+      source_sha256: source.selection.sha256,
+      captured_attempts: tally.trials.length,
       unavailable_attempts: 0,
-      files: fileCount,
-      bytes: totalBytes,
-      sha256: analysisInventoryDigest(trials, []),
+      files: tally.files,
+      bytes: tally.bytes,
+      sha256: analysisInventoryDigest(tally.trials, []),
       unavailable: [],
     },
-    trials,
+    trials: tally.trials,
     unavailable: [],
   };
 };
 
-/**
- * Read and verify the current analysis source exactly once for preview and staging.
- * This performs metadata reads only. It never uploads, allocates a job or changes SQL state.
- */
-export const selectAnalysisInventory = async (
-  store: ObjectStore,
-  bucket: string,
-  source: Source,
-  signal: AbortSignal,
-  grant: (bytes: number, operations: number) => Promise<void> = () => Promise.resolve(),
-): Promise<AnalysisSelection> => {
-  const metadata = readMetadata(store, bucket, signal, grant);
-  if ('kind' in source) {
-    return selectReadyInventory(source, metadata);
+type FinalizedSource = Exclude<Source, { kind: 'ready' }>;
+
+/** The mutable state of one walk over a finalized source's result pages. */
+type PageWalk = {
+  parent: FinalizedSource['manifest'];
+  scope: z.infer<typeof controllerActionClaimSchema>;
+  metadata: Metadata;
+  tally: Tally;
+  unavailable: Entry[];
+  seenPages: Set<string>;
+  seenTrials: Set<string>;
+  ordinal: number;
+};
+
+const readResultPage = async (walk: PageWalk, ref: Reference) => {
+  if (
+    walk.seenPages.has(ref.sha256) ||
+    ref.key !== controllerReportKey(walk.scope, ref.sha256, 'page') ||
+    walk.seenPages.size >= analysisInputLimits.attempts
+  ) {
+    throw invalid();
   }
+  walk.seenPages.add(ref.sha256);
+  const page = await walk.metadata(ref, controllerResultPageSchema);
+  if (
+    !sameJson(controllerActionClaimSchema.strip().parse(page), walk.scope) ||
+    page.selection_sha256 !== walk.parent.selection_sha256
+  ) {
+    throw invalid();
+  }
+  return page;
+};
+
+const acceptPageEntry = async (walk: PageWalk, entry: Entry) => {
+  if (
+    entry.ordinal <= walk.ordinal ||
+    walk.seenTrials.has(entry.trial_id) ||
+    walk.seenTrials.size >= analysisInputLimits.attempts
+  ) {
+    throw invalid();
+  }
+  walk.ordinal = entry.ordinal;
+  walk.seenTrials.add(entry.trial_id);
+  if (!entry.checkpoint) {
+    walk.unavailable.push(entry);
+    return;
+  }
+  const { parent, scope } = walk;
+  const verified = await verifyTrial(walk.metadata, {
+    entry,
+    ref: entry.checkpoint,
+    scope,
+    configSha256: parent.config_sha256,
+    expected: { input_sha256: parent.input_sha256, preparation_sha256: parent.preparation_sha256 },
+  });
+  addVerified(walk.tally, { entry, verified, scope });
+};
+
+const selectFinalizedInventory = async (
+  source: FinalizedSource,
+  metadata: Metadata,
+): Promise<AnalysisSelection> => {
   const parent = source.manifest;
   if (parent.result_entries > analysisInputLimits.attempts) {
     throw tooLarge();
   }
-  const scope = controllerActionClaimSchema.strip().parse(parent);
-  const trials: AnalysisSelectedTrial[] = [];
-  const unavailable: Entry[] = [];
-  const seenPages = new Set<string>();
-  const seenTrials = new Set<string>();
+  const walk: PageWalk = {
+    parent,
+    scope: controllerActionClaimSchema.strip().parse(parent),
+    metadata,
+    tally: { trials: [], files: 0, bytes: 0 },
+    unavailable: [],
+    seenPages: new Set(),
+    seenTrials: new Set(),
+    ordinal: -1,
+  };
   let ref = parent.result_pages;
-  let ordinal = -1;
-  let fileCount = 0;
-  let totalBytes = 0;
   while (ref) {
-    if (
-      seenPages.has(ref.sha256) ||
-      ref.key !== controllerReportKey(scope, ref.sha256, 'page') ||
-      seenPages.size >= analysisInputLimits.attempts
-    ) {
-      throw invalid();
-    }
-    seenPages.add(ref.sha256);
-    const page = await metadata(ref, controllerResultPageSchema);
-    if (
-      !sameJson(controllerActionClaimSchema.strip().parse(page), scope) ||
-      page.selection_sha256 !== parent.selection_sha256
-    ) {
-      throw invalid();
-    }
+    const page = await readResultPage(walk, ref);
     for (const entry of page.entries) {
-      if (
-        entry.ordinal <= ordinal ||
-        seenTrials.has(entry.trial_id) ||
-        seenTrials.size >= analysisInputLimits.attempts
-      ) {
-        throw invalid();
-      }
-      ordinal = entry.ordinal;
-      seenTrials.add(entry.trial_id);
-      if (!entry.checkpoint) {
-        unavailable.push(entry);
-        continue;
-      }
-      const verified = await verifyTrial(
-        metadata,
-        entry,
-        entry.checkpoint,
-        scope,
-        parent.config_sha256,
-        { input_sha256: parent.input_sha256, preparation_sha256: parent.preparation_sha256 },
-      );
-      totalBytes += verified.files.reduce((total, file) => total + file.bytes, 0);
-      if (totalBytes > analysisInputLimits.bytes) {
-        throw tooLarge();
-      }
-      fileCount += verified.files.length;
-      trials.push(selectedTrial(entry, verified, scope));
+      await acceptPageEntry(walk, entry);
     }
     ref = page.next;
   }
-  if (trials.length + unavailable.length !== parent.result_entries) {
+  const { tally, unavailable } = walk;
+  if (tally.trials.length + unavailable.length !== parent.result_entries) {
     throw invalid();
   }
-  if (!trials.length) {
+  if (!tally.trials.length) {
     throw noCaptured();
   }
   return {
     inventory: {
       source_sha256: analysisSourceIdentity(source).sha256,
-      captured_attempts: trials.length,
+      captured_attempts: tally.trials.length,
       unavailable_attempts: unavailable.length,
-      files: fileCount,
-      bytes: totalBytes,
-      sha256: analysisInventoryDigest(trials, unavailable),
+      files: tally.files,
+      bytes: tally.bytes,
+      sha256: analysisInventoryDigest(tally.trials, unavailable),
       unavailable: unavailable.map((entry) => ({
         trial_id: entry.trial_id,
         attempt: entry.attempt,
@@ -362,7 +291,26 @@ export const selectAnalysisInventory = async (
         status: entry.status,
       })),
     },
-    trials,
+    trials: tally.trials,
     unavailable,
   };
+};
+
+/**
+ * Read and verify the current analysis source exactly once for preview and staging.
+ * This performs metadata reads only. It never uploads, allocates a job or changes SQL state.
+ */
+export const selectAnalysisInventory = (
+  source: Source,
+  access: { store: ObjectStore; bucket: string; signal: AbortSignal; grant?: Grant },
+): Promise<AnalysisSelection> => {
+  const metadata = readMetadata({
+    store: access.store,
+    bucket: access.bucket,
+    signal: access.signal,
+    grant: access.grant ?? (() => Promise.resolve()),
+  });
+  return 'kind' in source
+    ? selectReadyInventory(source, metadata)
+    : selectFinalizedInventory(source, metadata);
 };

@@ -84,6 +84,24 @@ export const commitInputManifest = async (
   return reference;
 };
 
+const reserveCompletedFile = async (
+  client: Transaction,
+  org: Organization,
+  scope: {
+    plan: z.infer<typeof inputUploadPlanSchema>;
+    params: z.infer<typeof uploadParamsSchema>;
+  },
+) => {
+  const { plan, params } = scope;
+  if (!plan.completed.includes(params.index)) {
+    await reserveTransfer(client, {
+      orgId: org.id,
+      uploadId: params.planId,
+      bytes: plan.files[params.index]?.bytes ?? 0,
+    });
+  }
+};
+
 export const finishInputUpload = async (
   client: Transaction,
   org: Organization,
@@ -111,17 +129,35 @@ export const finishInputUpload = async (
     if (updated === plan) {
       return;
     }
-    if (!plan.completed.includes(params.index)) {
-      await reserveTransfer(client, {
-        orgId: org.id,
-        uploadId: params.planId,
-        bytes: plan.files[params.index]?.bytes ?? 0,
-      });
-    }
+    await reserveCompletedFile(client, org, { plan, params });
     await client
       .update(uploads)
       .set({ state: updated })
       .where(and(eq(uploads.org_id, org.id), eq(uploads.id, params.planId)));
+  }
+};
+
+const storedPlan = (state: unknown) => (state ? inputUploadPlanSchema.parse(state) : undefined);
+
+const declaredUploadFile = (
+  upload: Pick<typeof uploads.$inferSelect, 'state' | 'completed_at'> | undefined,
+  params: z.infer<typeof uploadParamsSchema>,
+) => {
+  const plan = storedPlan(upload?.state);
+  const entry = plan?.files[params.index];
+  if (!upload || upload.completed_at || !plan || !entry || plan.id !== params.planId) {
+    throw new ApiError(404, 'NOT_FOUND', 'Declared file not found.');
+  }
+  return { plan, entry };
+};
+
+const requireOpenCurrentPlan = (plan: z.infer<typeof inputUploadPlanSchema>, revision?: number) => {
+  if (
+    plan.state !== 'open' ||
+    Date.parse(plan.expires_at) <= Date.now() ||
+    plan.revision !== revision
+  ) {
+    throw new ApiError(409, 'EVALUATION_UPLOAD_CLOSED', 'Upload plan is closed or stale.');
   }
 };
 
@@ -149,19 +185,8 @@ export const reserveInputUpload = async (
       ),
     )
     .for('update');
-  const upload = uploadsRows[0];
-  const plan = upload?.state && inputUploadPlanSchema.parse(upload.state);
-  const entry = plan?.files[params.index];
-  if (!upload || upload.completed_at || !plan || !entry || plan.id !== params.planId) {
-    throw new ApiError(404, 'NOT_FOUND', 'Declared file not found.');
-  }
-  if (
-    plan.state !== 'open' ||
-    Date.parse(plan.expires_at) <= Date.now() ||
-    plan.revision !== rows[0]?.revision
-  ) {
-    throw new ApiError(409, 'EVALUATION_UPLOAD_CLOSED', 'Upload plan is closed or stale.');
-  }
+  const { plan, entry } = declaredUploadFile(uploadsRows[0], params);
+  requireOpenCurrentPlan(plan, rows[0]?.revision);
   return entry;
 };
 

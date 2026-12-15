@@ -20,6 +20,33 @@ type AnalysisStatus = Pick<
 
 const failedReplacement = new Set(['error', 'cancelled']);
 
+const completedLabels = (current: AnalysisStatus, newer: AnalysisStatus['status'][]): string[] => {
+  const labels: string[] = [];
+  if (current.is_source_current && current.is_settings_current) {
+    labels.push('Current');
+  } else {
+    if (!current.is_source_current) {
+      labels.push('Stale: the source evidence changed since this analysis');
+    }
+    if (!current.is_settings_current) {
+      labels.push('Stale: the analyst settings changed since this analysis');
+    }
+  }
+  if (newer.includes('completed')) {
+    labels.push('A newer analysis exists');
+  } else if (newer[0] && failedReplacement.has(newer[0])) {
+    labels.push(`A newer analysis attempt ${newer[0]}; this is the last successful result`);
+  }
+  return labels;
+};
+
+const partialLabels = (source: StoredSource): string[] =>
+  source.kind === 'ready' && source.selection && source.selection.selected < source.selection.total
+    ? [
+        `Partial: ${String(source.selection.selected)} of ${String(source.selection.total)} trials were ready`,
+      ]
+    : [];
+
 /**
  * Server-computed state labels for one private analysis view. `current` and `newer`
  * (later analyses by the same reviewer, newest first) come from the tenant transaction
@@ -31,37 +58,9 @@ export const analysisStateLabels = (
   current: AnalysisStatus,
   newer: AnalysisStatus['status'][],
 ): string[] => {
-  const labels: string[] = [];
-  if (row.status === 'completed') {
-    if (current.is_source_current && current.is_settings_current) {
-      labels.push('Current');
-    } else {
-      if (!current.is_source_current) {
-        labels.push('Stale: the source evidence changed since this analysis');
-      }
-      if (!current.is_settings_current) {
-        labels.push('Stale: the analyst settings changed since this analysis');
-      }
-    }
-    if (newer.includes('completed')) {
-      labels.push('A newer analysis exists');
-    } else if (newer[0] && failedReplacement.has(newer[0])) {
-      labels.push(`A newer analysis attempt ${newer[0]}; this is the last successful result`);
-    }
-  } else {
-    labels.push(`Analysis ${row.status}`);
-    if (row.message) {
-      labels.push(row.message);
-    }
-  }
-  if (
-    row.source.kind === 'ready' &&
-    row.source.selection &&
-    row.source.selection.selected < row.source.selection.total
-  ) {
-    labels.push(
-      `Partial: ${String(row.source.selection.selected)} of ${String(row.source.selection.total)} trials were ready`,
-    );
-  }
-  return labels;
+  const labels =
+    row.status === 'completed'
+      ? completedLabels(current, newer)
+      : [`Analysis ${row.status}`, ...(row.message ? [row.message] : [])];
+  return [...labels, ...partialLabels(row.source)];
 };

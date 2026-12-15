@@ -33,6 +33,41 @@ const checkpoint = async (
   return manifest;
 };
 
+type Manifest = Awaited<ReturnType<typeof checkpoint>>;
+type Execution = Awaited<ReturnType<typeof readExecution>>;
+
+const identityMismatch = (manifest: Manifest, execution: Execution) =>
+  manifest.org_id !== execution.org_id ||
+  manifest.evaluation_id !== execution.evaluation_id ||
+  manifest.execution_id !== execution.id ||
+  manifest.action_revision > execution.work_request.action_revision;
+
+const unselectedAttempt = (manifest: Manifest, execution: Execution) =>
+  'attempts' in manifest &&
+  manifest.attempts.some(
+    (item) =>
+      !(execution.selection_manifest
+        ? trialSelectionIncludes(
+            execution.selection_manifest,
+            execution.config_snapshot,
+            item.trial_id,
+          )
+        : execution.selected_trials.some((trial) => trial.trial_id === item.trial_id)),
+  );
+
+const outOfScope = (
+  manifest: Manifest,
+  execution: Execution,
+  ids: { trial: string; attempt: number },
+) =>
+  identityMismatch(manifest, execution) ||
+  !('protocol' in manifest) ||
+  manifest.config_sha256 !== jsonHash(execution.config_snapshot) ||
+  manifest.input_sha256 !== execution.input_manifest.sha256 ||
+  ('kind' in manifest && manifest.kind === 'grade') ||
+  !manifest.attempts.some((item) => item.trial_id === ids.trial && item.attempt === ids.attempt) ||
+  unselectedAttempt(manifest, execution);
+
 export const loadAttemptEvidence = async (
   options: z.infer<typeof accountOptionsSchema>,
   ids: z.infer<typeof executionIdsSchema> & { trial: string; attempt: number },
@@ -42,29 +77,7 @@ export const loadAttemptEvidence = async (
   const execution = await readExecution(account, ids, signal);
   const root = `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}/trials/${encodeURIComponent(ids.trial)}/attempts/${String(ids.attempt)}`;
   const manifest = await checkpoint(account, root, signal);
-  if (
-    manifest.org_id !== execution.org_id ||
-    manifest.evaluation_id !== execution.evaluation_id ||
-    manifest.execution_id !== execution.id ||
-    manifest.action_revision > execution.work_request.action_revision ||
-    !('protocol' in manifest) ||
-    manifest.config_sha256 !== jsonHash(execution.config_snapshot) ||
-    manifest.input_sha256 !== execution.input_manifest.sha256 ||
-    ('kind' in manifest && manifest.kind === 'grade') ||
-    !manifest.attempts.some(
-      (item) => item.trial_id === ids.trial && item.attempt === ids.attempt,
-    ) ||
-    manifest.attempts.some(
-      (item) =>
-        !(execution.selection_manifest
-          ? trialSelectionIncludes(
-              execution.selection_manifest,
-              execution.config_snapshot,
-              item.trial_id,
-            )
-          : execution.selected_trials.some((trial) => trial.trial_id === item.trial_id)),
-    )
-  ) {
+  if (outOfScope(manifest, execution, ids)) {
     throw apiClientError(
       'RESULT_SCOPE_INVALID',
       'Historical evidence differs from the selected execution or trial attempt.',

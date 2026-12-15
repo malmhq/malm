@@ -7,14 +7,12 @@ import {
   type executionWaitSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
+import type { ExecutionScope } from '../records.ts';
 import { trialPageStateSchema } from './trials.schema.ts';
 
 export const selection = (
-  org: string,
-  evaluation: string,
-  execution: string,
-  trial?: string,
-  join?: SQL,
+  scope: ExecutionScope,
+  { trial, join }: { trial?: string; join?: SQL } = {},
 ) => sql`
   FROM malm.executions e
   JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
@@ -44,7 +42,7 @@ export const selection = (
   ) s ON true
   LEFT JOIN malm.attempts a ON a.org_id=e.org_id AND a.execution_id=e.id AND a.trial_id=s.trial_id AND a.attempt=s.attempt
   ${join ?? sql``}
-  WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution}`;
+  WHERE e.org_id=${scope.org_id} AND e.evaluation_id=${scope.evaluation_id} AND e.id=${scope.execution_id}`;
 
 const trialResult = sql`to_jsonb(s)||jsonb_build_object('status',coalesce(a.status,'queued'),
   'is_retained',(a.controller_id IS NOT NULL AND a.released_at IS NULL),
@@ -52,13 +50,11 @@ const trialResult = sql`to_jsonb(s)||jsonb_build_object('status',coalesce(a.stat
 
 export const readExecutionTrial = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
+  scope: ExecutionScope,
   trial: string,
 ) => {
   const result = await client.execute(
-    sql`SELECT ${trialResult} AS item ${selection(org, evaluation, execution, trial)} AND s.trial_id=${trial} LIMIT 1`,
+    sql`SELECT ${trialResult} AS item ${selection(scope, { trial })} AND s.trial_id=${trial} LIMIT 1`,
   );
   if (!result.rows.length) {
     throw new ApiError(404, 'NOT_FOUND', 'Selected trial not found.');
@@ -123,12 +119,7 @@ export const captureWaitExplanation = (counts: {
 };
 
 /** Counts refer to selected attempts, so retained history never inflates live progress. */
-export const readTrialProgress = async (
-  client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-) => {
+export const readTrialProgress = async (client: Transaction, scope: ExecutionScope) => {
   const selectedTotal = sql`COALESCE(max((e.selection->'manifest'->>'count')::bigint),count(s.trial_id))`;
   const missingSlots = sql`${selectedTotal}-count(s.trial_id)`;
   const disposition = sql`max(${unmaterializedDisposition})`;
@@ -150,18 +141,17 @@ export const readTrialProgress = async (
     'admitted_pending',count(*) FILTER (WHERE a.controller_id IS NOT NULL AND a.released_at IS NULL AND a.status='preparing'),
     'materialized',max(e.materialized_count)
   ) ELSE '{}'::jsonb END AS counts
-  ${selection(org, evaluation, execution)}`);
+  ${selection(scope)}`);
   return executionTrialProgressSchema.parse(result.rows[0]?.['counts']);
 };
 
 /** A bounded stable page of the execution's current trial selection. */
 export const listExecutionTrials = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
+  scope: ExecutionScope,
   query: { limit: number; cursor: string },
 ) => {
+  const { org_id: org, evaluation_id: evaluation, execution_id: execution } = scope;
   const exists = await client.execute(
     sql`SELECT selection->'manifest' AS selection_manifest,materialized_count,is_materialized AS materialization_complete FROM malm.executions WHERE org_id=${org} AND evaluation_id=${evaluation} AND id=${execution}`,
   );
@@ -170,7 +160,7 @@ export const listExecutionTrials = async (
   }
   const state = trialPageStateSchema.parse(exists.rows[0]);
   const result = await client.execute(sql`SELECT ${trialResult} AS item
-    ${selection(org, evaluation, execution)} AND s.trial_id COLLATE "C">${query.cursor} COLLATE "C" ORDER BY s.trial_id COLLATE "C" LIMIT ${query.limit + 1}`);
+    ${selection(scope)} AND s.trial_id COLLATE "C">${query.cursor} COLLATE "C" ORDER BY s.trial_id COLLATE "C" LIMIT ${query.limit + 1}`);
   const items = result.rows.slice(0, query.limit).map((row) => row['item']);
   const next =
     result.rows.length > query.limit

@@ -81,9 +81,7 @@ const postSavedAction = async (saved: SavedPost, prepared: SavedReceipt) => {
           signal: saved.signal,
         },
       ),
-      binding.organization_id,
-      options.evaluation,
-      options.execution,
+      { org: binding.organization_id, evaluation: options.evaluation, id: options.execution },
     );
     if (savedResponseDiffers(execution, receipt, action)) {
       throw apiClientError(
@@ -131,9 +129,7 @@ const submitSavedAction = async (submission: SavedSubmission) => {
       'Only review accepts an explicit recovery baseline.',
     );
   }
-  const context = options.resume
-    ? null
-    : await loadEvidence(accountOptions, options, signal, options.baseline);
+  const context = options.resume ? null : await loadEvidence(accountOptions, options, signal);
   const account = context?.account ?? (await loadAccount(accountOptions, signal));
   const binding = scopeFor(account);
   const scope = {

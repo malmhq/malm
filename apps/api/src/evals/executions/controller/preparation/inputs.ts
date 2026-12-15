@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import type { Stats } from 'node:fs';
 import { lstat, mkdir, open, link, unlink } from 'node:fs/promises';
 import { objectChunkSchema, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -52,42 +53,57 @@ export const privatePreparationDirectory = async (directory: string) => {
   }
 };
 
-const readInput = async (path: string, expected: { sha256: string; bytes: number }) => {
+type Sealed = { sha256: string; bytes: number };
+
+const assertSealedAndBounded = (info: Stats, expected: Sealed) => {
+  if (
+    !info.isFile() ||
+    info.uid !== 0 ||
+    info.mode & 0o222 ||
+    info.size !== expected.bytes ||
+    info.size > 8 * 1024 ** 2
+  ) {
+    throw new Error('Frozen input is not sealed and bounded.');
+  }
+};
+
+const assertUnchanged = (
+  stats: { before: Stats; after: Stats },
+  body: Buffer,
+  expected: Sealed,
+) => {
+  const { before, after } = stats;
+  if (
+    before.ino !== after.ino ||
+    before.mtimeMs !== after.mtimeMs ||
+    before.ctimeMs !== after.ctimeMs ||
+    createHash('sha256').update(body).digest('hex') !== expected.sha256
+  ) {
+    throw new Error('Frozen input bytes changed.');
+  }
+};
+
+const readInput = async (path: string, expected: Sealed) => {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await file.stat();
-    if (
-      !info.isFile() ||
-      info.uid !== 0 ||
-      info.mode & 0o222 ||
-      info.size !== expected.bytes ||
-      info.size > 8 * 1024 ** 2
-    ) {
-      throw new Error('Frozen input is not sealed and bounded.');
-    }
+    assertSealedAndBounded(info, expected);
     const body = await file.readFile();
-    const after = await file.stat();
-    if (
-      info.ino !== after.ino ||
-      info.mtimeMs !== after.mtimeMs ||
-      info.ctimeMs !== after.ctimeMs ||
-      createHash('sha256').update(body).digest('hex') !== expected.sha256
-    ) {
-      throw new Error('Frozen input bytes changed.');
-    }
+    assertUnchanged({ before: info, after: await file.stat() }, body, expected);
     return body;
   } finally {
     await file.close();
   }
 };
 
-const readFrozenInputs = async (
-  store: ObjectStore,
-  bucket: string,
-  scope: Pick<Scope, 'org_id' | 'evaluation_id' | 'execution_id'>,
-  ref: z.infer<typeof inputReferenceSchema>,
-  signal: AbortSignal,
-) => {
+type FrozenManifestSource = {
+  bucket: string;
+  ref: z.infer<typeof inputReferenceSchema>;
+  signal: AbortSignal;
+};
+
+const readManifestText = async (store: ObjectStore, source: FrozenManifestSource) => {
+  const { bucket, ref, signal } = source;
   if (ref.bytes > 262144) {
     throw new Error('Frozen input manifest exceeds its metadata allowance.');
   }
@@ -106,18 +122,34 @@ const readFrozenInputs = async (
   } finally {
     body.destroy();
   }
-  const json = Buffer.concat(chunks).toString('utf8');
-  const manifest = inputManifestSchema.parse(parseJson(json));
+  return Buffer.concat(chunks).toString('utf8');
+};
+
+const ownsManifest = (
+  manifest: z.infer<typeof inputManifestSchema>,
+  scope: Pick<Scope, 'org_id' | 'evaluation_id' | 'execution_id'>,
+  ref: z.infer<typeof inputReferenceSchema>,
+) => {
   const prefix = `orgs/${scope.org_id}/evaluations/${scope.evaluation_id}/inputs/${manifest.upload_id}`;
-  if (
-    manifest.org_id !== scope.org_id ||
-    manifest.evaluation_id !== scope.evaluation_id ||
-    manifest.revision !== ref.revision ||
-    ref.key !== `${prefix}/manifest.json` ||
-    manifest.files.some(
-      (file, index) => file.key !== `${prefix}/files/${String(index)}-${file.sha256}`,
+  return (
+    manifest.org_id === scope.org_id &&
+    manifest.evaluation_id === scope.evaluation_id &&
+    manifest.revision === ref.revision &&
+    ref.key === `${prefix}/manifest.json` &&
+    manifest.files.every(
+      (file, index) => file.key === `${prefix}/files/${String(index)}-${file.sha256}`,
     )
-  ) {
+  );
+};
+
+const readFrozenInputs = async (
+  store: ObjectStore,
+  scope: Pick<Scope, 'org_id' | 'evaluation_id' | 'execution_id'>,
+  source: FrozenManifestSource,
+) => {
+  const json = await readManifestText(store, source);
+  const manifest = inputManifestSchema.parse(parseJson(json));
+  if (!ownsManifest(manifest, scope, source.ref)) {
     throw new Error('Frozen input ownership differs from the execution.');
   }
   inputPlanRequestSchema.parse({
@@ -129,13 +161,12 @@ const readFrozenInputs = async (
 
 export const stageControllerInputs = async (
   store: ObjectStore,
-  bucket: string,
   scope: Scope,
-  ref: z.infer<typeof inputReferenceSchema>,
-  signal: AbortSignal,
+  source: FrozenManifestSource,
 ) => {
+  const { bucket, ref, signal } = source;
   controllerActionClaimSchema.parse(scope);
-  const { manifest, json } = await readFrozenInputs(store, bucket, scope, ref, signal);
+  const { manifest, json } = await readFrozenInputs(store, scope, source);
   const directory = join(controllerExecutionRoot(scope), 'inputs');
   await privatePreparationDirectory(directory);
   for (const file of manifest.files) {

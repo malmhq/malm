@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Database } from '../../database/connection.ts';
 import type { publicationRoutes } from './routes.ts';
-import { inOrganization } from '../../database/client.ts';
+import { inOrganizationWrite } from '../../database/client.ts';
 import { pendingPublicationRowSchema } from './publication.schema.ts';
 import { promotePublication } from './promote.ts';
 import { ApiError } from '@malm/contracts';
@@ -50,7 +50,7 @@ const reconcileRow = async (input: ReconcilerInput, row: PendingRow) => {
     org_id: row.org_id,
   };
   const tenant: Parameters<typeof promotePublication>[0]['tenant'] = (work) =>
-    inOrganization(input.apiPool, principal, work, true);
+    inOrganizationWrite(input.apiPool, principal, work);
   if (row.state.phase === 'pending') {
     await promotePublication({
       store: input.store,

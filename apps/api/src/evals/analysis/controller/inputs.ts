@@ -106,8 +106,8 @@ export const stageAnalysisInputs = async (request: {
   await reclaimTreeFromRuntime(directory);
   const scope = analysisControllerScope(row, row.controller_id);
   const grant = (bytes: number, operations: number) =>
-    grantAnalysisTransfer(pool, scope, bytes, operations);
-  const selection = await selectAnalysisInventory(store, bucket, row.source, signal, grant);
+    grantAnalysisTransfer(pool, scope, { bytes, operations });
+  const selection = await selectAnalysisInventory(row.source, { store, bucket, signal, grant });
   const trials: z.infer<typeof analysisTrialsSchema>['trials'] = [];
   for (const [index, selected] of selection.trials.entries()) {
     const target = 'source-' + String(index);

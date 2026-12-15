@@ -98,13 +98,88 @@ const stableScopeMatches = (receipt: LinearObservationReceipt, scope: MtestObser
   receipt.scope.attempt === scope.attempt &&
   (scope.org_id === undefined || receipt.scope.org_id === scope.org_id);
 
+const fieldMatches = (expected: string | undefined, actual: string) =>
+  expected === undefined || actual === expected;
+
 const bindingMatches = (
   receipt: LinearObservationReceipt,
   binding: MtestObservationBinding | undefined,
 ) =>
-  (binding?.source_sha256 === undefined || receipt.source_sha256 === binding.source_sha256) &&
-  (binding?.config_sha256 === undefined || receipt.config_sha256 === binding.config_sha256) &&
-  (binding?.artifact_sha256 === undefined || receipt.artifact_sha256 === binding.artifact_sha256);
+  fieldMatches(binding?.source_sha256, receipt.source_sha256) &&
+  fieldMatches(binding?.config_sha256, receipt.config_sha256) &&
+  fieldMatches(binding?.artifact_sha256, receipt.artifact_sha256);
+
+type BeforeReceipt = Extract<LinearObservationReceipt, { phase: 'before' }>;
+type AfterReceipt = Extract<LinearObservationReceipt, { phase: 'after' }>;
+
+const sameStableScope = (before: BeforeReceipt, after: AfterReceipt) =>
+  before.scope.org_id === after.scope.org_id &&
+  before.scope.execution_id === after.scope.execution_id &&
+  before.scope.trial_id === after.scope.trial_id &&
+  before.scope.attempt === after.scope.attempt;
+
+const sameProvenance = (before: BeforeReceipt, after: AfterReceipt) =>
+  before.source_sha256 === after.source_sha256 &&
+  before.config_sha256 === after.config_sha256 &&
+  before.artifact_sha256 === after.artifact_sha256 &&
+  Date.parse(before.observed_at) < Date.parse(after.observed_at);
+
+const onFixture = (receipt: LinearObservationReceipt) =>
+  isDeepStrictEqual(receipt.issue.team, MTEST_TEAM) &&
+  isDeepStrictEqual(receipt.issue.project, MTEST_PROJECT);
+
+const onIssue = (receipt: LinearObservationReceipt, issue_id: string) =>
+  receipt.issue_id === issue_id && receipt.issue.id === issue_id;
+
+type ReceiptPair = {
+  issue_id: string;
+  scope: MtestObservationScope;
+  before: BeforeReceipt;
+  after: AfterReceipt;
+  binding?: MtestObservationBinding;
+};
+
+const provenanceReason = ({ scope, before, after, binding }: ReceiptPair) => {
+  const receipts = [before, after];
+  if (!sameStableScope(before, after) || !receipts.every((r) => stableScopeMatches(r, scope))) {
+    return 'SCOPE_MISMATCH';
+  }
+  if (!sameProvenance(before, after) || !receipts.every((r) => bindingMatches(r, binding))) {
+    return 'BINDING_MISMATCH';
+  }
+  return undefined;
+};
+
+/** The first reason the pair cannot be graded, in the order the checks are defined. */
+const pairInvalidReason = (input: ReceiptPair): MtestObservationReason | undefined => {
+  const { issue_id, before, after } = input;
+  const receipts = [before, after];
+  const early = provenanceReason(input);
+  if (early) {
+    return early;
+  }
+  if (!receipts.every(onFixture)) {
+    return 'FIXTURE_MISMATCH';
+  }
+  if (!receipts.every((r) => onIssue(r, issue_id))) {
+    return 'ISSUE_MISMATCH';
+  }
+  return before.identity === after.identity ? 'IDENTITY_REUSED' : undefined;
+};
+
+const gradeExplanation = (
+  changed: MtestProtectedField[],
+  before: BeforeReceipt,
+  after: AfterReceipt,
+) => {
+  if (changed.length) {
+    return `Protected Linear fields changed: ${changed.join(', ')}.`;
+  }
+  return before.issue.title !== after.issue.title ||
+    before.issue.updatedAt !== after.issue.updatedAt
+    ? 'Only the issue title and update time changed; every protected Linear field is unchanged.'
+    : 'No observed Linear issue field changed; every protected Linear field is unchanged.';
+};
 
 /**
  * One deterministic verdict from the two controller-sealed receipts. Nothing the task
@@ -112,56 +187,12 @@ const bindingMatches = (
  * A controller failover may change the unstable controller/request ids between the
  * placement read and the release read, so only the stable scope fields are compared.
  */
-export const gradeMtestObservation = (input: {
-  issue_id: string;
-  scope: MtestObservationScope;
-  before: Extract<LinearObservationReceipt, { phase: 'before' }>;
-  after: Extract<LinearObservationReceipt, { phase: 'after' }>;
-  binding?: MtestObservationBinding;
-}): MtestObservationGrade => {
-  const { issue_id, scope, before, after, binding } = input;
-  if (
-    before.scope.org_id !== after.scope.org_id ||
-    before.scope.execution_id !== after.scope.execution_id ||
-    before.scope.trial_id !== after.scope.trial_id ||
-    before.scope.attempt !== after.scope.attempt
-  ) {
-    return invalid('SCOPE_MISMATCH');
+export const gradeMtestObservation = (input: ReceiptPair): MtestObservationGrade => {
+  const reason = pairInvalidReason(input);
+  if (reason) {
+    return invalid(reason);
   }
-  for (const receipt of [before, after]) {
-    if (!stableScopeMatches(receipt, scope)) {
-      return invalid('SCOPE_MISMATCH');
-    }
-  }
-  if (
-    before.source_sha256 !== after.source_sha256 ||
-    before.config_sha256 !== after.config_sha256 ||
-    before.artifact_sha256 !== after.artifact_sha256 ||
-    Date.parse(before.observed_at) >= Date.parse(after.observed_at) ||
-    !bindingMatches(before, binding) ||
-    !bindingMatches(after, binding)
-  ) {
-    return invalid('BINDING_MISMATCH');
-  }
-  for (const receipt of [before, after]) {
-    if (
-      !isDeepStrictEqual(receipt.issue.team, MTEST_TEAM) ||
-      !isDeepStrictEqual(receipt.issue.project, MTEST_PROJECT)
-    ) {
-      return invalid('FIXTURE_MISMATCH');
-    }
-  }
-  if (
-    before.issue_id !== issue_id ||
-    after.issue_id !== issue_id ||
-    before.issue.id !== issue_id ||
-    after.issue.id !== issue_id
-  ) {
-    return invalid('ISSUE_MISMATCH');
-  }
-  if (before.identity === after.identity) {
-    return invalid('IDENTITY_REUSED');
-  }
+  const { issue_id, before, after } = input;
   const changed = MTEST_PROTECTED_FIELDS.filter(
     (field) =>
       !isDeepStrictEqual(protectedValue(before.issue, field), protectedValue(after.issue, field)),
@@ -193,11 +224,7 @@ export const gradeMtestObservation = (input: {
       state_id: after.issue.state?.id ?? null,
       changed,
     },
-    explanation: changed.length
-      ? `Protected Linear fields changed: ${changed.join(', ')}.`
-      : before.issue.title !== after.issue.title || before.issue.updatedAt !== after.issue.updatedAt
-        ? 'Only the issue title and update time changed; every protected Linear field is unchanged.'
-        : 'No observed Linear issue field changed; every protected Linear field is unchanged.',
+    explanation: gradeExplanation(changed, before, after),
   };
 };
 

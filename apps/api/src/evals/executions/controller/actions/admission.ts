@@ -33,5 +33,9 @@ export const admitControllerSavedAction = async (
       'Read this historical request instead of replaying it.',
     );
   }
-  return recordAdmittedExecution(client, input.org, input.evaluation, input.execution);
+  return recordAdmittedExecution(client, {
+    org_id: input.org,
+    evaluation_id: input.evaluation,
+    execution_id: input.execution,
+  });
 };

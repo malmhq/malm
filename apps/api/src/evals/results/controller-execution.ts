@@ -30,12 +30,95 @@ const unavailable = () =>
     'Parent results are not completely acknowledged yet. Retain the selected trial evidence.',
   );
 
+type ExecutionRow = z.infer<typeof controllerExecutionResultRowSchema>;
+type Snapshot = z.infer<typeof controllerExecutionSnapshotSchema>;
+type ExecutionIds = { org: string; evaluation: string; execution: string };
+
+const parseResultRow = (rows: unknown[]) => {
+  if (!rows.length) {
+    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+  }
+  const parsed = controllerExecutionResultRowSchema.safeParse(rows[0]);
+  if (!parsed.success) {
+    throw unavailable();
+  }
+  return parsed.data;
+};
+
+const pinnedSnapshot = (row: ExecutionRow, baseline: string | undefined) => {
+  const snapshot = controllerExecutionSnapshotSchema.parse(row);
+  if (snapshot.result_head && snapshot.result_head.request_id !== row.work_request.request_id) {
+    throw unavailable();
+  }
+  if (baseline && snapshot.result_head?.manifest_sha256 !== baseline) {
+    throw new ApiError(404, 'NOT_FOUND', 'Saved parent evidence not found.');
+  }
+  return snapshot;
+};
+
+/** The controller result head, or null while the execution has no controller results yet. */
+const controllerResultHead = (row: ExecutionRow, snapshot: Snapshot) => {
+  const head = snapshot.result_head;
+  if (head?.protocol !== 'controller_execution_results_v1') {
+    if (row.controller_action) {
+      throw unavailable();
+    }
+    return null;
+  }
+  return head;
+};
+
+type ResultHead = NonNullable<ReturnType<typeof controllerResultHead>>;
+
+const finalCheckpoint = (action: Snapshot['controller_action']) =>
+  action?.phase === 'report' && action.state === 'finished'
+    ? action.report?.final_checkpoint
+    : undefined;
+
+const headMismatch = (ids: ExecutionIds, found: { snapshot: Snapshot; head: ResultHead }) =>
+  found.head.org_id !== ids.org ||
+  found.head.evaluation_id !== ids.evaluation ||
+  found.head.execution_id !== ids.execution ||
+  found.head.request_id !== found.snapshot.work_request.request_id ||
+  found.head.action_revision !== found.snapshot.work_request.action_revision;
+
+const reportLinkMismatch = (found: {
+  head: ResultHead;
+  scope: z.infer<typeof controllerActionClaimSchema>;
+  ref: z.infer<typeof checkpointReferenceSchema>;
+  checkpoint: z.infer<typeof checkpointReferenceSchema>;
+}) =>
+  !sameJson(controllerActionClaimSchema.strip().parse(found.head), found.scope) ||
+  found.head.manifest_sha256 !== found.ref.sha256 ||
+  !sameJson(found.head.checkpoint, found.ref) ||
+  !sameJson(found.checkpoint, found.ref) ||
+  found.ref.key !== controllerReportKey(found.scope, found.ref.sha256, 'manifest');
+
+/** The acknowledged final report action this head points at, or unavailable. */
+const acknowledgedReport = (
+  ids: ExecutionIds,
+  found: { row: ExecutionRow; snapshot: Snapshot; head: ResultHead },
+) => {
+  const { row, snapshot, head } = found;
+  const action = snapshot.controller_action;
+  const ref = finalCheckpoint(action);
+  if (
+    !action ||
+    !ref ||
+    !snapshot.checkpoint ||
+    !row.selection_manifest ||
+    headMismatch(ids, { snapshot, head }) ||
+    reportLinkMismatch({ head, scope: action.scope, ref, checkpoint: snapshot.checkpoint })
+  ) {
+    throw unavailable();
+  }
+  return { action, ref, selection: row.selection_manifest };
+};
+
 /** Resolve the protected completed report under tenant RLS, before any object I/O. */
 export const readControllerExecutionResultRow = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
+  ids: ExecutionIds,
   baseline?: string,
 ) => {
   const result = await client.execute(
@@ -45,52 +128,15 @@ export const readControllerExecutionResultRow = async (
       FROM malm.executions e
       JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
       LEFT JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id
-      WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution}`,
+      WHERE e.org_id=${ids.org} AND e.evaluation_id=${ids.evaluation} AND e.id=${ids.execution}`,
   );
-  if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
-  }
-  const parsed = controllerExecutionResultRowSchema.safeParse(result.rows[0]);
-  if (!parsed.success) {
-    throw unavailable();
-  }
-  const row = parsed.data;
-  const snapshot = controllerExecutionSnapshotSchema.parse(row);
-  if (snapshot.result_head && snapshot.result_head.request_id !== row.work_request.request_id) {
-    throw unavailable();
-  }
-  if (baseline && snapshot.result_head?.manifest_sha256 !== baseline) {
-    throw new ApiError(404, 'NOT_FOUND', 'Saved parent evidence not found.');
-  }
-  const head = snapshot.result_head;
-  if (head?.protocol !== 'controller_execution_results_v1') {
-    if (row.controller_action) {
-      throw unavailable();
-    }
+  const row = parseResultRow(result.rows);
+  const snapshot = pinnedSnapshot(row, baseline);
+  const head = controllerResultHead(row, snapshot);
+  if (!head) {
     return null;
   }
-  const action = snapshot.controller_action;
-  const ref = action?.report?.final_checkpoint;
-  if (
-    !action ||
-    action.phase !== 'report' ||
-    action.state !== 'finished' ||
-    !ref ||
-    !snapshot.checkpoint ||
-    !row.selection_manifest ||
-    head.org_id !== org ||
-    head.evaluation_id !== evaluation ||
-    head.execution_id !== execution ||
-    head.request_id !== snapshot.work_request.request_id ||
-    head.action_revision !== snapshot.work_request.action_revision ||
-    !sameJson(controllerActionClaimSchema.strip().parse(head), action.scope) ||
-    head.manifest_sha256 !== ref.sha256 ||
-    !sameJson(head.checkpoint, ref) ||
-    !sameJson(snapshot.checkpoint, ref) ||
-    ref.key !== controllerReportKey(action.scope, ref.sha256, 'manifest')
-  ) {
-    throw unavailable();
-  }
+  const { action, ref, selection } = acknowledgedReport(ids, { row, snapshot, head });
   if (baseline && baseline !== ref.sha256) {
     throw new ApiError(404, 'NOT_FOUND', 'Saved parent evidence not found.');
   }
@@ -98,25 +144,29 @@ export const readControllerExecutionResultRow = async (
     scope: action.scope,
     ref,
     head,
-    prefix: capturePrefix({ org_id: org, evaluation_id: evaluation, id: execution }),
+    prefix: capturePrefix({
+      org_id: ids.org,
+      evaluation_id: ids.evaluation,
+      id: ids.execution,
+    }),
     config_sha256: canonicalJson(toJsonValue(row.config_snapshot)).hash,
     input_sha256: row.input_manifest.sha256,
     preparation_sha256: row.preparation ? canonicalJson(toJsonValue(row.preparation)).hash : null,
-    selection_sha256: row.selection_manifest.sha256,
+    selection_sha256: selection.sha256,
   };
 };
 
+type ResultStore = { store: ObjectStore; bucket: string };
+
 const readMetadata = async <S extends z.ZodType<object>>(
-  store: ObjectStore,
-  bucket: string,
+  read: ResultStore & { signal: AbortSignal },
   ref: z.infer<typeof checkpointReferenceSchema>,
   schema: S,
-  signal: AbortSignal,
 ): Promise<z.infer<S>> => {
   if (ref.bytes > nativeCheckpointLimits.metadata) {
     throw unavailable();
   }
-  const body = await store.readVerified({ bucket, ...ref }, signal);
+  const body = await read.store.readVerified({ bucket: read.bucket, ...ref }, read.signal);
   const chunks: Buffer[] = [];
   let bytes = 0;
   try {
@@ -138,18 +188,17 @@ const readMetadata = async <S extends z.ZodType<object>>(
   }
 };
 
+type ParentResultRow = NonNullable<Awaited<ReturnType<typeof readControllerExecutionResultRow>>>;
+
 export const readControllerExecutionCheckpoint = async (
-  store: ObjectStore,
-  bucket: string,
-  row: NonNullable<Awaited<ReturnType<typeof readControllerExecutionResultRow>>>,
+  access: ResultStore,
+  row: ParentResultRow,
   signal: AbortSignal,
 ) => {
   const manifest = await readMetadata(
-    store,
-    bucket,
+    { ...access, signal },
     row.ref,
     controllerExecutionCheckpointSchema,
-    signal,
   );
   if (
     !sameJson(controllerActionClaimSchema.strip().parse(manifest), row.scope) ||
@@ -164,38 +213,41 @@ export const readControllerExecutionCheckpoint = async (
   return manifest;
 };
 
+const decodeResultCursor = (cursor: string) => {
+  try {
+    const bytes = Buffer.from(cursor, 'base64url');
+    if (bytes.toString('base64url') !== cursor) {
+      throw unavailable();
+    }
+    return checkpointReferenceSchema.parse(parseJson(bytes.toString('utf8')));
+  } catch {
+    throw new ApiError(
+      400,
+      'EXECUTION_RESULT_CURSOR_INVALID',
+      'Use a cursor from this parent result index.',
+    );
+  }
+};
+
 /** Cursors address only bounded, hash-verified pages inside this acknowledged action prefix. */
 export const readControllerResultPage = async (
-  store: ObjectStore,
-  bucket: string,
-  row: NonNullable<Awaited<ReturnType<typeof readControllerExecutionResultRow>>>,
-  cursor: string | undefined,
-  signal: AbortSignal,
+  access: ResultStore,
+  row: ParentResultRow,
+  read: { cursor: string | undefined; signal: AbortSignal },
 ) => {
-  const manifest = await readControllerExecutionCheckpoint(store, bucket, row, signal);
-  let ref = manifest.result_pages;
-  if (cursor) {
-    try {
-      const bytes = Buffer.from(cursor, 'base64url');
-      if (bytes.toString('base64url') !== cursor) {
-        throw unavailable();
-      }
-      ref = checkpointReferenceSchema.parse(parseJson(bytes.toString('utf8')));
-    } catch {
-      throw new ApiError(
-        400,
-        'EXECUTION_RESULT_CURSOR_INVALID',
-        'Use a cursor from this parent result index.',
-      );
-    }
-  }
+  const manifest = await readControllerExecutionCheckpoint(access, row, read.signal);
+  const ref = read.cursor ? decodeResultCursor(read.cursor) : manifest.result_pages;
   if (!ref) {
     return null;
   }
   if (ref.key !== controllerReportKey(row.scope, ref.sha256, 'page')) {
     throw new ApiError(404, 'NOT_FOUND', 'Result page not found.');
   }
-  const page = await readMetadata(store, bucket, ref, controllerResultPageSchema, signal);
+  const page = await readMetadata(
+    { ...access, signal: read.signal },
+    ref,
+    controllerResultPageSchema,
+  );
   if (
     !sameJson(controllerActionClaimSchema.strip().parse(page), row.scope) ||
     page.selection_sha256 !== row.selection_sha256 ||

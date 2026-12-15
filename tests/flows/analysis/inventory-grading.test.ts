@@ -89,18 +89,17 @@ test('an acknowledged grading revision supplies the selected files and prefix', 
         manifest.action_revision = revisionScope.action_revision;
       },
     );
-    const selection = await selectAnalysisInventory(
-      storeFor(
+    const selection = await selectAnalysisInventory(rebuilt.source, {
+      store: storeFor(
         new Map([
           [rebuilt.page.hash, rebuilt.page.bytes],
           [fixture.native.hash, fixture.native.bytes],
           [baselineEncoded.hash, baselineEncoded.bytes],
         ]),
       ),
-      'fixture',
-      rebuilt.source,
-      new AbortController().signal,
-    );
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     expect(selection.trials[0]?.baseline).toStrictEqual(baseline);
     expect(selection.trials[0]?.files).toStrictEqual(
       [...native.files, grade].toSorted((left, right) => orderByCodePoint(left.path, right.path)),
@@ -134,12 +133,11 @@ test('reports no captured attempts instead of a source mismatch', async () => {
       entry.task_may_have_started = false;
       entry.status = 'failed';
     });
-    const failure = await selectAnalysisInventory(
-      storeFor(new Map([[rebuilt.page.hash, rebuilt.page.bytes]])),
-      'fixture',
-      rebuilt.source,
-      new AbortController().signal,
-    ).catch((error: unknown) => error);
+    const failure = await selectAnalysisInventory(rebuilt.source, {
+      store: storeFor(new Map([[rebuilt.page.hash, rebuilt.page.bytes]])),
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    }).catch((error: unknown) => error);
     if (!(failure instanceof ApiError)) {
       throw new Error('Expected an analysis selection ApiError.');
     }

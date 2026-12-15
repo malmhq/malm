@@ -81,15 +81,13 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
       2 * (checkpointFileSchema.shape.bytes.maxValue ?? analysisArtifactLimits.bytes),
   );
   // Staging and sealing cost five transfers per file, plus one verification pass.
-  await reserveAnalysisPublication(
-    job.pool,
-    job.scope,
-    6 * outputBytes + 3 * analysisArtifactLimits.metadata,
-    6 * (prepared.evidence_files + 2) + 3,
-  );
-  await freezeAnalysisInput(job.pool, job.scope, prepared.input_sha256, {
-    ...anchor,
-    attempt: first.entry.attempt,
+  await reserveAnalysisPublication(job.pool, job.scope, {
+    bytes: 6 * outputBytes + 3 * analysisArtifactLimits.metadata,
+    operations: 6 * (prepared.evidence_files + 2) + 3,
+  });
+  await freezeAnalysisInput(job.pool, job.scope, {
+    hash: prepared.input_sha256,
+    anchor: { ...anchor, attempt: first.entry.attempt },
   });
   return currentAnalysis(job);
 };

@@ -26,7 +26,7 @@ export class ApiError extends Error {
 }
 
 const issueText = (value: string, maximum: number): string =>
-  value.replace(/\p{Cc}/gu, '').slice(0, maximum);
+  value.replaceAll(/\p{Cc}/gu, '').slice(0, maximum);
 
 /** One cap keeps every error body inside the CLI's 64 KiB response budget. */
 export const zodIssueFieldLimit = 16;
@@ -210,13 +210,17 @@ export const zodIssueDetails = (
   };
 };
 
+type ApiErrorResponseContext = {
+  status: number;
+  code: string;
+  requestId: string;
+  safeRead: boolean;
+};
+
 /** Both API listeners expose the same safe recovery contract, never raw internal errors. */
 export const apiErrorResponse = (
   error: Error,
-  status: number,
-  code: string,
-  requestId: string,
-  safeRead: boolean,
+  { status, code, requestId, safeRead }: ApiErrorResponseContext,
 ): z.infer<typeof apiErrorResponseSchema> => ({
   error: {
     code,
@@ -229,53 +233,50 @@ export const apiErrorResponse = (
   },
 });
 
-/** Recovery guidance never assumes a failed write had no effect. */
-export const apiRecoveryHint = (status: number, code?: string): string => {
-  switch (code) {
-    case 'MODEL_GRANT_INVALID':
-    case 'MODEL_SCOPE_INVALID':
-      return 'Read the current assignment and obtain a grant for that authorized attempt. Do not reuse a stale grant.';
-    case 'MODEL_BUSY':
-      return 'Wait for a model slot and reconcile the same attempt. Do not create replacement execution work.';
-    case 'MODEL_CANCELLED':
-    case 'MODEL_TIMEOUT':
-    case 'MODEL_UNAVAILABLE':
-    case 'MODEL_RESPONSE_LIMIT':
-      return 'Preserve the attempt evidence and read its current state. A failed or interrupted model response does not prove the provider did no work.';
-    case 'MODEL_PROVIDER_AUTH_REJECTED':
-      return 'The operator model key was rejected by the provider. Set a valid key and run malm server down and malm server up; retrying will not help.';
-    case 'MODEL_PROVIDER_PERMISSION_DENIED':
-      return 'The operator model key lacks permission for this model or workspace. Use a key with access and run malm server down and malm server up; retrying will not help.';
-    case 'MODEL_PROVIDER_CREDIT_EXHAUSTED':
-      return 'The provider account has no credit or quota. Add credit or use another key, then run malm server down and malm server up; retrying will not help.';
-    case 'PLAN_AUTH_REJECTED':
-      return 'Reconnect the Claude plan with malm plan connect claude --container-token, then retry the attempt.';
-    case 'TRIAL_PLAN_SECRET_INVALID':
-    case 'TRIAL_PLAN_SECRET_MISSING':
-      return 'Submit the evaluation again from this machine, or add a model secret and run on an API key.';
-    case 'PLAN_RATE_LIMITED':
-      return 'The Claude plan limit was reached. Wait before retrying; do not switch credentials to bypass it.';
-    case undefined:
-      break;
-    default:
-      break;
-  }
-  switch (status) {
-    case 401:
-      return 'Select a valid organization API key and verify the selected API origin.';
-    case 403:
-      return 'Check the selected organization and its access status with an administrator.';
-    case 404:
-      return 'Check the resource ID within the selected organization.';
-    case 409:
-      return 'Read the current resource and revision, then reconcile the same request before changing it.';
-    case 429:
-      return 'Wait for the indicated Retry-After delay or available capacity. Do not create a replacement execution.';
-    case 400:
-    case 413:
-    case 415:
-      return 'Correct the request fields or upload size indicated by this error before submitting again.';
-    default:
-      return 'Read the current operation state before retrying a write. Preserve its request ID and report this correlation ID if the failure persists.';
-  }
+const codeHints: Readonly<Record<string, string>> = {
+  MODEL_GRANT_INVALID:
+    'Read the current assignment and obtain a grant for that authorized attempt. Do not reuse a stale grant.',
+  MODEL_SCOPE_INVALID:
+    'Read the current assignment and obtain a grant for that authorized attempt. Do not reuse a stale grant.',
+  MODEL_BUSY:
+    'Wait for a model slot and reconcile the same attempt. Do not create replacement execution work.',
+  MODEL_CANCELLED:
+    'Preserve the attempt evidence and read its current state. A failed or interrupted model response does not prove the provider did no work.',
+  MODEL_TIMEOUT:
+    'Preserve the attempt evidence and read its current state. A failed or interrupted model response does not prove the provider did no work.',
+  MODEL_UNAVAILABLE:
+    'Preserve the attempt evidence and read its current state. A failed or interrupted model response does not prove the provider did no work.',
+  MODEL_RESPONSE_LIMIT:
+    'Preserve the attempt evidence and read its current state. A failed or interrupted model response does not prove the provider did no work.',
+  MODEL_PROVIDER_AUTH_REJECTED:
+    'The operator model key was rejected by the provider. Set a valid key and run malm server down and malm server up; retrying will not help.',
+  MODEL_PROVIDER_PERMISSION_DENIED:
+    'The operator model key lacks permission for this model or workspace. Use a key with access and run malm server down and malm server up; retrying will not help.',
+  MODEL_PROVIDER_CREDIT_EXHAUSTED:
+    'The provider account has no credit or quota. Add credit or use another key, then run malm server down and malm server up; retrying will not help.',
+  PLAN_AUTH_REJECTED:
+    'Reconnect the Claude plan with malm plan connect claude --container-token, then retry the attempt.',
+  TRIAL_PLAN_SECRET_INVALID:
+    'Submit the evaluation again from this machine, or add a model secret and run on an API key.',
+  TRIAL_PLAN_SECRET_MISSING:
+    'Submit the evaluation again from this machine, or add a model secret and run on an API key.',
+  PLAN_RATE_LIMITED:
+    'The Claude plan limit was reached. Wait before retrying; do not switch credentials to bypass it.',
 };
+
+const statusHints: Readonly<Record<number, string>> = {
+  401: 'Select a valid organization API key and verify the selected API origin.',
+  403: 'Check the selected organization and its access status with an administrator.',
+  404: 'Check the resource ID within the selected organization.',
+  409: 'Read the current resource and revision, then reconcile the same request before changing it.',
+  429: 'Wait for the indicated Retry-After delay or available capacity. Do not create a replacement execution.',
+  400: 'Correct the request fields or upload size indicated by this error before submitting again.',
+  413: 'Correct the request fields or upload size indicated by this error before submitting again.',
+  415: 'Correct the request fields or upload size indicated by this error before submitting again.',
+};
+
+/** Recovery guidance never assumes a failed write had no effect. */
+export const apiRecoveryHint = (status: number, code?: string): string =>
+  (code !== undefined && Object.hasOwn(codeHints, code) ? codeHints[code] : undefined) ??
+  statusHints[status] ??
+  'Read the current operation state before retrying a write. Preserve its request ID and report this correlation ID if the failure persists.';

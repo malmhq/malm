@@ -49,7 +49,7 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
     prefix: analysisPrefix(job.row, job.row.id),
     output: { directory: output.directory, manifest },
     grant: (bytes, operations) =>
-      grantAnalysisTransfer(job.pool, job.scope, bytes, operations, true),
+      grantAnalysisTransfer(job.pool, job.scope, { bytes, operations, publication: true }),
     signal: job.signal,
   });
   await finishAnalysis(job.pool, job.scope, {

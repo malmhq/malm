@@ -110,6 +110,11 @@ test.each(cases)('$name is actionable locally and through the API', async ({ con
   const local = await rejectedConfig(config);
   expect(local.details).toStrictEqual({ path: scratchEvalPath(), fields });
   expect(
-    apiErrorResponse(schemaError(config), 400, 'INVALID_REQUEST', 'request-1', false).error.details,
+    apiErrorResponse(schemaError(config), {
+      status: 400,
+      code: 'INVALID_REQUEST',
+      requestId: 'request-1',
+      safeRead: false,
+    }).error.details,
   ).toStrictEqual({ fields });
 });
