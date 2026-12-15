@@ -11,10 +11,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b or slashinfra, first tell me the exact malm secrets add command to store the provider's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
 />
 
-A sandbox is where one trial runs. Malm offers three: Harbor's local `docker`
-environment, which is the default, and the hosted providers `e2b` and `slashinfra`.
-Each runs through Harbor's environment interface, loaded by name; the choice is
-one setting per organization, stored on the server.
+A sandbox is where one trial runs. Malm offers three: local Docker, which is the
+default, and the hosted providers E2B and SlashInfra. The choice is one setting
+per organization, stored on the server.
 
 The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
@@ -41,11 +40,12 @@ This shows which of the three this organization runs trials on.
   Local Docker has no proxy, so the key is
   delivered into the sandbox, and Malm says so first. The key never enters
   evidence either way.
-- **Network.** Both sandboxes have an open network. `settings.network` in
+- **Network.** Every sandbox has an open network. `settings.network` in
   `eval.json` is accepted but not enforced yet.
 - **Installing the tool under test.** Every sandbox starts from the same runtime
-  definition: local Docker runs the shared runtime image, E2B builds one
-  template, and SlashInfra one snapshot, from the same recipe once and reuses it for every eval. Before the
+  definition: local Docker runs the shared runtime image. E2B and SlashInfra each
+  build one template (SlashInfra calls it a snapshot) from the same recipe on first
+  use and reuse it for every eval. Before the
   agent starts, Malm installs the user's tool at the version recorded during setup
   (plus the eval's [`setup`](/reference/eval-json) commands) inside that trial's
   sandbox, then repeats it in every trial. Nothing builds an image per eval; a
@@ -102,15 +102,10 @@ reviewer or analyst whose `auth` names a plan uses that login on the same sandbo
 keep the credential away from the agent, set `auth` to `api-key` and add the key:
 `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
-## Run trials on E2B
+## Hosted providers
 
-The provider hosts only the sandbox and runs the trial there. Store E2B's API key
-as a `sandbox` secret first:
-
-```bash
-malm secrets add e2b --use sandbox --from-env E2B_API_KEY
-malm sandboxes use e2b --secret e2b
-```
+E2B and SlashInfra host only the sandbox and run the trial there. Store the
+provider's API key as a `sandbox` secret, then select it:
 
 - `--use sandbox` keeps the key out of trials. Only the controller reads it.
 - `--secret` must name an active secret whose use is `sandbox`. A `trial` or
@@ -119,26 +114,34 @@ malm sandboxes use e2b --secret e2b
 - A provider without `--secret` fails with `SANDBOX_SECRET_REQUIRED`.
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.
+- `malm sandboxes use docker` goes back to local Docker.
+- An authenticated HTTP MCP server does not run on E2B or SlashInfra yet. Run
+  those evals in local Docker.
+
+## Run trials on E2B
+
+Create an API key in the E2B dashboard and export it as `E2B_API_KEY`, then:
+
+```bash
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
 
 ## Run trials on SlashInfra
 
-Store a SlashInfra API key as a `sandbox` secret (the controller reads it as
-`SI_API_KEY`), then select it. The `--secret` rules are the same as for E2B:
+Create an API key in the SlashInfra console and export it as `SI_API_KEY`, then:
 
 ```bash
 malm secrets add slashinfra --use sandbox --from-env SI_API_KEY
 malm sandboxes use slashinfra --secret slashinfra
 ```
 
-- Each trial runs in its own VM, started from a snapshot Malm builds from its
-  runtime scripts on first use.
-- The model API key goes through SlashInfra's per-VM key proxy and never enters
-  the VM. Plan logins are delivered into the VM, as on every sandbox.
-- Each VM has a lifetime cap and carries Malm labels, so the controller finds and
-  deletes it after a crash.
-- Egress follows the eval's network rules.
-- Your plan limits concurrent VMs: Free 1, Standard 5, Pro 50. A run needs as
-  many concurrent VMs as its concurrency, so pick a plan that covers it.
+- The first run builds the snapshot, which takes a few minutes. Later runs reuse it.
+- Each trial runs in its own VM. SlashInfra's proxy adds the model API key and it
+  never enters the VM; plan logins are delivered into it. A VM has a lifetime
+  cap, and the controller removes leftovers after a crash.
+- Your SlashInfra plan limits concurrent VMs, and a run needs one per concurrent
+  trial. Check the limit in the SlashInfra console.
 
 ## What changes on E2B
 
@@ -164,9 +167,6 @@ malm sandboxes use slashinfra --secret slashinfra
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
   `malm eval execute --dry-run` fails with the same code, or with "is not a Secret" when
   `env` names the key without a Secret.
-- An authenticated HTTP MCP server does not run on E2B yet: the sandbox has no
-  local MCP forwarder, and an authenticated interface is wired through one. Run
-  those evals in local Docker for now.
 
 ## Errors
 
