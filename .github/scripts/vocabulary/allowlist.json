@@ -891,8 +891,8 @@
   "tests/flows/analysis/inventory.fixture.ts": {
     "coding-agent": 1
   },
-  "tests/flows/execution/actions.integration.test.ts": {
-    "coding-agent": 4
+  "tests/flows/execution/actions.fixture.ts": {
+    "coding-agent": 2
   },
   "tests/flows/execution/native-files.fixture.ts": {
     "coding-agent": 3,
