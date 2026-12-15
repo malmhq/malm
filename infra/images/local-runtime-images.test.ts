@@ -76,6 +76,7 @@ beforeEach(async () => {
     writeFile(join(runtime, 'runtime-images.json'), 'invalid previous catalog'),
     ...[
       'runtime/review.Dockerfile',
+      'provider/review-install.sh',
       'review-adapter.py',
       'runtime/model-proxy.py',
       'backends/opencode_backend.py',
