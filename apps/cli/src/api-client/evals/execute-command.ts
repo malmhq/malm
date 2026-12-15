@@ -7,7 +7,8 @@ import { listSandboxes } from '../sandboxes/client.ts';
 import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
-import { planDisplayName } from '@malm/eval-contracts';
+import { credentialDelivery, planDisplayName } from '@malm/eval-contracts';
+import { sandboxHeaderProxy } from '@malm/contracts';
 import { executionSummary } from './execution/access.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
@@ -16,13 +17,13 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warnings this run needs when its sandbox cannot hide the model key or the
- * plan login. They are printed before the submit and repeated in the result's
+ * The warnings this run needs when a credential is delivered into its sandbox: a plan
+ * login always, the model key where the sandbox has no header proxy. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
  * fails stops the submit: a quiet fallback to local Docker would run the trials
  * somewhere the user did not choose.
  */
-const sandboxWarnings = async (
+export const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
   plans: PlanAuth[],
   modelKey: boolean,
@@ -30,7 +31,12 @@ const sandboxWarnings = async (
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
+      modelKey &&
+      credentialDelivery('api-key', {
+        headerProxy: sandboxHeaderProxy[settings.selection.provider],
+      }) === 'delivered'
+        ? modelKeyInSandboxWarning(settings.selection.provider)
+        : null,
       planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {

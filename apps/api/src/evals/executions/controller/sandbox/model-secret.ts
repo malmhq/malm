@@ -2,13 +2,14 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { parseJson, sandboxHeaderProxy, sandboxProviderNames } from '@malm/contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { ProviderSecretAnswer } from './model-secret.schema.ts';
+import { sandboxProviderProfile } from './provider-profile.ts';
 
 /**
  * The provider's own SDK stores the model key; Malm only names it in the proxy rule.
@@ -42,7 +43,7 @@ const rejectedKey = (message: string) =>
 const unsupportedProvider = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `The ${provider} sandbox has no provider secret store to hold the model key in this Malm release; use e2b, or a sandbox that delivers the key with its warning.`,
+    `The ${provider} sandbox has no header proxy to hold the model key; Malm delivers the key to it instead.`,
   );
 
 const unreadableAnswer = () =>
@@ -52,7 +53,7 @@ const unreadableAnswer = () =>
   );
 
 const requireProvider = (provider: string) => {
-  if (provider !== 'e2b') {
+  if (!sandboxProviderProfile(provider).headerProxy) {
     throw unsupportedProvider(provider);
   }
 };
@@ -298,10 +299,12 @@ export const loadHeldProviderSecrets = async (config: ExecutionControllerConfig)
 const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[]>) => {
   for (const held of [...heldProviderSecrets.values()]) {
     for (const modelSecret of await names(held.orgId)) {
-      heldProviderSecrets.set(providerModelSecretName(held.orgId, 'e2b', modelSecret), {
-        ...held,
-        secretId: '',
-      });
+      for (const provider of sandboxProviderNames.filter((name) => sandboxHeaderProxy[name])) {
+        heldProviderSecrets.set(providerModelSecretName(held.orgId, provider, modelSecret), {
+          ...held,
+          secretId: '',
+        });
+      }
     }
   }
 };

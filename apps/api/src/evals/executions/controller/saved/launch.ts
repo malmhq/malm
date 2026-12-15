@@ -181,7 +181,7 @@ const localModelKey = async (site: SavedTrialSite, launch: SavedLaunch, provider
     pool: run.pool,
     scope: run.scope,
     agent: launch.agent,
-    modelKey: 'delivered',
+    delivery: 'delivered',
   });
 };
 

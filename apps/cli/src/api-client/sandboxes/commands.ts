@@ -60,7 +60,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     .command('use')
     .argument('<provider>', 'docker or e2b')
     .description(
-      'Choose where this organization’s trials run. Plan logins (claude-plan, chatgpt-plan) run on docker only; e2b needs an API key',
+      'Choose where this organization’s trials run. An API key stays outside e2b, which has a header proxy; a plan login is delivered into any sandbox',
     )
     .option(
       '--secret <name>',

@@ -76,18 +76,17 @@ def load_environment_module(name, filename):
     return module
 
 
+def is_plan_agent(planned_agent):
+    return bool(
+        planned_agent.kwargs.get('mounted_oauth_token_path')
+        or planned_agent.kwargs.get('mounted_auth_json_path')
+    )
+
+
 def provider_agent_binding(planned_agent):
-    """Keep the real model key out of a provider sandbox: the provider's proxy adds it."""
-    if planned_agent.kwargs.get('mounted_oauth_token_path'):
-        raise RuntimeError(
-            'A Claude plan run needs the local Docker sandbox; a provider run is not supported yet. '
-            'Add an Anthropic model secret and run the evaluation on an API key.'
-        )
-    if planned_agent.kwargs.get('mounted_auth_json_path'):
-        raise RuntimeError(
-            'A ChatGPT plan run needs the local Docker sandbox; a provider run is not supported yet. '
-            'Add an OpenAI model secret and run the evaluation on an API key.'
-        )
+    """A plan login is delivered into the sandbox; an API key stays outside, behind the provider's proxy."""
+    if is_plan_agent(planned_agent):
+        return plan_agent_for_trial(planned_agent)
     direct = planned_agent.kwargs.get('direct_credential')
     if planned_agent.import_path not in DIRECT_AGENTS or not isinstance(direct, dict):
         raise RuntimeError('A provider run requires a supported API-key agent')
@@ -100,15 +99,15 @@ def provider_agent_binding(planned_agent):
 
 
 def plan_agent_for_trial(planned_agent):
-    """A plan trial's agent: local Docker uploads its login into the sandbox, so it keeps no key."""
+    """A plan trial's agent: every sandbox receives its login by upload, so it keeps no key."""
     if planned_agent.kwargs.get('plan_login_file') is None:
         raise RuntimeError('A plan run needs a delivered login; none was uploaded into the sandbox')
     return planned_agent.model_copy(deep=True)
 
 
-def require_provider_model_rule(settings):
-    """A provider sandbox holds only a placeholder; refuse a run with no rule to fill it."""
-    if settings['model_secret'] is None:
+def require_provider_model_rule(settings, agents):
+    """An API-key agent in a provider sandbox holds only a placeholder; refuse a run with no rule to fill it."""
+    if settings['model_secret'] is None and not all(is_plan_agent(agent) for agent in agents):
         raise RuntimeError(
             'A provider run needs the model secret rule so its proxy adds the key; no sandbox was started.'
         )
@@ -216,7 +215,7 @@ async def main():
         provider_settings = environment_module.read_provider_settings(
             config.environment.kwargs.get('malm_provider')
         )
-        require_provider_model_rule(provider_settings)
+        require_provider_model_rule(provider_settings, config.agents)
         os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
     elif kind in ('docker', 'local'):
         provider_settings = stock_docker_settings(config, kind, environment_module)
@@ -236,8 +235,8 @@ async def main():
                 planned.trial_name = f"{trial['trial_id']}__a{trial['attempt']}"
                 planned.trials_dir = workspace / 'trials' / trial['trial_id'] / 'attempts' / str(trial['attempt']) / 'evidence' / 'harbor'
                 if provider:
-                    # The proxy adds the real key at the model host, so the agent
-                    # always holds the placeholder, with or without a binding.
+                    # The proxy adds an API key at the model host, so the agent holds the
+                    # placeholder, with or without a binding; a plan agent keeps its login.
                     planned.agent = provider_agent_binding(planned.agent)
                 elif bindings_required:
                     binding = trial['model_credential']

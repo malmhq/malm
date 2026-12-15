@@ -534,7 +534,7 @@
         },
         {
           "id": "plan-limit",
-          "text": "the answer says plan logins (Claude plan, ChatGPT plan) work on Docker only, and a hosted provider needs an API key."
+          "text": "the answer says plan logins (Claude plan, ChatGPT plan) are delivered into any sandbox so the agent can read them, while an API key on E2B stays outside the sandbox."
         },
         {
           "id": "no-secrets",

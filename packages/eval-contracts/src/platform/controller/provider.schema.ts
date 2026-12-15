@@ -37,13 +37,12 @@ export type ProviderSandboxSettings = z.infer<typeof providerSandboxSettingsSche
 /**
  * The provider sandbox one saved review or analysis runs in. The controller pushes
  * the model key to the provider first, so the sandbox holds only the proxy rule and
- * a placeholder; `key_file` names the root-only provider key the local helper reads.
+ * a placeholder (a plan reviewer has no key, so no rule); `key_file` names the root-only provider key the local helper reads.
  */
 export const providerReviewSandboxSchema = providerSandboxSettingsSchema
   .extend({
     protocol: z.literal('controller_provider_review_v1'),
     key_file: z.string().startsWith('/').max(4096),
-    model_secret: providerModelSecretSchema,
     session_id: z.uuid(),
   })
   .strict();

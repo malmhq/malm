@@ -96,11 +96,14 @@ try {
         },
         execute: (job) =>
           input.provider
-            ? executeProviderReview(job, {
-                directory: input.directory,
-                python: input.python,
-                provider: input.provider,
-              })
+            ? executeProviderReview(
+                { ...job, ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}) },
+                {
+                  directory: input.directory,
+                  python: input.python,
+                  provider: input.provider,
+                },
+              )
             : executeReview({
                 ...job,
                 ...(input.plan_login_file

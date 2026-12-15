@@ -94,9 +94,23 @@ class ProviderCredentialTest(unittest.TestCase):
             'labels': {},
             'model_secret': {'name': 'malm-model', 'host': 'api.anthropic.com', 'header': 'x-api-key'},
         }
-        module.require_provider_model_rule(settings)
+        api_key = AgentConfig(
+            import_path='malm_agents:DirectClaudeCode',
+            model_name='m',
+            kwargs={'direct_credential': {'source': 'K', 'target': 'K'}},
+        )
+        module.require_provider_model_rule(settings, [api_key])
         with self.assertRaisesRegex(RuntimeError, 'model secret rule'):
-            module.require_provider_model_rule({**settings, 'model_secret': None})
+            module.require_provider_model_rule({**settings, 'model_secret': None}, [api_key])
+
+    def test_a_plan_only_provider_run_needs_no_proxy_rule(self):
+        settings = {'sandbox_timeout_sec': 3600, 'labels': {}, 'model_secret': None}
+        plan = AgentConfig(
+            import_path='malm_agents:DirectClaudeCode',
+            model_name='m',
+            kwargs={'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token'},
+        )
+        module.require_provider_model_rule(settings, [plan])
 
     def test_a_provider_agent_gets_the_placeholder_not_the_controller_key(self):
         agent = AgentConfig(
@@ -128,26 +142,41 @@ class ProviderCredentialTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'supported API-key agent'):
             module.provider_agent_binding(agent)
 
-    def test_a_plan_agent_and_an_unsupported_agent_are_rejected_on_a_provider(self):
-        plan = AgentConfig(
+    def test_a_plan_agent_keeps_its_login_and_gets_no_proxy_key_on_a_provider(self):
+        claude = AgentConfig(
             import_path='malm_agents:DirectClaudeCode',
             model_name='claude-haiku-4-5-20251001',
+            kwargs={
+                'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token',
+                'plan_login_file': '/controller/claude-token',
+            },
+        )
+        chatgpt = AgentConfig(
+            import_path='malm_agents:PreparedCodex',
+            model_name='gpt-5.5',
+            kwargs={
+                'mounted_auth_json_path': '/run/malm-plan/chatgpt/auth.json',
+                'plan_login_file': '/controller/chatgpt-auth.json',
+            },
+        )
+        for plan in (claude, chatgpt):
+            bound = module.provider_agent_binding(plan)
+            self.assertEqual(bound.kwargs, plan.kwargs)
+            self.assertNotIn('direct_credential', bound.kwargs)
+
+    def test_a_plan_agent_without_a_delivered_login_is_refused_on_a_provider(self):
+        plan = AgentConfig(
+            import_path='malm_agents:DirectClaudeCode',
+            model_name='m',
             kwargs={'mounted_oauth_token_path': '/run/malm-plan/claude/oauth-token'},
         )
-        with self.assertRaisesRegex(RuntimeError, 'Claude plan run needs'):
+        with self.assertRaisesRegex(RuntimeError, 'needs a delivered login'):
             module.provider_agent_binding(plan)
+
+    def test_an_unsupported_agent_is_rejected_on_a_provider(self):
         unsupported = AgentConfig(import_path='harbor.agents.installed.claude_code:ClaudeCode', model_name='m')
         with self.assertRaisesRegex(RuntimeError, 'supported API-key agent'):
             module.provider_agent_binding(unsupported)
-
-    def test_a_chatgpt_plan_agent_is_refused_on_a_provider(self):
-        plan = AgentConfig(
-            import_path='malm_agents:PreparedCodex',
-            model_name='gpt-5.5',
-            kwargs={'mounted_auth_json_path': '/run/malm-plan/chatgpt/auth.json'},
-        )
-        with self.assertRaisesRegex(RuntimeError, 'ChatGPT plan run needs'):
-            module.provider_agent_binding(plan)
 
 
 class StopTest(unittest.TestCase):

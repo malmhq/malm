@@ -16,7 +16,7 @@ import { providerReviewDefinition } from './definition.ts';
 
 type ProviderSandbox = z.infer<typeof providerReviewSandboxSchema>;
 
-/** The provider's proxy adds the real model key at the model host; the sandbox gets this. */
+/** The provider's proxy adds an API key at the model host; the sandbox gets this. A plan login is uploaded instead. */
 const PROXY_PLACEHOLDER = 'malm-sandbox-proxy-placeholder';
 const RESULT_LIMIT = 16 * 1024 ** 2;
 const SUBMISSION_LIMIT = 1024 ** 2;
@@ -46,6 +46,7 @@ const adapterRequest = async (
       model_secret: options.provider.model_secret,
     },
     key_file: options.provider.key_file,
+    ...(input.planLogin ? { plan_login_file: input.planLogin } : {}),
     session_id: options.provider.session_id,
     directory: options.scratch,
     snapshot: input.snapshot,

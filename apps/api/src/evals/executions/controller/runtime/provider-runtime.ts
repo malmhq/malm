@@ -2,14 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
-import { dockerSandboxProvider } from '@malm/contracts';
-import {
-  evalAgentPlan,
-  evalAgentPlans,
-  evalModelAgents,
-  planDisplayName,
-} from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent, PlanAuth } from '@malm/eval-contracts';
+import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
@@ -66,26 +60,8 @@ const providerModelRule = async ({
 };
 
 /**
- * A provider's proxy owns the model credential, so a plan login has nowhere to go.
- * Refuse it here, before any sandbox starts, with the API-key recovery step.
- */
-export const requireProviderPlanSupport = (provider: string, plans: readonly PlanAuth[]) => {
-  const [plan] = plans;
-  if (!plan || provider === dockerSandboxProvider) {
-    return;
-  }
-  throw new ControllerOperationError(
-    'SANDBOX_FEATURE_UNSUPPORTED',
-    `A ${planDisplayName(plan)} plan run needs the local Docker sandbox; a provider run is not supported yet.`,
-    {
-      hint: `Plan logins work on the local Docker sandbox only. Set the agent's auth to an API key in eval.json and add a model secret with malm secrets add ${plan === 'claude-plan' ? 'anthropic' : 'openai'} --use model, then run the evaluation again.`,
-    },
-  );
-};
-
-/**
- * A delivered sandbox has no proxy to swap a placeholder for the real key, so the
- * organization's model secret itself travels in the trial's credential variable.
+ * A delivered API key travels in the trial's credential variable, because the sandbox
+ * has no proxy to swap a placeholder for it.
  * The value is redacted from every recorded output like a trial secret.
  */
 export const deliveredModelKey = async ({
@@ -93,15 +69,15 @@ export const deliveredModelKey = async ({
   pool,
   scope,
   agent,
-  modelKey,
+  delivery,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: Pick<ControllerScope, 'org_id'>;
   agent: EvalAgent;
-  modelKey: string;
+  delivery: 'proxy' | 'delivered';
 }) => {
-  if (modelKey !== 'delivered') {
+  if (delivery !== 'delivered') {
     return '';
   }
   // A plan agent carries its own login; every API-key agent still needs its key.
@@ -163,16 +139,14 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
-  requireProviderPlanSupport(
-    selection.provider,
-    evalAgentPlans(evalModelAgents(member.work.config)),
-  );
+  // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
+  const delivery = evalAgentDelivery(member.agent, profile);
   const key =
     profile.keyEnv === null
       ? ''
       : await readSandboxProviderKey({ config, pool, orgId: scope.org_id, selection });
   const modelSecret =
-    profile.modelKey === 'secret' && key
+    delivery === 'proxy' && key
       ? await providerModelRule({
           config,
           pool,
@@ -188,7 +162,7 @@ export const prepareProviderRuntime = async ({
     pool,
     scope,
     agent: member.agent,
-    modelKey: profile.modelKey,
+    delivery,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.
   launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));

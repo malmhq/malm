@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { evalAgentPlan, evalReviewerAgent, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
 import { stagePlanLogin } from '../plan-login.ts';
-import { requireProviderPlanSupport } from '../runtime/provider-runtime.ts';
 import type { SavedTrialSite } from './context.ts';
 
 type SavedAgent = SavedTrialSite['work']['config']['agents']['trials'][number];
@@ -70,11 +69,6 @@ export const planSavedReviewer = async (
   const agent = reviewerAgent(site);
   if (!site.run.reviewing || !agent) {
     return { agent, model: null, reviewer: null, local: false };
-  }
-  // A provider's proxy owns the model credential, so a plan reviewer is refused before it starts.
-  if (site.run.sandboxProvider) {
-    const plan = evalAgentPlan(agent);
-    requireProviderPlanSupport(site.run.sandboxProvider, plan ? [plan] : []);
   }
   const planLogin = await localPlanLogin(site, agent);
   const model = await reviewerModel(site, agent);
