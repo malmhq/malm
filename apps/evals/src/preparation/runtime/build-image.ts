@@ -1,7 +1,7 @@
 import { cp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import type { PreparedEvalRuntime } from '@malm/eval-contracts';
+import type { PreparedEvalRuntime, ProviderPreparationSandbox } from '@malm/eval-contracts';
 import { claudeInstallation } from '../../agents/claude/installation.ts';
 import { codexInstallation } from '../../agents/codex/installation.ts';
 import { opencodeInstallation } from '../../agents/opencode/installation.ts';
@@ -12,9 +12,13 @@ import { imageExists } from './runtime-images.ts';
 const platform = (): 'linux/amd64' | 'linux/arm64' =>
   process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
 
-/** The platform evaluation sandboxes run on: provider sandboxes are x86-64, local Docker matches this machine. */
-export const sandboxPlatform = (provider: unknown): 'linux/amd64' | 'linux/arm64' =>
-  provider ? 'linux/amd64' : platform();
+// Provider sandboxes run on x86-64.
+const providerPlatform = 'linux/amd64';
+
+/** The platform trials run on: the provider's, or this machine's for local Docker. */
+export const sandboxPlatform = (
+  provider: ProviderPreparationSandbox | undefined,
+): 'linux/amd64' | 'linux/arm64' => (provider ? providerPlatform : platform());
 
 const digest = (value: string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex');
@@ -137,7 +141,7 @@ export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
     kind: 'docker',
     image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,
     image_id: id,
-    platform: sandboxPlatform(true),
+    platform: providerPlatform,
     working_directory: '/workspace',
     agent_installations: runtimeImageAgents,
     runtime_digest: id,
