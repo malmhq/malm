@@ -16,6 +16,7 @@ import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
+INTENT_LABEL = 'malm.io/intent'
 KEY_REJECTED = 'SANDBOX_PROVIDER_KEY_REJECTED'
 
 
@@ -143,7 +144,7 @@ async def provider_find(request, module):
         labels = request.get('labels')
         if not isinstance(labels, dict) or not labels:
             raise ValueError('A sandbox lookup needs its id or its Malm labels.')
-        found = await module.find_by_labels(labels)
+        found = next(iter(await module.find_by_labels(labels)), None)
     if found is None:
         return {'found': False}
     return {
@@ -178,7 +179,15 @@ async def run(request):
             raise registry.load_settings().SandboxLabelMismatch(
                 'The sandbox does not carry the Malm labels recorded for it; it was not stopped.'
             )
-        return {'stopped': await module.kill_by_id(sandbox_id)}
+        # A build VM can share the attempt's labels. The intent keeps a replacement attempt's sandbox out.
+        if INTENT_LABEL in carried:
+            labels = {**labels, INTENT_LABEL: carried[INTENT_LABEL]}
+        others = [match['sandbox_id'] for match in await module.find_by_labels(labels)]
+        # The named sandbox goes last: while it exists, a retry after a failure repeats the whole stop.
+        for other in [*(item for item in others if item != sandbox_id), sandbox_id]:
+            if not await module.kill_by_id(other):
+                return {'stopped': False}
+        return {'stopped': True}
     raise ValueError(f'Unknown sandbox control action {action!r}.')
 
 

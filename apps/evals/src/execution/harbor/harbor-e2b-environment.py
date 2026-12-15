@@ -54,19 +54,20 @@ class Environment(E2BEnvironment):
 
     @classmethod
     async def find_by_labels(cls, labels):
-        """The running sandbox carrying every Malm label, as E2B reports it."""
+        """Every running sandbox carrying all the Malm labels, as E2B reports them."""
         from e2b import AsyncSandbox, SandboxQuery
 
+        matches = []
         try:
             paginator = AsyncSandbox.list(query=SandboxQuery(metadata=labels), limit=100)
             while paginator.has_next:
                 for sandbox in await paginator.next_items():
                     metadata = sandbox.metadata or {}
                     if all(metadata.get(key) == value for key, value in labels.items()):
-                        return {'sandbox_id': sandbox.sandbox_id, 'labels': metadata}
+                        matches.append({'sandbox_id': sandbox.sandbox_id, 'labels': metadata})
         except Exception as error:
             raise typed_errors(error) from error
-        return None
+        return matches
 
     @classmethod
     async def find_by_id(cls, sandbox_id):

@@ -671,7 +671,8 @@ class Environment(SlashInfraEnvironment):
 
 
 async def find_by_labels(labels):
-    """The VM carrying every Malm label, as SlashInfra reports it."""
+    """Every VM carrying all the Malm labels, as SlashInfra reports them."""
+    matches = []
     async with _Api() as api:
         cursor = None
         while True:
@@ -682,10 +683,10 @@ async def find_by_labels(labels):
             for vm in page['svms']:
                 found = vm.get('labels') or {}
                 if all(found.get(key) == value for key, value in labels.items()):
-                    return {'sandbox_id': vm['id'], 'labels': found}
+                    matches.append({'sandbox_id': vm['id'], 'labels': found})
             cursor = page.get('next_cursor')
             if not cursor:
-                return None
+                return matches
 
 
 async def find_by_id(sandbox_id):

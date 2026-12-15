@@ -282,9 +282,10 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.fake.vms['b2'] = {'id': 'b2', 'labels': {'x': '1'}}
         self.assertEqual(
             await module.find_by_labels({'x': '1', 'y': '2'}),
-            {'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}},
+            [{'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}}],
         )
-        self.assertIsNone(await module.find_by_labels({'x': '9'}))
+        self.assertEqual([vm['sandbox_id'] for vm in await module.find_by_labels({'x': '1'})], ['a1', 'b2'])
+        self.assertEqual(await module.find_by_labels({'x': '9'}), [])
         self.assertEqual(await module.find_by_id('b2'), {'sandbox_id': 'b2', 'labels': {'x': '1'}})
         self.assertIsNone(await module.find_by_id('gone'))
         self.assertTrue(await module.kill_by_id('a1'))

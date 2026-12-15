@@ -288,8 +288,10 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(
             found,
-            {
-                'sandbox_id': 'matching',
-                'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
-            },
+            [
+                {
+                    'sandbox_id': 'matching',
+                    'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
+                }
+            ],
         )

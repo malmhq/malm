@@ -85,6 +85,39 @@ class KillGuardTest(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(killed, [])
 
+    async def test_a_kill_removes_every_sandbox_of_the_intent_and_the_named_one_last(self):
+        trial = {'malm.io/trial': 'scenario-1'}
+        running = {
+            'trial': {**trial, 'malm.io/intent': 'intent-1'},
+            'build': {**trial, 'malm.io/intent': 'intent-1'},
+            'replacement': {**trial, 'malm.io/intent': 'intent-2'},
+        }
+        killed = []
+
+        async def find_by_id(sandbox_id):
+            return {'sandbox_id': sandbox_id, 'labels': running[sandbox_id]}
+
+        async def find_by_labels(labels):
+            return [
+                {'sandbox_id': key, 'labels': carried}
+                for key, carried in running.items()
+                if labels.items() <= carried.items()
+            ]
+
+        async def kill_by_id(sandbox_id):
+            killed.append(sandbox_id)
+            return True
+
+        provider = SimpleNamespace(
+            key_env=(), find_by_id=find_by_id, find_by_labels=find_by_labels, kill_by_id=kill_by_id
+        )
+        stub = SimpleNamespace(load_provider=lambda _name: provider)
+        with patch.object(module, 'load_registry', return_value=stub):
+            result = await module.run(
+                {'provider': 'slashinfra', 'action': 'kill', 'sandbox_id': 'trial', 'labels': trial}
+            )
+        self.assertEqual((result, killed), ({'stopped': True}, ['build', 'trial']))
+
 
 class DockerFindTest(unittest.TestCase):
     @staticmethod
