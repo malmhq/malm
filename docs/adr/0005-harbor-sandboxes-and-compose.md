@@ -42,4 +42,4 @@ machine in front of them.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, including for provider organizations.
+  daemon, or in the provider sandbox for provider organizations.
