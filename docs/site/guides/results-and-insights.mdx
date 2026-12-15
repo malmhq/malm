@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/results-and-insights"
-  prompt="Read the results of my Malm eval execution. Download the report into a new folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Ask me before starting Insights, since it uses model tokens. Then suggest one or two concrete changes to my product or eval."
+  prompt="Read the results of my Malm eval execution. Download the report into a new folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Then suggest one or two concrete changes to my product or eval."
 />
 
 ## Check the outcome
@@ -63,7 +63,7 @@ malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output .
 Good to know:
 
 - Insights never changes your grades. It is saved separately.
-- A rerun, grading again or a new report starts a new analysis that replaces the old one. That is also how you retry a failed one.
+- A rerun, grading again, rendering or any new report starts a new analysis, which uses model tokens, and replaces the old one. That is also how you retry a failed one. A report marked as from an earlier report is not current evidence.
 - `malm execution cancel` also stops an analysis that is still running.
 
 ## Common problems
