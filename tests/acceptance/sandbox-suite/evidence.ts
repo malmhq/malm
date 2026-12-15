@@ -105,9 +105,9 @@ export const inspectDownloadedEvidence = async (
 };
 
 /**
- * The grade of each review the independent judge made, read from the grade files
+ * The grade of each review the independent reviewer made, read from the grade files
  * the download keeps under `trial-results/<n>/grades/`. A pending review has no
- * judgment yet, so only `passed`, `failed` or `ungradable` mean it completed.
+ * verdict yet, so only `passed`, `failed` or `ungradable` mean it completed.
  */
 export const downloadedReviewGrades = async (
   downloadDirectory: string,

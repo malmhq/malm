@@ -41,7 +41,7 @@ export const suiteEvals: readonly SuiteEvalPick[] = [
   },
 ];
 
-/** The one judgeable expectation the passing trial must meet, so the reviewer runs in every sandbox. */
+/** The one reviewable expectation the passing trial must meet, so the reviewer runs in every sandbox. */
 export const passingExpectation = {
   id: 'reports-version',
   text: 'The answer reports the version 1.2.3.',

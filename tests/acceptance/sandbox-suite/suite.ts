@@ -222,7 +222,7 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     id: 'review',
     label: 'review',
     evalName: 'claude-cli-npm',
-    expected: 'the one expectation is judged and passed',
+    expected: 'the one expectation is reviewed and passed',
   },
   {
     id: 'failing',
