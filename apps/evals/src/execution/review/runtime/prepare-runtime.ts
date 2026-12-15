@@ -55,7 +55,12 @@ const reviewerClients = {
 export const reviewRuntimeRecipe = async (reviewer: EvalAgent) => {
   const { installation, version: clientVersion, npm } = reviewerClients[reviewer.kind];
   const clientPackage = `${npm}@${clientVersion}`;
-  const files = ['review-adapter.py', 'runtime/model-proxy.py', 'backends/opencode_backend.py'];
+  const files = [
+    'provider/review-install.sh',
+    'review-adapter.py',
+    'runtime/model-proxy.py',
+    'backends/opencode_backend.py',
+  ];
   const [base, review, ...contents] = await Promise.all(
     [
       'preparation/runtime/runtime-base.Dockerfile',

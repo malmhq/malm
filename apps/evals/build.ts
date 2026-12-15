@@ -99,6 +99,7 @@ const runtimeFiles = [
   'execution/review/review-adapter.py',
   'execution/review/backends/opencode_backend.py',
   'execution/review/provider/execute.py',
+  'execution/review/provider/review-install.sh',
   'preparation/provider/sandbox.py',
   'execution/review/runtime/model-proxy.py',
   'execution/admission/file-lock.py',
