@@ -69,10 +69,13 @@ test('a placeholder after a credential flag is kept, a value is still removed', 
     'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; --client-secret e2b-live --token <a>live';
   const expected =
     'Run `malm sandboxes use e2b --secret <name>`, then token=<VALUE>; [REDACTED] [REDACTED]';
-  expect({
-    diagnostic: createDiagnosticRedactor([])(text),
-    structured: JSON.parse(createDiagnosticRedactor([], 'structured')(JSON.stringify({ text }))),
-  }).toStrictEqual({ diagnostic: expected, structured: { text: expected } });
+  const structured: unknown = JSON.parse(
+    createDiagnosticRedactor([], 'structured')(JSON.stringify({ text })),
+  );
+  expect({ diagnostic: createDiagnosticRedactor([])(text), structured }).toStrictEqual({
+    diagnostic: expected,
+    structured: { text: expected },
+  });
 });
 
 test('prose naming a credential keeps the next word; flags and assignments still redact', () => {
