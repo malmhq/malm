@@ -317,10 +317,6 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
         return f"echo {shlex.quote(json.dumps({'mcpServers': servers}, indent=2))} > $CLAUDE_CONFIG_DIR/.claude.json"
 
     async def setup(self, environment):
-        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
-            await upload_plan_login(
-                environment, self._plan_login_file, self._mounted_oauth_token_path
-            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:
@@ -328,6 +324,11 @@ class DirectClaudeCode(DirectModelCredential, ClaudeCode):
             if not await self._installed_claude_satisfies_version(environment):
                 raise RuntimeError('Prepared Claude Code version differs from the requested version. Run malm eval setup again.')
         await self.install_candidate(environment)
+        # Upload the login last: the candidate's install step must never be able to read it.
+        if self._plan_login_file is not None and self._mounted_oauth_token_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_oauth_token_path
+            )
 
 
 class PreparedCodex(DirectModelCredential, Codex):
@@ -350,10 +351,6 @@ class PreparedCodex(DirectModelCredential, Codex):
         return await super()._exec(environment, command, user=user, env=env, cwd=cwd, timeout_sec=timeout_sec)
 
     async def setup(self, environment):
-        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
-            await upload_plan_login(
-                environment, self._plan_login_file, self._mounted_auth_json_path
-            )
         if not prepared_agent_image(environment):
             await super().setup(environment)
         else:
@@ -361,6 +358,11 @@ class PreparedCodex(DirectModelCredential, Codex):
             if not await self._installed_codex_satisfies_version(environment):
                 raise RuntimeError('Prepared Codex version differs from the requested version. Run malm eval setup again.')
         await self.install_candidate(environment)
+        # Upload the login last: the candidate's install step must never be able to read it.
+        if self._plan_login_file is not None and self._mounted_auth_json_path is not None:
+            await upload_plan_login(
+                environment, self._plan_login_file, self._mounted_auth_json_path
+            )
 
     def _resolve_auth_json_path(self):
         # Ignore ambient Codex login configuration on API-key runs.

@@ -249,7 +249,7 @@ async def main():
                 elif bindings_required:
                     binding = trial['model_credential']
                     # A plan execution never carries an API key: the agent reads its
-                    # own login, which local Docker uploads into the sandbox.
+                    # own login, which every sandbox receives by upload.
                     plan_agent = planned.agent.kwargs.get('mounted_oauth_token_path') or planned.agent.kwargs.get('mounted_auth_json_path')
                     if plan_agent:
                         planned.agent = plan_agent_for_trial(planned.agent)
