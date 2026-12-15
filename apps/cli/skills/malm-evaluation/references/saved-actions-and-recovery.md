@@ -26,18 +26,18 @@ Keep the private receipt. After an uncertain response, resume that same receipt;
 
 ```sh
 malm --json execution list --evaluation <evaluation-id> --limit 25
-malm --json execution trials --evaluation <evaluation-id> --execution <execution-id> --limit 25
+malm --json execution trials <execution-id> --limit 25
 malm --json execution attempts --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --limit 25
-malm --json execution watch --evaluation <evaluation-id> --execution <execution-id> --request <request-id>
-malm --json execution cancel --evaluation <evaluation-id> --execution <execution-id>
+malm --json execution show <execution-id> --watch --request <request-id>
+malm --json execution cancel <execution-id>
 ```
 
-`execution list` returns newest first; `trials` and `attempts` page in ascending order. Repeat with `--cursor <next_cursor>` until it is null. Ctrl-C ends watching and does not cancel work. Cancellation is an explicit request; `stopping` and `cancelled` are not proof that processes stopped. Watch refuses a different current request with `action_changed` and exit 3.
+`execution list` returns newest first; `trials` and `attempts` page in ascending order. Repeat with `--cursor <next_cursor>` until it is null. Ctrl-C ends watching and does not cancel work. Cancellation is an explicit request, and it also stops a queued or running analysis; `stopping` and `cancelled` are not proof that processes stopped. Watch refuses a different current request with `action_changed` and exit 3.
 
 ## Results and evidence
 
 ```sh
-malm --json execution results --evaluation <evaluation-id> --execution <execution-id> --check
+malm --json execution results <execution-id> --check
 malm --json execution download --evaluation <evaluation-id> --execution <execution-id> --output <new-private-directory>
 malm --json execution download --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --attempt <number> --output <new-private-directory>
 malm --json execution grades --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --attempt <number>
