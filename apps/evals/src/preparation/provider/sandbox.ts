@@ -64,6 +64,7 @@ export const runProviderPreparation = async (
         sandbox_timeout_sec: provider.sandbox_timeout_sec,
         labels: provider.labels,
       },
+      sandbox_provider: provider.provider,
       key_file: provider.key_file,
       session_id: provider.session_id,
       dockerfile: definition.dockerfile,

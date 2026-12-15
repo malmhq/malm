@@ -29,15 +29,15 @@ ENVIRONMENT_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 FILE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 
 
-def load_environment_module(filename):
-    # The provider adapter lives beside the harbor launcher, not beside this review helper.
+def load_environment_module(name):
+    # The provider registry lives beside the harbor launcher, not beside this review helper.
     spec = importlib.util.spec_from_file_location(
-        'malm_e2b', Path(__file__).parents[2] / 'harbor' / filename
+        'malm_providers', Path(__file__).parents[2] / 'harbor' / 'harbor-providers.py'
     )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    registry = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = registry
+    spec.loader.exec_module(registry)
+    return registry.load_provider(name), registry.load_settings()
 
 
 def read_provider_key(path):
@@ -127,7 +127,7 @@ async def upload_plan_login(environment, source):
 
 
 async def run(request):
-    module = load_environment_module('harbor-e2b-environment.py')
+    module, settings = load_environment_module(request['sandbox_provider'])
     from harbor.models.task.config import EnvironmentConfig
     from harbor.models.trial.paths import TrialPaths
 
@@ -138,7 +138,7 @@ async def run(request):
             raise ValueError('The reviewer scratch and snapshot must be absolute directories.')
     inventory = evidence_inventory(snapshot, request['snapshot_sha256'])
     assert_environment(request['model_environment'])
-    module.read_provider_settings(request['provider'])
+    settings.read_provider_settings(request['provider'])
     definition = scratch / 'definition'
     write_definition(definition, request['dockerfile'], request['files'])
     paths = TrialPaths(scratch / 'harbor')
@@ -148,7 +148,7 @@ async def run(request):
     definition_digest = hashlib.sha256(
         (request['dockerfile'] + json.dumps(request['files'], sort_keys=True)).encode()
     ).hexdigest()[:12]
-    environment = module.MalmE2BEnvironment(
+    environment = module.Environment(
         environment_dir=definition,
         environment_name=f'reviewer-{definition_digest}',
         session_id=request['session_id'],
@@ -250,7 +250,8 @@ if __name__ == '__main__':
             raise ValueError('The provider review request exceeds its bound.')
         request = json.loads(raw)
         key = read_provider_key(request['key_file'])
-        os.environ['E2B_API_KEY'] = key
+        for variable in load_environment_module(request['sandbox_provider'])[0].key_env:
+            os.environ[variable] = key
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
         # The controller's TypeScript side writes the one, redacted, failure record.

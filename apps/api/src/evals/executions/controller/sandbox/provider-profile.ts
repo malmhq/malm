@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
-import { sandboxHeaderProxy } from '@malm/contracts';
+import { sandboxHeaderProxy, sandboxProviderKeyEnv } from '@malm/contracts';
 import type { SandboxSelection } from '@malm/contracts';
 import {
   loadSecretCipher,
@@ -22,11 +23,23 @@ export type SandboxProviderProfile = {
   keyEnv: string | null;
   /** Whether the provider's proxy can add the model key, so an API key stays outside the sandbox. */
   headerProxy: boolean;
+  /** The longest secret name the provider's proxy rule accepts. */
+  secretNameMax: number;
 };
 
 const profiles: Record<string, SandboxProviderProfile> = {
-  e2b: { environment: 'e2b', keyEnv: 'E2B_API_KEY', headerProxy: sandboxHeaderProxy.e2b },
-  docker: { environment: 'docker', keyEnv: null, headerProxy: sandboxHeaderProxy.docker },
+  e2b: {
+    environment: 'e2b',
+    keyEnv: sandboxProviderKeyEnv.e2b,
+    headerProxy: sandboxHeaderProxy.e2b,
+    secretNameMax: 64,
+  },
+  docker: {
+    environment: 'docker',
+    keyEnv: sandboxProviderKeyEnv.docker,
+    headerProxy: sandboxHeaderProxy.docker,
+    secretNameMax: 64,
+  },
 };
 
 const unsupported = (provider: string) =>
@@ -42,6 +55,21 @@ export const sandboxProviderProfile = (provider: string): SandboxProviderProfile
   }
   return profile;
 };
+
+/**
+ * The provider-side name for one organization's model key. It is opaque and
+ * stable per organization, sandbox provider and model secret, so two model
+ * providers never overwrite each other's key in the same project. Harbor's
+ * `model_secret` setting caps the name at 64 characters, and a provider may cap it
+ * lower; the hash fills what its limit leaves after the prefix (E2B keeps 40).
+ */
+const NAME_PREFIX = 'malm-model-';
+export const providerModelSecretName = (orgId: string, provider: string, modelSecret: string) =>
+  NAME_PREFIX +
+  createHash('sha256')
+    .update(JSON.stringify([orgId, provider, modelSecret]))
+    .digest('hex')
+    .slice(0, Math.min(40, sandboxProviderProfile(provider).secretNameMax - NAME_PREFIX.length));
 
 const modelKeyRejected = (message: string, cause?: unknown) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });

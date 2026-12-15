@@ -41,12 +41,12 @@ class ProviderKeyTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_provider_sdk_reads_the_key_from_its_environment(self):
         with patch.dict(os.environ, {}, clear=True):
-            module.configure_key('e2b', 'provider-key-value')
+            module.configure_key(SimpleNamespace(key_env=('E2B_API_KEY',)), 'provider-key-value')
             self.assertEqual(os.environ['E2B_API_KEY'], 'provider-key-value')
 
     async def test_a_rejected_key_keeps_its_stable_marker(self):
         def rejected(_request):
-            raise RuntimeError('Unauthorized: 401')
+            raise module.load_registry().load_settings().ProviderKeyRejected('rejected')
 
         error = io.StringIO()
         with patch.object(module, 'run', rejected), patch('sys.stdin', io.StringIO('{}')), patch(
@@ -56,6 +56,34 @@ class ProviderKeyTest(unittest.IsolatedAsyncioTestCase):
                 module.main()
         self.assertEqual(raised.exception.code, 2)
         self.assertIn(module.KEY_REJECTED, error.getvalue())
+
+
+class KillGuardTest(unittest.IsolatedAsyncioTestCase):
+    async def test_a_sandbox_carrying_other_labels_is_not_killed(self):
+        killed = []
+
+        async def kill_by_id(sandbox_id):
+            killed.append(sandbox_id)
+            return True
+
+        async def find_by_id(sandbox_id):
+            return {'sandbox_id': sandbox_id, 'labels': {'malm.io/intent': 'another'}}
+
+        provider = SimpleNamespace(key_env=(), find_by_id=find_by_id, kill_by_id=kill_by_id)
+        registry = module.load_registry()
+        stub = SimpleNamespace(load_provider=lambda _name: provider, load_settings=registry.load_settings)
+        with patch.object(module, 'load_registry', return_value=stub), self.assertRaises(
+            registry.load_settings().SandboxLabelMismatch
+        ):
+            await module.run(
+                {
+                    'provider': 'e2b',
+                    'action': 'kill',
+                    'sandbox_id': 'sandbox-1',
+                    'labels': {'malm.io/intent': 'intent-1'},
+                }
+            )
+        self.assertEqual(killed, [])
 
 
 class DockerFindTest(unittest.TestCase):
