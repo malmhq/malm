@@ -111,6 +111,7 @@ const runtimeFiles = [
   'execution/harbor/handoff/harbor-task-handoff.py',
   'preparation/runtime/runtime-base.Dockerfile',
   'preparation/runtime/agents.Dockerfile',
+  'preparation/runtime/runtime-base.sh',
   'preparation/sources/python-package.Dockerfile',
   'preparation/interfaces/mcp-readiness/Dockerfile',
   'preparation/interfaces/mcp-readiness/package.json',

@@ -1,8 +1,7 @@
 /**
- * One agent CLI, installed in its own build stage under /opt/malm/agents/<kind>
- * and copied into a runtime image with `COPY --link`. The copied layer does not
- * depend on the layers below it, so the agent image and the reviewer image of
- * the same kind store, and download, the CLI once.
+ * One agent CLI, installed by a root shell script under /opt/malm/agents/<kind> and
+ * linked onto PATH. Every platform runs the same script: Docker through `RUN`, a
+ * provider by replaying the same instructions.
  */
 export const cliInstallation = (options: {
   kind: 'claude' | 'codex' | 'opencode';
@@ -11,18 +10,20 @@ export const cliInstallation = (options: {
   install: string;
   /** Shell commands run in the prefix directory after the install, before the version check. */
   after?: string;
-  /** Dockerfile lines the agent image (not the reviewer) runs after the CLI layer. */
+  /** Shell commands for the agent image (not the reviewer's identity) after the CLI is linked. */
   setup?: string;
 }) => {
   const { kind, version } = options;
   const prefix = `/opt/malm/agents/${kind}`;
-  const after = options.after ? ` && (cd ${prefix} && ${options.after})` : '';
   return {
     id: `${kind}@${version}`,
-    stage: `FROM runtime-base AS ${kind}-cli
-RUN npm install --global --prefix ${prefix} ${options.install} && rm -rf /root/.npm${after} && ${prefix}/bin/${kind} --version | grep -Fq ${version}`,
-    layer: `COPY --link --from=${kind}-cli ${prefix}/ ${prefix}/
-RUN ln -s ${prefix}/bin/${kind} /usr/local/bin/${kind}`,
-    setup: options.setup ?? '',
+    kind,
+    script: `#!/usr/bin/env bash
+set -euo pipefail
+npm install --global --prefix ${prefix} ${options.install}
+rm -rf /root/.npm
+${options.after ? `(cd ${prefix} && ${options.after})\n` : ''}${prefix}/bin/${kind} --version | grep -Fq ${version}
+ln -sf ${prefix}/bin/${kind} /usr/local/bin/${kind}
+${options.setup ?? ''}`,
   };
 };
