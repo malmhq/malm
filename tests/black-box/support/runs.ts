@@ -1,26 +1,33 @@
 /**
  * Evaluations and executions, driven only through the CLI: set an eval up from
  * a canary `eval.json`, execute it, watch it, read its verdict and download its
- * evidence. Each helper returns the CLI run so a test judges what a user sees.
+ * evidence. Each helper returns the CLI run so a test reads what a user sees.
  */
 import { execFile } from 'node:child_process';
-import { copyFile, mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { copyFile, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { dataOf, malm, repoRoot } from './cli.ts';
-import type { Account, CliRun } from './cli.ts';
-import { executeSchema, receiptSchema, resultsSchema, setupSchema } from './shapes.schema.ts';
+import { scratchDirectory } from './scratch.ts';
+import type { Account, CliResult } from './cli.ts';
+import {
+  dryRunSchema,
+  executeSchema,
+  receiptSchema,
+  resultsSchema,
+  setupSchema,
+  showSchema,
+} from './shapes.schema.ts';
 
 const docker = promisify(execFile);
 const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
 
-export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliRun };
+export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliResult };
 
 /** Copy a canary eval into its own directory (setup writes a lock file beside it) and set it up. */
 export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
-  const directory = await mkdtemp(join(tmpdir(), `malm-black-box-${name}-`));
+  const directory = await scratchDirectory(`malm-black-box-${name}-`);
   await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
   const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
     cwd: directory,
@@ -61,13 +68,13 @@ export const watchExecution = (account: Account, execution: string, timeoutSecon
 export const checkResults = (account: Account, execution: string) =>
   malm(account, ['execution', 'results', execution, '--check']);
 
-export const resultsVerdict = (run: CliRun) => dataOf(resultsSchema, run).verdict;
+export const resultsVerdict = (run: CliResult) => dataOf(resultsSchema, run).verdict;
 
 type Target = { readonly evaluation: Eval; readonly execution: string };
 
 /** Download an execution's evidence into a fresh directory named `name`. */
 export const downloadEvidence = async (account: Account, target: Target, name: string) => {
-  const output = join(await mkdtemp(join(tmpdir(), 'malm-black-box-download-')), name);
+  const output = join(await scratchDirectory('malm-black-box-download-'), name);
   const run = await malm(account, [
     'execution',
     'download',
@@ -143,4 +150,89 @@ export const serverLeftovers = async (): Promise<string[]> => {
   const containers = await docker('docker', ['ps', '--all', '--format', '{{.Names}}', ...filter]);
   const volumes = await docker('docker', ['volume', 'ls', '--format', '{{.Name}}', ...filter]);
   return names(containers.stdout, volumes.stdout);
+};
+
+/** Poll until `read` returns a value; a fixed sleep would be a guess about timing. */
+export const waitFor = async <T>(
+  description: string,
+  read: () => Promise<T | undefined>,
+  timeoutMs = 180_000,
+): Promise<T> => {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await read();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${description}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+};
+
+/** Wait until the execution's trials are running, so a cancel or a crash lands mid-trial. */
+export const waitForTrialRunning = (account: Account, execution: string) =>
+  waitFor('the trial to start running', async () => {
+    const shown = await malm(account, ['execution', 'show', execution]);
+    return dataOf(showSchema, shown).stages.trials.state === 'running' ? true : undefined;
+  });
+
+export const cancelExecution = (account: Account, execution: string) =>
+  malm(account, ['execution', 'cancel', execution]);
+
+/** Rerun every saved trial of an execution as a new attempt. */
+export const rerunExecution = (account: Account, target: Target) =>
+  malm(account, [
+    'execution',
+    'rerun',
+    '--evaluation',
+    target.evaluation.id,
+    '--execution',
+    target.execution,
+  ]);
+
+export const dryRunEval = async (account: Account, evaluation: Eval) => {
+  const run = await malm(account, ['eval', 'execute', '--evaluation', evaluation.id, '--dry-run'], {
+    cwd: evaluation.directory,
+  });
+  return { run, data: dataOf(dryRunSchema, run) };
+};
+
+/** Trial sandboxes carry the evaluation-run label; reviewers and their proxies are named for what they are. */
+export const leftoverContainers = async (): Promise<string[]> => {
+  const format = ['ps', '--all', '--format', '{{.Names}}'];
+  const trials = await docker('docker', [...format, '--filter', 'label=com.malm.evaluation-run']);
+  const reviewers = await docker('docker', [...format, '--filter', 'name=^malm-review']);
+  return names(trials.stdout, reviewers.stdout);
+};
+
+/** Stop the server's controller container with no warning, then start it again, as a crash would. */
+export const crashController = async (): Promise<void> => {
+  const { stdout } = await docker('docker', [
+    'ps',
+    '--quiet',
+    '--filter',
+    'label=com.docker.compose.project=malm-server',
+    '--filter',
+    'label=com.docker.compose.service=controller',
+  ]);
+  const id = stdout.trim();
+  await docker('docker', ['kill', id]);
+  await docker('docker', ['start', id]);
+};
+
+/** The attempt directories a download holds for each trial. */
+export const attemptsIn = async (output: string): Promise<string[]> => {
+  const found: string[] = [];
+  const results = join(output, 'trial-results');
+  for (const index of await readdir(results)) {
+    const trials = join(results, index, 'trials');
+    for (const trial of await readdir(trials)) {
+      for (const attempt of await readdir(join(trials, trial, 'attempts'))) {
+        found.push(`${trial}/${attempt}`);
+      }
+    }
+  }
+  return found;
 };

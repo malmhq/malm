@@ -4,6 +4,8 @@
  * commands the prompt names, one per turn, then reports. The canary evals
  * `claude-cli-npm` (one call, passes) and `claude-fail-call-limit` (three calls,
  * breaks its one-call limit) therefore pass and fail the same way every time.
+ * `claude-mcp-stdio-npm` records one thought on its sequential-thinking server,
+ * then writes `answer.txt`.
  *
  *   node tests/acceptance/sandbox-suite/fake-model.ts [port]
  */
@@ -17,6 +19,8 @@ type Block = z.infer<typeof blockSchema>;
 type Message = z.infer<typeof messageSchema>;
 type Body = z.infer<typeof bodySchema>;
 
+type Step = { name: string; input: Record<string, unknown> };
+
 type Reply = {
   id: string;
   type: 'message';
@@ -24,7 +28,7 @@ type Reply = {
   model: string;
   content: (
     | { type: 'text'; text: string }
-    | { type: 'tool_use'; id: string; name: string; input: Record<string, string> }
+    | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   )[];
   stop_reason: string | null;
   stop_sequence: null;
@@ -48,16 +52,46 @@ const toolResults = (messages: Message[]) =>
 const commandsFor = (prompt: string) =>
   [...prompt.matchAll(/`(semver \d+\.\d+\.\d+)`/gu)].map((match) => match[1] ?? '');
 
-/** The next assistant turn: a Bash call per command still owed, then a closing report. */
+const thinkingTool = 'mcp__sequential-thinking__sequentialthinking';
+const thoughtInput = {
+  thought: '17 is prime: no integer from 2 to 4 divides it.',
+  nextThoughtNeeded: false,
+  thoughtNumber: 1,
+  totalThoughts: 1,
+};
+
+/** Claude Code defers MCP tools: the model loads one with ToolSearch, then calls it. */
+const thinkingSteps = (names: string[]): Step[] => [
+  ...(names.includes('ToolSearch')
+    ? [{ name: 'ToolSearch', input: { query: `select:${thinkingTool}`, max_results: 1 } }]
+    : []),
+  { name: thinkingTool, input: thoughtInput },
+  { name: 'Bash', input: { command: 'echo done > answer.txt', description: 'Write answer' } },
+];
+
+/** The tool calls a prompt asks for, in order. */
+const stepsFor = (body: Body): Step[] => {
+  const names = body.tools?.map((tool) => tool.name) ?? [];
+  const prompt = firstPrompt(body.messages);
+  if (prompt.includes('sequential-thinking MCP server')) {
+    return thinkingSteps(names);
+  }
+  return names.includes('Bash')
+    ? commandsFor(prompt).map((command) => ({
+        name: 'Bash',
+        input: { command, description: 'Run semver' },
+      }))
+    : [];
+};
+
+/** The next assistant turn: a tool call per step still owed, then a closing report. */
 const nextTurn = (body: Body) => {
-  const messages = body.messages;
-  const canRun = body.tools?.some((tool) => tool.name === 'Bash') ?? false;
-  const commands = canRun ? commandsFor(firstPrompt(messages)) : [];
-  const done = toolResults(messages);
-  const command = commands[done];
-  return command === undefined
-    ? { text: commands.length ? `Ran ${String(done)} command(s). Done.` : 'OK' }
-    : { tool: { id: `toolu_fake_${String(done + 1).padStart(4, '0')}`, command } };
+  const steps = stepsFor(body);
+  const done = toolResults(body.messages);
+  const step = steps[done];
+  return step === undefined
+    ? { text: steps.length ? `Ran ${String(done)} step(s). Done.` : 'OK' }
+    : { tool: { id: `toolu_fake_${String(done + 1).padStart(4, '0')}`, step } };
 };
 
 const message = (body: Body, turn: ReturnType<typeof nextTurn>): Reply => ({
@@ -70,8 +104,8 @@ const message = (body: Body, turn: ReturnType<typeof nextTurn>): Reply => ({
         {
           type: 'tool_use',
           id: turn.tool.id,
-          name: 'Bash',
-          input: { command: turn.tool.command, description: 'Run semver' },
+          name: turn.tool.step.name,
+          input: turn.tool.step.input,
         },
       ]
     : [{ type: 'text', text: turn.text }],

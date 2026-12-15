@@ -1,4 +1,4 @@
-/** The CLI's `--json` shapes as black-box tests read them: only the fields a test judges. */
+/** The CLI's `--json` shapes as black-box tests read them: only the fields a test reads. */
 import { z } from 'zod';
 
 export const envelopeSchema = z.looseObject({
@@ -17,7 +17,21 @@ export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
 });
 
+/** `execution show` without --watch. */
+export const showSchema = z.looseObject({
+  status: z.string(),
+  stage: z.string(),
+  stages: z.looseObject({ trials: z.looseObject({ state: z.string() }) }),
+});
+
 export const resultsSchema = z.looseObject({ verdict: z.string().nullish() });
+/** The dry run reports the trials it would start and no execution. */
+export const dryRunSchema = z.looseObject({
+  dry_run: z.boolean(),
+  trial_count: z.number().int(),
+  execution: z.unknown().optional(),
+});
+
 export const downloadSchema = z.looseObject({ complete: z.boolean() });
 
 /** The `.malm-download.json` receipt beside each downloaded trial. */

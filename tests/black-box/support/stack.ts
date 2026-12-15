@@ -5,14 +5,14 @@
  */
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { malm, readApiKey, repoRoot } from './cli.ts';
-import type { Account, CliRun } from './cli.ts';
+import { removeScratch, scratchDirectory } from './scratch.ts';
+import type { Account, CliResult } from './cli.ts';
 
 const exec = promisify(execFile);
 
@@ -93,14 +93,14 @@ const saveContainerLogs = async () => {
 export type Stack = {
   readonly account: Account;
   readonly port: number;
-  readonly up: CliRun;
+  readonly up: CliResult;
   /** Stop the server, the fake and the temporary home; safe to call after `server down`. */
   readonly dispose: () => Promise<void>;
 };
 
 /** Start the fake model and `malm server up` on a free port with a temporary home. */
 export const startStack = async (): Promise<Stack> => {
-  const home = await mkdtemp(join(tmpdir(), 'malm-black-box-'));
+  const home = await scratchDirectory('malm-black-box-');
   const [port, fakePort, host] = await Promise.all([freePort(), freePort(), hostForContainers()]);
   const fake = await startFakeModel(fakePort);
   const unauthenticated: Account = {
@@ -123,7 +123,7 @@ export const startStack = async (): Promise<Stack> => {
         () => undefined,
       );
     } finally {
-      await rm(home, { recursive: true, force: true });
+      await removeScratch();
     }
   };
   if (!up.envelope.ok) {

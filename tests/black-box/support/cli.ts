@@ -21,7 +21,7 @@ const ambientNames = new Set(['MALM_API_KEY', 'MALM_API_ORIGIN', 'MALM_HOME', 'A
 
 export type Envelope = z.infer<typeof envelopeSchema>;
 
-export type CliRun = {
+export type CliResult = {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
@@ -46,7 +46,7 @@ const parseJsonLine = (line: string | undefined): unknown => {
   }
 };
 
-const readRun = (code: number, stdout: string, stderr: string): CliRun => {
+const readResult = (code: number, stdout: string, stderr: string): CliResult => {
   const all = lines(stdout);
   const envelope = envelopeSchema.safeParse(parseJsonLine(all.at(-1)));
   if (!envelope.success) {
@@ -70,12 +70,12 @@ export type CliOptions = {
   readonly signal?: AbortSignal;
 };
 
-/** Run the CLI with `--json`. A non-zero exit is a result to judge, never a throw. */
+/** Run the CLI with `--json`. A non-zero exit is a result to assert, never a throw. */
 export const malm = (
   account: Account,
   args: readonly string[],
   options: CliOptions = {},
-): Promise<CliRun> => {
+): Promise<CliResult> => {
   const environment: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !ambientNames.has(name)),
   );
@@ -101,7 +101,7 @@ export const malm = (
       (error, stdout, stderr) => {
         try {
           const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
-          resolve(readRun(code, stdout, stderr));
+          resolve(readResult(code, stdout, stderr));
         } catch (problem) {
           reject(problem instanceof Error ? problem : new Error(String(problem)));
         }
@@ -114,6 +114,6 @@ export const malm = (
 export const readApiKey = async (home: string) =>
   (await readFile(join(home, 'server', 'api-key'), 'utf8')).trim();
 
-/** The `data` of a successful run, parsed as the schema a test judges. */
-export const dataOf = <T extends z.ZodType>(schema: T, run: CliRun): z.infer<T> =>
+/** The `data` of a successful run, parsed as the schema a test reads. */
+export const dataOf = <T extends z.ZodType>(schema: T, run: CliResult): z.infer<T> =>
   schema.parse(run.envelope.data);
