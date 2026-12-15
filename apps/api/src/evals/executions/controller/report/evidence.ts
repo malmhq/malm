@@ -69,13 +69,13 @@ const readReportPage = async (
     throw new Error('Report page escaped its frozen execution.');
   }
   await read.transfer.grant(ref.bytes, 1);
-  const page = await readControllerSavedMetadata(
-    read.store,
-    read.bucket,
+  const page = await readControllerSavedMetadata({
+    store: read.store,
+    bucket: read.bucket,
     ref,
-    controllerResultPageSchema,
-    read.signal,
-  );
+    schema: controllerResultPageSchema,
+    signal: read.signal,
+  });
   if (
     canonicalJson(toJsonValue(controllerActionClaimSchema.strip().parse(page))).hash !==
       canonicalJson(toJsonValue(read.scope)).hash ||
@@ -123,20 +123,20 @@ const readReportCheckpoint = async (
   }
   await read.transfer.grant(reference.bytes, 1);
   const checkpoint: ReportCheckpoint = entry.grading_revision
-    ? await readControllerSavedMetadata(
-        read.store,
-        read.bucket,
-        reference,
-        controllerSavedTrialCheckpointSchema,
-        read.signal,
-      )
-    : await readControllerSavedMetadata(
-        read.store,
-        read.bucket,
-        reference,
-        controllerTrialCheckpointSchema,
-        read.signal,
-      );
+    ? await readControllerSavedMetadata({
+        store: read.store,
+        bucket: read.bucket,
+        ref: reference,
+        schema: controllerSavedTrialCheckpointSchema,
+        signal: read.signal,
+      })
+    : await readControllerSavedMetadata({
+        store: read.store,
+        bucket: read.bucket,
+        ref: reference,
+        schema: controllerTrialCheckpointSchema,
+        signal: read.signal,
+      });
   if (checkpointDiffers(read, entry, checkpoint)) {
     throw new Error('Report checkpoint differs from the indexed trial.');
   }
@@ -179,14 +179,14 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportChe
   const failedJudges = await readControllerReportJudgeFailures(read.pool, read.scope);
   for (const [ordinal, checkpoint] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
-    await stageCapturedFiles(
-      read.store,
-      read.bucket,
-      read.transfer,
-      target,
-      checkpoint.files,
-      read.signal,
-    );
+    await stageCapturedFiles({
+      store: read.store,
+      bucket: read.bucket,
+      transfer: read.transfer,
+      directory: target,
+      files: checkpoint.files,
+      signal: read.signal,
+    });
     await writeFile(join(target, 'checkpoint.json'), JSON.stringify(checkpoint), {
       flag: 'wx',
       mode: 0o444,

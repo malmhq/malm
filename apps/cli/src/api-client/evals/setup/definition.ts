@@ -30,11 +30,13 @@ export const readDefinition = async (
   id: string,
 ) => {
   const result = await readApiJson(
-    account.origin,
-    account.key,
-    evaluationPath(account.identity.organization.id, id),
+    {
+      origin: account.origin,
+      key: account.key,
+      path: evaluationPath(account.identity.organization.id, id),
+    },
     evaluationSchema,
-    2 * 1024 ** 2,
+    { maxBytes: 2 * 1024 ** 2 },
   );
   if (result.id !== id || result.org_id !== account.identity.organization.id) {
     throw apiClientError(
@@ -54,76 +56,98 @@ export const definitionMatches = (
   );
 };
 
-export const syncDefinition = async (
-  account: Awaited<ReturnType<typeof loadAccount>>,
-  operation: z.infer<typeof setupOperationSchema>,
-  resume: boolean,
-  recoveryId?: string,
-  firstCreate = false,
+type Account = Awaited<ReturnType<typeof loadAccount>>;
+type Operation = z.infer<typeof setupOperationSchema>;
+
+const revisionConflict = (
+  account: Account,
+  target: { evaluationId: string; firstCreate: boolean },
+  message: string,
+) =>
+  setupConflict(message, {
+    ...target,
+    ...(target.firstCreate ? {} : { nextArgv: readDefinitionArgv(account, target.evaluationId) }),
+  });
+
+/** The definition is already saved: its revision must still be the one the receipt expects. */
+const readSavedDefinition = async (
+  account: Account,
+  operation: Operation,
+  firstCreate: boolean,
 ) => {
-  if (operation.stage === 'inputs') {
-    if (!operation.evaluation_id || !operation.expected_revision) {
-      throw new Error('Saved definition is absent.');
-    }
-    const current = await readDefinition(account, operation.evaluation_id);
-    if (
-      current.revision !== operation.expected_revision ||
-      !definitionMatches(operation, current)
-    ) {
-      throw setupConflict('The cloud definition changed. Resolve its revision before setup.', {
-        evaluationId: operation.evaluation_id,
-        firstCreate,
-        ...(firstCreate ? {} : { nextArgv: readDefinitionArgv(account, operation.evaluation_id) }),
-      });
-    }
+  if (!operation.evaluation_id || !operation.expected_revision) {
+    throw apiClientError('SETUP_INCOMPLETE', 'Saved definition is absent.');
+  }
+  const current = await readDefinition(account, operation.evaluation_id);
+  if (current.revision !== operation.expected_revision || !definitionMatches(operation, current)) {
+    throw revisionConflict(
+      account,
+      { evaluationId: operation.evaluation_id, firstCreate },
+      'The cloud definition changed. Resolve its revision before setup.',
+    );
+  }
+  return current;
+};
+
+/** A resumed first create may have succeeded: only the definition the user names is safe to adopt. */
+const readRecoveredCreate = async (
+  account: Account,
+  operation: Operation,
+  recoveryId: string | undefined,
+) => {
+  if (!recoveryId) {
+    throw new CliError({
+      code: 'SETUP_CREATE_UNCERTAIN',
+      message: 'The previous definition creation may have succeeded.',
+      hint: 'Use malm eval list to locate it, then repeat setup --resume --evaluation <id>. This command will not create another definition.',
+    });
+  }
+  const current = await readDefinition(account, recoveryId);
+  if (!definitionMatches(operation, current)) {
+    throw setupConflict('The selected cloud definition differs from the saved creation request.', {
+      evaluationId: recoveryId,
+      firstCreate: true,
+    });
+  }
+  return current;
+};
+
+/** The update may already have landed: return it when it did, undefined when it must be sent. */
+const readResumedUpdate = async (
+  account: Account,
+  operation: Operation & { evaluation_id: string },
+  firstCreate: boolean,
+) => {
+  const current = await readDefinition(account, operation.evaluation_id);
+  if (
+    current.revision === (operation.expected_revision ?? 0) + 1 &&
+    definitionMatches(operation, current)
+  ) {
     return current;
   }
-  if (resume && operation.evaluation_id === null) {
-    if (!recoveryId) {
-      throw new CliError({
-        code: 'SETUP_CREATE_UNCERTAIN',
-        message: 'The previous definition creation may have succeeded.',
-        hint: 'Use malm eval list to locate it, then repeat setup --resume --evaluation <id>. This command will not create another definition.',
-      });
-    }
-    const current = await readDefinition(account, recoveryId);
-    if (!definitionMatches(operation, current)) {
-      throw setupConflict(
-        'The selected cloud definition differs from the saved creation request.',
-        {
-          evaluationId: recoveryId,
-          firstCreate: true,
-        },
-      );
-    }
-    return current;
+  if (current.revision !== operation.expected_revision) {
+    throw revisionConflict(
+      account,
+      { evaluationId: operation.evaluation_id, firstCreate },
+      'The cloud revision changed during setup.',
+    );
   }
-  if (resume && operation.evaluation_id) {
-    const current = await readDefinition(account, operation.evaluation_id);
-    if (
-      current.revision === (operation.expected_revision ?? 0) + 1 &&
-      definitionMatches(operation, current)
-    ) {
-      return current;
-    }
-    if (current.revision !== operation.expected_revision) {
-      throw setupConflict('The cloud revision changed during setup.', {
-        evaluationId: operation.evaluation_id,
-        firstCreate,
-        ...(firstCreate ? {} : { nextArgv: readDefinitionArgv(account, operation.evaluation_id) }),
-      });
-    }
-  }
+  return undefined;
+};
+
+const writeDefinition = async (account: Account, operation: Operation) => {
   const body = operation.evaluation_id
     ? evaluationUpdateSchema.parse({
         config: { ...operation.config, evaluation_id: operation.evaluation_id },
         expected_revision: operation.expected_revision,
       })
     : evaluationWriteSchema.parse({ config: operation.config });
-  const result = await requestApiJson(
-    account.origin,
-    account.key,
-    evaluationPath(account.identity.organization.id, operation.evaluation_id ?? undefined),
+  return requestApiJson(
+    {
+      origin: account.origin,
+      key: account.key,
+      path: evaluationPath(account.identity.organization.id, operation.evaluation_id ?? undefined),
+    },
     evaluationSchema,
     {
       method: operation.evaluation_id ? 'PUT' : 'POST',
@@ -136,6 +160,13 @@ export const syncDefinition = async (
       maxBytes: 2 * 1024 ** 2,
     },
   );
+};
+
+const assertWrittenDefinition = (
+  account: Account,
+  operation: Operation,
+  result: z.infer<typeof evaluationSchema>,
+) => {
   if (
     result.org_id !== account.identity.organization.id ||
     (operation.evaluation_id && result.id !== operation.evaluation_id) ||
@@ -146,5 +177,31 @@ export const syncDefinition = async (
       'The returned definition differs from the saved setup request.',
     );
   }
+};
+
+export const syncDefinition = async (
+  account: Account,
+  operation: Operation,
+  options: { resume: boolean; recoveryId?: string | undefined; firstCreate?: boolean },
+) => {
+  const { resume, recoveryId, firstCreate = false } = options;
+  if (operation.stage === 'inputs') {
+    return readSavedDefinition(account, operation, firstCreate);
+  }
+  if (resume && operation.evaluation_id === null) {
+    return readRecoveredCreate(account, operation, recoveryId);
+  }
+  if (resume && operation.evaluation_id) {
+    const landed = await readResumedUpdate(
+      account,
+      { ...operation, evaluation_id: operation.evaluation_id },
+      firstCreate,
+    );
+    if (landed) {
+      return landed;
+    }
+  }
+  const result = await writeDefinition(account, operation);
+  assertWrittenDefinition(account, operation, result);
   return result;
 };

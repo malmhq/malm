@@ -71,9 +71,7 @@ test('list reads the organization sandbox and names the next step', async () => 
   boundary.request.mockResolvedValue(settings('e2b', 'e2b'));
   const { result } = await run('list');
   expect(boundary.request).toHaveBeenCalledWith(
-    origin,
-    account.key,
-    `/v1/orgs/${org}/sandbox`,
+    { origin, key: account.key, path: `/v1/orgs/${org}/sandbox` },
     expect.anything(),
   );
   expect(result).toMatchObject({
@@ -95,9 +93,7 @@ test('use sends the provider and its secret', async () => {
   boundary.request.mockResolvedValue(settings('e2b', 'e2b'));
   const { result } = await run('use', 'e2b', '--secret', 'e2b');
   expect(boundary.request).toHaveBeenCalledWith(
-    origin,
-    account.key,
-    `/v1/orgs/${org}/sandbox`,
+    { origin, key: account.key, path: `/v1/orgs/${org}/sandbox` },
     expect.anything(),
     { method: 'PUT', json: { provider: 'e2b', secret: 'e2b' } },
   );
@@ -112,9 +108,7 @@ test('use sends local Docker without a secret and warns before the run', async (
   boundary.request.mockResolvedValue(settings('docker', null));
   const { result } = await run('use', 'docker');
   expect(boundary.request).toHaveBeenCalledWith(
-    origin,
-    account.key,
-    `/v1/orgs/${org}/sandbox`,
+    { origin, key: account.key, path: `/v1/orgs/${org}/sandbox` },
     expect.anything(),
     { method: 'PUT', json: { provider: 'docker' } },
   );

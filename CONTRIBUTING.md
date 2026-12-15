@@ -39,7 +39,7 @@ of calling `JSON.parse`, and selected
 `unicorn` rules prefer platform built-ins. Every rule is an error. `pnpm lint`
 checks the files changed since the merge base with `origin/main` (CI uses the
 pull request's base), so a file you touch must pass every rule, including
-violations that predate the rule. Set `LINT_BASE` to compare with another ref, or
+violations that predate the rule. CI also runs `pnpm lint:all`, which lints every file, so an older file cannot drift past the limits. Set `LINT_BASE` to compare with another ref, or
 run `pnpm lint:eslint <path>` to check any file.
 Read Node system error codes with `errorCode(error)` and child-process exit
 statuses with `exitCode(error)` from `@malm/os-compat`.

@@ -8,171 +8,271 @@ import { openCodeEnvelopeSchema, openCodeShellArgumentsSchema } from './call-obs
 import {
   emptyCallObservations,
   parseRecordedOutput,
+  timestampOf,
+  type CallObservations,
   type TaskTrajectory,
 } from '../shared/call-observation-helpers.ts';
 
+type Step = TaskTrajectory['data']['steps'][number];
+type ToolCall = NonNullable<Step['tool_calls']>[number];
+type ToolEvent = ReturnType<typeof openCodeToolEventSchema.parse>;
+type EventMatch = { event: ToolEvent; line: number };
+
+interface ReadContext {
+  target: EvalInterface;
+  pluginServers: string[];
+  observations: CallObservations;
+  path: string;
+  events: Map<string, EventMatch[]>;
+  calls: Array<{ step: Step; call: ToolCall }>;
+}
+
+interface CallRecord {
+  call: ToolCall;
+  conflicting: boolean;
+  event: ToolEvent | undefined;
+  common: {
+    id: string;
+    arguments: ToolCall['arguments'];
+    timestamp?: string;
+    evidence: Array<Step['reference'] | { path: string; line: number }>;
+  };
+  output: ReturnType<typeof parseRecordedOutput>;
+}
+
+// Built-in OpenCode tools; any other tool call on a plugin target is a plugin-native tool.
+const builtInTools = new Set([
+  'bash',
+  'read',
+  'write',
+  'edit',
+  'patch',
+  'apply_patch',
+  'glob',
+  'grep',
+  'list',
+  'webfetch',
+  'websearch',
+  'codesearch',
+  'task',
+  'skill',
+  'question',
+  'todowrite',
+  'todoread',
+  'plan_enter',
+  'plan_exit',
+]);
+
+/** Parse one native stream line into a completed tool event, noting lines that cannot be used. */
+const parseToolLine = (line: string, location: string, limitations: string[]): ToolEvent | null => {
+  let value;
+  try {
+    value = parseJson(line);
+  } catch {
+    limitations.push(`${location} is not a complete JSON event.`);
+    return null;
+  }
+  const envelope = openCodeEnvelopeSchema.safeParse(value);
+  if (!envelope.success || envelope.data.type !== 'tool_use') {
+    return null;
+  }
+  const parsed = openCodeToolEventSchema.safeParse(value);
+  if (!parsed.success) {
+    limitations.push(
+      `${location} contains an unsupported OpenCode tool event; no result was inferred.`,
+    );
+    return null;
+  }
+  return ['completed', 'error'].includes(parsed.data.part.state.status) ? parsed.data : null;
+};
+
+const readEvents = (
+  stream: string,
+  path: string,
+  limitations: string[],
+): Map<string, EventMatch[]> => {
+  const events = new Map<string, EventMatch[]>();
+  for (const [index, line] of stream.split('\n').entries()) {
+    if (!line.trim()) {
+      continue;
+    }
+    const event = parseToolLine(line, `${path}:${String(index + 1)}`, limitations);
+    if (event) {
+      const matches = events.get(event.part.callID) ?? [];
+      matches.push({ event, line: index + 1 });
+      events.set(event.part.callID, matches);
+    }
+  }
+  return events;
+};
+
+const isConflicting = (context: ReadContext, call: ToolCall, matches: EventMatch[]): boolean =>
+  matches.length > 1 ||
+  matches.some(
+    ({ event }) =>
+      event.part.tool !== call.function_name ||
+      !isDeepStrictEqual(event.part.state.input, call.arguments),
+  ) ||
+  context.calls.filter((entry) => entry.call.tool_call_id === call.tool_call_id).length > 1;
+
+const callEvidence = (
+  context: ReadContext,
+  call: ToolCall,
+  matches: EventMatch[],
+): CallRecord['common']['evidence'] => [
+  ...context.calls
+    .filter((entry) => entry.call.tool_call_id === call.tool_call_id)
+    .map((entry) => entry.step.reference),
+  ...matches.map(({ line }) => ({ path: context.path, line })),
+];
+
+const recordedOutput = (event: ToolEvent | undefined) =>
+  parseRecordedOutput(event?.part.state.metadata?.truncated ? undefined : event?.part.state.output);
+
+const describeCall = (context: ReadContext, step: Step, call: ToolCall): CallRecord => {
+  const matches = context.events.get(call.tool_call_id) ?? [];
+  const conflicting = isConflicting(context, call, matches);
+  const event = !conflicting && matches.length === 1 ? matches[0]?.event : undefined;
+  return {
+    call,
+    conflicting,
+    event,
+    common: {
+      id: call.tool_call_id,
+      arguments: call.arguments,
+      ...timestampOf(step),
+      evidence: callEvidence(context, call, matches),
+    },
+    output: recordedOutput(event),
+  };
+};
+
+const shellLimitations = (conflicting: boolean, event: ToolEvent | undefined): string[] => {
+  if (conflicting) {
+    return ['Conflicting tool-call records; individual results were not selected.'];
+  }
+  return event ? [] : ['No supported terminal native result was found for this task call.'];
+};
+
+const pushShell = (context: ReadContext, record: CallRecord): void => {
+  const { call, conflicting, event, common, output } = record;
+  const args = openCodeShellArgumentsSchema.safeParse(call.arguments);
+  context.observations.shell.push({
+    ...common,
+    ...output,
+    command: args.success && !conflicting ? args.data.command : null,
+    state: conflicting ? 'conflicting' : event ? 'completed' : 'unknown',
+    exit_code: event?.part.state.metadata?.exit ?? null,
+    interpretation: 'pending',
+    limitations: shellLimitations(conflicting, event),
+  });
+};
+
+const mcpServerFor = (context: ReadContext, functionName: string): string | undefined => {
+  const { target, pluginServers } = context;
+  if (isMcpInterface(target)) {
+    return target.server_name;
+  }
+  if (target.kind !== 'plugin') {
+    return undefined;
+  }
+  return [...pluginServers]
+    .sort((a, b) => b.length - a.length)
+    .find((name) => functionName.startsWith(`${name}_`));
+};
+
+const completed = (event: ToolEvent | undefined): boolean | null =>
+  event ? event.part.state.status === 'completed' : null;
+
+const pushMcp = (context: ReadContext, record: CallRecord, server: string): void => {
+  context.observations.mcp.push({
+    ...record.common,
+    ...record.output,
+    server,
+    tool: record.call.function_name.slice(server.length + 1),
+    // OpenCode 1.18.30 mcp/catalog.ts throws on MCP isError; its completed
+    // event therefore means a normal tool result, not verified business success.
+    success: completed(record.event),
+  });
+};
+
+const pushNativeTool = (context: ReadContext, record: CallRecord): void => {
+  context.observations.native_tools ??= [];
+  context.observations.native_tools.push({
+    ...record.common,
+    ...record.output,
+    tool: record.call.function_name,
+    success: completed(record.event),
+  });
+};
+
+const readCall = (context: ReadContext, step: Step, call: ToolCall): void => {
+  const record = describeCall(context, step, call);
+  if (call.function_name === 'bash') {
+    pushShell(context, record);
+  }
+  const server = mcpServerFor(context, call.function_name);
+  if (server && call.function_name.startsWith(`${server}_`)) {
+    pushMcp(context, record, server);
+  }
+  if (context.target.kind === 'plugin' && !server && !builtInTools.has(call.function_name)) {
+    pushNativeTool(context, record);
+  }
+  if (record.conflicting) {
+    context.observations.limitations.push(
+      `Tool call ${call.tool_call_id} has conflicting records; other calls remain usable.`,
+    );
+  }
+};
+
+const streamEvents = (
+  native: Awaited<ReturnType<typeof readArtifact>>,
+  path: string,
+  limitations: string[],
+): Map<string, EventMatch[]> => {
+  if (native.status !== 'available') {
+    limitations.push(
+      `OpenCode tool stream is ${native.reason}. Task submissions remain available from the runtime.`,
+    );
+    return new Map();
+  }
+  return readEvents(native.data.toString('utf8'), path, limitations);
+};
+
+const noteUnassociated = (context: ReadContext, seen: Set<string>): void => {
+  for (const id of context.events.keys()) {
+    if (!seen.has(id)) {
+      context.observations.limitations.push(
+        `Native tool call ${id} could not be associated with the task trajectory and was excluded from task grading (${context.path}).`,
+      );
+    }
+  }
+};
+
 /** Anchor every task call to Harbor, then supplement it with native results when available. */
-export const readOpenCodeCallObservations = async (
-  directory: string,
-  target: EvalInterface,
-  source: TaskTrajectory,
-  pluginServers: string[] = [],
-) => {
+export const readOpenCodeCallObservations = async (options: {
+  directory: string;
+  target: EvalInterface;
+  source: TaskTrajectory;
+  pluginServers?: string[];
+}) => {
+  const { directory, target, source, pluginServers = [] } = options;
   const observations = emptyCallObservations();
   const path = join(dirname(source.path), 'opencode.txt');
   const native = await readArtifact(directory, path);
-  const events = new Map<
-    string,
-    Array<{ event: ReturnType<typeof openCodeToolEventSchema.parse>; line: number }>
-  >();
-  if (native.status !== 'available') {
-    observations.limitations.push(
-      `OpenCode tool stream is ${native.reason}. Task submissions remain available from the runtime.`,
-    );
-  } else {
-    for (const [index, line] of native.data.toString('utf8').split('\n').entries()) {
-      if (!line.trim()) {
-        continue;
-      }
-      let value;
-      try {
-        value = parseJson(line);
-      } catch {
-        observations.limitations.push(`${path}:${String(index + 1)} is not a complete JSON event.`);
-        continue;
-      }
-      const envelope = openCodeEnvelopeSchema.safeParse(value);
-      if (!envelope.success || envelope.data.type !== 'tool_use') {
-        continue;
-      }
-      const parsed = openCodeToolEventSchema.safeParse(value);
-      if (!parsed.success) {
-        observations.limitations.push(
-          `${path}:${String(index + 1)} contains an unsupported OpenCode tool event; no result was inferred.`,
-        );
-        continue;
-      }
-      if (!['completed', 'error'].includes(parsed.data.part.state.status)) {
-        continue;
-      }
-      const matches = events.get(parsed.data.part.callID) ?? [];
-      matches.push({ event: parsed.data, line: index + 1 });
-      events.set(parsed.data.part.callID, matches);
-    }
-  }
+  const events = streamEvents(native, path, observations.limitations);
   const calls = source.data.steps.flatMap((step) =>
     (step.tool_calls ?? []).map((call) => ({ step, call })),
   );
+  const context: ReadContext = { target, pluginServers, observations, path, events, calls };
   const seen = new Set<string>();
   for (const { step, call } of calls) {
-    if (seen.has(call.tool_call_id)) {
-      continue;
-    }
-    seen.add(call.tool_call_id);
-    const matches = events.get(call.tool_call_id) ?? [];
-    const conflicting =
-      matches.length > 1 ||
-      matches.some(
-        ({ event }) =>
-          event.part.tool !== call.function_name ||
-          !isDeepStrictEqual(event.part.state.input, call.arguments),
-      ) ||
-      calls.filter((entry) => entry.call.tool_call_id === call.tool_call_id).length > 1;
-    const event = !conflicting && matches.length === 1 ? matches[0]?.event : undefined;
-    const common = {
-      id: call.tool_call_id,
-      arguments: call.arguments,
-      ...(step.timestamp ? { timestamp: step.timestamp } : {}),
-      evidence: [
-        ...calls
-          .filter((entry) => entry.call.tool_call_id === call.tool_call_id)
-          .map((entry) => entry.step.reference),
-        ...matches.map(({ line }) => ({ path, line })),
-      ],
-    };
-    const output = parseRecordedOutput(
-      event?.part.state.metadata?.truncated ? undefined : event?.part.state.output,
-    );
-    if (call.function_name === 'bash') {
-      const args = openCodeShellArgumentsSchema.safeParse(call.arguments);
-      observations.shell.push({
-        ...common,
-        ...output,
-        command: args.success && !conflicting ? args.data.command : null,
-        state: conflicting ? 'conflicting' : event ? 'completed' : 'unknown',
-        exit_code: event?.part.state.metadata?.exit ?? null,
-        interpretation: 'pending',
-        limitations: conflicting
-          ? ['Conflicting tool-call records; individual results were not selected.']
-          : event
-            ? []
-            : ['No supported terminal native result was found for this task call.'],
-      });
-    }
-    const server = isMcpInterface(target)
-      ? target.server_name
-      : target.kind === 'plugin'
-        ? [...pluginServers]
-            .sort((a, b) => b.length - a.length)
-            .find((name) => call.function_name.startsWith(`${name}_`))
-        : undefined;
-    if (server && call.function_name.startsWith(`${server}_`)) {
-      observations.mcp.push({
-        ...common,
-        ...output,
-        server,
-        tool: call.function_name.slice(server.length + 1),
-        // OpenCode 1.18.30 mcp/catalog.ts throws on MCP isError; its completed
-        // event therefore means a normal tool result, not verified business success.
-        success: event ? event.part.state.status === 'completed' : null,
-      });
-    }
-    if (
-      target.kind === 'plugin' &&
-      !server &&
-      ![
-        'bash',
-        'read',
-        'write',
-        'edit',
-        'patch',
-        'apply_patch',
-        'glob',
-        'grep',
-        'list',
-        'webfetch',
-        'websearch',
-        'codesearch',
-        'task',
-        'skill',
-        'question',
-        'todowrite',
-        'todoread',
-        'plan_enter',
-        'plan_exit',
-      ].includes(call.function_name)
-    ) {
-      observations.native_tools ??= [];
-      observations.native_tools.push({
-        ...common,
-        ...output,
-        tool: call.function_name,
-        success: event ? event.part.state.status === 'completed' : null,
-      });
-    }
-    if (conflicting) {
-      observations.limitations.push(
-        `Tool call ${call.tool_call_id} has conflicting records; other calls remain usable.`,
-      );
+    if (!seen.has(call.tool_call_id)) {
+      seen.add(call.tool_call_id);
+      readCall(context, step, call);
     }
   }
-  for (const id of events.keys()) {
-    if (!seen.has(id)) {
-      observations.limitations.push(
-        `Native tool call ${id} could not be associated with the task trajectory and was excluded from task grading (${path}).`,
-      );
-    }
-  }
+  noteUnassociated(context, seen);
   if (target.kind === 'plugin') {
     observations.native_tools ??= [];
     observations.call_coverage =

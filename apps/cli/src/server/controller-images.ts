@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { required, serverError } from './failures.ts';
+import { required } from './failures.ts';
 import type { BuildSteps } from './build-progress.ts';
-import type { CliErrorCode } from '../errors.ts';
+import { CliError, type CliErrorCode } from '../errors.ts';
 import {
   computeBuildImage,
   computeImageRepository,
@@ -26,28 +26,29 @@ export const tagImageByContent = async (
 ): Promise<string> => {
   const inspected = required(
     await run(['docker', 'image', 'inspect', '--format', '{{.Id}}', options.buildImage]),
-    options.code,
-    `The local ${options.name} image was built without an inspectable ID.`,
-    'Run malm server up again to rebuild the image.',
-    { stage: 'inspect' },
+    {
+      code: options.code,
+      message: `The local ${options.name} image was built without an inspectable ID.`,
+      hint: 'Run malm server up again to rebuild the image.',
+      details: { stage: 'inspect' },
+    },
   );
   const imageId = inspected.stdout.trim();
   if (!digestPattern.test(imageId)) {
-    throw serverError(
-      options.code,
-      `The local ${options.name} image ID was not a content digest.`,
-      'Run malm server up again to rebuild the image.',
-      { stage: 'inspect' },
-    );
+    throw new CliError({
+      code: options.code,
+      message: `The local ${options.name} image ID was not a content digest.`,
+      hint: 'Run malm server up again to rebuild the image.',
+      details: { stage: 'inspect' },
+    });
   }
   const tag = contentImageTag(imageId);
-  required(
-    await run(['docker', 'tag', options.buildImage, `${options.repository}:${tag}`]),
-    options.code,
-    `The local ${options.name} image could not be tagged with its content.`,
-    'Run malm server up again to rebuild the image.',
-    { stage: 'tag' },
-  );
+  required(await run(['docker', 'tag', options.buildImage, `${options.repository}:${tag}`]), {
+    code: options.code,
+    message: `The local ${options.name} image could not be tagged with its content.`,
+    hint: 'Run malm server up again to rebuild the image.',
+    details: { stage: 'tag' },
+  });
   return tag;
 };
 
@@ -72,21 +73,19 @@ const buildController = async (
     { cwd: source },
   );
   if (built.code === computeBuildExitCode) {
-    required(
-      built,
-      'COMPUTE_IMAGE_BUILD_FAILED',
-      'Building the compute image failed.',
-      'See the reported stderr lines, then run malm server up again to rebuild.',
-      { stage: 'build' },
-    );
+    required(built, {
+      code: 'COMPUTE_IMAGE_BUILD_FAILED',
+      message: 'Building the compute image failed.',
+      hint: 'See the reported stderr lines, then run malm server up again to rebuild.',
+      details: { stage: 'build' },
+    });
   }
-  required(
-    built,
-    'CONTROLLER_IMAGE_BUILD_FAILED',
-    'Building the controller image failed.',
-    'Check Docker and its Buildx plugin, then run malm server up again to rebuild the image.',
-    { stage: 'build' },
-  );
+  required(built, {
+    code: 'CONTROLLER_IMAGE_BUILD_FAILED',
+    message: 'Building the controller image failed.',
+    hint: 'Check Docker and its Buildx plugin, then run malm server up again to rebuild the image.',
+    details: { stage: 'build' },
+  });
   return tagImageByContent(run, {
     buildImage: controllerBuildImage,
     repository: controllerImageRepository,
@@ -101,20 +100,20 @@ const runtimeManifest = async (artifact: string): Promise<string> => {
   try {
     contents = (await readFile(join(artifact, 'build-manifest.sha256'), 'utf8')).trim();
   } catch {
-    throw serverError(
-      'COMPUTE_IMAGE_BUILD_FAILED',
-      'The evaluation runtime manifest could not be read.',
-      'Run malm server up again to rebuild the controller and evaluation artifacts.',
-      { stage: 'manifest' },
-    );
+    throw new CliError({
+      code: 'COMPUTE_IMAGE_BUILD_FAILED',
+      message: 'The evaluation runtime manifest could not be read.',
+      hint: 'Run malm server up again to rebuild the controller and evaluation artifacts.',
+      details: { stage: 'manifest' },
+    });
   }
   if (!manifestPattern.test(contents)) {
-    throw serverError(
-      'COMPUTE_IMAGE_BUILD_FAILED',
-      'The evaluation runtime manifest is not a SHA-256 digest.',
-      'Run malm server up again to rebuild the evaluation artifact.',
-      { stage: 'manifest' },
-    );
+    throw new CliError({
+      code: 'COMPUTE_IMAGE_BUILD_FAILED',
+      message: 'The evaluation runtime manifest is not a SHA-256 digest.',
+      hint: 'Run malm server up again to rebuild the evaluation artifact.',
+      details: { stage: 'manifest' },
+    });
   }
   return contents;
 };

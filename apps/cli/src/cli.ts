@@ -71,34 +71,43 @@ export const createCli = (packageRoot: string): Command => {
   return program;
 };
 
-export const commandInputError = (program: Command, error: CommanderError) => {
+/** Walks the parsed arguments down to the deepest command they name. */
+const selectedCommand = (program: Command) => {
   const argv = ['malm'];
   let selected = program;
   for (;;) {
     const child = selected.commands.find((command) => command.name() === selected.args[0]);
     if (!child) {
-      break;
+      return { selected, argv };
     }
     argv.push(child.name());
     selected = child;
   }
+};
+
+const inputErrorMessage = (selected: Command, missing?: string) => {
+  if (missing) {
+    return `Missing required input: ${missing}.`;
+  }
+  // The loop stops at the first argument that names no subcommand of a command that has some.
+  const next = selected.args[0];
+  if (selected.commands.length > 0 && next !== undefined && !next.startsWith('-')) {
+    const commands = selected.commands
+      .map((command) => command.name())
+      .filter((name) => name !== 'help');
+    return `Unknown command '${next}'. Commands: ${commands.join(', ')}.`;
+  }
+  return 'Invalid command input. Check the selected command’s usage.';
+};
+
+export const commandInputError = (program: Command, error: CommanderError) => {
+  const { selected, argv } = selectedCommand(program);
   const missing = error.message.match(
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
-  // The loop stops at the first argument that names no subcommand of a command that has some.
-  const next = selected.args[0];
-  const unknown =
-    selected.commands.length > 0 && next !== undefined && !next.startsWith('-') ? next : undefined;
-  const commands = selected.commands
-    .map((command) => command.name())
-    .filter((name) => name !== 'help');
   return new CliError({
     code: 'INVALID_ARGUMENTS',
-    message: missing
-      ? `Missing required input: ${missing}.`
-      : unknown
-        ? `Unknown command '${unknown}'. Commands: ${commands.join(', ')}.`
-        : 'Invalid command input. Check the selected command’s usage.',
+    message: inputErrorMessage(selected, missing),
     hint: `Run ${argv.join(' ')} --help.`,
     exitCode: 2,
     details: {

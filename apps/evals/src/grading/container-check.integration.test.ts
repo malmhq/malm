@@ -279,12 +279,12 @@ test(
         harbor_directory: harbor,
       });
 
-      const graded = gradeTrial(
-        run.execution_id,
-        trial.trial_id,
+      const graded = gradeTrial({
+        runId: run.execution_id,
+        trialId: trial.trial_id,
         scenario,
-        await readGradingEvidence(root, run, trial),
-      );
+        observations: await readGradingEvidence(root, run, trial),
+      });
 
       expect(gradeSchema.parse(graded.grade)).toStrictEqual(graded.grade);
       expect(graded.grade.basis).toBeUndefined();

@@ -12,7 +12,7 @@
     "coding-agent": 1
   },
   "apps/api/src/evals/execution-workers/evidence/allocation.ts": {
-    "judge": 2
+    "judge": 1
   },
   "apps/api/src/evals/execution-workers/evidence/grading.fixture.ts": {
     "coding-agent": 2,
@@ -170,7 +170,7 @@
   },
   "apps/api/src/evals/executions/judging/sources.ts": {
     "judge": 3,
-    "judge-type": 3
+    "judge-type": 4
   },
   "apps/api/src/evals/executions/saved/accept.guards.ts": {
     "judge": 1
@@ -309,7 +309,7 @@
     "runs-identifier": 8
   },
   "apps/evals/src/execution/finalize-trials.ts": {
-    "coding-agent": 2,
+    "coding-agent": 1,
     "run-type": 2
   },
   "apps/evals/src/execution/harbor/handoff/read-host-requests.integration.test.ts": {
@@ -363,7 +363,8 @@
   },
   "apps/evals/src/execution/review/tests/opencode-runtime.integration.test.ts": {
     "judge-constant": 1,
-    "judge-type": 4
+    "judge-type": 4,
+    "runs-identifier": 2
   },
   "apps/evals/src/execution/review/tests/prepare-runtime.test.ts": {
     "judge": 1
@@ -388,23 +389,27 @@
     "coding-agent": 2
   },
   "apps/evals/src/grading/container-check.integration.test.ts": {
-    "coding-agent": 3
+    "coding-agent": 3,
+    "run-id": 1
   },
   "apps/evals/src/grading/grade-saved-trial.ts": {
     "runs-identifier": 2
   },
   "apps/evals/src/grading/grade-trial.observation.test.ts": {
-    "coding-agent": 1
+    "coding-agent": 1,
+    "run-id": 2
   },
   "apps/evals/src/grading/grade-trial.ts": {
-    "run-id": 2
+    "run-id": 3
   },
   "apps/evals/src/grading/independent/freeze-checks.integration.test.ts": {
     "judge": 1,
     "judge-constant": 1,
-    "judge-type": 6
+    "judge-type": 6,
+    "run-id": 1
   },
   "apps/evals/src/grading/independent/freeze-checks.ts": {
+    "run-id": 1,
     "runs-identifier": 2
   },
   "apps/evals/src/grading/independent/grade-independent-trial.observation.test.ts": {
@@ -456,8 +461,21 @@
     "judge": 2,
     "judge-type": 9
   },
+  "apps/evals/src/grading/sequence/call-sequence.test.ts": {
+    "run-id": 3
+  },
+  "apps/evals/src/grading/sequence/cli-recorder.test.ts": {
+    "run-id": 3
+  },
+  "apps/evals/src/grading/sequence/collector-contract.test.ts": {
+    "run-id": 1
+  },
+  "apps/evals/src/grading/sequence/native-timing.test.ts": {
+    "run-id": 1
+  },
   "apps/evals/src/grading/sequence/saved-sequence.test.ts": {
-    "coding-agent": 2
+    "coding-agent": 2,
+    "run-id": 1
   },
   "apps/evals/src/results/analysis/bundles/analyze.ts": {
     "coding-agent": 1
@@ -528,7 +546,7 @@
     "coding-agent": 4
   },
   "apps/evals/src/results/html/components/render-trial-summary.ts": {
-    "judge": 6
+    "judge": 9
   },
   "apps/evals/src/results/html/fixtures/render-analysis.fixture.ts": {
     "coding-agent": 1
@@ -595,7 +613,7 @@
     "run-id": 1
   },
   "apps/evals/src/results/selection/read.ts": {
-    "runs-identifier": 3
+    "runs-identifier": 4
   },
   "apps/evals/src/results/selection/revision.schema.ts": {
     "judge": 3
@@ -687,6 +705,9 @@
     "run-id": 1
   },
   "apps/evals/src/review/review-saved-trials.ts": {
+    "runs-identifier": 7
+  },
+  "apps/evals/src/review/review-trial-worker.ts": {
     "judge-constant": 2,
     "runs-identifier": 3
   },
@@ -711,20 +732,20 @@
     "runs-identifier": 4
   },
   "apps/evals/src/storage/execution-storage.ts": {
-    "runs-identifier": 18
+    "runs-identifier": 31
   },
   "apps/evals/src/storage/io/redaction.ts": {
     "runs-identifier": 5
   },
   "apps/evals/src/storage/review/read-automatic-state.ts": {
     "judge": 4,
-    "judge-type": 4,
-    "runs-identifier": 2
+    "judge-type": 12,
+    "runs-identifier": 5
   },
   "apps/evals/src/storage/review/read-review-progress.ts": {
     "judge": 2,
-    "judge-type": 4,
-    "runs-identifier": 2
+    "judge-type": 7,
+    "runs-identifier": 4
   },
   "apps/evals/src/storage/review/state-reference.schema.ts": {
     "judge": 1
@@ -734,8 +755,8 @@
     "judge": 1
   },
   "apps/evals/src/supervision/capture/closure.ts": {
-    "judge": 10,
-    "judge-type": 2
+    "judge": 12,
+    "judge-type": 7
   },
   "apps/evals/src/supervision/capture/collect.fixture.ts": {
     "runs-path": 1
@@ -818,8 +839,8 @@
     "judge": 1
   },
   "packages/eval-contracts/src/platform/judging/validate.ts": {
-    "judge": 16,
-    "judge-type": 1
+    "judge": 18,
+    "judge-type": 7
   },
   "packages/eval-contracts/src/platform/rerun/compose.ts": {
     "judge": 3
@@ -867,7 +888,7 @@
   "tests/flows/analysis/download-report.test.ts": {
     "coding-agent": 1
   },
-  "tests/flows/analysis/inventory.test.ts": {
+  "tests/flows/analysis/inventory.fixture.ts": {
     "coding-agent": 1
   },
   "tests/flows/execution/actions.integration.test.ts": {

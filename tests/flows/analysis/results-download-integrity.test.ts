@@ -49,9 +49,11 @@ test('CLI download rejects changed result bytes and leaves the bundle incomplete
         revision: 1,
       },
       selection_manifest: selection,
-      selected_trials: trialSelectionBatch(fixture.execution, config, selection, 0, 1).map(
-        (selected) => trialSelectionSchema.strip().parse(selected),
-      ),
+      selected_trials: trialSelectionBatch(fixture.execution, config, {
+        manifest: selection,
+        offset: 0,
+        limit: 1,
+      }).map((selected) => trialSelectionSchema.strip().parse(selected)),
       status: 'completed',
       work_request: {
         action: 'execute',

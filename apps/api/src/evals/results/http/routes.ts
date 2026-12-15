@@ -86,19 +86,19 @@ const savedGradeRoutes = (routes: ResultRoutes) => {
           executionId: scope.executionId,
         };
         const row = await withTenant(request, (client, org) =>
-          readControllerSavedResultRow(
-            client,
-            org.id,
-            params.evaluationId,
-            params.executionId,
-            params.trialId,
-            params.attempt,
-            params.gradeId,
-          ),
+          readControllerSavedResultRow(client, {
+            org: org.id,
+            evaluation: params.evaluationId,
+            execution: params.executionId,
+            trial: params.trialId,
+            attempt: params.attempt,
+            gradeId: params.gradeId,
+          }),
         );
         const transfer = requestTransferSignal(request, reply);
+        const { signal } = transfer;
         try {
-          const manifest = await readControllerSavedCheckpoint(store, bucket, row, transfer.signal);
+          const manifest = await readControllerSavedCheckpoint({ store, bucket, row, signal });
           if (!artifact) {
             return await privateJson(reply).send(manifest);
           }

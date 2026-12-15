@@ -112,10 +112,10 @@ test('add --from-env sends the one value without putting it in arguments', async
     );
     const request = boundary.request.mock.calls[1];
     expect.assert(request);
-    expect(request[2]).toBe(`/v1/orgs/${org}/secrets`);
-    expect(request[3]).toBe(secretMetadataSchema);
+    expect(request[0].path).toBe(`/v1/orgs/${org}/secrets`);
+    expect(request[1]).toBe(secretMetadataSchema);
     const anyId: unknown = expect.any(String);
-    expect(request[4]).toStrictEqual({
+    expect(request[2]).toStrictEqual({
       method: 'POST',
       statuses: [201],
       json: {
@@ -157,7 +157,7 @@ test('add --secret-stdin sends the piped value without its trailing newline', as
     }
   }
   const anyId: unknown = expect.any(String);
-  expect(boundary.request.mock.calls[1]?.[4]).toStrictEqual({
+  expect(boundary.request.mock.calls[1]?.[2]).toStrictEqual({
     method: 'POST',
     statuses: [201],
     json: {
@@ -180,8 +180,8 @@ test('replace and delete address the secret by id with expected_revision', async
     await run('replace', 'example-api', '--from-env', 'MALM_TEST_VALUE');
     const replace = boundary.request.mock.calls[1];
     expect.assert(replace);
-    expect(replace[2]).toBe(`/v1/orgs/${org}/secrets/${current.id}`);
-    expect(replace[4]).toStrictEqual({
+    expect(replace[0].path).toBe(`/v1/orgs/${org}/secrets/${current.id}`);
+    expect(replace[2]).toStrictEqual({
       method: 'PUT',
       statuses: [200],
       json: { expected_revision: 2, value: 'synthetic-value' },
@@ -193,8 +193,8 @@ test('replace and delete address the secret by id with expected_revision', async
     await run('delete', 'example-api');
     const removed = boundary.request.mock.calls[1];
     expect.assert(removed);
-    expect(removed[2]).toBe(`/v1/orgs/${org}/secrets/${current.id}`);
-    expect(removed[4]).toStrictEqual({
+    expect(removed[0].path).toBe(`/v1/orgs/${org}/secrets/${current.id}`);
+    expect(removed[2]).toStrictEqual({
       method: 'DELETE',
       statuses: [200],
       json: { expected_revision: 2 },
@@ -236,7 +236,7 @@ test('add --use model sends the use in the create request', async () => {
     boundary.request.mockResolvedValueOnce({ items: [], next_cursor: null });
     boundary.request.mockResolvedValueOnce(modelSecret);
     await run('add', 'model-key', '--use', 'model', '--from-env', 'MALM_TEST_VALUE');
-    const request = boundary.request.mock.calls[1]?.[4];
+    const request = boundary.request.mock.calls[1]?.[2];
     expect.assert(request);
     // The receipt picks a fresh id for each add.
     const anyId: unknown = expect.any(String);

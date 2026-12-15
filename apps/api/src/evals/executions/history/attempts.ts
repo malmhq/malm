@@ -9,21 +9,23 @@ import type { Organization } from '@malm/contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import type { z } from 'zod';
 
-export const readTrialAttempt = async (
-  client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-  trial: string,
-  attempt: number,
-) => {
-  const scope = [org, evaluation, execution, trial, attempt];
+/** One attempt of one trial, addressed from its organization down. */
+export type TrialAttemptScope = {
+  org: string;
+  evaluation: string;
+  execution: string;
+  trial: string;
+  attempt: number;
+};
+
+export const readTrialAttempt = async (client: Transaction, scope: TrialAttemptScope) => {
+  const { org, evaluation, execution, trial, attempt } = scope;
   const result = await client.execute(sql`SELECT
       a.attempt, a.request_id, a.status, a.created_at, a.updated_at, a.released_at, a.checkpoint
     FROM malm.attempts a
     JOIN malm.executions e ON e.org_id=a.org_id AND e.id=a.execution_id
-    WHERE e.org_id=${scope[0]} AND e.evaluation_id=${scope[1]} AND e.id=${scope[2]}
-      AND a.trial_id=${scope[3]} AND a.attempt=${scope[4]}`);
+    WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution}
+      AND a.trial_id=${trial} AND a.attempt=${attempt}`);
   if (!result.rows.length) {
     throw new ApiError(404, 'NOT_FOUND', 'Trial attempt not found.');
   }

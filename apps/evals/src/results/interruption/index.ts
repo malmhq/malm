@@ -1,4 +1,5 @@
 import { join, relative } from 'node:path';
+import type { z } from 'zod';
 import { parseJson, type JsonValue } from '@malm/contracts';
 import type { EvalAuthMethod, RunError, TrialRecord } from '@malm/eval-contracts';
 import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
@@ -86,6 +87,29 @@ const classifyCodexEvent = (event: CodexErrorEvent, executionId: string): RunErr
   classifyModelRejection(event.message, executionId) ??
   classifyText(event.message, executionId);
 
+const toErrorEvent = (data: z.infer<typeof codexErrorEventSchema>): CodexErrorEvent => {
+  const codexErrorInfo = data.error?.codex_error_info ?? data.codex_error_info;
+  return {
+    message: data.error?.message ?? data.message ?? '',
+    ...(codexErrorInfo === undefined ? {} : { codexErrorInfo }),
+  };
+};
+
+const parseCodexErrorLine = (line: string): CodexErrorEvent | null => {
+  let value: JsonValue;
+  try {
+    value = parseJson(line);
+  } catch {
+    // Codex writes connection diagnostics around the JSON events.
+    return null;
+  }
+  const record = codexErrorEventSchema.safeParse(value);
+  if (!record.success) {
+    return null;
+  }
+  return toErrorEvent(record.data);
+};
+
 const readLastCodexErrorEvent = async (
   directory: string,
   trialPath: string,
@@ -102,22 +126,7 @@ const readLastCodexErrorEvent = async (
     if (!line.trim()) {
       continue;
     }
-    let value: JsonValue;
-    try {
-      value = parseJson(line);
-    } catch {
-      // Codex writes connection diagnostics around the JSON events.
-      continue;
-    }
-    const record = codexErrorEventSchema.safeParse(value);
-    if (!record.success) {
-      continue;
-    }
-    const codexErrorInfo = record.data.error?.codex_error_info ?? record.data.codex_error_info;
-    latest = {
-      message: record.data.error?.message ?? record.data.message ?? '',
-      ...(codexErrorInfo === undefined ? {} : { codexErrorInfo }),
-    };
+    latest = parseCodexErrorLine(line) ?? latest;
   }
   return latest;
 };

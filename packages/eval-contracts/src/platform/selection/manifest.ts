@@ -37,23 +37,24 @@ export const trialSelectionIncludes = (
 };
 
 /** Expand one bounded slice; callers commit its cursor together with the trial rows. */
+const isValidCursor = (frozen: TrialSelectionManifest, offset: number, limit: number): boolean =>
+  Number.isSafeInteger(offset) &&
+  offset >= 0 &&
+  offset <= frozen.count &&
+  Number.isSafeInteger(limit) &&
+  limit >= 1 &&
+  limit <= 250;
+
 export const trialSelectionBatch = (
   executionId: string,
   config: EvalConfig,
-  manifest: TrialSelectionManifest,
-  offset: number,
-  limit: number,
+  { manifest, offset, limit }: { manifest: TrialSelectionManifest; offset: number; limit: number },
 ) => {
   const frozen = trialSelectionManifestSchema.parse(manifest);
   if (
     frozen.config_sha256 !== canonicalJson(toJsonValue(config)).hash ||
     frozen.matrix_size !== trialMatrixSize(config) ||
-    !Number.isSafeInteger(offset) ||
-    offset < 0 ||
-    offset > frozen.count ||
-    !Number.isSafeInteger(limit) ||
-    limit < 1 ||
-    limit > 250
+    !isValidCursor(frozen, offset, limit)
   ) {
     throw new RangeError(
       'Selection configuration or batch cursor differs from its frozen manifest.',

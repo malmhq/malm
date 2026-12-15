@@ -15,6 +15,28 @@ const writeJson = async (root: string, file: string, value: object) => {
   await writeFile(join(root, file), JSON.stringify(value));
 };
 
+const gradeRecorded = (
+  scenario: ReturnType<typeof evalScenarioSchema.parse>,
+  recorded: Awaited<ReturnType<typeof readCliInvocations>>,
+  stripOrdering: boolean,
+) =>
+  gradeTrial({
+    runId: 'run',
+    trialId: 'trial',
+    scenario,
+    observations: gradingObservationsSchema.parse({
+      shell: [],
+      cli: stripOrdering
+        ? recorded?.calls.map((call) => ({ ...call, ordering: undefined }))
+        : recorded?.calls,
+      mcp: [],
+      files: [],
+      call_coverage: recorded?.coverage,
+      call_count_evidence: [],
+      limitations: [],
+    }),
+  });
+
 test('CLI reader retains start and completion from recorder metadata', async () => {
   const root = await mkdtemp(join(tmpdir(), 'malm-cli-sequence-'));
   const id = '00000000-0000-4000-8000-000000000001';
@@ -34,7 +56,10 @@ test('CLI reader retains start and completion from recorder metadata', async () 
     });
     await writeFile(join(root, `cli/${id}.stdout`), 'ok');
     await writeFile(join(root, `cli/${id}.stderr`), '');
-    const observations = await readCliInvocations(root, 'cli', 'example', false);
+    const observations = await readCliInvocations(root, 'cli', {
+      command: 'example',
+      active: false,
+    });
     expect(observations?.calls.map((call) => call.ordering)).toStrictEqual([
       [
         {
@@ -62,7 +87,7 @@ test('CLI reader retains start and completion from recorder metadata', async () 
     });
     await writeFile(join(root, `cli/${nextId}.stdout`), 'ok');
     await writeFile(join(root, `cli/${nextId}.stderr`), '');
-    const collected = await readCliInvocations(root, 'cli', 'example', false);
+    const collected = await readCliInvocations(root, 'cli', { command: 'example', active: false });
     const scenario = evalScenarioSchema.parse({
       id: 'cli',
       prompt: 'Initialize and execute.',
@@ -82,11 +107,11 @@ test('CLI reader retains start and completion from recorder metadata', async () 
         { id: 'order', kind: 'sequence', steps: ['init', 'execute'] },
       ],
     });
-    const result = gradeTrial(
-      'run',
-      'trial',
+    const result = gradeTrial({
+      runId: 'run',
+      trialId: 'trial',
       scenario,
-      gradingObservationsSchema.parse({
+      observations: gradingObservationsSchema.parse({
         shell: [],
         cli: collected?.calls,
         mcp: [],
@@ -95,7 +120,7 @@ test('CLI reader retains start and completion from recorder metadata', async () 
         call_count_evidence: [{ path: 'cli' }],
         limitations: [],
       }),
-    );
+    });
     expect(result.grade.checks.findings.at(-1)?.observation).toStrictEqual({
       steps: ['init', 'execute'],
       matched_calls: [
@@ -110,12 +135,12 @@ test('CLI reader retains start and completion from recorder metadata', async () 
     );
     delete legacy.ordering;
     await writeJson(root, metadataPath, legacy);
-    const older = await readCliInvocations(root, 'cli', 'example', false);
-    const oldResult = gradeTrial(
-      'run',
-      'trial',
+    const older = await readCliInvocations(root, 'cli', { command: 'example', active: false });
+    const oldResult = gradeTrial({
+      runId: 'run',
+      trialId: 'trial',
       scenario,
-      gradingObservationsSchema.parse({
+      observations: gradingObservationsSchema.parse({
         shell: [],
         cli: older?.calls,
         mcp: [],
@@ -124,7 +149,7 @@ test('CLI reader retains start and completion from recorder metadata', async () 
         call_count_evidence: [{ path: 'cli' }],
         limitations: [],
       }),
-    );
+    });
     expect(oldResult.result).toStrictEqual('ungradable');
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -171,7 +196,10 @@ test(
       ]);
       expect(stdout).toStrictEqual('{"phase":"init"}\n{"phase":"execute"}\n');
       expect(stderr).toStrictEqual('ERR_BUILD\n');
-      const recorded = await readCliInvocations(root, 'logs', 'example', false);
+      const recorded = await readCliInvocations(root, 'logs', {
+        command: 'example',
+        active: false,
+      });
       const logScenario = evalScenarioSchema.parse({
         id: 'logs',
         prompt: 'Retrieve the failed build log.',
@@ -184,20 +212,7 @@ test(
           },
         ],
       });
-      const logResult = gradeTrial(
-        'run',
-        'trial',
-        logScenario,
-        gradingObservationsSchema.parse({
-          shell: [],
-          cli: recorded?.calls,
-          mcp: [],
-          files: [],
-          call_coverage: recorded?.coverage,
-          call_count_evidence: [],
-          limitations: [],
-        }),
-      );
+      const logResult = gradeRecorded(logScenario, recorded, false);
       expect(logResult.result).toStrictEqual('passed');
       const requirements = ['init', 'execute'].map((id) => ({
         id,
@@ -215,22 +230,7 @@ test(
           prompt: 'Initialize and execute.',
           requirements: [...requirements, { id: 'sequence', kind: 'sequence', steps }],
         });
-        const result = gradeTrial(
-          'run',
-          'trial',
-          scenario,
-          gradingObservationsSchema.parse({
-            shell: [],
-            cli: missing
-              ? recorded?.calls.map((call) => ({ ...call, ordering: undefined }))
-              : recorded?.calls,
-            mcp: [],
-            files: [],
-            call_coverage: recorded?.coverage,
-            limitations: [],
-            call_count_evidence: [],
-          }),
-        );
+        const result = gradeRecorded(scenario, recorded, missing);
         expect(result.result).toStrictEqual(expected);
       }
     } finally {

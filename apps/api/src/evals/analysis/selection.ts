@@ -126,7 +126,7 @@ const readMetadata =
   ): Metadata =>
   async (ref, schema) => {
     await grant(ref.bytes, 1);
-    return readControllerSavedMetadata(store, bucket, ref, schema, signal);
+    return readControllerSavedMetadata({ store, bucket, ref, schema, signal });
   };
 
 /**
@@ -169,8 +169,7 @@ const verifyTrial = async (
   if (
     baseline &&
     revision &&
-    (revision.checkpoint.key !==
-      controllerSavedKey(revision, entry.trial_id, entry.attempt, revision.checkpoint.sha256) ||
+    (revision.checkpoint.key !== controllerSavedKey(revision, entry, revision.checkpoint.sha256) ||
       !sameJson(baseline.source, checkpoint) ||
       !sameJson(baseline.source_checkpoint, ref) ||
       !sameJson(

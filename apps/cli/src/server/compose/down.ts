@@ -1,5 +1,6 @@
 import { removeServerApiKey } from '../api-key-file.ts';
-import { redactToolOutput, serverError } from '../failures.ts';
+import { CliError } from '../../errors.ts';
+import { redactToolOutput } from '../failures.ts';
 import { runProcess } from '../process.ts';
 import type { runProcess as runProcessType } from '../process.ts';
 import type { ComposeServerState } from '../server.schema.ts';
@@ -88,14 +89,14 @@ const stopProject = async (run: Run, warnings: string[], recorded: boolean): Pro
   );
   if (stopped.code !== 0) {
     const stderr = redactToolOutput(stopped.stderr);
-    throw serverError(
-      'COMPOSE_DOWN_FAILED',
-      'Docker Compose could not stop and remove the local server.',
-      stderr
+    throw new CliError({
+      code: 'COMPOSE_DOWN_FAILED',
+      message: 'Docker Compose could not stop and remove the local server.',
+      hint: stderr
         ? 'Fix what Docker reported, then run malm server down again. The server is still running.'
         : 'Check that Docker is running, then run malm server down again.',
-      stderr ? { stderr } : {},
-    );
+      details: stderr ? { stderr } : {},
+    });
   }
   return true;
 };

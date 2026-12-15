@@ -45,15 +45,17 @@ const progressMatches = (execution: ExecutionSelection) => {
 const expectedSelection = (execution: ExecutionSelection, manifest: TrialSelectionManifest) =>
   manifest.count > 64
     ? []
-    : trialSelectionBatch(execution.id, execution.config_snapshot, manifest, 0, 64).map(
-        ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
-          trial_id,
-          scenario_id,
-          coding_agent_index,
-          repetition,
-          attempt,
-        }),
-      );
+    : trialSelectionBatch(execution.id, execution.config_snapshot, {
+        manifest,
+        offset: 0,
+        limit: 64,
+      }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
+        trial_id,
+        scenario_id,
+        coding_agent_index,
+        repetition,
+        attempt,
+      }));
 
 const selectionIssue = (execution: ExecutionSelection): ExecutionIssue | undefined => {
   const manifest = execution.selection_manifest;

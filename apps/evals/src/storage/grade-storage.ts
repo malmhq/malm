@@ -31,9 +31,9 @@ export const saveGrade = async (directory: string, grade: Grade): Promise<string
 export const readGrades = async (
   directory: string,
   trialId: string,
-  active: boolean,
-  association?: { execution: string | null },
+  options: { active: boolean; association?: { execution: string | null } },
 ) => {
+  const { active, association } = options;
   const id = trialRecordSchema.shape.trial_id.parse(trialId);
   const folder = join('grades', id);
   const files = await readdir(join(directory, folder)).catch((error) => {

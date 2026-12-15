@@ -183,6 +183,107 @@ createServer((request, response) => {
 }).listen(8080, "0.0.0.0");
 `;
 
+const waitForModel = async (model: string) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await execute('docker', [
+        'exec',
+        model,
+        'node',
+        '-e',
+        "fetch('http://127.0.0.1:8080/health').then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1))",
+      ]);
+      return;
+    } catch (error) {
+      if (attempt >= 50) {
+        throw error;
+      }
+      await delay(200);
+    }
+  }
+};
+
+const reviewerRunArgs = (options: {
+  image: string;
+  root: string;
+  network: string;
+  model: string;
+}) => [
+  'run',
+  '--rm',
+  '--user',
+  user,
+  '--network',
+  options.network,
+  '--read-only',
+  '--tmpfs',
+  '/tmp',
+  '--mount',
+  `type=bind,src=${options.root},dst=/review`,
+  '--mount',
+  `type=bind,src=${join(options.root, 'request')},dst=/request,readonly`,
+  '--mount',
+  `type=bind,src=${evaluationRuntimeFile('execution/review/backends/opencode_backend.py')},dst=/opt/malm/opencode_backend.py,readonly`,
+  '--env',
+  `MALM_MODEL_BASE_URL=http://${options.model}:8080`,
+  '--env',
+  'DEEPSEEK_API_KEY=controlled-unused-fixture',
+  '--env',
+  'PYTHONPATH=/opt/malm',
+  '--env',
+  'PYTHONDONTWRITEBYTECODE=1',
+  options.image,
+  'python',
+  '/review/driver.py',
+];
+
+const expectRetriedSubmissions = async (root: string) => {
+  const messages = opencodeRetryMessagesSchema.parse(
+    parseJson(await readFile(join(root, 'logs/opencode-messages.json'), 'utf8')),
+  );
+  const submissions = messages
+    .flatMap((message) => message.parts ?? [])
+    .filter((part) => part.type === 'tool' && part.tool === 'submit_review');
+  expect(submissions.map((part) => part.state?.status)).toStrictEqual(['error', 'completed']);
+  expect(submissions[0]?.state?.error).toContain(
+    'findings.0.title: Too big: expected string to have <=80 characters',
+  );
+  expect(submissions[0]?.state?.input).toStrictEqual(retryTooBig);
+  expect(submissions[1]?.state?.input).toStrictEqual(retryResponse);
+};
+
+const expectFinalizedRetry = () => {
+  const evidence = {
+    id: 'evidence-1',
+    trial_id: 'trial-1',
+    grade_id: null,
+    kind: 'trace' as const,
+    support: 'interaction' as const,
+    locator: 'step/1',
+    source_sha256: 'a'.repeat(64),
+    excerpt: 'The task returned value 42.',
+    truncated: false,
+  };
+  const fact = buildAnalysisFacts([
+    {
+      trial_id: 'trial-1',
+      execution_id: 'eval-fixture',
+      scenario_id: 'lookup',
+      result: 'failed' as const,
+    },
+  ])[0];
+  expect.assert(fact);
+  const finalized = finalizeAnalysis(retryResponse, {
+    trial_ids: ['trial-1'],
+    facts: [fact],
+    evidence: [evidence],
+    observations: [],
+  });
+  expect(finalized.output.findings).toStrictEqual([
+    { ...retryFinding, trial_ids: ['trial-1'], fact_ids: [] },
+  ]);
+};
+
 test.skipIf(!image)(
   'an over-long finding is rejected in-session and only the corrected submission is accepted',
   async () => {
@@ -231,99 +332,15 @@ asyncio.run(main())
         'node',
         '/mnt/model.mjs',
       ]);
-      for (let attempt = 0; ; attempt++) {
-        try {
-          await execute('docker', [
-            'exec',
-            model,
-            'node',
-            '-e',
-            "fetch('http://127.0.0.1:8080/health').then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1))",
-          ]);
-          break;
-        } catch (error) {
-          if (attempt >= 50) {
-            throw error;
-          }
-          await delay(200);
-        }
-      }
-      const { stdout } = await execute(
-        'docker',
-        [
-          'run',
-          '--rm',
-          '--user',
-          user,
-          '--network',
-          network,
-          '--read-only',
-          '--tmpfs',
-          '/tmp',
-          '--mount',
-          `type=bind,src=${root},dst=/review`,
-          '--mount',
-          `type=bind,src=${join(root, 'request')},dst=/request,readonly`,
-          '--mount',
-          `type=bind,src=${evaluationRuntimeFile('execution/review/backends/opencode_backend.py')},dst=/opt/malm/opencode_backend.py,readonly`,
-          '--env',
-          `MALM_MODEL_BASE_URL=http://${model}:8080`,
-          '--env',
-          'DEEPSEEK_API_KEY=controlled-unused-fixture',
-          '--env',
-          'PYTHONPATH=/opt/malm',
-          '--env',
-          'PYTHONDONTWRITEBYTECODE=1',
-          image,
-          'python',
-          '/review/driver.py',
-        ],
-        { timeout: 240000 },
-      );
+      await waitForModel(model);
+      const { stdout } = await execute('docker', reviewerRunArgs({ image, root, network, model }), {
+        timeout: 240000,
+      });
       const result = opencodeRetryResultSchema.parse(parseJson(stdout));
       expect(result.error).toBeNull();
       expect(JSON.parse(result.output)).toStrictEqual(retryResponse);
-      const messages = opencodeRetryMessagesSchema.parse(
-        parseJson(await readFile(join(root, 'logs/opencode-messages.json'), 'utf8')),
-      );
-      const submissions = messages
-        .flatMap((message) => message.parts ?? [])
-        .filter((part) => part.type === 'tool' && part.tool === 'submit_review');
-      expect(submissions.map((part) => part.state?.status)).toStrictEqual(['error', 'completed']);
-      expect(submissions[0]?.state?.error).toContain(
-        'findings.0.title: Too big: expected string to have <=80 characters',
-      );
-      expect(submissions[0]?.state?.input).toStrictEqual(retryTooBig);
-      expect(submissions[1]?.state?.input).toStrictEqual(retryResponse);
-      const evidence = {
-        id: 'evidence-1',
-        trial_id: 'trial-1',
-        grade_id: null,
-        kind: 'trace' as const,
-        support: 'interaction' as const,
-        locator: 'step/1',
-        source_sha256: 'a'.repeat(64),
-        excerpt: 'The task returned value 42.',
-        truncated: false,
-      };
-      const fact = buildAnalysisFacts([
-        {
-          trial_id: 'trial-1',
-          execution_id: 'eval-fixture',
-          scenario_id: 'lookup',
-          result: 'failed' as const,
-        },
-      ])[0];
-      expect.assert(fact);
-      const finalized = finalizeAnalysis(retryResponse, {
-        trial_ids: ['trial-1'],
-        facts: [fact],
-        evidence: [evidence],
-        observations: [],
-      });
-      expect(finalized.output.findings).toStrictEqual([
-        { ...retryFinding, trial_ids: ['trial-1'], fact_ids: [] },
-      ]);
+      await expectRetriedSubmissions(root);
+      expectFinalizedRetry();
     } finally {
       await execute('docker', ['rm', '--force', model]).catch(() => undefined);
       await execute('docker', ['network', 'rm', network]).catch(() => undefined);

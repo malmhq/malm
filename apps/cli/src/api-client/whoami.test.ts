@@ -104,7 +104,7 @@ test.each(cases)(
       },
     ]);
     expect(boundary.identity.mock.calls).toStrictEqual([
-      ['https://api.malmhq.com', 'fixture-only-key', undefined, true],
+      ['https://api.malmhq.com', 'fixture-only-key', { signal: undefined, identityDetails: true }],
     ]);
   },
 );
@@ -171,8 +171,9 @@ test('the login success message names the signed-in user', async () => {
       next: 'Run malm eval setup --init in an evaluation project.',
     },
   ]);
+  const signal: unknown = expect.any(AbortSignal);
   expect(boundary.identity.mock.calls).toStrictEqual([
-    ['https://api.malmhq.com', 'oauth:fixture-token', expect.any(AbortSignal), true],
+    ['https://api.malmhq.com', 'oauth:fixture-token', { signal, identityDetails: true }],
   ]);
 });
 
@@ -216,12 +217,11 @@ test('login replaces a retired v2 profile with the built-in sign-in', async () =
     expect.any(Function),
     expect.any(AbortSignal),
   );
-  expect(boundary.identity).toHaveBeenCalledExactlyOnceWith(
-    origin,
-    'oauth:fixture-token',
-    expect.any(AbortSignal),
-    true,
-  );
+  const signal: unknown = expect.any(AbortSignal);
+  expect(boundary.identity).toHaveBeenCalledExactlyOnceWith(origin, 'oauth:fixture-token', {
+    signal,
+    identityDetails: true,
+  });
   expect(boundary.refresh).not.toHaveBeenCalled();
   expect(boundary.revoke).not.toHaveBeenCalled();
 });
