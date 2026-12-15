@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errorCode } from '@malm/os-compat';
+import { CliError } from '../errors.ts';
 import { serverError } from './failures.ts';
 import { serverImagesSchema, type ServerImages } from './server-images.schema.ts';
 import type { runProcess } from './process.ts';
@@ -55,12 +56,12 @@ export const enginePlatformImages = async (
         ? 'linux/arm64'
         : undefined;
   if (result.code !== 0 || platform === undefined) {
-    throw serverError(
-      'SERVER_IMAGE_PULL_FAILED',
-      `The Docker engine platform ${engine || 'is unknown'} has no release images.`,
-      'Release images exist for linux/amd64 and linux/arm64. Run the CLI from a source checkout to build for another platform.',
-      { stage: 'platform' },
-    );
+    throw new CliError({
+      code: 'SERVER_IMAGE_PULL_FAILED',
+      message: `The Docker engine platform ${engine || 'is unknown'} has no release images.`,
+      hint: 'Release images exist for linux/amd64 and linux/arm64. Run the CLI from a source checkout to build for another platform.',
+      details: { stage: 'platform' },
+    });
   }
   return manifest.platforms[platform];
 };

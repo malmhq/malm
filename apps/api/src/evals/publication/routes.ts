@@ -7,8 +7,8 @@ import {
 } from '@malm/eval-contracts';
 import { readExecutionEvaluationId } from '../executions/records.ts';
 import { promotePublication } from './promote.ts';
+import { admitPublication } from './admission.ts';
 import {
-  admitPublication,
   finishWithdrawal,
   listPublications,
   readPublicationById,
@@ -68,7 +68,8 @@ const createPublicationRoute = (
       const evaluationId = definition
         ? subjectId
         : await readExecutionEvaluationId(client, org.id, subjectId);
-      const pending = await admitPublication(client, org, actor, {
+      const pending = await admitPublication(client, org, {
+        actor,
         definition,
         p: { id: subjectId, evaluationId },
         approval,
@@ -117,13 +118,11 @@ const withdrawPublicationRoute = (
       const traceparent = options.traceparent?.(request);
       const { slug, state } = await withTenant(request, async (client, org, actor) => {
         const row = await readPublicationRowById(client, org, params.publicationId);
-        const resource = await withdrawPublicationById(
-          client,
-          org,
+        const resource = await withdrawPublicationById(client, org, {
           actor,
-          params.publicationId,
+          publicationId: params.publicationId,
           traceparent,
-        );
+        });
         return { slug: row.slug, state: resource.state };
       });
       try {

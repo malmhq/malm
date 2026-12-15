@@ -8,8 +8,7 @@ import { analysisHash } from '../settings.ts';
 const observed = (
   id: string,
   execution: string,
-  name: string,
-  partial = false,
+  { name, partial = false }: { name: string; partial?: boolean },
 ): AnalysisObservation => ({
   trial_id: id,
   source_attempt: 1,
@@ -59,7 +58,7 @@ const observed = (
 });
 
 test('linked outcome counts are generated from exactly the cited trials, never model-selected cohorts', () => {
-  const observation = observed('a', 'execution-a', 'exec');
+  const observation = observed('a', 'execution-a', { name: 'exec' });
   const evidence = {
     id: 'e-a',
     trial_id: 'a',
@@ -128,10 +127,10 @@ test('linked outcome counts are generated from exactly the cited trials, never m
 
 test('occurrences count distinct trials per execution, distinguish invocation from mentions, and retain missing/partial denominators', () => {
   const trials = [
-    observed('a', 'execution-a', 'getUserHoldings'),
-    observed('b', 'execution-a', 'exec', true),
-    { ...observed('c', 'execution-a', 'exec'), trace: null },
-    observed('d', 'execution-b', 'exec'),
+    observed('a', 'execution-a', { name: 'getUserHoldings' }),
+    observed('b', 'execution-a', { name: 'exec', partial: true }),
+    { ...observed('c', 'execution-a', { name: 'exec' }), trace: null },
+    observed('d', 'execution-b', { name: 'exec' }),
   ];
   const patterns = [
     { id: 'actual', field: 'tool_name' as const, match: 'getUserHoldings' },

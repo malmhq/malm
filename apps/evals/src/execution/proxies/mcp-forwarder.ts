@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
+import { parseJson } from '@malm/contracts';
 import { forwardHttpMcp } from './http-mcp-forwarder.ts';
 
-const route = JSON.parse(process.env['MALM_MCP_ROUTE'] ?? 'null');
+const route = parseJson(process.env['MALM_MCP_ROUTE'] ?? 'null');
 if (!route) {
   throw new Error('No MCP route configured.');
 }

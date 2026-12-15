@@ -9,12 +9,9 @@ test('an unpublished earlier criterion does not block a later one', async () => 
   try {
     const submitted: Array<{ index: number; output: string }> = [];
     await writeFile(join(directory, 'submission-1.json'), 'SECOND');
-    let secondSeen!: () => void;
-    const secondSubmitted = new Promise<void>((resolve) => {
-      secondSeen = resolve;
-    });
+    const secondSubmitted = Promise.withResolvers<undefined>();
     const completion = (async () => {
-      await secondSubmitted;
+      await secondSubmitted.promise;
       await writeFile(join(directory, 'submission-0.json'), 'FIRST');
       return 'done';
     })();
@@ -26,7 +23,7 @@ test('an unpublished earlier criterion does not block a later one', async () => 
         onSubmission: (index, output) => {
           submitted.push({ index, output });
           if (index === 1) {
-            secondSeen();
+            secondSubmitted.resolve(undefined);
           }
           return Promise.resolve();
         },

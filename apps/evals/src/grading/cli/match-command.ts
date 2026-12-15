@@ -20,13 +20,12 @@ const optionValue = (args: (string | null)[], option: string): string | null => 
   return null;
 };
 
-const compareAlternative = (
+const prefixDifferences = (
   command: (string | null)[],
-  alternative: CliMatchAlternative,
-  alternativeIndex: number,
-): CommandMatchComparison => {
+  prefix: string[],
+): CommandMatchDifference[] => {
   const differences: CommandMatchDifference[] = [];
-  for (const [index, expected] of alternative.prefix.entries()) {
+  for (const [index, expected] of prefix.entries()) {
     const observed = command[index] ?? null;
     if (observed !== expected) {
       differences.push({
@@ -37,20 +36,25 @@ const compareAlternative = (
       });
     }
   }
-  const args = command.slice(alternative.prefix.length);
-  const end = args.indexOf('--');
-  const options = end === -1 ? args : args.slice(0, end);
-  for (const flag of alternative.flags ?? []) {
-    if (!options.includes(flag)) {
-      differences.push({
-        kind: 'flag',
-        expected: flag,
-        observed: null,
-        explanation: `Required flag ${JSON.stringify(flag)} was not recorded.`,
-      });
-    }
-  }
-  for (const [option, expected] of Object.entries(alternative.options ?? {})) {
+  return differences;
+};
+
+const flagDifferences = (options: (string | null)[], flags: string[]) =>
+  flags
+    .filter((flag) => !options.includes(flag))
+    .map((flag): CommandMatchDifference => ({
+      kind: 'flag',
+      expected: flag,
+      observed: null,
+      explanation: `Required flag ${JSON.stringify(flag)} was not recorded.`,
+    }));
+
+const optionDifferences = (
+  options: (string | null)[],
+  expectedOptions: Record<string, string>,
+): CommandMatchDifference[] => {
+  const differences: CommandMatchDifference[] = [];
+  for (const [option, expected] of Object.entries(expectedOptions)) {
     const observed = optionValue(options, option);
     if (observed !== expected) {
       differences.push({
@@ -64,6 +68,22 @@ const compareAlternative = (
       });
     }
   }
+  return differences;
+};
+
+const compareAlternative = (
+  command: (string | null)[],
+  alternative: CliMatchAlternative,
+  alternativeIndex: number,
+): CommandMatchComparison => {
+  const args = command.slice(alternative.prefix.length);
+  const end = args.indexOf('--');
+  const options = end === -1 ? args : args.slice(0, end);
+  const differences = [
+    ...prefixDifferences(command, alternative.prefix),
+    ...flagDifferences(options, alternative.flags ?? []),
+    ...optionDifferences(options, alternative.options ?? {}),
+  ];
   return { matched: differences.length === 0, alternative: alternativeIndex, differences };
 };
 

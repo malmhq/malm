@@ -42,23 +42,59 @@ export type DownloadReportTrial = {
   savedReviews?: Grade['reviews'];
 };
 
-export const writeDownloadReport = async (
-  output: string,
-  name: string,
-  selection: DownloadReportTrial[] | string,
-  hasSummary: boolean,
-) => {
+const gradeCell = (trial: DownloadReportTrial) => {
+  const grade = trial.savedGrade
+    ? `<a href="${reportUrl(trial.savedGrade)}">${escapeHtml(trial.verdict)}</a>`
+    : escapeHtml(trial.verdict);
+  const reviews = trial.savedReviews?.length
+    ? `<details><summary>Independent reviews</summary><ul>${trial.savedReviews.map((review) => `<li><strong>${escapeHtml(review.expectation_id)}</strong> — ${escapeHtml(review.grade)}. ${escapeHtml(review.explanation)}</li>`).join('')}</ul></details>`
+    : '';
+  return grade + reviews;
+};
+
+const linksCell = (trial: DownloadReportTrial) => {
+  const reportLabel = trial.savedGrade ? 'Original trial report' : 'Trial report';
+  const reportLink = trial.report
+    ? `<a href="${reportUrl(trial.report)}">${reportLabel}</a> · `
+    : '';
+  const evidenceLink = trial.evidence
+    ? `<a href="${reportUrl(trial.evidence)}/">Retained files</a>`
+    : 'No native evidence';
+  return reportLink + evidenceLink;
+};
+
+const trialRow = (trial: DownloadReportTrial) => `<tr>
+<th scope="row">${escapeHtml(trial.scenario)}</th><td>${escapeHtml(trial.agent)}</td>
+<td>${String(trial.repetition)}</td><td>${escapeHtml(trial.status)}</td><td>${gradeCell(trial)}</td>
+<td>${linksCell(trial)}</td></tr>`;
+
+const trialTable = (trials: DownloadReportTrial[]) => `<table><caption>Selected trials</caption>
+<thead><tr><th scope="col">Scenario</th><th scope="col">Agent and model</th><th scope="col">Repeat</th><th scope="col">Task status</th><th scope="col">Grade</th><th scope="col">Report and evidence</th></tr></thead>
+<tbody>${trials.map(trialRow).join('')}</tbody></table>`;
+
+/** The one trial report to redirect to, or null when the page lists several trials. */
+const singleReport = (selection: DownloadReportTrial[] | string) => {
+  if (typeof selection === 'string') {
+    return selection;
+  }
+  const [first] = selection;
+  return selection.length === 1 && !first?.savedGrade ? first?.report : null;
+};
+
+const hasReportDetails = (trials: DownloadReportTrial[]) =>
+  Boolean(trials[0]?.savedGrade) || (trials.length > 1 && trials.some((trial) => trial.evidence));
+
+export type DownloadReport = {
+  name: string;
+  selection: DownloadReportTrial[] | string;
+  hasSummary: boolean;
+};
+
+export const writeDownloadReport = async (output: string, request: DownloadReport) => {
+  const { name, selection, hasSummary } = request;
   const trials = typeof selection === 'string' ? [] : selection;
-  const [first] = trials;
-  const single =
-    typeof selection === 'string'
-      ? selection
-      : trials.length === 1 && !first?.savedGrade
-        ? first?.report
-        : null;
-  const hasDetails =
-    Boolean(first?.savedGrade) || (trials.length > 1 && trials.some((trial) => trial.evidence));
-  if (!single && !hasDetails) {
+  const single = singleReport(selection);
+  if (!single && !hasReportDetails(trials)) {
     return;
   }
   const summaryPath = hasSummary ? 'execution-summary.html' : null;
@@ -70,29 +106,7 @@ export const writeDownloadReport = async (
   const redirect = single ? `<meta http-equiv="refresh" content="0;url=${reportUrl(single)}">` : '';
   const content = single
     ? `<p><a href="${reportUrl(single)}">Open the trial report</a></p>`
-    : `<table><caption>Selected trials</caption>
-<thead><tr><th scope="col">Scenario</th><th scope="col">Agent and model</th><th scope="col">Repeat</th><th scope="col">Task status</th><th scope="col">Grade</th><th scope="col">Report and evidence</th></tr></thead>
-<tbody>${trials
-        .map((trial) => {
-          const reportLabel = trial.savedGrade ? 'Original trial report' : 'Trial report';
-          const grade = trial.savedGrade
-            ? `<a href="${reportUrl(trial.savedGrade)}">${escapeHtml(trial.verdict)}</a>`
-            : escapeHtml(trial.verdict);
-          const reviews = trial.savedReviews?.length
-            ? `<details><summary>Independent reviews</summary><ul>${trial.savedReviews.map((review) => `<li><strong>${escapeHtml(review.expectation_id)}</strong> — ${escapeHtml(review.grade)}. ${escapeHtml(review.explanation)}</li>`).join('')}</ul></details>`
-            : '';
-          const reportLink = trial.report
-            ? `<a href="${reportUrl(trial.report)}">${reportLabel}</a> · `
-            : '';
-          const evidenceLink = trial.evidence
-            ? `<a href="${reportUrl(trial.evidence)}/">Retained files</a>`
-            : 'No native evidence';
-          return `<tr>
-<th scope="row">${escapeHtml(trial.scenario)}</th><td>${escapeHtml(trial.agent)}</td>
-<td>${String(trial.repetition)}</td><td>${escapeHtml(trial.status)}</td><td>${grade}${reviews}</td>
-<td>${reportLink}${evidenceLink}</td></tr>`;
-        })
-        .join('')}</tbody></table>`;
+    : trialTable(trials);
   await writeLocalFile(
     report,
     `<!doctype html>

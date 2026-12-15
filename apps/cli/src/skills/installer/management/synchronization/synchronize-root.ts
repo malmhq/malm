@@ -98,36 +98,67 @@ async function recoverStaleState(
     await rm(containedPath(root, name), { recursive: true, force: true });
   }
   for (const name of entries.filter((entry) => entry.startsWith(`.${binary}-backup-`))) {
-    const backup = containedPath(root, name);
-    try {
-      const value = parseJson(await readFile(containedPath(backup, 'transaction.json'), 'utf8'));
-      if (!isJsonObject(value)) {
-        throw new Error();
-      }
-      const record: TransactionRecord = {
-        old_manifest:
-          value['old_manifest'] === null ? null : parseManifest(value['old_manifest'], binary),
-        new_manifest: parseManifest(value['new_manifest'], binary),
-      };
-      const current = await readManagedManifest(root, binary);
-      if (manifestsMatch(current, record.new_manifest)) {
-        await rm(backup, { recursive: true, force: true });
-      } else {
-        await restoreTransaction(root, backup, record);
-      }
-    } catch (error) {
-      if (error instanceof SkillInstallerError) {
-        throw error;
-      }
-      const backupEntries = await readdir(backup).catch(() => []);
-      if (backupEntries.every((entry) => entry === 'transaction.json')) {
-        await rm(backup, { recursive: true, force: true });
-        continue;
-      }
+    await recoverBackup(root, binary, containedPath(root, name));
+  }
+}
+
+/** Finish or roll back one interrupted transaction; false means its record is unreadable. */
+async function applyBackup(root: string, binary: string, backup: string): Promise<boolean> {
+  const value = parseJson(await readFile(containedPath(backup, 'transaction.json'), 'utf8'));
+  if (!isJsonObject(value)) {
+    return false;
+  }
+  const record: TransactionRecord = {
+    old_manifest:
+      value['old_manifest'] === null ? null : parseManifest(value['old_manifest'], binary),
+    new_manifest: parseManifest(value['new_manifest'], binary),
+  };
+  const current = await readManagedManifest(root, binary);
+  if (manifestsMatch(current, record.new_manifest)) {
+    await rm(backup, { recursive: true, force: true });
+  } else {
+    await restoreTransaction(root, backup, record);
+  }
+  return true;
+}
+
+async function recoverBackup(root: string, binary: string, backup: string): Promise<void> {
+  try {
+    if (await applyBackup(root, binary, backup)) {
+      return;
+    }
+  } catch (error) {
+    if (error instanceof SkillInstallerError) {
+      throw error;
+    }
+  }
+  const backupEntries = await readdir(backup).catch(() => []);
+  if (backupEntries.every((entry) => entry === 'transaction.json')) {
+    await rm(backup, { recursive: true, force: true });
+    return;
+  }
+  throw new SkillInstallerError(
+    'SKILL_INSTALLATION_FAILED',
+    'A previous Skill installation cannot be recovered safely',
+    'Inspect the CLI-owned staging files before retrying setup.',
+  );
+}
+
+async function assertManagedPathsSafe(
+  root: string,
+  previous: ManagedManifest | undefined,
+): Promise<void> {
+  for (const name of Object.keys(previous?.skills ?? {})) {
+    const path = containedPath(root, name);
+    if (!(await pathExists(path))) {
+      continue;
+    }
+    const info = await lstat(path);
+    if (!info.isDirectory() || info.isSymbolicLink()) {
       throw new SkillInstallerError(
-        'SKILL_INSTALLATION_FAILED',
-        'A previous Skill installation cannot be recovered safely',
-        'Inspect the CLI-owned staging files before retrying setup.',
+        'SKILL_PATH_UNSAFE',
+        'A managed Skill destination is not a regular directory',
+        'Remove the unsafe destination and retry setup.',
       );
     }
   }
@@ -145,20 +176,7 @@ async function assertOwnedOrAbsent(
       'Choose another destination or remove the conflicting installation.',
     );
   }
-  for (const name of Object.keys(previous?.skills ?? {})) {
-    const path = containedPath(root, name);
-    if (!(await pathExists(path))) {
-      continue;
-    }
-    const info = await lstat(path);
-    if (!info.isDirectory() || info.isSymbolicLink()) {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
-        'A managed Skill destination is not a regular directory',
-        'Remove the unsafe destination and retry setup.',
-      );
-    }
-  }
+  await assertManagedPathsSafe(root, previous);
   for (const name of Object.keys(suite.skills)) {
     const path = containedPath(root, name);
     if ((await pathExists(path)) && !previous?.skills[name]) {
@@ -169,6 +187,47 @@ async function assertOwnedOrAbsent(
       );
     }
   }
+}
+
+async function stageSuite(suite: BundledSuite, stage: string): Promise<void> {
+  await mkdir(stage);
+  for (const [name, expectedHash] of Object.entries(suite.skills)) {
+    const target = containedPath(stage, name);
+    await cp(containedPath(suite.sourceRoot, name), target, {
+      recursive: true,
+      errorOnExist: true,
+    });
+    if ((await hashSkillDirectory(target)) !== expectedHash) {
+      throw new SkillInstallerError(
+        'SKILL_INSTALLATION_FAILED',
+        'A staged Skill did not match the bundled package',
+        'Reinstall the CLI package and retry setup.',
+      );
+    }
+  }
+}
+
+async function swapIntoPlace(paths: {
+  root: string;
+  suite: BundledSuite;
+  previous: ManagedManifest | undefined;
+  stage: string;
+  backup: string;
+}): Promise<void> {
+  const { root, suite, previous, stage, backup } = paths;
+  for (const name of Object.keys(previous?.skills ?? {})) {
+    const current = containedPath(root, name);
+    if (await pathExists(current)) {
+      await rename(current, containedPath(backup, name));
+    }
+  }
+  for (const name of Object.keys(suite.skills)) {
+    await rename(containedPath(stage, name), containedPath(root, name));
+  }
+  await rename(
+    containedPath(stage, manifestFilename(suite.binary)),
+    containedPath(root, manifestFilename(suite.binary)),
+  );
 }
 
 export async function synchronizeRoot(
@@ -186,21 +245,7 @@ export async function synchronizeRoot(
     const stage = containedPath(destination.root, `.${suite.binary}-stage-${transactionId}`);
     const backup = containedPath(destination.root, `.${suite.binary}-backup-${transactionId}`);
     const next = newManifest(suite);
-    await mkdir(stage);
-    for (const [name, expectedHash] of Object.entries(suite.skills)) {
-      const target = containedPath(stage, name);
-      await cp(containedPath(suite.sourceRoot, name), target, {
-        recursive: true,
-        errorOnExist: true,
-      });
-      if ((await hashSkillDirectory(target)) !== expectedHash) {
-        throw new SkillInstallerError(
-          'SKILL_INSTALLATION_FAILED',
-          'A staged Skill did not match the bundled package',
-          'Reinstall the CLI package and retry setup.',
-        );
-      }
-    }
+    await stageSuite(suite, stage);
     await writeManifest(containedPath(stage, manifestFilename(suite.binary)), next);
     await mkdir(backup);
     const transaction: TransactionRecord = { old_manifest: previous ?? null, new_manifest: next };
@@ -211,19 +256,7 @@ export async function synchronizeRoot(
     );
 
     try {
-      for (const name of Object.keys(previous?.skills ?? {})) {
-        const current = containedPath(destination.root, name);
-        if (await pathExists(current)) {
-          await rename(current, containedPath(backup, name));
-        }
-      }
-      for (const name of Object.keys(suite.skills)) {
-        await rename(containedPath(stage, name), containedPath(destination.root, name));
-      }
-      await rename(
-        containedPath(stage, manifestFilename(suite.binary)),
-        containedPath(destination.root, manifestFilename(suite.binary)),
-      );
+      await swapIntoPlace({ root: destination.root, suite, previous, stage, backup });
     } catch (error) {
       await restoreTransaction(destination.root, backup, transaction);
       throw error;

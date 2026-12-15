@@ -168,7 +168,7 @@ test.each([
 
   expect(await applyOrganizationAction(pool, orgId, input.action)).toStrictEqual(projected);
   const statements = query.mock.calls.map(([statement, params]) => ({
-    query: statement.text.replace(/\s+/gu, ' '),
+    query: statement.text.replaceAll(/\s+/gu, ' '),
     params,
   }));
   expect(statements).toStrictEqual([

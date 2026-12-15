@@ -31,6 +31,119 @@ function compatibilityForPlan(plan: CompatibilityPlan): CompatibilityDestination
   return { agents: plan.agents, root: plan.root, location: plan.location };
 }
 
+type Roots = { source: string; target: string };
+type SkillPaths = { name: string; source: string; target: string };
+type PreviousManifest = Awaited<ReturnType<typeof readManagedManifest>>;
+
+const conflict = (message: string, hint: string): SkillInstallerError =>
+  new SkillInstallerError('SKILL_CONFLICT', message, hint);
+
+const skillPaths = (roots: Roots, name: string): SkillPaths => ({
+  name,
+  source: containedPath(roots.source, name),
+  target: containedPath(roots.target, name),
+});
+
+async function planExistingLink(paths: SkillPaths): Promise<CompatibilityLinkAction> {
+  const linked = resolve(dirname(paths.target), await readlink(paths.target));
+  if (linked === paths.source) {
+    return { action: 'reuse', ...paths };
+  }
+  throw conflict(
+    'A compatibility Skill links to another location',
+    'Remove the conflicting link and retry setup.',
+  );
+}
+
+async function planExistingDirectory(
+  paths: SkillPaths,
+  recordedHash: string | undefined,
+): Promise<CompatibilityLinkAction> {
+  if (!recordedHash) {
+    throw conflict(
+      'A same-named compatibility Skill already exists',
+      'Remove the conflicting Skill and retry setup.',
+    );
+  }
+  if ((await hashSkillDirectory(paths.target)) === recordedHash) {
+    return { action: 'replace', ...paths };
+  }
+  throw conflict(
+    'A managed compatibility Skill was modified',
+    'Review the modified Skill before retrying setup.',
+  );
+}
+
+async function planSuiteSkill(
+  roots: Roots,
+  previous: PreviousManifest,
+  name: string,
+): Promise<CompatibilityLinkAction> {
+  const paths = skillPaths(roots, name);
+  if (!(await pathExists(paths.target))) {
+    return { action: 'create', ...paths };
+  }
+  const info = await lstat(paths.target);
+  if (info.isSymbolicLink()) {
+    return planExistingLink(paths);
+  }
+  return planExistingDirectory(paths, previous?.skills[name]);
+}
+
+async function assertObsoleteUntouched(
+  paths: SkillPaths,
+  recordedHash: string | undefined,
+): Promise<void> {
+  if (!(await lstat(paths.target)).isSymbolicLink()) {
+    if ((await hashSkillDirectory(paths.target)) !== recordedHash) {
+      throw conflict(
+        'An obsolete managed compatibility Skill was modified',
+        'Review the modified Skill before retrying setup.',
+      );
+    }
+    return;
+  }
+  if (resolve(dirname(paths.target), await readlink(paths.target)) !== paths.source) {
+    throw conflict(
+      'An obsolete compatibility Skill links to another location',
+      'Review the conflicting link before retrying setup.',
+    );
+  }
+}
+
+async function planObsoleteSkill(
+  roots: Roots,
+  previous: PreviousManifest,
+  name: string,
+): Promise<CompatibilityLinkAction | undefined> {
+  const paths = skillPaths(roots, name);
+  if (!(await pathExists(paths.target))) {
+    return undefined;
+  }
+  await assertObsoleteUntouched(paths, previous?.skills[name]);
+  return { action: 'remove', ...paths };
+}
+
+async function planActions(
+  suite: BundledSuite,
+  roots: Roots,
+  previous: PreviousManifest,
+): Promise<CompatibilityLinkAction[]> {
+  const actions: CompatibilityLinkAction[] = [];
+  for (const name of Object.keys(suite.skills)) {
+    actions.push(await planSuiteSkill(roots, previous, name));
+  }
+  for (const name of Object.keys(previous?.skills ?? {}).filter(
+    (name) => suite.skills[name] === undefined,
+  )) {
+    const action = await planObsoleteSkill(roots, previous, name);
+    if (action) {
+      actions.push(action);
+    }
+  }
+  return actions;
+}
+
 async function inspectCompatibilityRoot(
   suite: BundledSuite,
   destination: SkillDestination,
@@ -39,84 +152,19 @@ async function inspectCompatibilityRoot(
   try {
     const previous = await readManagedManifest(compatibility.root, suite.binary);
     if (previous && !ownsManifest(suite, previous)) {
-      throw new SkillInstallerError(
-        'SKILL_CONFLICT',
+      throw conflict(
         'A compatibility destination is managed by another CLI package',
         'Remove the conflicting installation and retry setup.',
       );
     }
-    const actions: CompatibilityLinkAction[] = [];
-    for (const name of Object.keys(suite.skills)) {
-      const source = containedPath(destination.root, name);
-      const target = containedPath(compatibility.root, name);
-      if (!(await pathExists(target))) {
-        actions.push({ action: 'create', name, source, target });
-        continue;
-      }
-      const info = await lstat(target);
-      if (info.isSymbolicLink()) {
-        const linked = resolve(dirname(target), await readlink(target));
-        if (linked === source) {
-          actions.push({ action: 'reuse', name, source, target });
-          continue;
-        }
-        throw new SkillInstallerError(
-          'SKILL_CONFLICT',
-          'A compatibility Skill links to another location',
-          'Remove the conflicting link and retry setup.',
-        );
-      }
-      if (previous?.skills[name]) {
-        const actual = await hashSkillDirectory(target);
-        if (actual === previous.skills[name]) {
-          actions.push({ action: 'replace', name, source, target });
-          continue;
-        }
-        throw new SkillInstallerError(
-          'SKILL_CONFLICT',
-          'A managed compatibility Skill was modified',
-          'Review the modified Skill before retrying setup.',
-        );
-      }
-      throw new SkillInstallerError(
-        'SKILL_CONFLICT',
-        'A same-named compatibility Skill already exists',
-        'Remove the conflicting Skill and retry setup.',
-      );
-    }
-    for (const name of Object.keys(previous?.skills ?? {}).filter(
-      (name) => suite.skills[name] === undefined,
-    )) {
-      const source = containedPath(destination.root, name);
-      const target = containedPath(compatibility.root, name);
-      if (!(await pathExists(target))) {
-        continue;
-      }
-      const info = await lstat(target);
-      if (info.isSymbolicLink()) {
-        if (resolve(dirname(target), await readlink(target)) !== source) {
-          throw new SkillInstallerError(
-            'SKILL_CONFLICT',
-            'An obsolete compatibility Skill links to another location',
-            'Review the conflicting link before retrying setup.',
-          );
-        }
-      } else if ((await hashSkillDirectory(target)) !== previous?.skills[name]) {
-        throw new SkillInstallerError(
-          'SKILL_CONFLICT',
-          'An obsolete managed compatibility Skill was modified',
-          'Review the modified Skill before retrying setup.',
-        );
-      }
-      actions.push({ action: 'remove', name, source, target });
-    }
+    const roots = { source: destination.root, target: compatibility.root };
     return {
       agents: compatibility.agents,
       scope: destination.scope,
       root: compatibility.root,
       location: compatibility.location,
       sourceRoot: destination.root,
-      actions,
+      actions: await planActions(suite, roots, previous),
     };
   } catch (error) {
     if (error instanceof CompatibilitySkillError) {
@@ -151,6 +199,22 @@ export async function inspectCompatibilityLinks(
   return plans;
 }
 
+async function applyLinkAction(root: string, action: CompatibilityLinkAction): Promise<void> {
+  if (action.action === 'reuse') {
+    return;
+  }
+  if (action.action === 'replace' || action.action === 'remove') {
+    await rm(action.target, { recursive: true });
+  }
+  if (action.action === 'create' || action.action === 'replace') {
+    await symlink(
+      process.platform === 'win32' ? action.source : relative(root, action.source),
+      action.target,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+  }
+}
+
 export async function synchronizeCompatibilityPlan(
   suite: BundledSuite,
   plan: CompatibilityPlan,
@@ -163,19 +227,7 @@ export async function synchronizeCompatibilityPlan(
       compatibilityForPlan(plan),
     );
     for (const action of current.actions) {
-      if (action.action === 'reuse') {
-        continue;
-      }
-      if (action.action === 'replace' || action.action === 'remove') {
-        await rm(action.target, { recursive: true });
-      }
-      if (action.action === 'create' || action.action === 'replace') {
-        await symlink(
-          process.platform === 'win32' ? action.source : relative(plan.root, action.source),
-          action.target,
-          process.platform === 'win32' ? 'junction' : 'dir',
-        );
-      }
+      await applyLinkAction(plan.root, action);
     }
     await rm(containedPath(plan.root, manifestFilename(suite.binary)), { force: true });
   } finally {

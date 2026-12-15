@@ -24,9 +24,11 @@ export const mergeServerImages = (
   return serverImagesSchema.parse({ schema_version: 1, version, commit, platforms });
 };
 
+// @malm/contracts exports only its dist output and this runs before it is built in a clean
+// checkout, so load it lazily, after the workflow builds it.
 const readJson = async (path: string): Promise<unknown> => {
-  const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
-  return parsed;
+  const { parseJson } = await import('@malm/contracts');
+  return parseJson(await readFile(path, 'utf8'));
 };
 
 const main = async (): Promise<void> => {

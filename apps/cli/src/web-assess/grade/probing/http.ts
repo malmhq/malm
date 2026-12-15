@@ -12,6 +12,23 @@ export function isSuccess(response: ProbeResult): response is ResponseObservatio
   return 'status' in response && response.status >= 200 && response.status < 300;
 }
 
+async function observe(
+  response: Response,
+  currentUrl: string,
+  headers: Record<string, string>,
+): Promise<ResponseObservation> {
+  const contentType = response.headers.get('content-type');
+  const linkHeader = response.headers.get('link');
+  return {
+    url: response.url || currentUrl,
+    status: response.status,
+    body: await response.text(),
+    ...(contentType ? { contentType } : {}),
+    ...(linkHeader ? { linkHeader } : {}),
+    requestHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
+  };
+}
+
 export async function request(
   url: string,
   headers: Record<string, string>,
@@ -28,16 +45,7 @@ export async function request(
       currentUrl = new URL(location, currentUrl).toString();
       continue;
     }
-    const contentType = response.headers.get('content-type');
-    const linkHeader = response.headers.get('link');
-    return {
-      url: response.url || currentUrl,
-      status: response.status,
-      body: await response.text(),
-      ...(contentType ? { contentType } : {}),
-      ...(linkHeader ? { linkHeader } : {}),
-      requestHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
-    };
+    return await observe(response, currentUrl, headers);
   }
   return { blockedUrl: currentUrl };
 }
@@ -70,13 +78,11 @@ export function declaredLinkEvidence(
 
 export function sourceFor(
   probe: ProbeResult,
-  sourceUrl: string,
-  targetUrl: string,
-  relation: string,
+  declared: { sourceUrl: string; targetUrl: string; relation: string },
 ): WebGradeEvidence {
   return isSuccess(probe)
-    ? httpEvidence(probe, `${relation} response`)
-    : declaredLinkEvidence(sourceUrl, targetUrl, relation);
+    ? httpEvidence(probe, `${declared.relation} response`)
+    : declaredLinkEvidence(declared.sourceUrl, declared.targetUrl, declared.relation);
 }
 
 export function hasMarkdown(response: ProbeResult): boolean {

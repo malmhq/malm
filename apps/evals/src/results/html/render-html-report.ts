@@ -92,16 +92,14 @@ export const renderHtmlReport = async (
               ? renderPublicTrace(retained, agentLogos[trial.trial.coding_agent_index] ?? '')
               : options.retainedTraces
                 ? '<p>Trace unavailable in the saved evidence.</p>'
-                : await renderTrace(
-                    execution.directory,
-                    trial,
-                    (agentLogos[trial.trial.coding_agent_index] ?? '').replace(
+                : await renderTrace(execution.directory, trial, {
+                    harnessLogo: (agentLogos[trial.trial.coding_agent_index] ?? '').replace(
                       '<svg ',
                       '<svg class="client-logo" aria-hidden="true" ',
                     ),
-                    execution.runtime.working_directory,
-                    options.secrets,
-                  ),
+                    workingDirectory: execution.runtime.working_directory,
+                    secrets: options.secrets,
+                  }),
             attempts: group.trials,
           }),
         );

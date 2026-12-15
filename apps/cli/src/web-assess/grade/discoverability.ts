@@ -69,91 +69,140 @@ function robotsEvidence(
   }));
 }
 
-export function createDiscoverabilityChecks(input: DiscoverabilityInput): WebGradeCheck[] {
-  const guideMarkdown = isSuccess(input.guide.result)
-    ? markdownLinks(input.guide.result.body, input.guide.url)
-    : [];
-  const ardValid = hasValidArd(input.ard);
+const passOr = (ok: boolean) => (ok ? 'pass' : 'advisory');
+
+type ProbeSpec = {
+  key: 'guide' | 'pricing' | 'auth' | 'openapi' | 'catalog' | 'mcp' | 'a2a';
+  id: string;
+  gradeCheck: string;
+  why: string;
+  fixSuggestion: string;
+  relation: string;
+};
+
+const guideSpec: ProbeSpec = {
+  key: 'guide',
+  id: 'agent-guide',
+  gradeCheck: 'Agent guide',
+  why: 'Provides a Markdown guide for agents.',
+  fixSuggestion: 'Publish /llms.txt or declare a Markdown alternate.',
+  relation: 'agent guide',
+};
+
+const documentSpecs: ProbeSpec[] = [
+  {
+    key: 'pricing',
+    id: 'pricing-documentation',
+    gradeCheck: 'Pricing documentation',
+    why: 'Provides machine-readable pricing documentation.',
+    fixSuggestion: 'Publish /pricing.md.',
+    relation: 'pricing',
+  },
+  {
+    key: 'auth',
+    id: 'authentication-documentation',
+    gradeCheck: 'Authentication documentation',
+    why: 'Provides machine-readable authentication documentation.',
+    fixSuggestion: 'Publish /auth.md.',
+    relation: 'authentication',
+  },
+  {
+    key: 'openapi',
+    id: 'openapi-specification',
+    gradeCheck: 'API specification',
+    why: 'Publishes an API specification at a conventional or declared location.',
+    fixSuggestion: 'Publish OpenAPI at /openapi.json or declare it.',
+    relation: 'OpenAPI',
+  },
+  {
+    key: 'catalog',
+    id: 'api-catalog',
+    gradeCheck: 'API catalog',
+    why: 'Publishes an API catalog.',
+    fixSuggestion: 'Publish /.well-known/api-catalog.',
+    relation: 'API catalog',
+  },
+  {
+    key: 'mcp',
+    id: 'mcp-discovery',
+    gradeCheck: 'MCP discovery',
+    why: 'Publishes an MCP discovery document.',
+    fixSuggestion: 'Publish /.well-known/mcp.',
+    relation: 'MCP discovery',
+  },
+  {
+    key: 'a2a',
+    id: 'a2a-discovery',
+    gradeCheck: 'A2A discovery',
+    why: 'Publishes an A2A agent card.',
+    fixSuggestion: 'Publish /.well-known/agent-card.json.',
+    relation: 'A2A discovery',
+  },
+];
+
+function probeCheck(input: DiscoverabilityInput, spec: ProbeSpec): WebGradeCheck {
+  const probe = input[spec.key];
+  return check({
+    id: spec.id,
+    gradeCheck: spec.gradeCheck,
+    outcome: passOr(isSuccess(probe.result)),
+    why: spec.why,
+    fixSuggestion: spec.fixSuggestion,
+    evidence: [
+      sourceFor(probe.result, {
+        sourceUrl: input.finalUrl,
+        targetUrl: probe.url,
+        relation: spec.relation,
+      }),
+    ],
+  });
+}
+
+function leadingChecks(input: DiscoverabilityInput): WebGradeCheck[] {
+  const guide = input.guide;
+  const guideLinked =
+    isSuccess(guide.result) && markdownLinks(guide.result.body, guide.url).length > 0;
   return [
-    check(
-      'robots-policy',
-      'AI crawler policy',
-      isSuccess(input.robots) ? 'pass' : 'advisory',
-      'Publishes crawler directives for known agent user agents.',
-      'Publish /robots.txt with crawler directives.',
-      robotsEvidence(input.robots, input.finalUrl, input.robotsUrl),
-    ),
-    check(
-      'ard-manifest',
-      'ARD manifest',
-      ardValid ? 'pass' : 'advisory',
-      'Publishes a retrievable ARD manifest with entries.',
-      'Publish .well-known/ard.json or declare rel="ard".',
-      [sourceFor(input.ard.result, input.finalUrl, input.ard.url, 'ard')],
-    ),
-    check(
-      'agent-guide',
-      'Agent guide',
-      isSuccess(input.guide.result) ? 'pass' : 'advisory',
-      'Provides a Markdown guide for agents.',
-      'Publish /llms.txt or declare a Markdown alternate.',
-      [sourceFor(input.guide.result, input.finalUrl, input.guide.url, 'agent guide')],
-    ),
-    check(
-      'modular-agent-guide',
-      'Modular agent guide',
-      guideMarkdown.length > 0 ? 'pass' : 'advisory',
-      'Links the agent guide to further machine-readable documents.',
-      'Link focused Markdown documents from the agent guide.',
-      [sourceFor(input.guide.result, input.finalUrl, input.guide.url, 'agent guide')],
-    ),
-    check(
-      'pricing-documentation',
-      'Pricing documentation',
-      isSuccess(input.pricing.result) ? 'pass' : 'advisory',
-      'Provides machine-readable pricing documentation.',
-      'Publish /pricing.md.',
-      [sourceFor(input.pricing.result, input.finalUrl, input.pricing.url, 'pricing')],
-    ),
-    check(
-      'authentication-documentation',
-      'Authentication documentation',
-      isSuccess(input.auth.result) ? 'pass' : 'advisory',
-      'Provides machine-readable authentication documentation.',
-      'Publish /auth.md.',
-      [sourceFor(input.auth.result, input.finalUrl, input.auth.url, 'authentication')],
-    ),
-    check(
-      'openapi-specification',
-      'API specification',
-      isSuccess(input.openapi.result) ? 'pass' : 'advisory',
-      'Publishes an API specification at a conventional or declared location.',
-      'Publish OpenAPI at /openapi.json or declare it.',
-      [sourceFor(input.openapi.result, input.finalUrl, input.openapi.url, 'OpenAPI')],
-    ),
-    check(
-      'api-catalog',
-      'API catalog',
-      isSuccess(input.catalog.result) ? 'pass' : 'advisory',
-      'Publishes an API catalog.',
-      'Publish /.well-known/api-catalog.',
-      [sourceFor(input.catalog.result, input.finalUrl, input.catalog.url, 'API catalog')],
-    ),
-    check(
-      'mcp-discovery',
-      'MCP discovery',
-      isSuccess(input.mcp.result) ? 'pass' : 'advisory',
-      'Publishes an MCP discovery document.',
-      'Publish /.well-known/mcp.',
-      [sourceFor(input.mcp.result, input.finalUrl, input.mcp.url, 'MCP discovery')],
-    ),
-    check(
-      'a2a-discovery',
-      'A2A discovery',
-      isSuccess(input.a2a.result) ? 'pass' : 'advisory',
-      'Publishes an A2A agent card.',
-      'Publish /.well-known/agent-card.json.',
-      [sourceFor(input.a2a.result, input.finalUrl, input.a2a.url, 'A2A discovery')],
-    ),
+    check({
+      id: 'robots-policy',
+      gradeCheck: 'AI crawler policy',
+      outcome: passOr(isSuccess(input.robots)),
+      why: 'Publishes crawler directives for known agent user agents.',
+      fixSuggestion: 'Publish /robots.txt with crawler directives.',
+      evidence: robotsEvidence(input.robots, input.finalUrl, input.robotsUrl),
+    }),
+    check({
+      id: 'ard-manifest',
+      gradeCheck: 'ARD manifest',
+      outcome: passOr(hasValidArd(input.ard)),
+      why: 'Publishes a retrievable ARD manifest with entries.',
+      fixSuggestion: 'Publish .well-known/ard.json or declare rel="ard".',
+      evidence: [
+        sourceFor(input.ard.result, {
+          sourceUrl: input.finalUrl,
+          targetUrl: input.ard.url,
+          relation: 'ard',
+        }),
+      ],
+    }),
+    probeCheck(input, guideSpec),
+    check({
+      id: 'modular-agent-guide',
+      gradeCheck: 'Modular agent guide',
+      outcome: passOr(guideLinked),
+      why: 'Links the agent guide to further machine-readable documents.',
+      fixSuggestion: 'Link focused Markdown documents from the agent guide.',
+      evidence: [
+        sourceFor(guide.result, {
+          sourceUrl: input.finalUrl,
+          targetUrl: guide.url,
+          relation: 'agent guide',
+        }),
+      ],
+    }),
   ];
+}
+
+export function createDiscoverabilityChecks(input: DiscoverabilityInput): WebGradeCheck[] {
+  return [...leadingChecks(input), ...documentSpecs.map((spec) => probeCheck(input, spec))];
 }

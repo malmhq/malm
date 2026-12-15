@@ -296,7 +296,12 @@ export const browserReportRoutes = (api: FastifyInstance, options: BrowserReport
         await publicAnalysis(client, row),
         await newerAnalysisStatuses(client, row),
       );
-      const checkpoint = await readAnalysisCheckpoint(options.store, options.bucket, row, signal);
+      const checkpoint = await readAnalysisCheckpoint({
+        store: options.store,
+        bucket: options.bucket,
+        row,
+        signal,
+      });
       const file = checkpoint.manifest.files.find((entry) => entry.path === 'report.html');
       if (!file) {
         throw notFound();

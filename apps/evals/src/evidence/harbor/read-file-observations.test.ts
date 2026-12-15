@@ -50,13 +50,11 @@ const grade = async (options: {
       path: options.path ?? 'eval.json',
       expect: options.expect ?? { exists: true, nonempty: true },
     };
-    const files = await readFileObservations(
-      directory,
-      manifestPath,
-      [requirement],
-      '/workspace',
-      options.active ?? false,
-    );
+    const files = await readFileObservations(directory, manifestPath, {
+      requirements: [requirement],
+      workingDirectory: '/workspace',
+      active: options.active ?? false,
+    });
     const finding = checkOutputFile(
       requirement,
       gradingObservationsSchema.parse({

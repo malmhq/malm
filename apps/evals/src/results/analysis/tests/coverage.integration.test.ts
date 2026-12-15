@@ -53,7 +53,10 @@ test('late recovery and long saved schema responses remain searchable with secre
     const results = await readResults(fixture.config.evaluation_id, {
       execution_id: fixture.runId,
     });
-    const traces = await prepareTraceArtifacts(results, generatedAt, [canary], undefined, true);
+    const traces = await prepareTraceArtifacts(results, generatedAt, {
+      secrets: [canary],
+      complete: true,
+    });
     const artifact = toEvaluationResultsArtifact(
       results,
       generatedAt,

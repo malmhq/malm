@@ -31,7 +31,7 @@ vi.mock('../../secrets/setup.ts', async (original) => {
   };
 });
 const api = vi.hoisted(() => ({
-  read: vi.fn<(origin: string, key: string, path: string) => Promise<unknown>>(),
+  read: vi.fn<(target: ApiClient.ApiTarget) => Promise<unknown>>(),
   write: vi.fn<(...args: Parameters<typeof ApiClient.requestApiJson>) => Promise<unknown>>(),
   account: vi.fn(),
 }));
@@ -45,7 +45,7 @@ vi.mock('../../client.ts', async (original) => ({
   requestApiJson: api.write,
 }));
 /** The options of the request the fake API is answering; read it before any await. */
-const writeOptions = () => api.write.mock.lastCall?.[4];
+const writeOptions = () => api.write.mock.lastCall?.[2];
 let directory: string;
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -76,10 +76,10 @@ test('a changed eval.json after an interrupted setup has a way out that discards
   let creates = 0;
   let definition: unknown;
   let plan: unknown = null;
-  api.read.mockImplementation((_origin, _key, path) =>
+  api.read.mockImplementation(({ path }) =>
     Promise.resolve(path.includes('/uploads') ? plan : definition),
   );
-  api.write.mockImplementation((_origin, _key, path) => {
+  api.write.mockImplementation(({ path }) => {
     const { json, stream } = writeOptions() ?? {};
     if (path.endsWith('/evaluations')) {
       creates++;
@@ -165,10 +165,10 @@ test('lost upload acknowledgement resumes the original plan and rejects changed 
   } | null = null;
   let creates = 0,
     uploads = 0;
-  api.read.mockImplementation((_origin, _key, path) =>
+  api.read.mockImplementation(({ path }) =>
     Promise.resolve(path.includes('/uploads') ? plan : definition),
   );
-  api.write.mockImplementation((_origin, _key, path) => {
+  api.write.mockImplementation(({ path }) => {
     const { json, stream } = writeOptions() ?? {};
     if (path.endsWith('/evaluations')) {
       creates++;
@@ -289,10 +289,10 @@ test('synchronization keeps authoring markers in the local file and out of the d
     state: string;
     completed: number[];
   } | null = null;
-  api.read.mockImplementation((_origin, _key, requestPath) =>
+  api.read.mockImplementation(({ path: requestPath }) =>
     Promise.resolve(requestPath.includes('/uploads') ? plan : definition),
   );
-  api.write.mockImplementation((_origin, _key, requestPath) => {
+  api.write.mockImplementation(({ path: requestPath }) => {
     const { json } = writeOptions() ?? {};
     if (requestPath.endsWith('/evaluations')) {
       createBody = json;

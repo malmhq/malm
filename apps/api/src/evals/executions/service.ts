@@ -164,15 +164,17 @@ export const previewExecution = async (
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
-  const trials = trialSelectionBatch('preview', row.config, selection, 0, 64).map(
-    ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
-      trial_id,
-      scenario_id,
-      coding_agent_index,
-      repetition,
-      attempt,
-    }),
-  );
+  const trials = trialSelectionBatch('preview', row.config, {
+    manifest: selection,
+    offset: 0,
+    limit: 64,
+  }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
+    trial_id,
+    scenario_id,
+    coding_agent_index,
+    repetition,
+    attempt,
+  }));
   const trialCount = selection.count;
   const blockers: PreviewBlocker[] = [];
   recordApiErrorBlocker(blockers, () => {

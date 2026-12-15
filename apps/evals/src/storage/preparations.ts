@@ -1,5 +1,5 @@
 import { v4 as randomUUID } from 'uuid';
-import { constants } from 'node:fs';
+import { constants, type Stats } from 'node:fs';
 import { mkdir, rename, writeFile, lstat, realpath, open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -51,6 +51,37 @@ const sealedFile = async (path: string, bytes: Uint8Array) => {
   }
   await syncDirectory(dirname(path));
 };
+type OwnerFile = Awaited<ReturnType<typeof open>>;
+type OwnerStat = Stats;
+
+const assertSealed = (stat: OwnerStat) => {
+  if (
+    !stat.isFile() ||
+    stat.uid !== process.getuid?.() ||
+    (stat.mode & 0o777) !== 0o400 ||
+    stat.size > 16384
+  ) {
+    throw new Error('Scoped preparation ownership is not sealed.');
+  }
+};
+const readOwnerBytes = async (file: OwnerFile) => {
+  const bytes = Buffer.alloc(16385);
+  let length = 0;
+  while (length < bytes.length) {
+    const result = await file.read(bytes, length, bytes.length - length, length);
+    if (!result.bytesRead) {
+      break;
+    }
+    length += result.bytesRead;
+  }
+  return bytes.subarray(0, length);
+};
+const sameFileState = (before: OwnerStat, after: OwnerStat) =>
+  before.size === after.size &&
+  before.mode === after.mode &&
+  before.uid === after.uid &&
+  before.mtimeMs === after.mtimeMs &&
+  before.ctimeMs === after.ctimeMs;
 const verifyOwner = async (options: PreparationOptions) => {
   await privateDirectory(options.directory);
   const file = await open(
@@ -59,34 +90,13 @@ const verifyOwner = async (options: PreparationOptions) => {
   );
   try {
     const before = await file.stat();
-    if (
-      !before.isFile() ||
-      before.uid !== process.getuid?.() ||
-      (before.mode & 0o777) !== 0o400 ||
-      before.size > 16384
-    ) {
-      throw new Error('Scoped preparation ownership is not sealed.');
-    }
-    const bytes = Buffer.alloc(16385);
-    let length = 0;
-    while (length < bytes.length) {
-      const result = await file.read(bytes, length, bytes.length - length, length);
-      if (!result.bytesRead) {
-        break;
-      }
-      length += result.bytesRead;
-    }
+    assertSealed(before);
+    const bytes = await readOwnerBytes(file);
     const after = await file.stat();
-    const owner = preparationOwnerSchema.parse(
-      parseJson(bytes.subarray(0, length).toString('utf8')),
-    );
+    const owner = preparationOwnerSchema.parse(parseJson(bytes.toString('utf8')));
     if (
-      length !== before.size ||
-      before.size !== after.size ||
-      before.mode !== after.mode ||
-      before.uid !== after.uid ||
-      before.mtimeMs !== after.mtimeMs ||
-      before.ctimeMs !== after.ctimeMs ||
+      bytes.length !== before.size ||
+      !sameFileState(before, after) ||
       canonicalJson(toJsonValue(owner)).hash !==
         canonicalJson(toJsonValue({ ...options, schema_version: 1 })).hash
     ) {

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import type { z } from 'zod';
 import {
+  activeRoleResponseSchema,
   adminErrorSchema,
   adminInviteOutputSchema,
   cliTokenPairSchema,
@@ -293,6 +294,16 @@ export const cliCredential = (token: string, details = false) => ({
   ...(details ? { 'malm-identity-details': '1' } : {}),
 });
 
+export const activeRole = async (token: string) => {
+  const response = await fetch(`${origin}/api/auth/organization/get-active-member-role`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return {
+    status: response.status,
+    body: activeRoleResponseSchema.parse(await response.json()),
+  };
+};
+
 /** Fetches one built-in page without running its script. */
 export const fetchPage = async (path: string) => {
   const response = await fetch(`${origin}${path}`);
@@ -326,6 +337,38 @@ export const acceptForPage = (invitationId: string, cookie: string) =>
     body: { invitationId },
   });
 
+/** Records every fetch that leaves the loopback servers. */
+const recordOutboundFetches = () => {
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+    const target =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!target.startsWith('http://127.0.0.1:')) {
+      outbound.push(target);
+    }
+    return originalFetch(input, init);
+  };
+};
+
+const deleteSuiteRows = async () => {
+  if (!db) {
+    return;
+  }
+  await db.execute(sql`DELETE FROM malm.evaluations WHERE name LIKE ${`Found230%${suffix}%`}`);
+  await db.execute(sql`DELETE FROM auth.organization WHERE name LIKE ${`Found230%`}`);
+  await db.$client.end();
+};
+
+const setRolePasswords = async (database: NonNullable<typeof db>) => {
+  for (const name of ['malm_api', 'malm_auth']) {
+    const role = await database.execute<{ statement: string }>(
+      sql`SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', ${name}::text, ${password}::text) AS statement`,
+    );
+    const statement = role.rows[0];
+    expect.assert(statement);
+    await database.execute(sql.raw(statement.statement));
+  }
+};
+
 /** Starts the isolated database and servers the built-in auth suites share. */
 export const useBuiltInAuthServer = () => {
   beforeAll(async () => {
@@ -335,27 +378,13 @@ export const useBuiltInAuthServer = () => {
     suiteDatabase = await createSuiteDatabase('auth');
     url = suiteDatabase.url;
     outbound = [];
-    globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
-      const target =
-        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (!target.startsWith('http://127.0.0.1:')) {
-        outbound.push(target);
-      }
-      return originalFetch(input, init);
-    };
+    recordOutboundFetches();
     db = openDatabase(url);
     await db.execute(
       sql`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='malm_api') THEN CREATE ROLE malm_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END $$`,
     );
     await migrate(url);
-    for (const name of ['malm_api', 'malm_auth']) {
-      const role = await db.execute<{ statement: string }>(
-        sql`SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', ${name}::text, ${password}::text) AS statement`,
-      );
-      const statement = role.rows[0];
-      expect.assert(statement);
-      await db.execute(sql.raw(statement.statement));
-    }
+    await setRolePasswords(db);
     runtime = openDatabase(roleUrl(url, 'malm_api'));
     builtInAuth = await createBuiltInAuth({
       databaseUrl: roleUrl(url, 'malm_auth'),
@@ -389,11 +418,7 @@ export const useBuiltInAuthServer = () => {
     await servers?.privateApi.close();
     await servers?.telemetry.shutdown();
     await builtInAuth?.close();
-    if (db) {
-      await db.execute(sql`DELETE FROM malm.evaluations WHERE name LIKE ${`Found230%${suffix}%`}`);
-      await db.execute(sql`DELETE FROM auth.organization WHERE name LIKE ${`Found230%`}`);
-      await db.$client.end();
-    }
+    await deleteSuiteRows();
     await runtime?.$client.end();
     await suiteDatabase?.drop();
   });

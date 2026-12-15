@@ -80,30 +80,20 @@ const admitSavedAction = (
   { withTenant, traceparent }: SavedActionRoutes,
   { action, request, params, body, hash }: SavedActionAdmission,
 ) =>
-  withTenant(request, (client, org, actor) =>
-    action === 'rerun'
-      ? admitControllerRerun(
-          client,
-          org.id,
-          params.evaluationId,
-          params.executionId,
-          body,
-          hash,
-          actor,
-          traceparent?.(request),
-        )
-      : admitControllerSavedAction(
-          action,
-          client,
-          org.id,
-          params.evaluationId,
-          params.executionId,
-          body,
-          hash,
-          actor,
-          traceparent?.(request),
-        ),
-  );
+  withTenant(request, (client, org, actor) => {
+    const input = {
+      org: org.id,
+      evaluation: params.evaluationId,
+      execution: params.executionId,
+      body,
+      hash,
+      actor,
+      traceparent: traceparent?.(request),
+    };
+    return action === 'rerun'
+      ? admitControllerRerun(client, input)
+      : admitControllerSavedAction(action, client, input);
+  });
 
 export const savedActionRoutes = (
   api: FastifyInstance,
@@ -132,15 +122,13 @@ export const savedActionRoutes = (
         ).parse(request.body);
         const hash = savedRequestHash(action, params, body);
         let execution = await withTenant(request, (client, org) =>
-          readSavedReplay(
-            action,
-            client,
-            org.id,
-            params.evaluationId,
-            params.executionId,
-            body.request_id,
+          readSavedReplay(action, client, {
+            org: org.id,
+            evaluation: params.evaluationId,
+            execution: params.executionId,
+            request: body.request_id,
             hash,
-          ),
+          }),
         );
         if (!execution) {
           const row = await withTenant(request, (client, org) =>

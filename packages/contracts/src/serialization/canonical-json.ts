@@ -100,33 +100,42 @@ export function toJsonValue(value: JsonInput): JsonValue {
     return value;
   }
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) {
-      throw new TypeError('Value of type number is not valid JSON: expected a finite number');
-    }
-    return value;
+    return finiteNumber(value);
   }
-  if (typeof value === 'bigint' || typeof value === 'symbol' || typeof value === 'function') {
-    throw new TypeError(`Value of type ${typeof value} is not valid JSON`);
-  }
+  assertRepresentable(value);
   if (Array.isArray(value)) {
     return value.map((item) => toJsonValue(jsonInputSchema.parse(item)));
   }
-  if (value !== undefined) {
-    if (
-      Object.getPrototypeOf(value) !== Object.prototype &&
-      Object.getPrototypeOf(value) !== null
-    ) {
-      throw new TypeError(
-        `Value of type ${javascriptTypeName(value)} is not valid JSON: expected a plain object`,
-      );
-    }
-    const result: { [key: string]: JsonValue } = {};
-    for (const [key, nested] of Object.entries(value)) {
-      if (nested !== undefined) {
-        result[key] = toJsonValue(jsonInputSchema.parse(nested));
-      }
-    }
-    return result;
+  if (value === undefined) {
+    throw new TypeError('Value is not valid JSON');
   }
-  throw new TypeError('Value is not valid JSON');
+  return plainObjectToJson(value);
+}
+
+function assertRepresentable(value: JsonInput): void {
+  if (typeof value === 'bigint' || typeof value === 'symbol' || typeof value === 'function') {
+    throw new TypeError(`Value of type ${typeof value} is not valid JSON`);
+  }
+}
+
+function finiteNumber(value: number): number {
+  if (!Number.isFinite(value)) {
+    throw new TypeError('Value of type number is not valid JSON: expected a finite number');
+  }
+  return value;
+}
+
+function plainObjectToJson(value: object): JsonValue {
+  if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+    throw new TypeError(
+      `Value of type ${javascriptTypeName(value)} is not valid JSON: expected a plain object`,
+    );
+  }
+  const result: { [key: string]: JsonValue } = {};
+  for (const [key, nested] of Object.entries(value)) {
+    if (nested !== undefined) {
+      result[key] = toJsonValue(jsonInputSchema.parse(nested));
+    }
+  }
+  return result;
 }

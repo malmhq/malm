@@ -39,10 +39,11 @@ test.each(['{"private":"secret-value"}', 'secret-value invalid JSON'])(
   async (body) => {
     vi.stubEnv('MALM_TRACEPARENT', undefined);
     await withResponse(body, async (origin) => {
-      const error = await requestApiJson(origin, 'fixture-only-key', '/v1/preview', previewSchema, {
-        method: 'POST',
-        json: {},
-      }).catch((value: unknown) => value);
+      const error = await requestApiJson(
+        { origin, key: 'fixture-only-key', path: '/v1/preview' },
+        previewSchema,
+        { method: 'POST', json: {} },
+      ).catch((value: unknown) => value);
       expect(error).toMatchObject({
         code: 'API_RESPONSE_INVALID',
         message: 'The API response does not match this CLI’s required format.',
@@ -66,7 +67,10 @@ test('a matching successful response retains its validated contract', async () =
   };
   await withResponse(JSON.stringify(identity), async (origin) => {
     expect(
-      await requestApiJson(origin, 'fixture-only-key', '/v1/me', accountIdentitySchema),
+      await requestApiJson(
+        { origin, key: 'fixture-only-key', path: '/v1/me' },
+        accountIdentitySchema,
+      ),
     ).toStrictEqual(identity);
   });
 });
