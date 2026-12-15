@@ -15,6 +15,16 @@ export const buildLabel = { key: 'harbor_build', value: 'true' } as const;
 
 type Vm = { readonly id: string; readonly url: string };
 
+/** Like the official SDK: an optional `si_` prefix, then client id and secret split at the first dot. */
+const credentials = (apiKey: string): string => {
+  const [clientId = '', ...rest] = apiKey.replace(/^si_/u, '').split('.');
+  const secret = rest.join('.');
+  if (clientId === '' || secret === '') {
+    throw new Error('The SlashInfra key is not in the form si_<client id>.<secret>.');
+  }
+  return `${clientId}:${secret}`;
+};
+
 const token = async (apiKey: string, resource: string, subject?: string): Promise<string> => {
   const form =
     subject === undefined
@@ -27,7 +37,7 @@ const token = async (apiKey: string, resource: string, subject?: string): Promis
         });
   const response = await fetch(`${authUrl}/oauth2/token`, {
     method: 'POST',
-    headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}` },
+    headers: { Authorization: `Basic ${Buffer.from(credentials(apiKey)).toString('base64')}` },
     body: form,
   });
   if (!response.ok) {
