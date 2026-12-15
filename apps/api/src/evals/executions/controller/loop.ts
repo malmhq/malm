@@ -5,7 +5,6 @@ import type { Database, DatabaseSession } from '../../../database/connection.ts'
 import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
-import { ControllerOperationError } from './diagnostics.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import {
   materializeControllerExecution,
@@ -26,26 +25,13 @@ import {
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
 import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
-import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
 /** The key of the sandbox a model key was pushed to, for taking it back from that provider. */
-const providerKeyReader =
+export const providerKeyReader =
   (config: ExecutionControllerConfig, pool: Database) =>
-  async ({ orgId, sandbox }: HeldProviderSecret) => {
-    const current = await readControllerSandboxSelection(pool, orgId);
-    if (
-      sandbox.secret &&
-      current.secret === sandbox.secret &&
-      current.provider !== sandbox.provider
-    ) {
-      throw new ControllerOperationError(
-        'SANDBOX_PROVIDER_KEY_REJECTED',
-        `The sandbox secret ${sandbox.secret} now holds a ${current.provider} key, so Malm cannot delete its model key from ${sandbox.provider}; delete the malm-model-* secrets there.`,
-      );
-    }
-    return readSandboxProviderKey({ config, pool, orgId, selection: sandbox });
-  };
+  ({ orgId, sandbox }: HeldProviderSecret) =>
+    readSandboxProviderKey({ config, pool, orgId, selection: sandbox });
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
   for (const [key, time] of retryAfter) {

@@ -159,7 +159,9 @@ malm sandboxes use slashinfra --secret slashinfra
   stored value on the next run. The key itself never enters the sandbox or
   evidence; the sandbox gets a placeholder. The controller deletes the provider's copy
   within a minute of the model secret being deleted or disabled, and when it
-  stops (`malm server down` included); the next run stores it again. A provider caps a
+  stops (`malm server down` included); the next run stores it again. Copies stay
+  at the provider while the sandbox secret they were stored with is disabled or deleted; restoring
+  a working key under the same name clears them. A provider caps a
   project's secrets, and a full project fails the run with
   `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
 - A model secret is required for each `api-key` agent: a run with none fails with
