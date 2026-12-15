@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { parseJson } from '@malm/contracts';
 
-import { evidenceReceiptSchema } from './suite.schema.ts';
+import { evidenceReceiptSchema, gradeFileSchema } from './suite.schema.ts';
 
 type Receipt = ReturnType<typeof evidenceReceiptSchema.parse>;
 
@@ -102,4 +102,26 @@ export const inspectDownloadedEvidence = async (
     problems.push(...(await trialProblems(trial)));
   }
   return problems;
+};
+
+/**
+ * The grade of each review the independent judge made, read from the grade files
+ * the download keeps under `trial-results/<n>/grades/`. A pending review has no
+ * judgment yet, so only `passed`, `failed` or `ungradable` mean it completed.
+ */
+export const downloadedReviewGrades = async (
+  downloadDirectory: string,
+): Promise<readonly string[]> => {
+  const grades: string[] = [];
+  for (const trial of await readDownloadedTrials(downloadDirectory)) {
+    for (const file of trial.receipt.manifest.files) {
+      if (/^grades\/.+\.json$/u.test(file.path)) {
+        const grade = gradeFileSchema.parse(
+          parseJson(await readFile(join(trial.directory, file.path), 'utf8')),
+        );
+        grades.push(...grade.reviews.map((review) => review.grade));
+      }
+    }
+  }
+  return grades;
 };

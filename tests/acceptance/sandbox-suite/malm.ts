@@ -445,14 +445,3 @@ export const waitForAnalysis = async (loop: MalmLoop, trial: TrialIds): Promise<
     await new Promise((resolve) => setTimeout(resolve, 5_000));
   }
 };
-
-/** Malm's own review of the unresolved expectations of a saved execution; never reruns tasks. */
-export const reviewExecution = async (loop: MalmLoop, trial: TrialIds): Promise<ResultsOutcome> => {
-  const outcome = await malmCommand(loop, {
-    label: 'execution-review',
-    args: [...accountArguments(), 'execution', 'review', ...executionArguments(trial)],
-    cwd: loop.repoRoot,
-    useApiKey: true,
-  });
-  return { code: outcome.code, failure: outcome.code === 0 ? null : describeFailure(outcome) };
-};

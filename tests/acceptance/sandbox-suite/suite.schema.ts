@@ -47,3 +47,8 @@ export const pageSchema = z.looseObject({
   svms: z.array(vmSchema),
   next_cursor: z.string().nullable(),
 });
+
+/** A downloaded grade file: the reviews the independent judge graded, by expectation. */
+export const gradeFileSchema = z.looseObject({
+  reviews: z.array(z.looseObject({ expectation_id: z.string(), grade: z.string() })),
+});

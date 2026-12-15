@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { parseJson } from '@malm/contracts';
+import { isJsonObject, parseJson } from '@malm/contracts';
 import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 
@@ -40,6 +40,12 @@ export const suiteEvals: readonly SuiteEvalPick[] = [
     interfaceKind: 'mcp-stdio',
   },
 ];
+
+/** The one judgeable expectation the passing trial must meet, so the reviewer runs in every sandbox. */
+export const passingExpectation = {
+  id: 'reports-version',
+  text: 'The answer reports the version 1.2.3.',
+} as const;
 
 export type LoadedEval = {
   readonly pick: SuiteEvalPick;
@@ -78,9 +84,29 @@ export const checkSuiteEval = (pick: SuiteEvalPick, config: SuiteEvalConfig): vo
   }
 };
 
+/** The canary's own text, except that the passing eval gains its one expectation. */
+const withExpectation = (pick: SuiteEvalPick, text: string): string => {
+  if (pick.check !== 'passing') {
+    return text;
+  }
+  const raw = parseJson(text);
+  if (!isJsonObject(raw) || !Array.isArray(raw['scenarios']) || raw['scenarios'].length !== 1) {
+    throw new Error(`${pick.name}: expected one scenario.`);
+  }
+  const [scenario] = raw['scenarios'];
+  if (!isJsonObject(scenario)) {
+    throw new Error(`${pick.name}: expected one scenario.`);
+  }
+  return JSON.stringify(
+    { ...raw, scenarios: [{ ...scenario, expectations: [passingExpectation] }] },
+    null,
+    2,
+  );
+};
+
 const loadSuiteEval = async (canaryDirectory: string, pick: SuiteEvalPick): Promise<LoadedEval> => {
   const source = join(canaryDirectory, pick.name, 'eval.json');
-  const text = await readFile(source, 'utf8');
+  const text = withExpectation(pick, await readFile(source, 'utf8'));
   const config = evaluationSetupConfigSchema.parse(parseJson(text));
   checkSuiteEval(pick, config);
   return { pick, text, config };

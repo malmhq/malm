@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { inspectDownloadedEvidence } from './evidence.ts';
+import { downloadedReviewGrades, inspectDownloadedEvidence } from './evidence.ts';
 import type { LoadedEval } from './evals.ts';
 import {
   cancelExecution,
@@ -14,7 +14,6 @@ import {
   executeEvaluation,
   executionStatus,
   resultsCheck,
-  reviewExecution,
   waitForAnalysis,
   setupEvaluation,
   waitForSettled,
@@ -281,22 +280,31 @@ const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<
 const describeError = (error: unknown) =>
   error instanceof Error ? error.message : 'the download failed';
 
+type Downloaded = {
+  readonly problems: readonly string[] | null;
+  /** The grade of each review in the downloaded grade files; null when nothing was read. */
+  readonly reviewGrades: readonly string[] | null;
+};
+
 /** A download or inventory failure belongs to the evidence row, not to the trial that passed. */
-const evidenceProblems = async (
+const downloadPassing = async (
   run: SuiteContext,
   outcome: PassingOutcome,
   name: string,
-): Promise<readonly string[] | null> => {
+): Promise<Downloaded> => {
   if (outcome.resultsExit !== 0) {
-    return null;
+    return { problems: null, reviewGrades: null };
   }
   try {
     const output = join(run.runDirectory, 'evidence', name);
     await mkdir(join(run.runDirectory, 'evidence'), { recursive: true, mode: 0o700 });
     await downloadEvidence(run.loop, outcome.trial, output);
-    return await inspectDownloadedEvidence(output);
+    return {
+      problems: await inspectDownloadedEvidence(output),
+      reviewGrades: await downloadedReviewGrades(output),
+    };
   } catch (error) {
-    return [describeError(error)];
+    return { problems: [describeError(error)], reviewGrades: null };
   }
 };
 
@@ -305,7 +313,7 @@ const rowsForPassing = async (
   prepared: PreparedEval,
 ): Promise<readonly Row[]> => {
   const outcome = await passingTrial(run, prepared);
-  const problems = await evidenceProblems(run, outcome, prepared.pick.name);
+  const { problems, reviewGrades } = await downloadPassing(run, outcome, prepared.pick.name);
   return [
     toRow(run, {
       check: checkOf(run, 'passing'),
@@ -313,6 +321,12 @@ const rowsForPassing = async (
       actual: describeResultsExit(outcome.resultsExit, outcome.resultsFailure),
     }),
     await rowForAnalysis(run, outcome),
+    toRow(run, {
+      check: checkOf(run, 'review'),
+      observed: { ...emptyObservation(), reviewGrades },
+      actual:
+        reviewGrades === null ? 'no grade read' : `reviews: ${reviewGrades.join(', ') || 'none'}`,
+    }),
     toRow(run, {
       check: checkOf(run, 'model-key'),
       observed: { ...emptyObservation(), modelKeyFound: outcome.keyFound },
@@ -354,18 +368,6 @@ const rowForAnalysis = async (run: SuiteContext, outcome: PassingOutcome): Promi
   }
 };
 
-/** Review the failing trial's unresolved expectation; it must be accepted and the execution settle completed. */
-const rowForReview = async (run: SuiteContext, trial: TrialIds): Promise<Row> => {
-  const review = await reviewExecution(run.loop, trial);
-  await waitForSettled(run.loop, trial);
-  const status = await executionStatus(run.loop, trial);
-  return toRow(run, {
-    check: checkOf(run, 'review'),
-    observed: { ...emptyObservation(), status, reviewExit: review.code },
-    actual: `review ${review.failure ?? 'accepted'}, execution ${status}`,
-  });
-};
-
 const rowsForResults = async (
   run: SuiteContext,
   id: SuiteCheckId,
@@ -376,14 +378,13 @@ const rowsForResults = async (
     const status = await waitForTerminal(run.loop, trial);
     await waitForSettled(run.loop, trial);
     const results = await resultsCheck(run.loop, trial);
-    const rows = [
+    return [
       toRow(run, {
         check: checkOf(run, id),
         observed: { ...emptyObservation(), status, resultsExit: results.code },
         actual: describeResultsExit(results.code, results.failure),
       }),
     ];
-    return id === 'failing' ? [...rows, await rowForReview(run, trial)] : rows;
   });
 };
 
@@ -503,13 +504,13 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   const rows: Row[] = [];
   run.notify(`Passing trial ${passing.pick.name}`);
   rows.push(
-    ...(await attempt(run, ['passing', 'analysis', 'model-key', 'evidence'], () =>
+    ...(await attempt(run, ['passing', 'analysis', 'review', 'model-key', 'evidence'], () =>
       rowsForPassing(run, passing),
     )),
   );
   run.notify(`Failing trial ${preparedOf(run, 'failing').pick.name}`);
   rows.push(
-    ...(await attempt(run, ['failing', 'review'], () =>
+    ...(await attempt(run, ['failing'], () =>
       rowsForResults(run, 'failing', preparedOf(run, 'failing')),
     )),
   );

@@ -221,8 +221,8 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
   {
     id: 'review',
     label: 'review',
-    evalName: 'claude-fail-call-limit',
-    expected: 'review accepted (exit 0), execution completed',
+    evalName: 'claude-cli-npm',
+    expected: 'the one expectation is judged and passed',
   },
   {
     id: 'failing',
@@ -280,7 +280,8 @@ export type Observation = {
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
   readonly attemptsSeen: number | null;
   readonly analysisState: string | null;
-  readonly reviewExit: number | null;
+  /** Grade of each review in the passing trial's downloaded grade files. */
+  readonly reviewGrades: readonly string[] | null;
 };
 
 export const emptyObservation = (): Observation => ({
@@ -291,7 +292,7 @@ export const emptyObservation = (): Observation => ({
   leftoverSandboxes: null,
   attemptsSeen: null,
   analysisState: null,
-  reviewExit: null,
+  reviewGrades: null,
 });
 
 const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
@@ -310,7 +311,7 @@ const rerunVerdict = (observed: Observation): Verdict =>
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
 const reviewVerdict = (observed: Observation): Verdict =>
-  observed.reviewExit === 0 && observed.status === 'completed' ? 'ok' : 'bad';
+  observed.reviewGrades?.length === 1 && observed.reviewGrades[0] === 'passed' ? 'ok' : 'bad';
 const analysisVerdict = (observed: Observation): Verdict =>
   observed.analysisState === 'completed' ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
