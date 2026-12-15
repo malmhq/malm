@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -47,6 +48,8 @@ BUILD_TTL_SEC = 3600
 BUILD_STEP_TIMEOUT_SEC = 1800
 READY_TIMEOUT_SEC = 60
 SNAPSHOT_TIMEOUT_SEC = 300
+REQUEST_TRIES = 4
+RETRY_MAX_SEC = 30
 MEMORY_SIZES_MIB = (2048, 4096, 8192, 16384)
 ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
@@ -56,15 +59,20 @@ SECRET_DESCRIPTION_LIMIT = 200
 key_env = ('SI_API_KEY',)
 
 
-def _fail(response):
-    """Map an error answer to a typed error; the key is never part of a message."""
+def _error(response):
+    """The (code, body) of an error answer; both are empty when it is not a JSON object."""
     try:
         body = response.json()
     except ValueError:
         body = {}
     if not isinstance(body, dict):
         body = {}
-    code = body.get('code') or body.get('error')
+    return body.get('code') or body.get('error'), body
+
+
+def _fail(response):
+    """Map an error answer to a typed error; the key is never part of a message."""
+    code, body = _error(response)
     if response.status_code == 401:
         raise settings.ProviderKeyRejected('SlashInfra rejected the API key in SI_API_KEY.')
     if response.status_code == 409 and code == 'svm_limit':
@@ -73,6 +81,10 @@ def _fail(response):
             f'Your SlashInfra plan allows {limit} VMs and all are in use.'
             if isinstance(limit, int)
             else 'Your SlashInfra plan has no VM left; delete one or upgrade the plan.'
+        )
+    if response.status_code == 409 and code == 'snapshot_limit':
+        raise settings.ProviderQuotaExceeded(
+            'Your SlashInfra plan has no snapshot left; delete one or upgrade the plan.'
         )
     detail = body.get('message') or body.get('error') or ''
     raise settings.ProviderError(
@@ -107,6 +119,24 @@ class _Api:
 
     aclose = __aexit__
 
+    async def _send(self, method, url, *, retry, token=None, **kwargs):
+        """Send once, or with `retry` again after a 429, a 503 or a connection error."""
+        for left in reversed(range(REQUEST_TRIES if retry else 1)):
+            if token:
+                kwargs['headers'] = {'Authorization': f'Bearer {await token()}'}
+            delay = 2 ** (REQUEST_TRIES - 1 - left)
+            try:
+                response = await self._client.request(method, url, **kwargs)
+            except httpx.TransportError:
+                if not left:
+                    raise
+            else:
+                if response.status_code not in (429, 503) or not left:
+                    return response
+                after = response.headers.get('Retry-After', '')
+                delay = int(after) if after.isdecimal() else delay
+            await asyncio.sleep(min(delay, RETRY_MAX_SEC))
+
     async def _token(self, resource):
         cached = self._tokens.get(resource)
         if cached and cached[1] > time.monotonic() + 30:
@@ -120,8 +150,8 @@ class _Api:
                 'subject_token_type': 'urn:ietf:params:oauth:token-type:access_token',
                 'resource': resource,
             }
-        response = await self._client.post(
-            f'{self._auth}/oauth2/token', data=form, auth=self._credentials
+        response = await self._send(
+            'POST', f'{self._auth}/oauth2/token', retry=True, data=form, auth=self._credentials
         )
         if response.status_code >= 400:
             _fail(response)
@@ -132,12 +162,15 @@ class _Api:
         )
         return body['access_token']
 
-    async def request(self, method, url, *, vm=None, ok=(), **kwargs):
-        """Call the API (`url` is a path) or a VM (`vm` is its https origin and `url` a full URL)."""
+    async def request(self, method, url, *, vm=None, ok=(), retry=None, **kwargs):
+        """Call the API (`url` is a path) or a VM (`vm` is its https origin and `url` a full URL).
+
+        GET and DELETE are retried; `retry` marks another request that is safe to repeat.
+        """
         if vm is None:
             url = self.base + url
-        headers = {'Authorization': f'Bearer {await self._token(vm)}'}
-        response = await self._client.request(method, url, headers=headers, **kwargs)
+        retry = method in ('GET', 'DELETE') if retry is None else retry
+        response = await self._send(method, url, retry=retry, token=lambda: self._token(vm), **kwargs)
         if response.status_code >= 400 and response.status_code not in ok:
             _fail(response)
         return response
@@ -292,7 +325,8 @@ class SlashInfraEnvironment(BaseEnvironment):
         name = self._snapshot_name
         existing = await self._api.request('GET', f'/snapshots/{name}', ok=(404,))
         if existing.status_code == 200 and not force_build and existing.json().get('state') != 'failed':
-            return name  # a snapshot still being captured is accepted by a VM create
+            await self._wait_snapshot(name)  # another start may still be capturing it
+            return name
         if existing.status_code == 200:
             await self._api.request('DELETE', f'/snapshots/{name}', ok=(404,))
         build = await self._create_vm(
@@ -303,9 +337,11 @@ class SlashInfraEnvironment(BaseEnvironment):
             await self._wait_ready()
             await self._replay_dockerfile()
             # Another start may have captured the same name meanwhile: reuse that one.
-            await self._api.request(
+            captured = await self._api.request(
                 'POST', f'/svms/{build["id"]}/snapshots', json={'name': name}, ok=(409,)
             )
+            if captured.status_code == 409 and _error(captured)[0] != 'name_taken':
+                _fail(captured)
             await self._wait_snapshot(name)
         finally:
             self._vm = None
@@ -389,11 +425,11 @@ class SlashInfraEnvironment(BaseEnvironment):
             vm=self._vm['origin'], **kwargs,
         )
 
-    async def _job(self, args, *, params=(), body=None):
+    async def _job(self, args, *, params=(), body=None, retry=None):
         query = '?' + '&'.join(f'arg={quote(arg)}' for arg in args) + ''.join(
             f'&{quote(key)}={quote(value)}' for key, value in params
         )
-        return await self._vm_request('POST', '/usr/bin/job', query=query, content=body)
+        return await self._vm_request('POST', '/usr/bin/job', query=query, content=body, retry=retry)
 
     async def _run(self, command, *, user, cwd=None, env=None, timeout_sec=None):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
@@ -425,7 +461,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         timed_out = False
         while True:
             wait = WAIT_SEC if deadline is None else min(WAIT_SEC, max(1, math.ceil(deadline - time.monotonic())))
-            answer = await self._job(['wait', job], params=[('timeout', str(wait))])
+            answer = await self._job(['wait', job], params=[('timeout', str(wait))], retry=True)
             if (await self._vm_request('GET', f'{directory}/code', ok=(404,))).status_code == 200:
                 break
             if answer.headers.get('X-Timeout') != '1':
@@ -531,16 +567,31 @@ class SlashInfraEnvironment(BaseEnvironment):
 
     async def download_dir(self, source_dir, target_dir):
         temporary = f'{STAGING}/{uuid.uuid4().hex}.tar'
+        target = Path(target_dir)
         await self._stage()
-        await self._run_ok(
-            f'tar -cf {shlex.quote(temporary)} -C {shlex.quote(source_dir)} . && chown user: {shlex.quote(temporary)}'
-        )
-        with tempfile.NamedTemporaryFile(suffix='.tar') as archive:
-            await self._fetch(temporary, archive.name)
-            Path(target_dir).mkdir(parents=True, exist_ok=True)
-            with tarfile.open(archive.name) as tar:
-                tar.extractall(target_dir, filter='data')
-        await self._run_ok(f'rm -f {shlex.quote(temporary)}')
+        try:
+            await self._run_ok(
+                f'tar -cf {shlex.quote(temporary)} -C {shlex.quote(source_dir)} . && chown user: {shlex.quote(temporary)}'
+            )
+            with tempfile.NamedTemporaryFile(suffix='.tar') as archive:
+                await self._fetch(temporary, archive.name)
+                target.mkdir(parents=True, exist_ok=True)
+                with tarfile.open(archive.name) as tar:
+                    members, skipped = [], set()
+                    for member in tar.getmembers():
+                        # A hard link to a file is that file's content; one to a skipped entry is not.
+                        if member.isreg() or member.isdir() or (member.islnk() and member.linkname not in skipped):
+                            members.append(member)
+                        else:
+                            skipped.add(member.name)
+                    tar.extractall(target, members, filter='data')
+        finally:
+            await self._run_ok(f'rm -f {shlex.quote(temporary)}')
+        # Grading reads this beside the copy: a path at or under a skipped entry is unknown, not absent.
+        sidecar = target.with_name(f'{target.name}.skipped.json')
+        sidecar.unlink(missing_ok=True)
+        if skipped:
+            sidecar.write_text(json.dumps(sorted(posixpath.normpath(name) for name in skipped)))
 
 
 # ---- Malm -----------------------------------------------------------------
@@ -584,7 +635,8 @@ class Environment(SlashInfraEnvironment):
         return self._sandbox_timeout_sec
 
     def _build_labels(self):
-        return {**super()._build_labels(), **SLASHINFRA_METADATA}
+        # With the attempt's labels, recovery finds a build VM left by a killed process.
+        return {**self._labels, **super()._build_labels(), **SLASHINFRA_METADATA}
 
     async def _model_key_rules(self):
         # The key rule applies on every mode that can reach the model host.
@@ -619,7 +671,8 @@ class Environment(SlashInfraEnvironment):
 
 
 async def find_by_labels(labels):
-    """The VM carrying every Malm label, as SlashInfra reports it."""
+    """Every VM carrying all the Malm labels, as SlashInfra reports them."""
+    matches = []
     async with _Api() as api:
         cursor = None
         while True:
@@ -630,10 +683,10 @@ async def find_by_labels(labels):
             for vm in page['svms']:
                 found = vm.get('labels') or {}
                 if all(found.get(key) == value for key, value in labels.items()):
-                    return {'sandbox_id': vm['id'], 'labels': found}
+                    matches.append({'sandbox_id': vm['id'], 'labels': found})
             cursor = page.get('next_cursor')
             if not cursor:
-                return None
+                return matches
 
 
 async def find_by_id(sandbox_id):

@@ -6,7 +6,8 @@ A provider module (see ``harbor-providers.py``) exposes:
   validates with ``read_provider_settings``; the agent runs as user ``malm``; ``start()``
   awaits ``report_sandbox`` before returning; the lifetime cap and labels apply; with a
   ``model_secret`` the provider's proxy adds the key header for its host only.
-* ``find_by_labels(labels)`` and ``find_by_id(sandbox_id)``: ``{'sandbox_id', 'labels'}`` or None.
+* ``find_by_labels(labels)``: a list of every match as ``{'sandbox_id', 'labels'}``.
+* ``find_by_id(sandbox_id)``: ``{'sandbox_id', 'labels'}`` or None.
 * ``kill_by_id(sandbox_id)``: True; a sandbox already gone counts as done.
 * ``secret_store``: None, or an object with ``get``, ``create``, ``update`` and ``delete``.
 * ``key_env``: the environment variable names the module reads for the provider's own key.

@@ -1,5 +1,8 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseJson } from '@malm/contracts';
+import { errorCode } from '@malm/os-compat';
+import { harborSkippedEntriesSchema } from '../../evidence/harbor/schemas/artifact-manifest.schema.ts';
 import { runBuildCommand } from '../runtime/run-build-command.ts';
 import { ensureRuntimeImage } from '../runtime/build-image.ts';
 
@@ -14,6 +17,25 @@ const verifiedCheckout = (checkout: string, fetched: string | undefined, expecte
     );
   }
   return checkout;
+};
+
+/**
+ * A provider download leaves out symlinks and lists them beside the copy. Put a dead link
+ * back for each, so the snapshot refuses the ones it selects, as for a local checkout.
+ */
+const restoreSkippedLinks = async (checkout: string) => {
+  const listed = await readFile(`${checkout}.skipped.json`, 'utf8').catch((error: unknown) => {
+    if (errorCode(error) === 'ENOENT') {
+      return '[]';
+    }
+    throw error;
+  });
+  for (const path of harborSkippedEntriesSchema.parse(parseJson(listed))) {
+    if (path.split('/').includes('..')) {
+      throw new Error(`The fetched checkout lists ${path}, which is outside the repository.`);
+    }
+    await symlink('/dev/null', join(checkout, path));
+  }
 };
 
 /**
@@ -41,6 +63,7 @@ export const fetchPublicGitCheckout = async (input: {
       },
       input.signal,
     );
+    await restoreSkippedLinks(checkout);
     return verifiedCheckout(checkout, fetched.revision, input.revision);
   }
   // The runtime image carries git; preparation never touches the host's Git.

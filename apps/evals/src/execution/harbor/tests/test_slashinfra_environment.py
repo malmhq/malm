@@ -53,6 +53,9 @@ class Fake(ThreadingHTTPServer):
         self.transfers = []
         self.jobs = []
         self.full = False
+        self.snapshots = {}  # name -> the states successive reads report; the last one stays
+        self.capture_code = None
+        self.failures = []  # (method, path part, status); status None drops the connection
         self.origin = f'http://127.0.0.1:{self.server_address[1]}'
 
 
@@ -86,7 +89,20 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Authorization') != 'Bearer token':
             return self.reply(401, {'error': 'unauthorized'})
         server.requests.append((self.command, self.path, body))
+        for failure in server.failures:
+            method, part, status = failure
+            if method == self.command and part in self.path:
+                server.failures.remove(failure)
+                if status is None:
+                    self.close_connection = True
+                    return None
+                return self.reply(status, {'code': 'svm_unreachable'}, {'Retry-After': '0'})
         parts = url.path.strip('/').split('/')
+        if parts[0] == 'snapshots':
+            states = server.snapshots.get(parts[1])
+            if states is None:
+                return self.reply(404, {'code': 'snapshot_not_found'})
+            return self.reply(200, {'state': states.pop(0) if len(states) > 1 else states[0]})
         if parts[0] == 'svms':
             return self.svms(parts, query, body)
         if parts[0] == 'secrets':
@@ -138,6 +154,11 @@ class Handler(BaseHTTPRequestHandler):
             wanted = {key[6:]: values[0] for key, values in query.items() if key.startswith('label.')}
             vms = [vm for vm in server.vms.values() if all(vm['labels'].get(k) == v for k, v in wanted.items())]
             return self.reply(200, {'svms': vms, 'next_cursor': None})
+        if parts[2:] == ['snapshots']:
+            if server.capture_code:
+                return self.reply(409, {'code': server.capture_code})
+            server.snapshots[json.loads(body)['name']] = ['ready']
+            return self.reply(200, {})
         vm = server.vms.get(parts[1])
         if vm is None:
             return self.reply(404, {'code': 'svm_not_found'})
@@ -150,7 +171,8 @@ class Handler(BaseHTTPRequestHandler):
         server = self.server
         args = query['arg']
         if args[0] == '-q':
-            env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}'}
+            # COPYFILE_DISABLE keeps macOS tar from adding `._*` files.
+            env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}', 'COPYFILE_DISABLE': '1'}
             env.update(item.split('=', 1) for item in query.get('env', []))
             process = subprocess.Popen(
                 ['bash', '-c', body.decode()], env=env, cwd=(query.get('cwd') or [None])[0]
@@ -260,9 +282,10 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.fake.vms['b2'] = {'id': 'b2', 'labels': {'x': '1'}}
         self.assertEqual(
             await module.find_by_labels({'x': '1', 'y': '2'}),
-            {'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}},
+            [{'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}}],
         )
-        self.assertIsNone(await module.find_by_labels({'x': '9'}))
+        self.assertEqual([vm['sandbox_id'] for vm in await module.find_by_labels({'x': '1'})], ['a1', 'b2'])
+        self.assertEqual(await module.find_by_labels({'x': '9'}), [])
         self.assertEqual(await module.find_by_id('b2'), {'sandbox_id': 'b2', 'labels': {'x': '1'}})
         self.assertIsNone(await module.find_by_id('gone'))
         self.assertTrue(await module.kill_by_id('a1'))
@@ -360,6 +383,95 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         environment = self.environment()
         with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
             await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+
+    async def test_directory_download_skips_links_and_special_files_and_lists_them(self):
+        environment = self.environment()
+        source = self.tmp / 'workspace'
+        (source / 'bin').mkdir(parents=True)
+        (source / 'report.md').write_text('output')
+        os.link(source / 'report.md', source / 'same.md')
+        os.symlink('/usr/bin/python3', source / 'bin' / 'python')
+        os.link(source / 'bin' / 'python', source / 'bin' / 'python3', follow_symlinks=False)
+        os.symlink('../../outside', source / 'escape')
+        os.mkfifo(source / 'pipe')
+        target = self.tmp / 'copy'
+        await environment.download_dir(str(source), target)
+        self.assertEqual(
+            sorted(path.relative_to(target).as_posix() for path in target.rglob('*')),
+            ['bin', 'report.md', 'same.md'],
+        )
+        self.assertEqual((target / 'same.md').read_text(), 'output')
+        self.assertEqual(
+            json.loads((self.tmp / 'copy.skipped.json').read_text()),
+            ['bin/python', 'bin/python3', 'escape', 'pipe'],
+        )
+        self.assertEqual(list((self.tmp / 'staging').iterdir()), [])
+
+    async def test_failed_directory_download_removes_the_remote_tar(self):
+        environment = self.environment()
+        source = self.tmp / 'workspace'
+        source.mkdir()
+        with patch.object(module.tarfile, 'open', side_effect=module.tarfile.ReadError('broken')):
+            with self.assertRaises(module.tarfile.ReadError):
+                await environment.download_dir(str(source), self.tmp / 'copy')
+        self.assertEqual(list((self.tmp / 'staging').iterdir()), [])
+
+    async def test_repeatable_requests_survive_transient_errors_and_creates_are_sent_once(self):
+        environment = self.environment()
+        self.fake.failures = [('POST', 'arg=wait', 503), ('GET', '/code', 429), ('GET', '/stdout', None)]
+        with patch.object(module, 'RETRY_MAX_SEC', 0):
+            result = await environment.exec('echo out', cwd=str(self.tmp))
+            self.assertEqual((result.stdout, result.return_code, self.fake.failures), ('out\n', 0, []))
+            self.fake.vms['a1'] = {'id': 'a1', 'labels': {}}
+            self.fake.failures = [('DELETE', '/svms/a1', 503)]
+            self.assertTrue(await module.kill_by_id('a1'))
+            self.assertNotIn('a1', self.fake.vms)
+            self.fake.failures = [('GET', '/svms/b2', 503)] * 9
+            with self.assertRaisesRegex(settings.ProviderError, '503'):
+                await module.find_by_id('b2')
+            self.assertEqual(len(self.fake.failures), 9 - module.REQUEST_TRIES)
+            self.fake.failures = [('POST', '/svms', 503)]
+            with self.assertRaisesRegex(settings.ProviderError, '503'):
+                await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+        self.assertEqual(self.fake.created, [])
+
+    async def test_build_vm_carries_the_attempt_labels(self):
+        environment = self.environment(module.Environment, malm_provider={'labels': {'malm.attempt': 'a1'}})
+        environment._steps = []
+        name = await environment._ensure_snapshot(False)
+        self.assertEqual(self.fake.snapshots, {name: ['ready']})
+        self.assertEqual(
+            self.fake.created[0]['labels'],
+            {
+                'malm.attempt': 'a1',
+                'harbor_build': 'true',
+                'malm_managed': 'true',
+                'malm_sandbox_provider': 'slashinfra',
+            },
+        )
+        self.assertEqual(self.fake.vms, {})
+
+    async def test_snapshot_limit_is_a_quota_error_and_a_taken_name_is_reused(self):
+        environment = self.environment()
+        environment._steps = []
+        self.fake.capture_code = 'snapshot_limit'
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'no snapshot left'):
+            await environment._ensure_snapshot(False)
+        self.assertEqual(self.fake.vms, {})
+        self.fake.capture_code = 'name_taken'
+        name = environment._snapshot_name
+
+        async def captured_meanwhile():
+            self.fake.snapshots[name] = ['ready']
+
+        with patch.object(environment, '_replay_dockerfile', captured_meanwhile):
+            self.assertEqual(await environment._ensure_snapshot(False), name)
+
+    async def test_a_snapshot_still_being_captured_is_awaited(self):
+        environment = self.environment()
+        states = self.fake.snapshots[environment._snapshot_name] = ['creating', 'creating', 'ready']
+        await environment._ensure_snapshot(False)
+        self.assertEqual((states, self.fake.created), (['ready'], []))
 
 
 if __name__ == '__main__':
