@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mainLimits } from '@malm/eval-contracts';
 
 const text = z.string().min(1);
 const labels = z.object({ 'com.malm.evaluation-run': text }).strict();
@@ -10,7 +11,7 @@ const boundedMain = main
     cpus: z.literal(0.5),
     mem_limit: z.literal(1024 ** 3),
     memswap_limit: z.literal(1024 ** 3),
-    pids_limit: z.literal(64),
+    pids_limit: z.literal(mainLimits.pids),
     restart: z.literal('no'),
     user: z.literal('1000:1000'),
     privileged: z.literal(false),

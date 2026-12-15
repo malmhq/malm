@@ -16,7 +16,9 @@ export const executionPreviewSchema = z
     resources: executionResourcesSchema,
     task_enforcement: taskEnforcementSchema.nullable(),
     preparation_timeout_seconds: z.number().int().nonnegative(),
-    blockers: z.array(z.object({ code: z.string(), message: z.string() }).strict()),
+    blockers: z.array(
+      z.object({ code: z.string(), message: z.string(), hint: z.string() }).strict(),
+    ),
     credentials: z.array(
       z
         .object({

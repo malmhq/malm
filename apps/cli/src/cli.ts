@@ -85,11 +85,20 @@ export const commandInputError = (program: Command, error: CommanderError) => {
   const missing = error.message.match(
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
+  // The loop stops at the first argument that names no subcommand of a command that has some.
+  const next = selected.args[0];
+  const unknown =
+    selected.commands.length > 0 && next !== undefined && !next.startsWith('-') ? next : undefined;
+  const commands = selected.commands
+    .map((command) => command.name())
+    .filter((name) => name !== 'help');
   return new CliError({
     code: 'INVALID_ARGUMENTS',
     message: missing
       ? `Missing required input: ${missing}.`
-      : 'Invalid command input. Check the selected command’s usage.',
+      : unknown
+        ? `Unknown command '${unknown}'. Commands: ${commands.join(', ')}.`
+        : 'Invalid command input. Check the selected command’s usage.',
     hint: `Run ${argv.join(' ')} --help.`,
     exitCode: 2,
     details: {

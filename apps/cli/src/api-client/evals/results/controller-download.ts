@@ -60,7 +60,7 @@ const entryReportTrial = (
   config: ControllerDownload['context']['execution']['config_snapshot'],
   entry: ControllerResultEntry,
 ): DownloadReportTrial => {
-  const agent = config.agents[entry.coding_agent_index];
+  const agent = config.agents.trials[entry.coding_agent_index];
   return {
     scenario: entry.scenario_id,
     agent: agent ? `${agent.kind} · ${agent.model}` : String(entry.coding_agent_index + 1),

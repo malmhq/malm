@@ -130,7 +130,7 @@ const sealPreviewSelection = (
   }
 };
 
-type PreviewBlocker = { code: string; message: string };
+type PreviewBlocker = { code: string; message: string; hint: string };
 
 /** Runs one admission check; an ApiError becomes a preview blocker instead of failing the preview. */
 const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T | null => {
@@ -140,7 +140,7 @@ const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T
     if (!(error instanceof ApiError)) {
       throw error;
     }
-    blockers.push({ code: error.code, message: error.message });
+    blockers.push({ code: error.code, message: error.message, hint: error.hint });
     return null;
   }
 };
@@ -151,9 +151,10 @@ export const previewExecution = async (
   context: {
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
+    localPlanSecrets: boolean;
   },
 ) => {
-  const { body, evaluationId } = context;
+  const { body, evaluationId, localPlanSecrets } = context;
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
@@ -178,9 +179,10 @@ export const previewExecution = async (
     blockers.push({
       code: 'EVALUATION_INPUTS_STALE',
       message: 'Seal inputs for the current revision with eval setup.',
+      hint: 'Run malm eval setup to seal the current inputs, then preview again.',
     });
   }
-  const readiness = await executionCredentialReadiness(client, row.config);
+  const readiness = await executionCredentialReadiness(client, row.config, localPlanSecrets);
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
   const resources = executionResourcesFor(row.config, trialCount);

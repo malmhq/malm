@@ -8,23 +8,18 @@ export const writeReviewFixtureJson = async (root: string, path: string, value: 
   await writeFile(join(root, path), JSON.stringify(value, null, 2));
 };
 
-const writeFixtureTrial = async ({
-  directory,
-  runId,
-  index,
-  prompt,
-}: {
-  directory: string;
-  runId: string;
-  index: number;
-  prompt: string;
-}) => {
+const writeFixtureTrial = async (
+  directory: string,
+  executionId: string,
+  scenario: { index: number; prompt: string },
+) => {
+  const { index } = scenario;
   const trialId = `scenario-${String(index)}-coding-agent-0-repeat-1`;
   const caseId = `invoice-case-${String(index)}`;
   const harbor = join('evidence/harbor', caseId);
   const trial = trialRecordSchema.parse({
     trial_id: trialId,
-    execution_id: runId,
+    execution_id: executionId,
     scenario_id: caseId,
     coding_agent_index: 0,
     repetition: 1,
@@ -33,7 +28,7 @@ const writeFixtureTrial = async ({
   });
   await writeReviewFixtureJson(directory, `trials/${trialId}/attempts/1/trial.json`, trial);
   const steps = [
-    { step_id: 0, source: 'user', message: prompt },
+    { step_id: 0, source: 'user', message: scenario.prompt },
     {
       step_id: 1,
       source: 'agent',
@@ -88,13 +83,15 @@ export const createJudgeFixture = async (home: string) => {
       url: 'https://candidate.invalid/mcp',
       auth: { header: 'Authorization', key_env: 'ACCESS', prefix: 'Bearer ' },
     },
-    agents: [
-      {
-        kind: 'claude',
-        model: 'fixture-model',
-        auth: { kind: 'api-key', key_env: 'JUDGE_TEST_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'claude',
+          model: 'fixture-model',
+          auth: { kind: 'api-key', key_env: 'JUDGE_TEST_KEY' },
+        },
+      ],
+    },
     env: { JUDGE_TEST_KEY: { kind: 'env', from_env: 'JUDGE_TEST_KEY' } },
     settings: { concurrency: 2, repetitions: 1 },
     scenarios: Array.from({ length: 6 }, (_, index) => ({
@@ -127,15 +124,7 @@ export const createJudgeFixture = async (home: string) => {
   });
   await writeReviewFixtureJson(directory, 'execution.json', run);
   for (const [index, scenario] of config.scenarios.entries()) {
-    await writeFixtureTrial({ directory, runId, index, prompt: scenario.prompt });
+    await writeFixtureTrial(directory, runId, { index, prompt: scenario.prompt });
   }
   return { directory, run, runId, config };
-};
-
-export const emptyReviewResponse = {
-  status: 'completed' as const,
-  output: '{}',
-  usage: {},
-  logs: [],
-  error: null,
 };

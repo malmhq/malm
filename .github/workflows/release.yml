@@ -19,7 +19,7 @@ jobs:
   release:
     # Canonical repo (exact owner/repo) + explicit opt-in only; `publish` needs
     # this job, so forks skip both.
-    if: github.repository == 'themalmicompany/malm' && github.ref == 'refs/heads/main' && vars.MALM_RELEASE_ENABLED == 'true'
+    if: github.repository == 'malmhq/malm' && github.ref == 'refs/heads/main' && vars.MALM_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

@@ -50,8 +50,8 @@ export type ExecuteOptions = {
   taskEnforcement?: z.infer<typeof taskEnforcementSchema>;
   /** A Harbor sandbox provider whose proxy holds the model key. */
   provider?: ProviderSandboxSettings;
-  /** The plan login a local Docker trial uploads, from the controller's private copy. */
-  planLogin?: { plan: PlanAuth; file: string };
+  /** The plan logins a local Docker trial uploads, from the controller's private copies. */
+  planLogins?: { plan: PlanAuth; file: string }[];
   onAgentActivity?: (event: ControllerAgentActivity) => void;
   onTrialStart?: (value: JsonValue) => Promise<JsonValue>;
   /** A provider reports the sandbox it created, so the controller can grant it. */
@@ -65,7 +65,6 @@ export type ExecutionState = {
   execution: Awaited<ReturnType<typeof createEvalRun>>;
   options: ExecuteOptions;
   concurrency: number;
-  authMethod: NonNullable<ExecutionState['execution']['record']['auth_method']>;
   scheduled: TrialRecord[];
   status: ExecutionStatus;
   stage: ExecutionStage;
@@ -99,7 +98,6 @@ const createExecutionState = ({
     execution,
     options,
     concurrency: executionConcurrency(config.settings.concurrency, options.effectiveConcurrency),
-    authMethod: execution.record.auth_method ?? 'api-key',
     scheduled: options.attempts
       ? assignedAttempts(execution.record, options.attempts)
       : getExecutionTrials(execution.record),
@@ -188,7 +186,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
     ...(options.modelCredentials ? { modelCredentials: options.modelCredentials } : {}),
     ...(options.taskEnforcement ? { taskEnforcement: options.taskEnforcement } : {}),
     ...(options.provider ? { provider: options.provider } : {}),
-    ...(options.planLogin ? { planLogin: options.planLogin } : {}),
+    ...(options.planLogins ? { planLogins: options.planLogins } : {}),
     evidenceDirectory: execution.record.harbor_directory,
     executionId: execution.record.execution_id,
     config,

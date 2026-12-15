@@ -13,152 +13,129 @@ import {
   type TrialRecord,
 } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
-import { validateReviewAgainstManifest, verifyReviewEvidence } from '../review/validate-review.ts';
+import {
+  validateReviewAgainstManifest,
+  verifyReviewEvidence,
+  type ReviewSnapshot,
+} from '../review/validate-review.ts';
 import { frozenChecksSchema } from './frozen-checks.schema.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { readObservationReceipts } from './read-observation-receipts.ts';
 
-/**
- * Every frozen finding must survive byte-for-byte; only a `linear-observation` finding may
- * differ, and then only as the deterministic recomputation from the staged receipts.
- */
-interface GradeSubject {
+type GradeContext = {
   directory: string;
   grade: Grade;
   trial: TrialRecord;
   scenario: EvalScenario;
-}
-
+};
 type Basis = NonNullable<Grade['basis']>;
-type Review = Grade['reviews'][number];
+type GradeReview = Grade['reviews'][number];
+type ReviewRevision = NonNullable<GradeReview['judgment']>;
+type CompletedAttempt = Extract<ReviewAttempt, { status: 'completed' }>;
 
-interface VerifiedEvidence {
-  evidenceDirectory?: string;
-  manifest?: JudgeEvidenceManifest;
-}
-
-const sameChecksShape = (frozen: Grade['checks'], grade: Grade) =>
-  isDeepStrictEqual(frozen.requirements, grade.checks.requirements) &&
-  frozen.findings.length === grade.checks.findings.length &&
+const sameRequirements = (frozen: Grade['checks'], current: Grade['checks']) =>
+  isDeepStrictEqual(frozen.requirements, current.requirements) &&
+  frozen.findings.length === current.findings.length &&
   isDeepStrictEqual(
     frozen.findings.map((finding) => finding.requirement_id),
-    grade.checks.findings.map((finding) => finding.requirement_id),
+    current.findings.map((finding) => finding.requirement_id),
   );
 
-const observationRequirementIds = (scenario: EvalScenario) =>
-  new Set(
-    (scenario.requirements ?? [])
-      .filter((requirement) => requirement.kind === 'linear-observation')
-      .map((requirement) => requirement.id),
-  );
-
-interface ObservationContext {
-  subject: GradeSubject;
-  observationIds: Set<string>;
-  evidencePath: string;
-  issueId: ReturnType<typeof mtestObservationIssueId>;
-  receipts: Awaited<ReturnType<typeof readObservationReceipts>> | undefined;
-}
-
-const observationFindingMatches = (
-  finding: Grade['checks']['findings'][number],
+const observationFindingsMatch = async (
+  { directory, grade, trial, scenario }: GradeContext,
   frozen: Grade['checks'],
-  context: ObservationContext,
+  {
+    observationIds,
+    manifest,
+  }: { observationIds: Set<string>; manifest: JudgeEvidenceManifest | undefined },
 ) => {
-  const original = frozen.findings.find((entry) => entry.requirement_id === finding.requirement_id);
-  if (!original) {
+  const evidence = grade.basis?.evidence;
+  if (!evidence || !manifest) {
     return false;
   }
-  if (!context.observationIds.has(finding.requirement_id)) {
-    return isDeepStrictEqual(original, finding);
-  }
-  const { grade, trial } = context.subject;
-  const expected = expectedMtestObservationFinding({
-    requirement_id: finding.requirement_id,
-    evidence_directory: context.evidencePath,
-    issue_id: context.issueId,
-    scope: {
-      execution_id: grade.execution_id,
-      trial_id: trial.trial_id,
-      attempt: trial.attempt,
-    },
-    frozen: original,
-    receipts: context.receipts,
-  });
-  return isDeepStrictEqual(expected, finding);
-};
-
-const buildObservationContext = async (
-  subject: GradeSubject,
-  evidencePath: string,
-  manifest: JudgeEvidenceManifest,
-): Promise<ObservationContext> => {
-  const { directory, scenario, trial } = subject;
-  const observationIds = observationRequirementIds(scenario);
   const receipts = mtestObservationSourcesCollide(manifest.sources)
     ? undefined
-    : await readObservationReceipts(directory, evidencePath);
+    : await readObservationReceipts(directory, evidence.path);
   const issueId = mtestObservationIssueId({
     observation: 'observation' in scenario ? scenario.observation : undefined,
     agent_index: trial.coding_agent_index,
     repetition: trial.repetition,
   });
-  return { subject, observationIds, evidencePath, issueId, receipts };
+  return grade.checks.findings.every((finding) => {
+    const original = frozen.findings.find(
+      (entry) => entry.requirement_id === finding.requirement_id,
+    );
+    if (!original) {
+      return false;
+    }
+    if (!observationIds.has(finding.requirement_id)) {
+      return isDeepStrictEqual(original, finding);
+    }
+    const expected = expectedMtestObservationFinding({
+      requirement_id: finding.requirement_id,
+      evidence_directory: evidence.path,
+      issue_id: issueId,
+      scope: {
+        execution_id: grade.execution_id,
+        trial_id: trial.trial_id,
+        attempt: trial.attempt,
+      },
+      frozen: original,
+      receipts,
+    });
+    return isDeepStrictEqual(expected, finding);
+  });
 };
 
+/**
+ * Every frozen finding must survive byte-for-byte; only a `linear-observation` finding may
+ * differ, and then only as the deterministic recomputation from the staged receipts.
+ */
 const checksMatch = async (
-  subject: GradeSubject,
+  context: GradeContext,
   frozen: Grade['checks'],
   manifest: JudgeEvidenceManifest | undefined,
 ) => {
-  const { grade, scenario } = subject;
-  if (!sameChecksShape(frozen, grade)) {
+  if (!sameRequirements(frozen, context.grade.checks)) {
     return false;
   }
-  const observationIds = observationRequirementIds(scenario);
-  if (!observationIds.size) {
-    return isDeepStrictEqual(frozen, grade.checks);
-  }
-  const evidence = grade.basis?.evidence;
-  if (!evidence || !manifest) {
-    return false;
-  }
-  const context = await buildObservationContext(subject, evidence.path, manifest);
-  return grade.checks.findings.every((finding) =>
-    observationFindingMatches(finding, frozen, context),
+  const observationIds = new Set(
+    (context.scenario.requirements ?? [])
+      .filter((requirement) => requirement.kind === 'linear-observation')
+      .map((requirement) => requirement.id),
   );
+  if (!observationIds.size) {
+    return isDeepStrictEqual(frozen, context.grade.checks);
+  }
+  return observationFindingsMatch(context, frozen, { observationIds, manifest });
 };
 
-/** Resolves and verifies the pinned evidence package; `false` means the pin does not belong to this trial. */
-const verifyBasisEvidence = async (
-  subject: GradeSubject,
+/** Throws when the evidence snapshot changed or belongs to another trial. */
+const verifyGradeEvidence = async (
+  { directory, grade, trial }: GradeContext,
   basis: Basis,
-): Promise<VerifiedEvidence | false> => {
+): Promise<ReviewSnapshot | undefined> => {
   if (!basis.evidence) {
-    return {};
+    return undefined;
   }
-  const evidenceDirectory = await resolveEvidencePath(subject.directory, basis.evidence.path);
+  const evidenceDirectory = await resolveEvidencePath(directory, basis.evidence.path);
   const manifest = await verifyReviewEvidence(evidenceDirectory, basis.evidence.sha256);
-  if (
-    manifest.execution_id !== subject.grade.execution_id ||
-    manifest.trial_id !== subject.trial.trial_id
-  ) {
-    return false;
+  if (manifest.execution_id !== grade.execution_id || manifest.trial_id !== trial.trial_id) {
+    throw new Error('The evidence manifest belongs to another trial.');
   }
-  return { evidenceDirectory, manifest };
+  return { directory: evidenceDirectory, manifest };
 };
 
-const frozenChecksValid = async (
-  subject: GradeSubject,
+const frozenChecksMatch = async (
+  context: GradeContext,
   basis: Basis,
-  verified: VerifiedEvidence,
+  snapshot: ReviewSnapshot | undefined,
 ) => {
-  const { checks } = basis;
-  if (!checks) {
+  if (!basis.checks) {
     return true;
   }
-  const bytes = await readFile(await resolveEvidencePath(subject.directory, checks.path));
-  if (evidenceDigest(bytes) !== checks.sha256 || !basis.evidence) {
+  const bytes = await readFile(await resolveEvidencePath(context.directory, basis.checks.path));
+  if (evidenceDigest(bytes) !== basis.checks.sha256 || !basis.evidence) {
     return false;
   }
   const frozen = frozenChecksSchema.parse(parseJson(bytes.toString('utf8')));
@@ -166,88 +143,89 @@ const frozenChecksValid = async (
     frozen.task_execution_id === basis.task_execution_id &&
     frozen.task_outcome === basis.task_outcome &&
     frozen.evidence_sha256 === basis.evidence.sha256 &&
-    (await checksMatch(subject, frozen.checks, verified.manifest))
+    (await checksMatch(context, frozen.checks, snapshot?.manifest))
   );
 };
 
-type Judgment = NonNullable<Review['judgment']>;
-
-type CompletedAttempt = Extract<ReviewAttempt, { status: 'completed' }>;
-
-const attemptMatchesTrial = (attempt: CompletedAttempt, subject: GradeSubject, basis: Basis) =>
-  attempt.execution_id === subject.grade.execution_id &&
-  attempt.trial_id === subject.trial.trial_id &&
+const attemptMatchesTrial = (
+  attempt: CompletedAttempt,
+  { grade, trial }: GradeContext,
+  basis: Basis,
+) =>
+  attempt.execution_id === grade.execution_id &&
+  attempt.trial_id === trial.trial_id &&
   attempt.task_execution_id === basis.task_execution_id &&
   attempt.evidence_sha256 === basis.evidence?.sha256;
 
-const attemptMatchesReview = (attempt: CompletedAttempt, review: Review, judgment: Judgment) =>
-  attempt.attempt_id === judgment.attempt_id &&
-  attempt.judgment_id === judgment.judgment_id &&
+const attemptMatchesReview = (
+  attempt: CompletedAttempt,
+  review: GradeReview,
+  revision: ReviewRevision,
+) =>
+  attempt.attempt_id === revision.attempt_id &&
+  attempt.judgment_id === revision.judgment_id &&
   attempt.expectation_id === review.expectation_id &&
   attempt.expectation === review.expectation &&
   attempt.expectation_sha256 === evidenceDigest(review.expectation) &&
   attempt.judgment.grade === review.grade &&
   attempt.judgment.explanation === review.explanation;
 
-interface ReviewScope {
-  subject: GradeSubject;
-  basis: Basis;
-  verified: VerifiedEvidence;
-}
-
-const reviewValid = async ({ subject, basis, verified }: ReviewScope, review: Review) => {
-  const { judgment } = review;
-  if (!judgment) {
-    return true;
-  }
-  const bytes = await readFile(await resolveEvidencePath(subject.directory, judgment.path));
-  if (evidenceDigest(bytes) !== judgment.sha256) {
-    return false;
+const readCompletedAttempt = async (directory: string, revision: ReviewRevision) => {
+  const bytes = await readFile(await resolveEvidencePath(directory, revision.path));
+  if (evidenceDigest(bytes) !== revision.sha256) {
+    return undefined;
   }
   const attempt = reviewAttemptSchema.parse(parseJson(bytes.toString('utf8')));
+  return attempt.status === 'completed' ? attempt : undefined;
+};
+
+const reviewMatches = async (
+  context: GradeContext & { snapshot: ReviewSnapshot | undefined },
+  basis: Basis,
+  review: GradeReview,
+) => {
+  if (!review.judgment) {
+    return true;
+  }
+  const attempt = await readCompletedAttempt(context.directory, review.judgment);
   if (
-    attempt.status !== 'completed' ||
-    !attemptMatchesTrial(attempt, subject, basis) ||
-    !attemptMatchesReview(attempt, review, judgment)
+    !attempt ||
+    !attemptMatchesTrial(attempt, context, basis) ||
+    !attemptMatchesReview(attempt, review, review.judgment) ||
+    !context.snapshot
   ) {
     return false;
   }
-  const { manifest, evidenceDirectory } = verified;
-  if (!manifest || !evidenceDirectory) {
-    return false;
-  }
-  await validateReviewAgainstManifest(JSON.stringify(attempt.judgment), {
-    expectationId: review.expectation_id,
-    directory: evidenceDirectory,
-    manifest,
-  });
-  return true;
-};
-
-const validateBasis = async (subject: GradeSubject, basis: Basis) => {
-  const verified = await verifyBasisEvidence(subject, basis);
-  if (!verified) {
-    return false;
-  }
-  if (!(await frozenChecksValid(subject, basis, verified))) {
-    return false;
-  }
-  for (const review of subject.grade.reviews) {
-    if (!(await reviewValid({ subject, basis, verified }, review))) {
-      return false;
-    }
-  }
+  await validateReviewAgainstManifest(
+    JSON.stringify(attempt.judgment),
+    review.expectation_id,
+    context.snapshot,
+  );
   return true;
 };
 
 /** Reads validate pinned revisions; neither newer reviews nor feedback can replace them. */
-export const validateIndependentGrade = async (subject: GradeSubject) => {
-  const basis = subject.grade.basis;
-  if (!basis || basis.task_execution_id !== (subject.trial.harbor_trial_id ?? null)) {
+export const validateIndependentGrade = async (
+  directory: string,
+  grade: Grade,
+  { trial, scenario }: { trial: TrialRecord; scenario: EvalScenario },
+) => {
+  const basis = grade.basis;
+  if (!basis || basis.task_execution_id !== (trial.harbor_trial_id ?? null)) {
     return false;
   }
+  const context = { directory, grade, trial, scenario };
   try {
-    return await validateBasis(subject, basis);
+    const snapshot = await verifyGradeEvidence(context, basis);
+    if (!(await frozenChecksMatch(context, basis, snapshot))) {
+      return false;
+    }
+    for (const review of grade.reviews) {
+      if (!(await reviewMatches({ ...context, snapshot }, basis, review))) {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }

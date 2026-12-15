@@ -19,13 +19,15 @@ const frozenConfig = hostedEvalConfigSchema.parse({
   ...config,
   evaluation_id: id(2),
   env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' } },
-  agents: [
-    {
-      kind: 'opencode',
-      model: 'deepseek/deepseek-flash',
-      auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'opencode',
+        model: 'deepseek/deepseek-flash',
+        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+      },
+    ],
+  },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: config.scenarios.slice(0, 1),
 });

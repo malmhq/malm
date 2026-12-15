@@ -305,7 +305,7 @@ describe.skipIf(!dbUrl)(
         source_sha256: fixture.readySelection.sha256,
         settings_sha256: fixture.input.settings_sha256,
         reviewer_index: 0,
-        reviewer: fixture.readySource.config.agents[0],
+        reviewer: fixture.readySource.config.agents.trials[0],
         source: {
           kind: 'ready',
           scope: fixture.readySource.scope,

@@ -15,13 +15,15 @@ const configWith = (source: unknown, target: unknown = { kind: 'cli', command: '
     source,
     interface: target,
     env: { FIXTURE_KEY: { kind: 'env', from_env: 'FIXTURE_KEY' } },
-    agents: [
-      {
-        kind: 'claude',
-        model: 'claude-sonnet-5-5',
-        auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
-      },
-    ],
+    agents: {
+      trials: [
+        {
+          kind: 'claude',
+          model: 'claude-sonnet-5-5',
+          auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
+        },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {

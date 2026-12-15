@@ -17,19 +17,21 @@ import { runtimeImagesSchema } from '../../packages/eval-contracts/src/platform/
 import { exportImage } from './runtime-images.ts';
 
 const config: Pick<EvalConfig, 'agents'> = {
-  agents: [
-    {
-      kind: 'claude',
-      model: 'anthropic/claude-sonnet-4',
-      auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
-    },
-    { kind: 'codex', model: 'openai/gpt-5.5', auth: { kind: 'api-key', key_env: 'BUILD_ONLY' } },
-    {
-      kind: 'opencode',
-      model: 'deepseek/deepseek-flash',
-      auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'claude',
+        model: 'anthropic/claude-sonnet-4',
+        auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
+      },
+      { kind: 'codex', model: 'openai/gpt-5.5', auth: { kind: 'api-key', key_env: 'BUILD_ONLY' } },
+      {
+        kind: 'opencode',
+        model: 'deepseek/deepseek-flash',
+        auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
+      },
+    ],
+  },
 };
 
 type Entry = { kind: 'agent' | 'judge'; installations: string[]; reference: string };
@@ -72,7 +74,7 @@ const buildAgentImages = async (work: string, platform: string): Promise<Entry[]
 /** The Cloud catalog carries one reviewer image per agent kind; reuse its recipe. */
 const buildReviewerImages = async (): Promise<Entry[]> => {
   const entries: Entry[] = [];
-  for (const reviewer of config.agents) {
+  for (const reviewer of config.agents.trials) {
     const { clientVersion, image: reference } = await reviewRuntimeRecipe(reviewer);
     await prepareReviewRuntime(reviewer);
     entries.push({

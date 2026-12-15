@@ -6,20 +6,7 @@ import { createPhaseAdmission } from './phase-admission.ts';
 import { hostRequestSchema, type HostRequest, type ModelAdmission } from './host-request.schema.ts';
 import { createTaskReviewQueue } from './task-reviews.ts';
 
-type Run = { directory: string; record: EvalRunRecord };
-
-type AdmissionState = {
-  run: Run;
-  signal: AbortSignal;
-  admission: ReturnType<typeof createPhaseAdmission>;
-  requests: Map<string, ModelAdmission>;
-  phases: Map<string, 'task' | 'debrief'>;
-  retired: Map<string, string>;
-  observe: (event: ControllerAgentActivity) => void;
-  currentTrial: (execution: string) => Promise<TrialRecord>;
-};
-
-const currentTrialOf = async (directory: string, execution: string) => {
+const currentTrial = async (directory: string, execution: string) => {
   const trial = (await readTrialRecords(directory)).find(
     (entry) => entry.harbor_trial_id === execution,
   );
@@ -29,12 +16,22 @@ const currentTrialOf = async (directory: string, execution: string) => {
   return trial;
 };
 
+type AdmissionState = {
+  run: { directory: string; record: EvalRunRecord };
+  signal: AbortSignal;
+  admission: ReturnType<typeof createPhaseAdmission>;
+  requests: Map<string, ModelAdmission>;
+  phases: Map<string, 'task' | 'debrief'>;
+  retired: Map<string, string>;
+  observe: (event: ControllerAgentActivity) => void;
+};
+
 const admitModel = async (
   state: AdmissionState,
   event: Extract<HostRequest, { event: 'model_admit' }>,
   requestId: string,
 ): Promise<JsonValue> => {
-  const { run, signal, requests } = state;
+  const { signal, requests } = state;
   const request: ModelAdmission = {
     trial: event.harbor_trial_id,
     controller: new AbortController(),
@@ -42,8 +39,8 @@ const admitModel = async (
   };
   requests.set(requestId, request);
   try {
-    const trial = await state.currentTrial(event.harbor_trial_id);
-    const agent = run.record.config.agents[trial.coding_agent_index];
+    const trial = await currentTrial(state.run.directory, event.harbor_trial_id);
+    const agent = state.run.record.config.agents.trials[trial.coding_agent_index];
     if (!agent) {
       throw new Error('The task agent is missing.');
     }
@@ -70,11 +67,12 @@ const releaseModel = async (
   state: AdmissionState,
   event: Extract<HostRequest, { event: 'model_release' | 'model_cancel' }>,
 ): Promise<JsonValue> => {
-  const request = state.requests.get(event.admission_id);
+  const { requests, phases, retired } = state;
+  const request = requests.get(event.admission_id);
   if (
     !request &&
     event.event === 'model_cancel' &&
-    state.retired.get(event.admission_id) === event.harbor_trial_id
+    retired.get(event.admission_id) === event.harbor_trial_id
   ) {
     return {};
   }
@@ -83,19 +81,19 @@ const releaseModel = async (
   }
   request.controller.abort();
   await request.release?.();
-  const phase = state.phases.get(event.admission_id);
+  const phase = phases.get(event.admission_id);
   if (phase) {
     state.observe({ harbor_trial_id: event.harbor_trial_id, phase, active: false });
   }
-  state.phases.delete(event.admission_id);
-  state.requests.delete(event.admission_id);
-  state.retired.set(event.admission_id, event.harbor_trial_id);
+  phases.delete(event.admission_id);
+  requests.delete(event.admission_id);
+  retired.set(event.admission_id, event.harbor_trial_id);
   return {};
 };
 
 /** One coordinator under the caller's run lock; handoffs wait for capture, never for model work. */
 export const createAutomaticJudgeCoordinator = (input: {
-  run: { directory: string; record: EvalRunRecord };
+  run: AdmissionState['run'];
   concurrency: number;
   environment: NodeJS.ProcessEnv;
   secrets?: string[];
@@ -125,7 +123,6 @@ export const createAutomaticJudgeCoordinator = (input: {
     admission.stop(error);
     controller.abort(error);
   };
-  const currentTrial = (execution: string) => currentTrialOf(run.directory, execution);
   const taskReviews = createTaskReviewQueue({ ...input, signal });
   const state: AdmissionState = {
     run,
@@ -135,7 +132,6 @@ export const createAutomaticJudgeCoordinator = (input: {
     phases,
     retired,
     observe,
-    currentTrial,
   };
   const handleRequest = async (value: JsonValue, requestId: string): Promise<JsonValue> => {
     const event = hostRequestSchema.parse(value);
@@ -145,7 +141,7 @@ export const createAutomaticJudgeCoordinator = (input: {
     if (event.event === 'model_release' || event.event === 'model_cancel') {
       return releaseModel(state, event);
     }
-    await taskReviews.ready(event, await currentTrial(event.harbor_trial_id));
+    await taskReviews.ready(event, await currentTrial(run.directory, event.harbor_trial_id));
     return {};
   };
   return {

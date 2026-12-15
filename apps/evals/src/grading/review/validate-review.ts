@@ -31,17 +31,13 @@ export const verifyReviewEvidence = async (directory: string, snapshotHash: stri
 };
 
 type SubmittedReview = z.infer<typeof independentJudgmentSchema>;
-type ReviewCitation = SubmittedReview['evidence'][number];
 type ManifestSource = Extract<JudgeEvidenceManifest['sources'][number], { status: 'available' }>;
+type Citation = SubmittedReview['evidence'][number];
 
-/** Where a submitted review is checked: its expectation, the evidence directory and the manifest. */
-export interface ReviewContext {
-  expectationId: string;
-  directory: string;
-  manifest: JudgeEvidenceManifest;
-}
+/** The verified evidence directory and its manifest that a review cites. */
+export type ReviewSnapshot = { directory: string; manifest: JudgeEvidenceManifest };
 
-const checkLineCitation = (line: number, source: ManifestSource, bytes: Buffer) => {
+const checkLineCitation = (source: ManifestSource, bytes: Buffer, line: number) => {
   if (source.format === 'binary') {
     throw new Error('Line citations require a textual source.');
   }
@@ -63,7 +59,7 @@ const pointerStep = (value: JsonValue, key: string) => {
   return isJsonObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
 };
 
-const checkPointerCitation = (pointer: string, source: ManifestSource, bytes: Buffer) => {
+const checkPointerCitation = (source: ManifestSource, bytes: Buffer, pointer: string) => {
   if (
     source.format !== 'json' ||
     (pointer !== '' && !pointer.startsWith('/')) ||
@@ -81,16 +77,16 @@ const checkPointerCitation = (pointer: string, source: ManifestSource, bytes: Bu
   }
 };
 
-const checkCitation = (citation: ReviewCitation, source: ManifestSource, bytes: Buffer) => {
+const checkCitation = (source: ManifestSource, bytes: Buffer, citation: Citation) => {
   if (citation.line !== null) {
-    checkLineCitation(citation.line, source, bytes);
+    checkLineCitation(source, bytes, citation.line);
   }
   if (citation.pointer !== null) {
-    checkPointerCitation(citation.pointer, source, bytes);
+    checkPointerCitation(source, bytes, citation.pointer);
   }
 };
 
-const checkCitedSources = (review: SubmittedReview, manifest: JudgeEvidenceManifest) => {
+const checkCitedSourcesAvailable = (review: SubmittedReview, manifest: JudgeEvidenceManifest) => {
   for (const citation of review.evidence) {
     const source = manifest.sources.find((item) => item.source_id === citation.source_id);
     if (!source || source.status !== 'available') {
@@ -99,41 +95,44 @@ const checkCitedSources = (review: SubmittedReview, manifest: JudgeEvidenceManif
   }
 };
 
-const validateAgainstManifest = async (review: SubmittedReview, context: ReviewContext) => {
-  if (review.expectation_id !== context.expectationId) {
+const validateAgainstManifest = async (
+  review: SubmittedReview,
+  expectationId: string,
+  { directory, manifest }: ReviewSnapshot,
+) => {
+  if (review.expectation_id !== expectationId) {
     throw new Error('The reviewer returned a different expectation ID.');
   }
-  checkCitedSources(review, context.manifest);
-  for (const source of context.manifest.sources) {
+  checkCitedSourcesAvailable(review, manifest);
+  for (const source of manifest.sources) {
     const citations = review.evidence.filter((item) => item.source_id === source.source_id);
     if (source.status !== 'available' || citations.length === 0) {
       continue;
     }
-    const bytes = await readFile(await resolveEvidencePath(context.directory, source.path));
+    const bytes = await readFile(await resolveEvidencePath(directory, source.path));
     for (const citation of citations) {
-      checkCitation(citation, source, bytes);
+      checkCitation(source, bytes, citation);
     }
   }
   return review;
 };
 
-/** Validate the complete frozen snapshot and a fresh submission against the reviewer schema. */
-export const validateIndependentReview = async (
-  raw: string,
-  context: Omit<ReviewContext, 'manifest'> & { snapshotHash: string },
-) => {
-  const manifest = await verifyReviewEvidence(context.directory, context.snapshotHash);
-  return validateIndependentSubmission(raw, {
-    expectationId: context.expectationId,
-    directory: context.directory,
-    manifest,
-  });
-};
-
 /** Validate a fresh submission against an already verified snapshot manifest. */
-export const validateIndependentSubmission = (raw: string, context: ReviewContext) =>
-  validateAgainstManifest(independentJudgmentSubmissionSchema.parse(parseJson(raw)), context);
+export const validateIndependentSubmission = (
+  raw: string,
+  expectationId: string,
+  snapshot: ReviewSnapshot,
+) =>
+  validateAgainstManifest(
+    independentJudgmentSubmissionSchema.parse(parseJson(raw)),
+    expectationId,
+    snapshot,
+  );
 
 /** Validate a retained version-5 review, including JSON-pointer citations. */
-export const validateReviewAgainstManifest = async (raw: string, context: ReviewContext) =>
-  validateAgainstManifest(independentJudgmentSchema.parse(parseJson(raw)), context);
+export const validateReviewAgainstManifest = async (
+  raw: string,
+  expectationId: string,
+  snapshot: ReviewSnapshot,
+) =>
+  validateAgainstManifest(independentJudgmentSchema.parse(parseJson(raw)), expectationId, snapshot);

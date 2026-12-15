@@ -25,7 +25,7 @@ export type ReviewLoop = {
   executionOptions: ReviewRunOptions;
   effective: number;
   redact: (value: string) => string;
-  runtimeFor: (reviewer: Selection['config']['agents'][number]) => Promise<ReviewRuntime>;
+  runtimeFor: (reviewer: Selection['config']['agents']['trials'][number]) => Promise<ReviewRuntime>;
   groups: TrialWork[][];
   cursor: number;
   recoveryError: RecoveryError | undefined;

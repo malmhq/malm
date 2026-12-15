@@ -89,7 +89,9 @@ export const finalizeExecution = async (run: ExecutionState) => {
   failIncompleteExecution(run, finalized);
   // A plan interruption replaces only an incomplete-trial failure, never a
   // thrown Harbor/Docker failure.
-  const interruption = await selectPlanInterruptionFailure(execution.directory, run.authMethod, {
+  const interruption = await selectPlanInterruptionFailure({
+    directory: execution.directory,
+    config: run.config,
     failure: run.failure,
     trials: finalized.trials,
     reviewFailed: Boolean(run.review?.failure),

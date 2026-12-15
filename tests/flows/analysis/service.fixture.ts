@@ -104,6 +104,6 @@ export const executionResources = {
   cpu_millis: 1000,
   memory_mib: 3072,
   disk_mib: 4096,
-  pids: 256,
+  pids: 448,
   timeout_seconds: 120,
 };

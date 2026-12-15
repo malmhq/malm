@@ -241,7 +241,7 @@ export const analysisFixture = async (directory: string) => {
       sha256: parentEncoded.hash,
     },
   });
-  const analyst = frozen.agents[0];
+  const analyst = frozen.agents.trials[0];
   if (!analyst) {
     throw new Error('Fixture analyst missing.');
   }

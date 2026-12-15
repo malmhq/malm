@@ -1,4 +1,10 @@
-import { evalAgentSchema, type EvalAgent } from '@malm/eval-contracts';
+import {
+  evalAgentSchema,
+  evalModelAgents,
+  evalReviewerAgent,
+  type EvalAgent,
+  type EvalConfig,
+} from '@malm/eval-contracts';
 import type { ReviewSelectionOptions, ReviewerChoice } from './review-options.schema.ts';
 
 const defaults = {
@@ -7,22 +13,15 @@ const defaults = {
   opencode: 'deepseek/deepseek-v4-pro',
 };
 
-const openCodeClient = (entry: EvalAgent) => {
-  const provider = entry.model.split('/')[0];
-  if (provider === 'openai') {
-    return 'codex';
-  }
-  return provider === 'anthropic' ? 'claude' : null;
-};
-
-/** OpenCode credentials for a hosted provider also grant access to that provider's own client. */
-const withProviderAccess = (configured: EvalAgent[]) => {
+/** OpenCode credentials for OpenAI or Anthropic also give the native client access. */
+const reviewAccess = (configured: EvalAgent[]): EvalAgent[] => {
   const access = [...configured];
   for (const entry of configured) {
     if (entry.kind !== 'opencode') {
       continue;
     }
-    const client = openCodeClient(entry);
+    const provider = entry.model.split('/')[0];
+    const client = provider === 'openai' ? 'codex' : provider === 'anthropic' ? 'claude' : null;
     if (client && !configured.some((item) => item.kind === client)) {
       access.push(
         evalAgentSchema.parse({
@@ -52,16 +51,13 @@ const credential = (entries: EvalAgent[]) => {
   return distinct.values().next().value;
 };
 
-const overrideModel = (options: ReviewSelectionOptions, selected: EvalAgent) => {
-  if (options.model !== undefined) {
-    return options.model;
-  }
-  return selected.kind === 'opencode' && !selected.model.startsWith('deepseek/')
+const overrideModel = (selected: EvalAgent, options: ReviewSelectionOptions) =>
+  options.model ??
+  (selected.kind === 'opencode' && !selected.model.startsWith('deepseek/')
     ? selected.model
-    : defaults[selected.kind];
-};
+    : defaults[selected.kind]);
 
-const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions) => {
+const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions): ReviewerChoice => {
   const candidates = access.filter((entry) =>
     options.codingAgent
       ? entry.kind === options.codingAgent
@@ -76,46 +72,24 @@ const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions) 
       'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
     );
   }
-  const model = overrideModel(options, selected);
+  const model = overrideModel(selected, options);
   if (selected.kind === 'opencode' && model.split('/')[0] !== selected.model.split('/')[0]) {
     throw new Error('An OpenCode review override must use the configured credential provider.');
   }
-  return [choice({ ...selected, model }, 'explicit')];
+  return choice({ ...selected, model }, 'explicit');
 };
 
-const defaultReviewers = (access: EvalAgent[], task: EvalAgent) => {
-  const choices: ReviewerChoice[] = [];
-  for (const client of ['codex', 'claude', 'opencode'] as const) {
-    const entry = credential(
-      access.filter(
-        (item) =>
-          item.kind === client && (client !== 'opencode' || item.model.startsWith('deepseek/')),
-      ),
-    );
-    if (entry) {
-      choices.push(choice({ ...entry, model: defaults[client] }, 'default'));
-    }
-  }
-  choices.push(choice(task, 'task-model'));
-  return choices.filter(
-    (entry, index) =>
-      choices.findIndex(
-        (other) => JSON.stringify(other.reviewer) === JSON.stringify(entry.reviewer),
-      ) === index,
-  );
-};
-
-/** Review models are independent of the task matrix; credentials retain their configured billing method. */
+/** The reviewer eval.json names, else the trial's own agent; an explicit review option overrides it. */
 export const selectReviewers = (
-  configured: EvalAgent[],
+  config: Pick<EvalConfig, 'agents'>,
   task: EvalAgent,
   options: ReviewSelectionOptions,
 ): ReviewerChoice[] => {
-  const access = withProviderAccess(configured);
   if (options.codingAgent || options.model) {
-    return explicitReviewer(access, options);
+    return [explicitReviewer(reviewAccess(evalModelAgents(config)), options)];
   }
-  return defaultReviewers(access, task);
+  // eval.json names the reviewer, or the trial's own agent reviews: nothing else is chosen.
+  return [choice(evalReviewerAgent(config, task), 'task-model')];
 };
 
 export const reviewConcurrency = (choices: ReviewerChoice[][], configured: number) =>

@@ -362,7 +362,7 @@ describe('the canary evals the suite starts from', () => {
     const loaded = await loadSuiteEvals(canaryDirectory);
     expect(loaded.map((entry) => entry.pick.check)).toStrictEqual(['passing', 'failing', 'mcp']);
     for (const entry of loaded) {
-      expect(entry.config.agents[0]?.kind).toBe('claude');
+      expect(entry.config.agents.trials[0]?.kind).toBe('claude');
       expect(entry.config.interface.kind).toBe(entry.pick.interfaceKind);
       expect(entry.config.settings).toStrictEqual({ concurrency: 1, repetitions: 1 });
       expect(entry.config.source?.kind).toBe('npm');

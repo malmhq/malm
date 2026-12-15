@@ -20,16 +20,18 @@
     "kind": "plugin",
     "format": "claude"
   },
-  "agents": [
-    {
-      "kind": "claude",
-      "model": "claude-sonnet-5-5",
-      "auth": {
-        "kind": "api-key",
-        "key_env": "ANTHROPIC_API_KEY"
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "kind": "api-key",
+          "key_env": "ANTHROPIC_API_KEY"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "ANTHROPIC_API_KEY": {
       "kind": "env",

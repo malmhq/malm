@@ -42,7 +42,7 @@ test('saved traces regrade offline, persist exact findings and explain order in 
       created_at: '2026-10-03T12:00:00Z',
       config: {
         ...config,
-        agents: [config.agents[1]],
+        agents: { trials: [config.agents.trials[1]] },
         settings: { repetitions: 1, concurrency: 1 },
         scenarios: [scenario],
       },

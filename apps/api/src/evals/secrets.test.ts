@@ -22,7 +22,9 @@ const config = mtestEvalConfigSchema.parse({
     MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' },
     EXAMPLE_TOKEN: { secret: 'example', id, revision: 1 },
   },
-  agents: [{ kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'MODEL_KEY' } }],
+  agents: {
+    trials: [{ kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'MODEL_KEY' } }],
+  },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: [
     {

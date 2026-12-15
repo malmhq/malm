@@ -230,13 +230,15 @@ test(
         },
         source: { kind: 'npm', package: 'grading-fixture', version: '1.0.0' },
         interface: { kind: 'plugin', commands: ['example'] },
-        agents: [
-          {
-            kind: 'claude',
-            model: 'claude-fixture',
-            auth: { kind: 'api-key', key_env: 'GRADING_KEY' },
-          },
-        ],
+        agents: {
+          trials: [
+            {
+              kind: 'claude',
+              model: 'claude-fixture',
+              auth: { kind: 'api-key', key_env: 'GRADING_KEY' },
+            },
+          ],
+        },
         env: { GRADING_KEY: { kind: 'env', from_env: 'GRADING_KEY' } },
         settings: { repetitions: 1, concurrency: 1 },
         scenarios: [scenario],
