@@ -101,7 +101,7 @@ breaks its one-call limit. It is not wired into `pnpm suite:sandbox` yet.
 
 Start it, then export the model origin before `malm server up`. The controller
 accepts `CONTROLLER_LOCAL_MODEL_URL` (set from `MALM_LOCAL_MODEL_URL`) only on a
-local install; a plain `http` origin without a path.
+local install; a plain `http` origin without a path. It sends the stored model key to that address, so use it only for the fake.
 
 ```sh
 node tests/acceptance/sandbox-suite/fake-model.ts 8787 &
