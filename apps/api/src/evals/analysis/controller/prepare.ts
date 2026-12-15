@@ -1,12 +1,21 @@
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { analysisArtifactLimits, checkpointFileSchema, trialForId } from '@malm/eval-contracts';
+import {
+  analysisArtifactLimits,
+  analysisTrialsSchema,
+  checkpointFileSchema,
+  trialForId,
+} from '@malm/eval-contracts';
 import { freezeAnalysisInput, reserveAnalysisPublication } from '../controller.ts';
 import { stageAnalysisInputs } from './inputs.ts';
 import { analysisIntentSchema, analysisPreparedSchema } from './controller.schema.ts';
 import { runtimeRecord } from './runtime.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
-import { optionalControllerFact, saveControllerFact } from '../../executions/controller/state.ts';
+import {
+  optionalControllerFact,
+  readControllerFact,
+  saveControllerFact,
+} from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
 
@@ -37,9 +46,6 @@ const frozenAnalysisInput = async (job: AnalysisJob, observed: ObservedAnalysis)
       directory: job.directory,
       signal: job.prepareSignal,
     });
-    if (Buffer.byteLength(JSON.stringify(invocation)) > 900 * 1024) {
-      throw new Error('Analysis source metadata exceeds the durable input-record allowance.');
-    }
     frozen = { invocation, artifact_sha256: job.row.artifact_sha256 };
     await saveControllerFact(path, frozen);
   }
@@ -62,7 +68,8 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
   );
   controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   const prepared = await runtimeRecord(job.directory, 'prepared.json', analysisPreparedSchema);
-  const first = frozen.invocation.trials[0];
+  const first = (await readControllerFact(join(job.directory, 'trials.json'), analysisTrialsSchema))
+    .trials[0];
   const anchor =
     first && trialForId(job.row.execution_id, job.row.source.config, first.entry.trial_id);
   if (!prepared || !first || !anchor) {

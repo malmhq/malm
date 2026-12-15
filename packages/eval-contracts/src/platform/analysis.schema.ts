@@ -201,6 +201,14 @@ export const analysisCapturedTrialSchema = z
     baseline: controllerSavedTrialCheckpointSchema.nullable(),
   })
   .strict();
+/** Per-trial metadata is too large for the bounded stdin record; it lives in `trials.json` beside the staged files. */
+export const analysisTrialsSchema = z
+  .object({
+    trials: z.array(analysisCapturedTrialSchema).min(1).max(analysisInputLimits.attempts),
+    unavailable: z.array(controllerResultEntrySchema).max(analysisInputLimits.attempts),
+    inventory: analysisInventorySchema,
+  })
+  .strict();
 export const analysisPreparationSchema = z
   .object({
     protocol: z.literal('analysis_prepare_v1'),
@@ -213,10 +221,8 @@ export const analysisPreparationSchema = z
     reviewer: evalAgentSchema,
     source: z.union([controllerExecutionCheckpointSchema, analysisReadySourceSchema]),
     config: hostedEvalConfigSchema,
-    trials: z.array(analysisCapturedTrialSchema).min(1).max(analysisInputLimits.attempts),
-    unavailable: z.array(controllerResultEntrySchema).max(analysisInputLimits.attempts),
-    /** Absent on frozen inputs created before the verified inventory contract. */
-    inventory: analysisInventorySchema.optional(),
+    /** Digest of the exact bytes of `trials.json` in `directory`. */
+    trials_sha256: sha256Schema,
   })
   .strict();
 export const analysisExecutionSchema = analysisPreparationSchema
