@@ -213,9 +213,9 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
   },
   {
     id: 'review',
-    label: 'review and analysis',
+    label: 'analysis',
     evalName: 'claude-cli-npm',
-    expected: 'review accepted (exit 0), analysis completed',
+    expected: 'analysis completed',
   },
   {
     id: 'failing',
@@ -272,7 +272,6 @@ export type Observation = {
   readonly leftoverSandboxes: number | null;
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
   readonly attemptsSeen: number | null;
-  readonly reviewExit: number | null;
   readonly analysisState: string | null;
 };
 
@@ -283,7 +282,6 @@ export const emptyObservation = (): Observation => ({
   evidenceProblems: null,
   leftoverSandboxes: null,
   attemptsSeen: null,
-  reviewExit: null,
   analysisState: null,
 });
 
@@ -303,7 +301,7 @@ const rerunVerdict = (observed: Observation): Verdict =>
 const evidenceVerdict = (observed: Observation): Verdict =>
   (observed.evidenceProblems?.length ?? 1) === 0 ? 'ok' : 'bad';
 const reviewVerdict = (observed: Observation): Verdict =>
-  observed.reviewExit === 0 && observed.analysisState === 'completed' ? 'ok' : 'bad';
+  observed.analysisState === 'completed' ? 'ok' : 'bad';
 const leftoverVerdict = (observed: Observation): Verdict =>
   observed.leftoverSandboxes === 0 ? 'ok' : 'bad';
 

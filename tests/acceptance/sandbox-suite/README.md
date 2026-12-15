@@ -10,8 +10,9 @@ model tokens, starts the Compose server and must never run in CI.
 
 - **Passing trial.** The canary `claude-cli-npm` eval run to completion;
   `execution results --check` must exit `0`.
-- **Review and analysis.** Malm's own `execution review` for the passing-trial
-  execution must be accepted (exit `0`) and its analysis must reach `completed`.
+- **Analysis.** Malm's own analysis of the passing-trial execution must reach
+  `completed`. The canary has no unresolved expectation, so `execution review`
+  has nothing to review there.
 - **Failing trial.** The canary `claude-fail-call-limit`; `--check` must exit
   `2`, not `3`.
 - **MCP trial.** The canary `claude-mcp-stdio-npm`; `--check` must exit `0`.

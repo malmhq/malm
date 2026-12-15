@@ -426,17 +426,6 @@ export const downloadEvidence = async (
   return { files: result.data.files };
 };
 
-/** Malm's own review of the saved trials; the new request waits for settled grades. */
-export const reviewExecution = async (loop: MalmLoop, trial: TrialIds): Promise<ResultsOutcome> => {
-  const outcome = await malmCommand(loop, {
-    label: 'execution-review',
-    args: [...accountArguments(), 'execution', 'review', ...executionArguments(trial)],
-    cwd: loop.repoRoot,
-    useApiKey: true,
-  });
-  return { code: outcome.code, failure: outcome.code === 0 ? null : describeFailure(outcome) };
-};
-
 /** The analysis state `execution results` reports, polled until it is final or the deadline passes. */
 export const waitForAnalysis = async (loop: MalmLoop, trial: TrialIds): Promise<string> => {
   const deadline = Date.now() + loop.timeoutMs;

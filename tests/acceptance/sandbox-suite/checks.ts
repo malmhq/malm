@@ -14,7 +14,6 @@ import {
   executeEvaluation,
   executionStatus,
   resultsCheck,
-  reviewExecution,
   waitForAnalysis,
   setupEvaluation,
   waitForSettled,
@@ -329,7 +328,7 @@ const rowsForPassing = async (
   ];
 };
 
-/** Malm's own review, then the analysis the passing execution produced. */
+/** The analysis Malm ran on the passing execution; the canary has nothing for `execution review`. */
 const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
   if (outcome.resultsExit !== 0) {
     return toRow(run, {
@@ -339,13 +338,11 @@ const rowForReview = async (run: SuiteContext, outcome: PassingOutcome): Promise
     });
   }
   try {
-    const review = await reviewExecution(run.loop, outcome.trial);
-    await waitForSettled(run.loop, outcome.trial);
     const analysisState = await waitForAnalysis(run.loop, outcome.trial);
     return toRow(run, {
       check: checkOf(run, 'review'),
-      observed: { ...emptyObservation(), reviewExit: review.code, analysisState },
-      actual: `review ${review.failure ?? 'accepted'}, analysis ${analysisState}`,
+      observed: { ...emptyObservation(), analysisState },
+      actual: `analysis ${analysisState}`,
     });
   } catch (error) {
     return toRow(run, {
