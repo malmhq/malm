@@ -14,9 +14,11 @@ test('the runtime child redacts each token of a delivered plan login by value', 
   });
   await writeFile(login, whole + '\n');
   try {
-    const { secrets } = await prepareExecutionEnvironment(directory, config, [], {}, undefined, [
-      { file: login },
-    ]);
+    const { secrets } = await prepareExecutionEnvironment(directory, config, {
+      attempts: [],
+      assigned: {},
+      planLogins: [{ file: login }],
+    });
     expect(secrets).toStrictEqual(expect.arrayContaining([whole, 'access-sentinel']));
     // Labels are not secrets: records legitimately say `chatgpt-plan`.
     expect(secrets).not.toContain('chatgpt');

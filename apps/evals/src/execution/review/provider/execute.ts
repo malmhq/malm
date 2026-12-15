@@ -45,6 +45,7 @@ const adapterRequest = async (
       labels: options.provider.labels,
       model_secret: options.provider.model_secret,
     },
+    sandbox_provider: options.provider.provider,
     key_file: options.provider.key_file,
     ...(input.planLogin ? { plan_login_file: input.planLogin } : {}),
     session_id: options.provider.session_id,

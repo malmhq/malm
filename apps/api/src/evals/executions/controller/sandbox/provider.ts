@@ -35,6 +35,7 @@ const kill = async (
   const confirmed = await providerControl.kill(config, {
     provider: operation.provider,
     sandboxId,
+    labels: operation.labels,
     ...(keyFile ? { keyFile } : {}),
   });
   if (!confirmed) {

@@ -2,6 +2,24 @@ import { CliError } from '../../../errors.ts';
 import { ApiHttpError, unsupportedCliVersion } from '../../client.ts';
 import { shellArgument } from '../../../presentation.ts';
 
+type SetupConflictRecovery = {
+  evaluationId?: string;
+  firstCreate?: boolean;
+  evaluationDeleted?: boolean;
+  nextArgv?: string[];
+};
+
+const conflictHint = (recovery: SetupConflictRecovery) => {
+  if (recovery.firstCreate) {
+    return 'Repeat setup with the evaluation that matches this configuration.';
+  }
+  if (recovery.evaluationDeleted) {
+    return 'Remove the .malm/eval.lock.json entry for this configuration, then run malm eval setup without --evaluation to create a new evaluation.';
+  }
+  const id = recovery.evaluationId ?? '<id>';
+  return `Read the newer cloud definition with malm eval show --evaluation ${id} before removing the .malm/eval.lock.json entry, then run malm eval setup --evaluation ${id} to update the existing evaluation.`;
+};
+
 /**
  * The cloud revision or stored definition no longer agrees with the local
  * receipt or lock entry. `firstCreate: true` marks a first create, where no
@@ -10,15 +28,7 @@ import { shellArgument } from '../../../presentation.ts';
  * server no longer returns. `nextArgv` overrides the read-first recovery with
  * the caller's account-scoped command.
  */
-export const setupConflict = (
-  message: string,
-  recovery: {
-    evaluationId?: string;
-    firstCreate?: boolean;
-    evaluationDeleted?: boolean;
-    nextArgv?: string[];
-  } = {},
-) => {
+export const setupConflict = (message: string, recovery: SetupConflictRecovery = {}) => {
   // A revision conflict means someone else changed the cloud definition. The
   // next action must read it before the lock entry goes away, or a retry of the
   // same command loops on the same conflict.
@@ -30,89 +40,136 @@ export const setupConflict = (
   return new CliError({
     code: 'SETUP_CONFLICT',
     message,
-    hint: recovery.firstCreate
-      ? 'Repeat setup with the evaluation that matches this configuration.'
-      : recovery.evaluationDeleted
-        ? 'Remove the .malm/eval.lock.json entry for this configuration, then run malm eval setup without --evaluation to create a new evaluation.'
-        : `Read the newer cloud definition with malm eval show --evaluation ${recovery.evaluationId ?? '<id>'} before removing the .malm/eval.lock.json entry, then run malm eval setup --evaluation ${recovery.evaluationId ?? '<id>'} to update the existing evaluation.`,
+    hint: conflictHint(recovery),
     ...(nextArgv ? { details: { next_action: { argv: nextArgv, cwd: process.cwd() } } } : {}),
   });
 };
 
-export const setupFailure = (
-  error: unknown,
-  context: {
-    stage: string;
-    config: string;
-    pending?: string;
-    argv: string[];
-    input?: string;
-    index?: number;
-  },
+type SetupFailureContext = {
+  stage: string;
+  config: string;
+  pending?: string;
+  argv: string[];
+  input?: string;
+  index?: number;
+};
+
+const lostResponseHint =
+  'If creation lost its response, locate the existing definition with malm eval list and add --evaluation <id>.';
+
+// A resume that cannot match the receipt repeats SETUP_SCOPE_INVALID; the way
+// out is deleting the local receipt, which discards the unfinished request.
+const isMismatched = (cause: CliError | null, pending: string | undefined) =>
+  cause?.code === 'SETUP_SCOPE_INVALID' && pending !== undefined;
+
+/** The hint a recognised setup failure carries, or undefined when the failure has none. */
+const knownFailureHint = (cause: CliError, pending: string | undefined) => {
+  if (cause.code === 'SETUP_SCOPE_INVALID' && pending !== undefined) {
+    return `${cause.hint}. To discard the unfinished request instead, delete the retained setup receipt at ${pending}, then repeat setup without --resume. ${lostResponseHint}`;
+  }
+  if (cause.code === 'SETUP_CONFLICT') {
+    // Resuming a retained receipt repeats the same conflict; a conflict must also
+    // name the receipt so the user can clear it before the conflict-free retry.
+    return pending
+      ? `${cause.hint} Delete the retained setup receipt at ${pending} before repeating setup.`
+      : cause.hint;
+  }
+  // A held guard is a local prerequisite: resuming before it clears repeats the
+  // same error, so its "delete the guard" hint must reach the user unchanged.
+  return cause.code === 'SETUP_LOCKED' ? cause.hint : undefined;
+};
+
+const failureHint = (cause: CliError | null, context: SetupFailureContext, next: string[]) => {
+  const known = cause ? knownFailureHint(cause, context.pending) : undefined;
+  if (known) {
+    return known;
+  }
+  if (context.pending) {
+    return `Resume the original setup: ${next.map(shellArgument).join(' ')}. ${lostResponseHint}`;
+  }
+  return cause?.hint ?? 'Correct the local prerequisite or account access, then repeat setup.';
+};
+
+const authenticateNextAction = (cause: CliError | null, stage: string) => {
+  if (stage === 'authenticate' && cause?.details?.['next_action']) {
+    return cause.details['next_action'];
+  }
+  return undefined;
+};
+
+const conflictNextAction = (cause: CliError | null) =>
+  cause?.code === 'SETUP_CONFLICT' ? cause.details?.['next_action'] : undefined;
+
+const failureNextAction = (
+  cause: CliError | null,
+  context: SetupFailureContext,
+  next: string[],
 ) => {
+  const keepsArgv = cause?.code === 'SETUP_CONFLICT' || isMismatched(cause, context.pending);
+  return (
+    authenticateNextAction(cause, context.stage) ??
+    conflictNextAction(cause) ?? { argv: keepsArgv ? context.argv : next, cwd: process.cwd() }
+  );
+};
+
+const inputDetails = (context: SetupFailureContext) =>
+  context.input === undefined
+    ? {}
+    : { input_path: context.input, input_index: context.index ?? null };
+
+const submissionOutcome = (rejected: boolean, pending: string | undefined) => {
+  if (rejected) {
+    return 'rejected';
+  }
+  return pending ? 'uncertain' : 'not_submitted';
+};
+
+const failureDetails = (
+  cause: CliError | null,
+  context: SetupFailureContext,
+  outcome: { rejected: boolean; next: string[] },
+) => ({
+  ...cause?.details,
+  stage: context.stage,
+  config_path: context.config,
+  ...inputDetails(context),
+  outcome: submissionOutcome(outcome.rejected, context.pending),
+  ...(context.pending ? { receipt_path: context.pending } : {}),
+  next_action: failureNextAction(cause, context, outcome.next),
+});
+
+const isRejected = (api: ApiHttpError | null) =>
+  api !== null && api.status >= 400 && api.status < 500 && api.status !== 408;
+
+const failureCode = (api: ApiHttpError | null) =>
+  isRejected(api) ? 'SETUP_REJECTED' : 'SETUP_INCOMPLETE';
+
+const failureDefinition = (
+  api: ApiHttpError | null,
+  cause: CliError | null,
+  context: SetupFailureContext,
+) => {
+  const next = context.pending ? [...context.argv, '--resume'] : context.argv;
+  return {
+    message: cause?.message ?? 'Setup did not finish; the cause is not yet known.',
+    hint: failureHint(cause, context, next),
+    retryable: cause?.retryable ?? false,
+    details: {
+      ...failureDetails(cause, context, { rejected: isRejected(api), next }),
+      ...(api ? { cause_code: api.code, status: api.status } : {}),
+    },
+  };
+};
+
+export const setupFailure = (error: unknown, context: SetupFailureContext) => {
   if (unsupportedCliVersion(error)) {
     return error;
   }
-  const api = error instanceof ApiHttpError;
-  const rejected = api && error.status >= 400 && error.status < 500 && error.status !== 408;
+  const api = error instanceof ApiHttpError ? error : null;
   const cause = error instanceof CliError ? error : null;
-  const conflict = cause?.code === 'SETUP_CONFLICT' ? cause : null;
-  // A held guard is a local prerequisite: resuming before it clears repeats the
-  // same error, so its "delete the guard" hint must reach the user unchanged.
-  const locked = cause?.code === 'SETUP_LOCKED' ? cause : null;
-  const next = context.pending ? [...context.argv, '--resume'] : context.argv;
-  const pendingHint = `Resume the original setup: ${next.map(shellArgument).join(' ')}. If creation lost its response, locate the existing definition with malm eval list and add --evaluation <id>.`;
-  // Resuming a retained receipt repeats the same conflict; a conflict must also
-  // name the receipt so the user can clear it before the conflict-free retry.
-  const conflictHint =
-    conflict && context.pending
-      ? `Delete the retained setup receipt at ${context.pending} before repeating setup.`
-      : null;
-  // A resume that cannot match the receipt repeats SETUP_SCOPE_INVALID; the way
-  // out is deleting the local receipt, which discards the unfinished request.
-  const mismatched =
-    cause?.code === 'SETUP_SCOPE_INVALID' && context.pending !== undefined
-      ? { hint: cause.hint, receipt: context.pending }
-      : null;
-  const hint = mismatched
-    ? `${mismatched.hint}. To discard the unfinished request instead, delete the retained setup receipt at ${mismatched.receipt}, then repeat setup without --resume. If creation lost its response, locate the existing definition with malm eval list and add --evaluation <id>.`
-    : conflict
-      ? conflictHint
-        ? `${conflict.hint} ${conflictHint}`
-        : conflict.hint
-      : locked
-        ? locked.hint
-        : context.pending
-          ? pendingHint
-          : (cause?.hint ?? 'Correct the local prerequisite or account access, then repeat setup.');
-  const definition = {
-    message: cause?.message ?? 'Setup did not finish; the cause is not yet known.',
-    hint,
-    retryable: cause?.retryable ?? false,
-    details: {
-      ...cause?.details,
-      stage: context.stage,
-      config_path: context.config,
-      ...(context.input === undefined
-        ? {}
-        : { input_path: context.input, input_index: context.index ?? null }),
-      outcome: rejected ? 'rejected' : context.pending ? 'uncertain' : 'not_submitted',
-      ...(context.pending ? { receipt_path: context.pending } : {}),
-      next_action:
-        context.stage === 'authenticate' && cause?.details?.['next_action']
-          ? cause.details['next_action']
-          : (conflict?.details?.['next_action'] ?? {
-              argv: conflict || mismatched ? context.argv : next,
-              cwd: process.cwd(),
-            }),
-      ...(api ? { cause_code: error.code, status: error.status } : {}),
-    },
-  };
+  const definition = failureDefinition(api, cause, context);
   if (cause && !api) {
     return new CliError({ ...definition, code: cause.code }, 'external');
   }
-  return new CliError({
-    ...definition,
-    code: rejected ? 'SETUP_REJECTED' : 'SETUP_INCOMPLETE',
-  });
+  return new CliError({ ...definition, code: failureCode(api) });
 };

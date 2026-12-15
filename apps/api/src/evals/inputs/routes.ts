@@ -168,14 +168,12 @@ const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) =>
       }
       const transfer = `${String(Date.now() + 180000)}~${randomUUID()}`;
       await withTenant(request, async (client, org) =>
-        reserveTransfer(
-          client,
-          org.id,
-          params.planId,
-          262144 + plan.files.reduce((sum, file) => sum + file.bytes, 0),
-          transfer,
-          plan.files.length * 3 + 2,
-        ),
+        reserveTransfer(client, {
+          orgId: org.id,
+          uploadId: params.planId,
+          bytes: 262144 + plan.files.reduce((sum, file) => sum + file.bytes, 0),
+          operations: plan.files.length * 3 + 2,
+        }),
       );
       const cancelled = requestTransferSignal(request, reply);
       try {

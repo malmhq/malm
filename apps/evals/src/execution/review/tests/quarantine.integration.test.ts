@@ -11,6 +11,37 @@ import type { ReviewExecutionInput } from '../review-runtime.schema.ts';
 const execute = promisify(execFile);
 const image = process.env['MALM_JUDGE_TEST_IMAGE'];
 
+const recoveryHandles = (error: string | null | undefined) => ({
+  container: error?.match(/container (malm-reviewer-[\w-]+)/u)?.[1] ?? '',
+  scratch: error?.match(/scratch directory (\S+) and container/u)?.[1] ?? '',
+});
+
+const restoreTemporaryDirectory = (original: string | undefined) => {
+  if (original === undefined) {
+    delete process.env['TMPDIR'];
+  } else {
+    process.env['TMPDIR'] = original;
+  }
+};
+
+const removeFixtures = async (
+  docker: string,
+  fixtures: { container: string; network: string; images: string[]; directories: string[] },
+) => {
+  if (fixtures.container) {
+    await execute(docker, ['rm', '--force', fixtures.container]);
+  }
+  if (fixtures.network) {
+    await execute(docker, ['network', 'rm', fixtures.network]);
+  }
+  for (const fixtureImage of fixtures.images) {
+    await execute(docker, ['image', 'rm', fixtureImage]).catch(() => undefined);
+  }
+  for (const directory of fixtures.directories) {
+    await rm(directory, { recursive: true, force: true });
+  }
+};
+
 test.skipIf(!image)(
   'an unconfirmed API-key reviewer stop preserves its recovery state',
   async () => {
@@ -67,8 +98,7 @@ catch(error) { process.stderr.write(error.stderr??''); process.exit(error.status
         schema: { type: 'object' },
       };
       const result = await executeReview(input);
-      container = result.error?.match(/container (malm-reviewer-[\w-]+)/u)?.[1] ?? '';
-      scratch = result.error?.match(/scratch directory (\S+) and container/u)?.[1] ?? '';
+      ({ container, scratch } = recoveryHandles(result.error));
       expect.assert(container && scratch);
       expect({
         status: result.status,
@@ -125,22 +155,13 @@ catch(error) { process.stderr.write(error.stderr??''); process.exit(error.status
       expect(interrupted.error ?? '').toMatch(/adapter exited unsuccessfully/u);
     } finally {
       process.env['PATH'] = originalPath;
-      if (originalTemporary === undefined) {
-        delete process.env['TMPDIR'];
-      } else {
-        process.env['TMPDIR'] = originalTemporary;
-      }
-      if (container) {
-        await execute(docker, ['rm', '--force', container]);
-      }
-      if (network) {
-        await execute(docker, ['network', 'rm', network]);
-      }
-      await execute(docker, ['image', 'rm', fixtureImage]).catch(() => undefined);
-      await execute(docker, ['image', 'rm', baseImage]).catch(() => undefined);
-      for (const directory of [scratch, root].filter(Boolean)) {
-        await rm(directory, { recursive: true, force: true });
-      }
+      restoreTemporaryDirectory(originalTemporary);
+      await removeFixtures(docker, {
+        container,
+        network,
+        images: [fixtureImage, baseImage],
+        directories: [scratch, root].filter(Boolean),
+      });
     }
   },
   90000,

@@ -177,7 +177,11 @@ test('a watch that outlives its access token refreshes once and keeps polling', 
     // A token of its own: refreshed keys are remembered for the life of the process.
     const saved = storeLoopbackProfile(origin, 'mcli_at_watch');
     const account = await loadAccount(loopbackOptions(origin));
-    const poll = () => requestApiJson(account.origin, account.key, '/v1/me', accountIdentitySchema);
+    const poll = () =>
+      requestApiJson(
+        { origin: account.origin, key: account.key, path: '/v1/me' },
+        accountIdentitySchema,
+      );
     expect(await poll()).toStrictEqual(userIdentity);
     // The hour passes mid-watch: the server now refuses the first access token.
     spent.add('mcli_at_watch');
@@ -212,7 +216,11 @@ test('parallel requests on a spent token share one refresh even when the save fa
     storeLoopbackProfile(origin, 'mcli_at_parallel');
     boundary.save.mockRejectedValue(new Error('keychain unavailable'));
     const account = await loadAccount(loopbackOptions(origin));
-    const poll = () => requestApiJson(account.origin, account.key, '/v1/me', accountIdentitySchema);
+    const poll = () =>
+      requestApiJson(
+        { origin: account.origin, key: account.key, path: '/v1/me' },
+        accountIdentitySchema,
+      );
     expect(await Promise.all([poll(), poll(), poll()])).toStrictEqual([
       userIdentity,
       userIdentity,
@@ -245,9 +253,7 @@ test('a sign-in replaced by another organization mid-command is refused, not fol
     });
     spent.add('mcli_at_org_a');
     const error = await requestApiJson(
-      account.origin,
-      account.key,
-      '/v1/me',
+      { origin: account.origin, key: account.key, path: '/v1/me' },
       accountIdentitySchema,
     ).catch((value: unknown) => value);
     expect(error).toMatchObject({ code: 'CREDENTIAL_CHANGED' });

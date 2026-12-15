@@ -144,12 +144,7 @@ const harness = async (options: {
   const requests: string[] = [];
   let download = false;
   let cookie = '';
-  let releaseFrame: (() => void) | undefined;
-  const frameGate = options.holdFrame
-    ? new Promise<void>((resolve) => {
-        releaseFrame = resolve;
-      })
-    : null;
+  const frameGate = options.holdFrame ? Promise.withResolvers<void>() : null;
   await browser.setCookie({
     name: '__session',
     value: 'secret',
@@ -189,7 +184,7 @@ const harness = async (options: {
           })
           .catch(() => {});
       if (frameGate) {
-        frameGate.then(() => respond()).catch(() => {});
+        frameGate.promise.then(() => respond()).catch(() => {});
       } else {
         respond().catch(() => {});
       }
@@ -203,7 +198,7 @@ const harness = async (options: {
     requests,
     servedDownload: () => download,
     readerCookie: () => cookie,
-    releaseFrame: () => releaseFrame?.(),
+    releaseFrame: () => frameGate?.resolve(),
     close: () => browser.close(),
   };
 };
@@ -420,16 +415,15 @@ globalThis.maliciousResults = results;
     if (!results) {
       throw new Error('The malicious frame did not record its results.');
     }
-    expect(results.cookieRead?.ok).toBe(false);
-    expect(results.cookieRead?.error).toBe('SecurityError');
-    expect(results.cookieWrite?.ok).toBe(false);
-    expect(results.cookieWrite?.error).toBe('SecurityError');
-    expect(results.parentDocument?.ok).toBe(false);
-    expect(results.parentDocument?.error).toBe('SecurityError');
-    expect(results.localStorage?.ok).toBe(false);
-    expect(results.localStorage?.error).toBe('SecurityError');
-    expect(results.documentDomain?.ok).toBe(false);
-    expect(results.documentDomain?.error).toBe('SecurityError');
+    for (const name of [
+      'cookieRead',
+      'cookieWrite',
+      'parentDocument',
+      'localStorage',
+      'documentDomain',
+    ] as const) {
+      expect(results[name]).toMatchObject({ ok: false, error: 'SecurityError' });
+    }
     expect(results.windowOpen?.value ?? 'null').toBe('null');
     expect(results.postMessage?.value).toBe('sent');
     expect(page.url()).toBe(readerUrl);

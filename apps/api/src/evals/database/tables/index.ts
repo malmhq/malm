@@ -17,6 +17,7 @@ export const malmSchemaComplete = pgTable(
 );
 
 export * from './auth.ts';
+export * from './auth-schema.ts';
 export * from './organizations.ts';
 export * from './secrets.ts';
 export * from './sandbox-selections.ts';

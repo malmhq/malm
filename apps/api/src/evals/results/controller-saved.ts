@@ -20,22 +20,48 @@ import { capturePrefix } from '../execution-workers/evidence/allocation.ts';
 
 export const controllerSavedKey = (
   scope: z.infer<typeof controllerActionClaimSchema>,
-  trialId: string,
-  attempt: number,
+  trial: { trial_id: string; attempt: number },
   hash: string,
 ) =>
-  `${capturePrefix({ org_id: scope.org_id, evaluation_id: scope.evaluation_id, id: scope.execution_id })}/controller-saved/${scope.request_id}/${trialId}/${String(attempt)}/${hash}/manifest.json`;
+  `${capturePrefix({ org_id: scope.org_id, evaluation_id: scope.evaluation_id, id: scope.execution_id })}/controller-saved/${scope.request_id}/${trial.trial_id}/${String(trial.attempt)}/${hash}/manifest.json`;
+
+type SavedResultScope = {
+  org: string;
+  evaluation: string;
+  execution: string;
+  trial: string;
+  attempt: number;
+  gradeId: string;
+};
+type SavedResultRow = z.infer<typeof controllerSavedResultRowSchema>;
+
+const savedScopeDiffers = (head: SavedResultRow['outcome'], scope: SavedResultScope) =>
+  head.org_id !== scope.org ||
+  head.evaluation_id !== scope.evaluation ||
+  head.execution_id !== scope.execution ||
+  head.grade_id !== scope.gradeId ||
+  head.trial_id !== scope.trial ||
+  head.attempt !== scope.attempt;
+
+const savedRevisionDiffers = (row: SavedResultRow, scope: SavedResultScope) => {
+  const { trial, attempt } = scope;
+  const head = row.outcome;
+  return (
+    savedScopeDiffers(head, scope) ||
+    head.source_sha256 !== row.native_checkpoint.sha256 ||
+    canonicalJson(toJsonValue(head.checkpoint)).hash !==
+      canonicalJson(toJsonValue(row.checkpoint)).hash ||
+    row.checkpoint.key !==
+      controllerSavedKey(head, { trial_id: trial, attempt }, row.checkpoint.sha256)
+  );
+};
 
 /** Historical saved revisions keep their own immutable SQL acknowledgement. */
 export const readControllerSavedResultRow = async (
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-  trial: string,
-  attempt: number,
-  gradeId: string,
+  scope: SavedResultScope,
 ) => {
+  const { org, evaluation, execution, trial, attempt, gradeId } = scope;
   const result =
     await client.execute(sql`SELECT e.config AS config,s.preparation AS candidate,e.inputs AS input_manifest,g.native_checkpoint,g.checkpoint,g.outcome,g.grade_id AS grade_id
     FROM malm.trial_actions g JOIN malm.executions e ON e.org_id=g.org_id AND e.id=g.execution_id
@@ -47,19 +73,7 @@ export const readControllerSavedResultRow = async (
     throw new ApiError(404, 'NOT_FOUND', 'Saved grading revision not found.');
   }
   const row = controllerSavedResultRowSchema.parse(result.rows[0]);
-  const head = row.outcome;
-  if (
-    head.org_id !== org ||
-    head.evaluation_id !== evaluation ||
-    head.execution_id !== execution ||
-    head.grade_id !== gradeId ||
-    head.trial_id !== trial ||
-    head.attempt !== attempt ||
-    head.source_sha256 !== row.native_checkpoint.sha256 ||
-    canonicalJson(toJsonValue(head.checkpoint)).hash !==
-      canonicalJson(toJsonValue(row.checkpoint)).hash ||
-    row.checkpoint.key !== controllerSavedKey(head, trial, attempt, row.checkpoint.sha256)
-  ) {
+  if (savedRevisionDiffers(row, scope)) {
     throw new ApiError(
       409,
       'GRADE_SCOPE_INVALID',
@@ -72,13 +86,14 @@ export const readControllerSavedResultRow = async (
   };
 };
 
-export const readControllerSavedMetadata = async <S extends z.ZodType<object>>(
-  store: ObjectStore,
-  bucket: string,
-  ref: z.infer<typeof checkpointReferenceSchema>,
-  schema: S,
-  signal: AbortSignal,
-): Promise<z.infer<S>> => {
+export const readControllerSavedMetadata = async <S extends z.ZodType<object>>(request: {
+  store: ObjectStore;
+  bucket: string;
+  ref: z.infer<typeof checkpointReferenceSchema>;
+  schema: S;
+  signal: AbortSignal;
+}): Promise<z.infer<S>> => {
+  const { store, bucket, ref, schema, signal } = request;
   if (ref.bytes > savedCheckpointLimits.metadata) {
     throw new ApiError(409, 'GRADE_TOO_LARGE', 'Saved metadata exceeds its bound.');
   }
@@ -104,35 +119,57 @@ export const readControllerSavedMetadata = async <S extends z.ZodType<object>>(
   }
 };
 
-export const readControllerSavedCheckpoint = async (
-  store: ObjectStore,
-  bucket: string,
-  row: Awaited<ReturnType<typeof readControllerSavedResultRow>>,
-  signal: AbortSignal,
-) => {
-  const manifest = await readControllerSavedMetadata(
-    store,
-    bucket,
-    row.checkpoint,
-    controllerSavedTrialCheckpointSchema,
-    signal,
-  );
+type SavedManifest = z.infer<typeof controllerSavedTrialCheckpointSchema>;
+
+type Hashable = Parameters<typeof toJsonValue>[0];
+const sameHash = (left: Hashable, right: Hashable) =>
+  canonicalJson(toJsonValue(left)).hash === canonicalJson(toJsonValue(right)).hash;
+
+const manifestSourceDiffers = (manifest: SavedManifest, row: SavedResultRow) => {
   const head = row.outcome;
   const original = manifest.source;
-  const grade = `grades/${head.trial_id}/${row.grade_id}.json`;
-  if (
-    canonicalJson(toJsonValue(controllerActionClaimSchema.strip().parse(manifest))).hash !==
-      canonicalJson(toJsonValue(controllerActionClaimSchema.strip().parse(head))).hash ||
+  return (
     manifest.source_checkpoint.sha256 !== head.source_sha256 ||
     original.trial_id !== head.trial_id ||
     original.attempt !== head.attempt ||
     original.config_sha256 !== canonicalJson(toJsonValue(row.config)).hash ||
     original.input_sha256 !== row.input_manifest.sha256 ||
-    original.preparation_sha256 !== canonicalJson(toJsonValue(row.candidate)).hash ||
+    original.preparation_sha256 !== canonicalJson(toJsonValue(row.candidate)).hash
+  );
+};
+
+const manifestGradeDiffers = (manifest: SavedManifest, row: SavedResultRow) => {
+  const head = row.outcome;
+  const grade = `grades/${head.trial_id}/${row.grade_id}.json`;
+  return (
     manifest.attempt.grade !== grade ||
     manifest.files.find((f) => f.path === grade)?.sha256 !== head.grade_sha256 ||
-    canonicalJson(toJsonValue(manifest.attempt.judge_state ?? null)).hash !==
-      canonicalJson(toJsonValue(head.judge_state ?? null)).hash
+    !sameHash(manifest.attempt.judge_state ?? null, head.judge_state ?? null)
+  );
+};
+
+export const readControllerSavedCheckpoint = async (request: {
+  store: ObjectStore;
+  bucket: string;
+  row: SavedResultRow & { prefix: string };
+  signal: AbortSignal;
+}) => {
+  const { store, bucket, row, signal } = request;
+  const manifest = await readControllerSavedMetadata({
+    store,
+    bucket,
+    ref: row.checkpoint,
+    schema: controllerSavedTrialCheckpointSchema,
+    signal,
+  });
+  const head = row.outcome;
+  if (
+    !sameHash(
+      controllerActionClaimSchema.strip().parse(manifest),
+      controllerActionClaimSchema.strip().parse(head),
+    ) ||
+    manifestSourceDiffers(manifest, row) ||
+    manifestGradeDiffers(manifest, row)
   ) {
     throw new ApiError(
       409,

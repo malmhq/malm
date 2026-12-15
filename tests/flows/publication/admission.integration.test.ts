@@ -10,7 +10,7 @@ import {
   publishDefinitionSchema,
 } from '@malm/eval-contracts';
 import { createPublicReportReader } from '../../../apps/api/src/evals/publication/reader.ts';
-import { admitPublication } from '../../../apps/api/src/evals/publication/service.ts';
+import { admitPublication } from '../../../apps/api/src/evals/publication/admission.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { openDatabase, type Database } from '../../../apps/api/src/database/connection.ts';
 import { config as fixtureConfig } from '../../../apps/evals/src/execution/rerun.fixture.ts';
@@ -119,16 +119,12 @@ describe.skipIf(!dbUrl)('publication admission and the public read path', () => 
   ) =>
     api.transaction(async (client) => {
       await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
-      return admitPublication(
-        client,
-        organization,
-        { kind: 'api-key', id: keyId },
-        {
-          definition: true,
-          p: { id: evaluationId, evaluationId },
-          approval,
-        },
-      );
+      return admitPublication(client, organization, {
+        actor: { kind: 'api-key', id: keyId },
+        definition: true,
+        p: { id: evaluationId, evaluationId },
+        approval,
+      });
     });
 
   test('a slug another publication already holds is refused with 409 PUBLICATION_SLUG_IMMUTABLE', async () => {

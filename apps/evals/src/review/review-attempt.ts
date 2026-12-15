@@ -8,15 +8,33 @@ import type { ReviewerChoice } from '../grading/review/review-options.schema.ts'
 import { saveReviewAttempt } from '../storage/review/review-storage.ts';
 import type { prepareReviewEvidence } from './prepare-review-evidence.ts';
 
-export const createReviewAttempt = async (
-  selection: Awaited<ReturnType<typeof selectSavedReviews>>,
-  review: Awaited<ReturnType<typeof selectSavedReviews>>['reviews'][number],
-  evidence: Awaited<ReturnType<typeof prepareReviewEvidence>>[number],
-  choice: ReviewerChoice,
-  effective: number,
-  previous?: ReviewAttempt,
-  retry?: 'validation',
+const selectionPosition = (
+  previous: ReviewAttempt | undefined,
+  retry: 'validation' | undefined,
 ) => {
+  if (!previous) {
+    return 0;
+  }
+  return retry ? previous.selection.position : previous.selection.position + 1;
+};
+
+export const createReviewAttempt = async ({
+  selection,
+  review,
+  evidence,
+  choice,
+  effective,
+  previous,
+  retry,
+}: {
+  selection: Awaited<ReturnType<typeof selectSavedReviews>>;
+  review: Awaited<ReturnType<typeof selectSavedReviews>>['reviews'][number];
+  evidence: Awaited<ReturnType<typeof prepareReviewEvidence>>[number];
+  choice: ReviewerChoice;
+  effective: number;
+  previous?: ReviewAttempt;
+  retry?: 'validation';
+}) => {
   const id = randomUUID();
   const directory = join(evidence.directory, 'attempts', id);
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -41,11 +59,7 @@ export const createReviewAttempt = async (
     reviewer: choice.reviewer,
     selection: {
       source: choice.source,
-      position: previous
-        ? retry
-          ? previous.selection.position
-          : previous.selection.position + 1
-        : 0,
+      position: selectionPosition(previous, retry),
       previous_attempt_id: previous?.attempt_id ?? null,
       fallback_reason: previous && 'error' in previous ? previous.error.message : null,
       ...(retry ? { retry } : {}),

@@ -24,13 +24,11 @@ const synchronize = async (context: SetupContext, accountOptions: AccountOptions
   const prepared = await prepareOperation(context, account);
   let { operation } = prepared;
   progress.stage = 'save_definition';
-  const saved = await syncDefinition(
-    account,
-    operation,
-    options.resume,
-    options.evaluation,
-    prepared.previous === undefined,
-  );
+  const saved = await syncDefinition(account, operation, {
+    resume: options.resume,
+    recoveryId: options.evaluation,
+    firstCreate: prepared.previous === undefined,
+  });
   operation = {
     ...operation,
     stage: 'inputs',
@@ -38,19 +36,17 @@ const synchronize = async (context: SetupContext, accountOptions: AccountOptions
     expected_revision: saved.revision,
   };
   await writeLocalJson(source.pending, toJsonValue(operation));
-  const reference = await uploadInputs(
-    account,
-    operation,
+  const reference = await uploadInputs(account, operation, {
     files,
-    async (id) => {
+    savePlan: async (id) => {
       operation.upload_id = id;
       await writeLocalJson(source.pending, toJsonValue(operation));
     },
-    (next, input) => {
+    progress: (next, input) => {
       progress.stage = next;
       progress.activeInput = input;
     },
-  );
+  });
   progress.stage = 'save_lock';
   progress.activeInput = undefined;
   await assertConfigUnchanged(source);

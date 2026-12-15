@@ -5,6 +5,26 @@ import {
   forwardedJudgeNonceSchema,
 } from '../../execution/review/forwarding/model.schema.ts';
 
+type Binding = ReturnType<typeof reviewModelBindingsSchema.parse>[number];
+type Seen = { names: Set<string>; values: Set<string>; pairs: Set<string> };
+
+const isDistinctAssignedAttempt = (
+  work: AssignedReview,
+  seen: Seen,
+  { binding, nonce }: { binding: Binding; nonce: string },
+) => {
+  const pair = `${binding.trial_id}:${String(binding.attempt)}`;
+  const assigned = work.trials.some(
+    (trial) => trial.trial_id === binding.trial_id && trial.attempt === binding.attempt,
+  );
+  if (!assigned || !forwardedJudgeNonceSchema.safeParse(nonce).success) {
+    return false;
+  }
+  return (
+    !seen.names.has(binding.credential_env) && !seen.values.has(nonce) && !seen.pairs.has(pair)
+  );
+};
+
 /** Forwarded reviewer credentials are unique nonces for the exact assigned trial attempts. */
 export const assignedReviewCredentials = (
   work: AssignedReview,
@@ -14,30 +34,18 @@ export const assignedReviewCredentials = (
     return undefined;
   }
   const bindings = reviewModelBindingsSchema.parse(options.modelCredentials);
-  const names = new Set<string>(),
-    values = new Set<string>(),
-    pairs = new Set<string>();
+  const seen: Seen = { names: new Set(), values: new Set(), pairs: new Set() };
   if (bindings.length !== work.trials.length) {
     throw new Error('Each assigned review trial requires one forwarding binding.');
   }
   for (const binding of bindings) {
     const nonce = options.environment[binding.credential_env];
-    const pair = `${binding.trial_id}:${String(binding.attempt)}`;
-    if (
-      !work.trials.some(
-        (trial) => trial.trial_id === binding.trial_id && trial.attempt === binding.attempt,
-      ) ||
-      !forwardedJudgeNonceSchema.safeParse(nonce).success ||
-      !nonce ||
-      names.has(binding.credential_env) ||
-      values.has(nonce) ||
-      pairs.has(pair)
-    ) {
+    if (!nonce || !isDistinctAssignedAttempt(work, seen, { binding, nonce })) {
       throw new Error('Reviewer forwarding bindings must belong to distinct assigned attempts.');
     }
-    names.add(binding.credential_env);
-    values.add(nonce);
-    pairs.add(pair);
+    seen.names.add(binding.credential_env);
+    seen.values.add(nonce);
+    seen.pairs.add(`${binding.trial_id}:${String(binding.attempt)}`);
   }
   return bindings;
 };

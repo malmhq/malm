@@ -128,10 +128,9 @@ test('the recovery hint names the first trial whose final verdict is incomplete'
     execution: ids.execution,
     check: true,
   });
+  const resultPagesPath: unknown = expect.stringContaining('/execution/result-pages?baseline=');
   expect(boundary.request).toHaveBeenCalledWith(
-    account.origin,
-    undefined,
-    expect.stringContaining('/execution/result-pages?baseline='),
+    expect.objectContaining({ origin: account.origin, path: resultPagesPath }),
     expect.anything(),
     expect.objectContaining({}),
   );

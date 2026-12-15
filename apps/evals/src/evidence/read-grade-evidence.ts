@@ -42,8 +42,7 @@ const readRecording = async (input: {
   const recorded = await readCliInvocations(
     input.directory,
     join(input.root, harborEvidenceLayout.taskAgentDirectory, 'cli-invocations'),
-    cliCommands,
-    input.active,
+    { command: cliCommands, active: input.active },
   );
   // The recorder is authoritative for a completed trial: a shell command can be
   // shadowed or its own trajectory rewritten, while the wrapper's retained
@@ -115,21 +114,19 @@ export const readGradingEvidence = async (
   const active = trial.status === 'running' || trial.status === 'queued';
   const target = execution.config.interface;
   const [calls, files] = await Promise.all([
-    readCallObservations(
+    readCallObservations({
       directory,
-      join(root, harborEvidenceLayout.taskTrajectory),
+      path: join(root, harborEvidenceLayout.taskTrajectory),
       target,
       active,
-      agent.kind,
-      execution.candidate,
-    ),
-    readFileObservations(
-      directory,
-      join(root, harborEvidenceLayout.taskArtifacts),
-      scenario.requirements ?? [],
-      execution.candidate.runtime.working_directory,
+      agent: agent.kind,
+      candidate: execution.candidate,
+    }),
+    readFileObservations(directory, join(root, harborEvidenceLayout.taskArtifacts), {
+      requirements: scenario.requirements ?? [],
+      workingDirectory: execution.candidate.runtime.working_directory,
       active,
-    ),
+    }),
   ]);
   const completed = trial.status === 'completed';
   const recording = await readRecording({ directory, root, target, active, completed });

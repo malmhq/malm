@@ -80,12 +80,10 @@ export const finalizeExecution = async (run: ExecutionState) => {
     execution.record.grading_errors.push(...(await run.review.settle()));
     run.status = run.review.failure ? 'failed' : run.status;
   }
-  const finalized = await finalizeTrials(
-    execution.directory,
-    run.scheduled,
-    run.status,
-    run.harborLaunched,
-  );
+  const finalized = await finalizeTrials(execution.directory, run.scheduled, {
+    status: run.status,
+    harborLaunched: run.harborLaunched,
+  });
   run.secondaryErrors.push(...finalized.errors);
   keepCompletedExecution(run, finalized);
   failIncompleteExecution(run, finalized);

@@ -38,16 +38,15 @@ const jsonArtifact = async <T extends z.ZodType>(
     throw apiClientError('RESULT_INCOMPLETE', 'Required result metadata is missing or oversized.');
   }
   const chunks: Uint8Array[] = [];
-  await artifactBytes(
-    context.account,
-    `${context.root}/artifacts/${String(index)}`,
-    file,
-    (chunk) => {
+  await artifactBytes(context.account, {
+    path: `${context.root}/artifacts/${String(index)}`,
+    expected: file,
+    consume: (chunk) => {
       chunks.push(chunk);
       return Promise.resolve();
     },
-    read.signal,
-  );
+    signal: read.signal,
+  });
   return schema.parse(parseJson(Buffer.concat(chunks).toString('utf8')));
 };
 

@@ -90,6 +90,99 @@ export const fileObservationSchema = z
   })
   .strict();
 
+type ObservationSet = { shell: ShellSubmission[]; cli: CliObservation[] };
+
+const shellNeedsLimitation = (shell: ShellSubmission) =>
+  ['invalid', 'unsupported'].includes(shell.interpretation) && !shell.limitations.length;
+
+const shellIsIncomplete = (shell: ShellSubmission) =>
+  !shell.evidence.length || shell.interpretation === 'pending' || shellNeedsLimitation(shell);
+
+const hasDuplicates = (ids: string[]) => new Set(ids).size !== ids.length;
+
+const commonCliRules: [(call: CliObservation) => boolean, string][] = [
+  [(call) => !call.evidence.length, 'A candidate command must reference its original evidence.'],
+  [
+    (call) => (call.exit_attribution.status === 'known') !== (call.exit_code !== null),
+    'A known exit requires an exit code; an unknown exit must not contain one.',
+  ],
+  [
+    (call) =>
+      call.output_attribution.status === 'unknown' &&
+      (call.output !== null || call.output_complete || call.json_valid !== null),
+    'Unknown output must not contain an attributed value or completeness/JSON claims.',
+  ],
+  [
+    (call) =>
+      call.execution.status === 'unknown' &&
+      (call.exit_code !== null || call.output_attribution.status === 'known'),
+    'Unconfirmed execution cannot have an attributed process exit or output.',
+  ],
+];
+
+const rangeOutsideShell = (call: CliObservation, shell: ShellSubmission) =>
+  call.source_end <= call.source_start || call.source_end > (shell.command?.length ?? 0);
+
+const executionUnconfirmed = (call: CliObservation, shell: ShellSubmission) =>
+  call.execution.status === 'known' && (shell.state !== 'completed' || call.command.includes(null));
+
+const shellCliMessages = (call: CliObservation, shell: ShellSubmission | undefined): string[] => {
+  if (!shell) {
+    return ['The candidate command references a missing shell submission.'];
+  }
+  return [
+    ...(rangeOutsideShell(call, shell)
+      ? ['The candidate command range must be inside its parent shell text.']
+      : []),
+    ...(executionUnconfirmed(call, shell)
+      ? ['Confirmed execution requires a completed shell result and resolved command arguments.']
+      : []),
+  ];
+};
+
+const recorderCliMessages = (call: CliObservation): string[] =>
+  call.shell_call_id !== null || call.command.includes(null)
+    ? ['Recorder observations require resolved arguments and no inferred shell association.']
+    : [];
+
+const cliMessages = (call: CliObservation, shell: ShellSubmission | undefined): string[] => [
+  ...commonCliRules.filter(([failed]) => failed(call)).map(([, message]) => message),
+  ...(call.source === 'recorder' ? recorderCliMessages(call) : shellCliMessages(call, shell)),
+];
+
+const checkObservationConsistency = (observations: ObservationSet, context: z.RefinementCtx) => {
+  if (hasDuplicates(observations.shell.map((shell) => shell.id))) {
+    context.addIssue({
+      code: 'custom',
+      path: ['shell'],
+      message: 'Shell submission IDs must be unique.',
+    });
+  }
+  for (const [index, shell] of observations.shell.entries()) {
+    if (shellIsIncomplete(shell)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['shell', index],
+        message:
+          'Every shell submission needs evidence and a completed interpretation or a specific limitation.',
+      });
+    }
+  }
+  if (hasDuplicates(observations.cli.map((call) => call.id))) {
+    context.addIssue({
+      code: 'custom',
+      path: ['cli'],
+      message: 'Candidate-command IDs must be unique.',
+    });
+  }
+  for (const [index, call] of observations.cli.entries()) {
+    const shell = observations.shell.find((entry) => entry.id === call.shell_call_id);
+    for (const message of cliMessages(call, shell)) {
+      context.addIssue({ code: 'custom', path: ['cli', index], message });
+    }
+  }
+};
+
 /** Source readers supply facts, never check verdicts. Null means unknown, not zero. */
 export const gradingObservationsSchema = z
   .object({
@@ -109,84 +202,7 @@ export const gradingObservationsSchema = z
     limitations: z.array(z.string()),
   })
   .strict()
-  .superRefine((observations, context) => {
-    const ids = observations.shell.map((shell) => shell.id);
-    if (new Set(ids).size !== ids.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shell'],
-        message: 'Shell submission IDs must be unique.',
-      });
-    }
-    for (const [index, shell] of observations.shell.entries()) {
-      if (
-        !shell.evidence.length ||
-        shell.interpretation === 'pending' ||
-        (['invalid', 'unsupported'].includes(shell.interpretation) && !shell.limitations.length)
-      ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['shell', index],
-          message:
-            'Every shell submission needs evidence and a completed interpretation or a specific limitation.',
-        });
-      }
-    }
-    if (new Set(observations.cli.map((call) => call.id)).size !== observations.cli.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['cli'],
-        message: 'Candidate-command IDs must be unique.',
-      });
-    }
-    for (const [index, call] of observations.cli.entries()) {
-      const shell = observations.shell.find((entry) => entry.id === call.shell_call_id);
-      const reject = (message: string): void => {
-        context.addIssue({ code: 'custom', path: ['cli', index], message });
-      };
-      if (!call.evidence.length) {
-        reject('A candidate command must reference its original evidence.');
-      }
-      if ((call.exit_attribution.status === 'known') !== (call.exit_code !== null)) {
-        reject('A known exit requires an exit code; an unknown exit must not contain one.');
-      }
-      if (
-        call.output_attribution.status === 'unknown' &&
-        (call.output !== null || call.output_complete || call.json_valid !== null)
-      ) {
-        reject('Unknown output must not contain an attributed value or completeness/JSON claims.');
-      }
-      if (
-        call.execution.status === 'unknown' &&
-        (call.exit_code !== null || call.output_attribution.status === 'known')
-      ) {
-        reject('Unconfirmed execution cannot have an attributed process exit or output.');
-      }
-      if (call.source === 'recorder') {
-        if (call.shell_call_id !== null || call.command.includes(null)) {
-          reject(
-            'Recorder observations require resolved arguments and no inferred shell association.',
-          );
-        }
-        continue;
-      }
-      if (!shell) {
-        reject('The candidate command references a missing shell submission.');
-        continue;
-      }
-      if (call.source_end <= call.source_start || call.source_end > (shell.command?.length ?? 0)) {
-        reject('The candidate command range must be inside its parent shell text.');
-      }
-      if (
-        call.execution.status === 'known' &&
-        (shell.state !== 'completed' || call.command.some((word) => word === null))
-      ) {
-        reject(
-          'Confirmed execution requires a completed shell result and resolved command arguments.',
-        );
-      }
-    }
-  });
+  .superRefine(checkObservationConsistency);
 
 export type CliObservation = z.infer<typeof cliObservationSchema>;
 export type McpObservation = z.infer<typeof mcpObservationSchema>;

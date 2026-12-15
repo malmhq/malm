@@ -49,7 +49,7 @@ const forEachUnfencedLine = (
 
 // Reference-style definitions (`[r]: path`) are not checked; the docs do not use them.
 const linkTargets = (rawLine: string) => {
-  const line = rawLine.replace(/`[^`]*`/gu, '');
+  const line = rawLine.replaceAll(/`[^`]*`/gu, '');
   const targets: string[] = [];
   for (const match of line.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/gu)) {
     const target = match[1];
@@ -66,19 +66,18 @@ const linkTargets = (rawLine: string) => {
   return targets;
 };
 
+const isNotFileTarget = (target: string) =>
+  target === '' ||
+  target.startsWith('#') ||
+  target.startsWith('//') ||
+  /^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(target);
+
 const linkPath = (raw: string): string | null => {
-  let target = raw.trim();
-  if (target.startsWith('<') && target.endsWith('>')) {
-    target = target.slice(1, -1);
-  }
-  target = target.split(/\s+/u)[0] ?? '';
-  if (target === '' || target.startsWith('#')) {
-    return null;
-  }
-  if (target.startsWith('//')) {
-    return null;
-  }
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(target)) {
+  const trimmed = raw.trim();
+  const unwrapped =
+    trimmed.startsWith('<') && trimmed.endsWith('>') ? trimmed.slice(1, -1) : trimmed;
+  const [target = ''] = unwrapped.split(/\s+/u);
+  if (isNotFileTarget(target)) {
     return null;
   }
   const [beforeAnchor = ''] = target.split('#');
@@ -197,25 +196,26 @@ const publicMarkdown = trackedFiles.filter(
     !isExcluded(file),
 );
 
+const isBrokenLink = (file: string, raw: string) => {
+  const target = linkPath(raw);
+  if (target === null || target.startsWith('/')) {
+    return false;
+  }
+  const resolved = posix.normalize(posix.join(posix.dirname(file), target)).replace(/\/+$/u, '');
+  if (generatedSkillReferences.has(resolved)) {
+    return false;
+  }
+  const exists = tracked.has(resolved) || trackedDirectories.has(resolved) || resolved === '.';
+  // The public export removes excluded paths, so a link to one breaks there.
+  return !exists || isExcluded(resolved) || isExcluded(`${resolved}/`);
+};
+
 test('public repo markdown links resolve', () => {
   const broken: string[] = [];
   for (const file of publicMarkdown) {
     forEachUnfencedLine(read(file), (line, lineNumber) => {
       for (const raw of linkTargets(line)) {
-        const target = linkPath(raw);
-        if (target === null || target.startsWith('/')) {
-          continue;
-        }
-        const resolved = posix
-          .normalize(posix.join(posix.dirname(file), target))
-          .replace(/\/+$/u, '');
-        if (generatedSkillReferences.has(resolved)) {
-          continue;
-        }
-        const exists =
-          tracked.has(resolved) || trackedDirectories.has(resolved) || resolved === '.';
-        // The public export removes excluded paths, so a link to one breaks there.
-        if (!exists || isExcluded(resolved) || isExcluded(`${resolved}/`)) {
+        if (isBrokenLink(file, raw)) {
           broken.push(`${file}:${String(lineNumber)} -> ${raw.trim()}`);
         }
       }

@@ -9,7 +9,31 @@ import {
   codexResponseTextSchema,
   codexShellArgumentsSchema,
 } from './schemas/native-tool-event.schema.ts';
-import { emptyCallObservations, parseRecordedOutput } from '../shared/call-observation-helpers.ts';
+import {
+  emptyCallObservations,
+  parseRecordedOutput,
+  timestampOf,
+  type CallObservations,
+} from '../shared/call-observation-helpers.ts';
+
+type Source = Extract<Awaited<ReturnType<typeof readHarborTrajectory>>, { status: 'available' }>;
+type Step = Source['data']['steps'][number];
+type ToolCall = NonNullable<Step['tool_calls']>[number];
+type ToolResult = NonNullable<NonNullable<Step['observation']>['results']>[number];
+type Reference = Step['reference'];
+type Response = ToolResult & { reference: Reference };
+type NativeEvents = Awaited<ReturnType<typeof readCodexToolEvents>>;
+type NativeEvent = NativeEvents['events'] extends Map<string, infer Event> ? Event : never;
+type McpResult = NonNullable<Extract<NativeEvent['item'], { type: 'McpToolCall' }>['result']>;
+type CommandExecution = Extract<NativeEvent['item'], { type: 'CommandExecution' }>;
+
+interface ReadContext {
+  observations: CallObservations;
+  source: Source;
+  native: NativeEvents;
+  responses: Response[];
+  allCalls: ToolCall[];
+}
 
 const parseOutput = (value: string) => {
   try {
@@ -19,15 +43,242 @@ const parseOutput = (value: string) => {
   }
 };
 
+const truncated = (text: string): boolean => /tokens truncated|output truncated/iu.test(text);
+
+const terminal = (status: string): boolean => ['completed', 'failed'].includes(status);
+
+/** The exec result Codex formats into Harbor's response text, when it is complete. */
+const readExecResult = (response: Response | undefined) => {
+  const text = codexResponseTextSchema.safeParse(response?.content);
+  const result = text.success
+    ? /^Chunk ID: [^\n]+\nWall time: [^\n]+\nProcess exited with code (-?\d+)\nOriginal token count: \d+\nOutput:\n([\s\S]*)$/u.exec(
+        text.data,
+      )
+    : null;
+  const complete = result !== null && !truncated(text.success ? text.data : '');
+  return { result, complete };
+};
+
+const commandExecution = (nativeEvent: NativeEvent | undefined): CommandExecution | null =>
+  nativeEvent?.item.type === 'CommandExecution' ? nativeEvent.item : null;
+
+const shellOutput = (
+  execution: CommandExecution | null,
+  exec: ReturnType<typeof readExecResult>,
+  nativeComplete: boolean,
+) => {
+  if (nativeComplete && execution) {
+    return parseOutput(execution.stdout);
+  }
+  if (exec.complete && exec.result) {
+    return parseOutput(exec.result[2] ?? '');
+  }
+  return { output: null, json_valid: null };
+};
+
+const shellState = (
+  conflicting: boolean,
+  execution: CommandExecution | null,
+  result: RegExpExecArray | null,
+) => {
+  if (conflicting) {
+    return 'conflicting' as const;
+  }
+  return (execution && terminal(execution.status)) || result
+    ? ('completed' as const)
+    : ('unknown' as const);
+};
+
+const shellLimitations = (
+  conflicting: boolean,
+  execution: CommandExecution | null,
+  result: RegExpExecArray | null,
+): string[] => {
+  if (conflicting) {
+    return ['Conflicting Codex tool-call IDs; no result was selected.'];
+  }
+  return !execution && !result ? ['No supported terminal shell result was found.'] : [];
+};
+
+interface CallRecord {
+  call: ToolCall;
+  conflicting: boolean;
+  response: Response | undefined;
+  nativeEvent: NativeEvent | undefined;
+  common: {
+    id: string;
+    arguments: ToolCall['arguments'];
+    timestamp?: string;
+    evidence: CallObservations['shell'][number]['evidence'];
+  };
+}
+
+const callerReferences = (source: Source, call: ToolCall): Reference[] =>
+  source.data.steps
+    .filter((entry) => entry.tool_calls?.some((tool) => tool.tool_call_id === call.tool_call_id))
+    .map((entry) => entry.reference);
+
+const hasDuplicateId = (context: ReadContext, call: ToolCall): boolean =>
+  context.allCalls.filter((entry) => entry.tool_call_id === call.tool_call_id).length > 1;
+
+const nativeReferences = (event: NativeEvent | undefined) => (event ? [event.reference] : []);
+
+const onlyMatch = <T>(conflicting: boolean, matches: T[]): T | undefined =>
+  !conflicting && matches.length === 1 ? matches[0] : undefined;
+
+const describeCall = (context: ReadContext, step: Step, call: ToolCall): CallRecord => {
+  const conflicting = hasDuplicateId(context, call);
+  const matches = context.responses.filter((result) => result.source_call_id === call.tool_call_id);
+  const response = onlyMatch(conflicting, matches);
+  const nativeEvent = onlyMatch(
+    conflicting,
+    [...context.native.events.values()].filter((event) => event.item.id === call.tool_call_id),
+  );
+  return {
+    call,
+    conflicting,
+    response,
+    nativeEvent,
+    common: {
+      id: call.tool_call_id,
+      arguments: call.arguments,
+      ...timestampOf(step),
+      evidence: [
+        ...callerReferences(context.source, call),
+        ...matches.map((entry) => entry.reference),
+        ...nativeReferences(nativeEvent),
+      ],
+    },
+  };
+};
+
+const isNativeComplete = (execution: CommandExecution | null): boolean =>
+  execution !== null && terminal(execution.status) && !truncated(execution.stdout);
+
+const pushShell = (context: ReadContext, record: CallRecord): void => {
+  const { call, conflicting, response, nativeEvent, common } = record;
+  const args = codexShellArgumentsSchema.safeParse(call.arguments);
+  const exec = readExecResult(response);
+  const execution = commandExecution(nativeEvent);
+  const nativeComplete = isNativeComplete(execution);
+  context.observations.shell.push({
+    ...common,
+    command: args.success && !conflicting ? args.data.cmd : null,
+    state: shellState(conflicting, execution, exec.result),
+    interpretation: 'pending',
+    limitations: shellLimitations(conflicting, execution, exec.result),
+    ...shellOutput(execution, exec, nativeComplete),
+    output_complete: nativeComplete || exec.complete,
+    exit_code: execution?.exit_code ?? (exec.result ? Number(exec.result[1]) : null),
+  });
+};
+
+const readShellCalls = (context: ReadContext): void => {
+  const seen = new Set<string>();
+  for (const step of context.source.data.steps) {
+    for (const call of step.tool_calls ?? []) {
+      if (seen.has(call.tool_call_id)) {
+        continue;
+      }
+      seen.add(call.tool_call_id);
+      if (call.function_name === 'exec_command') {
+        pushShell(context, describeCall(context, step, call));
+      }
+    }
+  }
+};
+
+const nativeIdCounts = (native: NativeEvents): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const event of native.events.values()) {
+    counts.set(event.item.id, (counts.get(event.item.id) ?? 0) + 1);
+  }
+  return counts;
+};
+
+const mcpOrdering = (
+  event: NativeEvent,
+  ordering: ReturnType<ReturnType<typeof trajectoryOrdering>>,
+) => {
+  const orderings = [...(ordering ? [ordering] : []), ...(event.ordering ? [event.ordering] : [])];
+  return orderings.length ? { ordering: orderings } : {};
+};
+
+const nativeMcpText = (content: McpResult | null | undefined): string | undefined => {
+  if (!content) {
+    return undefined;
+  }
+  const text = content.content.filter((entry) => entry.type === 'text');
+  return text.map((entry) => entry.text ?? '').join('\n\n');
+};
+
+const pushNativeMcp = (
+  context: ReadContext,
+  [id, event]: [string, NativeEvent],
+  ordering: ReturnType<ReturnType<typeof trajectoryOrdering>>,
+): void => {
+  const item = event.item;
+  if (item.type !== 'McpToolCall') {
+    return;
+  }
+  const content = item.result;
+  const textOutput = parseRecordedOutput(nativeMcpText(content));
+  context.observations.mcp.push({
+    id,
+    ...mcpOrdering(event, ordering),
+    arguments: item.arguments,
+    timestamp: event.timestamp,
+    evidence: [event.reference],
+    ...textOutput,
+    server: item.server,
+    tool: item.tool,
+    success: content && item.status === 'completed' ? !content.isError : null,
+    ...(content?.structuredContent !== undefined
+      ? { output: content.structuredContent, json_valid: true }
+      : {}),
+  });
+};
+
+const targetsServer = (target: EvalInterface, event: NativeEvent): boolean => {
+  const item = event.item;
+  if (item.type !== 'McpToolCall') {
+    return false;
+  }
+  return !isMcpInterface(target) || item.server === target.server_name;
+};
+
+const readMcpCalls = (context: ReadContext, target: EvalInterface): void => {
+  const { observations, native, source, allCalls } = context;
+  const position = trajectoryOrdering(source);
+  const counts = nativeIdCounts(native);
+  // Native executions cover both direct calls and calls nested inside exec.
+  // The native reader has already excluded turns outside the Harbor task.
+  for (const [id, event] of native.events) {
+    if (targetsServer(target, event)) {
+      const ordering = counts.get(event.item.id) === 1 ? position(event.item.id) : undefined;
+      pushNativeMcp(context, [id, event], ordering);
+    }
+  }
+  const missing = allCalls.filter((call) => !native.anchoredCallIds.has(call.tool_call_id));
+  if (missing.length) {
+    observations.limitations.push(
+      'Some task calls could not be anchored to native Codex history; MCP call coverage is incomplete.',
+    );
+  }
+  observations.call_coverage =
+    native.limitations.length === 0 && missing.length === 0 ? 'complete' : 'partial';
+};
+
 /** Supplement task calls with native Codex results without counting the same calls twice. */
-export const readCodexCallObservations = async (
-  directory: string,
-  path: string,
-  target: EvalInterface,
-  source: Extract<Awaited<ReturnType<typeof readHarborTrajectory>>, { status: 'available' }>,
-): Promise<
+export const readCodexCallObservations = async (options: {
+  directory: string;
+  path: string;
+  target: EvalInterface;
+  source: Source;
+}): Promise<
   Pick<GradingObservations, 'shell' | 'cli' | 'mcp' | 'call_coverage' | 'limitations'>
 > => {
+  const { directory, path, target, source } = options;
   const observations = emptyCallObservations();
   const native = await readCodexToolEvents(
     directory,
@@ -46,129 +297,11 @@ export const readCodexCallObservations = async (
       },
     })),
   );
-  const seen = new Set<string>();
   const allCalls = source.data.steps.flatMap((step) => step.tool_calls ?? []);
-  for (const step of source.data.steps) {
-    for (const call of step.tool_calls ?? []) {
-      if (seen.has(call.tool_call_id)) {
-        continue;
-      }
-      seen.add(call.tool_call_id);
-      const conflicting =
-        allCalls.filter((entry) => entry.tool_call_id === call.tool_call_id).length > 1;
-      const matches = responses.filter((result) => result.source_call_id === call.tool_call_id);
-      const response = !conflicting && matches.length === 1 ? matches[0] : undefined;
-      const nativeMatches = [...native.events.values()].filter(
-        (event) => event.item.id === call.tool_call_id,
-      );
-      const nativeEvent = !conflicting && nativeMatches.length === 1 ? nativeMatches[0] : undefined;
-      const common = {
-        id: call.tool_call_id,
-        arguments: call.arguments,
-        ...(step.timestamp ? { timestamp: step.timestamp } : {}),
-        evidence: [
-          ...source.data.steps
-            .filter((entry) =>
-              entry.tool_calls?.some((tool) => tool.tool_call_id === call.tool_call_id),
-            )
-            .map((entry) => entry.reference),
-          ...matches.map((entry) => entry.reference),
-          ...(nativeEvent ? [nativeEvent.reference] : []),
-        ],
-      };
-      if (call.function_name === 'exec_command') {
-        const args = codexShellArgumentsSchema.safeParse(call.arguments);
-        const text = codexResponseTextSchema.safeParse(response?.content);
-        const result = text.success
-          ? /^Chunk ID: [^\n]+\nWall time: [^\n]+\nProcess exited with code (-?\d+)\nOriginal token count: \d+\nOutput:\n([\s\S]*)$/u.exec(
-              text.data,
-            )
-          : null;
-        const complete =
-          result !== null &&
-          !/tokens truncated|output truncated/iu.test(text.success ? text.data : '');
-        const execution = nativeEvent?.item.type === 'CommandExecution' ? nativeEvent.item : null;
-        const nativeComplete =
-          execution !== null &&
-          ['completed', 'failed'].includes(execution.status) &&
-          !/tokens truncated|output truncated/iu.test(execution.stdout);
-        observations.shell.push({
-          ...common,
-          command: args.success && !conflicting ? args.data.cmd : null,
-          state: conflicting
-            ? 'conflicting'
-            : (execution && ['completed', 'failed'].includes(execution.status)) || result
-              ? 'completed'
-              : 'unknown',
-          interpretation: 'pending',
-          limitations: conflicting
-            ? ['Conflicting Codex tool-call IDs; no result was selected.']
-            : !execution && !result
-              ? ['No supported terminal shell result was found.']
-              : [],
-          ...(nativeComplete
-            ? parseOutput(execution.stdout)
-            : complete
-              ? parseOutput(result[2] ?? '')
-              : { output: null, json_valid: null }),
-          output_complete: nativeComplete || complete,
-          exit_code: execution?.exit_code ?? (result ? Number(result[1]) : null),
-        });
-      }
-    }
-  }
-  const position = trajectoryOrdering(source);
-  const nativeIdCounts = new Map<string, number>();
-  for (const event of native.events.values()) {
-    nativeIdCounts.set(event.item.id, (nativeIdCounts.get(event.item.id) ?? 0) + 1);
-  }
+  const context: ReadContext = { observations, source, native, responses, allCalls };
+  readShellCalls(context);
   if (target.kind !== 'cli') {
-    // Native executions cover both direct calls and calls nested inside exec.
-    // The native reader has already excluded turns outside the Harbor task.
-    for (const [id, event] of native.events) {
-      const item = event.item;
-      if (
-        item.type !== 'McpToolCall' ||
-        (isMcpInterface(target) && item.server !== target.server_name)
-      ) {
-        continue;
-      }
-      const content = item.result;
-      const text = content?.content.filter((entry) => entry.type === 'text') ?? [];
-      const textOutput = parseRecordedOutput(
-        content ? text.map((entry) => entry.text ?? '').join('\n\n') : undefined,
-      );
-      const ordering = nativeIdCounts.get(item.id) === 1 ? position(item.id) : undefined;
-      observations.mcp.push({
-        id,
-        ...(ordering || event.ordering
-          ? {
-              ordering: [
-                ...(ordering ? [ordering] : []),
-                ...(event.ordering ? [event.ordering] : []),
-              ],
-            }
-          : {}),
-        arguments: item.arguments,
-        timestamp: event.timestamp,
-        evidence: [event.reference],
-        ...textOutput,
-        server: item.server,
-        tool: item.tool,
-        success: content && item.status === 'completed' ? !content.isError : null,
-        ...(content?.structuredContent !== undefined
-          ? { output: content.structuredContent, json_valid: true }
-          : {}),
-      });
-    }
-    const missing = allCalls.filter((call) => !native.anchoredCallIds.has(call.tool_call_id));
-    if (missing.length) {
-      observations.limitations.push(
-        'Some task calls could not be anchored to native Codex history; MCP call coverage is incomplete.',
-      );
-    }
-    observations.call_coverage =
-      native.limitations.length === 0 && missing.length === 0 ? 'complete' : 'partial';
+    readMcpCalls(context, target);
   }
   return observations;
 };

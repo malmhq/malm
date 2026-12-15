@@ -44,9 +44,11 @@ export const readExecution = async (
 ) => {
   return scopedExecution(
     await requestApiJson(
-      account.origin,
-      account.key,
-      `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}`,
+      {
+        origin: account.origin,
+        key: account.key,
+        path: `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}`,
+      },
       executionSchema,
       {
         maxBytes: 2 * 1024 ** 2,
@@ -122,9 +124,11 @@ export const executionHistory = async (
       parameters.set('evaluation_id', evaluation);
     }
     const page = await requestApiJson(
-      account.origin,
-      account.key,
-      `/v1/orgs/${account.identity.organization.id}/executions?${parameters.toString()}`,
+      {
+        origin: account.origin,
+        key: account.key,
+        path: `/v1/orgs/${account.identity.organization.id}/executions?${parameters.toString()}`,
+      },
       executionListSchema,
       { maxBytes: 1024 ** 2 },
     );
@@ -185,9 +189,11 @@ export const cancelExecution = async (
   try {
     const execution = scopedExecution(
       await requestApiJson(
-        account.origin,
-        account.key,
-        `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}/cancel`,
+        {
+          origin: account.origin,
+          key: account.key,
+          path: `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}/cancel`,
+        },
         executionSchema,
         { method: 'POST', maxBytes: 2 * 1024 ** 2 },
       ),

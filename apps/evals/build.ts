@@ -106,6 +106,8 @@ const runtimeFiles = [
   'execution/harbor/harbor-assignment.py',
   'execution/harbor/harbor-launcher.py',
   'execution/harbor/harbor-sandbox-control.py',
+  'execution/harbor/harbor-providers.py',
+  'execution/harbor/harbor-provider-settings.py',
   'execution/harbor/harbor-e2b-environment.py',
   'execution/harbor/harbor-model-secret.py',
   'execution/harbor/handoff/harbor-task-handoff.py',

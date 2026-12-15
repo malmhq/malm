@@ -24,6 +24,34 @@ export const normalizeObjectError = (error: Error, signal?: AbortSignal) => {
   }
   return new ObjectStoreError('object_store_unavailable');
 };
+const blockBytes = 65536;
+
+// Blocks of one chunk to release now (the held tail first) and the block to hold next.
+const holdLastBlock = (tail: Buffer<ArrayBuffer>, chunk: Uint8Array) => {
+  const blocks: Buffer<ArrayBuffer>[] = [];
+  for (let offset = 0; offset < chunk.byteLength; offset += blockBytes) {
+    blocks.push(Buffer.from(chunk.subarray(offset, offset + blockBytes)));
+  }
+  const held = blocks.pop();
+  if (!held) {
+    return { release: [], tail };
+  }
+  return { release: tail.byteLength ? [tail, ...blocks] : blocks, tail: held };
+};
+
+const assertVerified = (
+  bytes: number,
+  digest: string,
+  expected: z.infer<typeof verifiedObjectSchema>,
+) => {
+  if (bytes !== expected.bytes) {
+    throw new ObjectStoreError('object_size_mismatch');
+  }
+  if (digest !== expected.sha256) {
+    throw new ObjectStoreError('object_hash_mismatch');
+  }
+};
+
 // Hold the final block until validation so a bad stream cannot complete a PUT.
 export const checkedObjectStream = async function* (
   source: Readable,
@@ -44,19 +72,11 @@ export const checkedObjectStream = async function* (
         throw new ObjectStoreError('object_size_mismatch');
       }
       hash.update(chunk);
-      for (let offset = 0; offset < chunk.byteLength; offset += 65536) {
-        if (tail.byteLength) {
-          yield tail;
-        }
-        tail = Buffer.from(chunk.subarray(offset, offset + 65536));
-      }
+      const held = holdLastBlock(tail, chunk);
+      yield* held.release;
+      tail = held.tail;
     }
-    if (bytes !== expected.bytes) {
-      throw new ObjectStoreError('object_size_mismatch');
-    }
-    if (hash.digest('hex') !== expected.sha256) {
-      throw new ObjectStoreError('object_hash_mismatch');
-    }
+    assertVerified(bytes, hash.digest('hex'), expected);
     if (tail.byteLength) {
       yield tail;
     }

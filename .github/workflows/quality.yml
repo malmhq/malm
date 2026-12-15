@@ -44,6 +44,10 @@ jobs:
           # `pnpm lint` checks only files changed since this commit.
           LINT_BASE: HEAD^1
           NODE_OPTIONS: --max-old-space-size=4096
+      # `pnpm check` lints only changed files; this keeps older files from drifting past the limits.
+      - run: pnpm lint:all
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       # The live schema and the latest migration snapshot must agree: generate emits nothing.
       - run: |
           pnpm --filter @malm/api db:generate

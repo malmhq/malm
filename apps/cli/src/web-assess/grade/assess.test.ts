@@ -3,15 +3,49 @@ import { expect, test, onTestFinished } from 'vitest';
 
 import { assessWeb } from './index.ts';
 
-function respond(
-  response: ServerResponse,
-  status: number,
-  body: string,
-  contentType: string,
-): void {
-  response.writeHead(status, { 'content-type': contentType });
-  response.end(body);
+type Reply = { status: number; body: string; contentType: string };
+
+function respond(response: ServerResponse, reply: Reply): void {
+  response.writeHead(reply.status, { 'content-type': reply.contentType });
+  response.end(reply.body);
 }
+
+const markdownReply: Reply = { status: 200, body: '# Example', contentType: 'text/markdown' };
+const jsonReply = (body: string): Reply => ({ status: 200, body, contentType: 'application/json' });
+const homeHtml: Reply = {
+  status: 200,
+  body: '<html><head><title>Example</title><meta name="description" content="Example site"><link rel="stylesheet" href="/not-an-agent-resource.css"><link rel="ard" href="/ard.json"><link rel="alternate" type="text/markdown" href="/guide.md"><link rel="service-desc" href="/openapi.json"></head><body>Example</body></html>',
+  contentType: 'text/html',
+};
+
+const routes: Record<string, Reply> = {
+  '/header-mcp': jsonReply('{}'),
+  '/robots.txt': {
+    status: 200,
+    body: 'User-agent: GPTBot\nAllow: /\n',
+    contentType: 'text/plain',
+  },
+  '/ard.json': jsonReply('{"entries":[]}'),
+  '/.well-known/ard.json': jsonReply('{"entries":[]}'),
+  '/llms.txt': { ...markdownReply, body: '# Example\n\n[Guide](/guide.md)' },
+  '/guide.md': markdownReply,
+  '/pricing.md': markdownReply,
+  '/auth.md': markdownReply,
+  '/openapi.json': jsonReply('{}'),
+  '/.well-known/api-catalog': jsonReply('{}'),
+  '/.well-known/mcp': jsonReply('{}'),
+  '/.well-known/agent-card.json': jsonReply('{}'),
+};
+
+function homeReply(request: IncomingMessage, response: ServerResponse): Reply {
+  if (request.headers['accept'] === 'text/markdown' || request.headers['user-agent'] === 'GPTBot') {
+    return markdownReply;
+  }
+  response.setHeader('link', '</header-mcp>; rel="mcp"');
+  return homeHtml;
+}
+
+const notFound: Reply = { status: 404, body: 'Not found', contentType: 'text/plain' };
 
 function requestHeaders(request: IncomingMessage): Record<string, string | undefined> {
   return {
@@ -30,53 +64,7 @@ test('assesses published agent resources through direct HTTP observations', asyn
       response.end();
       return;
     }
-    if (path === '/home') {
-      if (request.headers['accept'] === 'text/markdown') {
-        respond(response, 200, '# Example', 'text/markdown');
-        return;
-      }
-      if (request.headers['user-agent'] === 'GPTBot') {
-        respond(response, 200, '# Example', 'text/markdown');
-        return;
-      }
-      response.setHeader('link', '</header-mcp>; rel="mcp"');
-      respond(
-        response,
-        200,
-        '<html><head><title>Example</title><meta name="description" content="Example site"><link rel="stylesheet" href="/not-an-agent-resource.css"><link rel="ard" href="/ard.json"><link rel="alternate" type="text/markdown" href="/guide.md"><link rel="service-desc" href="/openapi.json"></head><body>Example</body></html>',
-        'text/html',
-      );
-      return;
-    }
-    if (path === '/header-mcp') {
-      respond(response, 200, '{}', 'application/json');
-      return;
-    }
-    if (path === '/robots.txt') {
-      respond(response, 200, 'User-agent: GPTBot\nAllow: /\n', 'text/plain');
-      return;
-    }
-    if (path === '/ard.json' || path === '/.well-known/ard.json') {
-      respond(response, 200, '{"entries":[]}', 'application/json');
-      return;
-    }
-    if (path === '/llms.txt') {
-      respond(response, 200, '# Example\n\n[Guide](/guide.md)', 'text/markdown');
-      return;
-    }
-    if (path === '/guide.md' || path === '/pricing.md' || path === '/auth.md') {
-      respond(response, 200, '# Example', 'text/markdown');
-      return;
-    }
-    if (path === '/openapi.json' || path === '/.well-known/api-catalog') {
-      respond(response, 200, '{}', 'application/json');
-      return;
-    }
-    if (path === '/.well-known/mcp' || path === '/.well-known/agent-card.json') {
-      respond(response, 200, '{}', 'application/json');
-      return;
-    }
-    respond(response, 404, 'Not found', 'text/plain');
+    respond(response, path === '/home' ? homeReply(request, response) : (routes[path] ?? notFound));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   onTestFinished(() => {
@@ -171,7 +159,7 @@ test('does not follow a declared resource beyond the final origin', async () => 
   let externalRequests = 0;
   const external = createServer((_request, response) => {
     externalRequests += 1;
-    respond(response, 200, '{}', 'application/json');
+    respond(response, jsonReply('{}'));
   });
   await new Promise<void>((resolve) => external.listen(0, '127.0.0.1', resolve));
   onTestFinished(() => {
@@ -191,15 +179,14 @@ test('does not follow a declared resource beyond the final origin', async () => 
       return;
     }
     if (path !== '/') {
-      respond(response, 404, 'Not found', 'text/plain');
+      respond(response, notFound);
       return;
     }
-    respond(
-      response,
-      200,
-      '<html><head><title>Example</title><meta name="description" content="Example site"><link rel="service-desc" href="/resource"></head></html>',
-      'text/html',
-    );
+    respond(response, {
+      status: 200,
+      body: '<html><head><title>Example</title><meta name="description" content="Example site"><link rel="service-desc" href="/resource"></head></html>',
+      contentType: 'text/html',
+    });
   });
   await new Promise<void>((resolve) => origin.listen(0, '127.0.0.1', resolve));
   onTestFinished(() => {

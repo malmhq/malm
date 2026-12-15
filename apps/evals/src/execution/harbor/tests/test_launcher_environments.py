@@ -58,11 +58,10 @@ class EnvironmentSelectionTest(unittest.TestCase):
                 },
             }
         )
-        self.assertEqual(
-            module.configure_environment(config),
-            ('provider', 'malm_e2b', 'harbor-e2b-environment.py'),
-        )
-        self.assertEqual(config.environment.import_path, 'malm_e2b:MalmE2BEnvironment')
+        kind, provider = module.configure_environment(config)
+        self.assertEqual(kind, 'provider')
+        self.assertEqual(provider.key_env, ('E2B_API_KEY',))
+        self.assertEqual(config.environment.import_path, 'malm_provider_e2b:Environment')
         self.assertIsNone(config.environment.type)
         self.assertEqual(
             config.environment.kwargs['malm_provider']['model_secret']['host'],
@@ -77,7 +76,7 @@ class EnvironmentSelectionTest(unittest.TestCase):
                 'kwargs': {'malm_http_probe': 'http://127.0.0.1:8788/mcp'},
             }
         )
-        self.assertEqual(module.configure_environment(config), ('local', None, None))
+        self.assertEqual(module.configure_environment(config), ('local', None))
         self.assertIsNone(config.environment.import_path)
         self.assertEqual(config.environment.type, EnvironmentType.DOCKER)
         self.assertEqual(config.environment.kwargs['malm_http_probe'], 'http://127.0.0.1:8788/mcp')

@@ -1,40 +1,60 @@
 import type { CallObservations, TaskTrajectory } from './call-observation-helpers.ts';
 import type { CallOrdering } from '../../evidence/observations.schema.ts';
 
-export const trajectoryOrdering = (source: TaskTrajectory) => {
+const addIndex = (positions: Map<string, number[]>, id: string, index: number): void => {
+  positions.set(id, [...(positions.get(id) ?? []), index]);
+};
+
+const indexTrajectory = (source: TaskTrajectory) => {
   const starts = new Map<string, number[]>();
   const ends = new Map<string, number[]>();
   source.data.steps.forEach((step, index) => {
     for (const call of step.tool_calls ?? []) {
-      starts.set(call.tool_call_id, [...(starts.get(call.tool_call_id) ?? []), index]);
+      addIndex(starts, call.tool_call_id, index);
     }
     for (const result of step.observation?.results ?? []) {
       if (result.source_call_id) {
-        ends.set(result.source_call_id, [...(ends.get(result.source_call_id) ?? []), index]);
+        addIndex(ends, result.source_call_id, index);
       }
     }
   });
+  return { starts, ends };
+};
+
+const onlyIndex = (indexes: number[] | undefined): number | undefined =>
+  indexes?.length === 1 ? indexes[0] : undefined;
+
+export const trajectoryOrdering = (source: TaskTrajectory) => {
+  const { starts, ends } = indexTrajectory(source);
   const position = (id: string): CallOrdering | undefined => {
-    const start = starts.get(id);
-    if (start?.length !== 1 || start[0] === undefined) {
+    const start = onlyIndex(starts.get(id));
+    if (start === undefined) {
       return undefined;
     }
-    const end = ends.get(id);
-    const completed =
-      end?.length === 1 && end[0] !== undefined && end[0] >= start[0] ? end[0] : null;
+    const end = onlyIndex(ends.get(id));
+    const completed = end !== undefined && end >= start ? end : null;
     const references = [
-      start[0],
-      ...(completed !== null && completed !== start[0] ? [completed] : []),
+      start,
+      ...(completed !== null && completed !== start ? [completed] : []),
     ].map((index) => ({ path: source.path, pointer: `/steps/${String(index)}` }));
     return {
       scope: source.path,
       basis: 'trace',
-      started: start[0] * 2,
+      started: start * 2,
       completed: completed === null ? null : completed * 2 + 1,
       evidence: references,
     };
   };
   return position;
+};
+
+const linkCliOrdering = (observations: CallObservations): void => {
+  for (const call of observations.cli) {
+    const shell = observations.shell.find((entry) => entry.id === call.shell_call_id);
+    if (shell?.ordering && call.execution.status === 'known') {
+      call.ordering = shell.ordering;
+    }
+  }
 };
 
 export const readCallOrdering = (observations: CallObservations, source: TaskTrajectory): void => {
@@ -49,10 +69,5 @@ export const readCallOrdering = (observations: CallObservations, source: TaskTra
       call.ordering = [...(call.ordering ?? []), ordering];
     }
   }
-  for (const call of observations.cli) {
-    const shell = observations.shell.find((entry) => entry.id === call.shell_call_id);
-    if (shell?.ordering && call.execution.status === 'known') {
-      call.ordering = shell.ordering;
-    }
-  }
+  linkCliOrdering(observations);
 };

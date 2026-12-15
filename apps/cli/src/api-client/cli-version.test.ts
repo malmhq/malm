@@ -61,7 +61,10 @@ test('the CLI version header goes only to the Malm API client', async () => {
       response.end(JSON.stringify(identity));
     },
     async (origin) => {
-      await requestApiJson(origin, 'fixture-only-key', '/v1/me', accountIdentitySchema);
+      await requestApiJson(
+        { origin, key: 'fixture-only-key', path: '/v1/me' },
+        accountIdentitySchema,
+      );
       const unrelated = await createHttpClient(origin)('/.well-known/unrelated');
       await readHttpBody(unrelated.body, 65536);
     },
@@ -93,9 +96,7 @@ test('a 426 CLI version error prints the server hint and exits non-zero', async 
     },
     async (origin) => {
       const error = await requestApiJson(
-        origin,
-        'fixture-only-key',
-        '/v1/me',
+        { origin, key: 'fixture-only-key', path: '/v1/me' },
         accountIdentitySchema,
       ).catch((value: unknown) => value);
       expect(error).toMatchObject({

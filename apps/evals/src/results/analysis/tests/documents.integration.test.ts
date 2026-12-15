@@ -32,13 +32,13 @@ test.skipIf(process.platform === 'win32')(
       await mkdir(preparation, { recursive: true });
       await writeFile(join(preparation, 'api.md'), 'RETAINED_PREPARATION_DOCUMENT');
 
-      const hashed = await readAnalysisDocuments(fixture.directory, trial(fixture.directory), true);
-      const documents = await readAnalysisDocuments(
-        fixture.directory,
-        trial(fixture.directory),
-        true,
-        true,
-      );
+      const hashed = await readAnalysisDocuments(fixture.directory, trial(fixture.directory), {
+        preparation: true,
+      });
+      const documents = await readAnalysisDocuments(fixture.directory, trial(fixture.directory), {
+        preparation: true,
+        contents: true,
+      });
       const byPath = new Map(documents.files.map((file) => [file.path, file]));
       const schema = byPath.get('evidence/harbor/invoice-case-0/steps/task/artifacts/schema.json');
       expect.assert(schema);
@@ -77,11 +77,9 @@ test('an oversized retained document is reported without throwing', async () => 
     const path = join(artifactDirectory(fixture.directory), 'huge.txt');
     await writeFile(path, '');
     await truncate(path, 64 * 1024 * 1024 + 1);
-    const documents = await readAnalysisDocuments(
-      fixture.directory,
-      trial(fixture.directory),
-      false,
-    );
+    const documents = await readAnalysisDocuments(fixture.directory, trial(fixture.directory), {
+      preparation: false,
+    });
     expect(
       documents.files.find(
         (file) => file.path === 'evidence/harbor/invoice-case-0/steps/task/artifacts/huge.txt',
