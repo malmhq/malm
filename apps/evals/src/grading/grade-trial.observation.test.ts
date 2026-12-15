@@ -37,8 +37,18 @@ const scenario = (declared: boolean): MtestScenario =>
 
 test('freezing an observation requirement emits one honest placeholder', () => {
   const trialId = 'scenario-0-coding-agent-0-repeat-1';
-  const withoutObservation = gradeTrial('execution', trialId, scenario(false), observations);
-  const withObservation = gradeTrial('execution', trialId, scenario(true), observations);
+  const withoutObservation = gradeTrial({
+    runId: 'execution',
+    trialId,
+    scenario: scenario(false),
+    observations,
+  });
+  const withObservation = gradeTrial({
+    runId: 'execution',
+    trialId,
+    scenario: scenario(true),
+    observations,
+  });
   expect(withObservation.grade.checks.findings).toStrictEqual([
     withoutObservation.grade.checks.findings[0],
     {

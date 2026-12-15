@@ -23,10 +23,7 @@ import {
 import { observeLinearIssue } from './observation-read.ts';
 import { inspectPhase, phaseFactsMatch, selectPhase, type Plan } from './observation-phase.ts';
 import { releaseBinding, type ControllerTrialRelease } from './observation-release-binding.ts';
-import {
-  readObservationConnection,
-  resolveObservationCredential,
-} from './observation-credential.ts';
+import { readObservationSecret, resolveObservationCredential } from './observation-credential.ts';
 import { optionalControllerFact } from './state.ts';
 
 /** Frozen work already read by the placement path; re-reading it is unnecessary. */
@@ -118,7 +115,7 @@ const settlePhase = async (
         query_version: MTEST_LINEAR_QUERY_VERSION,
         document_sha256: MTEST_LINEAR_DOCUMENT_SHA256,
       });
-    const connection = await readObservationConnection(pool, scope, {
+    const observer = await readObservationSecret(pool, scope, {
       evaluation,
       scenarioId: scenario_id,
     }).catch((error) => {
@@ -131,7 +128,7 @@ const settlePhase = async (
     const credential = await resolveObservationCredential(config, {
       scope,
       evaluation,
-      ...connection,
+      ...observer,
     });
     return observeLinearIssue(
       config,

@@ -126,7 +126,7 @@ test('attribution is outside expandable execution diagnostics', async () => {
   expect(outsideDetails).toMatch(/Evaluated with/u);
   expect(outsideDetails).toMatch(/aria-label="Malm"/u);
   const logo = outsideDetails.match(/<svg class="logo"[^>]*>/u)?.[0] ?? '';
-  expect(logo).toContain('viewBox="0 0 700 182"');
+  expect(logo).toContain('viewBox="0 0 594 182"');
   expect(logo).toContain('fill="currentColor"');
   expect(outsideDetails).toMatch(/<text[^>]*>malm<\/text>/u);
   expect(outsideDetails).not.toMatch(/intermesh/iu);

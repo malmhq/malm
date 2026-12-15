@@ -112,13 +112,11 @@ export const finishInputUpload = async (
       return;
     }
     if (!plan.completed.includes(params.index)) {
-      await reserveTransfer(
-        client,
-        org.id,
-        params.planId,
-        plan.files[params.index]?.bytes ?? 0,
-        context.transfer,
-      );
+      await reserveTransfer(client, {
+        orgId: org.id,
+        uploadId: params.planId,
+        bytes: plan.files[params.index]?.bytes ?? 0,
+      });
     }
     await client
       .update(uploads)

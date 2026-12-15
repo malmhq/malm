@@ -22,7 +22,7 @@ malm eval setup --init
 
 ## Full examples
 
-Pick your agent interface. Each example is a complete `eval.json`. The local server runs Claude Code, Codex and OpenCode. These examples use Claude Code; [Agents](#agents) shows the `agents` block for each of the three.
+Pick your agent interface. Each example is a complete `eval.json`. The local server runs Claude Code, Codex and OpenCode. These examples use Claude Code; [Agents](#agents) shows the `agents.trials` block for each of the three.
 
 <Tabs>
   <Tab title="CLI">
@@ -36,13 +36,15 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       },
       "source": { "kind": "npm", "package": "example-cli", "version": "2.3.1" },
       "interface": { "kind": "cli", "command": "example", "readiness_args": ["--version"] },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          }
+        ]
+      },
       "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "settings": { "repetitions": 3, "concurrency": 2 },
       "scenarios": [
@@ -82,13 +84,15 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
         "url": "https://mcp.example.com/mcp",
         "auth": { "header": "Authorization", "key_env": "EXAMPLE_TOKEN", "prefix": "Bearer " }
       },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          }
+        ]
+      },
       "env": {
         "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" },
         "EXAMPLE_TOKEN": { "secret": "example-api" }
@@ -125,13 +129,15 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       },
       "source": { "kind": "npm", "package": "example-mcp", "version": "1.2.3" },
       "interface": { "kind": "mcp-stdio", "server_name": "example", "command": "example-mcp" },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          }
+        ]
+      },
       "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "scenarios": [
         {
@@ -159,13 +165,15 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       },
       "source": { "kind": "npm", "package": "example-plugin", "version": "1.4.0" },
       "interface": { "kind": "plugin", "format": "claude" },
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          }
+        ]
+      },
       "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "scenarios": [
         {
@@ -295,7 +303,7 @@ Which agents try the tasks. Each agent runs every scenario. A `kind` and `model`
 Replace `MODEL` in the examples with the model you want (`PROVIDER/MODEL` for OpenCode). The model is
 chosen here; Malm does not restrict it.
 
-`auth.key_env` names the model key. Declare the same name in `env`.
+`auth.key_env` names the model key. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
 `malm secrets add <anthropic|openai|deepseek> --use model`.
@@ -307,13 +315,15 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
   <Tab title="Claude Code">
     ```json agents
     {
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          }
+        ]
+      },
       "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } }
     }
     ```
@@ -321,13 +331,15 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
   <Tab title="Codex">
     ```json agents
     {
-      "agents": [
-        {
-          "kind": "codex",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "codex",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
+          }
+        ]
+      },
       "env": { "OPENAI_API_KEY": { "kind": "env", "from_env": "OPENAI_API_KEY" } }
     }
     ```
@@ -335,13 +347,15 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
   <Tab title="OpenCode">
     ```json agents
     {
-      "agents": [
-        {
-          "kind": "opencode",
-          "model": "PROVIDER/MODEL",
-          "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "opencode",
+            "model": "PROVIDER/MODEL",
+            "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
+          }
+        ]
+      },
       "env": { "DEEPSEEK_API_KEY": { "kind": "env", "from_env": "DEEPSEEK_API_KEY" } }
     }
     ```
@@ -350,23 +364,25 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
   <Tab title="Compare all three">
     ```json agents
     {
-      "agents": [
-        {
-          "kind": "claude",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
-        },
-        {
-          "kind": "codex",
-          "model": "MODEL",
-          "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
-        },
-        {
-          "kind": "opencode",
-          "model": "PROVIDER/MODEL",
-          "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
-        }
-      ],
+      "agents": {
+        "trials": [
+          {
+            "kind": "claude",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+          },
+          {
+            "kind": "codex",
+            "model": "MODEL",
+            "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
+          },
+          {
+            "kind": "opencode",
+            "model": "PROVIDER/MODEL",
+            "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
+          }
+        ]
+      },
       "env": {
         "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" },
         "OPENAI_API_KEY": { "kind": "env", "from_env": "OPENAI_API_KEY" },
@@ -375,7 +391,7 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
     }
     ```
 
-    Each agent runs every scenario, so three agents and one repetition make three trials per scenario. Start the server with all three keys.
+    Each agent runs every scenario, so three agents and one repetition make three trials per scenario. Add a `model` secret for each of the three providers first.
 
   </Tab>
 </Tabs>
@@ -386,7 +402,7 @@ Every value a trial needs, by name. Never a raw secret.
 
 `{ "kind": "env", "from_env": "NAME" }` is only for an agent's model key (`auth.key_env`). The Malm server supplies it, not your shell.
 
-For an MCP server, `{ "secret": "..." }` passes a stored token. See [Secrets](/reference/secrets).
+For a CLI or an MCP server, `{ "secret": "..." }` passes a stored token. See [Secrets](/reference/secrets).
 
 ## settings
 

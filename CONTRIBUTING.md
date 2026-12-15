@@ -19,7 +19,7 @@ New to the codebase? The docs site has a contributor section covering
 Malm is a TypeScript monorepo. Evaluations use the same API, queue and worker code in every deployment. The [contributor overview](docs/site/contribute/index.mdx) owns the prerequisites, install and build steps and the CLI source workflow.
 
 CI runs `pnpm check` and `pnpm test`. [Testing](docs/site/contribute/testing.mdx)
-owns what each check covers, when to run it locally, the commit hook and the test
+owns what each check covers, when to run it locally and the test
 commands. The optional Docker recorder
 test is enabled with `MALM_CLI_RECORDER_TEST_IMAGE`; see the
 [recorder guide](apps/evals/src/evidence/cli-recorder/README.md). Harbor Python
@@ -39,7 +39,7 @@ of calling `JSON.parse`, and selected
 `unicorn` rules prefer platform built-ins. Every rule is an error. `pnpm lint`
 checks the files changed since the merge base with `origin/main` (CI uses the
 pull request's base), so a file you touch must pass every rule, including
-violations that predate the rule. Set `LINT_BASE` to compare with another ref, or
+violations that predate the rule. CI also runs `pnpm lint:all`, which lints every file, so an older file cannot drift past the limits. Set `LINT_BASE` to compare with another ref, or
 run `pnpm lint:eslint <path>` to check any file.
 Read Node system error codes with `errorCode(error)` and child-process exit
 statuses with `exitCode(error)` from `@malm/os-compat`.
@@ -90,8 +90,7 @@ Naming rules:
 
 ## Testing
 
-[Testing](docs/site/contribute/testing.mdx) owns the standard checks and the
-recipes for starting disposable services; this section owns the complete list of
+[Testing](docs/site/contribute/testing.mdx) owns the standard checks; this section owns the complete list of
 opt-in variables. `pnpm build && pnpm test` runs the Vitest suite on a fresh
 clone without provider keys or running services; it needs `python3` and the
 `docker compose` CLI.
@@ -177,7 +176,7 @@ Please describe the problem, the approach, and how you verified the change. Keep
 
 Merges to `main` need one code-owner review ([CODEOWNERS](.github/CODEOWNERS)), squash merging and the `quality`, `api` and `title` checks. The branch ruleset is kept in [.github/main-ruleset.json](.github/main-ruleset.json); a repository admin applies it with `gh api repos/OWNER/REPO/rulesets --method POST --input .github/main-ruleset.json`.
 
-CI checks and the release build run on GitHub-hosted `ubuntu-latest` runners; forks need no setup. To use a self-hosted runner instead, set the repository variable `CI_RUNNER` (Settings > Secrets and variables > Actions > Variables) to its label. Never set it on a public repository: pull requests from forks would then run untrusted code on that runner.
+CI checks and the release build run on GitHub-hosted `ubuntu-latest` runners; forks need no setup.
 
 ### Documentation
 

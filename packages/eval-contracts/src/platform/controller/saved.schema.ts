@@ -165,30 +165,20 @@ export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSch
   protocol: z.literal('controller_saved_grade_v1'),
 });
 
-export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema
-  .safeExtend({
-    protocol: z.literal('controller_saved_judge_v1'),
-    /** The reviewing agent resolved at submission; may differ from the trial's agent. */
-    reviewer: evalAgentSchema,
-    /** Set when the reviewer runs in a sandbox of the organization's provider. */
-    provider: providerReviewSandboxSchema.optional(),
-    python: z.string().startsWith('/').max(4096),
-    model_base_url: trialModelCredentialSchema.shape.base_url,
-    model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
-    /** Docker has no proxy to swap a nonce: the local reviewer carries the model key itself, like a trial. */
-    model_key: z.string().min(1).optional(),
-    /** The plan login a controller-local reviewer mounts read-only. */
-    plan_login_file: planLoginFileSchema.optional(),
-  })
-  .superRefine((input, context) => {
-    if (input.provider && input.plan_login_file) {
-      context.addIssue({
-        code: 'custom',
-        path: ['plan_login_file'],
-        message: 'Only a controller-local reviewer mounts a plan login file.',
-      });
-    }
-  });
+export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema.safeExtend({
+  protocol: z.literal('controller_saved_judge_v1'),
+  /** The reviewing agent resolved at submission; may differ from the trial's agent. */
+  reviewer: evalAgentSchema,
+  /** Set when the reviewer runs in a sandbox of the organization's provider. */
+  provider: providerReviewSandboxSchema.optional(),
+  python: z.string().startsWith('/').max(4096),
+  model_base_url: trialModelCredentialSchema.shape.base_url,
+  model_nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+  /** Docker has no proxy to swap a nonce: the local reviewer carries the model key itself, like a trial. */
+  model_key: z.string().min(1).optional(),
+  /** The plan login the reviewer's sandbox receives: mounted read-only locally, uploaded to a provider. */
+  plan_login_file: planLoginFileSchema.optional(),
+});
 
 export const controllerSavedRuntimeInvocationSchema = z.discriminatedUnion('protocol', [
   controllerSavedGradeInvocationSchema,

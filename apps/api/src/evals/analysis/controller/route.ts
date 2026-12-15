@@ -15,7 +15,7 @@ export const analystChildInput = (
   local: true as const,
 });
 
-/** Only a controller-local analyst of the plan kind mounts the plan login. */
+/** A controller-local analyst of the plan kind mounts the plan login; a provider analyst uploads it. */
 export const localAnalystPlanLogin = (job: AnalysisJob, plan: PlanAuth | null) =>
   plan
     ? stagePlanLogin({

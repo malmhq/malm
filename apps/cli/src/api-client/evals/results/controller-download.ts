@@ -60,7 +60,7 @@ const entryReportTrial = (
   config: ControllerDownload['context']['execution']['config_snapshot'],
   entry: ControllerResultEntry,
 ): DownloadReportTrial => {
-  const agent = config.agents[entry.coding_agent_index];
+  const agent = config.agents.trials[entry.coding_agent_index];
   return {
     scenario: entry.scenario_id,
     agent: agent ? `${agent.kind} · ${agent.model}` : String(entry.coding_agent_index + 1),
@@ -88,9 +88,11 @@ const readNativeCheckpoint = async (
   trial: NativeTrial,
 ) => {
   const native = await requestApiJson(
-    run.context.account.origin,
-    run.context.account.key,
-    `${root}/checkpoint`,
+    {
+      origin: run.context.account.origin,
+      key: run.context.account.key,
+      path: `${root}/checkpoint`,
+    },
     controllerTrialCheckpointSchema,
     { maxBytes: nativeCheckpointLimits.metadata, timeoutMs: null, signal: run.signal },
   );
@@ -128,13 +130,12 @@ const downloadTrialEvidence = async (run: ControllerDownloadExecution, trial: Na
   };
   await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }), true);
   for (const [index, file] of native.files.entries()) {
-    await writeArtifact(
-      run.context.account,
-      `${root}/artifacts/${String(index)}`,
-      directory,
-      file,
-      run.signal,
-    );
+    await writeArtifact(run.context.account, {
+      route: `${root}/artifacts/${String(index)}`,
+      root: directory,
+      descriptor: file,
+      signal: run.signal,
+    });
     run.tally.files++;
     run.tally.bytes += file.bytes;
   }

@@ -2,13 +2,13 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../database/connection.ts';
 import { ApiError } from '@malm/contracts';
 import type { ControllerScope, EvalConfig, EvalScenario } from '@malm/eval-contracts';
-import { observationSecretMatches as observationConnectionMatches } from '../../secrets.ts';
-import { secrets as connections } from '../../database/tables/secrets.ts';
+import { observationSecretMatches } from '../../secrets.ts';
+import { secrets } from '../../database/tables/secrets.ts';
 import { attempts } from '../../database/tables/attempts.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { attemptKey } from './ownership.ts';
 import {
-  secretKeyUnavailable as connectionKeyUnavailable,
+  secretKeyUnavailable,
   loadSecretCipher,
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
@@ -32,9 +32,9 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
  * Read the exact pinned observer row in the controller's org scope. The after
  * phase runs once the attempt is released, so this deliberately carries no
  * startable gate; it proves the controller still owns the attempt's identity,
- * then reads the tenant-scoped connection.
+ * then reads the tenant-scoped secret.
  */
-export const readObservationConnection = async (
+export const readObservationSecret = async (
   pool: Database,
   scope: ControllerScope,
   { evaluation, scenarioId }: { evaluation: EvalConfig; scenarioId: string },
@@ -65,13 +65,9 @@ export const readObservationConnection = async (
     }
     const [row] = await client
       .select()
-      .from(connections)
+      .from(secrets)
       .where(
-        and(
-          eq(connections.org_id, scope.org_id),
-          eq(connections.id, id),
-          eq(connections.revision, revision),
-        ),
+        and(eq(secrets.org_id, scope.org_id), eq(secrets.id, id), eq(secrets.revision, revision)),
       );
     return { reference, row };
   });
@@ -84,7 +80,7 @@ export const resolveObservationCredential = async (
     scope: ControllerScope;
     evaluation: EvalConfig;
     reference: ObservationReference;
-    row: typeof connections.$inferSelect | undefined;
+    row: typeof secrets.$inferSelect | undefined;
   },
 ) => {
   const { scope, evaluation, reference, row } = input;
@@ -92,7 +88,7 @@ export const resolveObservationCredential = async (
     if (
       !row ||
       row.org_id !== scope.org_id ||
-      !observationConnectionMatches(row, reference, evaluation)
+      !observationSecretMatches(row, reference, evaluation)
     ) {
       throw new ApiError(
         409,
@@ -102,7 +98,7 @@ export const resolveObservationCredential = async (
     }
     const cipher = await loadSecretCipher(config.SECRET_KEYS_FILE);
     if (!cipher) {
-      throw connectionKeyUnavailable();
+      throw secretKeyUnavailable();
     }
     const token = observerTokenSchema.safeParse(readCredentialsPayload(cipher, row).value);
     if (!token.success) {

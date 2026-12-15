@@ -7,10 +7,13 @@ const commands = vi.hoisted((): { outputs: string[] } => ({ outputs: [] }));
 vi.mock('node:child_process', () => ({
   execFile: (
     file: string,
-    _args: string[],
-    _options: object,
-    done: (error: Error | null, result: { stdout: string; stderr: string }) => void,
+    ...rest: [
+      args: string[],
+      options: object,
+      done: (error: Error | null, result: { stdout: string; stderr: string }) => void,
+    ]
   ) => {
+    const done = rest[2];
     // Workspace discovery asks git for its root; no repository here.
     if (file === 'git') {
       done(new Error('not a repository'), { stdout: '', stderr: '' });

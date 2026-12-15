@@ -6,26 +6,56 @@ export const envName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u);
 export const evalAuthMethodSchema = z.enum(['api-key', 'chatgpt-plan', 'claude-plan']);
 export type EvalAuthMethod = z.infer<typeof evalAuthMethodSchema>;
 const apiKeyAuthSchema = z
-  .object({
-    kind: z.literal('api-key', {
-      error:
-        'Model execution requires API-key authentication. Use auth: { kind: "api-key", key_env: "PROVIDER_API_KEY" } and explicitly approve paid API usage.',
-    }),
-    key_env: envName,
+  .strictObject({
+    kind: z.literal('api-key'),
+    key_env: envName.describe(
+      "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model.",
+    ),
   })
-  .strict();
+  .describe('Pay with an API key.');
+const planAuthSchema = <T extends 'claude-plan' | 'chatgpt-plan'>(plan: T, how: string) =>
+  z.strictObject({ kind: z.literal(plan) }).describe(`Pay with a plan login: ${how}`);
+const claudePlanAuthSchema = planAuthSchema(
+  'claude-plan',
+  'the Claude plan saved with malm ai-providers add claude-plan.',
+);
+const chatgptPlanAuthSchema = planAuthSchema(
+  'chatgpt-plan',
+  'the ChatGPT plan saved with codex login.',
+);
+const claudeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, claudePlanAuthSchema], {
+  error: 'Set auth.kind to "api-key" or "claude-plan" for a Claude Code agent.',
+});
+const codexAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, chatgptPlanAuthSchema], {
+  error: 'Set auth.kind to "api-key" or "chatgpt-plan" for a Codex agent.',
+});
+const opencodeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema], {
+  error: 'Set auth.kind to "api-key" for an OpenCode agent; it has no plan login.',
+});
 const opencodeModel = z
   .string()
   .regex(/^[^\s/]+\/\S+$/u, 'Use provider/model for OpenCode.')
   .describe(
     'OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration.',
   );
-const agentSchema = <T extends 'claude' | 'codex' | 'opencode'>(agent: T, model: z.ZodString) =>
-  z.strictObject({ kind: z.literal(agent), model, auth: apiKeyAuthSchema });
-const claudeAgentSchema = agentSchema('claude', text);
-const codexAgentSchema = agentSchema('codex', text);
-const opencodeAgentSchema = agentSchema('opencode', opencodeModel);
-/** One schema for both the authored file and the stored definition; API keys only. */
+const authDescription =
+  'How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it.';
+const claudeAgentSchema = z.strictObject({
+  kind: z.literal('claude'),
+  model: text,
+  auth: claudeAuthSchema.describe(authDescription),
+});
+const codexAgentSchema = z.strictObject({
+  kind: z.literal('codex'),
+  model: text,
+  auth: codexAuthSchema.describe(authDescription),
+});
+const opencodeAgentSchema = z.strictObject({
+  kind: z.literal('opencode'),
+  model: opencodeModel,
+  auth: opencodeAuthSchema.describe(authDescription),
+});
+/** One schema for both the authored file and the stored definition. */
 export const evalAgentSchema = z.discriminatedUnion(
   'kind',
   [claudeAgentSchema, codexAgentSchema, opencodeAgentSchema],

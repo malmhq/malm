@@ -29,13 +29,16 @@ export type OrganizationApiKeys = {
  */
 export const organizationApiKeyRoutes = (
   api: FastifyInstance,
-  withTenant: <T>(
-    request: FastifyRequest,
-    work: (client: Transaction, org: Organization, actor: Actor) => Promise<T>,
-  ) => Promise<T>,
-  manage: OrganizationApiKeys,
-  principalOf: (request: FastifyRequest) => ApiKeyRequestPrincipal | undefined,
+  options: {
+    withTenant: <T>(
+      request: FastifyRequest,
+      work: (client: Transaction, org: Organization, actor: Actor) => Promise<T>,
+    ) => Promise<T>;
+    manage: OrganizationApiKeys;
+    principalOf: (request: FastifyRequest) => ApiKeyRequestPrincipal | undefined;
+  },
 ) => {
+  const { withTenant, manage, principalOf } = options;
   const root = '/v1/orgs/:orgId/api-keys';
 
   /** The built-in user id behind the caller, after every admin check passes. */

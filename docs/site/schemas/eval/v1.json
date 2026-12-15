@@ -94,7 +94,7 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the server platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
+              "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
             }
           },
           "required": ["kind", "path"],
@@ -333,70 +333,337 @@
       "description": "Environment values for the evaluation. Use organization secret references for API keys; never store secret values here."
     },
     "agents": {
-      "minItems": 1,
-      "type": "array",
-      "items": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": { "type": "string", "const": "claude" },
-              "model": { "type": "string", "minLength": 1 },
-              "auth": {
+      "type": "object",
+      "properties": {
+        "trials": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "api-key" },
-                  "key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }
+                  "kind": { "type": "string", "const": "claude" },
+                  "model": { "type": "string", "minLength": 1 },
+                  "auth": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "const": "api-key" },
+                          "key_env": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          }
+                        },
+                        "required": ["kind", "key_env"],
+                        "additionalProperties": false,
+                        "description": "Pay with an API key."
+                      },
+                      {
+                        "type": "object",
+                        "properties": { "kind": { "type": "string", "const": "claude-plan" } },
+                        "required": ["kind"],
+                        "additionalProperties": false,
+                        "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
+                      }
+                    ],
+                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  }
                 },
-                "required": ["kind", "key_env"],
+                "required": ["kind", "model", "auth"],
                 "additionalProperties": false
-              }
-            },
-            "required": ["kind", "model", "auth"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": { "type": "string", "const": "codex" },
-              "model": { "type": "string", "minLength": 1 },
-              "auth": {
-                "type": "object",
-                "properties": {
-                  "kind": { "type": "string", "const": "api-key" },
-                  "key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }
-                },
-                "required": ["kind", "key_env"],
-                "additionalProperties": false
-              }
-            },
-            "required": ["kind", "model", "auth"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": { "type": "string", "const": "opencode" },
-              "model": {
-                "type": "string",
-                "pattern": "^[^\\s/]+\\/\\S+$",
-                "description": "OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration."
               },
-              "auth": {
+              {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "api-key" },
-                  "key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }
+                  "kind": { "type": "string", "const": "codex" },
+                  "model": { "type": "string", "minLength": 1 },
+                  "auth": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "const": "api-key" },
+                          "key_env": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          }
+                        },
+                        "required": ["kind", "key_env"],
+                        "additionalProperties": false,
+                        "description": "Pay with an API key."
+                      },
+                      {
+                        "type": "object",
+                        "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
+                        "required": ["kind"],
+                        "additionalProperties": false,
+                        "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                      }
+                    ],
+                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  }
                 },
-                "required": ["kind", "key_env"],
+                "required": ["kind", "model", "auth"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "const": "opencode" },
+                  "model": {
+                    "type": "string",
+                    "pattern": "^[^\\s/]+\\/\\S+$",
+                    "description": "OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration."
+                  },
+                  "auth": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": { "type": "string", "const": "api-key" },
+                          "key_env": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          }
+                        },
+                        "required": ["kind", "key_env"],
+                        "additionalProperties": false,
+                        "description": "Pay with an API key."
+                      }
+                    ],
+                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  }
+                },
+                "required": ["kind", "model", "auth"],
                 "additionalProperties": false
               }
+            ]
+          },
+          "description": "The agents every scenario runs on. Each one is a separate set of trials."
+        },
+        "reviewer": {
+          "description": "The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "claude" },
+                "model": { "type": "string", "minLength": 1 },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    },
+                    {
+                      "type": "object",
+                      "properties": { "kind": { "type": "string", "const": "claude-plan" } },
+                      "required": ["kind"],
+                      "additionalProperties": false,
+                      "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
             },
-            "required": ["kind", "model", "auth"],
-            "additionalProperties": false
-          }
-        ]
-      }
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "codex" },
+                "model": { "type": "string", "minLength": 1 },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    },
+                    {
+                      "type": "object",
+                      "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
+                      "required": ["kind"],
+                      "additionalProperties": false,
+                      "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "opencode" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^[^\\s/]+\\/\\S+$",
+                  "description": "OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration."
+                },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "analyst": {
+          "description": "The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "claude" },
+                "model": { "type": "string", "minLength": 1 },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    },
+                    {
+                      "type": "object",
+                      "properties": { "kind": { "type": "string", "const": "claude-plan" } },
+                      "required": ["kind"],
+                      "additionalProperties": false,
+                      "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "codex" },
+                "model": { "type": "string", "minLength": 1 },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    },
+                    {
+                      "type": "object",
+                      "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
+                      "required": ["kind"],
+                      "additionalProperties": false,
+                      "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "const": "opencode" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^[^\\s/]+\\/\\S+$",
+                  "description": "OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration."
+                },
+                "auth": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "const": "api-key" },
+                        "key_env": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                        }
+                      },
+                      "required": ["kind", "key_env"],
+                      "additionalProperties": false,
+                      "description": "Pay with an API key."
+                    }
+                  ],
+                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                }
+              },
+              "required": ["kind", "model", "auth"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["trials"],
+      "additionalProperties": false,
+      "description": "Who runs the trials, reviews them and analyzes the results. Each agent names its own credential in auth."
     },
     "settings": {
       "default": { "repetitions": 1, "concurrency": 1 },

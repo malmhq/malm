@@ -1,7 +1,21 @@
+import type { TrialRecord } from '@malm/eval-contracts';
 import { findEvalRun } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewSelectionOptions } from './review-options.schema.ts';
 import { selectReviewers } from './reviewer-policy.ts';
+
+/** Keep the requested trials, rejecting duplicates and unknown ids; no request keeps all. */
+const selectTrials = (allTrials: TrialRecord[], ids: string[] | undefined) => {
+  if (ids && new Set(ids).size !== ids.length) {
+    throw new Error('Select each saved trial only once.');
+  }
+  for (const id of ids ?? []) {
+    if (!allTrials.some((trial) => trial.trial_id === id)) {
+      throw new Error(`Trial ${id} is not recorded in this execution.`);
+    }
+  }
+  return allTrials.filter((trial) => !ids || ids.includes(trial.trial_id));
+};
 
 /** Resolve saved expectations and bounded reviewer chains without starting work. */
 export const selectSavedReviews = async (
@@ -16,18 +30,7 @@ export const selectSavedReviews = async (
     ...execution.record.config,
     ...execution.record.reviewer_config,
   };
-  const allTrials = await readTrialRecords(execution.directory);
-  if (options.trials && new Set(options.trials).size !== options.trials.length) {
-    throw new Error('Select each saved trial only once.');
-  }
-  for (const id of options.trials ?? []) {
-    if (!allTrials.some((trial) => trial.trial_id === id)) {
-      throw new Error(`Trial ${id} is not recorded in this execution.`);
-    }
-  }
-  const trials = allTrials.filter(
-    (trial) => !options.trials || options.trials.includes(trial.trial_id),
-  );
+  const trials = selectTrials(await readTrialRecords(execution.directory), options.trials);
   const reviews = trials.flatMap((trial) => {
     if (
       trial.execution_id !== execution.record.execution_id ||
@@ -42,11 +45,11 @@ export const selectSavedReviews = async (
     if (!scenario) {
       throw new Error(`The saved scenario for ${trial.trial_id} is missing.`);
     }
-    const task = execution.record.config.agents[trial.coding_agent_index];
+    const task = execution.record.config.agents.trials[trial.coding_agent_index];
     if (!task) {
       throw new Error(`The saved task agent for ${trial.trial_id} is missing.`);
     }
-    const reviewers = selectReviewers(config.agents, task, options);
+    const reviewers = selectReviewers(config, task, options);
     return (scenario.expectations ?? [])
       .filter((expectation) => !options.expectation || expectation.id === options.expectation)
       .map((expectation) => ({ trial, expectation, reviewers }));

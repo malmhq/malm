@@ -29,7 +29,7 @@ flowchart LR
 
 1. **CLI** (`apps/cli`, binary `malm`). Reads `eval.json`, uploads inputs and
    calls the API with `@malm/http-client`. `malm eval execute` starts an
-   execution; `malm execution watch|results` follow it.
+   execution; `malm execution show --watch` and `malm execution results` follow it.
 2. **API** (`apps/api`). A Fastify server. `POST /v1/orgs/:orgId/executions`
    validates the request and writes the `executions` and `execution_requests`
    rows, then returns 202. It does not call the controller.
@@ -82,7 +82,7 @@ report publisher, controller, Postgres and an S3-compatible object store
 ## Auth and trust boundaries
 
 Auth is built in (`apps/api/src/auth/built-in`, on Better Auth). Sign-in is
-email and password, invite-only, with optional GitHub and Google. `malm login`
+email and password, invite-only. `malm login`
 uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 
@@ -98,5 +98,5 @@ A sandbox holds none of those. It gets:
 - the open network a developer's own laptop has by default;
 - a model key the provider's proxy supplies, or the user's own key on local
   Docker after a warning;
-- only the `trial` secret values the evaluation names, sent only to that
-  secret's allowed origins.
+- only the `trial` secret values the evaluation names. A secret's destinations
+  are checked when the eval is set up; the network does not enforce them.

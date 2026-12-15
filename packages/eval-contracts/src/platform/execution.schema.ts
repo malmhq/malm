@@ -11,12 +11,15 @@ import {
 } from './inputs.schema.ts';
 
 import { gradeSchema } from '../results/grade.schema.ts';
-import { planAuthSchema } from './plan.schema.ts';
 import { trialRecordSchema } from '../execution/trial-record.schema.ts';
 import {
   executionStatusSchema,
-  executionTrialProgressSchema,
   executionStatusDetailSchema,
+  executionStagesSchema,
+  executionActiveStageSchema,
+  executionVerdictSchema,
+  executionFailureSchema,
+  executionAnalysisSchema,
 } from './execution-status.schema.ts';
 
 export const executionSelectionSchema = z
@@ -24,19 +27,12 @@ export const executionSelectionSchema = z
     trials: z.array(z.string().min(1).max(120)).min(1).optional(),
   })
   .strict();
-/**
- * An explicit authentication choice only. The credential itself is never part
- * of a submission; the CLI writes a per-execution login file the controller
- * reads, both under this machine's MALM_HOME.
- */
-export const executionAuthSchema = z.object({ method: planAuthSchema }).strict();
 export const executionSubmissionSchema = executionSelectionSchema
   .extend({
     evaluation_id: resourceIdSchema,
     request_id: resourceIdSchema,
     expected_revision: z.number().int().positive(),
     input_sha256: sha256Schema,
-    auth: executionAuthSchema.optional(),
   })
   .strict();
 export const trialSelectionSchema = z
@@ -193,23 +189,19 @@ export const executionObservationSchema = z
       .enum(['TRIAL_CHECKPOINT_INCOMPLETE', 'TRIAL_CHECKPOINT_SCOPE_INVALID'])
       .nullable(),
     release: z.enum(['acknowledged', 'unverified']),
-    failure: z
-      .object({
-        stage: z.string(),
-        code: z.string(),
-        message: z.string(),
-        trials_started: z.enum(['no', 'yes', 'unknown']),
-        next: z.string(),
-      })
-      .strict()
-      .nullable(),
   })
   .strict();
 export const executionSchema = z
   .object({
     id: resourceIdSchema,
-    progress: executionTrialProgressSchema.optional(),
     status_detail: executionStatusDetailSchema.optional(),
+    stage: executionActiveStageSchema.optional(),
+    stages: executionStagesSchema.optional(),
+    verdict: executionVerdictSchema.nullable().optional(),
+    failure: executionFailureSchema.nullable().optional(),
+    analysis: executionAnalysisSchema.nullable().optional(),
+    /** Cancel responses only: whether a queued or running analysis was asked to stop. */
+    analysis_cancel_requested: z.boolean().optional(),
     org_id: resourceIdSchema,
     evaluation_id: resourceIdSchema,
     config_snapshot: hostedEvalConfigSchema,

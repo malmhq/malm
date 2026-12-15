@@ -97,6 +97,38 @@ const createLock = async (path: string, token: string) => {
   }
 };
 
+/** Reclaims the lock when its holder is stale; true means the caller should try again at once. */
+const reclaimedStale = async (path: string, token: string) => {
+  const record = await readLock(path);
+  if (record && isStale(record)) {
+    await reclaim(path, record.token, token);
+    return true;
+  }
+  return false;
+};
+
+const acquireLock = async (path: string, token: string, signal: AbortSignal | undefined) => {
+  const deadline = Date.now() + WAIT_LIMIT_MILLISECONDS;
+  for (;;) {
+    signal?.throwIfAborted();
+    try {
+      await createLock(path, token);
+      return;
+    } catch (error) {
+      if (errorCode(error) !== 'EEXIST') {
+        throw error;
+      }
+      if (await reclaimedStale(path, token)) {
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw lockBusy();
+      }
+      await sleep(WAIT_MILLISECONDS, undefined, signal === undefined ? {} : { signal });
+    }
+  }
+};
+
 /**
  * Serialises one profile's credential update across CLI processes, so two of them
  * cannot spend the same refresh token. The waiter re-reads the profile after it
@@ -110,27 +142,7 @@ export const withCredentialProfileLock = async <T>(
   const path = lockPath(profile);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const token = randomUUID();
-  const deadline = Date.now() + WAIT_LIMIT_MILLISECONDS;
-  for (;;) {
-    signal?.throwIfAborted();
-    try {
-      await createLock(path, token);
-      break;
-    } catch (error) {
-      if (errorCode(error) !== 'EEXIST') {
-        throw error;
-      }
-      const record = await readLock(path);
-      if (record && isStale(record)) {
-        await reclaim(path, record.token, token);
-        continue;
-      }
-      if (Date.now() >= deadline) {
-        throw lockBusy();
-      }
-      await sleep(WAIT_MILLISECONDS, undefined, signal === undefined ? {} : { signal });
-    }
-  }
+  await acquireLock(path, token, signal);
   try {
     return await action();
   } finally {

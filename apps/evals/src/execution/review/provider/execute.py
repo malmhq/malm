@@ -2,7 +2,8 @@
 
 The controller's local review child calls this helper. Harbor's provider environment
 creates the sandbox with Malm's labels, lifetime and model-key rule, so the provider's
-proxy adds the model key and the sandbox only holds a placeholder. The evidence,
+proxy adds an API key and the sandbox only holds a placeholder. A plan login has no
+proxy: it is uploaded into the sandbox, where the reviewer can read it. The evidence,
 request and review directories match the local Docker reviewer's mounts, so the same
 adapter runs unchanged.
 """
@@ -104,6 +105,27 @@ def assert_environment(environment):
             raise ValueError('The reviewer environment names an unusable variable.')
 
 
+PLAN_LOGIN_TARGET = '/run/malm-plan/login'
+
+
+async def upload_plan_login(environment, source):
+    """Place the plan login where only the reviewer user can read it."""
+    if not source.is_file():
+        raise RuntimeError('The plan login file is missing from the controller.')
+    prepared = await environment.exec(
+        'mkdir -p /run/malm-plan && chmod 700 /run/malm-plan && chown malm:malm /run/malm-plan',
+        user='root',
+    )
+    if prepared.return_code != 0:
+        raise RuntimeError('Could not create the plan login directory in the sandbox.')
+    await environment.upload_file(source, PLAN_LOGIN_TARGET)
+    protected = await environment.exec(
+        f'chmod 600 {PLAN_LOGIN_TARGET} && chown malm:malm {PLAN_LOGIN_TARGET}', user='root'
+    )
+    if protected.return_code != 0:
+        raise RuntimeError('Could not protect the plan login in the sandbox.')
+
+
 async def run(request):
     module = load_environment_module('harbor-e2b-environment.py')
     from harbor.models.task.config import EnvironmentConfig
@@ -157,6 +179,9 @@ async def run(request):
             file.write_text(json.dumps(value))
             file.chmod(0o600)
             await environment.upload_file(file, '/request/' + name)
+        plan_login = request.get('plan_login_file')
+        if plan_login:
+            await upload_plan_login(environment, Path(plan_login))
         sealed = await environment.exec(
             'chown -R malm:malm /review'
             ' && chmod -R a+rX /evidence /request'
@@ -174,6 +199,7 @@ async def run(request):
                 'REWARDKIT_LOG_DIR': '/review/logs',
                 'LITELLM_LOCAL_MODEL_COST_MAP': 'True',
                 'LANG': 'C.UTF-8',
+                **({'MALM_PLAN_LOGIN': PLAN_LOGIN_TARGET} if plan_login else {}),
             },
             user='malm',
             cwd='/review',
@@ -216,19 +242,7 @@ async def main_async(request):
     await run(request)
 
 
-def report(error, request):
-    directory = request.get('directory') if isinstance(request, dict) else None
-    if isinstance(directory, str):
-        try:
-            log = Path(directory) / 'provider-review-error.txt'
-            log.write_text(str(error)[-65536:])
-            log.chmod(0o600)
-        except OSError:
-            pass
-
-
 if __name__ == '__main__':
-    request = None
     key = ''
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
@@ -239,10 +253,9 @@ if __name__ == '__main__':
         os.environ['E2B_API_KEY'] = key
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
-        report('The review was cancelled; its sandbox was stopped and deleted.', request)
+        # The controller's TypeScript side writes the one, redacted, failure record.
         sys.exit(130)
     except Exception as error:  # noqa: BLE001 - the helper reports every runtime failure.
         message = str(error).replace(key, '[redacted]') if key else str(error)
-        report(message, request)
         print(json.dumps({'error': message[-8192:]}), file=sys.stderr)
         sys.exit(1)

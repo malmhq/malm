@@ -10,6 +10,10 @@ import {
   type inputManifestSchema,
   modelRouteForAgent,
   evalAgentCredentialEnv,
+  evalAgentPlans,
+  evalModelAgents,
+  planDisplayName,
+  taskPidLimit,
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -19,6 +23,7 @@ import {
   environmentCredentials,
   type CredentialBlocker,
 } from './credentials.ts';
+import { modelKeyVariable, modelSecretProvider } from './controller/model-secret.ts';
 import { BUILDER_INTERFACE_KINDS } from './controller/preparation/interface-kinds.ts';
 
 const requireSupportedInterface = (config: EvalConfig) => {
@@ -32,8 +37,9 @@ const requireSupportedInterface = (config: EvalConfig) => {
 };
 
 const anAgentUsesSecret = (config: EvalConfig) =>
-  config.agents.some((agent) => {
-    const binding = config.env?.[evalAgentCredentialEnv(agent)];
+  config.agents.trials.some((agent) => {
+    const key = evalAgentCredentialEnv(agent);
+    const binding = key === undefined ? undefined : config.env?.[key];
     return binding !== undefined && 'secret' in binding;
   });
 
@@ -42,13 +48,15 @@ const requireSupportedSecrets = (config: EvalConfig) => {
   if (
     config.connection_check ||
     (references.length > 0 &&
-      ((config.interface.kind !== 'mcp-stdio' && config.interface.kind !== 'mcp-http') ||
+      ((config.interface.kind !== 'mcp-stdio' &&
+        config.interface.kind !== 'mcp-http' &&
+        config.interface.kind !== 'cli') ||
         anAgentUsesSecret(config)))
   ) {
     throw new ApiError(
       400,
       'EXECUTION_PROFILE_UNAVAILABLE',
-      'Trial secrets support static environment values for stdio and HTTP MCP only.',
+      'Trial secrets support static environment values for CLI, stdio MCP and HTTP MCP only.',
     );
   }
 };
@@ -72,7 +80,7 @@ const requireCodexMcpAuth = (config: EvalConfig) => {
     const { header, prefix = '' } = config.interface.auth;
     // Codex sends an environment variable only as a Bearer token or a whole header value.
     const bearer = header.toLowerCase() === 'authorization' && prefix === 'Bearer ';
-    if (!bearer && prefix !== '' && config.agents.some((agent) => agent.kind === 'codex')) {
+    if (!bearer && prefix !== '' && config.agents.trials.some((agent) => agent.kind === 'codex')) {
       throw new ApiError(
         400,
         'EXECUTION_PROFILE_UNAVAILABLE',
@@ -116,7 +124,7 @@ const requireStdioPackageSource = (config: EvalConfig) => {
 
 const requireSupportedAgents = (config: EvalConfig) => {
   try {
-    for (const agent of config.agents) {
+    for (const agent of config.agents.trials) {
       modelRouteForAgent(agent);
     }
   } catch {
@@ -171,7 +179,7 @@ export const executionResourcesFor = (config: EvalConfig, trialCount: number) =>
     cpu_millis: 1000,
     memory_mib: 1792,
     disk_mib: 1024,
-    pids: 256,
+    pids: taskPidLimit(1),
     timeout_seconds: 0,
   };
 };
@@ -184,6 +192,7 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
       blockers.push({
         code: 'SECRET_REQUIRED',
         message: `Observer secret ${reference.secret} is not synchronized. Select it with malm eval setup before execution.`,
+        hint: 'Run malm eval setup to select the observer secret, then run the evaluation again.',
       });
       continue;
     }
@@ -202,19 +211,75 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
       blockers.push({
         code: 'SECRET_CHANGED',
         message: `Observer secret ${reference.secret} is missing, changed or inactive, or shares the agent credential. Select a separate active static Secret for https://api.linear.app with malm eval setup.`,
+        hint: 'Run malm eval setup to select a separate active static Secret for https://api.linear.app.',
       });
     }
   }
   return blockers;
 };
 
-export const executionCredentialReadiness = async (client: Transaction, config: EvalConfig) => {
+/** Every API-key agent needs its provider's active `model` secret; a plan agent needs none. */
+const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
+  const blockers: CredentialBlocker[] = [];
+  const checked = new Set<string>();
+  for (const agent of evalModelAgents(config)) {
+    if (evalAgentCredentialEnv(agent) === undefined) {
+      continue;
+    }
+    let provider: ReturnType<typeof modelSecretProvider>;
+    try {
+      provider = modelSecretProvider(agent);
+    } catch {
+      continue; // requireSupportedAgents already reports an unsupported provider
+    }
+    if (checked.has(provider)) {
+      continue;
+    }
+    checked.add(provider);
+    const [row] = await client
+      .select({ id: secrets.id })
+      .from(secrets)
+      .where(
+        and(eq(secrets.name, provider), eq(secrets.use, 'model'), eq(secrets.status, 'active')),
+      );
+    if (!row) {
+      blockers.push({
+        code: 'SANDBOX_MODEL_SECRET_MISSING',
+        message: `The ${agent.kind} agent on ${agent.model} pays with an API key, but no active model secret named "${provider}" is saved.`,
+        hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+      });
+    }
+  }
+  return blockers;
+};
+
+/** A plan login lives on the local server's disk, so Malm Cloud refuses a config that names one. */
+const planBlockers = (config: EvalConfig, localPlanSecrets: boolean) => {
+  const [plan] = evalAgentPlans(evalModelAgents(config));
+  return plan && !localPlanSecrets
+    ? [
+        {
+          code: 'TRIAL_PLAN_UNSUPPORTED' as const,
+          message: `${planDisplayName(plan)} plan authentication is available only on a local Malm server started by malm server up.`,
+          hint: "Set the plan agents' auth to an API key in eval.json and add a model secret with malm secrets add, or run on a local server.",
+        },
+      ]
+    : [];
+};
+
+export const executionCredentialReadiness = async (
+  client: Transaction,
+  config: EvalConfig,
+  localPlanSecrets = false,
+) => {
   const { connected, unsupported } = await secretCredentials(client, config);
   const credentials = [...connected, ...environmentCredentials(config)];
   return {
     credentials,
     blockers: [
       ...unsupported,
+      ...planBlockers(config, localPlanSecrets),
+      ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
       ...credentialBlockers(credentials),
     ],
@@ -237,4 +302,8 @@ const credentialBlockers = (
         item.source === 'customer_secret'
           ? `Secret ${item.reference} is missing, changed, disabled or unauthorized. Select and authorize the intended secret with malm eval setup; no execution was submitted.`
           : `Required reference ${item.reference} is not a Secret. Add it as a Secret with malm secrets add --use trial, or use a Secret reference.`,
+      hint:
+        item.source === 'customer_secret'
+          ? 'Run malm eval setup to select and authorize the intended secret.'
+          : `Run malm secrets add ${item.reference} --use trial, or use a Secret reference in eval.json.`,
     }));

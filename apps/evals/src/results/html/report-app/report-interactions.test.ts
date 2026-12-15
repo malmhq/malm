@@ -70,7 +70,7 @@ for (const [key, start, selected] of [
   test(`${key} from tab ${String(start)} selects and focuses tab ${String(selected)}`, () => {
     const page = setup();
     page.dispatch('click', start);
-    page.dispatch('keydown', start, key);
+    page.dispatch('keydown', start, { key });
     expect(page.state()).toStrictEqual({
       selected: [String(selected === 0), String(selected === 1)],
       tabIndex: selected === 0 ? [0, -1] : [-1, 0],
@@ -82,7 +82,7 @@ for (const [key, start, selected] of [
 
 test('View supporting trace switches only its containing attempt', () => {
   const page = setup(2);
-  page.dispatch('click', 'support', undefined, 1);
+  page.dispatch('click', 'support', { attempt: 1 });
   expect([page.state(0), page.state(1)]).toStrictEqual([
     { selected: ['true', 'false'], tabIndex: [0, -1], hidden: [false, true] },
     { selected: ['false', 'true'], tabIndex: [-1, 0], hidden: [true, false] },
@@ -92,9 +92,9 @@ test('View supporting trace switches only its containing attempt', () => {
 
 test('keyboard tab switching leaves the other attempt state and focus unchanged', () => {
   const page = setup(2);
-  page.dispatch('click', 1, undefined, 0);
-  page.dispatch('keydown', 0, 'End', 1);
-  page.dispatch('keydown', 1, 'Home', 1);
+  page.dispatch('click', 1);
+  page.dispatch('keydown', 0, { key: 'End', attempt: 1 });
+  page.dispatch('keydown', 1, { key: 'Home', attempt: 1 });
   expect([page.state(0), page.state(1)]).toStrictEqual([
     { selected: ['false', 'true'], tabIndex: [-1, 0], hidden: [true, false] },
     { selected: ['true', 'false'], tabIndex: [0, -1], hidden: [false, true] },

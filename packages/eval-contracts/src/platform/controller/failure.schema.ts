@@ -64,7 +64,7 @@ export const sandboxModelSecretMissingCause = controllerFailureCauseSchema.parse
   code: 'SANDBOX_MODEL_SECRET_MISSING',
   message:
     'A provider run needs the organization’s model secret so the provider’s proxy can add the key; no sandbox started.',
-  next: 'Add a model secret with malm secrets add <name> --use model, then retry the execution.',
+  next: 'Add a model secret named after the provider with malm secrets add <anthropic|openai|deepseek> --use model, then retry the execution.',
 });
 
 /**

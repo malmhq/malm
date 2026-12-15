@@ -11,7 +11,7 @@ export const reviewSelectionOptionsSchema = z.custom<{
 export type ReviewSelectionOptions = z.infer<typeof reviewSelectionOptionsSchema>;
 
 export const reviewerChoiceSchema = z.custom<{
-  reviewer: EvalConfig['agents'][number];
+  reviewer: EvalConfig['agents']['trials'][number];
   source: 'default' | 'explicit' | 'task-model';
   reasoning_effort: 'high' | null;
 }>();

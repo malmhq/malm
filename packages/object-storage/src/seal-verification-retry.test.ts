@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { expect, test } from 'vitest';
 import { createObjectStore, ObjectStoreError } from './objects.ts';
 
@@ -10,55 +10,73 @@ const stagingKey = `orgs/o/evaluations/e/executions/x/staging/trials/t/0/${diges
 const sealedKey = `orgs/o/evaluations/e/executions/x/trials/t/0/${digest}/1/result.json`;
 const reference = { bucket, key: sealedKey, bytes: body.byteLength, sha256: digest };
 
-const startFakeS3 = async (
-  onGet: (key: string, attempt: number) => 'reset' | 'corrupt' | undefined,
-) => {
-  const objects = new Map<string, Buffer>([
-    [stagingKey, body],
-    [sealedKey, body],
-  ]);
-  const gets = new Map<string, number>();
-  const puts: Array<{ key: string; ifNoneMatch: string | undefined }> = [];
+type FakeS3State = {
+  objects: Map<string, Buffer>;
+  gets: Map<string, number>;
+  puts: Array<{ key: string; ifNoneMatch: string | undefined }>;
+  onGet: (key: string, attempt: number) => 'reset' | 'corrupt' | undefined;
+};
+type FakeS3Exchange = { request: IncomingMessage; response: ServerResponse; key: string };
+
+const handleFakePut = (state: FakeS3State, exchange: FakeS3Exchange, chunks: Buffer[]) => {
+  const { request, response, key } = exchange;
+  state.puts.push({ key, ifNoneMatch: request.headers['if-none-match'] });
+  if (request.headers['if-none-match'] === '*' && state.objects.has(key)) {
+    response.writeHead(412, { 'content-type': 'application/xml' });
+    response.end('<Error><Code>PreconditionFailed</Code><Message>exists</Message></Error>');
+    return;
+  }
+  state.objects.set(key, Buffer.concat(chunks));
+  response.writeHead(200);
+  response.end();
+};
+
+const handleFakeGet = (state: FakeS3State, exchange: FakeS3Exchange) => {
+  const { request, response, key } = exchange;
+  const attempt = (state.gets.get(key) ?? 0) + 1;
+  state.gets.set(key, attempt);
+  const action = state.onGet(key, attempt);
+  if (action === 'reset') {
+    request.socket.destroy();
+    return;
+  }
+  const stored = state.objects.get(key);
+  if (!stored) {
+    response.writeHead(404, { 'content-type': 'application/xml' });
+    response.end('<Error><Code>NoSuchKey</Code><Message>missing</Message></Error>');
+    return;
+  }
+  const payload = action === 'corrupt' ? Buffer.from(stored.map((byte) => byte ^ 0xff)) : stored;
+  response.writeHead(200, { 'content-length': String(payload.byteLength) });
+  response.end(payload);
+};
+
+const startFakeS3 = async (onGet: FakeS3State['onGet']) => {
+  const state: FakeS3State = {
+    objects: new Map<string, Buffer>([
+      [stagingKey, body],
+      [sealedKey, body],
+    ]),
+    gets: new Map<string, number>(),
+    puts: [],
+    onGet,
+  };
+  const { gets, puts } = state;
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     const key = decodeURIComponent(path.slice(bucket.length + 2));
+    const exchange = { request, response, key };
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       if (request.method === 'PUT') {
-        puts.push({ key, ifNoneMatch: request.headers['if-none-match'] });
-        if (request.headers['if-none-match'] === '*' && objects.has(key)) {
-          response.writeHead(412, { 'content-type': 'application/xml' });
-          response.end('<Error><Code>PreconditionFailed</Code><Message>exists</Message></Error>');
-          return;
-        }
-        objects.set(key, Buffer.concat(chunks));
-        response.writeHead(200);
+        handleFakePut(state, exchange, chunks);
+      } else if (request.method === 'GET') {
+        handleFakeGet(state, exchange);
+      } else {
+        response.writeHead(405);
         response.end();
-        return;
       }
-      if (request.method === 'GET') {
-        const attempt = (gets.get(key) ?? 0) + 1;
-        gets.set(key, attempt);
-        const action = onGet(key, attempt);
-        if (action === 'reset') {
-          request.socket.destroy();
-          return;
-        }
-        const stored = objects.get(key);
-        if (!stored) {
-          response.writeHead(404, { 'content-type': 'application/xml' });
-          response.end('<Error><Code>NoSuchKey</Code><Message>missing</Message></Error>');
-          return;
-        }
-        const payload =
-          action === 'corrupt' ? Buffer.from(stored.map((byte) => byte ^ 0xff)) : stored;
-        response.writeHead(200, { 'content-length': String(payload.byteLength) });
-        response.end(payload);
-        return;
-      }
-      response.writeHead(405);
-      response.end();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

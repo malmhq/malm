@@ -19,7 +19,11 @@ const config = (interfaceConfig: object, source: object, env: object = {}) =>
     source,
     interface: interfaceConfig,
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, ...env },
-    agents: [{ kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'MODEL_KEY' } }],
+    agents: {
+      trials: [
+        { kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'MODEL_KEY' } },
+      ],
+    },
     settings: { repetitions: 1, concurrency: 1 },
     scenarios: [
       {

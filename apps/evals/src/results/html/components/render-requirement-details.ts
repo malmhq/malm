@@ -14,25 +14,65 @@ import {
   unmatchedCommandsSchema,
 } from './render-requirement-details.schema.ts';
 
+type ToolRequirement = Extract<EvalRequirement, { kind: 'mcp' | 'tool' }>;
+type CliRequirement = Extract<EvalRequirement, { kind: 'cli' }>;
+
 const commandText = (command: (string | null)[]): string =>
   command.map((part) => part ?? '<unknown>').join(' ');
 
+const toolName = (requirement: ToolRequirement): string =>
+  Array.isArray(requirement.match.tool)
+    ? requirement.match.tool.join(' or ')
+    : requirement.match.tool;
+
+const renderExpectedTool = (requirement: ToolRequirement): string => {
+  const items = [
+    requirement.expect.success === undefined
+      ? 'Expected matching tool call'
+      : `Expected ${requirement.expect.success ? 'successful' : 'unsuccessful'} tool call`,
+    ...(requirement.match.arguments ?? []).map(
+      (field) =>
+        `Input ${JSON.stringify(field.path)} matches ${field.kind === 'equals' ? JSON.stringify(field.value) : `${field.requirement_id} ${field.from} ${JSON.stringify(field.from_path)}`}`,
+    ),
+    ...(requirement.expect.output_contains ?? []).map(
+      (text) => `Text output contains ${JSON.stringify(text)}`,
+    ),
+    ...(requirement.expect.output ? ['Configured JSON output fields match'] : []),
+  ];
+  return `<code>${html(toolName(requirement))}</code><ul>${items.map((item) => `<li>${html(item)}</li>`).join('')}</ul>`;
+};
+
+const renderCliPattern = (
+  requirement: CliRequirement,
+  alternative: CliRequirement['match']['any_of'][number],
+  index: number,
+): string => {
+  const parts = [
+    `Command prefix required.${requirement.expect.exit_code === undefined ? '' : ` Exit code ${String(requirement.expect.exit_code)}.`}`,
+    ...(alternative.flags ?? []).map((flag) => `flag ${flag}`),
+    ...Object.entries(alternative.options ?? {}).map(
+      ([option, value]) => `option ${option} ${value}`,
+    ),
+  ];
+  return `<li>${requirement.match.any_of.length > 1 ? `Alternative ${String(index + 1)}: ` : ''}<code>${html(alternative.prefix.join(' '))}</code> ${parts.map((part) => `<span>${html(part)}</span>`).join(' ')}</li>`;
+};
+
+const renderExpectedCli = (requirement: CliRequirement): string => {
+  const patterns = requirement.match.any_of
+    .map((alternative, index) => renderCliPattern(requirement, alternative, index))
+    .join('');
+  const expectations = [
+    ...(requirement.expect.output_contains?.map(
+      (value) => `Output contains ${JSON.stringify(value)}`,
+    ) ?? []),
+    ...(requirement.expect.output ? ['Configured structured fields match'] : []),
+  ];
+  return `<ul>${patterns}${expectations.map((item) => `<li>${html(item)}</li>`).join('')}</ul>`;
+};
+
 const renderExpected = (requirement: EvalRequirement): string => {
   if (requirement.kind === 'mcp' || requirement.kind === 'tool') {
-    const items = [
-      requirement.expect.success === undefined
-        ? 'Expected matching tool call'
-        : `Expected ${requirement.expect.success ? 'successful' : 'unsuccessful'} tool call`,
-      ...(requirement.match.arguments ?? []).map(
-        (field) =>
-          `Input ${JSON.stringify(field.path)} matches ${field.kind === 'equals' ? JSON.stringify(field.value) : `${field.requirement_id} ${field.from} ${JSON.stringify(field.from_path)}`}`,
-      ),
-      ...(requirement.expect.output_contains ?? []).map(
-        (text) => `Text output contains ${JSON.stringify(text)}`,
-      ),
-      ...(requirement.expect.output ? ['Configured JSON output fields match'] : []),
-    ];
-    return `<code>${html(Array.isArray(requirement.match.tool) ? requirement.match.tool.join(' or ') : requirement.match.tool)}</code><ul>${items.map((item) => `<li>${html(item)}</li>`).join('')}</ul>`;
+    return renderExpectedTool(requirement);
   }
   if (requirement.kind === 'sequence') {
     return `<p>Successful calls complete in order: <code>${html(requirement.steps.join(' → '))}</code>. Intervening calls and retries are allowed.</p>`;
@@ -47,40 +87,26 @@ const renderExpected = (requirement: EvalRequirement): string => {
   if (requirement.kind !== 'cli') {
     return html(JSON.stringify(requirement));
   }
-  const patterns = requirement.match.any_of
-    .map((alternative, index) => {
-      const parts = [
-        `Command prefix required.${requirement.expect.exit_code === undefined ? '' : ` Exit code ${String(requirement.expect.exit_code)}.`}`,
-        ...(alternative.flags ?? []).map((flag) => `flag ${flag}`),
-        ...Object.entries(alternative.options ?? {}).map(
-          ([option, value]) => `option ${option} ${value}`,
-        ),
-      ];
-      return `<li>${requirement.match.any_of.length > 1 ? `Alternative ${String(index + 1)}: ` : ''}<code>${html(alternative.prefix.join(' '))}</code> ${parts.map((part) => `<span>${html(part)}</span>`).join(' ')}</li>`;
-    })
-    .join('');
-  const expectations = [
-    ...(requirement.expect.output_contains?.map(
-      (value) => `Output contains ${JSON.stringify(value)}`,
-    ) ?? []),
-    ...(requirement.expect.output ? ['Configured structured fields match'] : []),
-  ];
-  return `<ul>${patterns}${expectations.map((item) => `<li>${html(item)}</li>`).join('')}</ul>`;
+  return renderExpectedCli(requirement);
+};
+
+const renderMtestObservation = (finding: CheckFinding): string => {
+  const observation = mtestObservationFactsViewSchema.safeParse(finding.observation);
+  if (observation.success) {
+    return `<p>Observed issue <code>${html(observation.data.issue_id)}</code>. ${observation.data.changed.length ? `Changed protected fields: ${observation.data.changed.map((field) => `<code>${html(field)}</code>`).join(', ')}.` : 'No protected field changed.'}</p>`;
+  }
+  const ungradable = mtestObservationReasonViewSchema.safeParse(finding.observation);
+  if (ungradable.success) {
+    return `<p>Observation reason: <code>${html(ungradable.data.reason)}</code></p>`;
+  }
+  return '';
 };
 
 const renderObservation = (requirement: EvalRequirement, finding: CheckFinding): string => {
   // The MTEST view is selected by the requirement kind, never by observation shape, so no
   // existing finding can be reinterpreted by these schemas.
   if (requirement.kind === 'linear-observation') {
-    const observation = mtestObservationFactsViewSchema.safeParse(finding.observation);
-    if (observation.success) {
-      return `<p>Observed issue <code>${html(observation.data.issue_id)}</code>. ${observation.data.changed.length ? `Changed protected fields: ${observation.data.changed.map((field) => `<code>${html(field)}</code>`).join(', ')}.` : 'No protected field changed.'}</p>`;
-    }
-    const ungradable = mtestObservationReasonViewSchema.safeParse(finding.observation);
-    if (ungradable.success) {
-      return `<p>Observation reason: <code>${html(ungradable.data.reason)}</code></p>`;
-    }
-    return '';
+    return renderMtestObservation(finding);
   }
   const sequence = sequenceObservationSchema.safeParse(finding.observation);
   if (sequence.success) {
@@ -120,6 +146,99 @@ const renderReferences = (directory: string, finding: CheckFinding): string =>
 export const hasNoMatchingCall = (finding: CheckFinding): boolean =>
   finding.verdict === 'fail' && noMatchingCallSchema.safeParse(finding.observation).success;
 
+const humanizeId = (id: string): string => id.replaceAll(/[-_]+/gu, ' ');
+
+const requirementLabel = (requirement: EvalRequirement): string => {
+  if (requirement.kind === 'sequence') {
+    return requirement.description ?? humanizeId(requirement.id);
+  }
+  if (requirement.kind === 'call-limit') {
+    return 'Interface call budget';
+  }
+  if (requirement.kind === 'linear-observation') {
+    return requirement.description ?? 'Linear observation';
+  }
+  if (requirement.kind === 'mcp' || requirement.kind === 'tool') {
+    return toolName(requirement);
+  }
+  return humanizeId(requirement.id);
+};
+
+const callBudget = (
+  requirement: EvalRequirement,
+  finding: CheckFinding | undefined,
+): string | null => {
+  const parsedCount = interfaceCallCountObservationSchema.safeParse(finding?.observation);
+  if (requirement.kind !== 'call-limit' || !parsedCount.success) {
+    return null;
+  }
+  const count = parsedCount.data;
+  return count.coverage === 'complete'
+    ? `${String(count.confirmed_calls)}/${String(requirement.max_calls)} calls`
+    : null;
+};
+
+const statusByVerdict: Record<string, string> = {
+  pass: 'Passed',
+  fail: 'Failed',
+  ungraded: 'Not graded',
+  error: 'Error',
+};
+
+const requirementStatus = (
+  requirement: EvalRequirement,
+  finding: CheckFinding | undefined,
+  verdict: string,
+): string => {
+  const noMatch =
+    finding &&
+    (requirement.kind === 'mcp' || requirement.kind === 'tool' || requirement.kind === 'cli') &&
+    hasNoMatchingCall(finding);
+  return noMatch ? 'No matching call' : (statusByVerdict[verdict] ?? 'Ungradable');
+};
+
+const verdictClassOf = (verdict: string): string => {
+  if (verdict === 'pass') {
+    return 'pass';
+  }
+  return verdict === 'fail' ? 'fail' : 'issue';
+};
+
+const verdictIcon = (verdict: string) => {
+  if (verdict === 'pass') {
+    return icon('Check');
+  }
+  return icon(verdict === 'fail' ? 'X' : 'Question');
+};
+
+const renderRowStatus = (
+  requirement: EvalRequirement,
+  finding: CheckFinding | undefined,
+  row: { budget: string | null; verdict: string; verdictClass: string; status: string },
+): string => {
+  const statusLine =
+    row.budget && row.verdict === 'pass'
+      ? ''
+      : `<p class="${row.verdictClass}" title="${html(finding?.explanation ?? 'No saved finding.')}">${row.status}</p>`;
+  const explanation =
+    requirement.kind === 'sequence' && finding ? `<p>${html(finding.explanation)}</p>` : '';
+  return `${statusLine}${explanation}`;
+};
+
+const renderRequirementRow = (
+  requirement: EvalRequirement,
+  finding: CheckFinding | undefined,
+): string => {
+  const verdict = finding?.verdict ?? 'ungraded';
+  const verdictClass = verdictClassOf(verdict);
+  const label = requirementLabel(requirement);
+  const budget = callBudget(requirement, finding);
+  const status = requirementStatus(requirement, finding, verdict);
+  return `<div class="requirement-row"><span class="${verdictClass}" aria-label="${status}">${verdictIcon(verdict)}</span><div><span class="requirement-name" title="${html(requirement.description ?? label)}">${html(label.charAt(0).toUpperCase() + label.slice(1))}${budget ? ` <code>${budget}</code>` : ''}</span>
+        ${budget ? '' : `<div class="requirement-expected">${renderExpected(requirement)}</div>`}
+        ${renderRowStatus(requirement, finding, { budget, verdict, verdictClass, status })}</div></div>`;
+};
+
 export const renderCheckDetails = (
   requirements: EvalRequirement[],
   findings: CheckFinding[],
@@ -128,47 +247,12 @@ export const renderCheckDetails = (
     return '<p>No configured checks. This does not establish a passing result.</p>';
   }
   return requirements
-    .map((requirement) => {
-      const finding = findings.find((item) => item.requirement_id === requirement.id);
-      const verdict = finding?.verdict ?? 'ungraded';
-      const verdictClass = verdict === 'pass' ? 'pass' : verdict === 'fail' ? 'fail' : 'issue';
-      const label =
-        requirement.kind === 'sequence'
-          ? (requirement.description ?? requirement.id.replaceAll(/[-_]+/gu, ' '))
-          : requirement.kind === 'call-limit'
-            ? 'Interface call budget'
-            : requirement.kind === 'linear-observation'
-              ? (requirement.description ?? 'Linear observation')
-              : requirement.kind === 'mcp' || requirement.kind === 'tool'
-                ? Array.isArray(requirement.match.tool)
-                  ? requirement.match.tool.join(' or ')
-                  : requirement.match.tool
-                : requirement.id.replaceAll(/[-_]+/gu, ' ');
-      const parsedCount = interfaceCallCountObservationSchema.safeParse(finding?.observation);
-      const count =
-        requirement.kind === 'call-limit' && parsedCount.success ? parsedCount.data : null;
-      const budget =
-        count?.coverage === 'complete' && requirement.kind === 'call-limit'
-          ? `${String(count.confirmed_calls)}/${String(requirement.max_calls)} calls`
-          : null;
-      const status =
-        finding &&
-        (requirement.kind === 'mcp' || requirement.kind === 'tool' || requirement.kind === 'cli') &&
-        hasNoMatchingCall(finding)
-          ? 'No matching call'
-          : verdict === 'pass'
-            ? 'Passed'
-            : verdict === 'fail'
-              ? 'Failed'
-              : verdict === 'ungraded'
-                ? 'Not graded'
-                : verdict === 'error'
-                  ? 'Error'
-                  : 'Ungradable';
-      return `<div class="requirement-row"><span class="${verdictClass}" aria-label="${status}">${icon(verdict === 'pass' ? 'Check' : verdict === 'fail' ? 'X' : 'Question')}</span><div><span class="requirement-name" title="${html(requirement.description ?? label)}">${html(label.charAt(0).toUpperCase() + label.slice(1))}${budget ? ` <code>${budget}</code>` : ''}</span>
-        ${budget ? '' : `<div class="requirement-expected">${renderExpected(requirement)}</div>`}
-        ${budget && verdict === 'pass' ? '' : `<p class="${verdictClass}" title="${html(finding?.explanation ?? 'No saved finding.')}">${status}</p>`}${requirement.kind === 'sequence' && finding ? `<p>${html(finding.explanation)}</p>` : ''}</div></div>`;
-    })
+    .map((requirement) =>
+      renderRequirementRow(
+        requirement,
+        findings.find((item) => item.requirement_id === requirement.id),
+      ),
+    )
     .join('');
 };
 

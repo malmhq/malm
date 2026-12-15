@@ -1,9 +1,15 @@
-import { evalAgentCredentialEnv, type EvalConfig } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalModelAgents, type EvalConfig } from '@malm/eval-contracts';
 import { readWorkflowEnvironment } from './workflow-environment.ts';
 import { evalErrors, EvaluationError } from './execution/errors.ts';
 
+type ModelConfig = Pick<EvalConfig, 'agents'>;
+
+/** The API-key env names of every agent that calls a model; plan agents have none. */
+export const modelCredentialNames = (config: ModelConfig): string[] =>
+  evalModelAgents(config).flatMap((agent) => evalAgentCredentialEnv(agent) ?? []);
+
 export const resolveEvaluationSecrets = (
-  config: Pick<EvalConfig, 'env' | 'agents'>,
+  config: Pick<EvalConfig, 'env'>,
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
   const secrets = Object.entries(config.env ?? {})
@@ -13,10 +19,10 @@ export const resolveEvaluationSecrets = (
 };
 
 export const resolvePublicRedactionSecrets = async (
-  config: Pick<EvalConfig, 'env' | 'agents'> & Partial<Pick<EvalConfig, 'interface'>>,
+  config: Pick<EvalConfig, 'env'> & ModelConfig & Partial<Pick<EvalConfig, 'interface'>>,
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
-  const names = new Set(config.agents.map(evalAgentCredentialEnv));
+  const names = new Set(modelCredentialNames(config));
   const auth = config.interface?.kind === 'mcp-http' ? config.interface.auth : undefined;
   if (auth) {
     names.add(auth.key_env);
@@ -35,7 +41,7 @@ export const resolvePublicRedactionSecrets = async (
   for (const name of names) {
     env[name] ??= { kind: 'env', from_env: name };
   }
-  return resolveEvaluationSecrets({ agents: config.agents, env }, environment);
+  return resolveEvaluationSecrets({ env }, environment);
 };
 
 export const requiredEvaluationEnvironmentNames = (config: EvalConfig): string[] => {
@@ -43,7 +49,7 @@ export const requiredEvaluationEnvironmentNames = (config: EvalConfig): string[]
   return [
     ...new Set([
       ...Object.keys(config.env ?? {}),
-      ...config.agents.map((agent) => evalAgentCredentialEnv(agent)),
+      ...modelCredentialNames(config),
       ...(auth ? [auth.key_env] : []),
     ]),
   ];

@@ -17,9 +17,7 @@ const checkpoint = async (
   signal: AbortSignal,
 ) => {
   const manifest = await requestApiJson(
-    account.origin,
-    account.key,
-    `${root}/checkpoint`,
+    { origin: account.origin, key: account.key, path: `${root}/checkpoint` },
     resultCaptureManifestSchema,
     {
       maxBytes: savedCheckpointLimits.metadata,

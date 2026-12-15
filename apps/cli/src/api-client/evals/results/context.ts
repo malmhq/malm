@@ -6,7 +6,7 @@ import {
 } from '@malm/eval-contracts';
 import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
-import type { executionIdsSchema } from '../execution/execution.schema.ts';
+import type { executionIdSchema } from '../execution/execution.schema.ts';
 import { readExecution } from '../execution/access.ts';
 import { jsonHash } from '../setup/definition.ts';
 import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
@@ -18,9 +18,11 @@ const checkpoint = async (
   baseline?: string,
 ) =>
   requestApiJson(
-    account.origin,
-    account.key,
-    `${root}/checkpoint${baseline ? `?baseline=${baseline}` : ''}`,
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `${root}/checkpoint${baseline ? `?baseline=${baseline}` : ''}`,
+    },
     resultCaptureManifestSchema,
     {
       maxBytes: savedCheckpointLimits.metadata,
@@ -30,12 +32,12 @@ const checkpoint = async (
   );
 export const loadEvidence = async (
   options: z.infer<typeof accountOptionsSchema>,
-  ids: z.infer<typeof executionIdsSchema>,
+  ids: z.infer<typeof executionIdSchema> & { evaluation?: string },
   signal: AbortSignal,
   baseline?: string,
 ) => {
   const account = await loadAccount(options, signal);
-  const execution = await readExecution(account, ids, signal, { captureStatus: true });
+  const execution = await readExecution(account, ids, signal);
   const root = `/v1/orgs/${account.identity.organization.id}/executions/${ids.execution}`;
   let manifest: z.infer<typeof resultCaptureManifestSchema> | null;
   try {
@@ -181,10 +183,7 @@ export const unchanged = async (
   const hash = jsonHash(await checkpoint(context.account, context.root, signal, context.baseline));
   const execution = await readExecution(
     context.account,
-    {
-      evaluation: context.execution.evaluation_id,
-      execution: context.execution.id,
-    },
+    { execution: context.execution.id },
     signal,
   );
   if (

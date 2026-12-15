@@ -1,4 +1,5 @@
-import { evalAgentCredentialEnv, type EvalAgent } from '@malm/eval-contracts';
+import type { EvalAgent } from '@malm/eval-contracts';
+import { requireCredentialEnv } from '../shared/credential-env.ts';
 import { harborAgentConfigurationSchema } from '../../execution/harbor/schemas/harbor-evaluation-job.schema.ts';
 import { opencodeInstallation, opencodeVersion } from './installation.ts';
 
@@ -26,7 +27,7 @@ export const configureOpenCodeAgent = (
       env: { [target]: `malm-agent-${String(index)}-placeholder` },
       kwargs: {
         version: opencodeVersion,
-        direct_credential: { source: evalAgentCredentialEnv(agent), target: target },
+        direct_credential: { source: requireCredentialEnv(agent), target: target },
         opencode_config: { enabled_providers: [provider] },
       },
     }),

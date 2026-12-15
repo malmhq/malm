@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   analysisPreparationSchema,
+  analysisTrialsSchema,
   analysisExecutionSchema,
   analysisCheckpointSchema,
   analysisSourceIdentity,
@@ -21,6 +22,7 @@ import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/pre
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { localReviewScratch } from './bounded-scope.ts';
+import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 
 try {
@@ -39,7 +41,15 @@ try {
   if (settings.sha256 !== input.settings_sha256 || identity.sha256 !== input.source_sha256) {
     throw new Error('Analysis source/settings differ from the pinned runtime.');
   }
-  const prepared = await prepareAnalysis({ ...input, protocol: 'analysis_prepare_v1' });
+  const trialsText = await readFile(join(input.directory, 'trials.json'), 'utf8');
+  if (sha256(Buffer.from(trialsText)) !== input.trials_sha256) {
+    throw new Error('Analysis trial metadata differs from its frozen digest.');
+  }
+  const prepared = await prepareAnalysis({
+    ...input,
+    ...analysisTrialsSchema.parse(parseJson(trialsText)),
+    protocol: 'analysis_prepare_v1',
+  });
   const fingerprint = canonicalJson(
     toJsonValue({
       packet: prepared.packet,
@@ -96,11 +106,14 @@ try {
         },
         execute: (job) =>
           input.provider
-            ? executeProviderReview(job, {
-                directory: input.directory,
-                python: input.python,
-                provider: input.provider,
-              })
+            ? executeProviderReview(
+                { ...job, ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}) },
+                {
+                  directory: input.directory,
+                  python: input.python,
+                  provider: input.provider,
+                },
+              )
             : executeReview({
                 ...job,
                 ...(input.plan_login_file
@@ -119,6 +132,7 @@ try {
       parseJson(await readFile(join(destination, 'analysis.json'), 'utf8')),
     );
     const inventory = [];
+    const loginSecrets = await readPlanLoginSecrets(input.plan_login_file);
     for (const path of [
       'analysis.json',
       'report.html',
@@ -134,7 +148,8 @@ try {
       const body = await readFile(join(destination, path));
       if (
         body.includes(Buffer.from(input.model_nonce)) ||
-        (input.model_key && body.includes(Buffer.from(input.model_key)))
+        (input.model_key && body.includes(Buffer.from(input.model_key))) ||
+        loginSecrets.some((secret) => body.includes(Buffer.from(secret)))
       ) {
         throw new Error('Analysis output contains its forwarding nonce.');
       }

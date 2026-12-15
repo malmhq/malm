@@ -12,7 +12,11 @@ import type * as Transfer from '../../../apps/cli/src/api-client/evals/results/t
 import { downloadEvidence } from '../../../apps/cli/src/api-client/evals/results/results.ts';
 import { analysisFixture } from './analysis.fixture.ts';
 
-const boundary = vi.hoisted(() => ({ context: vi.fn(), request: vi.fn(), artifact: vi.fn() }));
+const boundary = vi.hoisted(() => ({
+  context: vi.fn(),
+  request: vi.fn(),
+  artifact: vi.fn<(account: unknown, write: { route: string }) => Promise<void>>(),
+}));
 vi.mock('../../../apps/cli/src/api-client/evals/results/context.ts', () => ({
   loadEvidence: boundary.context,
   unchanged: vi.fn(),
@@ -63,9 +67,9 @@ test('downloads a run whose started trial lost its evidence (#207)', async () =>
       manifest,
       hash,
     });
-    boundary.request.mockImplementation((_origin, _key, path: string) =>
+    boundary.request.mockImplementation((target: { path: string }) =>
       Promise.resolve(
-        path.includes('/report') ? { file: null } : { checkpoint_sha256: hash, page },
+        target.path.includes('/report') ? { file: null } : { checkpoint_sha256: hash, page },
       ),
     );
     boundary.artifact.mockResolvedValue(undefined);
@@ -77,7 +81,7 @@ test('downloads a run whose started trial lost its evidence (#207)', async () =>
     );
 
     // Only the run's own summary is fetched; the lost trial has no evidence to request.
-    expect(boundary.artifact.mock.calls.map((call: unknown[]) => call[1])).toStrictEqual([
+    expect(boundary.artifact.mock.calls.map(([, write]) => write.route)).toStrictEqual([
       '/execution/artifacts/0',
     ]);
     const receipt: unknown = JSON.parse(

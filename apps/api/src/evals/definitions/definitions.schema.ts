@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { actorSchema, resourceIdSchema } from '@malm/contracts';
+import { actorSchema, parseJson, resourceIdSchema } from '@malm/contracts';
 import {
   evaluationSchema,
   evaluationListItemSchema,
@@ -64,7 +64,7 @@ export const cursorSchema = z
   .strict();
 export const encodedCursorSchema = z.string().transform((value, context) => {
   try {
-    return cursorSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')));
+    return cursorSchema.parse(parseJson(Buffer.from(value, 'base64url').toString('utf8')));
   } catch {
     context.addIssue({ code: 'custom', message: 'Invalid pagination cursor.' });
     return z.NEVER;

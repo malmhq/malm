@@ -32,7 +32,7 @@ other on that row. They serialize on their own execution and attempt rows.
 
 ## Roles and writers
 
-Each process connects with its own role (`next/roles.ts`):
+Each process connects with its own role (`apps/api/src/evals/database/tables/roles.ts`):
 
 | Role | Writes |
 | --- | --- |

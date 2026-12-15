@@ -80,24 +80,22 @@ export const finalizeExecution = async (run: ExecutionState) => {
     execution.record.grading_errors.push(...(await run.review.settle()));
     run.status = run.review.failure ? 'failed' : run.status;
   }
-  const finalized = await finalizeTrials(
-    execution.directory,
-    run.scheduled,
-    run.status,
-    run.harborLaunched,
-  );
+  const finalized = await finalizeTrials(execution.directory, run.scheduled, {
+    status: run.status,
+    harborLaunched: run.harborLaunched,
+  });
   run.secondaryErrors.push(...finalized.errors);
   keepCompletedExecution(run, finalized);
   failIncompleteExecution(run, finalized);
   // A plan interruption replaces only an incomplete-trial failure, never a
   // thrown Harbor/Docker failure.
-  const interruption = await selectPlanInterruptionFailure(
-    execution.directory,
-    run.authMethod,
-    run.failure,
-    finalized.trials,
-    Boolean(run.review?.failure),
-  );
+  const interruption = await selectPlanInterruptionFailure({
+    directory: execution.directory,
+    config: run.config,
+    failure: run.failure,
+    trials: finalized.trials,
+    reviewFailed: Boolean(run.review?.failure),
+  });
   run.failure = interruption.failure;
   if (interruption.replaced) {
     run.secondaryErrors.push(interruption.replaced);

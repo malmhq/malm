@@ -52,8 +52,9 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     unit: 'malm-analysis-' + hash,
     // Every analysis child runs inside this controller; a provider review runs in its sandbox.
     sandboxMode: sandboxRoute.mode,
-    /** The provider the analyst runs in; null for local Docker. */
+    /** The provider the analyst runs in; null when its sandbox has no header proxy. */
     sandboxProvider: sandboxRoute.provider,
+    sandboxHeaderProxy: sandboxRoute.headerProxy,
     lifetime,
     heartbeatLifetime,
     heartbeatSignal: AbortSignal.any([signal, heartbeatLifetime.signal]),

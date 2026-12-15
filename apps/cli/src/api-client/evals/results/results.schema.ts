@@ -1,11 +1,15 @@
 import { resourceIdSchema } from '@malm/contracts';
 import { z } from 'zod';
-import { executionIdsSchema, optionalTimeoutSecondsSchema } from '../execution/execution.schema.ts';
+import {
+  executionIdSchema,
+  executionIdsSchema,
+  optionalTimeoutSecondsSchema,
+} from '../execution/execution.schema.ts';
 import { controllerInteractiveReportFileSchema, trialRecordSchema } from '@malm/eval-contracts';
 export const interactiveReportResponseSchema = z
   .object({ file: controllerInteractiveReportFileSchema.nullable() })
   .strict();
-export const resultOptionsSchema = executionIdsSchema
+export const resultOptionsSchema = executionIdSchema
   .extend({
     check: z.boolean().default(false),
     timeout: optionalTimeoutSecondsSchema,

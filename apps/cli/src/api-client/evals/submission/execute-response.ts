@@ -12,16 +12,20 @@ const EXECUTION_MAX_BYTES = 2 * 1024 ** 2;
 const readExecution = ({ account, binding, receipt }: Submission) =>
   receipt.execution_id
     ? readApiJson(
-        account.origin,
-        account.key,
-        `/v1/orgs/${binding.organization_id}/executions/${receipt.execution_id}`,
+        {
+          origin: account.origin,
+          key: account.key,
+          path: `/v1/orgs/${binding.organization_id}/executions/${receipt.execution_id}`,
+        },
         executionSchema,
-        EXECUTION_MAX_BYTES,
+        { maxBytes: EXECUTION_MAX_BYTES },
       )
     : requestApiJson(
-        account.origin,
-        account.key,
-        `/v1/orgs/${binding.organization_id}/executions`,
+        {
+          origin: account.origin,
+          key: account.key,
+          path: `/v1/orgs/${binding.organization_id}/executions`,
+        },
         executionSchema,
         {
           method: 'POST',

@@ -16,21 +16,22 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warnings this run needs when its sandbox cannot hide the model key or the
- * plan login. They are printed before the submit and repeated in the result's
+ * The warnings this run needs when a credential is delivered into its sandbox: a plan
+ * login always, the model key where the sandbox has no header proxy. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
  * fails stops the submit: a quiet fallback to local Docker would run the trials
  * somewhere the user did not choose.
  */
-const sandboxWarnings = async (
+export const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],
-  plan: PlanAuth | undefined,
+  plans: PlanAuth[],
+  modelKey: boolean,
 ): Promise<string[]> => {
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKeyInSandboxWarning(settings.selection.provider),
-      planLoginInSandboxWarning(settings.selection.provider, plan),
+      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
+      planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {
     if (error instanceof CliError) {
@@ -100,8 +101,23 @@ const previewFields = (result: Preview) => [
   ...previewLimitFields(result),
   ...previewModelFields(result),
   ...previewAccessFields(result),
-  ...(result.reviews && result.plan
-    ? [[`${planDisplayName(result.plan)} plan`, result.reviews] as const]
+  ...(result.analysis
+    ? [
+        [
+          'Analysis',
+          `One analysis starts when the report is ready, run by ${result.analysis.kind} ${result.analysis.model}.`,
+        ] as const,
+      ]
+    : []),
+  ...(result.plan_roles.length
+    ? [
+        [
+          'Plans',
+          result.plan_roles
+            .map(({ role, plan }) => `${role} on the ${planDisplayName(plan)} plan`)
+            .join('; ') + '; these count against plan usage limits',
+        ] as const,
+      ]
     : []),
 ];
 
@@ -154,8 +170,8 @@ export const registerEvaluationExecute = (
       // The run names the plan login it carries before the preview or the submit,
       // so its warning reaches the user before any trial can start.
       const result = await executeEvaluation(account(), query, {
-        onWarnings: async (plan) => {
-          warnings = await sandboxWarnings(account(), plan);
+        onWarnings: async (plans, modelKey) => {
+          warnings = await sandboxWarnings(account(), plans, modelKey);
           for (const warning of warnings) {
             process.stderr.write(`Warning: ${warning}\n`);
           }

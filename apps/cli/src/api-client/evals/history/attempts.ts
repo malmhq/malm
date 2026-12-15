@@ -7,6 +7,30 @@ import { apiClientError, readApiJson } from '../../client.ts';
 import { executionReadError } from '../execution/access.ts';
 import { attemptOptionsSchema } from './options.schema.ts';
 
+type AttemptPage = z.infer<typeof trialAttemptHistorySchema>;
+type AttemptQuery = z.infer<typeof attemptOptionsSchema>;
+
+const attemptScopeDiffers = (page: AttemptPage, query: AttemptQuery, org: string) =>
+  page.org_id !== org ||
+  page.evaluation_id !== query.evaluation ||
+  page.execution_id !== query.execution ||
+  page.trial_id !== query.trial ||
+  page.items.length > query.limit;
+
+const attemptPageInvalid = (page: AttemptPage, query: AttemptQuery, org: string) => {
+  let previous = query.cursor;
+  const scopeDiffers = attemptScopeDiffers(page, query, org);
+  const orderBroken = page.items.some((item) => {
+    const invalid = item.attempt <= previous;
+    previous = item.attempt;
+    return invalid;
+  });
+  const cursorBroken =
+    page.next_cursor !== null &&
+    (page.items.length !== query.limit || page.next_cursor !== page.items.at(-1)?.attempt);
+  return scopeDiffers || orderBroken || cursorBroken;
+};
+
 export const listTrialAttempts = async (
   options: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof attemptOptionsSchema>,
@@ -27,26 +51,14 @@ export const listTrialAttempts = async (
   });
   try {
     const page = await readApiJson(
-      account.origin,
-      account.key,
-      `/v1/orgs/${org}/executions/${query.execution}/trials/${encodeURIComponent(query.trial)}/attempts?${parameters.toString()}`,
+      {
+        origin: account.origin,
+        key: account.key,
+        path: `/v1/orgs/${org}/executions/${query.execution}/trials/${encodeURIComponent(query.trial)}/attempts?${parameters.toString()}`,
+      },
       trialAttemptHistorySchema,
     );
-    let previous = query.cursor;
-    if (
-      page.org_id !== org ||
-      page.evaluation_id !== query.evaluation ||
-      page.execution_id !== query.execution ||
-      page.trial_id !== query.trial ||
-      page.items.length > query.limit ||
-      page.items.some((item) => {
-        const invalid = item.attempt <= previous;
-        previous = item.attempt;
-        return invalid;
-      }) ||
-      (page.next_cursor !== null &&
-        (page.items.length !== query.limit || page.next_cursor !== page.items.at(-1)?.attempt))
-    ) {
+    if (attemptPageInvalid(page, query, org)) {
       throw apiClientError(
         'ATTEMPT_PAGE_INVALID',
         'The attempt page differs from the requested scope or order.',

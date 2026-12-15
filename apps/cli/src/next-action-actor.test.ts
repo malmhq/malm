@@ -66,3 +66,15 @@ test('every next_action says whether the agent or the user acts', async () => {
     },
   });
 });
+
+test('an unknown command is named with the commands that exist', async () => {
+  const message: unknown = expect.stringMatching(
+    /^Unknown command 'evaluations'\. Commands: .*\beval\b/u,
+  );
+  expect(await malm(['evaluations', 'list'])).toMatchObject({
+    error: {
+      code: 'INVALID_ARGUMENTS',
+      message,
+    },
+  });
+});

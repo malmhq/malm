@@ -10,6 +10,7 @@ export const cliErrorCodes = {
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
   AI_PROVIDER_CLI_FAILED: 'The Claude Code CLI could not be started.',
   AI_PROVIDER_CLI_MISSING: 'The Claude Code CLI is not installed or not on PATH.',
+  AI_PROVIDER_PLAN_MISSING: 'eval.json names a plan login that is not saved on this machine.',
   AI_PROVIDER_SECRET_FAILED: 'A plan login or Secret could not be checked, saved or removed.',
   AI_PROVIDER_SETUP_FAILED: 'claude setup-token did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',
@@ -17,13 +18,8 @@ export const cliErrorCodes = {
   AI_PROVIDER_TOKEN_PERMISSIONS:
     'The Claude plan token file is not owned by this user with mode 0600.',
   AI_PROVIDER_TOKEN_WRITE_FAILED: 'The Claude plan token file could not be saved or deleted.',
-  ANALYSIS_AUTHORIZATION_REQUIRED:
-    'Preview the analysis with --dry-run before authorizing it with --yes.',
-  ANALYSIS_REJECTED: 'The API rejected the analysis request.',
   ANALYSIS_SCOPE_INVALID:
-    'The analysis response does not match the saved account, execution or request.',
-  ANALYSIS_UNCERTAIN:
-    'The API may have accepted the analysis; do not create a replacement request.',
+    'The analysis response does not match the selected account, execution or checkpoint.',
   API_RESPONSE_INVALID: 'The API response does not match the format this CLI requires.',
   API_RESPONSE_REJECTED: 'The API rejected the request without a valid error response.',
   ARTIFACT_INVALID: 'Artifact headers or bytes differ from the frozen manifest.',

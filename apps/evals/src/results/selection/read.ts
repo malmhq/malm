@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { z } from 'zod';
 import { gradeSchema, type EvalRunRecord, type TrialRecord } from '@malm/eval-contracts';
 import { getExecutionTrials } from '../../execution/enumerate-trials.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
@@ -29,15 +30,29 @@ export const readResultTrials = async (
   return readTrialRecords(directory, pinned);
 };
 
+const belongsToAttempt = (
+  grade: z.infer<typeof gradeSchema>,
+  id: string,
+  context: { execution: EvalRunRecord; trial: TrialRecord },
+) =>
+  grade.grade_id === id &&
+  grade.execution_id === context.execution.execution_id &&
+  grade.trial_id === context.trial.trial_id &&
+  grade.basis?.task_execution_id === (context.trial.harbor_trial_id ?? null);
+
 export const readResultGrades = async (
   directory: string,
-  execution: EvalRunRecord,
-  trial: TrialRecord,
-  selection?: ResultRevisionSelection,
+  context: {
+    execution: EvalRunRecord;
+    trial: TrialRecord;
+    selection?: ResultRevisionSelection | undefined;
+  },
 ) => {
+  const { execution, trial, selection } = context;
   if (!selection) {
-    return readGrades(directory, trial.trial_id, execution.status === 'running', {
-      execution: trial.harbor_trial_id ?? null,
+    return readGrades(directory, trial.trial_id, {
+      active: execution.status === 'running',
+      association: { execution: trial.harbor_trial_id ?? null },
     });
   }
   const id = selection.find((entry) => entry.trial_id === trial.trial_id)?.grade_id;
@@ -50,13 +65,7 @@ export const readResultGrades = async (
     gradeSchema,
     false,
   );
-  if (
-    source.status !== 'available' ||
-    source.data.grade_id !== id ||
-    source.data.execution_id !== execution.execution_id ||
-    source.data.trial_id !== trial.trial_id ||
-    source.data.basis?.task_execution_id !== (trial.harbor_trial_id ?? null)
-  ) {
+  if (source.status !== 'available' || !belongsToAttempt(source.data, id, context)) {
     throw new Error('The pinned grade is unavailable or belongs to another task attempt.');
   }
   return { latest: source, revisions: [source] };

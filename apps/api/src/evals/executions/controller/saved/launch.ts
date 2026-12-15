@@ -5,6 +5,7 @@ import {
   controllerTrialCheckpointSchema,
   controllerSavedTrialCheckpointSchema,
   controllerSavedGradeInvocationSchema,
+  evalAgentDelivery,
   controllerSavedJudgeInvocationSchema,
 } from '@malm/eval-contracts';
 import { grantControllerSavedTransfer, grantControllerSavedGrade } from '../actions/saved-grade.ts';
@@ -36,13 +37,13 @@ const readBaseline = async (site: SavedTrialSite) => {
     return null;
   }
   await grantSavedTransfer(site, trial.baseline_checkpoint.bytes);
-  return readControllerSavedMetadata(
-    run.store,
-    run.config.S3_BUCKET,
-    trial.baseline_checkpoint,
-    controllerSavedTrialCheckpointSchema,
-    run.signal,
-  );
+  return readControllerSavedMetadata({
+    store: run.store,
+    bucket: run.config.S3_BUCKET,
+    ref: trial.baseline_checkpoint,
+    schema: controllerSavedTrialCheckpointSchema,
+    signal: run.signal,
+  });
 };
 
 /** Stage the observation copies once, into whatever tree the trial grades by then. */
@@ -75,13 +76,13 @@ const observer = (
 export const readSavedInputs = async (site: SavedTrialSite) => {
   const { run, trial } = site;
   await grantSavedTransfer(site, trial.native_checkpoint.bytes);
-  const source = await readControllerSavedMetadata(
-    run.store,
-    run.config.S3_BUCKET,
-    trial.native_checkpoint,
-    controllerTrialCheckpointSchema,
-    run.signal,
-  );
+  const source = await readControllerSavedMetadata({
+    store: run.store,
+    bucket: run.config.S3_BUCKET,
+    ref: trial.native_checkpoint,
+    schema: controllerTrialCheckpointSchema,
+    signal: run.signal,
+  });
   const baseline = await readBaseline(site);
   const invocation = controllerSavedGradeInvocationSchema.parse({
     protocol: 'controller_saved_grade_v1',
@@ -170,19 +171,20 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
   });
 };
 
-/** A local container has no proxy to swap the nonce, so it carries the model key like a trial. */
-const localModelKey = async (site: SavedTrialSite, launch: SavedLaunch, provider: boolean) => {
-  if (provider || launch.planLogin || !launch.agent) {
+/** A sandbox with no header proxy cannot swap the nonce, so its container carries the model key like a trial. */
+export const localModelKey = async (
+  run: Pick<SavedTrialSite['run'], 'runtime' | 'pool' | 'scope' | 'sandboxHeaderProxy'>,
+  agent: SavedLaunch['agent'],
+) => {
+  if (!agent) {
     return '';
   }
-  const { run } = site;
   return await deliveredModelKey({
     config: run.runtime,
     pool: run.pool,
     scope: run.scope,
-    agent: launch.agent,
-    plan: site.work.plan,
-    modelKey: 'delivered',
+    agent,
+    delivery: evalAgentDelivery(agent, { headerProxy: run.sandboxHeaderProxy }),
   });
 };
 
@@ -201,7 +203,7 @@ const reviewInvocationFor = async (
   const prepared = await providerReview(site, launch.agent);
   const cleanup = prepared?.cleanup ?? noCleanup;
   try {
-    const modelKey = await localModelKey(site, launch, prepared !== undefined);
+    const modelKey = await localModelKey(site.run, launch.agent);
     const review = controllerSavedJudgeInvocationSchema.parse({
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',

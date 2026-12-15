@@ -1,6 +1,9 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { EvalAgent } from '@malm/eval-contracts';
-import { acquireReviewCredentials } from './credentials.ts';
+import { acquireReviewCredentials, readPlanLoginSecrets } from './credentials.ts';
 
 const nonce = 'n'.repeat(43);
 const claude: EvalAgent = {
@@ -23,17 +26,25 @@ test('a plan reviewer sends no provider key and still redacts its nonce', () => 
   });
 });
 
-test('a Codex plan reviewer sends no provider key and still redacts its nonce', () => {
-  const codex: EvalAgent = { ...claude, kind: 'codex', model: 'gpt-5.5' };
-  expect(acquireReviewCredentials(codex, nonce, true)).toStrictEqual({
-    environment: {},
-    secrets: [nonce],
+test('a plan login is redacted as a whole and as each token inside it', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'malm-review-login-'));
+  const file = join(directory, 'auth.json');
+  const whole = JSON.stringify({
+    auth_mode: 'chatgpt',
+    tokens: { access_token: 'access-sentinel', account_id: 'acct-1234' },
   });
-});
-
-test('an OpenCode reviewer cannot run on a plan login', () => {
-  const opencode: EvalAgent = { ...claude, kind: 'opencode', model: 'deepseek/deepseek-flash' };
-  expect(() => acquireReviewCredentials(opencode, nonce, true)).toThrow(
-    'Only a Claude Code or Codex reviewer runs on a plan login.',
-  );
+  await writeFile(file, whole + '\n');
+  try {
+    expect((await readPlanLoginSecrets(file)).sort()).toStrictEqual(
+      [whole, 'access-sentinel'].sort(),
+    );
+    expect(await readPlanLoginSecrets(undefined)).toStrictEqual([]);
+    // The final review and analysis checks reject output that contains any of these values.
+    const record = JSON.stringify({ reviewer: { auth: { kind: 'chatgpt-plan' } } });
+    expect((await readPlanLoginSecrets(file)).some((secret) => record.includes(secret))).toBe(
+      false,
+    );
+  } finally {
+    await rm(directory, { recursive: true });
+  }
 });

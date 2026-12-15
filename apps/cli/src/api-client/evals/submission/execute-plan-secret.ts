@@ -15,7 +15,8 @@ import { accountArguments } from '../../account.ts';
 import { selectedLocalServer } from '../../origin.ts';
 import { cancelExecution } from '../execution/access.ts';
 import type { z } from 'zod';
-import type { PlanAuth } from '@malm/eval-contracts';
+import { evalAgentPlans, planDisplayName } from '@malm/eval-contracts';
+import type { evalModelAgents, PlanAuth } from '@malm/eval-contracts';
 import type { Submission } from './execute-request.ts';
 import {
   removePlanLoginFiles,
@@ -25,63 +26,60 @@ import {
 } from './plan-secret.ts';
 
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
+export type PlanLogin = { plan: PlanAuth; content: string };
 type PlanLoginUpload = {
   accountOptions: AccountOptions;
   submission: Submission;
   executionId: string;
-  plan: PlanAuth;
-  content: string;
+  logins: PlanLogin[];
   run: typeof runProcess;
 };
 
-/** The saved login of an agent kind this eval runs is the plan. */
-const composePlan = async (agents: readonly { kind: string }[]): Promise<PlanAuth | undefined> => {
-  const kinds = new Set(agents.map((agent) => agent.kind));
-  if (kinds.has('claude') && (await claudeTokenFileExists(claudePlanProfile))) {
-    return 'claude-plan';
-  }
-  return kinds.has('codex') && (await chatgptPlanAvailable()) ? 'chatgpt-plan' : undefined;
-};
+export type PlanRole = { role: 'trials' | 'reviewer' | 'analyst'; plan: PlanAuth };
+type PlanConfig = Parameters<typeof evalModelAgents>[0];
 
-/** Kinds an evaluation runs, so a Codex-only eval never selects the Claude login. */
-type AgentKind = { kind: string };
+/** Which role runs on which plan, as eval.json names them. */
+export const planRoles = (config: PlanConfig): PlanRole[] =>
+  (
+    [
+      ['trials', config.agents.trials],
+      ['reviewer', config.agents.reviewer ? [config.agents.reviewer] : []],
+      ['analyst', config.agents.analyst ? [config.agents.analyst] : []],
+    ] as const
+  ).flatMap(([role, agents]) => evalAgentPlans(agents).map((plan) => ({ role, plan })));
 
-export const selectedPlan = async (
-  accountOptions: AccountOptions,
-  agents: readonly AgentKind[],
-): Promise<PlanAuth | undefined> => {
-  if (!(await selectedLocalServer(accountOptions))) {
-    return undefined;
-  }
-  return composePlan(agents);
-};
-
-/** A resumed request keeps its saved plan: writing the login file again is idempotent. */
-export const resumedPlan = async (
-  accountOptions: AccountOptions,
-  request: { auth?: { method: PlanAuth } | undefined },
-): Promise<PlanAuth | undefined> =>
-  request.auth && (await selectedLocalServer(accountOptions)) ? request.auth.method : undefined;
-
-/**
- * The login content only for a new request that runs on the plan, so an eval
- * that stays on API keys never reads a saved login.
- */
-export const readPlanLogin = async (
-  plan: PlanAuth | undefined,
-  request: { auth?: { method: string } | undefined },
-): Promise<{ plan: PlanAuth; content: string } | undefined> => {
-  if (!plan || request.auth?.method !== plan) {
-    return undefined;
-  }
-  return {
-    plan,
-    content:
+/** Fail before any request when a plan eval.json names has no login saved on this machine. */
+export const requireSavedPlanLogins = async (config: PlanConfig): Promise<void> => {
+  for (const { role, plan } of planRoles(config)) {
+    const saved =
       plan === 'claude-plan'
-        ? await readClaudeContainerTokenForExecution(claudePlanProfile)
-        : chatgptPlanAuthJson(await readChatgptLogin()),
-  };
+        ? await claudeTokenFileExists(claudePlanProfile)
+        : await chatgptPlanAvailable();
+    if (!saved) {
+      throw new CliError({
+        code: 'AI_PROVIDER_PLAN_MISSING',
+        message: `eval.json runs the ${role} on the ${planDisplayName(plan)} plan, but no ${planDisplayName(plan)} plan login is saved on this machine.`,
+        hint:
+          plan === 'claude-plan'
+            ? 'Run malm ai-providers add claude-plan, or change the agent auth in eval.json.'
+            : 'Run codex login, or change the agent auth in eval.json.',
+        details: { role, plan },
+      });
+    }
+  }
 };
+
+/** The login content of every plan eval.json names, so an API-key eval never reads a saved login. */
+export const readPlanLogins = (plans: readonly PlanAuth[]): Promise<PlanLogin[]> =>
+  Promise.all(
+    plans.map(async (plan) => ({
+      plan,
+      content:
+        plan === 'claude-plan'
+          ? await readClaudeContainerTokenForExecution(claudePlanProfile)
+          : chatgptPlanAuthJson(await readChatgptLogin()),
+    })),
+  );
 
 const planLoginHint = (
   { cancelled, removed }: { cancelled: boolean; removed: boolean },
@@ -101,10 +99,7 @@ const planLoginHint = (
 const planLoginFailure = async (upload: PlanLoginUpload, remove: () => Promise<boolean>) => {
   const { accountOptions, submission, executionId } = upload;
   const removed = await remove().catch(() => false);
-  const cancelled = await cancelExecution(accountOptions, {
-    evaluation: submission.id,
-    execution: executionId,
-  }).then(
+  const cancelled = await cancelExecution(accountOptions, { execution: executionId }).then(
     () => true,
     () => false,
   );
@@ -116,9 +111,6 @@ const planLoginFailure = async (upload: PlanLoginUpload, remove: () => Promise<b
     ...accountArguments(submission.account),
     'execution',
     'cancel',
-    '--evaluation',
-    submission.id,
-    '--execution',
     executionId,
   ].join(' ');
   return new CliError({
@@ -135,15 +127,12 @@ const recordPlan = (upload: PlanLoginUpload) =>
     execution_id: upload.executionId,
     evaluation_id: upload.submission.id,
     org_id: upload.submission.binding.organization_id,
-    plan: upload.plan,
+    plans: upload.logins.map(({ plan }) => plan),
   });
 
 /** Store the execution's plan login where the controller will read it. */
 export const storePlanLogin = async (upload: PlanLoginUpload): Promise<void> => {
-  const { accountOptions, submission, executionId, plan } = upload;
-  if (submission.receipt.request.auth === undefined) {
-    return;
-  }
+  const { accountOptions, executionId, logins } = upload;
   if (!(await selectedLocalServer(accountOptions))) {
     throw new CliError({
       code: 'AI_PROVIDER_SECRET_FAILED',
@@ -154,7 +143,9 @@ export const storePlanLogin = async (upload: PlanLoginUpload): Promise<void> => 
   // The controller reads this file under the same MALM_HOME it mounts.
   try {
     await recordPlan(upload);
-    await writePlanLoginFile(plan, executionId, upload.content);
+    for (const { plan, content } of logins) {
+      await writePlanLoginFile(plan, executionId, content);
+    }
   } catch {
     throw await planLoginFailure(upload, async () => {
       await removePlanLoginFiles(executionId);

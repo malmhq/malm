@@ -6,58 +6,91 @@ import { trialRecordSchema, type TrialRecord, type RunError } from '@malm/eval-c
 import { saveTrialRecord, trialAttemptDirectory } from '../storage/trial-storage.ts';
 import { describeExecutionError, evalErrors } from './errors.ts';
 
+type FinalStatus = 'completed' | 'failed' | 'cancelled';
+
+interface FinalizeOptions {
+  status: FinalStatus;
+  harborLaunched: boolean;
+}
+
+const identityFields = [
+  'execution_id',
+  'trial_id',
+  'attempt',
+  'scenario_id',
+  'coding_agent_index',
+  'repetition',
+] as const;
+
+/** A missing record is the scheduled trial itself, but only while Harbor never launched. */
+const readSavedTrial = async (path: string, expected: TrialRecord, harborLaunched: boolean) => {
+  const text = await readFile(path, 'utf8').catch((error: RuntimeValue) => {
+    if (!harborLaunched && enoentErrorSchema.safeParse(error).success) {
+      return null;
+    }
+    throw error;
+  });
+  return text === null ? expected : trialRecordSchema.parse(parseJson(text));
+};
+
+const assertSameTrial = (trial: TrialRecord, expected: TrialRecord) => {
+  if (identityFields.some((field) => trial[field] !== expected[field])) {
+    throw new Error('Trial identity mismatch');
+  }
+};
+
+const closedStatus = (trial: TrialRecord, status: FinalStatus) => {
+  if (trial.status === 'queued') {
+    return 'not_started' as const;
+  }
+  return status === 'cancelled' ? ('cancelled' as const) : ('failed' as const);
+};
+
+const closeUnfinished = (trial: TrialRecord, status: FinalStatus): TrialRecord => ({
+  ...trial,
+  status: closedStatus(trial, status),
+  finished_at: new Date().toISOString(),
+  reason:
+    trial.status === 'queued'
+      ? `The run ended (${status}) before this trial started.`
+      : `The run ended (${status}) without a final trial event. Evidence may be incomplete.`,
+});
+
+const savedTrialPath = (directory: string, expected: TrialRecord) =>
+  join(trialAttemptDirectory(directory, expected), 'trial.json');
+
+const finalizeTrial = async (
+  directory: string,
+  expected: TrialRecord,
+  options: FinalizeOptions,
+) => {
+  const path = savedTrialPath(directory, expected);
+  const trial = await readSavedTrial(path, expected, options.harborLaunched);
+  assertSameTrial(trial, expected);
+  if (trial.status !== 'queued' && trial.status !== 'running') {
+    return trial;
+  }
+  const closed = closeUnfinished(trial, options.status);
+  await saveTrialRecord(directory, closed);
+  return closed;
+};
+
 /** Finalize independently: one unreadable record must not prevent saving the others. */
 export const finalizeTrials = async (
   directory: string,
   scheduled: TrialRecord[],
-  status: 'completed' | 'failed' | 'cancelled',
-  harborLaunched: boolean,
+  options: FinalizeOptions,
 ) => {
   const trials: TrialRecord[] = [];
   const errors: RunError[] = [];
   for (const expected of scheduled) {
-    const path = join(trialAttemptDirectory(directory, expected), 'trial.json');
     try {
-      const text = await readFile(path, 'utf8').catch((error: RuntimeValue) => {
-        if (!harborLaunched && enoentErrorSchema.safeParse(error).success) {
-          return null;
-        }
-        throw error;
-      });
-      let trial = text === null ? expected : trialRecordSchema.parse(parseJson(text));
-      if (
-        trial.execution_id !== expected.execution_id ||
-        trial.trial_id !== expected.trial_id ||
-        trial.attempt !== expected.attempt ||
-        trial.scenario_id !== expected.scenario_id ||
-        trial.coding_agent_index !== expected.coding_agent_index ||
-        trial.repetition !== expected.repetition
-      ) {
-        throw new Error('Trial identity mismatch');
-      }
-      if (trial.status === 'queued' || trial.status === 'running') {
-        trial = {
-          ...trial,
-          status:
-            trial.status === 'queued'
-              ? 'not_started'
-              : status === 'cancelled'
-                ? 'cancelled'
-                : 'failed',
-          finished_at: new Date().toISOString(),
-          reason:
-            trial.status === 'queued'
-              ? `The run ended (${status}) before this trial started.`
-              : `The run ended (${status}) without a final trial event. Evidence may be incomplete.`,
-        };
-        await saveTrialRecord(directory, trial);
-      }
-      trials.push(trial);
+      trials.push(await finalizeTrial(directory, expected, options));
     } catch (error) {
       const fallback = evalErrors.trialFinalizationFailed(
         expected.execution_id,
         expected.trial_id,
-        path,
+        savedTrialPath(directory, expected),
       );
       errors.push(error instanceof Error ? describeExecutionError(error, fallback) : fallback);
     }

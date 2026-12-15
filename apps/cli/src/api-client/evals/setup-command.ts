@@ -40,12 +40,10 @@ const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
-  const result = await setupAfterSkillRepair(
-    packageRoot,
-    resolve(query.config ?? 'eval.json'),
-    () => setupEvaluation(account(), query, mode() === 'human'),
-    account(),
-  );
+  const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
+    operation: () => setupEvaluation(account(), query, mode() === 'human'),
+    account: account(),
+  });
   printProgress(mode(), skillsInstalledNotice);
   printResult(result, mode(), {
     title: 'Configuration and inputs synchronized',

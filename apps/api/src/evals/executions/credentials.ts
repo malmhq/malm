@@ -2,10 +2,10 @@ import { secretMatches, secretReferences } from '../secrets.ts';
 import type { Transaction } from '../../database/connection.ts';
 import { and, eq } from 'drizzle-orm';
 import { secrets } from '../database/tables/secrets.ts';
-import { evalAgentCredentialEnv, type EvalConfig } from '@malm/eval-contracts';
+import { evalAgentCredentialEnv, evalModelAgents, type EvalConfig } from '@malm/eval-contracts';
 import type { ApiErrorCode } from '@malm/contracts';
 
-export type CredentialBlocker = { code: ApiErrorCode; message: string };
+export type CredentialBlocker = { code: ApiErrorCode; message: string; hint: string };
 type SecretReference = ReturnType<typeof secretReferences>[number];
 type SecretRow = Awaited<ReturnType<typeof secretRow>>;
 
@@ -65,6 +65,7 @@ export const secretCredentials = async (client: Transaction, config: EvalConfig)
       unsupported.push({
         code: 'EXECUTION_PROFILE_UNAVAILABLE',
         message: `Secret ${reference.secret} uses OAuth. Use a static Secret, or an OAuth Secret for an HTTP MCP server.`,
+        hint: 'Replace it with a static Secret, or use an OAuth Secret only for an HTTP MCP server.',
       });
     }
     connected.push(secretCredential(reference, row, matches));
@@ -74,10 +75,13 @@ export const secretCredentials = async (client: Transaction, config: EvalConfig)
 
 export const environmentCredentials = (config: EvalConfig) => {
   const modelReferences = new Set(
-    config.agents.map((agent) => {
+    evalModelAgents(config).flatMap((agent) => {
       const key = evalAgentCredentialEnv(agent);
+      if (key === undefined) {
+        return [];
+      }
       const reference = config.env?.[key];
-      return reference !== undefined && 'from_env' in reference ? reference.from_env : key;
+      return [reference !== undefined && 'from_env' in reference ? reference.from_env : key];
     }),
   );
   const references = [

@@ -24,8 +24,8 @@ export type RuntimePlan = {
   unit: string;
   runtime: string;
   stdio: boolean;
-  /** The plan login a local Docker trial uploads into its sandbox, from the CLI's own file. */
-  planLogin?: { plan: PlanAuth; file: string };
+  /** The plan logins every trial sandbox receives, copied from the CLI's own files. */
+  planLogins: { plan: PlanAuth; file: string }[];
   /** The Harbor provider that runs this attempt's sandbox. */
   provider: {
     name: string;
@@ -74,6 +74,10 @@ const credentialValue = (provider: EnvironmentPlan['provider'], nonce: string) =
 export const runtimeEnvironment = ({ first, members, provider }: EnvironmentPlan) => {
   const environment = { ...first.targets.environment };
   for (const member of members.values()) {
+    // A plan agent has no key variable to fill.
+    if (member.modelName === undefined) {
+      continue;
+    }
     const configured = first.work.config.env?.[member.modelName];
     if (configured && 'from_env' in configured) {
       environment[configured.from_env] = member.model.nonce;
@@ -137,8 +141,8 @@ const runtimeProviderEnvironment = (plan: RuntimePlan) => {
   };
 };
 
-const runtimePlanLogin = ({ planLogin }: RuntimePlan) =>
-  planLogin ? { plan_login: planLogin } : {};
+const runtimePlanLogins = ({ planLogins }: RuntimePlan) =>
+  planLogins.length > 0 ? { plan_logins: planLogins } : {};
 
 const assignedExecution = (
   plan: RuntimePlan,
@@ -159,7 +163,7 @@ const assignedExecution = (
     attempts: [...members.values()].map((member) => member.work.attempt),
     task_enforcement: profile,
     ...runtimeProvider(plan),
-    ...runtimePlanLogin(plan),
+    ...runtimePlanLogins(plan),
     environment,
     model_credentials: [...members.values()].map((member) => ({
       trial_id: member.scope.trial_id,

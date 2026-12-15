@@ -78,3 +78,52 @@ test('a sandbox changed during the review is refused before any key is written',
   await expect(prepare()).rejects.toThrow(/sandbox changed/u);
   expect(host.writeKey).not.toHaveBeenCalled();
 });
+
+test('an API key on E2B still goes through the proxy rule and never into the sandbox', async () => {
+  const { sandbox } = await prepare();
+
+  expect(host.ensureSecret).toHaveBeenCalledTimes(1);
+  expect(sandbox).toStrictEqual({
+    protocol: 'controller_provider_review_v1',
+    provider: 'e2b',
+    sandbox_timeout_sec: config.CONTROLLER_SANDBOX_TIMEOUT_SEC,
+    labels: {
+      'malm.io/org': scope.org_id,
+      'malm.io/execution': scope.execution_id,
+      'malm.io/purpose': 'review',
+      'malm.io/review': sessionId,
+    },
+    model_secret: {
+      name: 'malm-model-secret',
+      host: 'api.anthropic.com',
+      header: 'x-api-key',
+      prefix: '',
+    },
+    key_file: `${directory}/control/provider-key`,
+    session_id: sessionId,
+  });
+  expect(JSON.stringify(sandbox)).not.toContain(modelSecret.value);
+});
+
+test('a plan reviewer on E2B has no proxy rule: its login is delivered, and no model key is stored', async () => {
+  const planAgent = {
+    kind: 'claude' as const,
+    model: agent.model,
+    auth: { kind: 'claude-plan' as const },
+  };
+  const { sandbox } = await prepareProviderReview({
+    config,
+    pool,
+    scope,
+    agent: planAgent,
+    provider: 'e2b',
+    directory,
+    sessionId,
+    signal: new AbortController().signal,
+  });
+
+  expect(host.modelSecret).not.toHaveBeenCalled();
+  expect(host.ensureSecret).not.toHaveBeenCalled();
+  expect(sandbox).not.toHaveProperty('model_secret');
+  expect(host.writeKey).toHaveBeenCalledTimes(1);
+});

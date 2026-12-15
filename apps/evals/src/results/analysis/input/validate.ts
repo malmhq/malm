@@ -16,11 +16,58 @@ const unique = (values: string[], label: string) => {
   }
 };
 
+type Catalog = { trial_ids: string[]; facts: AnalysisFact[]; evidence: AnalysisEvidence[] };
+type Finding = z.infer<typeof analystOutputSchema>['findings'][number];
+
+const genericTitle =
+  /^(?:completion varies(?: between trials)?|results are mixed|some trials failed|performance varies)[.!]?$/iu;
+
+const validateFindingEvidence = (finding: Finding, catalog: Catalog) => {
+  const evidence = finding.evidence_ids.map((id) =>
+    catalog.evidence.find((entry) => entry.id === id),
+  );
+  if (evidence.some((entry) => !entry || !finding.trial_ids.includes(entry.trial_id))) {
+    throw new Error('A finding references missing or out-of-scope evidence.');
+  }
+  if (evidence.every((entry) => entry?.kind === 'result')) {
+    throw new Error('Outcome-only summaries are not insights; cite specific behavior.');
+  }
+  if (!evidence.some((entry) => entry?.support === finding.support)) {
+    throw new Error('The claimed support is not present in the cited evidence.');
+  }
+  return evidence;
+};
+
+const validateFindingFacts = (finding: Finding, catalog: Catalog) => {
+  for (const id of finding.fact_ids) {
+    const fact = catalog.facts.find((entry) => entry.id === id);
+    if (!fact || JSON.stringify([...finding.trial_ids].sort()) !== JSON.stringify(fact.trial_ids)) {
+      throw new Error('A finding references a missing fact or the wrong numerical scope.');
+    }
+  }
+};
+
+const validateFinding = (finding: Finding, catalog: Catalog) => {
+  if (genericTitle.test(finding.title.trim())) {
+    throw new Error(
+      'A finding must name a specific observed behavior, not summarize execution status.',
+    );
+  }
+  unique(finding.trial_ids, 'trial reference');
+  unique(finding.evidence_ids, 'evidence reference');
+  unique(finding.fact_ids, 'fact reference');
+  if (finding.trial_ids.some((id) => !catalog.trial_ids.includes(id))) {
+    throw new Error('A finding references an unknown trial.');
+  }
+  const evidence = validateFindingEvidence(finding, catalog);
+  validateFindingFacts(finding, catalog);
+  if (finding.trial_ids.some((id) => !evidence.some((entry) => entry?.trial_id === id))) {
+    throw new Error('Every supporting trial needs cited evidence.');
+  }
+};
+
 /** Resolve every model reference against the frozen catalog; metrics are never model supplied. */
-export const validateAnalysis = (
-  value: RuntimeValue,
-  catalog: { trial_ids: string[]; facts: AnalysisFact[]; evidence: AnalysisEvidence[] },
-) => {
+export const validateAnalysis = (value: RuntimeValue, catalog: Catalog) => {
   const output = analystOutputSchema.parse(value);
   unique(
     output.findings.map((finding) => finding.id),
@@ -31,45 +78,7 @@ export const validateAnalysis = (
     'recommendation ID',
   );
   for (const finding of output.findings) {
-    if (
-      /^(?:completion varies(?: between trials)?|results are mixed|some trials failed|performance varies)[.!]?$/iu.test(
-        finding.title.trim(),
-      )
-    ) {
-      throw new Error(
-        'A finding must name a specific observed behavior, not summarize execution status.',
-      );
-    }
-    unique(finding.trial_ids, 'trial reference');
-    unique(finding.evidence_ids, 'evidence reference');
-    unique(finding.fact_ids, 'fact reference');
-    if (finding.trial_ids.some((id) => !catalog.trial_ids.includes(id))) {
-      throw new Error('A finding references an unknown trial.');
-    }
-    const evidence = finding.evidence_ids.map((id) =>
-      catalog.evidence.find((entry) => entry.id === id),
-    );
-    if (evidence.some((entry) => !entry || !finding.trial_ids.includes(entry.trial_id))) {
-      throw new Error('A finding references missing or out-of-scope evidence.');
-    }
-    if (evidence.every((entry) => entry?.kind === 'result')) {
-      throw new Error('Outcome-only summaries are not insights; cite specific behavior.');
-    }
-    if (!evidence.some((entry) => entry?.support === finding.support)) {
-      throw new Error('The claimed support is not present in the cited evidence.');
-    }
-    for (const id of finding.fact_ids) {
-      const fact = catalog.facts.find((entry) => entry.id === id);
-      if (
-        !fact ||
-        JSON.stringify([...finding.trial_ids].sort()) !== JSON.stringify(fact.trial_ids)
-      ) {
-        throw new Error('A finding references a missing fact or the wrong numerical scope.');
-      }
-    }
-    if (finding.trial_ids.some((id) => !evidence.some((entry) => entry?.trial_id === id))) {
-      throw new Error('Every supporting trial needs cited evidence.');
-    }
+    validateFinding(finding, catalog);
   }
   for (const recommendation of output.recommendations) {
     unique(recommendation.finding_ids, 'finding reference');

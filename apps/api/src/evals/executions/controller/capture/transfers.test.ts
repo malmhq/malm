@@ -44,14 +44,14 @@ const files = (name: string) => [{ path: `files/${name}.txt`, bytes: 5, sha256: 
 beforeEach(reset);
 
 test('a retry over a tree an earlier attempt handed over reclaims it before writing', async () => {
-  await stageCapturedFiles(
+  await stageCapturedFiles({
     store,
-    'bucket',
-    transfer(),
-    '/rt/target',
-    files('first'),
-    new AbortController().signal,
-  );
+    bucket: 'bucket',
+    transfer: transfer(),
+    directory: '/rt/target',
+    files: files('first'),
+    signal: new AbortController().signal,
+  });
   // An earlier attempt handed the tree to the runtime user.
   for (const path of ['/rt/target', '/rt/target/files', '/rt/target/files/first.txt']) {
     const entry = host.at(path);
@@ -65,18 +65,21 @@ test('a retry over a tree an earlier attempt handed over reclaims it before writ
   // The sealed tree is opaque to the controller. A staged retry must reclaim it
   // before touching a child path.
   expect(() =>
-    assertRuntimeAccess((path) => host.at(path), '/rt/target/files', 0, { enter: true }),
+    assertRuntimeAccess((path) => host.at(path), '/rt/target/files', {
+      uid: 0,
+      need: { enter: true },
+    }),
   ).toThrow(/EACCES/u);
 
   await expect(
-    stageCapturedFiles(
+    stageCapturedFiles({
       store,
-      'bucket',
-      transfer(),
-      '/rt/target',
-      files('second'),
-      new AbortController().signal,
-    ),
+      bucket: 'bucket',
+      transfer: transfer(),
+      directory: '/rt/target',
+      files: files('second'),
+      signal: new AbortController().signal,
+    }),
   ).resolves.toBeUndefined();
 
   expect(host.at('/rt/target')?.uid).toBe(0);

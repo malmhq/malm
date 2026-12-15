@@ -20,6 +20,32 @@ const policyPattern =
 
 type Expressions = z.infer<typeof policyExpressionsSchema>;
 
+const expressionsOf = (using: string | undefined, withCheck: string | undefined): Expressions => ({
+  ...(using === undefined ? {} : { using: normalize(using) }),
+  ...(withCheck === undefined ? {} : { withCheck: normalize(withCheck) }),
+});
+
+const dropPolicy = (policies: Map<string, Expressions>, statement: string) => {
+  const dropped = /^DROP POLICY "(\w+)" ON "malm"\."(\w+)"/u.exec(statement.trim());
+  if (dropped) {
+    policies.delete(`${dropped[2] ?? ''}.${dropped[1] ?? ''}`);
+  }
+  return Boolean(dropped);
+};
+
+const applyStatement = (policies: Map<string, Expressions>, statement: string) => {
+  if (dropPolicy(policies, statement)) {
+    return;
+  }
+  const [, verb, name, table, using, withCheck] = policyPattern.exec(statement.trim()) ?? [];
+  if (verb === undefined) {
+    return;
+  }
+  const key = `${table ?? ''}.${name ?? ''}`;
+  const next = verb === 'CREATE' ? {} : { ...policies.get(key) };
+  policies.set(key, { ...next, ...expressionsOf(using, withCheck) });
+};
+
 /** The final USING / WITH CHECK per policy: 0000 creates it, 0002 alters it, 0003 drops some. */
 const sqlPolicies = (): Map<string, Expressions> => {
   const policies = new Map<string, Expressions>();
@@ -31,22 +57,7 @@ const sqlPolicies = (): Map<string, Expressions> => {
     .map(read)
     .join('\n');
   for (const statement of sql.split(/;(?:--> statement-breakpoint)?\n|;--> statement-breakpoint/)) {
-    const dropped = /^DROP POLICY "(\w+)" ON "malm"\."(\w+)"/u.exec(statement.trim());
-    if (dropped) {
-      policies.delete(`${dropped[2] ?? ''}.${dropped[1] ?? ''}`);
-      continue;
-    }
-    const [, verb, name, table, using, withCheck] = policyPattern.exec(statement.trim()) ?? [];
-    if (verb === undefined) {
-      continue;
-    }
-    const key = `${table ?? ''}.${name ?? ''}`;
-    const next = verb === 'CREATE' ? {} : { ...policies.get(key) };
-    policies.set(key, {
-      ...next,
-      ...(using === undefined ? {} : { using: normalize(using) }),
-      ...(withCheck === undefined ? {} : { withCheck: normalize(withCheck) }),
-    });
+    applyStatement(policies, statement);
   }
   return policies;
 };
@@ -56,10 +67,7 @@ const snapshotPolicies = (): Map<string, Expressions> => {
   const policies = new Map<string, Expressions>();
   for (const table of Object.values(snapshot.tables)) {
     for (const policy of Object.values(table.policies ?? {})) {
-      policies.set(`${table.name}.${policy.name}`, {
-        ...(policy.using === undefined ? {} : { using: normalize(policy.using) }),
-        ...(policy.withCheck === undefined ? {} : { withCheck: normalize(policy.withCheck) }),
-      });
+      policies.set(`${table.name}.${policy.name}`, expressionsOf(policy.using, policy.withCheck));
     }
   }
   return policies;

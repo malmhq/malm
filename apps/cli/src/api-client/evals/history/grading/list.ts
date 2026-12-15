@@ -7,6 +7,31 @@ import { apiClientError, readApiJson } from '../../../client.ts';
 import { executionReadError } from '../../execution/access.ts';
 import { gradeOptionsSchema } from '../options.schema.ts';
 
+type GradePage = z.infer<typeof trialGradeHistorySchema>;
+type GradeQuery = z.infer<typeof gradeOptionsSchema>;
+
+const gradeScopeDiffers = (page: GradePage, query: GradeQuery, org: string) =>
+  page.org_id !== org ||
+  page.evaluation_id !== query.evaluation ||
+  page.execution_id !== query.execution ||
+  page.trial_id !== query.trial ||
+  page.attempt !== query.attempt ||
+  page.items.length > query.limit;
+
+const gradePageInvalid = (page: GradePage, query: GradeQuery, org: string) => {
+  let previous = query.cursor;
+  const scopeDiffers = gradeScopeDiffers(page, query, org);
+  const orderBroken = page.items.some((item) => {
+    const invalid = item.revision <= previous;
+    previous = item.revision;
+    return invalid;
+  });
+  const cursorBroken =
+    page.next_cursor !== null &&
+    (page.items.length !== query.limit || page.next_cursor !== page.items.at(-1)?.revision);
+  return scopeDiffers || orderBroken || cursorBroken;
+};
+
 export const listTrialGrades = async (
   options: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof gradeOptionsSchema>,
@@ -27,27 +52,14 @@ export const listTrialGrades = async (
   });
   try {
     const page = await readApiJson(
-      account.origin,
-      account.key,
-      `/v1/orgs/${org}/executions/${query.execution}/trials/${encodeURIComponent(query.trial)}/attempts/${String(query.attempt)}/grades?${parameters.toString()}`,
+      {
+        origin: account.origin,
+        key: account.key,
+        path: `/v1/orgs/${org}/executions/${query.execution}/trials/${encodeURIComponent(query.trial)}/attempts/${String(query.attempt)}/grades?${parameters.toString()}`,
+      },
       trialGradeHistorySchema,
     );
-    let previous = query.cursor;
-    if (
-      page.org_id !== org ||
-      page.evaluation_id !== query.evaluation ||
-      page.execution_id !== query.execution ||
-      page.trial_id !== query.trial ||
-      page.attempt !== query.attempt ||
-      page.items.length > query.limit ||
-      page.items.some((item) => {
-        const invalid = item.revision <= previous;
-        previous = item.revision;
-        return invalid;
-      }) ||
-      (page.next_cursor !== null &&
-        (page.items.length !== query.limit || page.next_cursor !== page.items.at(-1)?.revision))
-    ) {
+    if (gradePageInvalid(page, query, org)) {
       throw apiClientError(
         'GRADE_PAGE_INVALID',
         'The grading page differs from the requested scope or order.',

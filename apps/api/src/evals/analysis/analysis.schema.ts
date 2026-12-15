@@ -127,14 +127,6 @@ export const analysisStatusRowSchema = analysisRowColumnsSchema
   })
   .transform(withDerivedEvaluation)
   .refine(sameAnalysisScope, analysisScopeMessage);
-export const analysisParamsSchema = z
-  .object({
-    orgId: z.uuid(),
-    evaluationId: z.uuid(),
-    executionId: z.uuid(),
-  })
-  .strict();
-export const analysisExecutionParamsSchema = analysisParamsSchema.omit({ evaluationId: true });
 export const analysisResourceParamsSchema = z
   .object({ orgId: z.uuid(), analysisId: z.uuid() })
   .strict();
@@ -145,33 +137,4 @@ export const analysisSourceQueryRowSchema = z.object({
   config_snapshot: hostedEvalConfigSchema,
   work_request: z.object({ request_id: z.uuid() }).loose(),
   result_head: z.object({ manifest_sha256: sha256Schema }).loose().nullable(),
-});
-export const analysisReadySourceQueryRowSchema = z.object({
-  config_snapshot: hostedEvalConfigSchema,
-  work_request: z
-    .object({ request_id: z.uuid(), action_revision: z.coerce.number().int().positive() })
-    .loose(),
-  cancel_requested_at: z.coerce.date().nullable(),
-  controller_id: z.uuid().nullable(),
-});
-/**
- * One selected slot with everything needed to freeze its exact result entry. `outcome` and
- * `grading_revision` stay opaque here so the preview accepts older stored rows as on origin/main;
- * the submit path (`readyEntry`) parses them strictly only when it freezes a source.
- */
-export const analysisReadyRowSchema = z.object({
-  trial_id: trialSelectionSchema.shape.trial_id,
-  attempt: trialSelectionSchema.shape.attempt,
-  has_attempt: z.boolean(),
-  active: z.boolean(),
-  current: z.boolean(),
-  sanitized: z.boolean(),
-  released: z.boolean(),
-  checkpoint: checkpointReferenceSchema.nullable(),
-  grading_checkpoint_sha256: sha256Schema.nullable(),
-  status: z.string().nullable(),
-  task_may_have_started: z.boolean(),
-  ordinal: z.coerce.number().int().nonnegative().nullable(),
-  outcome: z.unknown().nullable(),
-  grading_revision: z.unknown().nullable(),
 });

@@ -39,7 +39,7 @@
         "src/evidence/cli-recorder/cli-recorder.ts",
         "src/execution/proxies/{http-mcp-forwarder,mcp-forwarder}.ts",
         "src/preparation/interfaces/mcp-readiness/inspect-{http,stdio}.ts",
-        "src/execution/connections/files.ts",
+        "src/execution/secrets/files.ts",
         "src/**/*.browser.ts"
       ],
       "project": ["**/*.ts"],

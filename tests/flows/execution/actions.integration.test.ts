@@ -66,13 +66,15 @@ const apiKey = 'malm_actions-key',
 const config: EvalConfig = hostedEvalConfigSchema.parse({
   ...baseConfig,
   evaluation_id: evaluation,
-  agents: [
-    {
-      kind: 'opencode',
-      model: 'deepseek/deepseek-flash',
-      auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'opencode',
+        model: 'deepseek/deepseek-flash',
+        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+      },
+    ],
+  },
   env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' } },
   scenarios: baseConfig.scenarios.slice(0, 1),
   settings: { repetitions: 1, concurrency: 1 },
@@ -92,7 +94,7 @@ const attemptCheckpoint = {
   bytes: 10,
 };
 const selectedTrials = (execution: string) =>
-  trialSelectionBatch(execution, config, selection, 0, 64).map(
+  trialSelectionBatch(execution, config, { manifest: selection, offset: 0, limit: 64 }).map(
     ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
       trial_id,
       scenario_id,
@@ -223,13 +225,11 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         : hostedEvalConfigSchema.parse({ ...config, evaluation_id: evaluationId });
     const executionSelection =
       evaluationId === evaluation ? selection : sealTrialSelection(executionConfig);
-    const executionTrials = trialSelectionBatch(
-      seed.execution,
-      executionConfig,
-      executionSelection,
-      0,
-      64,
-    ).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
+    const executionTrials = trialSelectionBatch(seed.execution, executionConfig, {
+      manifest: executionSelection,
+      offset: 0,
+      limit: 64,
+    }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
       trial_id,
       scenario_id,
       coding_agent_index,
@@ -505,6 +505,32 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       expect(response.statusCode).toBe(200);
       expect(executionSchema.parse(response.json())).toStrictEqual(before);
       expect(await stored(execution)).toStrictEqual(before);
+    });
+
+    test('cancelling a completed execution still stops its running analysis and says so', async () => {
+      const execution = id(90);
+      await insertExecution({
+        execution,
+        request: id(190),
+        status: 'completed',
+        state: 'finished',
+      });
+      await admin.execute(sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,
+        request_sha256,source,reviewer_index,reviewer_agent,status)
+        VALUES (${org}::uuid,${execution}::uuid,${id(290)}::uuid,${'a'.repeat(64)},
+          ${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'running')`);
+      const response = await cancellation(execution);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        status: 'completed',
+        analysis_cancel_requested: true,
+      });
+      const [row] = (
+        await admin.execute(
+          sql`SELECT cancel_requested_at IS NOT NULL AS cancel_requested FROM malm.analyses WHERE execution_id=${execution}::uuid`,
+        )
+      ).rows;
+      expect(row).toStrictEqual({ cancel_requested: true });
     });
 
     test('a cancel without held work cancels the execution and its queued attempts', async () => {
@@ -880,26 +906,20 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         }
         const otherRead = await get(`/v1/orgs/${other}/executions/${otherExecution}`, otherKey);
         expect(otherRead.statusCode, otherRead.body).toBe(200);
-        expect(executionSchema.parse(otherRead.json())).toStrictEqual({
+        const { status_detail: detail, ...otherStatus } = executionSchema.parse(otherRead.json());
+        expect(otherStatus).toStrictEqual({
           ...(await stored(otherExecution)),
-          progress: {
-            total: 1,
-            queued: 1,
-            preparing: 0,
-            running: 0,
-            finalizing: 0,
-            stopping: 0,
-            completed: 0,
-            failed: 0,
-            cancelled: 0,
-            unknown: 0,
-            retained: 0,
-            requested_concurrency: 1,
-            effective_concurrency: 1,
-            admitted_pending: 0,
-            materialized: 1,
+          stage: 'trials',
+          stages: {
+            trials: { state: 'not_started', done: 0, total: 1, failed: 0 },
+            review: { state: 'not_started', done: 0, total: 1, failed: 0 },
+            analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
           },
+          verdict: null,
+          failure: null,
+          analysis: null,
         });
+        expect(detail).toMatchObject({ stage: 'queued', total: 1 });
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
 
         runOperator('resume');
@@ -945,25 +965,20 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
         const resumed = await get(`/v1/orgs/${org}/executions/${claimedExecution}`);
         expect(resumed.statusCode, resumed.body).toBe(200);
-        expect(executionSchema.parse(resumed.json())).toStrictEqual({
+        const resumedRead = executionSchema.parse(resumed.json());
+        expect(resumedRead.status_detail).toBeDefined();
+        expect(resumedRead).toStrictEqual({
           ...(await stored(claimedExecution)),
-          progress: {
-            total: 1,
-            queued: 0,
-            preparing: 1,
-            running: 0,
-            finalizing: 0,
-            stopping: 0,
-            completed: 0,
-            failed: 0,
-            cancelled: 0,
-            unknown: 0,
-            retained: 1,
-            requested_concurrency: 1,
-            effective_concurrency: 1,
-            admitted_pending: 1,
-            materialized: 1,
+          status_detail: resumedRead.status_detail,
+          stage: 'trials',
+          stages: {
+            trials: { state: 'running', done: 0, total: 1, failed: 0 },
+            review: { state: 'not_started', done: 0, total: 1, failed: 0 },
+            analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
           },
+          verdict: null,
+          failure: null,
+          analysis: null,
         });
         // Nothing was lost or duplicated: three executions, one attempt each, and the other
         // organization still has its own untouched queued work.

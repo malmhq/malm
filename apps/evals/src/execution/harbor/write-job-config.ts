@@ -1,6 +1,7 @@
 import {
   providerSandboxSettingsSchema,
   taskEnforcementSchema,
+  evalAgentPlans,
   type PlanAuth,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -49,12 +50,10 @@ const CHATGPT_PLAN_BLOCKED_ENV_NAMES = new Set([
   'CODEX_HOME',
 ]);
 
-const planBlockedEnvNames = (plan: PlanAuth | null) =>
-  plan === 'claude-plan'
-    ? CLAUDE_PLAN_BLOCKED_ENV_NAMES
-    : plan === 'chatgpt-plan'
-      ? CHATGPT_PLAN_BLOCKED_ENV_NAMES
-      : new Set<string>();
+const planBlockedEnvNames = (plans: PlanAuth[]) =>
+  plans.flatMap((plan) => [
+    ...(plan === 'claude-plan' ? CLAUDE_PLAN_BLOCKED_ENV_NAMES : CHATGPT_PLAN_BLOCKED_ENV_NAMES),
+  ]);
 
 /**
  * Malm runs no setup timeout. Harbor bounds agent setup (which carries the
@@ -64,14 +63,14 @@ const planBlockedEnvNames = (plan: PlanAuth | null) =>
 const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 
 /** The trial's own secret names: never an agent, model or plan-blocked variable. */
-const trialSecretNames = (input: WriteJobInput, plan: PlanAuth | null) =>
+const trialSecretNames = (input: WriteJobInput) =>
   setupEnvironmentNames(input.config, [
     ...(input.modelCredentials?.map((binding) => binding.credential_env) ?? []),
-    ...planBlockedEnvNames(plan),
+    ...planBlockedEnvNames(evalAgentPlans(input.config.agents.trials)),
   ]);
 
 /** The candidate install every configured agent carries, when the candidate has one. */
-const installKwarg = (input: WriteJobInput, plan: PlanAuth | null, installScriptPath: string) =>
+const installKwarg = (input: WriteJobInput, installScriptPath: string) =>
   input.candidate.install
     ? {
         script: installScriptPath,
@@ -80,16 +79,16 @@ const installKwarg = (input: WriteJobInput, plan: PlanAuth | null, installScript
           target: upload.target,
         })),
         // The trial's own secrets reach setup; model and sandbox secrets never do.
-        env_names: trialSecretNames(input, plan),
+        env_names: trialSecretNames(input),
         records_cli: input.candidate.install.commands.length > 0,
       }
     : undefined;
 
 /** The plugin wiring and candidate install every configured agent receives. */
-const configuredAgents = (input: WriteJobInput, plan: PlanAuth | null, installScriptPath: string) =>
-  input.config.agents.map((agent, index) => {
-    const configured = configureEvaluationAgent(agent, index, planMounts(input, plan));
-    const loginFile = planLoginForAgent(input, plan, agent);
+const configuredAgents = (input: WriteJobInput, installScriptPath: string) =>
+  input.config.agents.trials.map((agent, index) => {
+    const configured = configureEvaluationAgent(agent, index, planMounts(input, agent));
+    const loginFile = planLoginForAgent(input, agent);
     if (loginFile !== undefined) {
       // The agent uploads this host file into the sandbox before it starts.
       configured.agent.kwargs['plan_login_file'] = loginFile;
@@ -98,7 +97,7 @@ const configuredAgents = (input: WriteJobInput, plan: PlanAuth | null, installSc
     // and the sandbox lifetime is the only backstop. Harbor otherwise caps agent
     // setup at 360s, and the candidate install runs inside setup.
     configured.agent.override_setup_timeout_sec = NO_SETUP_TIMEOUT_SEC;
-    const install = installKwarg(input, plan, installScriptPath);
+    const install = installKwarg(input, installScriptPath);
     if (install !== undefined) {
       configured.agent.kwargs['malm_install'] = install;
     }
@@ -135,8 +134,8 @@ const forwarderRoute = (input: WriteJobInput): MccpRoute | undefined => {
 };
 
 /** Names only: each value reaches the trial through its selected credentials. */
-const candidateEnvironment = (input: WriteJobInput, plan: PlanAuth | null) =>
-  Object.fromEntries(trialSecretNames(input, plan).map((name) => [name, `\${${name}:?}`]));
+const candidateEnvironment = (input: WriteJobInput) =>
+  Object.fromEntries(trialSecretNames(input).map((name) => [name, `\${${name}:?}`]));
 
 const annotateAgents = (
   agents: ReturnType<typeof configuredAgents>,
@@ -307,19 +306,15 @@ const assignmentDocument = (input: WriteJobInput) => ({
   })),
 });
 
-/** The plan this job delivers, from the CLI's local login file. */
-const jobPlan = (input: WriteJobInput): PlanAuth | null => input.planLogin?.plan ?? null;
-
 /** The attempts one job runs: one per selected trial on a sandbox, else repetitions. */
 const jobAttempts = (input: WriteJobInput) =>
   input.provider ? input.attempts.length : (input.repetitions ?? input.config.settings.repetitions);
 
 export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
-  const plan = jobPlan(input);
   const profile = input.taskEnforcement
     ? taskEnforcementSchema.parse(input.taskEnforcement)
     : undefined;
-  assertLaunchable(input, plan);
+  assertLaunchable(input);
   const securityProfile = await jobSecurityProfile(input, profile);
   assertBoundedJob(input, profile);
   await requireCliRecorderRuntime(input.config, input.candidate);
@@ -328,11 +323,11 @@ export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
     // Every trial uploads this exact script; its hash is recorded with the candidate.
     await writeFile(installScriptPath, input.candidate.install.script, { mode: 0o600 });
   }
-  const agents = configuredAgents(input, plan, installScriptPath);
+  const agents = configuredAgents(input, installScriptPath);
   const mcpRoute = forwarderRoute(input);
   await mkdir(join(input.directory, 'tasks'), { recursive: true, mode: 0o700 });
   // Compose saves references only; the trial receives its selected credentials at startup.
-  const environment = candidateEnvironment(input, plan);
+  const environment = candidateEnvironment(input);
   annotateAgents(agents, { input, mcpRoute, environment });
   await writeTaskEnvironment(input, { profile, securityProfile, environment });
   const job = harborEvaluationJobSchema.parse({

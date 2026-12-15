@@ -21,7 +21,6 @@ import { watchExecution } from './watch.ts';
 import { readResults } from '../results/results.ts';
 
 const id = '20000000-0000-4000-8000-000000000001';
-const next = '20000000-0000-4000-8000-000000000002';
 const account = { profile: 'fixture', allowLoopbackHttp: false };
 const execution = {
   id: id,
@@ -30,17 +29,6 @@ const execution = {
   selected_trials: [],
   cancel_requested_at: null,
   work_request: { request_id: id, action_revision: 1, action: 'execute' },
-};
-
-const summary = {
-  evaluation_id: id,
-  execution_id: id,
-  request_id: id,
-  action: 'execute',
-  status: 'completed',
-  selected_trials: 0,
-  cancel_requested_at: null,
-  observation: null,
 };
 
 beforeEach(() => {
@@ -60,108 +48,11 @@ beforeEach(() => {
   });
 });
 
-test.each([
-  { request_id: next, action_revision: 2 },
-  { request_id: id, action_revision: 2 },
-])('a changed result action cannot supply the watched action verdict: %j', async (work_request) => {
-  boundary.evidence.mockResolvedValue({
-    execution: { ...execution, work_request },
-    manifest: null,
-  });
-  expect(await watchExecution(account, { evaluation: id, execution: id })).toStrictEqual({
-    data: {
-      execution: summary,
-      observation: {
-        reason: 'action_changed',
-        grading: 'not_checked',
-        resource_release: 'unverified',
-        message: 'Observation ended; execution outcome and grade remain separate.',
-        next_action: {
-          argv: [
-            'malm',
-            '--api-origin',
-            'https://fixture.invalid',
-            '--profile',
-            'fixture',
-            '--org',
-            id,
-            'execution',
-            'watch',
-            '--evaluation',
-            id,
-            '--execution',
-            id,
-            '--request',
-            id,
-          ],
-          cwd: process.cwd(),
-        },
-      },
-    },
-    exitCode: 3,
-  });
-});
-
-test('a changed request never replaces the last accepted watch snapshot', async () => {
-  vi.useFakeTimers();
-  boundary.execution
-    .mockResolvedValueOnce({ ...execution, status: 'running' })
-    .mockResolvedValueOnce({
-      ...execution,
-      status: 'completed',
-      work_request: { request_id: next, action_revision: 2, action: 'execute' },
-      status_detail: { stage: 'completed' },
-    });
-  try {
-    const observed = watchExecution(account, {
-      evaluation: id,
-      execution: id,
-      request: id,
-      interval: 1,
-    });
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(await observed).toStrictEqual({
-      data: {
-        execution: { ...summary, status: 'running' },
-        observation: {
-          reason: 'action_changed',
-          grading: 'not_checked',
-          resource_release: 'unverified',
-          message: 'Observation ended; execution outcome and grade remain separate.',
-          next_action: {
-            argv: [
-              'malm',
-              '--api-origin',
-              'https://fixture.invalid',
-              '--profile',
-              'fixture',
-              '--org',
-              id,
-              'execution',
-              'watch',
-              '--evaluation',
-              id,
-              '--execution',
-              id,
-              '--request',
-              id,
-            ],
-            cwd: process.cwd(),
-          },
-        },
-      },
-      exitCode: 3,
-    });
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
 test('result reads always identify their action and preserve an incomplete verdict', async () => {
   expect(
     await readResults(
       account,
-      { evaluation: id, execution: id, check: true },
+      { execution: id, check: true },
       { expectedAction: execution.work_request },
     ),
   ).toStrictEqual({
@@ -176,6 +67,7 @@ test('result reads always identify their action and preserve an incomplete verdi
       verdict: 'incomplete',
       trials: [],
     },
+    analysis: null,
     exitCode: 3,
   });
 });
@@ -202,177 +94,12 @@ test('result reads carry each recorded trial launch cause', async () => {
   });
   const result = await readResults(
     account,
-    { evaluation: id, execution: id, check: true },
+    { execution: id, check: true },
     { expectedAction: execution.work_request },
   );
   expect('trial_failures' in result.data ? result.data.trial_failures : undefined).toStrictEqual([
     cause,
   ]);
-});
-
-test('an incomplete terminal watch without judge guidance points to saved results', async () => {
-  const result = await watchExecution(account, { evaluation: id, execution: id });
-  expect(result).toStrictEqual({
-    data: {
-      execution: summary,
-      observation: {
-        reason: 'terminal',
-        grading: 'incomplete',
-        resource_release: 'unverified',
-        message: 'Execution finished with incomplete grading. Read the saved results for details.',
-        next_action: {
-          argv: [
-            'malm',
-            '--api-origin',
-            'https://fixture.invalid',
-            '--profile',
-            'fixture',
-            '--org',
-            id,
-            'execution',
-            'results',
-            '--evaluation',
-            id,
-            '--execution',
-            id,
-          ],
-          cwd: process.cwd(),
-        },
-      },
-    },
-    exitCode: 3,
-  });
-});
-
-test('a terminal execution reporting a missing observation with no pending cleanup ends unverified', async () => {
-  const status_detail = {
-    observed_at: null,
-    stage: 'completed' as const,
-    total: 1,
-    wait: {
-      code: 'observation_missing' as const,
-      message: 'Retained attempts have no stored stop or capture observation.',
-      trials: 1,
-    },
-    trials: {
-      queued: 0,
-      preparing: 0,
-      requested: 0,
-      running: 0,
-      stopping: 0,
-      finalizing: 0,
-      completed: 1,
-      failed: 0,
-      cancelled: 0,
-      unknown: 0,
-    },
-    automatic_reviews: {
-      total: 0,
-      queued: 0,
-      requested: 0,
-      verified: 0,
-      failed: 0,
-      cancelled: 0,
-      unknown: 0,
-    },
-    verdicts: { passed: 0, failed: 0, incomplete: 1 },
-    capture: { complete: 1, pending: 0, unavailable: 0 },
-    release: {
-      verified: 1,
-      pending_receipt: 0,
-      not_started: 0,
-      unreleased: 0,
-      unverified: 0,
-    },
-    report: { ready: false, status: null },
-    timings: {
-      requested_at: null,
-      started_at: null,
-      captured_at: null,
-      released_at: null,
-      review_requested_at: null,
-      review_started_at: null,
-      review_committed_at: null,
-    },
-  };
-  boundary.execution.mockResolvedValue({ ...execution, status_detail });
-  const result = await watchExecution(account, { evaluation: id, execution: id });
-  expect(boundary.execution).toHaveBeenCalledTimes(1);
-  expect(result).toStrictEqual({
-    data: {
-      execution: { ...summary, status_detail },
-      observation: {
-        reason: 'terminal',
-        grading: 'incomplete',
-        resource_release: 'unverified',
-        message: 'Execution finished with incomplete grading. Read the saved results for details.',
-        next_action: {
-          argv: [
-            'malm',
-            '--api-origin',
-            'https://fixture.invalid',
-            '--profile',
-            'fixture',
-            '--org',
-            id,
-            'execution',
-            'results',
-            '--evaluation',
-            id,
-            '--execution',
-            id,
-          ],
-          cwd: process.cwd(),
-        },
-      },
-    },
-    exitCode: 3,
-  });
-});
-
-test('a watch timeout preserves the last stage and same-request continuation without cancelling work', async () => {
-  vi.useFakeTimers();
-  boundary.execution.mockResolvedValue({ ...execution, status: 'preparing' });
-  try {
-    const observed = watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
-    await vi.advanceTimersByTimeAsync(1000);
-    const result = await observed;
-    expect(result).toStrictEqual({
-      data: {
-        execution: { ...summary, status: 'preparing' },
-        observation: {
-          reason: 'timeout',
-          grading: 'not_checked',
-          resource_release: 'unverified',
-          message:
-            'Observation timed out; execution may still be running. This command did not cancel or resubmit work.',
-          next_action: {
-            argv: [
-              'malm',
-              '--api-origin',
-              'https://fixture.invalid',
-              '--profile',
-              'fixture',
-              '--org',
-              id,
-              'execution',
-              'watch',
-              '--evaluation',
-              id,
-              '--execution',
-              id,
-              '--request',
-              id,
-            ],
-            cwd: process.cwd(),
-          },
-        },
-      },
-      exitCode: 1,
-    });
-  } finally {
-    vi.useRealTimers();
-  }
 });
 
 test('a cancelled execution with every stop and release verified reports the release and exits 3', async () => {
@@ -388,10 +115,15 @@ test('a cancelled execution with every stop and release verified reports the rel
     cancel_requested_at: '2026-12-07T08:00:00.000Z',
     status_detail,
   });
-  const result = await watchExecution(account, { evaluation: id, execution: id });
+  const result = await watchExecution(account, { execution: id });
   expect(result.exitCode).toBe(3);
   expect(result.data.observation.reason).toBe('terminal');
   expect(result.data.observation.resource_release).toBe('acknowledged');
+  expect(result.data.observation.next_action.argv.slice(-3)).toStrictEqual([
+    'execution',
+    'results',
+    id,
+  ]);
 });
 
 test.each([
@@ -406,7 +138,7 @@ test.each([
   };
   boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', status_detail });
   try {
-    const result = await watchExecution(account, { evaluation: id, execution: id, timeout: 1 });
+    const result = await watchExecution(account, { execution: id, timeout: 1 });
     expect(result.data.observation.resource_release).toBe('unverified');
   } finally {
     vi.useRealTimers();

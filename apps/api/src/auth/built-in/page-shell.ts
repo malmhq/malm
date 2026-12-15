@@ -168,7 +168,7 @@ export type HtmlPage = {
 const pageDataBlock = (nonce: string, data: unknown) =>
   `    <script nonce="${nonce}" type="application/json" id="page-data">${JSON.stringify(
     data,
-  ).replace(/</gu, '\\u003c')}</script>\n`;
+  ).replaceAll('<', '\\u003c')}</script>\n`;
 
 /**
  * One self-contained document: no framework, no build step and no external

@@ -22,6 +22,15 @@ import {
   type ResultRead,
 } from './result-data.ts';
 import { downloadControllerTrials } from './controller-download.ts';
+import {
+  analysisDownloadFields,
+  analysisFileBytes,
+  analysisFileCount,
+  analysisReportPaths,
+  analysisSummary,
+  loadAnalysisDownload,
+  writeAnalysisReport,
+} from './analysis-report.ts';
 import { retainedReportPath, writeDownloadReport, type DownloadReportTrial } from './report.ts';
 
 type DownloadContext =
@@ -83,9 +92,7 @@ const nativeReportPath = async (step: DownloadReports, hasSummary: boolean) => {
 const readInteractiveReport = async (step: DownloadReports, route: string) =>
   step.reportTrials && step.context.hash !== null
     ? await requestApiJson(
-        step.context.account.origin,
-        step.context.account.key,
-        route,
+        { origin: step.context.account.origin, key: step.context.account.key, path: route },
         interactiveReportResponseSchema,
         { maxBytes: 4096, timeoutMs: null, signal: step.deadline },
       ).catch((error: unknown) => {
@@ -106,24 +113,22 @@ const writeReports = async (step: DownloadReports) => {
   const reportQuery = `?baseline=${context.hash ?? ''}`;
   const interactive = await readInteractiveReport(step, reportRoute + reportQuery);
   if (interactive?.file) {
-    await writeArtifact(
-      context.account,
-      reportRoute + '/files/' + interactive.file.path + reportQuery,
-      output,
-      interactive.file,
-      step.deadline,
-    );
+    await writeArtifact(context.account, {
+      route: reportRoute + '/files/' + interactive.file.path + reportQuery,
+      root: output,
+      descriptor: interactive.file,
+      signal: step.deadline,
+    });
     const summaryPath = 'execution-summary.html';
     await rename(join(output, 'report.html'), join(output, summaryPath));
     await rename(join(output, interactive.file.path), join(output, 'report.html'));
     return { summaryPath, interactive };
   }
-  const summaryPath = await writeDownloadReport(
-    output,
+  const summaryPath = await writeDownloadReport(output, {
     name,
-    step.reportTrials ?? nativeReport ?? [],
+    selection: step.reportTrials ?? nativeReport ?? [],
     hasSummary,
-  );
+  });
   return { summaryPath, interactive };
 };
 
@@ -154,13 +159,12 @@ const downloadedBytes = (
 
 const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials'>) => {
   for (const [index, file] of step.manifest.files.entries()) {
-    await writeArtifact(
-      step.context.account,
-      `${step.context.root}/artifacts/${String(index)}`,
-      step.output,
-      file,
-      step.deadline,
-    );
+    await writeArtifact(step.context.account, {
+      route: `${step.context.root}/artifacts/${String(index)}`,
+      root: step.output,
+      descriptor: file,
+      signal: step.deadline,
+    });
   }
 };
 
@@ -180,7 +184,7 @@ export const readResults = async (
   if (!parsed.success) {
     throw apiClientError(
       'RESULT_OPTIONS_INVALID',
-      'Select valid execution IDs and, if supplied, a timer-safe timeout.',
+      'Select a valid execution ID and, if supplied, a timer-safe timeout.',
     );
   }
   const query = parsed.data,
@@ -193,11 +197,17 @@ export const readResults = async (
       manifest && isControllerCheckpoint(manifest)
         ? await controllerResults(context, manifest, deadline)
         : await nativeResults(context, manifest, deadline);
-    return { data, exitCode: verdictExitCode(query.check, data.verdict) };
+    const analysis = await analysisSummary(context.account, context.execution, deadline);
+    return { data, analysis, exitCode: verdictExitCode(query.check, data.verdict) };
   } catch (error) {
     throw resultError(error instanceof Error ? error : new Error(), false);
   }
 };
+
+const downloadAnalysis = (context: DownloadContext, deadline: AbortSignal) =>
+  'historical_attempt' in context
+    ? Promise.resolve(null)
+    : loadAnalysisDownload(context.account, context.execution, deadline);
 
 export const downloadEvidence = async (
   options: z.infer<typeof accountOptionsSchema>,
@@ -222,10 +232,11 @@ export const downloadEvidence = async (
         'No verified evidence checkpoint is available to download.',
       );
     }
-    const output = await createDownloadOutputDirectory(
-      query.output,
-      manifest.files.map((file) => file.path),
-    );
+    const analysis = await downloadAnalysis(context, deadline);
+    const output = await createDownloadOutputDirectory(query.output, [
+      ...manifest.files.map((file) => file.path),
+      ...analysisReportPaths(analysis),
+    ]);
     const receipt = join(output, '.malm-download.json');
     const historical =
       'historical_attempt' in context ? { historical_attempt: context.historical_attempt } : {};
@@ -239,10 +250,12 @@ export const downloadEvidence = async (
       manifest,
       ...historical,
       ...currentSource(context),
+      ...analysisDownloadFields(analysis),
     };
     await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }), true);
     const step = { context, manifest, output, deadline };
     await writeCheckpointFiles(step);
+    await writeAnalysisReport(context.account, analysis, { output, signal: deadline });
     const { reportTrials, stats } = isControllerCheckpoint(manifest)
       ? await downloadControllerTrials({ context, manifest, output, signal: deadline })
       : { reportTrials: null, stats: null };
@@ -260,8 +273,9 @@ export const downloadEvidence = async (
       checkpoint_sha256: context.hash,
       ...historical,
       ...currentSource(context),
-      files: downloadedFiles(manifest, stats, interactive),
-      bytes: downloadedBytes(manifest, stats, interactive),
+      files: downloadedFiles(manifest, stats, interactive) + analysisFileCount(analysis),
+      ...analysisDownloadFields(analysis),
+      bytes: downloadedBytes(manifest, stats, interactive) + analysisFileBytes(analysis),
       ...(stats ? { trial_index: stats } : {}),
       complete: true,
     };

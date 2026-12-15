@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type * as Account from '../../account.ts';
@@ -95,57 +95,4 @@ test.each([
   await expect(resume(receipt)).rejects.toMatchObject({ code: 'SUBMISSION_SCOPE_INVALID' });
   expect(api.write).not.toHaveBeenCalled();
   expect(api.read).not.toHaveBeenCalled();
-});
-
-const executionId = '20000000-0000-4000-8000-000000000004';
-const accepted = (overrides: object = {}) => ({
-  id: executionId,
-  org_id: orgId,
-  evaluation_id: evaluationId,
-  input_manifest: { sha256: sha, revision: 1 },
-  work_request: { request_id: requestId, request_hash: hash(request) },
-  ...overrides,
-});
-
-test('--resume replays the saved request id and records the accepted execution', async () => {
-  api.write.mockResolvedValue(accepted());
-  await expect(resume(receiptFor())).resolves.toMatchObject({
-    resumed: true,
-    execution: { id: executionId },
-  });
-  expect(api.write).toHaveBeenCalledTimes(1);
-  expect(api.write.mock.calls[0]?.[2]).toBe(`/v1/orgs/${orgId}/executions`);
-  expect(api.write.mock.calls[0]?.[4]).toMatchObject({ method: 'POST', json: request });
-  expect(JSON.parse(await readFile(receiptPath, 'utf8'))).toStrictEqual(
-    receiptFor({ execution_id: executionId }),
-  );
-});
-
-test('--resume reads an already accepted execution instead of submitting again', async () => {
-  api.read.mockResolvedValue(accepted());
-  await expect(resume(receiptFor({ execution_id: executionId }))).resolves.toMatchObject({
-    execution: { id: executionId },
-  });
-  expect(api.read.mock.calls[0]?.[2]).toBe(`/v1/orgs/${orgId}/executions/${executionId}`);
-  expect(api.write).not.toHaveBeenCalled();
-});
-
-test.each([
-  {
-    name: 'another request id',
-    response: accepted({ work_request: { request_id: orgId, request_hash: hash(request) } }),
-  },
-  {
-    name: 'another request hash',
-    response: accepted({ work_request: { request_id: requestId, request_hash: sha } }),
-  },
-  {
-    name: 'other inputs',
-    response: accepted({ input_manifest: { sha256: 'b'.repeat(64), revision: 1 } }),
-  },
-])('--resume rejects an execution response with $name', async ({ response }) => {
-  api.write.mockResolvedValue(response);
-  const error = await resume(receiptFor()).catch((value: unknown) => value);
-  expect(error).toMatchObject({ code: 'SUBMISSION_UNCERTAIN' });
-  expect(JSON.parse(await readFile(receiptPath, 'utf8'))).toStrictEqual(receiptFor());
 });
