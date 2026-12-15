@@ -8,7 +8,7 @@ import { apiClientError, ApiHttpError } from '../../client.ts';
 import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
 import type { evalLockEntrySchema } from './setup.schema.ts';
 import { setupOperationSchema, evalLockSchema } from './setup.schema.ts';
-import { prepareLockDirectory, applyConnectionPins } from './lock.ts';
+import { prepareLockDirectory, applySecretPins } from './lock.ts';
 import type { openInputs } from './files.ts';
 import {
   definitionMatches,
@@ -200,7 +200,7 @@ export const prepareOperation = async (context: SetupContext, account: Account) 
   const retainedOperation = await optionalLocalJson(source.pending, setupOperationSchema);
   progress.retained = retainedOperation !== null;
   // Work on a deep copy so `config` stays the authored shape for verification and resume.
-  const pinned = applyConnectionPins(
+  const pinned = applySecretPins(
     structuredClone(source.config),
     previous ?? { secrets: {}, observations: {} },
   );

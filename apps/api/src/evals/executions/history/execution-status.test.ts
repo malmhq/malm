@@ -135,8 +135,30 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
       stage: 'analysis',
       code: 'ANALYSIS_FAILED',
       message: 'Reviewer crashed.',
-      next: `Run malm analysis start --evaluation ${evaluation} --execution ${id} --reviewer 1 --replace --dry-run to preview a fresh analysis.`,
+      next: `Run malm execution render --evaluation ${evaluation} --execution ${id} to regenerate the report; a new report starts a new analysis.`,
     },
+  });
+});
+
+test('an old analysis outcome is not the current one while the run is unsettled', () => {
+  const graded = detail({
+    total: 2,
+    trials: { completed: 2 },
+    reviews: { verified: 2 },
+    verdicts: { passed: 2, failed: 0, incomplete: 0 },
+  });
+  const old = (status: 'completed' | 'error') => [
+    { reviewer_index: 1, status, message: 'Reviewer crashed.' },
+  ];
+  expect(buildExecutionStatus(execution('running'), graded, old('error'))).toMatchObject({
+    stage: 'analysis',
+    stages: { analysis: { state: 'not_started', done: 0, total: 0, failed: 0 } },
+    failure: null,
+  });
+  expect(buildExecutionStatus(execution('running'), graded, old('completed'))).toMatchObject({
+    stage: 'analysis',
+    stages: { analysis: { state: 'completed', done: 1, total: 1, failed: 0 } },
+    failure: null,
   });
 });
 

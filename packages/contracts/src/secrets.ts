@@ -19,7 +19,7 @@ const addJsonStrings = (secrets: Set<string>, parsed: JsonValue) => {
  * values too. Returns the original values plus every non-empty string found in
  * values that parse as JSON.
  */
-export const connectionRedactionValues = (values: string[]) => {
+export const secretRedactionValues = (values: string[]) => {
   const secrets = new Set(values.filter(Boolean));
   for (const value of values) {
     let parsed: JsonValue;

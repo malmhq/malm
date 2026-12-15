@@ -205,6 +205,7 @@ test('execution show prints the status object once and exits 0 whatever the verd
       stages: failedExecution.stages,
       verdict: 'failed',
       failure: null,
+      analysis: null,
       created_at: failedExecution.created_at,
       updated_at: failedExecution.updated_at,
     },

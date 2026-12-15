@@ -1,11 +1,11 @@
 import { constants } from 'node:fs';
 import { mkdir, open, unlink, realpath } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { connectionFilesSchema, parseJson } from '@malm/contracts';
+import { secretFilesSchema, parseJson } from '@malm/contracts';
 
 /** Runs inside the trial, never in a build context or product-server filesystem. */
 export const materializeSecretFiles = async (input: unknown) => {
-  const files = connectionFilesSchema.parse(input);
+  const files = secretFilesSchema.parse(input);
   for (const [path, value] of Object.entries(files)) {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     if ((await realpath(dirname(path))) !== dirname(path)) {

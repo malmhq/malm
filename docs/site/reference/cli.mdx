@@ -52,67 +52,6 @@ Options:
 | ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
 | `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of a hidden prompt |         |
 
-## `malm analysis`
-
-Start, read and cancel advisory analyses
-
-Subcommands: `malm analysis cancel`, `malm analysis list`, `malm analysis show`, `malm analysis start`.
-
-### `malm analysis cancel`
-
-Request analyst cancellation; retain evidence until stop and release are acknowledged
-
-Options:
-
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
-| `--analysis <id>`   | Yes      | Analysis ID   |         |
-
-### `malm analysis list`
-
-List the latest attempt and last matching successful analysis; no model calls
-
-Options:
-
-| Option              | Required | Description   | Default |
-| ------------------- | -------- | ------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID |         |
-| `--execution <id>`  | Yes      | Execution ID  |         |
-
-### `malm analysis show`
-
-Read saved analysis status or download its verified offline report; no model calls
-
-Options:
-
-| Option                 | Required | Description                                                                                                 | Default |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
-| `--evaluation <id>`    | Yes      | Evaluation ID                                                                                               |         |
-| `--execution <id>`     | Yes      | Execution ID                                                                                                |         |
-| `--analysis <id>`      | Yes      | Analysis ID                                                                                                 |         |
-| `--output <directory>` | No       | New private directory beneath an existing parent. Parent links are allowed. The destination must be unused. |         |
-
-### `malm analysis start`
-
-Start a fresh or different analysis; one starts by itself when the report is ready. Never changes grades or reruns tasks
-
-Options:
-
-| Option               | Required | Description                                                           | Default       |
-| -------------------- | -------- | --------------------------------------------------------------------- | ------------- |
-| `--evaluation <id>`  | Yes      | Evaluation ID                                                         |               |
-| `--execution <id>`   | Yes      | Execution ID                                                          |               |
-| `--dry-run`          | No       | Preview source and analyst                                            |               |
-| `--yes`              | No       | Authorize the advisory model job                                      |               |
-| `--replace`          | No       | Request a fresh analysis instead of reusing matching success          |               |
-| `--reviewer <index>` | No       | Saved coding-agent index, starting at zero                            | `"0"`         |
-| `--inventory`        | No       | Include the verified selected-file count, bytes and digest in preview |               |
-| `--source <source>`  | No       | Preview source: finalized (default) or ready                          | `"finalized"` |
-| `--receipt <file>`   | No       | New private request receipt                                           |               |
-| `--resume <file>`    | No       | Replay the unchanged original request after an uncertain response     |               |
-
 ## `malm api-keys`
 
 Manage organization API keys for CLI and CI access
@@ -228,7 +167,7 @@ Options:
 
 ### `malm execution cancel`
 
-Explicitly request cancellation
+Explicitly request cancellation; also stops a queued or running analysis
 
 Arguments:
 
@@ -253,7 +192,7 @@ Options:
 
 ### `malm execution grade`
 
-Grade saved evidence without rerunning tasks or calling models
+Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model
 
 Options:
 
@@ -296,7 +235,7 @@ Options:
 
 ### `malm execution render`
 
-Regenerate a report from saved grades without changing grades or calling models
+Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model
 
 Options:
 
@@ -398,13 +337,19 @@ Options:
 
 ## `malm format`
 
-Format an editable Malm workflow JSON file
+Validate eval.json offline and rewrite it formatted in place
 
 Arguments:
 
 | Argument | Required | Description       |
 | -------- | -------- | ----------------- |
 | `<file>` | Yes      | Path to eval.json |
+
+Options:
+
+| Option    | Required | Description                         | Default |
+| --------- | -------- | ----------------------------------- | ------- |
+| `--check` | No       | Validate only; never write the file |         |
 
 ## `malm login`
 

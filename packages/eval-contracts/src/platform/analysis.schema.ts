@@ -247,19 +247,6 @@ export const analysisRequestSchema = z
     replaces_existing: z.boolean().default(false),
   })
   .strict();
-export const analysisPreviewQuerySchema = z
-  .object({
-    source: analysisSourceSchema.default('finalized'),
-    reviewer_index: z.coerce
-      .number()
-      .pipe(analysisRequestSchema.shape.reviewer_index.unwrap())
-      .default(0),
-    include_inventory: z
-      .union([z.boolean(), z.literal('true'), z.literal('false'), z.literal('1'), z.literal('0')])
-      .transform((value) => value === true || value === 'true' || value === '1')
-      .default(false),
-  })
-  .strict();
 export const analysisStatusSchema = z
   .object({
     id: z.uuid(),
@@ -333,10 +320,3 @@ export const analysisCheckpointSchema = z
       value.files.reduce((sum, file) => sum + file.bytes, 0) <= analysisArtifactLimits.bytes,
     'Analysis output must have one bounded, unambiguous artifact inventory.',
   );
-
-export const analysisOverviewSchema = z
-  .object({
-    latest: analysisStatusSchema.nullable(),
-    matching_success: analysisStatusSchema.nullable(),
-  })
-  .strict();

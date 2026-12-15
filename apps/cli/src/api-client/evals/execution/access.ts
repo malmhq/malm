@@ -204,6 +204,7 @@ export const cancelExecution = async (
     return {
       execution,
       cancellation_recorded: execution.cancel_requested_at !== null,
+      analysis_cancel_requested: execution.analysis_cancel_requested ?? false,
     };
   } catch (error) {
     throw normalize(error instanceof Error ? error : new Error(), 'cancel');
@@ -221,6 +222,7 @@ export const executionStatus = (execution: z.infer<typeof executionSchema>) => (
   stages: execution.stages ?? null,
   verdict: execution.verdict ?? null,
   failure: execution.failure ?? null,
+  analysis: execution.analysis ?? null,
   created_at: execution.created_at,
   updated_at: execution.updated_at,
 });

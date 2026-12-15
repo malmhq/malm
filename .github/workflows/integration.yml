@@ -95,17 +95,14 @@ jobs:
           MALM_TEST_CLI_ENTRY="$packed/package/dist/index.js" \
             pnpm exec vitest run tests/flows/execution/setup-sync.integration.test.ts
 
-      - name: Verify CLI analysis submission over HTTP with PostgreSQL
-        run: pnpm exec vitest run tests/flows/analysis/submission.integration.test.ts
-
-      - name: Verify hosted analysis sources with PostgreSQL
+      - name: Verify automatic analysis with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/analysis/service-*.integration.test.ts
 
       - name: Verify customer secrets with PostgreSQL and the packaged CLI
         run: |
           pnpm --filter @malm/eval-execution... build
           pnpm exec vitest run apps/api/src/secrets tests/secrets apps/evals/src/preparation/docker/containers/arguments.test.ts --maxWorkers=1
-          MALM_SECRET_DOCKER_CHECK=1 MALM_SECRET_TEST_IMAGE=malm-api-ci pnpm exec vitest run apps/evals/src/execution/connections/files.integration.test.ts
+          MALM_SECRET_DOCKER_CHECK=1 MALM_SECRET_TEST_IMAGE=malm-api-ci pnpm exec vitest run apps/evals/src/execution/secrets/files.integration.test.ts
 
   evals-integration:
     needs: select

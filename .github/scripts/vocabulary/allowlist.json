@@ -5,9 +5,6 @@
   "apps/api/src/evals/analysis/admission.ts": {
     "coding-agent": 1
   },
-  "apps/api/src/evals/analysis/ready.ts": {
-    "coding-agent": 3
-  },
   "apps/api/src/evals/analysis/routes.test.ts": {
     "coding-agent": 1
   },
@@ -211,12 +208,6 @@
     "judge": 2
   },
   "apps/api/src/observability/telemetry.ts": {
-    "judge": 1
-  },
-  "apps/cli/src/api-client/evals/analysis/commands.ts": {
-    "coding-agent": 1
-  },
-  "apps/cli/src/api-client/evals/execution/watch-action.test.ts": {
     "judge": 1
   },
   "apps/cli/src/api-client/evals/results/context.ts": {
@@ -899,18 +890,6 @@
   },
   "tests/flows/analysis/inventory.fixture.ts": {
     "coding-agent": 1
-  },
-  "tests/flows/analysis/service-ready-preview.integration.test.ts": {
-    "coding-agent": 2
-  },
-  "tests/flows/analysis/service-ready-submit.integration.test.ts": {
-    "coding-agent": 12
-  },
-  "tests/flows/analysis/service-sources.integration.test.ts": {
-    "coding-agent": 2
-  },
-  "tests/flows/analysis/submission.integration.test.ts": {
-    "coding-agent": 2
   },
   "tests/flows/execution/actions.integration.test.ts": {
     "coding-agent": 4

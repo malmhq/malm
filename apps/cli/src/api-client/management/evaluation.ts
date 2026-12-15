@@ -5,7 +5,7 @@ import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import { optionalLocalJson, readLocalJson } from '../files/local.ts';
 import { jsonHash } from '../evals/setup/definition.ts';
 import { setupOperationSchema, evalLockSchema } from '../evals/setup/setup.schema.ts';
-import { evalLockPath, evalPendingPath, applyConnectionPins } from '../evals/setup/lock.ts';
+import { evalLockPath, evalPendingPath, applySecretPins } from '../evals/setup/lock.ts';
 import { accountOptionsSchema } from '../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../account.ts';
 import { chosenLocalServerOrigin, readyLocalServerOrigin } from '../origin.ts';
@@ -185,7 +185,7 @@ const matchesLock = (config: Config | null, entry: LockEntry | undefined) =>
   Boolean(
     config &&
     entry &&
-    jsonHash({ ...applyConnectionPins(config, entry), evaluation_id: entry.evaluation_id }) ===
+    jsonHash({ ...applySecretPins(config, entry), evaluation_id: entry.evaluation_id }) ===
       entry.config_sha256,
   );
 

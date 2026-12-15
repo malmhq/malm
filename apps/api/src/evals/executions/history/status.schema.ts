@@ -87,3 +87,9 @@ export const executionAnalysisRowSchema = z.object({
   status: analysisStatusSchema.shape.status,
   message: z.string().nullable(),
 });
+export const executionLatestAnalysisSchema = z.object({
+  id: z.uuid(),
+  status: analysisStatusSchema.shape.status,
+  message: z.string().nullable(),
+});
+export const executionAnalysisSuccessSchema = z.object({ id: z.uuid() });

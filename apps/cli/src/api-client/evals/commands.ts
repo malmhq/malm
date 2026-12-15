@@ -8,7 +8,6 @@ import { printResult } from '../../presentation.ts';
 import { readDefinition } from './setup/definition.ts';
 import { executionIdsSchema } from './execution/execution.schema.ts';
 import { registerSavedExecutionActions } from './saved/commands.ts';
-import { registerAnalysisCommands } from './analysis/commands.ts';
 import { registerExecutionHistory } from './history/commands.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 import { registerEvaluationSetup } from './setup-command.ts';
@@ -84,9 +83,6 @@ export const registerEvaluationCommands = ({
   const executions = program
     .command('execution')
     .description('Watch, grade, review and retrieve server executions');
-  const analyses = program
-    .command('analysis')
-    .description('Start, read and cancel advisory analyses');
   const context: EvaluationCommandContext = {
     ...options,
     sweepAfter: async () => {
@@ -95,7 +91,6 @@ export const registerEvaluationCommands = ({
   };
   registerSavedExecutionActions(executions, context.account, context.mode);
   registerExecutionHistory(executions, context.account, context.mode);
-  registerAnalysisCommands(analyses, context.account, context.mode);
   registerEvaluationReads(evaluations, context);
   registerEvaluationSetup(evaluations, context);
   registerEvaluationExecute(evaluations, context);

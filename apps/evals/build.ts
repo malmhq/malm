@@ -139,7 +139,7 @@ if (process.env['MALM_RUNTIME_IMAGES_PATH']) {
 for (const file of [
   'evidence/cli-recorder/cli-recorder',
   'agents/codex/mcp-readiness',
-  'execution/connections/files',
+  'execution/secrets/files',
   'execution/proxies/http-mcp-forwarder',
   'execution/proxies/mcp-forwarder',
   'preparation/interfaces/mcp-readiness/inspect-http',

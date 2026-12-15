@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
-import { previewAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
 import { selectAnalysisInventory } from '../../../apps/api/src/evals/analysis/selection.ts';
 import { analysisFixture } from './analysis.fixture.ts';
 import {
@@ -61,7 +60,6 @@ test('preview and staging select the same ordered inventory without mutating sto
       sha256: digest,
       unavailable: [],
     });
-    expect('inventory' in previewAnalysis(fixture.source, 0)).toBe(false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

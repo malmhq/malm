@@ -1,8 +1,4 @@
 export const analysisAttemptErrorCodes = {
-  ANALYSIS_ACTIVE: {
-    status: 409,
-    meaning: 'An analysis is already active or needs recovery for this execution.',
-  },
   ANALYSIS_OUTPUT_INVALID: {
     status: 409,
     meaning: 'Analysis output no longer matches the source it was accepted from.',
@@ -14,18 +10,6 @@ export const analysisAttemptErrorCodes = {
   ANALYSIS_OWNER_LOST: {
     status: 409,
     meaning: 'The analysis is no longer owned by this controller.',
-  },
-  ANALYSIS_QUEUE_FULL: {
-    status: 409,
-    meaning: 'The analysis queue or its source metadata allowance is full.',
-  },
-  ANALYSIS_READY_SOURCE_CANCELLED: {
-    status: 409,
-    meaning: 'The source execution is cancelling, so analysis cannot start yet.',
-  },
-  ANALYSIS_REQUEST_CONFLICT: {
-    status: 409,
-    meaning: 'The analysis request ID was already used with different inputs.',
   },
   ANALYSIS_REVIEWER_INVALID: {
     status: 400,
@@ -42,10 +26,6 @@ export const analysisAttemptErrorCodes = {
   ANALYSIS_SOURCE_STALE: {
     status: 409,
     meaning: 'The execution evidence changed after the analysis preview.',
-  },
-  ANALYSIS_SOURCE_UNAVAILABLE: {
-    status: 409,
-    meaning: 'Analysis requires a finalized, acknowledged controller report.',
   },
   ATTEMPT_LAUNCH_CONFLICT: {
     status: 409,

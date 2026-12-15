@@ -74,7 +74,8 @@ test('an execution read returns the status object for a queued execution before 
     .mockResolvedValueOnce(rows([]))
     // The controller has not written its first execution_states row yet.
     .mockResolvedValueOnce(rows([]))
-    // No analysis exists yet.
+    // No analysis exists yet, so the latest-analysis read finds none.
+    .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]));
   const api = Fastify();
   executionRoutes(api, {
@@ -121,6 +122,7 @@ test('an execution list row is the brief status: id, evaluation, status, stage, 
     .mockResolvedValueOnce(
       rows([{ id: execution, evaluation_id: evaluation, created_at: createdAt }]),
     )
+    .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]))

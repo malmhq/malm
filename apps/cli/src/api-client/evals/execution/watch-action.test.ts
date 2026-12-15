@@ -67,6 +67,7 @@ test('result reads always identify their action and preserve an incomplete verdi
       verdict: 'incomplete',
       trials: [],
     },
+    analysis: null,
     exitCode: 3,
   });
 });

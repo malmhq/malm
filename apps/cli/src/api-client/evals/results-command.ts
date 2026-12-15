@@ -7,6 +7,7 @@ import type { resultOptionsSchema } from './results/results.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
 type ResultData = Awaited<ReturnType<typeof readResults>>['data'];
+type ResultAnalysis = Awaited<ReturnType<typeof readResults>>['analysis'];
 
 const failureFields = (data: ResultData) => {
   const trialFailures = 'trial_failures' in data ? data.trial_failures : undefined;
@@ -48,6 +49,27 @@ const observationFields = (data: ResultData) => {
   ];
 };
 
+const analysisFields = (analysis: ResultAnalysis) =>
+  analysis
+    ? [
+        ['Analysis', `${analysis.state} · ${analysis.id}`] as const,
+        ...(analysis.error ? [['Analysis error', analysis.error] as const] : []),
+        ...(analysis.view_url
+          ? [
+              [
+                'Analysis report',
+                analysis.report_current === false
+                  ? `${analysis.view_url} (from an earlier report; not current evidence)`
+                  : analysis.view_url,
+              ] as const,
+            ]
+          : []),
+        ...(analysis.report_error
+          ? [['Analysis report unavailable', analysis.report_error] as const]
+          : []),
+      ]
+    : [];
+
 export const registerExecutionResults = (
   executions: Command,
   { account, mode }: EvaluationCommandContext,
@@ -60,17 +82,18 @@ export const registerExecutionResults = (
     .option('--timeout <seconds>', 'Optional whole-read deadline in seconds')
     .action(async (execution: string, query: z.input<typeof resultOptionsSchema>) => {
       const result = await readResults(account(), { ...query, execution });
-      printResult(result.data, mode(), {
+      printResult({ ...result.data, analysis: result.analysis }, mode(), {
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
-          : `Run malm analysis list --evaluation ${result.data.evaluation_id} --execution ${execution} to find the analysis of these results.`,
+          : `Run malm execution download --evaluation ${result.data.evaluation_id} --execution ${execution} --output <new-directory> to save the evidence and the analysis report.`,
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],
           ...failureFields(result.data),
           ...sourceFields(result.data),
           ...observationFields(result.data),
+          ...analysisFields(result.analysis),
         ],
       });
       process.exitCode = result.exitCode;

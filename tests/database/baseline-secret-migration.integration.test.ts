@@ -88,4 +88,41 @@ describe.skipIf(!dbUrl)('migration 0012 on the seeded baseline', () => {
       client.release();
     }
   });
+
+  test('migration 0020 renames the secrets NOT NULL constraints and keeps every row', async () => {
+    const migration = await readFile(
+      new URL(
+        '../../apps/api/migrations-next/0020_rename_secret_not_null_constraints.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const client = await admin.$client.connect();
+    try {
+      await client.query('BEGIN');
+      const before = await client.query('SELECT count(*)::int AS count FROM malm.secrets');
+      await client.query(migration);
+      const after = await client.query('SELECT count(*)::int AS count FROM malm.secrets');
+      const stale = await client.query(
+        `SELECT conname FROM pg_constraint
+         WHERE conrelid = 'malm.secrets'::regclass AND conname LIKE 'connections\\_%'`,
+      );
+      const renamed = await client.query(
+        `SELECT count(*) > 0 AS renamed FROM pg_constraint
+         WHERE conrelid = 'malm.secrets'::regclass AND contype = 'n' AND conname LIKE 'secrets\\_%\\_not\\_null'`,
+      );
+      expect({
+        rows: after.rows,
+        stale: stale.rows,
+        renamed: renamed.rows,
+      }).toStrictEqual({
+        rows: before.rows,
+        stale: [],
+        renamed: [{ renamed: true }],
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
 });

@@ -8,7 +8,6 @@ import {
   controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
 import { analysisSourceCheckpointSchema } from '../../../apps/api/src/evals/analysis/analysis.schema.ts';
-import type { ReadyAnalysisRow } from '../../../apps/api/src/evals/analysis/ready.ts';
 import { controllerReportKey } from '../../../apps/api/src/evals/executions/controller/actions/report.ts';
 import { trialCaptureKey } from '../../../apps/api/src/evals/executions/controller/capture/verify.ts';
 import type { analysisFixture } from './analysis.fixture.ts';
@@ -123,21 +122,3 @@ export const unavailableEntry = (ordinal: number, attempt: number) =>
     task_may_have_started: false,
     checkpoint: null,
   });
-
-export const readyRow = (overrides: Partial<ReadyAnalysisRow> = {}): ReadyAnalysisRow => ({
-  trial_id: 'slot-0',
-  attempt: 1,
-  has_attempt: true,
-  active: false,
-  current: true,
-  sanitized: true,
-  released: true,
-  checkpoint: { key: 'fixture/a', bytes: 128, sha256: 'a'.repeat(64) },
-  grading_checkpoint_sha256: null,
-  status: 'completed',
-  task_may_have_started: true,
-  ordinal: 0,
-  outcome: null,
-  grading_revision: null,
-  ...overrides,
-});

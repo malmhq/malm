@@ -19,6 +19,7 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
+import { cancelExecutionAnalyses } from '../analysis/admission.ts';
 import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
@@ -49,8 +50,13 @@ export const cancelExecution = async (
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
   const current = parseExecutionRow(row);
+  // Analysis runs after the execution completes, so a finished execution still has one to stop.
+  const analysisCancelField =
+    (await cancelExecutionAnalyses(client, org.id, current.id)).length > 0
+      ? { analysis_cancel_requested: true }
+      : {};
   if (['completed', 'failed', 'cancelled'].includes(current.status)) {
-    return current;
+    return { ...current, ...analysisCancelField };
   }
   await client.execute(
     sql`UPDATE malm.attempts SET status='cancelled',released_at=clock_timestamp(),
@@ -72,7 +78,7 @@ export const cancelExecution = async (
   if (!updated) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
-  return updated;
+  return { ...updated, ...analysisCancelField };
 };
 
 export const readExecution = async (

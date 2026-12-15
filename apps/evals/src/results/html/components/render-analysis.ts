@@ -216,7 +216,7 @@ export const renderAnalysis = (
   const view = execution.analysis;
   const result = view?.status === 'ready' ? view.result : null;
   const state = `<p class="analysis-empty" role="status">${html(view?.reason ?? 'Analysis has not been run.')}</p>
-    <p class="analysis-meta">Analyze saved evidence: <code>malm analysis start --evaluation &lt;evaluation-id&gt; --execution ${html(execution.execution_id)} --yes</code></p>`;
+    <p class="analysis-meta">The analysis starts by itself when a report is committed. Check it with <code>malm execution show ${html(execution.execution_id)}</code>.</p>`;
   const notice =
     view?.reason && result
       ? `<p class="analysis-notice" role="status">${html(view.reason)}</p>`

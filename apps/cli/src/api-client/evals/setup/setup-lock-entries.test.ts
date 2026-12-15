@@ -17,7 +17,7 @@ import { readLocalJson } from '../../files/local.ts';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { setupEvaluation } from './setup.ts';
 import { evalLockSchema } from './setup.schema.ts';
-import { applyConnectionPins } from './lock.ts';
+import { applySecretPins } from './lock.ts';
 import { evaluationStarter } from './starter.ts';
 import { id, lockEntry, objectFixture, storedDefinition } from './setup-lock.fixture.ts';
 
@@ -100,7 +100,7 @@ test('a secret pin applies only while the authored secret still matches', () => 
     ...authoredBase,
     scenarios: [{ ...authoredBase.scenarios[0], observation: observationFixture }],
   });
-  const pinned = applyConnectionPins(authored, {
+  const pinned = applySecretPins(authored, {
     secrets: { LINEAR_TOKEN: pin },
     observations: { [starterScenario.id]: pin },
   });
@@ -118,7 +118,7 @@ test('a secret pin applies only while the authored secret still matches', () => 
   });
 
   expect.assert(pinnedScenario.observation);
-  const renamed = applyConnectionPins(
+  const renamed = applySecretPins(
     {
       ...authored,
       env: {

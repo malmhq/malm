@@ -1,4 +1,4 @@
-import { connectionFilesSchema, connectionRedactionValues, parseJson } from '@malm/contracts';
+import { parseJson, secretFilesSchema, secretRedactionValues } from '@malm/contracts';
 import type { EvalConfig, TrialRecord } from '@malm/eval-contracts';
 import {
   loadEvaluationEnvironment,
@@ -15,9 +15,9 @@ interface ExecutionEnvironmentOptions {
   modelCredentials?: TrialModelCredential[] | undefined;
 }
 
-const connectionFileSecrets = (hostEnvironment: Record<string, string | undefined>) => {
-  const files = hostEnvironment['MALM_CONNECTION_FILES'];
-  return files ? Object.values(connectionFilesSchema.parse(parseJson(files))) : [];
+const secretFileSecrets = (hostEnvironment: Record<string, string | undefined>) => {
+  const files = hostEnvironment['MALM_SECRET_FILES'];
+  return files ? Object.values(secretFilesSchema.parse(parseJson(files))) : [];
 };
 
 const modelCredentialSecrets = (
@@ -51,13 +51,13 @@ export const prepareExecutionEnvironment = async (
     ...environment,
   });
   secrets.push(
-    ...connectionFileSecrets(hostEnvironment),
+    ...secretFileSecrets(hostEnvironment),
     ...modelCredentialSecrets(hostEnvironment, modelCredentials ?? []),
   );
   return {
     configuredEnvironment,
     hostEnvironment,
     environment,
-    secrets: connectionRedactionValues(secrets),
+    secrets: secretRedactionValues(secrets),
   };
 };
