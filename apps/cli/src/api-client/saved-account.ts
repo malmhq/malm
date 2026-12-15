@@ -227,7 +227,7 @@ export const loadAccount = async (
       refreshedDeviceKey(options, { origin, organization, reused: spent }, requestSignal),
     );
   }
-  const identity = await readIdentity(origin, key, signal, identityDetails).catch(
+  const identity = await readIdentity(origin, key, { signal, identityDetails }).catch(
     (error: unknown) => {
       throw localServer ? localKeyRefused(error) : error;
     },

@@ -218,12 +218,7 @@ test('a saved grade checkpoint returns its manifest', async () => {
   expect(response.json()).toStrictEqual({ files: [] });
   expect(response.headers).toMatchObject(jsonHeaders);
   expect(mocks.readControllerSavedResultRow.mock.lastCall?.slice(1)).toStrictEqual([
-    org,
-    evaluation,
-    execution,
-    trial,
-    1,
-    gradeId,
+    { org, evaluation, execution, trial, attempt: 1, gradeId },
   ]);
 });
 

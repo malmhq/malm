@@ -9,6 +9,37 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.4.0](https://github.com/malmhq/malm/compare/v0.3.4...v0.4.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **evals:** deliver plan logins on every sandbox with one credential rule
+* **api:** rename leftover connection names to secret ([#326](https://github.com/malmhq/malm/issues/326)) (#418)
+* **cli:** analysis is part of the execution; remove malm analysis ([#363](https://github.com/malmhq/malm/issues/363))
+* **cli:** one execution ID and one status read; show --watch replaces watch ([#363](https://github.com/malmhq/malm/issues/363)) (#382)
+
+### Features
+
+* **cli:** analysis is part of the execution; remove malm analysis ([#363](https://github.com/malmhq/malm/issues/363)) ([5ac9757](https://github.com/malmhq/malm/commit/5ac9757fe7e17b8e9b52804fa574bab611ee0cf8))
+* **cli:** malm format validates eval.json offline and adds --check ([#419](https://github.com/malmhq/malm/issues/419)) ([e282727](https://github.com/malmhq/malm/commit/e282727d45c01b7ba2243b83ec53c25f80562f53))
+* **cli:** one execution ID and one status read; show --watch replaces watch ([#363](https://github.com/malmhq/malm/issues/363)) ([#382](https://github.com/malmhq/malm/issues/382)) ([97c0ecd](https://github.com/malmhq/malm/commit/97c0ecd3bbd994ce9660c4d48499946106089359))
+* **evals:** deliver plan logins on every sandbox with one credential rule ([da04344](https://github.com/malmhq/malm/commit/da043442b0b1e60565adfd0115bb335df7ddb42c))
+
+
+### Bug Fixes
+
+* **evals:** redact delivered plan logins by value and decide delivery by the sandbox fact ([39bccad](https://github.com/malmhq/malm/commit/39bccada77bff6375bac8c2d71e76ff29000bd03))
+* **evals:** redact plan logins by credential field and publish plan runs ([40bbad4](https://github.com/malmhq/malm/commit/40bbad46f426bebbdae20d7ef80f5c5764e5438a))
+* **evals:** upload the plan login after the candidate install step ([7998ad8](https://github.com/malmhq/malm/commit/7998ad8302870d88bd2589dff67b0f8910f87fd9))
+* judge analysis currency by evidence only, hide stale analysis failure while unsettled, disclose model call in dry-run next ([#363](https://github.com/malmhq/malm/issues/363)) ([5e94419](https://github.com/malmhq/malm/commit/5e94419ea3aa36cb1ac6da7e776903151b19e4b4))
+* label stale analysis reports, report analysis cancel, drop dead analysis codes ([#363](https://github.com/malmhq/malm/issues/363)) ([61bf244](https://github.com/malmhq/malm/commit/61bf244cbcc9f9d6cb655529d99b77df2e5b3df8))
+
+
+### Code Refactoring
+
+* **api:** rename leftover connection names to secret ([#326](https://github.com/malmhq/malm/issues/326)) ([#418](https://github.com/malmhq/malm/issues/418)) ([b8eb8ab](https://github.com/malmhq/malm/commit/b8eb8abe025aa60069254cbde22e70a194a922e2))
+
 ## [0.3.4](https://github.com/malmhq/malm/compare/v0.3.3...v0.3.4) (2026-12-15)
 
 

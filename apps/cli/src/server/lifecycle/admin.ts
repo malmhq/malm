@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseJson } from '@malm/contracts';
-import { redactToolOutput, serverError } from '../failures.ts';
+import { CliError } from '../../errors.ts';
+import { redactToolOutput } from '../failures.ts';
 import type { runProcess } from '../process.ts';
 import { adminCreateResultSchema, adminErrorSchema } from '../server.schema.ts';
 
@@ -55,21 +56,21 @@ export const adminResultFrom = (stdout: string) => {
 export const adminCreateFailure = (result: Awaited<ReturnType<typeof runProcess>>) => {
   const stderr = redactToolOutput(result.stderr);
   if (/(?:Cannot find (?:module|package)|MODULE_NOT_FOUND)/u.test(result.stderr)) {
-    return serverError(
-      'ADMIN_ENTRY_MISSING',
-      'The API image does not contain the built-in admin command.',
-      'Add admin to the API build entries, rebuild the image, and run malm server up again. The local server was left running.',
-      stderr ? { stderr } : undefined,
-    );
+    return new CliError({
+      code: 'ADMIN_ENTRY_MISSING',
+      message: 'The API image does not contain the built-in admin command.',
+      hint: 'Add admin to the API build entries, rebuild the image, and run malm server up again. The local server was left running.',
+      ...(stderr ? { details: { stderr } } : {}),
+    });
   }
   const failure = adminErrorFrom(result.stderr);
-  return serverError(
-    'ADMIN_CREATE_FAILED',
-    failure?.message ?? 'Creating the first admin failed.',
-    'Inspect the reported admin error, then run malm server up again.',
-    {
+  return new CliError({
+    code: 'ADMIN_CREATE_FAILED',
+    message: failure?.message ?? 'Creating the first admin failed.',
+    hint: 'Inspect the reported admin error, then run malm server up again.',
+    details: {
       ...(failure ? { admin_code: failure.code, admin_message: failure.message } : {}),
       ...(stderr ? { stderr } : {}),
     },
-  );
+  });
 };

@@ -191,14 +191,14 @@ const captureTask = async (
       ...(await reviewerSecrets(selection, input.environment)),
     ];
     redact = createDiagnosticRedactor(secrets, 'structured');
-    const { snapshot } = await captureTaskSnapshot(
+    const { snapshot } = await captureTaskSnapshot({
       selection,
       secrets,
       redact,
       signal,
       event,
-      trial.trial_id,
-    );
+      trialId: trial.trial_id,
+    });
     state.snapshot = {
       path: relative(run.directory, snapshot.directory),
       sha256: snapshot.sha256,

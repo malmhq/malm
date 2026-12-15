@@ -55,13 +55,11 @@ export const materializeControllerExecution = (
     if (row.work_request.action !== 'execute') {
       throw new Error('Initial materialization requires its original execute request.');
     }
-    const trials = trialSelectionBatch(
-      executionId,
-      row.config,
-      row.selection_manifest,
-      row.materialized_count,
-      250,
-    ).map((trial, index) => ({
+    const trials = trialSelectionBatch(executionId, row.config, {
+      manifest: row.selection_manifest,
+      offset: row.materialized_count,
+      limit: 250,
+    }).map((trial, index) => ({
       trial_id: trial.trial_id,
       ordinal: row.materialized_count + index,
       scenario_index: row.config.scenarios.findIndex(

@@ -48,12 +48,10 @@ export const writeResultArtifactsFromResults = async (
   const tracesPath = join(directory, 'traces');
   let stage = 'rendering saved results';
   try {
-    const traces = await prepareTraceArtifacts(
-      evaluationResults,
-      generatedAt,
-      options.secrets,
-      options.retainedTraces,
-    );
+    const traces = await prepareTraceArtifacts(evaluationResults, generatedAt, {
+      secrets: options.secrets,
+      retainedTraces: options.retainedTraces,
+    });
     const artifact = toEvaluationResultsArtifact(
       evaluationResults,
       generatedAt,

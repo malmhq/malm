@@ -2,6 +2,7 @@ import { chmod, copyFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errorCode } from '@malm/os-compat';
 import { writeFileAtomic } from '../../files.ts';
+import { CliError } from '../../errors.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
 import { createSecretKeyFile, parseSecretKeyFile } from '../secret-keys.ts';
 import type { ComposeEnv } from './compose.schema.ts';
@@ -75,12 +76,12 @@ const copyTemplate = async (template: string): Promise<void> => {
       await chmod(destination, 0o644);
     } catch (error) {
       const detail = error instanceof Error ? redactToolOutput(error.message) : '';
-      throw serverError(
-        'COMPOSE_TEMPLATE_MISSING',
-        `The local server's compose file ${source} could not be copied into place.`,
-        'Reinstall the CLI (npm install -g @malmhq/malm), or run the command from a Malm source checkout, then retry.',
-        detail ? { detail } : {},
-      );
+      throw new CliError({
+        code: 'COMPOSE_TEMPLATE_MISSING',
+        message: `The local server's compose file ${source} could not be copied into place.`,
+        hint: 'Reinstall the CLI (npm install -g @malmhq/malm), or run the command from a Malm source checkout, then retry.',
+        details: detail ? { detail } : {},
+      });
     }
   }
 };

@@ -22,33 +22,49 @@ export const sequenceTargetSchema = z.object({
 });
 export type SequenceTarget = z.infer<typeof sequenceTargetSchema>;
 
+const addStepIssue = (
+  site: { context: z.RefinementCtx; index: number },
+  step: number,
+  message: string,
+): void => {
+  site.context.addIssue({ code: 'custom', path: [site.index, 'steps', step], message });
+};
+
+const isCallTarget = (target: SequenceTarget | undefined): boolean =>
+  target !== undefined && ['cli', 'mcp', 'tool'].includes(target.kind);
+
+const expectsFailure = (target: SequenceTarget | undefined): boolean => {
+  if (!target) {
+    return false;
+  }
+  if (target.kind === 'cli') {
+    const exitCode = target.expect?.['exit_code'];
+    return typeof exitCode === 'number' && exitCode !== 0;
+  }
+  return (target.kind === 'mcp' || target.kind === 'tool') && target.expect?.['success'] === false;
+};
+
 export const validateCallSequence = (
   sequence: z.infer<typeof sequenceRequirementSchema>,
   requirements: readonly SequenceTarget[],
-  context: z.RefinementCtx,
-  index: number,
+  site: { context: z.RefinementCtx; index: number },
 ): void => {
   const seen = new Set<string>();
   sequence.steps.forEach((id, step) => {
     const target = requirements.find((entry) => entry.id === id);
-    if (seen.has(id) || !target || !['cli', 'mcp', 'tool'].includes(target.kind)) {
-      context.addIssue({
-        code: 'custom',
-        path: [index, 'steps', step],
-        message: `Sequence step "${id}" must reference a distinct CLI, MCP or tool requirement in this scenario.`,
-      });
+    if (seen.has(id) || !isCallTarget(target)) {
+      addStepIssue(
+        site,
+        step,
+        `Sequence step "${id}" must reference a distinct CLI, MCP or tool requirement in this scenario.`,
+      );
     }
-    const exitCode = target?.expect?.['exit_code'];
-    const success = target?.expect?.['success'];
-    if (
-      (target?.kind === 'cli' && typeof exitCode === 'number' && exitCode !== 0) ||
-      ((target?.kind === 'mcp' || target?.kind === 'tool') && success === false)
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: [index, 'steps', step],
-        message: `Sequence step "${id}" must expect a successful call, not a nonzero exit or tool error.`,
-      });
+    if (expectsFailure(target)) {
+      addStepIssue(
+        site,
+        step,
+        `Sequence step "${id}" must expect a successful call, not a nonzero exit or tool error.`,
+      );
     }
     seen.add(id);
   });

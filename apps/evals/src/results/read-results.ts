@@ -162,15 +162,14 @@ export const readResults = async (
             );
           }
           const [grades, evidence, reviewing] = await Promise.all([
-            readResultGrades(directory, execution, trial, revisions),
+            readResultGrades(directory, { execution, trial, selection: revisions }),
             readTrialEvidence(directory, trial),
-            readReviewProgress(
-              directory,
+            readReviewProgress(directory, {
               execution,
               trial,
               owner,
-              revisions?.find((entry) => entry.trial_id === trial.trial_id)?.judge_state,
-            ),
+              reference: revisions?.find((entry) => entry.trial_id === trial.trial_id)?.judge_state,
+            }),
           ]);
           const selectedGrade = grades.latest?.data ?? null;
           const grade =
@@ -215,7 +214,9 @@ export const readResults = async (
           const documents =
             execution.status === 'running'
               ? null
-              : await readAnalysisDocuments(directory, trial, Boolean(scenario.preparation));
+              : await readAnalysisDocuments(directory, trial, {
+                  preparation: Boolean(scenario.preparation),
+                });
           if (documents) {
             documentHashes.set(trial.trial_id, documents.sha256);
           }

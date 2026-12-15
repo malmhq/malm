@@ -127,7 +127,7 @@ const selectTrials = (
   const trials =
     selection.count > 64
       ? []
-      : trialSelectionBatch(id, config, selection, 0, 64).map(
+      : trialSelectionBatch(id, config, { manifest: selection, offset: 0, limit: 64 }).map(
           ({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
             trial_id,
             scenario_id,
@@ -159,7 +159,11 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
       .for('update');
     // The evaluation lock serializes same-evaluation submissions, so a concurrent
     // request that won the race is visible here before this transaction inserts.
-    const existing = await readInitialSubmissionReplay(client, org.id, body.request_id, hash);
+    const existing = await readInitialSubmissionReplay(client, {
+      orgId: org.id,
+      requestId: body.request_id,
+      requestHash: hash,
+    });
     if (existing) {
       return existing;
     }
@@ -215,7 +219,11 @@ export const submitExecution = async (request: SubmissionRequest) => {
   const { tenant, evaluationId, body } = request;
   const hash = submissionHash(body);
   const previous = await tenant((client, org) =>
-    readInitialSubmissionReplay(client, org.id, body.request_id, hash),
+    readInitialSubmissionReplay(client, {
+      orgId: org.id,
+      requestId: body.request_id,
+      requestHash: hash,
+    }),
   );
   if (previous) {
     return previous;

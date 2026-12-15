@@ -21,29 +21,33 @@ const evidence = [{ path: 'trace.json', pointer: '/steps' }];
 const call = (
   id: string,
   tool: string,
-  started: number,
-  completed: number | null,
-  success = true,
-  scope = 'trace.json',
-) => ({
-  id,
-  tool,
-  server: 'example',
-  arguments: {},
-  output: {},
-  text_output: '{}',
-  output_complete: true,
-  json_valid: true,
-  success,
-  evidence,
-  ordering: [{ scope, basis: 'trace', started, completed, evidence }],
-});
+  timing: readonly [
+    started: number,
+    completed: number | null,
+    options?: { success?: boolean; scope?: string },
+  ],
+) => {
+  const [started, completed, { success = true, scope = 'trace.json' } = {}] = timing;
+  return {
+    id,
+    tool,
+    server: 'example',
+    arguments: {},
+    output: {},
+    text_output: '{}',
+    output_complete: true,
+    json_valid: true,
+    success,
+    evidence,
+    ordering: [{ scope, basis: 'trace', started, completed, evidence }],
+  };
+};
 
 test('grades complete sequences, retries, reverse order and ambiguous evidence', () => {
   const cases = [
     {
       name: 'ordered',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 2, 3)],
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [2, 3])],
       coverage: 'complete',
       verdict: 'pass',
       matched: ['a', 'b'],
@@ -51,10 +55,10 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
     {
       name: 'retry',
       calls: [
-        call('early', 'execute', 0, 1),
-        call('a', 'init', 2, 3),
-        call('failed', 'execute', 4, 5, false),
-        call('b', 'execute', 6, 7),
+        call('early', 'execute', [0, 1]),
+        call('a', 'init', [2, 3]),
+        call('failed', 'execute', [4, 5, { success: false }]),
+        call('b', 'execute', [6, 7]),
       ],
       coverage: 'complete',
       verdict: 'pass',
@@ -62,49 +66,49 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
     },
     {
       name: 'reverse',
-      calls: [call('b', 'execute', 0, 1), call('a', 'init', 2, 3)],
+      calls: [call('b', 'execute', [0, 1]), call('a', 'init', [2, 3])],
       coverage: 'complete',
       verdict: 'fail',
       matched: ['a'],
     },
     {
       name: 'same batch',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 0, 1)],
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [0, 1])],
       coverage: 'complete',
       verdict: 'ungradable',
       matched: ['a'],
     },
     {
       name: 'missing completion',
-      calls: [call('a', 'init', 0, null), call('b', 'execute', 2, 3)],
+      calls: [call('a', 'init', [0, null]), call('b', 'execute', [2, 3])],
       coverage: 'complete',
       verdict: 'ungradable',
       matched: ['a'],
     },
     {
       name: 'different scopes',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 2, 3, true, 'other.json')],
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [2, 3, { scope: 'other.json' }])],
       coverage: 'complete',
       verdict: 'ungradable',
       matched: ['a'],
     },
     {
       name: 'partial reversed',
-      calls: [call('b', 'execute', 0, 1), call('a', 'init', 2, 3)],
+      calls: [call('b', 'execute', [0, 1]), call('a', 'init', [2, 3])],
       coverage: 'partial',
       verdict: 'ungradable',
       matched: ['a'],
     },
     {
       name: 'partial proven',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 2, 3)],
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [2, 3])],
       coverage: 'partial',
       verdict: 'pass',
       matched: ['a', 'b'],
     },
     {
       name: 'tied clock',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 1, 2)].map((entry) => ({
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [1, 2])].map((entry) => ({
         ...entry,
         ordering: entry.ordering.map((position) => ({ ...position, basis: 'clock' })),
       })),
@@ -114,7 +118,7 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
     },
     {
       name: 'overlapping clock',
-      calls: [call('a', 'init', 0, 3), call('b', 'execute', 2, 4)].map((entry) => ({
+      calls: [call('a', 'init', [0, 3]), call('b', 'execute', [2, 4])].map((entry) => ({
         ...entry,
         ordering: entry.ordering.map((position) => ({ ...position, basis: 'clock' })),
       })),
@@ -124,14 +128,14 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
     },
     {
       name: 'missing call',
-      calls: [call('a', 'init', 0, 1)],
+      calls: [call('a', 'init', [0, 1])],
       coverage: 'complete',
       verdict: 'fail',
       matched: ['a'],
     },
     {
       name: 'old evidence',
-      calls: [call('a', 'init', 0, 1), call('b', 'execute', 2, 3)].map((entry) => {
+      calls: [call('a', 'init', [0, 1]), call('b', 'execute', [2, 3])].map((entry) => {
         const retained = mcpObservationSchema.parse(entry);
         delete retained.ordering;
         return retained;
@@ -151,7 +155,12 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
       call_count_evidence: evidence,
       limitations: [],
     });
-    const result = gradeTrial('run', 'trial', evalScenarioSchema.parse(scenario), observations);
+    const result = gradeTrial({
+      runId: 'run',
+      trialId: 'trial',
+      scenario: evalScenarioSchema.parse(scenario),
+      observations,
+    });
     const finding = result.grade.checks.findings.at(-1);
     expect.assert(finding);
     expect(finding, entry.name).toStrictEqual({
@@ -192,7 +201,7 @@ test('mixed interfaces share the same grader and require a common ordering scope
   });
   for (const scope of ['trace.json', 'cli-recorder']) {
     const init = {
-      ...call('a', 'init', 0, 1, true, scope),
+      ...call('a', 'init', [0, 1, { scope }]),
       source: 'recorder',
       shell_call_id: null,
       source_start: 0,
@@ -207,18 +216,18 @@ test('mixed interfaces share the same grader and require a common ordering scope
     const observations = gradingObservationsSchema.parse({
       shell: [],
       cli: [cli],
-      mcp: [call('b', 'execute', 2, 3)],
+      mcp: [call('b', 'execute', [2, 3])],
       files: [],
       call_coverage: 'complete',
       call_count_evidence: evidence,
       limitations: [],
     });
-    const finding = gradeTrial(
-      'run',
-      'trial',
-      mixedScenario,
+    const finding = gradeTrial({
+      runId: 'run',
+      trialId: 'trial',
+      scenario: mixedScenario,
       observations,
-    ).grade.checks.findings.at(-1);
+    }).grade.checks.findings.at(-1);
     expect(finding?.verdict).toStrictEqual(scope === 'trace.json' ? 'pass' : 'ungradable');
   }
   const nativeScenario = evalScenarioSchema.parse({
@@ -228,21 +237,21 @@ test('mixed interfaces share the same grader and require a common ordering scope
       ...scenario.requirements.slice(1),
     ],
   });
-  const native = nativeToolObservationSchema.strip().parse(call('a', 'init', 0, 1));
-  const nativeResult = gradeTrial(
-    'run',
-    'trial',
-    nativeScenario,
-    gradingObservationsSchema.parse({
+  const native = nativeToolObservationSchema.strip().parse(call('a', 'init', [0, 1]));
+  const nativeResult = gradeTrial({
+    runId: 'run',
+    trialId: 'trial',
+    scenario: nativeScenario,
+    observations: gradingObservationsSchema.parse({
       shell: [],
       cli: [],
-      mcp: [call('b', 'execute', 2, 3)],
+      mcp: [call('b', 'execute', [2, 3])],
       native_tools: [native],
       files: [],
       call_coverage: 'complete',
       call_count_evidence: evidence,
       limitations: [],
     }),
-  );
+  });
   expect(nativeResult.result).toStrictEqual('passed');
 });

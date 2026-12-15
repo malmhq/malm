@@ -26,95 +26,71 @@ const agentInstallations = [claudeInstallation, codexInstallation, opencodeInsta
 
 export const runtimeImageAgents = agentInstallations.map(({ id }) => id);
 
-const FROM_RUNTIME_BASE = /^FROM (\S+) AS runtime-base$/u;
+const runtimeFile = (file: string) => evaluationRuntimeFile(`preparation/runtime/${file}`);
+
+/** The script files each runtime Dockerfile copies from its build context, by file name. */
+export const runtimeScripts = async (
+  installations: readonly { kind: string; script: string }[],
+): Promise<Record<string, string>> => ({
+  'runtime-base.sh': await readFile(runtimeFile('runtime-base.sh'), 'utf8'),
+  ...Object.fromEntries(installations.map(({ kind, script }) => [`install-${kind}.sh`, script])),
+});
+
+/** The Dockerfile line pair that runs one agent installation script. */
+export const installLines = ({ kind }: { kind: string }) =>
+  `COPY install-${kind}.sh /tmp/malm/install-${kind}.sh\nRUN bash /tmp/malm/install-${kind}.sh`;
 
 /**
- * The same runtime as one Dockerfile stage. A sandbox provider that builds its
- * own image from a Dockerfile (E2B) refuses multi-stage Dockerfiles, so the
- * pinned base, the agent install commands and the readiness files appear
- * inline and every evaluation writes the same bytes. The Go and Rust toolchains
- * are copied from their own stages and so are absent here: a source that needs
- * one fails its own install with its log, named as a limitation in the docs.
+ * The whole runtime as one Dockerfile, built locally or replayed by a provider on its
+ * own machine. After the pinned base image it holds only COPY, RUN, ENV, WORKDIR and
+ * USER, and every evaluation writes the same bytes.
  */
-export const sandboxDockerfile = (base: string, agent: string): string => {
-  const baseLines = base.split('\n');
-  const baseStart = baseLines.findIndex((line) => FROM_RUNTIME_BASE.test(line));
-  if (baseStart === -1) {
-    throw new Error('The runtime base recipe has no runtime-base stage.');
-  }
-  // A single-stage provider image keeps no stage alias: nothing can copy from it.
-  const baseImage = FROM_RUNTIME_BASE.exec(baseLines[baseStart] ?? '')?.[1];
-  if (baseImage === undefined) {
-    throw new Error('The runtime base recipe has no runtime-base image.');
-  }
-  const baseFrom = `FROM ${baseImage}`;
-  const agentStart = agent.split('\n').findIndex((line) => line === 'FROM runtime-base');
-  if (agentStart === -1) {
-    throw new Error('The agent recipe does not start from runtime-base.');
-  }
-  const agentBody = agent
-    .split('\n')
-    .slice(agentStart + 1)
-    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
-  return [
-    baseFrom,
-    ...baseLines.slice(baseStart + 1).filter((line) => !line.startsWith('COPY --from=')),
-    ...agentInstallations.flatMap(({ id, stage, setup }) => {
-      const kind = id.split('@')[0] ?? id;
-      // The agent image copies the CLI directory and links it onto PATH in a
-      // second stage; a single-stage image must do both here or `claude
-      // --version` and the agent run fail on a missing command.
-      return [
-        ...stage.split('\n').slice(1),
-        `RUN ln -sf /opt/malm/agents/${kind}/bin/${kind} /usr/local/bin/${kind}`,
-        ...(setup === '' ? [] : [setup]),
-      ];
-    }),
-    ...agentBody,
-    'USER malm',
-    'WORKDIR /workspace',
-    '',
-  ].join('\n');
-};
-
-/** The one environment definition a sandbox provider builds once and reuses for every evaluation. */
 export const sandboxEnvironmentDefinition = async () => {
-  const [base, agent, recorder] = await Promise.all([
-    readFile(evaluationRuntimeFile('preparation/runtime/runtime-base.Dockerfile'), 'utf8'),
-    readFile(evaluationRuntimeFile('preparation/runtime/agents.Dockerfile'), 'utf8'),
+  const [base, agent, scripts, recorder] = await Promise.all([
+    readFile(runtimeFile('runtime-base.Dockerfile'), 'utf8'),
+    readFile(runtimeFile('agents.Dockerfile'), 'utf8'),
+    runtimeScripts(agentInstallations),
     readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
   ]);
   return {
-    dockerfile: sandboxDockerfile(base, agent),
+    dockerfile: [
+      base,
+      ...agentInstallations.map(installLines),
+      agent,
+      'USER malm\nWORKDIR /workspace\n',
+    ].join('\n'),
+    scripts,
     readiness: evaluationRuntimeFile('preparation/interfaces/mcp-readiness'),
     recorder,
   };
 };
 
-export const runtimeImageRecipe = async () => {
-  const [base, agent] = await Promise.all(
-    ['runtime-base.Dockerfile', 'agents.Dockerfile'].map((file) =>
-      readFile(evaluationRuntimeFile(`preparation/runtime/${file}`), 'utf8'),
-    ),
-  );
-  const recipe = [
-    base,
-    ...agentInstallations.map(({ stage }) => stage),
-    agent,
-    ...agentInstallations.flatMap(({ layer, setup }) => [layer, setup]),
-    'USER malm\nWORKDIR /workspace\n',
-  ].join('\n');
-  const readiness = evaluationRuntimeFile('preparation/interfaces/mcp-readiness');
-  for (const script of ['inspect-http.mjs', 'inspect-stdio.mjs']) {
-    await readFile(join(readiness, script));
-  }
-  const recorder = await readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs'));
-  const hash = createHash('sha256').update(`${platform()}\n${recipe}`).update(digest(recorder));
+const runtimeHash = async (
+  {
+    dockerfile,
+    scripts,
+    readiness,
+    recorder,
+  }: Awaited<ReturnType<typeof sandboxEnvironmentDefinition>>,
+  seed: string,
+) => {
+  const hash = createHash('sha256')
+    .update(seed)
+    .update(dockerfile)
+    .update(JSON.stringify(scripts))
+    .update(digest(recorder));
   for (const name of (await readdir(readiness)).sort()) {
     hash.update(JSON.stringify([name, digest(await readFile(join(readiness, name)))]));
   }
-  const image = `malm-eval-runtime:${hash.digest('hex')}`;
-  return { image, recipe, readiness, recorder };
+  return hash.digest('hex');
+};
+
+export const runtimeImageRecipe = async () => {
+  const definition = await sandboxEnvironmentDefinition();
+  return {
+    ...definition,
+    image: `malm-eval-runtime:${await runtimeHash(definition, `${platform()}\n`)}`,
+  };
 };
 
 /**
@@ -123,12 +99,7 @@ export const runtimeImageRecipe = async () => {
  * daemon; the identity is the hash of that definition.
  */
 export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
-  const { dockerfile, readiness, recorder } = await sandboxEnvironmentDefinition();
-  const hash = createHash('sha256').update(dockerfile).update(digest(recorder));
-  for (const name of (await readdir(readiness)).sort()) {
-    hash.update(JSON.stringify([name, digest(await readFile(join(readiness, name)))]));
-  }
-  const id = `sha256:${hash.digest('hex')}`;
+  const id = `sha256:${await runtimeHash(await sandboxEnvironmentDefinition(), '')}`;
   return {
     kind: 'docker',
     image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,
@@ -142,10 +113,13 @@ export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
 
 /** The runtime image identity shared by every evaluation on this platform. */
 export const ensureRuntimeImage = async (directory: string): Promise<PreparedEvalRuntime> => {
-  const { image, recipe, readiness, recorder } = await runtimeImageRecipe();
+  const { image, dockerfile: recipe, scripts, readiness, recorder } = await runtimeImageRecipe();
   if (!(await imageExists(image))) {
     await cp(readiness, join(directory, 'mcp-readiness-check'), { recursive: true });
     await writeFile(join(directory, 'cli-recorder.mjs'), recorder);
+    await Promise.all(
+      Object.entries(scripts).map(([name, script]) => writeFile(join(directory, name), script)),
+    );
     const dockerfile = join(directory, 'runtime.Dockerfile');
     await writeFile(dockerfile, recipe);
     await execute([

@@ -14,33 +14,41 @@ import { checkCallSequence } from './sequence/check-call-sequence.ts';
 import { checkInterfaceCallCount } from './shared/check-interface-call-count.ts';
 import { scenarioResult } from './shared/scenario-result.ts';
 
+const checkRequirement = (
+  requirement: EvalRequirement,
+  requirements: EvalRequirement[],
+  observations: GradingObservations,
+): CheckFinding => {
+  switch (requirement.kind) {
+    case 'cli':
+      return checkCommandResult(requirement, requirements, observations);
+    case 'mcp':
+    case 'tool':
+      return checkToolResult(requirement, requirements, observations);
+    case 'file':
+      return checkOutputFile(requirement, observations);
+    case 'sequence':
+      return checkCallSequence(requirement, requirements, observations);
+    case 'call-limit':
+      return checkInterfaceCallCount(requirement, observations);
+    case 'linear-observation':
+      return {
+        requirement_id: requirement.id,
+        verdict: 'ungradable',
+        observation: null,
+        evidence: [],
+        explanation: MTEST_OBSERVATION_PLACEHOLDER_EXPLANATION,
+      };
+  }
+};
+
 const gradeRequirement = (
   requirement: EvalRequirement,
   scenario: EvalScenario,
   observations: GradingObservations,
 ): CheckFinding => {
   try {
-    switch (requirement.kind) {
-      case 'cli':
-        return checkCommandResult(requirement, scenario.requirements ?? [], observations);
-      case 'mcp':
-      case 'tool':
-        return checkToolResult(requirement, scenario.requirements ?? [], observations);
-      case 'file':
-        return checkOutputFile(requirement, observations);
-      case 'sequence':
-        return checkCallSequence(requirement, scenario.requirements ?? [], observations);
-      case 'call-limit':
-        return checkInterfaceCallCount(requirement, observations);
-      case 'linear-observation':
-        return {
-          requirement_id: requirement.id,
-          verdict: 'ungradable',
-          observation: null,
-          evidence: [],
-          explanation: MTEST_OBSERVATION_PLACEHOLDER_EXPLANATION,
-        };
-    }
+    return checkRequirement(requirement, scenario.requirements ?? [], observations);
   } catch {
     return {
       requirement_id: requirement.id,
@@ -59,12 +67,17 @@ const gradeRequirement = (
 };
 
 /** Assemble a new grading revision without Docker, credentials, source parsing or persistence. */
-export const gradeTrial = (
-  runId: string,
-  trialId: string,
-  scenario: EvalScenario,
-  observations: GradingObservations,
-) => {
+export const gradeTrial = ({
+  runId,
+  trialId,
+  scenario,
+  observations,
+}: {
+  runId: string;
+  trialId: string;
+  scenario: EvalScenario;
+  observations: GradingObservations;
+}) => {
   const grade = gradeSchema.parse({
     grade_id: randomUUID(),
     execution_id: runId,

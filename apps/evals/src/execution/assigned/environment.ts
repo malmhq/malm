@@ -15,14 +15,36 @@ import {
 import { assignedEnvironmentConfig } from './work.ts';
 import type { TrialModelCredential } from './assignment.schema.ts';
 
+interface ExecutionEnvironmentOptions {
+  attempts: TrialRecord[];
+  assigned?: Record<string, string> | undefined;
+  modelCredentials?: TrialModelCredential[] | undefined;
+  planLogins?: { file: string }[] | undefined;
+}
+
+const secretFileSecrets = (hostEnvironment: Record<string, string | undefined>) => {
+  const files = hostEnvironment['MALM_SECRET_FILES'];
+  return files ? Object.values(secretFilesSchema.parse(parseJson(files))) : [];
+};
+
+const modelCredentialSecrets = (
+  hostEnvironment: Record<string, string | undefined>,
+  modelCredentials: TrialModelCredential[],
+) =>
+  modelCredentials.map((binding) => {
+    const value = hostEnvironment[binding.credential_env];
+    if (!value?.trim()) {
+      throw new Error('An assigned per-trial model credential is unavailable.');
+    }
+    return value;
+  });
+
 export const prepareExecutionEnvironment = async (
   directory: string,
   config: EvalConfig,
-  attempts: TrialRecord[],
-  assigned?: Record<string, string>,
-  modelCredentials?: TrialModelCredential[],
-  planLogins: { file: string }[] = [],
+  options: ExecutionEnvironmentOptions,
 ) => {
+  const { attempts, assigned, modelCredentials, planLogins = [] } = options;
   const configuredEnvironment = assigned ?? (await loadEvaluationEnvironment(directory)).values;
   const hostEnvironment = assigned ?? process.env;
   const scoped = assigned ? assignedEnvironmentConfig(config, attempts) : config;
@@ -35,18 +57,10 @@ export const prepareExecutionEnvironment = async (
     ...hostEnvironment,
     ...environment,
   });
-  if (hostEnvironment['MALM_SECRET_FILES']) {
-    secrets.push(
-      ...Object.values(secretFilesSchema.parse(parseJson(hostEnvironment['MALM_SECRET_FILES']))),
-    );
-  }
-  for (const binding of modelCredentials ?? []) {
-    const value = hostEnvironment[binding.credential_env];
-    if (!value?.trim()) {
-      throw new Error('An assigned per-trial model credential is unavailable.');
-    }
-    secrets.push(value);
-  }
+  secrets.push(
+    ...secretFileSecrets(hostEnvironment),
+    ...modelCredentialSecrets(hostEnvironment, modelCredentials ?? []),
+  );
   const logins = await Promise.all(
     planLogins.map(async (login) => planLoginSecrets(await readFile(login.file, 'utf8'))),
   );

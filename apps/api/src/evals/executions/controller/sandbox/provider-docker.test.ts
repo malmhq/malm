@@ -93,7 +93,11 @@ describe('a Docker sandbox', () => {
 
     await providerSandbox.stop(config, operation(), recorded);
 
-    expect(host.kill).toHaveBeenCalledWith(config, { provider: 'docker', sandboxId: project });
+    expect(host.kill).toHaveBeenCalledWith(config, {
+      provider: 'docker',
+      sandboxId: project,
+      labels: operation().labels,
+    });
   });
 
   test('is not recorded as stopped when Docker did not confirm the removal', async () => {
@@ -109,7 +113,11 @@ describe('a Docker sandbox', () => {
     await providerSandbox.stop(config, operation());
 
     expect(host.find).toHaveBeenCalledWith(config, { provider: 'docker', labels: intentLabels });
-    expect(host.kill).toHaveBeenCalledWith(config, { provider: 'docker', sandboxId: project });
+    expect(host.kill).toHaveBeenCalledWith(config, {
+      provider: 'docker',
+      sandboxId: project,
+      labels: operation().labels,
+    });
   });
 
   test('is released by its labels with nothing to find, and the release is proved', async () => {

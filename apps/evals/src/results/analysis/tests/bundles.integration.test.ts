@@ -18,13 +18,7 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
     const results = await readResults(fixture.config.evaluation_id, {
       execution_id: fixture.runId,
     });
-    const traces = await prepareTraceArtifacts(
-      results,
-      '2026-10-30T00:00:00Z',
-      undefined,
-      undefined,
-      true,
-    );
+    const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
     const paths = new Map(traces.map((item) => [item.trace.trial_id, item.path]));
     const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', paths);
     const directories = [];

@@ -62,8 +62,8 @@ class SandboxReportTest(unittest.TestCase):
             'malm.io/attempt': '1',
         }
         config = docker_job_config(labels)
-        kind, _, _ = module.configure_environment(config)
-        settings = module.stock_docker_settings(config, kind, None)
+        kind, _ = module.configure_environment(config)
+        settings = module.stock_docker_settings(config, kind)
         self.assertEqual(
             module.trial_sandbox_report(kind, 'scenario-1__a1', settings),
             {'kind': 'docker', 'id': 'scenario-1__a1__env', 'labels': labels},

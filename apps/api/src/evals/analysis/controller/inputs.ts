@@ -15,21 +15,8 @@ import { stageCapturedFiles } from '../../executions/controller/capture/transfer
 import { reclaimTreeFromRuntime } from '../../executions/controller/runtime-directory.ts';
 
 type Row = z.infer<typeof analysisRowSchema>;
-export const stageAnalysisInputs = async (
-  pool: Database,
-  store: ObjectStore,
-  bucket: string,
-  row: Row,
-  directory: string,
-  signal: AbortSignal,
-) => {
-  if (!row.controller_id) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_SELECTION_INVALID',
-      'Analysis requires its durable controller owner.',
-    );
-  }
+
+const assertSourceCurrent = async (pool: Database, row: Row) => {
   const current = analysisSourceQueryRowSchema.parse(
     (
       await pool.transaction(async (client) => {
@@ -54,6 +41,25 @@ export const stageAnalysisInputs = async (
         : 'The selected finalized result is no longer current. No model work was started.',
     );
   }
+};
+
+export const stageAnalysisInputs = async (request: {
+  pool: Database;
+  store: ObjectStore;
+  bucket: string;
+  row: Row;
+  directory: string;
+  signal: AbortSignal;
+}) => {
+  const { pool, store, bucket, row, directory, signal } = request;
+  if (!row.controller_id) {
+    throw new ApiError(
+      409,
+      'ANALYSIS_SELECTION_INVALID',
+      'Analysis requires its durable controller owner.',
+    );
+  }
+  await assertSourceCurrent(pool, row);
   const identity = analysisSourceIdentity(row.source);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   // A crashed attempt may have handed the analysis directory to the runtime; the
@@ -66,14 +72,14 @@ export const stageAnalysisInputs = async (
   const trials: z.infer<typeof analysisPreparationSchema>['trials'] = [];
   for (const [index, selected] of selection.trials.entries()) {
     const target = 'source-' + String(index);
-    await stageCapturedFiles(
+    await stageCapturedFiles({
       store,
       bucket,
-      { prefix: selected.prefix, staging: row.id, grant },
-      join(directory, target),
-      selected.files,
+      transfer: { prefix: selected.prefix, staging: row.id, grant },
+      directory: join(directory, target),
+      files: selected.files,
       signal,
-    );
+    });
     trials.push({
       directory: target,
       entry: selected.entry,

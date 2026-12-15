@@ -1,59 +1,33 @@
-import { readFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { expect, test, vi } from 'vitest';
 
-import { describe, expect, test } from 'vitest';
+import { providerRuntime, sandboxEnvironmentDefinition } from './build-image.ts';
 
-import { claudeInstallation } from '../../agents/claude/installation.ts';
-import { codexInstallation } from '../../agents/codex/installation.ts';
-import { opencodeInstallation } from '../../agents/opencode/installation.ts';
-import { sandboxDockerfile } from './build-image.ts';
+const source = join(import.meta.dirname, '../..');
 
-const source = fileURLToPath(new URL('.', import.meta.url));
-const recipe = async (name: string) => readFile(join(source, name), 'utf8');
+test('the provider Dockerfile replays only copy, run and environment instructions, and the identity hashes the scripts', async () => {
+  const copy = await mkdtemp(join(tmpdir(), 'malm-runtime-'));
+  await cp(join(source, 'preparation'), join(copy, 'preparation'), { recursive: true });
+  // The recorder is a built asset, absent from a source checkout.
+  await mkdir(join(copy, 'evidence/cli-recorder'), { recursive: true });
+  await writeFile(join(copy, 'evidence/cli-recorder/cli-recorder.mjs'), '//');
+  vi.stubEnv('MALM_EVAL_RUNTIME_DIR', copy);
+  const { dockerfile } = await sandboxEnvironmentDefinition();
+  const instructions = dockerfile
+    .split('\n')
+    .filter((line) => /^[A-Z]+ /u.test(line))
+    .map((line) => line.split(' ')[0]);
+  expect(instructions.filter((word) => word === 'FROM')).toHaveLength(1);
+  expect(
+    instructions.every((word) =>
+      ['FROM', 'COPY', 'RUN', 'ENV', 'WORKDIR', 'USER'].includes(word ?? ''),
+    ),
+  ).toBe(true);
 
-describe('the provider sandbox definition', () => {
-  test('is one stage, so a provider that refuses multi-stage Dockerfiles can build it', async () => {
-    const dockerfile = sandboxDockerfile(
-      await recipe('runtime-base.Dockerfile'),
-      await recipe('agents.Dockerfile'),
-    );
-    const fromLines = dockerfile.split('\n').filter((line) => line.startsWith('FROM '));
-    expect(fromLines).toHaveLength(1);
-    expect(fromLines[0]).toContain('node:22');
-    // A stage copy would need the stages this recipe leaves out.
-    expect(dockerfile).not.toContain('COPY --from=');
-  });
-
-  test('installs the same agent versions the runtime image records', async () => {
-    const dockerfile = sandboxDockerfile(
-      await recipe('runtime-base.Dockerfile'),
-      await recipe('agents.Dockerfile'),
-    );
-    for (const { stage } of [claudeInstallation, codexInstallation, opencodeInstallation]) {
-      // The stage's own install command, carried over unchanged.
-      const install = stage.split('\n')[1];
-      expect(install, stage).toBeDefined();
-      expect(dockerfile).toContain(install);
-    }
-    expect(dockerfile).toContain('COPY mcp-readiness-check/ /opt/malm/mcp-readiness-check/');
-    expect(dockerfile).toContain('COPY cli-recorder.mjs /opt/malm-cli-recorder.mjs');
-  });
-
-  test('runs as the image user the trials use, not root', async () => {
-    const dockerfile = sandboxDockerfile(
-      await recipe('runtime-base.Dockerfile'),
-      await recipe('agents.Dockerfile'),
-    );
-    expect(dockerfile.trimEnd().endsWith('USER malm\nWORKDIR /workspace')).toBe(true);
-  });
-
-  test('refuses a recipe whose base stage it cannot find', () => {
-    expect(() => sandboxDockerfile('FROM scratch\n', 'FROM runtime-base\n')).toThrow(
-      'runtime-base stage',
-    );
-    expect(() => sandboxDockerfile('FROM node:22 AS runtime-base\n', 'FROM scratch\n')).toThrow(
-      'does not start from runtime-base',
-    );
-  });
+  const before = await providerRuntime();
+  await appendFile(join(copy, 'preparation/runtime/runtime-base.sh'), '\n# changed\n');
+  expect((await providerRuntime()).runtime_digest).not.toBe(before.runtime_digest);
+  vi.unstubAllEnvs();
 });

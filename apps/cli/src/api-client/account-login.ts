@@ -120,7 +120,10 @@ export const loginAccount = async (
   let identity: AccountIdentity;
   try {
     const accessToken = device.access_token;
-    const verified = await readIdentity(origin, `oauth:${accessToken}`, signal, true);
+    const verified = await readIdentity(origin, `oauth:${accessToken}`, {
+      signal,
+      identityDetails: true,
+    });
     if (verified.actor.kind !== 'user') {
       throw apiClientError('OAUTH_IDENTITY_INVALID', 'The API did not verify a signed-in user.');
     }

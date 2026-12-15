@@ -28,14 +28,14 @@ export const publishAnalysisOutput = async ({
   }
   for (const file of output.manifest.files) {
     signal.throwIfAborted();
-    await uploadCapturedFile(
+    await uploadCapturedFile({
       store,
       bucket,
-      { prefix, staging: output.manifest.analysis_id, grant },
-      output.directory,
+      transfer: { prefix, staging: output.manifest.analysis_id, grant },
+      directory: output.directory,
       file,
       signal,
-    );
+    });
   }
   signal.throwIfAborted();
   const ref = {

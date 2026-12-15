@@ -9,6 +9,89 @@ import { prepareAssignedReviews } from './prepare.ts';
 import { assignedReviewCredentials } from './credentials.ts';
 import type { AssignedReview } from './assignment.schema.ts';
 
+type Prepared = Awaited<ReturnType<typeof prepareAssignedReviews>>;
+type StateEntry = Prepared['states'] extends Map<string, infer S> ? S : never;
+type Reference = { trial_id: string; path: string; sha256: string };
+
+const stateSaver =
+  (directory: string, states: Prepared['states']) =>
+  async (trialId: string, exclusive = false) => {
+    const state = states.get(trialId);
+    if (!state) {
+      throw new Error('Assigned review state is missing.');
+    }
+    await durableDirectory(dirname(join(directory, state.path)));
+    await atomicFile(
+      join(directory, state.path),
+      JSON.stringify(state.data, null, 2) + '\n',
+      !exclusive,
+    );
+  };
+
+const assignedReview = (
+  states: Prepared['states'],
+  attempt: { trial_id: string; expectation_id: string },
+  message: string,
+) => {
+  const state = states.get(attempt.trial_id)?.data;
+  const review = state?.reviews.find((entry) => entry.expectation_id === attempt.expectation_id);
+  if (!state || !review || review.status === 'completed') {
+    throw new Error(message);
+  }
+  return { state, review };
+};
+
+const finalStatus = (cancelled: boolean, reviews: StateEntry['data']['reviews']) => {
+  if (cancelled) {
+    return 'cancelled';
+  }
+  return reviews.every((review) => review.status === 'completed') ? 'completed' : 'error';
+};
+
+const saveFinalStates = async ({
+  directory,
+  states,
+  cancelled,
+  save,
+}: {
+  directory: string;
+  states: Prepared['states'];
+  cancelled: boolean;
+  save: (trialId: string) => Promise<void>;
+}) => {
+  const references: Reference[] = [];
+  for (const [trialId, state] of states) {
+    state.data.status = finalStatus(cancelled, state.data.reviews);
+    state.data.finished_at = new Date().toISOString();
+    if (state.data.status === 'error') {
+      state.data.error = 'One or more assigned reviews did not complete.';
+    }
+    await save(trialId);
+    references.push({
+      trial_id: trialId,
+      path: state.path,
+      sha256: evidenceDigest(await readFile(join(directory, state.path))),
+    });
+  }
+  return references;
+};
+
+const gradingTrials = (work: Prepared['work'], references: Reference[]) =>
+  work.trials.map((trial) => {
+    const reference = references.find((entry) => entry.trial_id === trial.trial_id);
+    if (!reference) {
+      throw new Error('Assigned review revision was not saved.');
+    }
+    return {
+      trial_id: trial.trial_id,
+      attempt: trial.attempt,
+      trial_sha256: trial.trial_sha256,
+      grade_id: trial.grade_id,
+      created_at: trial.created_at,
+      judge_state: { path: reference.path, sha256: reference.sha256 },
+    };
+  });
+
 /** Review a pinned snapshot into new state and grade revisions; never replace baseline files. */
 export const judgeAssignedTrials = async (
   directory: string,
@@ -25,18 +108,7 @@ export const judgeAssignedTrials = async (
   if (bindings) {
     options = { ...options, modelCredentials: bindings };
   }
-  const save = async (trialId: string, exclusive = false) => {
-    const state = states.get(trialId);
-    if (!state) {
-      throw new Error('Assigned review state is missing.');
-    }
-    await durableDirectory(dirname(join(directory, state.path)));
-    await atomicFile(
-      join(directory, state.path),
-      JSON.stringify(state.data, null, 2) + '\n',
-      !exclusive,
-    );
-  };
+  const save = stateSaver(directory, states);
   for (const trialId of states.keys()) {
     options.signal?.throwIfAborted();
     await save(trialId, true);
@@ -46,13 +118,11 @@ export const judgeAssignedTrials = async (
     {
       ...options,
       onStarted: async (attempt) => {
-        const state = states.get(attempt.trial_id)?.data;
-        const review = state?.reviews.find(
-          (entry) => entry.expectation_id === attempt.expectation_id,
+        const { state, review } = assignedReview(
+          states,
+          attempt,
+          'Reviewer start differs from assigned work.',
         );
-        if (!state || !review || review.status === 'completed') {
-          throw new Error('Reviewer start differs from assigned work.');
-        }
         state.status = 'running';
         state.started_at ??= attempt.started_at;
         review.status = 'running';
@@ -61,13 +131,11 @@ export const judgeAssignedTrials = async (
         await options.onStarted?.(attempt);
       },
       onAttempt: async (attempt, path) => {
-        const state = states.get(attempt.trial_id)?.data;
-        const review = state?.reviews.find(
-          (entry) => entry.expectation_id === attempt.expectation_id,
+        const { review } = assignedReview(
+          states,
+          attempt,
+          'Reviewer completion differs from assigned work.',
         );
-        if (!state || !review || review.status === 'completed') {
-          throw new Error('Reviewer completion differs from assigned work.');
-        }
         review.status = attempt.status;
         review.attempt_id = attempt.attempt_id;
         review.path = relative(directory, path);
@@ -77,43 +145,16 @@ export const judgeAssignedTrials = async (
     },
     prepared,
   );
-  const references: { trial_id: string; path: string; sha256: string }[] = [];
-  for (const [trialId, state] of states) {
-    state.data.status =
-      result.status === 'cancelled'
-        ? 'cancelled'
-        : state.data.reviews.every((review) => review.status === 'completed')
-          ? 'completed'
-          : 'error';
-    state.data.finished_at = new Date().toISOString();
-    if (state.data.status === 'error') {
-      state.data.error = 'One or more assigned reviews did not complete.';
-    }
-    await save(trialId);
-    references.push({
-      trial_id: trialId,
-      path: state.path,
-      sha256: evidenceDigest(await readFile(join(directory, state.path))),
-    });
-  }
-  const trials = work.trials.map((trial) => {
-    const reference = references.find((entry) => entry.trial_id === trial.trial_id);
-    if (!reference) {
-      throw new Error('Assigned review revision was not saved.');
-    }
-    return {
-      trial_id: trial.trial_id,
-      attempt: trial.attempt,
-      trial_sha256: trial.trial_sha256,
-      grade_id: trial.grade_id,
-      created_at: trial.created_at,
-      judge_state: { path: reference.path, sha256: reference.sha256 },
-    };
-  });
+  const cancelled = result.status === 'cancelled';
+  const references = await saveFinalStates({ directory, states, cancelled, save });
   const revisions = await gradeAssignedTrials(
     directory,
-    { execution_id: work.execution_id, execution_sha256: work.execution_sha256, trials },
-    result.status === 'cancelled' ? undefined : options.signal,
+    {
+      execution_id: work.execution_id,
+      execution_sha256: work.execution_sha256,
+      trials: gradingTrials(work, references),
+    },
+    cancelled ? undefined : options.signal,
   );
   return { ...result, advisory: false, revisions, states: references };
 };

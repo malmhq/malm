@@ -65,13 +65,9 @@ ENTRYPOINT []
       const results = await readResults(fixture.config.evaluation_id, {
         execution_id: fixture.runId,
       });
-      const traces = await prepareTraceArtifacts(
-        results,
-        '2026-10-30T00:00:00.000Z',
-        undefined,
-        undefined,
-        true,
-      );
+      const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00.000Z', {
+        complete: true,
+      });
       const artifact = toEvaluationResultsArtifact(
         results,
         '2026-10-30T00:00:00.000Z',

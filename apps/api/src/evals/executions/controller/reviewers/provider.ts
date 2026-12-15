@@ -55,6 +55,7 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
       !(await providerControl.kill(config, {
         provider: record.provider,
         sandboxId: found.sandbox_id,
+        labels: record.labels,
         keyFile,
       }))
     ) {

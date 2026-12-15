@@ -7,7 +7,7 @@ import {
   type LinearObservationErrorCode,
   type MtestObservedIssue,
 } from '@malm/eval-contracts';
-import { mtestSnapshotEnvelopeSchema } from './snapshot.schema.ts';
+import { mtestSnapshotEnvelopeSchema, type MtestSnapshotIssue } from './snapshot.schema.ts';
 
 /**
  * FOUND-64 pinned query. This text is runtime code, not caller input; its SHA-256
@@ -43,6 +43,32 @@ export class LinearObservationError extends Error {
   }
 }
 
+const graphqlError = (message: string) =>
+  new LinearObservationError('LINEAR_OBSERVATION_GRAPHQL', message);
+
+const assertPinnedLocation = (issue: MtestSnapshotIssue) => {
+  if (issue.team.id !== MTEST_TEAM.id || issue.team.key !== MTEST_TEAM.key) {
+    throw graphqlError('The observed issue is not in the pinned MTEST team.');
+  }
+  if (
+    !issue.project ||
+    issue.project.id !== MTEST_PROJECT.id ||
+    issue.project.name !== MTEST_PROJECT.name
+  ) {
+    throw graphqlError('The observed issue is not in the pinned sandbox project.');
+  }
+};
+
+const sortedUniqueLabels = (issue: MtestSnapshotIssue) => {
+  const labels = [...issue.labels.nodes].sort((left, right) =>
+    left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
+  );
+  if (new Set(labels.map((label) => label.id)).size !== labels.length) {
+    throw graphqlError('Linear returned duplicate label ids.');
+  }
+  return labels;
+};
+
 /**
  * Map one GraphQL response to the exact observed fields. Team, project and issue
  * identity are checked against the pins, not against caller-suggested values.
@@ -50,61 +76,23 @@ export class LinearObservationError extends Error {
 export const mapMtestSnapshot = (payload: unknown, issueId: string): MtestObservedIssue => {
   const envelope = mtestSnapshotEnvelopeSchema.safeParse(payload);
   if (!envelope.success) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned an unexpected response.',
-    );
+    throw graphqlError('Linear returned an unexpected response.');
   }
   if (envelope.data.errors && envelope.data.errors.length > 0) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned GraphQL errors.',
-    );
+    throw graphqlError('Linear returned GraphQL errors.');
   }
   const issue = envelope.data.data?.issue;
   if (!issue) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned no issue for the exact UUID.',
-    );
+    throw graphqlError('Linear returned no issue for the exact UUID.');
   }
   if (issue.id !== issueId) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned a different issue UUID.',
-    );
+    throw graphqlError('Linear returned a different issue UUID.');
   }
-  if (issue.team.id !== MTEST_TEAM.id || issue.team.key !== MTEST_TEAM.key) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'The observed issue is not in the pinned MTEST team.',
-    );
-  }
-  if (
-    !issue.project ||
-    issue.project.id !== MTEST_PROJECT.id ||
-    issue.project.name !== MTEST_PROJECT.name
-  ) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'The observed issue is not in the pinned sandbox project.',
-    );
-  }
-  const labels = [...issue.labels.nodes].sort((left, right) =>
-    left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
-  );
-  if (new Set(labels.map((label) => label.id)).size !== labels.length) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned duplicate label ids.',
-    );
-  }
+  assertPinnedLocation(issue);
+  const labels = sortedUniqueLabels(issue);
   const observed = mtestObservedIssueSchema.safeParse({ ...issue, labels });
   if (!observed.success) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'Linear returned an invalid observation.',
-    );
+    throw graphqlError('Linear returned an invalid observation.');
   }
   return observed.data;
 };

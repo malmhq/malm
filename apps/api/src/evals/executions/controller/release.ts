@@ -167,7 +167,8 @@ export const verifyControllerRuntime = async (directory: string, expected: strin
   for (const name of [
     'dist/provider.js',
     'dist/trial-capture.js',
-    'dist/eval-runtime/execution/harbor/harbor-e2b-environment.py',
+    'dist/eval-runtime/execution/harbor/harbor-providers.py',
+    'dist/eval-runtime/execution/harbor/harbor-provider-settings.py',
     'dist/eval-runtime/execution/harbor/harbor-sandbox-control.py',
     'dist/eval-runtime/execution/harbor/harbor-model-secret.py',
   ]) {

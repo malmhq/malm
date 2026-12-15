@@ -6,29 +6,25 @@ import { recordAdmittedExecution } from '../../records.ts';
 import { acceptControllerAction } from '../../saved/accept.ts';
 import { savedAdmissionOutcomeSchema } from '../../saved/saved.schema.ts';
 
+/** The request a saved action admits, scoped to one execution. */
+export type SavedActionInput = {
+  org: string;
+  evaluation: string;
+  execution: string;
+  body: z.infer<typeof executionGradeRequestSchema>;
+  hash: string;
+  actor: Actor;
+  traceparent?: string | undefined;
+};
+
 /** Admit one saved grade, render or review in the caller's transaction. */
 export const admitControllerSavedAction = async (
   action: 'grade' | 'render' | 'judge',
   client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-  body: z.infer<typeof executionGradeRequestSchema>,
-  hash: string,
-  actor: Actor,
-  traceparent?: string,
+  input: SavedActionInput,
 ) => {
   const outcome = savedAdmissionOutcomeSchema.parse({
-    outcome: await acceptControllerAction(client, {
-      action,
-      org,
-      evaluation,
-      execution,
-      body,
-      hash,
-      actor,
-      traceparent,
-    }),
+    outcome: await acceptControllerAction(client, { action, ...input }),
   }).outcome;
   if (outcome === 'retired') {
     throw new ApiError(
@@ -37,5 +33,5 @@ export const admitControllerSavedAction = async (
       'Read this historical request instead of replaying it.',
     );
   }
-  return recordAdmittedExecution(client, org, evaluation, execution);
+  return recordAdmittedExecution(client, input.org, input.evaluation, input.execution);
 };
