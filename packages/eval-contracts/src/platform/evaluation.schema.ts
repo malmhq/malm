@@ -24,6 +24,7 @@ import {
   jsonObjectSchema,
   jsonValueSchema,
   resourceIdSchema,
+  sandboxProviderKeyEnv,
 } from '@malm/contracts';
 import { inputPathSchema } from './inputs.schema.ts';
 
@@ -39,9 +40,10 @@ const hostedGitIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
     });
   }
 };
+const providerKeyEnvironment = new Set(Object.values(sandboxProviderKeyEnv));
 const hostedConfigIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
   for (const [name] of Object.entries(config.env ?? {})) {
-    if (operationalEnvironment.test(name)) {
+    if (operationalEnvironment.test(name) || providerKeyEnvironment.has(name)) {
       context.addIssue({
         code: 'custom',
         path: ['env', name],

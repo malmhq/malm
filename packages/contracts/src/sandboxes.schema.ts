@@ -21,6 +21,12 @@ export const isSandboxProvider = (value: string): value is SandboxProvider =>
  */
 export const sandboxHeaderProxy: Record<SandboxProvider, boolean> = { docker: false, e2b: true };
 
+/** The environment variable each provider's SDK reads its API key from; none for local sandboxes. */
+export const sandboxProviderKeyEnv: Record<SandboxProvider, string | null> = {
+  docker: null,
+  e2b: 'E2B_API_KEY',
+};
+
 /** The organization's choice, with the name of the secret that holds a provider's API key. */
 export const sandboxSelectionSchema = z.strictObject({
   provider: sandboxProviderSchema,
