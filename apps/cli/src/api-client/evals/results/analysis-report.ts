@@ -34,13 +34,9 @@ export const readAnalysisReport = async (
   signal: AbortSignal,
 ) => {
   const status = await readApiJson(
-    account.origin,
-    account.key,
-    analysisPath(account, id),
+    { origin: account.origin, key: account.key, path: analysisPath(account, id) },
     analysisStatusViewSchema,
-    65536,
-    signal,
-    { 'malm-analysis-view': '1' },
+    { signal, headers: { 'malm-analysis-view': '1' } },
   );
   if (status.id !== id || status.execution_id !== execution) {
     throw apiClientError(
@@ -64,12 +60,13 @@ export const readAnalysisCheckpoint = async (
   signal: AbortSignal,
 ) => {
   const manifest = await readApiJson(
-    account.origin,
-    account.key,
-    `${analysisPath(account, status.id)}/checkpoint`,
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `${analysisPath(account, status.id)}/checkpoint`,
+    },
     analysisCheckpointSchema,
-    1024 ** 2,
-    signal,
+    { maxBytes: 1024 ** 2, signal },
   );
   if (!status.output || !status.released_at) {
     throw checkpointMismatch();
@@ -159,13 +156,12 @@ export const writeAnalysisReport = async (
   }
   const { manifest, status } = report;
   for (const [index, file] of manifest.files.entries()) {
-    await writeArtifact(
-      account,
-      `${analysisPath(account, status.id)}/artifacts/${String(index)}`,
-      output,
-      { ...file, path: `${analysisDirectory}/${file.path}` },
+    await writeArtifact(account, {
+      route: `${analysisPath(account, status.id)}/artifacts/${String(index)}`,
+      root: output,
+      descriptor: { ...file, path: `${analysisDirectory}/${file.path}` },
       signal,
-    );
+    });
   }
   await writeLocalJson(
     join(output, analysisDirectory, 'analysis-checkpoint.json'),
