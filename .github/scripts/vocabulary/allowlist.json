@@ -207,7 +207,7 @@
   "apps/api/src/evals/results/controller-saved.ts": {
     "judge": 2
   },
-  "apps/api/src/observability/telemetry.ts": {
+  "apps/api/src/observability/phase-runner.ts": {
     "judge": 1
   },
   "apps/cli/src/api-client/evals/results/context.ts": {
@@ -270,8 +270,14 @@
   },
   "apps/evals/src/evidence/review/package-evidence.ts": {
     "judge": 2,
-    "judge-type": 7,
-    "runs-identifier": 2
+    "judge-type": 4
+  },
+  "apps/evals/src/evidence/review/packaging-target.ts": {
+    "run-type": 2,
+    "runs-identifier": 3
+  },
+  "apps/evals/src/evidence/review/sanitize-evidence.ts": {
+    "judge-type": 3
   },
   "apps/evals/src/execution/assigned/execute.ts": {
     "coding-agent": 2,
@@ -282,18 +288,22 @@
     "runs-identifier": 2
   },
   "apps/evals/src/execution/children/grading.ts": {
-    "judge": 16,
-    "judge-type": 2
+    "judge": 19,
+    "judge-type": 7
   },
   "apps/evals/src/execution/children/observation-copies.test.ts": {
     "coding-agent": 1,
     "judge": 1
   },
+  "apps/evals/src/execution/children/saved-grading-evidence.ts": {
+    "judge": 4,
+    "judge-type": 3
+  },
   "apps/evals/src/execution/enumerate-trials.ts": {
     "runs-identifier": 2
   },
   "apps/evals/src/execution/errors.ts": {
-    "run-type": 22
+    "run-type": 26
   },
   "apps/evals/src/execution/execute-finalize.ts": {
     "runs-identifier": 5
@@ -383,7 +393,7 @@
     "judge": 3
   },
   "apps/evals/src/grading/assigned/grade.ts": {
-    "judge": 1
+    "judge": 2
   },
   "apps/evals/src/grading/assigned/selection.ts": {
     "coding-agent": 2
@@ -417,9 +427,14 @@
   },
   "apps/evals/src/grading/independent/grade-independent-trial.ts": {
     "coding-agent": 1,
-    "judge": 10,
-    "judge-type": 4,
-    "runs-identifier": 2
+    "judge": 4,
+    "judge-type": 5,
+    "runs-identifier": 4
+  },
+  "apps/evals/src/grading/independent/grade-reviews.ts": {
+    "judge": 6,
+    "judge-type": 6,
+    "runs-identifier": 3
   },
   "apps/evals/src/grading/independent/grade-skipped-entries.integration.test.ts": {
     "judge": 1,
@@ -490,9 +505,31 @@
     "judge": 5
   },
   "apps/evals/src/results/analysis/preparation/prepare.ts": {
-    "coding-agent": 9,
-    "judge": 12,
+    "coding-agent": 1,
+    "run-type": 2,
+    "runs-identifier": 3
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/native-records.ts": {
+    "coding-agent": 3
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/project-trial.ts": {
+    "runs-identifier": 3
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/results-artifact.ts": {
+    "coding-agent": 4,
+    "run-type": 2
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/trace.ts": {
+    "judge": 5,
     "judge-type": 2
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/trial-row.ts": {
+    "coding-agent": 1,
+    "judge": 8
+  },
+  "apps/evals/src/results/analysis/preparation/prepare/types.ts": {
+    "run-type": 2,
+    "runs-identifier": 1
   },
   "apps/evals/src/results/analysis/redaction.ts": {
     "judge": 5
@@ -564,9 +601,6 @@
   "apps/evals/src/results/html/render-html-report.test.ts": {
     "coding-agent": 6
   },
-  "apps/evals/src/results/html/render-html-report.ts": {
-    "coding-agent": 3
-  },
   "apps/evals/src/results/html/render-scenario-table.test.ts": {
     "coding-agent": 3,
     "judge": 2
@@ -584,6 +618,9 @@
   "apps/evals/src/results/html/report-app/report.browser.ts": {
     "coding-agent": 3,
     "judge": 2
+  },
+  "apps/evals/src/results/html/report-details.ts": {
+    "coding-agent": 2
   },
   "apps/evals/src/results/html/state/report-state.ts": {
     "judge": 3,
@@ -604,13 +641,24 @@
     "coding-agent": 1
   },
   "apps/evals/src/results/read-results.ts": {
-    "coding-agent": 5,
-    "judge": 2,
+    "coding-agent": 1,
+    "runs-identifier": 2
+  },
+  "apps/evals/src/results/read-trial-result.ts": {
+    "coding-agent": 2,
+    "judge": 4,
     "runs-identifier": 4
   },
   "apps/evals/src/results/retained-read.integration.test.ts": {
     "judge-type": 2,
     "run-id": 1
+  },
+  "apps/evals/src/results/scheduled-trial-records.ts": {
+    "coding-agent": 3,
+    "runs-identifier": 2
+  },
+  "apps/evals/src/results/select-executions.ts": {
+    "runs-identifier": 2
   },
   "apps/evals/src/results/selection/read.ts": {
     "runs-identifier": 4
@@ -634,7 +682,7 @@
   },
   "apps/evals/src/review/assigned/prepare.ts": {
     "judge": 2,
-    "judge-type": 6
+    "judge-type": 13
   },
   "apps/evals/src/review/automatic/coordinate-run.ts": {
     "coding-agent": 1,
@@ -669,6 +717,11 @@
   "apps/evals/src/review/evidence.integration.test.ts": {
     "coding-agent": 1,
     "judge-type": 6
+  },
+  "apps/evals/src/review/finish-trial-attempt.ts": {
+    "judge": 1,
+    "judge-constant": 4,
+    "runs-identifier": 3
   },
   "apps/evals/src/review/host-cancellation.integration.test.ts": {
     "judge-constant": 1,
@@ -724,9 +777,7 @@
     "run-id": 1
   },
   "apps/evals/src/review/run-trial-attempts.ts": {
-    "judge": 1,
-    "judge-constant": 4,
-    "runs-identifier": 3
+    "runs-identifier": 2
   },
   "apps/evals/src/storage/execution-lock.ts": {
     "runs-identifier": 4
@@ -766,7 +817,7 @@
   },
   "apps/evals/src/supervision/capture/minimum/recovery.ts": {
     "judge": 3,
-    "runs-identifier": 2
+    "runs-identifier": 5
   },
   "apps/evals/src/supervision/capture/result-revision.ts": {
     "coding-agent": 1

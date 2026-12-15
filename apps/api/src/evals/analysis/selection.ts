@@ -20,8 +20,6 @@ import type { AnalysisStoredSource } from './analysis.schema.ts';
 import { invalid, noCaptured, tooLarge, verifyTrial } from './trial-verification.ts';
 import type { Entry, File, Metadata, Reference, Scope } from './trial-verification.ts';
 
-export { analysisInventoryErrorMessage } from './trial-verification.ts';
-
 type Source = AnalysisStoredSource;
 
 export type AnalysisSelectedTrial = {
