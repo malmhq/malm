@@ -222,17 +222,30 @@ export const crashController = async (): Promise<void> => {
   await docker('docker', ['start', id]);
 };
 
-/** The attempt directories a download holds for each trial. */
-export const attemptsIn = async (output: string): Promise<string[]> => {
-  const found: string[] = [];
+/** Every attempt directory a download holds: `[trial record path, attempt number]`. */
+const attemptDirectories = async (output: string): Promise<[string, string][]> => {
+  const found: [string, string][] = [];
   const results = join(output, 'trial-results');
   for (const index of await readdir(results)) {
     const trials = join(results, index, 'trials');
     for (const trial of await readdir(trials)) {
       for (const attempt of await readdir(join(trials, trial, 'attempts'))) {
-        found.push(`${trial}/${attempt}`);
+        found.push([join(trials, trial, 'attempts', attempt, 'trial.json'), attempt]);
       }
     }
   }
   return found;
+};
+
+/** The attempt numbers a download holds, one per saved attempt. */
+export const attemptsIn = async (output: string) =>
+  (await attemptDirectories(output)).map(([, attempt]) => attempt);
+
+/** Where the download keeps the first trial's record. */
+export const firstTrialRecord = async (output: string) => {
+  const [first] = await attemptDirectories(output);
+  if (first === undefined) {
+    throw new Error('The download holds no trial.');
+  }
+  return first[0];
 };

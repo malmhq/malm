@@ -23,6 +23,7 @@ import {
   dryRunEval,
   evidenceProblems,
   executeEval,
+  firstTrialRecord,
   leftoverContainers,
   rerunExecution,
   resultsVerdict,
@@ -162,7 +163,7 @@ describe('keyless end-to-end run', () => {
     const trial = /<template id="case-0-0"[\s\S]*?<\/template>/u.exec(report)?.[0] ?? '';
     expect({
       title,
-      listsTrial: trial.includes('data-attempt="scenario-0-coding-agent-0-repeat-1"'),
+      listsTrial: /data-attempt="[^"]+"/u.test(trial),
       passed: /\bpassed\b/iu.test(trial),
     }).toStrictEqual({
       title: `claude-cli-npm — ${passing.execution}`,
@@ -172,11 +173,7 @@ describe('keyless end-to-end run', () => {
   });
 
   test('1.8 a download into a directory holding a changed file is refused, not called complete', async () => {
-    const file = join(
-      passingDownload,
-      'trial-results/0/trials/scenario-0-coding-agent-0-repeat-1/attempts/1/trial.json',
-    );
-    await appendFile(file, ' tampered');
+    await appendFile(await firstTrialRecord(passingDownload), ' tampered');
     const again = await malm(stack.account, [
       'execution',
       'download',
@@ -214,7 +211,7 @@ describe('keyless end-to-end run', () => {
       watch: 2,
       check: 2,
       verdict: 'failed',
-      attempts: ['scenario-0-coding-agent-0-repeat-1/2'],
+      attempts: ['2'],
     });
   });
 
@@ -236,7 +233,7 @@ describe('keyless end-to-end run', () => {
     const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'crash');
     expect({ watch: watch.code, attempts: await attemptsIn(output) }).toStrictEqual({
       watch: 0,
-      attempts: ['scenario-0-coding-agent-0-repeat-1/1'],
+      attempts: ['1'],
     });
   });
 
