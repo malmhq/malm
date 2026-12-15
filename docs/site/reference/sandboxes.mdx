@@ -1,6 +1,6 @@
 ---
 title: 'Sandboxes'
-description: 'Choose where Malm runs trials: local Docker (the default) or E2B.'
+description: 'Choose where Malm runs trials: local Docker (the default), E2B or SlashInfra.'
 sidebarTitle: 'Sandboxes'
 ---
 
@@ -8,13 +8,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b, first tell me the exact malm secrets add command to store E2B's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
+  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b or slashinfra, first tell me the exact malm secrets add command to store the provider's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
 />
 
-A sandbox is where one trial runs. Malm offers two: Harbor's local `docker`
-environment, which is the default, and the hosted provider `e2b`. Each is a
-Harbor environment; the choice is one setting per organization, stored on the
-server.
+A sandbox is where one trial runs. Malm offers three: Harbor's local `docker`
+environment, which is the default, and the hosted providers `e2b` and `slashinfra`.
+Each runs through Harbor's environment interface, loaded by name; the choice is
+one setting per organization, stored on the server.
 
 The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
@@ -31,11 +31,11 @@ used as a fallback.
 malm sandboxes list
 ```
 
-This shows which of the two this organization runs trials on.
+This shows which of the three this organization runs trials on.
 
-## How the two differ
+## How they differ
 
-- **Model key.** E2B has a proxy: the sandbox holds a placeholder and E2B adds the
+- **Model key.** E2B and SlashInfra have a proxy: the sandbox holds a placeholder and the provider adds the
   real key to calls to the model host. The model in `eval.json` picks the
   provider (Anthropic, OpenAI or DeepSeek) and its `model` secret, an API key.
   Local Docker has no proxy, so the key is
@@ -44,15 +44,13 @@ This shows which of the two this organization runs trials on.
 - **Network.** Both sandboxes have an open network. `settings.network` in
   `eval.json` is accepted but not enforced yet.
 - **Installing the tool under test.** Every sandbox starts from the same runtime
-  definition: local Docker runs the shared runtime image, and E2B builds one
-  template from the same recipe once and reuses it for every eval. Before the
+  definition: local Docker runs the shared runtime image, E2B builds one
+  template, and SlashInfra one snapshot, from the same recipe once and reuses it for every eval. Before the
   agent starts, Malm installs the user's tool at the version recorded during setup
   (plus the eval's [`setup`](/reference/eval-json) commands) inside that trial's
   sandbox, then repeats it in every trial. Nothing builds an image per eval; a
-  compiled source installs each time, so expect slower startup. E2B refuses
-  multi-stage Dockerfiles, so its recipe has no Go or Rust toolchain: a Go or Rust
-  source fails its install there.
-- **Lifetime.** E2B caps a sandbox's life. Local Docker has no such cap: a
+  compiled source installs each time, so expect slower startup.
+- **Lifetime.** E2B and SlashInfra cap a sandbox's life. Local Docker has no such cap: a
   container left by a crash keeps running until the controller finds it.
 
 ## Run trials in local Docker
@@ -93,12 +91,12 @@ like every other secret.
 A plan login runs on any sandbox. `eval.json` picks it with `"auth": { "kind": "claude-plan" }`
 or `"auth": { "kind": "chatgpt-plan" }`; saving one (`malm ai-providers add claude-plan`, or
 `codex login` for ChatGPT) only makes it available. The CLI writes one login file per plan under
-`MALM_HOME` (mode 0600) for the execution, the controller stages it, and the sandbox, Docker or
-E2B, receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
+`MALM_HOME` (mode 0600) for the execution, the controller stages it, and the sandbox, whichever provider,
+receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
 warns about it, naming the login and the sandbox.
 
 One rule decides delivery for trials, reviews and analysis: a plan login is always delivered and never
-proxied. An API key goes through the sandbox's header proxy when it has one (E2B), so it never enters
+proxied. An API key goes through the sandbox's header proxy when it has one (E2B, SlashInfra), so it never enters
 the sandbox, and is delivered, with the same warning, to a sandbox without one (local Docker). A
 reviewer or analyst whose `auth` names a plan uses that login on the same sandbox as the trials. To
 keep the credential away from the agent, set `auth` to `api-key` and add the key:
@@ -121,6 +119,26 @@ malm sandboxes use e2b --secret e2b
 - A provider without `--secret` fails with `SANDBOX_SECRET_REQUIRED`.
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.
+
+## Run trials on SlashInfra
+
+Store a SlashInfra API key as a `sandbox` secret (the controller reads it as
+`SI_API_KEY`), then select it. The `--secret` rules are the same as for E2B:
+
+```bash
+malm secrets add slashinfra --use sandbox --from-env SI_API_KEY
+malm sandboxes use slashinfra --secret slashinfra
+```
+
+- Each trial runs in its own VM, started from a snapshot Malm builds from its
+  runtime scripts on first use.
+- The model API key goes through SlashInfra's per-VM key proxy and never enters
+  the VM. Plan logins are delivered into the VM, as on every sandbox.
+- Each VM has a lifetime cap and carries Malm labels, so the controller finds and
+  deletes it after a crash.
+- Egress follows the eval's network rules.
+- Your plan limits concurrent VMs: Free 1, Standard 5, Pro 50. A run needs as
+  many concurrent VMs as its concurrency, so pick a plan that covers it.
 
 ## What changes on E2B
 
