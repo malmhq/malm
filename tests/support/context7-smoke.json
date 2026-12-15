@@ -14,16 +14,18 @@
     "server_name": "context7",
     "url": "https://mcp.context7.com/mcp"
   },
-  "agents": [
-    {
-      "kind": "opencode",
-      "model": "deepseek/deepseek-flash",
-      "auth": {
-        "key_env": "DEEPSEEK_API_KEY",
-        "kind": "api-key"
+  "agents": {
+    "trials": [
+      {
+        "kind": "opencode",
+        "model": "deepseek/deepseek-flash",
+        "auth": {
+          "key_env": "DEEPSEEK_API_KEY",
+          "kind": "api-key"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "DEEPSEEK_API_KEY": {
       "kind": "env",

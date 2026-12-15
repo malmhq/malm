@@ -50,12 +50,14 @@ const readToken = async (fromEnv: string | true | undefined): Promise<string> =>
 export const registerClaudePlanCommands = (program: Command, mode: () => OutputMode): void => {
   program
     .command('ai-providers')
-    .description('Save the plan login that runs agents on the local server')
+    .description(
+      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json',
+    )
     .command('add')
     .description('Add a plan login')
     .command('claude-plan')
     .description(
-      'Save a Claude plan token (from claude setup-token) on this machine; the value is never printed',
+      'Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and only on local Docker sandboxes',
     )
     .option(
       '--from-env [variable]',
@@ -68,7 +70,7 @@ export const registerClaudePlanCommands = (program: Command, mode: () => OutputM
       );
       printResult(result, mode(), {
         title: 'Claude plan token saved',
-        next: 'Run malm eval execute --evaluation <id>; a Claude agent on local Docker now uses the plan.',
+        next: 'Run malm eval execute --evaluation <id>; a Claude agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).',
       });
     });
 };

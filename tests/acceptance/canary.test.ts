@@ -18,8 +18,8 @@ test.each(configs)('$name is a valid hosted configuration with one trial', ({ na
   expect(
     hostedEvalConfigSchema.parse({ ...config, evaluation_id: crypto.randomUUID() }),
   ).toBeDefined();
-  expect(config.agents).toHaveLength(1);
-  expect(config.agents[0]?.kind, name).toBe(name.split('-')[0]);
+  expect(config.agents.trials).toHaveLength(1);
+  expect(config.agents.trials[0]?.kind, name).toBe(name.split('-')[0]);
   expect(config.scenarios).toHaveLength(1);
   expect(config.settings).toStrictEqual({ concurrency: 1, repetitions: 1 });
   if (config.source?.kind === 'local') {
@@ -33,7 +33,7 @@ test.each(configs)('$name is a valid hosted configuration with one trial', ({ na
 
 test('every agent covers every interface kind and every source kind appears', () => {
   const covered = new Set(
-    configs.map(({ config }) => `${config.agents[0]?.kind ?? ''}:${config.interface.kind}`),
+    configs.map(({ config }) => `${config.agents.trials[0]?.kind ?? ''}:${config.interface.kind}`),
   );
   for (const agent of ['claude', 'codex', 'opencode']) {
     for (const kind of ['cli', 'mcp-http', 'mcp-stdio', 'plugin']) {
@@ -90,7 +90,7 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
   const cliVersion = cli['version'];
   expect({
     source: config.source,
-    agents: config.agents.map((agent) => agent.kind),
+    agents: config.agents.trials.map((agent) => agent.kind),
     scenarios: config.scenarios.map((scenario) => scenario.id),
   }).toStrictEqual({
     source: { kind: 'npm', package: '@malmhq/malm', version: cliVersion },
@@ -110,6 +110,7 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
       'whole-product-eval',
       'secrets-for-mcp-api-key',
       'troubleshoot-origin-required',
+      'choose-sandbox',
     ],
   });
   // The docs own the setup prompt; the eval must paste it word for word.

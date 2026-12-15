@@ -38,13 +38,15 @@ const config = {
     server_name: 'inventory',
     url: 'https://example.invalid/mcp',
   },
-  agents: [
-    {
-      kind: 'opencode',
-      model: 'deepseek/deepseek-flash',
-      auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'opencode',
+        model: 'deepseek/deepseek-flash',
+        auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+      },
+    ],
+  },
   env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' } },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: [
@@ -56,6 +58,14 @@ const config = {
       ],
     },
   ],
+};
+
+const closeServers = async (servers: Awaited<ReturnType<typeof buildServers>>) => {
+  try {
+    await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
+  } finally {
+    await servers.telemetry.shutdown();
+  }
 };
 
 test.skipIf(!dbUrl)(
@@ -197,11 +207,7 @@ test.skipIf(!dbUrl)(
     } finally {
       try {
         if (servers) {
-          try {
-            await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
-          } finally {
-            await servers.telemetry.shutdown();
-          }
+          await closeServers(servers);
         }
       } finally {
         await Promise.all([

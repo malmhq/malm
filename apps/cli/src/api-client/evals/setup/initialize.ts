@@ -15,7 +15,7 @@ import { optionalLocalJson } from '../../files/local.ts';
 import { evalLockPath, evalPendingPath } from './lock.ts';
 import { evalLockSchema, setupOperationSchema } from './setup.schema.ts';
 
-const starterAgent = evaluationStarter.agents[0];
+const starterAgent = evaluationStarter.agents.trials[0];
 
 type StarterOptions = {
   interface?: 'cli' | 'mcp-http' | undefined;

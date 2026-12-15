@@ -12,7 +12,10 @@ const passGrade = async () => {
   );
   const { grade } = await gradeIndependentTrial(current.directory, current.run, current.trial);
   const validate = (value = grade) =>
-    validateIndependentGrade(current.directory, value, current.trial, current.scenario);
+    validateIndependentGrade(current.directory, value, {
+      trial: current.trial,
+      scenario: current.scenario,
+    });
   return { current, grade, validate };
 };
 
@@ -94,7 +97,10 @@ test('a grade without the observation requirement keeps exact frozen equality', 
     const { grade } = await gradeIndependentTrial(current.directory, current.run, current.trial);
     expect(grade.checks.findings).toStrictEqual([current.frozenFinding]);
     expect(
-      await validateIndependentGrade(current.directory, grade, current.trial, current.scenario),
+      await validateIndependentGrade(current.directory, grade, {
+        trial: current.trial,
+        scenario: current.scenario,
+      }),
     ).toBe(true);
   } finally {
     await current.cleanup();

@@ -170,8 +170,10 @@ export const gradeIndependentTrial = async (
         const validated = await validateReviewAgainstManifest(
           JSON.stringify(attempt.judgment),
           expectation.id,
-          await resolveEvidencePath(directory, state.snapshot.path),
-          verifiedManifest,
+          {
+            directory: await resolveEvidencePath(directory, state.snapshot.path),
+            manifest: verifiedManifest,
+          },
         );
         reviews.push({
           ...base,

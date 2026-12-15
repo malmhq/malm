@@ -46,14 +46,14 @@ const missingCheckout = (explicit: string | undefined) =>
     explicit
       ? `No Malm source checkout was found at ${explicit}.`
       : 'No Malm source checkout was found above the current directory.',
-    'Clone the repository (git clone https://github.com/themalmicompany/malm.git) and pass --source <checkout>, or run the command from inside it.',
+    'Clone the repository (git clone https://github.com/malmhq/malm.git) and pass --source <checkout>, or run the command from inside it.',
   );
 
 const staleCheckout = async (stale: string) =>
   serverError(
     'SOURCE_NOT_FOUND',
     `${stale} looks like a Malm repository but is missing ${(await missingMarkers(stale)).join(' and ')}.`,
-    'Re-clone the repository (git clone https://github.com/themalmicompany/malm.git): its history was rewritten for 0.1.0, so git pull cannot update an older clone.',
+    'Re-clone the repository (git clone https://github.com/malmhq/malm.git): its history was rewritten for 0.1.0, so git pull cannot update an older clone.',
   );
 
 const findStaleCheckout = async (explicit: string | undefined, start: string) => {

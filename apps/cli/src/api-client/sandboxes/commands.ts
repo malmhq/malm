@@ -59,10 +59,12 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
   command
     .command('use')
     .argument('<provider>', 'docker or e2b')
-    .description('Choose where this organization’s trials run')
+    .description(
+      'Choose where this organization’s trials run. Plan logins (claude-plan, chatgpt-plan) run on docker only; e2b needs an API key',
+    )
     .option(
       '--secret <name>',
-      'Name of the sandbox secret holding the provider API key; never the key itself',
+      'Name of the sandbox secret holding the provider API key; store it first with malm secrets add <name> --use sandbox; never the key itself',
     )
     .action(async (provider: string, options: { secret?: string }) => {
       checkSecretName(options.secret);

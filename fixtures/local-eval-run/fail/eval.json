@@ -18,16 +18,18 @@
     "command": "malm-local-fixture",
     "readiness_args": ["--version"]
   },
-  "agents": [
-    {
-      "kind": "codex",
-      "model": "gpt-5.5",
-      "auth": {
-        "key_env": "OPENAI_API_KEY",
-        "kind": "api-key"
+  "agents": {
+    "trials": [
+      {
+        "kind": "codex",
+        "model": "gpt-5.5",
+        "auth": {
+          "key_env": "OPENAI_API_KEY",
+          "kind": "api-key"
+        }
       }
-    }
-  ],
+    ]
+  },
   "env": {
     "OPENAI_API_KEY": {
       "kind": "env",

@@ -24,13 +24,15 @@ export const evaluationStarter = {
     server_name: 'your-mcp-server',
     url: 'https://mcp.example.com/mcp',
   },
-  agents: [
-    {
-      kind: 'claude',
-      model: 'claude-sonnet-5-5',
-      auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'claude',
+        model: 'claude-sonnet-5-5',
+        auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
+      },
+    ],
+  },
   env: {
     ANTHROPIC_API_KEY: { kind: 'env', from_env: 'ANTHROPIC_API_KEY' },
   },

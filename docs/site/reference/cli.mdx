@@ -32,7 +32,7 @@ These options apply to every command.
 
 ## `malm ai-providers`
 
-Save the plan login that runs agents on the local server
+Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth &#123;"kind": "chatgpt-plan"&#125; on a Codex agent in eval.json
 
 Subcommands: `malm ai-providers add`.
 
@@ -44,7 +44,7 @@ Subcommands: `malm ai-providers add claude-plan`.
 
 #### `malm ai-providers add claude-plan`
 
-Save a Claude plan token (from claude setup-token) on this machine; the value is never printed
+Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and only on local Docker sandboxes
 
 Options:
 
@@ -440,7 +440,7 @@ No arguments or options.
 
 ### `malm sandboxes use`
 
-Choose where this organization’s trials run
+Choose where this organization’s trials run. Plan logins (claude-plan, chatgpt-plan) run on docker only; e2b needs an API key
 
 Arguments:
 
@@ -450,9 +450,9 @@ Arguments:
 
 Options:
 
-| Option            | Required | Description                                                                   | Default |
-| ----------------- | -------- | ----------------------------------------------------------------------------- | ------- |
-| `--secret <name>` | No       | Name of the sandbox secret holding the provider API key; never the key itself |         |
+| Option            | Required | Description                                                                                                                                    | Default |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--secret <name>` | No       | Name of the sandbox secret holding the provider API key; store it first with malm secrets add &lt;name&gt; --use sandbox; never the key itself |         |
 
 ## `malm secrets`
 
@@ -472,13 +472,13 @@ Arguments:
 
 Options:
 
-| Option                       | Required | Description                                        | Default |
-| ---------------------------- | -------- | -------------------------------------------------- | ------- |
-| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox    |         |
-| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only         |         |
-| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON |         |
-| `--from-env <VAR>`           | No       | Read the value from this environment variable      |         |
-| `--secret-stdin`             | No       | Read the value from an approved pipe               |         |
+| Option                       | Required | Description                                                                                                            | Default |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai or deepseek |         |
+| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only                                                                             |         |
+| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON                                                                     |         |
+| `--from-env <VAR>`           | No       | Read the value from this environment variable                                                                          |         |
+| `--secret-stdin`             | No       | Read the value from an approved pipe                                                                                   |         |
 
 ### `malm secrets authorize`
 

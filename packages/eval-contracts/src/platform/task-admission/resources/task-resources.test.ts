@@ -16,7 +16,7 @@ test.each([1, 2] as const)(
       protocol: 'split_v1',
       effective_concurrency: concurrency,
       process: { cpu_millis: 500, memory_mib: 768, pids: 192 },
-      main: { cpu_millis: 500, memory_mib: 1024, pids: 64 },
+      main: { cpu_millis: 500, memory_mib: 1024, pids: 256 },
     });
   },
 );
@@ -31,7 +31,7 @@ test('recovery headroom is reserved in admission', () => {
     timeout_seconds: 240,
   };
   const profile = createTaskEnforcement(resources);
-  expect(resources.pids).toBe(256);
+  expect(resources.pids).toBe(448);
   expect(() => createTaskEnforcement({ ...resources, pids: 160 })).toThrow(
     'Accepted resources cannot support the bounded task profile.',
   );

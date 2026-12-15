@@ -40,13 +40,15 @@ export const validConfig = () => ({
   interface: { kind: 'cli', command: 'fixture-cli' },
   source: { kind: 'npm', package: 'fixture-cli', version: '1.0.0' },
   env: { OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' } },
-  agents: [
-    {
-      kind: 'codex' as const,
-      model: 'gpt-5',
-      auth: { kind: 'api-key' as const, key_env: 'OPENAI_API_KEY' },
-    },
-  ],
+  agents: {
+    trials: [
+      {
+        kind: 'codex' as const,
+        model: 'gpt-5',
+        auth: { kind: 'api-key' as const, key_env: 'OPENAI_API_KEY' },
+      },
+    ],
+  },
   settings: { repetitions: 1, concurrency: 1 },
   scenarios: [
     {

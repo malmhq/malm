@@ -16,3 +16,5 @@ malm-runs
 plugins/malm/skills
 # Written by release-please.
 docs/site/project/changelog.mdx
+# Release Please rewrites its version and reflows its arrays on every release.
+tests/acceptance/malm-on-malm/eval.json

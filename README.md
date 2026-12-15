@@ -1,21 +1,31 @@
-![Malm: Agents are users too. Open-source evals that show where agents get stuck using your CLI, MCP server or plugin.](docs/assets/malm-banner.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/malm-tile-lockup-dark.svg">
+    <img alt="malm" src="docs/assets/malm-tile-lockup-light.svg" height="88">
+  </picture>
+</p>
+
+<h3 align="center">Agents are users too.</h3>
 
 <p align="center">
   <a href="https://github.com/malmhq/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-B74747?style=flat-square&labelColor=2D2D2D"></a>
+  <a href="https://www.npmjs.com/package/@malmhq/malm"><img alt="npm @malmhq/malm" src="https://img.shields.io/npm/v/@malmhq/malm?style=flat-square&labelColor=2D2D2D&color=A1D0F9"></a>
 </p>
 
 <p align="center">
-  <a href="https://malmhq.com/">Website</a> ·
-  <a href="https://docs.malmhq.com/">Docs</a> ·
-  <a href="https://malmhq.com/evaluations">Published evaluations</a>
+  <a href="https://docs.malmhq.com/">Docs</a> |
+  <a href="https://docs.malmhq.com/getting-started">Quickstart</a> |
+  <a href="https://malmhq.com/">Website</a>
 </p>
 
----
+Malm is open-source evals for AI agents. It gives agents like Claude Code, Codex and OpenCode real tasks with your product, records every command and tool call, and shows where they get stuck.
 
-Malm is open-source evals for agents. It shows whether AI agents can finish real tasks with your MCP server, CLI, plugin or docs.
+What Malm includes:
 
-- **Evals** give agents like Claude Code, Codex and OpenCode real tasks through your CLI, MCP server or plugin, record every call, and grade what they did.
+- **Evals** for your CLI, MCP server, plugin or docs, described in one `eval.json`.
+- **Reports** that grade each task from the recorded evidence, never from what the agent says it did.
+- **The Malm plugin**, with Skills that help your coding agent set up, run and read evals.
 
 Open source under Apache 2.0. Runs on your own machine.
 

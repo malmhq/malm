@@ -31,7 +31,7 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval execute --evaluation EVALUATION_ID
 ```
 
-`server up` asks nothing and prints the web UI password once. Before a run, add the organization's `model` secret for each provider with `malm secrets add <anthropic|openai|deepseek> --use model`.
+`server up` asks nothing and saves the web UI password to `~/.malm/server/admin-password` and prints the path. Before a run, add the organization's `model` secret for each provider with `malm secrets add <anthropic|openai|deepseek> --use model`.
 
 ## Learn more
 

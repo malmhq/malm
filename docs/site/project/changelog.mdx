@@ -9,6 +9,77 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.3.4](https://github.com/malmhq/malm/compare/v0.3.3...v0.3.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* **evals:** keep Malm secret names and env entries in evidence ([#414](https://github.com/malmhq/malm/issues/414)) ([2066ec6](https://github.com/malmhq/malm/commit/2066ec60b589d5b563d85b014135847b4405cd1c))
+
+## [0.3.3](https://github.com/malmhq/malm/compare/v0.3.2...v0.3.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **evals:** let a ChatGPT plan reviewer reach chatgpt.com ([#412](https://github.com/malmhq/malm/issues/412)) ([9e632de](https://github.com/malmhq/malm/commit/9e632de71f98ce409fe0248cd4b5ecf58ab48dfe))
+
+## [0.3.2](https://github.com/malmhq/malm/compare/v0.3.1...v0.3.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **evals:** give a ChatGPT plan reviewer its login before Codex starts ([#409](https://github.com/malmhq/malm/issues/409)) ([6cf7041](https://github.com/malmhq/malm/commit/6cf7041c37a3fa652b37eb9d552fe169b3894c5e))
+
+## [0.3.1](https://github.com/malmhq/malm/compare/v0.3.0...v0.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **release:** stop the release check failing on the version Release Please writes ([#406](https://github.com/malmhq/malm/issues/406)) ([ce97164](https://github.com/malmhq/malm/commit/ce97164a06259c41530acd09483fc1ecb001eff8))
+
+## [0.3.0](https://github.com/malmhq/malm/compare/v0.2.9...v0.3.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* pick each agent's credential and the reviewer and analyst in eval.json ([#377](https://github.com/malmhq/malm/issues/377)) (#385)
+* one status object for execution reads ([#363](https://github.com/malmhq/malm/issues/363)) (#381)
+* run trials on any sandbox provider ([#144](https://github.com/malmhq/malm/issues/144)) (#361)
+* one value per secret and eval.json `{ "secret": name }` ([#331](https://github.com/malmhq/malm/issues/331))
+
+### Features
+
+* **cli:** save a Claude plan token with malm ai-providers add claude-plan ([#378](https://github.com/malmhq/malm/issues/378)) ([de93db3](https://github.com/malmhq/malm/commit/de93db361f3b687ef8bd5ac64b180ff4a445e8c6))
+* **evals:** load plugins from a pinned Git commit, a Claude Code marketplace or an uploaded folder ([#307](https://github.com/malmhq/malm/issues/307)) ([3f0795a](https://github.com/malmhq/malm/commit/3f0795a7b1ea6497f1c3ebf160fd9e4a0cc7feb0))
+* one status object for execution reads ([#363](https://github.com/malmhq/malm/issues/363)) ([#381](https://github.com/malmhq/malm/issues/381)) ([e632dc3](https://github.com/malmhq/malm/commit/e632dc3bc3558a1e618243e069cf7eaf93afc8fc))
+* one value per secret and eval.json `{ "secret": name }` ([#331](https://github.com/malmhq/malm/issues/331)) ([d52d68c](https://github.com/malmhq/malm/commit/d52d68c8051b0d012a0b9f4a800167b939163777))
+* pick each agent's credential and the reviewer and analyst in eval.json ([#377](https://github.com/malmhq/malm/issues/377)) ([#385](https://github.com/malmhq/malm/issues/385)) ([688625a](https://github.com/malmhq/malm/commit/688625a3bc3579a019dba585d07373b9359d8b46))
+* rename connections to secrets ([#329](https://github.com/malmhq/malm/issues/329)) ([e6b1713](https://github.com/malmhq/malm/commit/e6b171330c487b2779b981bdc1c929c69ad5d440))
+* run Codex on a ChatGPT plan ([#306](https://github.com/malmhq/malm/issues/306)) ([ff7c57b](https://github.com/malmhq/malm/commit/ff7c57b01356862697e77af55458ae0513d1464a))
+* run trials on any sandbox provider ([#144](https://github.com/malmhq/malm/issues/144)) ([#361](https://github.com/malmhq/malm/issues/361)) ([7f563ec](https://github.com/malmhq/malm/commit/7f563ecd10ad9f054f9b1e7209d665a95289301a))
+* split the connections module for lint and give each connection a use ([#320](https://github.com/malmhq/malm/issues/320)) ([e187002](https://github.com/malmhq/malm/commit/e187002d3f35b9f9165a82002ecd1d3a99b7dab5))
+* start the analysis automatically after review ([#363](https://github.com/malmhq/malm/issues/363)) ([#380](https://github.com/malmhq/malm/issues/380)) ([5942980](https://github.com/malmhq/malm/commit/5942980d44af2ea649c139d7415edaad1e08264a))
+
+
+### Bug Fixes
+
+* **api:** admit a preparation without reserving disk ([#318](https://github.com/malmhq/malm/issues/318)) ([0fed1e6](https://github.com/malmhq/malm/commit/0fed1e6ef299ea70f72ae1ae34ae0f312aad11ec)), closes [#258](https://github.com/malmhq/malm/issues/258)
+* **api:** bound compute-pod trial admission by the controller's own memory ([#309](https://github.com/malmhq/malm/issues/309)) ([18f0702](https://github.com/malmhq/malm/commit/18f0702f4a6644bace8b117a20538f1fdf2f9707))
+* **api:** end a trial whose compute pod was never placed instead of retrying forever ([#304](https://github.com/malmhq/malm/issues/304)) ([d49ccf9](https://github.com/malmhq/malm/commit/d49ccf90e742efad5feb73dc9b2a2d29de7cd91f))
+* **cli:** count the Claude plan in the Reviews line and flag an unedited starter eval.json ([#317](https://github.com/malmhq/malm/issues/317)) ([5c97fb4](https://github.com/malmhq/malm/commit/5c97fb474b0a9b96e2281d13794ccd00fdd5e9f7))
+* **cli:** name an unknown command with the commands that exist; say how the ChatGPT plan is used ([#391](https://github.com/malmhq/malm/issues/391)) ([aee02af](https://github.com/malmhq/malm/commit/aee02af50f9f82d30e885f6ec9d9bbbcd5f11f4a))
+* **cli:** say a model secret is named after its provider ([#389](https://github.com/malmhq/malm/issues/389)) ([c25fc96](https://github.com/malmhq/malm/commit/c25fc967efcb66fca4ba9eb6b74fa091a1365a2c))
+* **cli:** say in help that eval.json selects a plan login and plans run on docker only; fix Malm-on-Malm eval drift ([#390](https://github.com/malmhq/malm/issues/390)) ([f015775](https://github.com/malmhq/malm/commit/f0157751c87ae48e0ab92515c64995eff9b07043))
+* **cli:** skip generated and credential files when uploading a plugin folder ([#315](https://github.com/malmhq/malm/issues/315)) ([0f591bd](https://github.com/malmhq/malm/commit/0f591bd467e73de170b0c5388a81b9c5d7694feb))
+* **evals:** give a trial sandbox 256 processes so Codex commands can start ([#399](https://github.com/malmhq/malm/issues/399)) ([dfa9149](https://github.com/malmhq/malm/commit/dfa91496716040ebe47203f4bb0e1d2950a4f0fd))
+* **evals:** keep &lt;placeholder&gt; values after credential flags in redaction ([#388](https://github.com/malmhq/malm/issues/388)) ([c18a687](https://github.com/malmhq/malm/commit/c18a687126609d569f97fd71e33d1674b17c2293))
+* **evals:** let the trial compose schema follow the shared process limit ([#401](https://github.com/malmhq/malm/issues/401)) ([0997cd1](https://github.com/malmhq/malm/commit/0997cd155a09bcfd10f3f0d089ae493c6c6595ca))
+* **evals:** redact a credential after --flag or name=/name:, not the word after any name that ends in key ([#392](https://github.com/malmhq/malm/issues/392)) ([b5fc8b7](https://github.com/malmhq/malm/commit/b5fc8b7fb713cd4c5389faf72617c5e68f4e0c3a))
+* keep the admin password out of logs and recover a server with missing compose files ([#367](https://github.com/malmhq/malm/issues/367)) ([#387](https://github.com/malmhq/malm/issues/387)) ([24af11d](https://github.com/malmhq/malm/commit/24af11df8cf33b1cf7cffa1c0031394a079ec9fe))
+* **release:** follow the GitHub org rename to malmhq ([#405](https://github.com/malmhq/malm/issues/405)) ([4fcb537](https://github.com/malmhq/malm/commit/4fcb537a1d47e270fead76c4ea62d1620d2868e3))
+* **skills:** teach eval setup the 0.3.0 agent credentials, ordered checks and product keys ([#394](https://github.com/malmhq/malm/issues/394)) ([6c96352](https://github.com/malmhq/malm/commit/6c9635270701c49e2c28f49649b96b905b715b50))
+* use the published logo in docs and a reserved domain in fixtures for logo_url ([#313](https://github.com/malmhq/malm/issues/313)) ([752d407](https://github.com/malmhq/malm/commit/752d40736c1f4fba3bc93c50e3c8dc6afe667568))
+
 ## [0.2.9](https://github.com/themalmicompany/malm/compare/v0.2.8...v0.2.9) (2026-12-10)
 
 

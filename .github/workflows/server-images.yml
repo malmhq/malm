@@ -22,7 +22,7 @@ on:
   workflow_call:
     inputs:
       push:
-        description: Push every image to ghcr.io/themalmicompany and attest it.
+        description: Push every image to ghcr.io/malmhq and attest it.
         type: boolean
         default: false
       ref:
@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       push:
-        description: Push every image to ghcr.io/themalmicompany and attest it.
+        description: Push every image to ghcr.io/malmhq and attest it.
         type: boolean
         default: false
 

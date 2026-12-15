@@ -32,7 +32,9 @@ export const runTrialAttempts = async (
   >,
   selection: Awaited<ReturnType<typeof selectSavedReviews>>,
   options: ReviewRunOptions,
-  prepareRuntime: (reviewer: (typeof selection.config.agents)[number]) => Promise<ReviewRuntime>,
+  prepareRuntime: (
+    reviewer: (typeof selection.config.agents.trials)[number],
+  ) => Promise<ReviewRuntime>,
   redact: (value: string) => string,
   persist: (index: number, attempt: ReviewAttempt) => Promise<void>,
 ) => {
@@ -115,8 +117,7 @@ export const runTrialAttempts = async (
             const review = await validateIndependentSubmission(
               redact(output),
               record.expectation_id,
-              work.snapshot.directory,
-              manifest,
+              { directory: work.snapshot.directory, manifest },
             );
             final = { ...base, runtime, status: 'completed', judgment: review };
           } catch (error) {
