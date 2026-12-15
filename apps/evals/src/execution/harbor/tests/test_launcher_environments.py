@@ -7,7 +7,6 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 from harbor.models.environment_type import EnvironmentType
-from harbor.models.job.config import JobConfig
 from harbor.models.trial.config import AgentConfig
 
 spec = spec_from_file_location(
@@ -19,8 +18,11 @@ spec.loader.exec_module(module)
 
 
 def job_config(environment, agents=None):
-    return JobConfig.model_validate(
-        {
+    return module.read_job_config(raw_job(environment, agents))[0]
+
+
+def raw_job(environment, agents=None):
+    return {
             'job_name': 'malm-evaluation',
             'jobs_dir': '/tmp/malm-job',
             'n_attempts': 1,
@@ -40,33 +42,36 @@ def job_config(environment, agents=None):
                 }
             ],
             'tasks': [{'path': '/tmp/malm-job/task'}],
-        }
-    )
+    }
 
 
 class EnvironmentSelectionTest(unittest.TestCase):
-    def test_a_stock_e2b_environment_runs_malms_subclass_with_its_settings(self):
-        config = job_config(
-            {
-                'type': 'e2b',
-                'delete': True,
-                'kwargs': {
-                    'malm_provider': {
-                        'sandbox_timeout_sec': 900,
-                        'model_secret': {'name': 'malm-model', 'host': 'api.anthropic.com', 'header': 'x-api-key'},
+    def test_a_registered_provider_runs_malms_subclass_from_the_raw_job_shape(self):
+        for name, key_env in (('e2b', ('E2B_API_KEY',)), ('slashinfra', None)):
+            with self.subTest(name):
+                raw = raw_job(
+                    {
+                        'type': name,
+                        'delete': True,
+                        'kwargs': {
+                            'malm_provider': {
+                                'sandbox_timeout_sec': 900,
+                                'model_secret': {'name': 'malm-model', 'host': 'api.anthropic.com', 'header': 'x-api-key'},
+                            }
+                        },
                     }
-                },
-            }
-        )
-        kind, provider = module.configure_environment(config)
-        self.assertEqual(kind, 'provider')
-        self.assertEqual(provider.key_env, ('E2B_API_KEY',))
-        self.assertEqual(config.environment.import_path, 'malm_provider_e2b:Environment')
-        self.assertIsNone(config.environment.type)
-        self.assertEqual(
-            config.environment.kwargs['malm_provider']['model_secret']['host'],
-            'api.anthropic.com',
-        )
+                )
+                config, provider_name = module.read_job_config(raw)
+                kind, provider = module.configure_environment(config, provider_name)
+                self.assertEqual(kind, 'provider')
+                if key_env:
+                    self.assertEqual(provider.key_env, key_env)
+                self.assertEqual(config.environment.import_path, f'malm_provider_{name}:Environment')
+                self.assertIsNone(config.environment.type)
+                self.assertEqual(
+                    config.environment.kwargs['malm_provider']['model_secret']['host'],
+                    'api.anthropic.com',
+                )
 
     def test_a_stock_docker_environment_runs_harbors_own_class(self):
         config = job_config(
