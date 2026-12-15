@@ -10,6 +10,14 @@ model tokens, starts the Compose server and must never run in CI.
 
 - **Passing trial.** The canary `claude-cli-npm` eval run to completion;
   `execution results --check` must exit `0`.
+- **Analysis.** Malm's own analysis of the passing-trial execution must reach
+  `completed`. The canary has no unresolved expectation, so `execution review`
+  has nothing to review there.
+- **Review.** The suite adds one expectation to its copy of the passing canary
+  (the answer reports the version `1.2.3`), so the reviewer runs inside the
+  sandbox. The newest grade in the download must hold exactly one review, graded
+  `passed` (`reviews[].grade`). A trial's first grade keeps it `pending` until
+  the reviewer finishes and writes a newer grade.
 - **Failing trial.** The canary `claude-fail-call-limit`; `--check` must exit
   `2`, not `3`.
 - **MCP trial.** The canary `claude-mcp-stdio-npm`; `--check` must exit `0`.
@@ -30,8 +38,9 @@ model tokens, starts the Compose server and must never run in CI.
   grade, the recovery envelope and the public trace, and every listed file
   must be on disk at its recorded size.
 - **Nothing left running.** No trial, reviewer or child container carrying
-  Malm's `com.malm.evaluation-run` label may remain, and no E2B sandbox carrying
-  the execution's `malm.io/execution` label may still be running.
+  Malm's `com.malm.evaluation-run` label may remain, and no E2B sandbox or
+  SlashInfra VM carrying the execution's `malm.io/execution` label may still
+  exist. On SlashInfra no VM labelled `harbor_build` may remain either.
 
 The model-key expectation is per sandbox, never a constant in the check. A
 sandbox that cannot hide the key is checked for delivery instead; a hosted
@@ -47,6 +56,7 @@ second. It maps them in the command and never prints, logs or writes a value:
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
 | `E2B_API_KEY`           | The `e2b` provider: stored as the `e2b` sandbox secret, and used by the sandbox probe.             |
+| `SLASH_INFRA_API_KEY`   | The `slashinfra` provider: stored as the `slashinfra` sandbox secret (the module reads it as `SI_API_KEY`), and used to list and probe VMs. |
 
 The evals declare their model key under `env`; the controller delivers it to the
 trial on local Docker.
@@ -61,6 +71,7 @@ exists, and `malm` on `PATH` otherwise; set `MALM_BIN` to choose another binary.
 pnpm build
 pnpm suite:sandbox --sandbox docker
 pnpm suite:sandbox --sandbox e2b
+pnpm suite:sandbox --sandbox slashinfra
 ```
 
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
@@ -78,13 +89,13 @@ pnpm suite:sandbox --sandbox docker --plan
 
 | Flag        | Meaning                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
-| `--sandbox` | Required. `docker` or `e2b`; any other name is refused.                      |
+| `--sandbox` | Required. `docker`, `e2b` or `slashinfra`; any other name is refused.                      |
 | `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
 | `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
 | `--output`  | Put the run's evidence and logs in a new directory under this path.        |
 | `--help`    | Print usage.                                                               |
 
-The suite starts its own local server with a temporary `MALM_HOME`, adds the
+The suite starts its own local server with a temporary `MALM_HOME` and its own Compose project (`malm-suite-<random>`), so it never touches another local Malm server, adds the
 Anthropic provider, chooses the sandbox with `malm sandboxes use`, runs the
 checks with a progress line each, then runs `malm server down` and removes the
 temporary home. It prints the run directory holding the evidence, the command
