@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   analysisPreparationSchema,
+  analysisTrialsSchema,
   analysisExecutionSchema,
   analysisCheckpointSchema,
   analysisSourceIdentity,
@@ -40,7 +41,15 @@ try {
   if (settings.sha256 !== input.settings_sha256 || identity.sha256 !== input.source_sha256) {
     throw new Error('Analysis source/settings differ from the pinned runtime.');
   }
-  const prepared = await prepareAnalysis({ ...input, protocol: 'analysis_prepare_v1' });
+  const trialsText = await readFile(join(input.directory, 'trials.json'), 'utf8');
+  if (sha256(Buffer.from(trialsText)) !== input.trials_sha256) {
+    throw new Error('Analysis trial metadata differs from its frozen digest.');
+  }
+  const prepared = await prepareAnalysis({
+    ...input,
+    ...analysisTrialsSchema.parse(parseJson(trialsText)),
+    protocol: 'analysis_prepare_v1',
+  });
   const fingerprint = canonicalJson(
     toJsonValue({
       packet: prepared.packet,

@@ -6,6 +6,7 @@ import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   analysisPreparationSchema,
   analysisReadySelectionSchema,
+  type analysisTrialsSchema,
   controllerExecutionCheckpointSchema,
   controllerResultPageSchema,
   controllerTrialCheckpointSchema,
@@ -246,19 +247,27 @@ export const analysisFixture = async (directory: string) => {
     throw new Error('Fixture analyst missing.');
   }
   const settings = analystSettings(analyst, 'high');
-  const input = analysisPreparationSchema.parse({
-    protocol: 'analysis_prepare_v1',
-    directory,
-    analysis_id: randomUUID(),
-    source_sha256: source.checkpoint.sha256,
-    settings_sha256: settings.sha256,
-    reviewer_index: 0,
-    reviewer: analyst,
-    source: parent,
-    config: frozen,
+  const withTrials = <T extends object>(
+    preparation: T,
+  ): T & Pick<z.infer<typeof analysisTrialsSchema>, 'trials' | 'unavailable'> => ({
+    ...preparation,
     trials: [{ directory: 'source-0', source: native, baseline: null, entry }],
     unavailable: [],
   });
+  const input = withTrials(
+    analysisPreparationSchema.parse({
+      protocol: 'analysis_prepare_v1',
+      directory,
+      analysis_id: randomUUID(),
+      source_sha256: source.checkpoint.sha256,
+      settings_sha256: settings.sha256,
+      reviewer_index: 0,
+      reviewer: analyst,
+      source: parent,
+      config: frozen,
+      trials_sha256: sha256(Buffer.from('')),
+    }),
+  );
   const readyTrials = [
     {
       trial_id: entry.trial_id,
@@ -282,19 +291,20 @@ export const analysisFixture = async (directory: string) => {
     entries: [entry],
     config: frozen,
   });
-  const readyInput = analysisPreparationSchema.parse({
-    protocol: 'analysis_prepare_v1',
-    directory,
-    analysis_id: randomUUID(),
-    source_sha256: readySelection.sha256,
-    settings_sha256: settings.sha256,
-    reviewer_index: 0,
-    reviewer: analyst,
-    source: { kind: 'ready', scope, selection: readySelection, entries: [entry] },
-    config: frozen,
-    trials: [{ directory: 'source-0', source: native, baseline: null, entry }],
-    unavailable: [],
-  });
+  const readyInput = withTrials(
+    analysisPreparationSchema.parse({
+      protocol: 'analysis_prepare_v1',
+      directory,
+      analysis_id: randomUUID(),
+      source_sha256: readySelection.sha256,
+      settings_sha256: settings.sha256,
+      reviewer_index: 0,
+      reviewer: analyst,
+      source: { kind: 'ready', scope, selection: readySelection, entries: [entry] },
+      config: frozen,
+      trials_sha256: sha256(Buffer.from('')),
+    }),
+  );
   return {
     org,
     evaluation,

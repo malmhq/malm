@@ -1,11 +1,18 @@
 import { join } from 'node:path';
-import { mkdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
+import { link, mkdir, open, readFile, unlink } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { ApiError } from '@malm/contracts';
+import { ApiError, sha256 } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../database/connection.ts';
-import { analysisPreparationSchema, analysisSourceIdentity } from '@malm/eval-contracts';
+import {
+  analysisPreparationSchema,
+  analysisSourceIdentity,
+  analysisTrialsSchema,
+} from '@malm/eval-contracts';
+import { errorCode } from '@malm/os-compat';
 import type { analysisRowSchema } from '../analysis.schema.ts';
 import { analysisSourceQueryRowSchema } from '../analysis.schema.ts';
 import { analysisPreparationSource, analysisSourceCurrent } from '../source.ts';
@@ -43,6 +50,38 @@ const assertSourceCurrent = async (pool: Database, row: Row) => {
   }
 };
 
+/**
+ * Write the per-trial metadata where the credential-free child reads it, like the staged
+ * files: readable by the runtime group, never writable. A rerun accepts identical bytes
+ * and rejects a different selection, as a controller fact does.
+ */
+const stageTrialsFile = async (directory: string, value: object) => {
+  const body = Buffer.from(JSON.stringify(value) + '\n');
+  const target = join(directory, 'trials.json');
+  const pending = `${target}.${randomUUID()}.pending`;
+  const output = await open(
+    pending,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+    0o440,
+  );
+  try {
+    await output.writeFile(body);
+    await output.chown(0, 2000);
+    await output.sync();
+    await link(pending, target).catch(async (error: unknown) => {
+      if (errorCode(error) !== 'EEXIST' || !body.equals(await readFile(target))) {
+        throw errorCode(error) === 'EEXIST'
+          ? new Error('Analysis trial metadata conflicts with its original staged value.')
+          : error;
+      }
+    });
+  } finally {
+    await output.close();
+    await unlink(pending);
+  }
+  return sha256(body);
+};
+
 export const stageAnalysisInputs = async (request: {
   pool: Database;
   store: ObjectStore;
@@ -69,7 +108,7 @@ export const stageAnalysisInputs = async (request: {
   const grant = (bytes: number, operations: number) =>
     grantAnalysisTransfer(pool, scope, bytes, operations);
   const selection = await selectAnalysisInventory(store, bucket, row.source, signal, grant);
-  const trials: z.infer<typeof analysisPreparationSchema>['trials'] = [];
+  const trials: z.infer<typeof analysisTrialsSchema>['trials'] = [];
   for (const [index, selected] of selection.trials.entries()) {
     const target = 'source-' + String(index);
     await stageCapturedFiles({
@@ -87,6 +126,14 @@ export const stageAnalysisInputs = async (request: {
       baseline: selected.baseline,
     });
   }
+  const trialsSha256 = await stageTrialsFile(
+    directory,
+    analysisTrialsSchema.parse({
+      trials,
+      unavailable: selection.unavailable,
+      inventory: selection.inventory,
+    }),
+  );
   // All controller writes are done; the caller decides whether the child runs on
   // this host, where it must own the tree.
   return analysisPreparationSchema.parse({
@@ -99,8 +146,6 @@ export const stageAnalysisInputs = async (request: {
     reviewer: row.reviewer_agent,
     source: analysisPreparationSource(row.source),
     config: row.source.config,
-    trials,
-    unavailable: selection.unavailable,
-    inventory: selection.inventory,
+    trials_sha256: trialsSha256,
   });
 };

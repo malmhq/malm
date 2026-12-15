@@ -85,6 +85,32 @@ const selectedCommand = (program: Command) => {
   }
 };
 
+const editDistance = (a: string, b: string) => {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 0; i < a.length; i++) {
+    const next = [i + 1];
+    for (let j = 0; j < b.length; j++) {
+      const cost = a.charAt(i) === b.charAt(j) ? 0 : 1;
+      next.push(Math.min((row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1, (row[j] ?? 0) + cost));
+    }
+    row = next;
+  }
+  return row[b.length] ?? 0;
+};
+
+/** The subcommand within 2 edits (or a third of the word) of the unknown word, if any. */
+const closestCommand = (selected: Command) => {
+  const word = selected.args[0];
+  if (word === undefined || word.startsWith('-') || selected.commands.length === 0) {
+    return undefined;
+  }
+  const limit = Math.max(2, Math.floor(word.length / 3));
+  return selected.commands
+    .map((command) => ({ name: command.name(), distance: editDistance(word, command.name()) }))
+    .filter(({ name, distance }) => name !== 'help' && distance <= limit)
+    .sort((a, b) => a.distance - b.distance)[0]?.name;
+};
+
 const inputErrorMessage = (selected: Command, missing?: string) => {
   if (missing) {
     return `Missing required input: ${missing}.`;
@@ -105,15 +131,17 @@ export const commandInputError = (program: Command, error: CommanderError) => {
   const missing = error.message.match(
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
+  const suggestion = missing ? undefined : closestCommand(selected);
+  const next = suggestion ? [...argv, suggestion] : [...argv, '--help'];
   return new CliError({
     code: 'INVALID_ARGUMENTS',
     message: inputErrorMessage(selected, missing),
-    hint: `Run ${argv.join(' ')} --help.`,
+    hint: suggestion ? `Did you mean ${next.join(' ')}?` : `Run ${argv.join(' ')} --help.`,
     exitCode: 2,
     details: {
       cause_code: error.code,
       ...(missing ? { missing } : {}),
-      next_action: { argv: [...argv, '--help'], cwd: process.cwd() },
+      next_action: { argv: next, cwd: process.cwd() },
     },
   });
 };
