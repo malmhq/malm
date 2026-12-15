@@ -50,5 +50,6 @@ export const pageSchema = z.looseObject({
 
 /** A downloaded grade file: the reviews the independent reviewer graded, by expectation. */
 export const gradeFileSchema = z.looseObject({
+  created_at: z.string(),
   reviews: z.array(z.looseObject({ expectation_id: z.string(), grade: z.string() })),
 });

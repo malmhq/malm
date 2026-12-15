@@ -15,8 +15,9 @@ model tokens, starts the Compose server and must never run in CI.
   has nothing to review there.
 - **Review.** The suite adds one expectation to its copy of the passing canary
   (the answer reports the version `1.2.3`), so the reviewer runs inside the
-  sandbox. The downloaded grade file must hold exactly one review, graded
-  `passed` (`reviews[].grade`; `pending` means the review never completed).
+  sandbox. The newest grade in the download must hold exactly one review, graded
+  `passed` (`reviews[].grade`). A trial's first grade keeps it `pending` until
+  the reviewer finishes and writes a newer grade.
 - **Failing trial.** The canary `claude-fail-call-limit`; `--check` must exit
   `2`, not `3`.
 - **MCP trial.** The canary `claude-mcp-stdio-npm`; `--check` must exit `0`.

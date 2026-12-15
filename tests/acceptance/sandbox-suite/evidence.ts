@@ -104,24 +104,34 @@ export const inspectDownloadedEvidence = async (
   return problems;
 };
 
+/** Every JSON file in a `grades` directory of a download, whichever trial or grading revision kept it. */
+const gradeFiles = async (directory: string): Promise<readonly string[]> => {
+  const files: string[] = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await gradeFiles(path)));
+    } else if (/[/\\]grades[/\\].+\.json$/u.test(path)) {
+      files.push(path);
+    }
+  }
+  return files;
+};
+
 /**
- * The grade of each review the independent reviewer made, read from the grade files
- * the download keeps under `trial-results/<n>/grades/`. A pending review has no
- * verdict yet, so only `passed`, `failed` or `ungradable` mean it completed.
+ * The grade of each review in the newest grade the download holds. A trial's
+ * first grade keeps its review `pending` until the independent reviewer
+ * finishes; the reviewer then writes a newer grade, so only the newest counts.
+ * `passed`, `failed` and `ungradable` mean the review completed.
  */
 export const downloadedReviewGrades = async (
   downloadDirectory: string,
 ): Promise<readonly string[]> => {
-  const grades: string[] = [];
-  for (const trial of await readDownloadedTrials(downloadDirectory)) {
-    for (const file of trial.receipt.manifest.files) {
-      if (/^grades\/.+\.json$/u.test(file.path)) {
-        const grade = gradeFileSchema.parse(
-          parseJson(await readFile(join(trial.directory, file.path), 'utf8')),
-        );
-        grades.push(...grade.reviews.map((review) => review.grade));
-      }
-    }
-  }
-  return grades;
+  const grades = await Promise.all(
+    (await gradeFiles(downloadDirectory)).map(async (file) =>
+      gradeFileSchema.parse(parseJson(await readFile(file, 'utf8'))),
+    ),
+  );
+  const newest = grades.sort((left, right) => right.created_at.localeCompare(left.created_at))[0];
+  return newest?.reviews.map((review) => review.grade) ?? [];
 };
