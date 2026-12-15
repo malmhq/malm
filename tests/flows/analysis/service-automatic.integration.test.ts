@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import {
-  admitAnalysis,
-  queueAutomaticAnalysis,
-} from '../../../apps/api/src/evals/analysis/admission.ts';
+import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { queueAutomaticAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { admin, controller, useAnalysisService } from './service.fixture.ts';
 import { seed, insertAttempt, type Seeded } from './service.seed.fixture.ts';
@@ -87,15 +86,34 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     expect(await analyses(fixture)).toStrictEqual([]);
   });
 
-  test('queues nothing when the execution already has an analysis', async () => {
+  test('a new report replaces the analysis and asks the old one to cancel; a retried commit adds nothing', async () => {
     const fixture = await seed();
     await saveEvidence(fixture);
-    await fixture.tenant((client) =>
-      admitAnalysis(client, fixture.org, fixture.source, fixture.request, fixture.selection),
-    );
     await queue(fixture);
-    expect((await analyses(fixture)).map((row) => row['request_id'])).toStrictEqual([
-      fixture.request.request_id,
+    const manifest = { ...fixture.source.manifest, request_id: randomUUID() };
+    const rerun = {
+      ...fixture.source,
+      manifest,
+      checkpoint: {
+        ...fixture.source.checkpoint,
+        sha256: canonicalJson(toJsonValue(manifest)).hash,
+      },
+    };
+    await queue(fixture, rerun);
+    await queue(fixture, rerun);
+    const rows = (
+      await admin.execute(
+        sql`SELECT request_id,status,cancel_requested_at IS NOT NULL AS cancel_requested
+        FROM malm.analyses WHERE execution_id=${fixture.execution} ORDER BY created_at,id`,
+      )
+    ).rows;
+    expect(rows).toStrictEqual([
+      {
+        request_id: fixture.source.manifest.request_id,
+        status: 'queued',
+        cancel_requested: true,
+      },
+      { request_id: rerun.manifest.request_id, status: 'queued', cancel_requested: false },
     ]);
   });
 });

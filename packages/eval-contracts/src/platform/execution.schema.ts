@@ -19,6 +19,7 @@ import {
   executionActiveStageSchema,
   executionVerdictSchema,
   executionFailureSchema,
+  executionAnalysisSchema,
 } from './execution-status.schema.ts';
 
 export const executionSelectionSchema = z
@@ -198,6 +199,7 @@ export const executionSchema = z
     stages: executionStagesSchema.optional(),
     verdict: executionVerdictSchema.nullable().optional(),
     failure: executionFailureSchema.nullable().optional(),
+    analysis: executionAnalysisSchema.nullable().optional(),
     org_id: resourceIdSchema,
     evaluation_id: resourceIdSchema,
     config_snapshot: hostedEvalConfigSchema,

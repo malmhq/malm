@@ -76,7 +76,7 @@ export const renderAnalysis = (
     return `<details class="analysis-evidence"><summary>${icon('CaretDown')}Evidence <span class="analysis-meta">${String(entries.length)}</span></summary><div class="analysis-context">${context}<ul>${entries.map(evidenceAction).join('')}</ul></div></details>`;
   };
   const state = `<p class="analysis-empty" role="status">${html(view?.reason ?? 'Analysis has not been run.')}</p>
-    <p class="analysis-meta">Analyze saved evidence: <code>malm analysis start --evaluation &lt;evaluation-id&gt; --execution ${html(execution.execution_id)} --yes</code></p>`;
+    <p class="analysis-meta">The analysis starts by itself when a report is committed. Check it with <code>malm execution show ${html(execution.execution_id)}</code>.</p>`;
   const hasFailure = (ids: string[]) =>
     ids.some((id) =>
       result?.facts.some(

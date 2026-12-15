@@ -19,6 +19,7 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
+import { cancelExecutionAnalyses } from '../analysis/admission.ts';
 import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
@@ -49,6 +50,8 @@ export const cancelExecution = async (
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
   const current = parseExecutionRow(row);
+  // Analysis runs after the execution completes, so a finished execution still has one to stop.
+  await cancelExecutionAnalyses(client, org.id, current.id);
   if (['completed', 'failed', 'cancelled'].includes(current.status)) {
     return current;
   }

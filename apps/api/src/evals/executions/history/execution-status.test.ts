@@ -135,7 +135,7 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
       stage: 'analysis',
       code: 'ANALYSIS_FAILED',
       message: 'Reviewer crashed.',
-      next: `Run malm analysis start --evaluation ${evaluation} --execution ${id} --reviewer 1 --replace --dry-run to preview a fresh analysis.`,
+      next: `Run malm execution render --evaluation ${evaluation} --execution ${id} to regenerate the report; a new report starts a new analysis.`,
     },
   });
 });

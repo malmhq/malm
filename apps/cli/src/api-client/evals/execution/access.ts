@@ -215,6 +215,7 @@ export const executionStatus = (execution: z.infer<typeof executionSchema>) => (
   stages: execution.stages ?? null,
   verdict: execution.verdict ?? null,
   failure: execution.failure ?? null,
+  analysis: execution.analysis ?? null,
   created_at: execution.created_at,
   updated_at: execution.updated_at,
 });

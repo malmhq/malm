@@ -20,10 +20,6 @@ import {
   selectAnalysisInventory,
 } from '../../../apps/api/src/evals/analysis/selection.ts';
 import {
-  readyAnalysisSelection,
-  type ReadyAnalysisRow,
-} from '../../../apps/api/src/evals/analysis/ready.ts';
-import {
   analysisReadySourceCheckpointSchema,
   analysisSourceCheckpointSchema,
 } from '../../../apps/api/src/evals/analysis/analysis.schema.ts';
@@ -584,117 +580,6 @@ test('known preparation failures keep their stable code and message', () => {
   expect(analysisPreparationMessage(new Error('internal database password'))).toBe(
     'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.',
   );
-});
-
-const readyRow = (overrides: Partial<ReadyAnalysisRow> = {}): ReadyAnalysisRow => ({
-  trial_id: 'slot-0',
-  attempt: 1,
-  has_attempt: true,
-  active: false,
-  current: true,
-  sanitized: true,
-  released: true,
-  checkpoint: { key: 'fixture/a', bytes: 128, sha256: 'a'.repeat(64) },
-  grading_checkpoint_sha256: null,
-  status: 'completed',
-  task_may_have_started: true,
-  ordinal: 0,
-  outcome: null,
-  grading_revision: null,
-  ...overrides,
-});
-
-test('ready selection keeps order, counts and the digest over selected trials only', () => {
-  const rows = [
-    readyRow({ trial_id: 'slot-0', grading_checkpoint_sha256: 'c'.repeat(64) }),
-    readyRow({
-      trial_id: 'slot-1',
-      attempt: 2,
-      checkpoint: { key: 'fixture/b', bytes: 128, sha256: 'b'.repeat(64) },
-    }),
-  ];
-  const selection = readyAnalysisSelection(2, rows);
-  expect(selection).toStrictEqual({
-    source: 'ready',
-    selected: 2,
-    total: 2,
-    sha256: canonicalJson(
-      toJsonValue([
-        {
-          trial_id: 'slot-0',
-          attempt: 1,
-          checkpoint_sha256: 'a'.repeat(64),
-          grading_checkpoint_sha256: 'c'.repeat(64),
-        },
-        {
-          trial_id: 'slot-1',
-          attempt: 2,
-          checkpoint_sha256: 'b'.repeat(64),
-          grading_checkpoint_sha256: null,
-        },
-      ]),
-    ).hash,
-    trials: [
-      {
-        trial_id: 'slot-0',
-        attempt: 1,
-        checkpoint_sha256: 'a'.repeat(64),
-        grading_checkpoint_sha256: 'c'.repeat(64),
-      },
-      {
-        trial_id: 'slot-1',
-        attempt: 2,
-        checkpoint_sha256: 'b'.repeat(64),
-        grading_checkpoint_sha256: null,
-      },
-    ],
-    unavailable: [],
-  });
-  expect(readyAnalysisSelection(2, rows)).toStrictEqual(selection);
-  expect(
-    readyAnalysisSelection(
-      2,
-      rows.map((row) =>
-        row.trial_id === 'slot-0' ? { ...row, grading_checkpoint_sha256: 'd'.repeat(64) } : row,
-      ),
-    ).sha256,
-  ).not.toBe(selection.sha256);
-});
-
-test('ready selection reports the first blocking reason for every unready slot', () => {
-  const selection = readyAnalysisSelection(5, [
-    readyRow({ trial_id: 'slot-0' }),
-    readyRow({
-      trial_id: 'slot-1',
-      active: true,
-      sanitized: false,
-      released: false,
-      checkpoint: null,
-    }),
-    readyRow({ trial_id: 'slot-2', released: false }),
-    readyRow({
-      trial_id: 'slot-3',
-      has_attempt: false,
-      sanitized: false,
-      released: false,
-      checkpoint: null,
-    }),
-    readyRow({ trial_id: 'slot-4', sanitized: false, released: false }),
-  ]);
-  expect({
-    selected: selection.selected,
-    total: selection.total,
-    unavailable: selection.unavailable,
-  }).toStrictEqual({
-    selected: 1,
-    total: 5,
-    unavailable: [
-      { trial_id: 'slot-1', reason: 'running' },
-      { trial_id: 'slot-2', reason: 'not_released' },
-      { trial_id: 'slot-3', reason: 'no_attempt' },
-      { trial_id: 'slot-4', reason: 'not_sanitized' },
-    ],
-  });
 });
 
 test('the stored ready source accepts one entry per selected trial and legacy finalized rows are unchanged', async () => {

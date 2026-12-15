@@ -7,7 +7,12 @@ import type {
 } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { readStatusDetail } from './status-read.ts';
-import { executionAnalysisRowSchema, type statusDetailExecutionSchema } from './status.schema.ts';
+import {
+  executionAnalysisRowSchema,
+  executionAnalysisSuccessSchema,
+  executionLatestAnalysisSchema,
+  type statusDetailExecutionSchema,
+} from './status.schema.ts';
 
 type Execution = z.infer<typeof statusDetailExecutionSchema>;
 type Detail = z.infer<typeof executionStatusDetailSchema>;
@@ -29,6 +34,31 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
         ORDER BY reviewer_index,created_at DESC,id DESC`,
     )
   ).rows.map((row) => executionAnalysisRowSchema.parse(row));
+
+/** The execution's latest analysis, and the newest completed one for when the latest failed. */
+const buildAnalysis = async (client: Transaction, org: string, execution: string) => {
+  const [latest] = (
+    await client.execute(
+      sql`SELECT id,status,message FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
+        ORDER BY created_at DESC,id DESC LIMIT 1`,
+    )
+  ).rows.map((row) => executionLatestAnalysisSchema.parse(row));
+  if (!latest) {
+    return null;
+  }
+  const [success] = (
+    await client.execute(
+      sql`SELECT id FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
+        AND status='completed' AND output IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 1`,
+    )
+  ).rows;
+  return {
+    id: latest.id,
+    state: latest.status,
+    error: latest.status === 'error' ? (latest.message ?? 'The analysis failed.') : null,
+    last_success_id: success ? executionAnalysisSuccessSchema.parse(success).id : null,
+  };
+};
 
 type Tally = {
   open: number;
@@ -142,7 +172,7 @@ const buildFailure = (
         stage: 'analysis',
         code: 'ANALYSIS_FAILED',
         message: failedAnalysis.message ?? 'The analysis failed.',
-        next: `Run malm analysis start --evaluation ${execution.evaluation_id} --execution ${execution.id} --reviewer ${String(failedAnalysis.reviewer_index)} --replace --dry-run to preview a fresh analysis.`,
+        next: `Run malm execution render --evaluation ${execution.evaluation_id} --execution ${execution.id} to regenerate the report; a new report starts a new analysis.`,
       }
     : null;
 };
@@ -183,6 +213,7 @@ export const readExecutionStatus = async (
   const analyses = await readAnalyses(client, scope.org, scope.execution.id);
   return {
     status_detail: detail,
+    analysis: await buildAnalysis(client, scope.org, scope.execution.id),
     ...buildExecutionStatus(scope.execution, detail, analyses),
   };
 };

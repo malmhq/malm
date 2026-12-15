@@ -230,3 +230,12 @@ export const executionFailureSchema = z
     next: z.string(),
   })
   .strict();
+/** The execution's one analysis: its latest attempt, and the last one that completed when that failed. */
+export const executionAnalysisSchema = z
+  .object({
+    id: z.uuid(),
+    state: z.enum(['queued', 'preparing', 'running', 'completed', 'error', 'cancelled']),
+    error: z.string().nullable(),
+    last_success_id: z.uuid().nullable(),
+  })
+  .strict();

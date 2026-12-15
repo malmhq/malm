@@ -662,6 +662,20 @@ export default tseslint.config(
       'max-params': 'off',
     },
   },
+  {
+    // Existing size and complexity debt in files #363 edits for removed analysis commands
+    // (tracked in #359).
+    files: [
+      'apps/evals/src/results/html/components/render-analysis.ts',
+      'tests/flows/analysis/inventory.test.ts',
+    ],
+    rules: {
+      complexity: 'off',
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'unicorn/prefer-includes': 'off',
+    },
+  },
   prettier,
   {
     files: typescriptFiles,

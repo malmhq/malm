@@ -142,7 +142,7 @@ const registerExecutionCancel = (
   executions
     .command('cancel')
     .hook('postAction', sweepAfter)
-    .description('Explicitly request cancellation')
+    .description('Explicitly request cancellation; also stops a queued or running analysis')
     .argument('<execution-id>', 'Execution ID')
     .action(async (execution: string) => {
       const result = await cancelExecution(account(), { execution });
@@ -159,6 +159,7 @@ const registerExecutionCancel = (
 const downloadFields = (result: Awaited<ReturnType<typeof downloadEvidence>>) => [
   ['Output', result.output] as const,
   ['Files', String(result.files)] as const,
+  ...('analysis_id' in result ? [['Analysis report', `${result.output}/analysis`] as const] : []),
   ...('historical_attempt' in result
     ? [
         [
