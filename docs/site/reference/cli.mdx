@@ -398,13 +398,19 @@ Options:
 
 ## `malm format`
 
-Format an editable Malm workflow JSON file
+Validate eval.json offline and rewrite it formatted in place
 
 Arguments:
 
 | Argument | Required | Description       |
 | -------- | -------- | ----------------- |
 | `<file>` | Yes      | Path to eval.json |
+
+Options:
+
+| Option    | Required | Description                         | Default |
+| --------- | -------- | ----------------------------------- | ------- |
+| `--check` | No       | Validate only; never write the file |         |
 
 ## `malm login`
 
