@@ -4,6 +4,7 @@ import { planLoginSecrets } from './secrets.ts';
 const accessToken = 'access-token-sentinel-' + 'a'.repeat(40);
 const idToken = 'id-token-sentinel-' + 'i'.repeat(40);
 const refreshToken = 'refresh-token-sentinel-' + 'r'.repeat(40);
+const accountId = 'account-id-sentinel';
 // The shape the Codex login file has, with its short metadata.
 const chatgptLogin = JSON.stringify({
   auth_mode: 'chatgpt',
@@ -12,14 +13,14 @@ const chatgptLogin = JSON.stringify({
     id_token: idToken,
     access_token: accessToken,
     refresh_token: refreshToken,
-    account_id: 'acct-1234',
+    account_id: accountId,
   },
   last_refresh: '2026-12-15T12:00:00.000Z',
 });
 
 test('a ChatGPT login is registered whole and by credential field, never by its labels', () => {
   expect(planLoginSecrets(chatgptLogin + '\n').toSorted()).toStrictEqual(
-    [chatgptLogin, idToken, accessToken, refreshToken].toSorted(),
+    [chatgptLogin, idToken, accessToken, refreshToken, accountId].toSorted(),
   );
 });
 
