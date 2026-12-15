@@ -25,12 +25,18 @@ const reviewFiles = [
 ];
 
 /** The build context the provider's builder needs beside the Dockerfile. */
-const contextFiles = async () => {
-  const contents = await Promise.all(
-    reviewFiles.map((file) => readFile(evaluationRuntimeFile(`execution/review/${file}`), 'utf8')),
+const contextFiles = async () =>
+  Object.fromEntries(
+    await Promise.all(
+      reviewFiles.map(
+        async (file) =>
+          [
+            basename(file),
+            await readFile(evaluationRuntimeFile(`execution/review/${file}`), 'utf8'),
+          ] as const,
+      ),
+    ),
   );
-  return Object.fromEntries(reviewFiles.map((file, index) => [basename(file), contents[index]]));
-};
 
 /**
  * An opencode reviewer resolves its submission tool from a preinstalled, locked
