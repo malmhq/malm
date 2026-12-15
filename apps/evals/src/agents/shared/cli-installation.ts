@@ -19,6 +19,8 @@ export const cliInstallation = (options: {
   const after = options.after ? ` && (cd ${prefix} && ${options.after})` : '';
   return {
     id: `${kind}@${version}`,
+    install: options.install,
+    after: options.after ?? '',
     stage: `FROM runtime-base AS ${kind}-cli
 RUN npm install --global --prefix ${prefix} ${options.install} && rm -rf /root/.npm${after} && ${prefix}/bin/${kind} --version | grep -Fq ${version}`,
     layer: `COPY --link --from=${kind}-cli ${prefix}/ ${prefix}/
