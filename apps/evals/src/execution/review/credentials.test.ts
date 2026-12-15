@@ -26,7 +26,7 @@ test('a plan reviewer sends no provider key and still redacts its nonce', () => 
   });
 });
 
-test('a plan login is redacted as a whole and as each token inside it', async () => {
+test('a plan login is redacted as a whole and as each token and account id inside it', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'malm-review-login-'));
   const file = join(directory, 'auth.json');
   const whole = JSON.stringify({
@@ -36,7 +36,7 @@ test('a plan login is redacted as a whole and as each token inside it', async ()
   await writeFile(file, whole + '\n');
   try {
     expect((await readPlanLoginSecrets(file)).sort()).toStrictEqual(
-      [whole, 'access-sentinel'].sort(),
+      [whole, 'access-sentinel', 'acct-1234'].sort(),
     );
     expect(await readPlanLoginSecrets(undefined)).toStrictEqual([]);
     // The final review and analysis checks reject output that contains any of these values.

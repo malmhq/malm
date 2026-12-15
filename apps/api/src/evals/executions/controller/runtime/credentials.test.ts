@@ -31,7 +31,7 @@ const authJson = JSON.stringify({
   },
   last_refresh: '2026-12-15T12:00:00.000Z',
 });
-const everyValue = [authJson, idToken, accessToken, refreshToken].sort();
+const everyValue = [authJson, idToken, accessToken, refreshToken, 'acct-1234'].sort();
 
 let home: string;
 
