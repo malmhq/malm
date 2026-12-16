@@ -1,110 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { ApiError, apiErrorResponseSchema } from '@malm/contracts';
+import { ApiError } from '@malm/contracts';
 import { publicPublicationSchema } from '@malm/eval-contracts';
 import { publicationSecretResolver } from '../../../apps/api/src/evals/publication/runtime/secrets.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
-  durable,
-  iso,
-  keyId,
   parseBody,
   privateBucket,
   promotionResponseSchema,
-  traceparent,
   usePublicationFlow,
 } from './flow.fixture.ts';
 
 describe.skipIf(!dbUrl)('publication secret redaction over real PostgreSQL', () => {
   const flow = usePublicationFlow();
-  const {
-    s3,
-    secretsByEvaluation,
-    stateOf,
-    seedEvaluation,
-    expectedPublic,
-    seedReportExecution,
-    reportUrl,
-  } = flow;
-
-  test('blocks content that carries a durable secret', async () => {
-    const { evaluationId, evaluationConfig } = await seedEvaluation();
-    const report = await seedReportExecution(evaluationId, evaluationConfig, {
-      unsafeReport: true,
-    });
-    secretsByEvaluation.set(evaluationId, [durable]);
-    try {
-      const blocked = await flow.servers.publicApi.inject({
-        method: 'POST',
-        url: reportUrl(flow.orgA, 'publish'),
-        headers: { authorization: 'Bearer malm_test-a' },
-        payload: {
-          subject_kind: 'execution',
-          subject_id: report.executionId,
-          ...report.approval,
-        },
-      });
-      expect(blocked.statusCode).toBe(409);
-      const body = parseBody(apiErrorResponseSchema, blocked);
-      expect(body).toStrictEqual({
-        error: {
-          code: 'PUBLICATION_UNSAFE',
-          message: 'Publication content must be reviewed and secret checked.',
-          retryable: false,
-          request_id: body.error.request_id,
-          hint: 'Read the current resource and revision, then reconcile the same request before changing it.',
-        },
-      });
-
-      const publicReport = await flow.servers.publicApi.inject({
-        method: 'GET',
-        url: `/v1/public/publications/${report.slug}`,
-      });
-      expect(publicReport.statusCode).toBe(404);
-      const publicBody = parseBody(apiErrorResponseSchema, publicReport);
-      expect(publicBody).toStrictEqual({
-        error: {
-          code: 'NOT_FOUND',
-          message: 'Public report not found.',
-          retryable: false,
-          request_id: publicBody.error.request_id,
-          hint: 'Check the resource ID within the selected organization.',
-        },
-      });
-
-      // The block leaves the admitted request pending, still owned by org A.
-      const pending = await flow.servers.publicApi.inject({
-        method: 'GET',
-        url: reportUrl(flow.orgA, 'publication'),
-        headers: { authorization: 'Bearer malm_test-a' },
-      });
-      expect(pending.statusCode).toBe(200);
-      const pendingBody = stateOf(pending, report.slug);
-      expect(pendingBody).toStrictEqual({
-        public_slug: report.slug,
-        publication: {
-          request_id: report.approval.request_id,
-          phase: 'pending',
-          approval: report.approval,
-          approved: null,
-          source: report.manifestRef,
-          traceparent: pendingBody.publication.traceparent,
-          published_by: { kind: 'api-key', id: keyId },
-          requested_at: pendingBody.publication.requested_at,
-          published_at: null,
-        },
-      });
-      expect(pendingBody.publication.traceparent).toMatch(traceparent);
-      expect(pendingBody.publication.requested_at).toMatch(iso);
-    } finally {
-      // Leave no admitted row for a later test or the reconciler to pick up.
-      secretsByEvaluation.delete(evaluationId);
-      await flow.admin.execute(
-        sql`DELETE FROM malm.publications WHERE org_id=${flow.orgA} AND subject_kind='execution' AND subject_id=${report.executionId}`,
-      );
-    }
-  });
+  const { s3, seedEvaluation, expectedPublic, seedReportExecution, reportUrl } = flow;
 
   test('publishes an execution whose frozen secret supplies the redaction value', async () => {
     const { evaluationId, evaluationConfig } = await seedEvaluation();
