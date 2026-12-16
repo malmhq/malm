@@ -16,3 +16,10 @@ export const actorFields = (principal: RequestPrincipal | undefined) => ({
   actor_kind: principal ? principal.actor.kind : 'anonymous',
   actor_id: principal ? principal.actor.id : undefined,
 });
+
+declare module 'fastify' {
+  // `@fastify/otel` already adds fields to this interface, which turns on excess-property checks for route config.
+  interface FastifyContextConfig {
+    access?: string;
+  }
+}
