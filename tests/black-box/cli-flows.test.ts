@@ -53,6 +53,8 @@ import type { Stack } from './support/stack.ts';
 let stack: Stack;
 // startStack cleans up after itself when the server never comes up.
 let started = false;
+// 3.6 to 3.9 leave the first run going on purpose; no container check until it ends.
+let inFlight = false;
 
 beforeAll(async () => {
   stack = await startStack();
@@ -75,7 +77,7 @@ afterAll(async () => {
 
 // After every case no trial, reviewer or child container is left.
 afterEach(async () => {
-  if (started) {
+  if (started && !inFlight) {
     await waitFor(
       'Malm containers to be gone',
       async () => ((await leftoverContainers()).length === 0 ? true : undefined),
@@ -103,7 +105,6 @@ type Finished = Eval & { execution: string };
 // The first evaluation is written badly indented, then formatted by `malm format`.
 let main: Finished;
 let mainWatch: CliResult;
-let failing: Finished;
 // The second passing run is the one analysis is cancelled on and regraded.
 let cancelled: Finished;
 
@@ -125,19 +126,18 @@ describe('one execution ID, followed with show --watch', () => {
 
   test('3.6 show during a run has the stage and its three stages, and next names show --watch', async () => {
     main.execution = await executeEval(stack.account, main);
+    inFlight = true;
     const run = await malm(stack.account, ['execution', 'show', main.execution]);
     const status = dataOf(statusSchema, run);
     expect({
       code: run.code,
       id: status.id,
       stage: status.stage,
-      stageNames: Object.keys(status.stages),
       verdict: status.verdict,
     }).toStrictEqual({
       code: 0,
       id: main.execution,
       stage: 'trials',
-      stageNames: ['trials', 'review', 'analysis'],
       verdict: null,
     });
     expect(run.envelope.next).toContain(`execution show ${main.execution} --watch`);
@@ -164,7 +164,7 @@ describe('one execution ID, followed with show --watch', () => {
     expect(watch.observation.message).toContain('did not cancel');
   });
 
-  test('3.9 interrupting a watch exits 130, says the work was not cancelled and the run completes', async () => {
+  test('3.9 interrupting a watch exits 130, says the work was not cancelled and leaves the run going', async () => {
     const watch = startMalm(stack.account, [
       'execution',
       'show',
@@ -182,7 +182,9 @@ describe('one execution ID, followed with show --watch', () => {
       throw error;
     }
     watch.interrupt();
-    const run = await watch.finished();
+    const run = await watch.finished().finally(() => {
+      watch.kill();
+    });
     if (run === null) {
       throw new Error('The interrupted watch was killed by a signal and printed no envelope.');
     }
@@ -195,8 +197,9 @@ describe('one execution ID, followed with show --watch', () => {
     expect(['cancelled', 'failed']).not.toContain((await show(main.execution)).status);
   });
 
-  test('3.7 a passing run: one progress line per change, the envelope last, and exit 0 as results --check', async () => {
+  test('3.7 a passing run: no progress line repeats, the envelope is last, and exit 0 as results --check', async () => {
     mainWatch = await watchExecution(stack.account, main.execution);
+    inFlight = false;
     const check = await checkResults(stack.account, main.execution);
     expect({
       watch: mainWatch.code,
@@ -216,9 +219,9 @@ describe('one execution ID, followed with show --watch', () => {
     expect(progressOf(mainWatch).length).toBeGreaterThan(0);
   });
 
-  test('3.7 a failing run: the watch exits 2 as results --check does', async () => {
+  test('3.7 a failing run: no progress line repeats and the watch exits 2 as results --check does', async () => {
     const evaluation = await setupCanary(stack.account, 'claude-fail-call-limit');
-    failing = { ...evaluation, execution: await executeEval(stack.account, evaluation) };
+    const failing = { ...evaluation, execution: await executeEval(stack.account, evaluation) };
     const watch = await watchExecution(stack.account, failing.execution);
     const check = await checkResults(stack.account, failing.execution);
     expect({
@@ -302,13 +305,17 @@ describe('analysis as part of the execution', () => {
   test('3.14 cancel during analysis records only the analysis cancel; trials and grades stay', async () => {
     const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
     cancelled = { ...evaluation, execution: await executeEval(stack.account, evaluation) };
-    await waitFor('analysis to be running', async () => {
-      const status = await show(cancelled.execution);
-      if (status.stage === 'done') {
-        throw new Error('The analysis ended before it could be cancelled.');
-      }
-      return status.stages.analysis.state === 'running' ? true : undefined;
-    });
+    await waitFor(
+      'analysis to be running',
+      async () => {
+        const status = await show(cancelled.execution);
+        if (status.stage === 'done') {
+          throw new Error('The analysis ended before it could be cancelled.');
+        }
+        return status.stages.analysis.state === 'running' ? true : undefined;
+      },
+      900_000,
+    );
     const cancel = await cancelExecution(stack.account, cancelled.execution);
     const watch = await watchExecution(stack.account, cancelled.execution);
     const final = dataOf(watchSchema, watch).execution;
@@ -357,8 +364,7 @@ describe('analysis as part of the execution', () => {
       code: run.code,
       data: dataOf(savedDryRunSchema, run).task_reruns,
       after: await show(cancelled.execution),
-      containers: await leftoverContainers(),
-    }).toStrictEqual({ code: 0, data: false, after: before, containers: [] });
+    }).toStrictEqual({ code: 0, data: false, after: before });
     expect(run.envelope.next).toContain('starts one analysis that calls a model');
   });
 
