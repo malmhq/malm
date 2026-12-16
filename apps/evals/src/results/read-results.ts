@@ -7,7 +7,7 @@ import {
   reportHash,
 } from './html/state/report-state.ts';
 import type { ResultSelection } from './read-results.schema.ts';
-import { inspectRunOwner } from '../storage/execution-lock.ts';
+import { inspectExecutionOwner } from '../storage/execution-lock.ts';
 import { readAnalysisView } from './analysis/storage.ts';
 import { buildAnalysisTakeaway } from './analysis/input/facts.ts';
 import { scheduledTrialRecords } from './scheduled-trial-records.ts';
@@ -99,7 +99,7 @@ const readExecutionResult = async (
   const { directory, execution } = saved;
   assertExecutionBelongs(execution, evaluationId, selection);
   const savedTrials = await readResultTrials(directory, execution, revisions);
-  const owner = await inspectRunOwner(directory);
+  const owner = await inspectExecutionOwner(directory);
   const records = scheduledTrialRecords(execution, savedTrials, getExecutionTrials(execution));
   const sourceHashes = new Map<string, string>();
   const documentHashes = new Map<string, string>();

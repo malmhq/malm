@@ -13,7 +13,7 @@ const interfaceName = (config: AnalysisInput['config']) =>
     ? 'mcp'
     : config.interface.kind;
 
-const codingAgentSummaries = (
+const agentSummaries = (
   config: AnalysisInput['config'],
   trials: ResultsTrial[],
   identity: SourceIdentity,
@@ -53,7 +53,7 @@ export const buildResultsArtifact = (
       interface: interfaceName(input.config),
       candidate: { kind: first.candidate.kind, ...first.candidate.identity },
       summary: summarize(trials, identity),
-      coding_agents: codingAgentSummaries(input.config, trials, identity),
+      coding_agents: agentSummaries(input.config, trials, identity),
       scenarios: input.config.scenarios.map((scenario) => ({
         id: scenario.id,
         task: scenario.prompt,

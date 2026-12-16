@@ -53,7 +53,7 @@ const writeRequestFiles = async (input: ReviewExecutionInput, scratch: string) =
   await mkdir(join(scratch, 'request'), { mode: 0o700 });
   if (input.submissions) {
     await writeFile(
-      join(scratch, 'request/judgment-schema.json'),
+      join(scratch, 'request/review-schema.json'),
       JSON.stringify(input.submissions.schema),
       { mode: 0o600 },
     );

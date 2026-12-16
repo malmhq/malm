@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { candidate, config } from './rerun.fixture.ts';
-import { createEvalRun, finishEvalRun, readRunRecord } from '../storage/execution-storage.ts';
+import {
+  createEvalExecution,
+  finishEvalExecution,
+  readRunRecord,
+} from '../storage/execution-storage.ts';
 import { readTrialRecords, saveTrialRecord } from '../storage/trial-storage.ts';
 import { enumerateTrials } from './enumerate-trials.ts';
 import { createTrialLifecycleRecorder } from './harbor/record-trial-lifecycle.ts';
@@ -17,11 +21,11 @@ const savedExecution = async () => {
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
   });
-  const run = await createEvalRun({ config, candidate });
+  const run = await createEvalExecution({ config, candidate });
   for (const trial of enumerateTrials(run.record.execution_id, config)) {
     await saveTrialRecord(run.directory, trial);
   }
-  await finishEvalRun(run.directory, run.record, { status: 'completed' });
+  await finishEvalExecution(run.directory, run.record, { status: 'completed' });
   return {
     ...run,
     record: await readRunRecord(run.directory),

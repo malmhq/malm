@@ -11,7 +11,7 @@ import {
   independentJudgmentSubmissionSchema,
 } from '@malm/eval-contracts';
 import { loadAssignedTrials } from '../../grading/assigned/selection.ts';
-import { readAutomaticJudgeState } from '../../storage/review/read-automatic-state.ts';
+import { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { verifyReviewEvidence } from '../../grading/review/validate-review.ts';
 import { renderReviewPrompt } from '../../grading/review/render-prompt.ts';
@@ -23,11 +23,11 @@ import { assignedReviewSchema, type AssignedReview } from './assignment.schema.t
 type SavedExecution = Awaited<ReturnType<typeof loadAssignedTrials>>['run'];
 type SavedTrial = Awaited<ReturnType<typeof loadAssignedTrials>>['selected'][number]['trial'];
 type AssignedTrial = AssignedReview['trials'][number];
-type JudgmentState = z.infer<typeof automaticJudgmentStateSchema>;
+type AutomaticReviewState = z.infer<typeof automaticJudgmentStateSchema>;
 type AvailableSource = {
-  data: JudgmentState & {
-    checks: NonNullable<JudgmentState['checks']>;
-    snapshot: NonNullable<JudgmentState['snapshot']>;
+  data: AutomaticReviewState & {
+    checks: NonNullable<AutomaticReviewState['checks']>;
+    snapshot: NonNullable<AutomaticReviewState['snapshot']>;
   };
 };
 
@@ -35,7 +35,7 @@ const readAvailableSource = async (
   directory: string,
   options: { run: SavedExecution; trial: SavedTrial; assigned: AssignedTrial },
 ): Promise<AvailableSource> => {
-  const source = await readAutomaticJudgeState(directory, {
+  const source = await readAutomaticReviewState(directory, {
     execution: options.run,
     trial: options.trial,
     reference: options.assigned.source_state,
@@ -86,7 +86,7 @@ const verifySnapshot = async (
   return { snapshotDirectory, manifest, revision, id };
 };
 
-const queuedState = (source: JudgmentState, queuedAt: string): JudgmentState => {
+const queuedState = (source: AutomaticReviewState, queuedAt: string): AutomaticReviewState => {
   const data = structuredClone(source);
   data.status = 'queued';
   data.queued_at = queuedAt;

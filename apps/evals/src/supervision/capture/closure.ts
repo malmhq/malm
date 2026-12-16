@@ -117,7 +117,7 @@ const retainChecks = async ({ files, taskId, grade, prefix, state }: Closure) =>
   }
 };
 
-const assertJudgmentsCompleted = ({ grade, state }: Closure) => {
+const assertReviewsCompleted = ({ grade, state }: Closure) => {
   for (const review of grade?.reviews ?? []) {
     if (
       review.judgment &&
@@ -156,7 +156,7 @@ type StateReview = State['reviews'][number];
 type Attempt = z.infer<typeof reviewAttemptSchema>;
 type Accepted = Grade['reviews'][number]['judgment'] | undefined;
 
-const acceptedJudgment = (grade: Grade | null, review: StateReview): Accepted =>
+const acceptedReview = (grade: Grade | null, review: StateReview): Accepted =>
   grade?.reviews.find((item) => item.expectation_id === review.expectation_id)?.judgment;
 
 const attemptMatchesReview = (
@@ -185,7 +185,7 @@ const retainReviews = async (closure: Closure) => {
     if (!review.path.startsWith(prefix)) {
       throw trialCheckpointScopeInvalid();
     }
-    const accepted = acceptedJudgment(grade, review);
+    const accepted = acceptedReview(grade, review);
     const attempt = await files.json(review.path, reviewAttemptSchema, accepted?.sha256);
     if (
       !attemptMatchesReview(closure, review, attempt) ||
@@ -240,7 +240,7 @@ export const retainGrade = async (
   assertGradeBasis(closure);
   await retainSnapshot(closure);
   await retainChecks(closure);
-  assertJudgmentsCompleted(closure);
+  assertReviewsCompleted(closure);
   await retainReviews(closure);
   await retainReferences(closure);
   return { path: statePath, sha256: sha256(stateBody) };

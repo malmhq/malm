@@ -13,12 +13,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packageJudgeEvidence } from '../evidence/review/package-evidence.ts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { createReviewFixture } from './review.fixture.ts';
 
 test('snapshot inventory preserves capture gaps, sanitizes path metadata and refuses debrief aliases', async () => {
   const root = await mkdtemp(join(tmpdir(), 'review-evidence-'));
   try {
-    const fixture = await createJudgeFixture(join(root, 'home'));
+    const fixture = await createReviewFixture(join(root, 'home'));
     const trialId = 'scenario-0-coding-agent-0-repeat-1';
     const task = join(fixture.directory, 'evidence/harbor/invoice-case-0/steps/task');
     await writeFile(join(task, 'agent/dump-known-secret.txt'), 'known-secret');

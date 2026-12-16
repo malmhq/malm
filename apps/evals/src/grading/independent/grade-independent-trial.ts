@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { judgeStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
+import type { reviewStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
 import { v4 as randomUUID } from 'uuid';
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -20,10 +20,10 @@ import {
   type FrozenEvidence,
   type GradeBasis,
   type GradingContext,
-  type JudgeState,
+  type ReviewState,
   type Scenario,
 } from './grade-reviews.ts';
-import { readAutomaticJudgeState } from '../../storage/review/read-automatic-state.ts';
+import { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { verifyReviewEvidence } from '../review/validate-review.ts';
@@ -138,7 +138,7 @@ const unavailableFindings = (scenario: Scenario): Grade['checks']['findings'] =>
     },
   }));
 
-const isTerminal = (run: EvalRunRecord, trial: TrialRecord, state: JudgeState | null): boolean =>
+const isTerminal = (run: EvalRunRecord, trial: TrialRecord, state: ReviewState | null): boolean =>
   run.status !== 'running' ||
   (state
     ? ['error', 'cancelled', 'completed'].includes(state.status)
@@ -153,7 +153,7 @@ const pinnedRevision = (assigned: Pick<Grade, 'grade_id' | 'created_at'> | undef
         created_at: gradeSchema.shape.created_at.parse(assigned.created_at),
       };
 
-const initialLimitations = (state: JudgeState | null, source: { status: string }): string[] =>
+const initialLimitations = (state: ReviewState | null, source: { status: string }): string[] =>
   [
     state?.error ??
       (source.status !== 'available' ? 'No current independent review state was retained.' : ''),
@@ -164,7 +164,7 @@ type IndependentGrading = {
   run: EvalRunRecord;
   trial: TrialRecord;
   revision?: Pick<Grade, 'grade_id' | 'created_at'> | undefined;
-  judgeState?: z.infer<typeof judgeStateReferenceSchema> | undefined;
+  reviewState?: z.infer<typeof reviewStateReferenceSchema> | undefined;
 };
 
 const frozenFor = (context: GradingContext) => {
@@ -229,10 +229,10 @@ export const gradeIndependent = async (input: IndependentGrading) => {
   if (!scenario) {
     throw new Error('Independent grading requires the saved independent policy and scenario.');
   }
-  const source = await readAutomaticJudgeState(directory, {
+  const source = await readAutomaticReviewState(directory, {
     execution: run,
     trial,
-    reference: input.judgeState,
+    reference: input.reviewState,
   });
   const state = source.status === 'available' ? source.data : null;
   const grade = await buildGrade(

@@ -5,8 +5,8 @@ import {
   type TrialRecord,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import type { judgeStateReferenceSchema } from './state-reference.schema.ts';
-import { readAutomaticJudgeState } from './read-automatic-state.ts';
+import type { reviewStateReferenceSchema } from './state-reference.schema.ts';
+import { readAutomaticReviewState } from './read-automatic-state.ts';
 
 type Owner = 'live' | 'stopped' | 'unknown';
 type Summary = z.infer<typeof independentJudgingSummarySchema>;
@@ -55,7 +55,7 @@ export const readReviewProgress = async (
     execution: EvalRunRecord;
     trial: TrialRecord;
     owner: Owner;
-    reference?: z.infer<typeof judgeStateReferenceSchema> | undefined;
+    reference?: z.infer<typeof reviewStateReferenceSchema> | undefined;
   },
 ) => {
   const { execution, trial, owner, reference } = subject;
@@ -76,7 +76,7 @@ export const readReviewProgress = async (
   if (!required) {
     return { summary, recorded: false };
   }
-  const source = await readAutomaticJudgeState(directory, { execution, trial, reference });
+  const source = await readAutomaticReviewState(directory, { execution, trial, reference });
   if (source.status !== 'available') {
     summary.status = unavailableStatus(source.reason, execution, owner);
     summary.message =

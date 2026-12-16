@@ -4,7 +4,7 @@ import { reviewConcurrency } from '../grading/review/reviewer-policy.ts';
 import { prepareReviewRuntime } from '../execution/review/runtime/prepare-runtime.ts';
 import type { ReviewRuntime } from '../execution/review/review-runtime.schema.ts';
 import { createDiagnosticRedactor } from '../evidence/utils/diagnostic-redactor.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 import { reviewerSecrets } from './reviewer-access.ts';
 import { prepareReviewEvidence } from './prepare-review-evidence.ts';
 import { createReviewAttempt } from './review-attempt.ts';
@@ -12,7 +12,7 @@ import { runReviewWorker, type ReviewLoop, type TrialWork } from './review-trial
 
 type Selection = Awaited<ReturnType<typeof selectSavedReviews>>;
 
-const abortableOptions = (options: ReviewRunOptions): ReviewRunOptions => {
+const abortableOptions = (options: ReviewExecutionOptions): ReviewExecutionOptions => {
   const controller = new AbortController();
   return {
     ...options,
@@ -28,7 +28,7 @@ const abortableOptions = (options: ReviewRunOptions): ReviewRunOptions => {
 
 const collectSecrets = async (
   selection: Selection,
-  options: ReviewRunOptions,
+  options: ReviewExecutionOptions,
   environment: NodeJS.ProcessEnv,
 ) => [
   ...(await reviewerSecrets(selection, environment, options.planLogin)),
@@ -47,8 +47,8 @@ const effectiveConcurrency = (selection: Selection) =>
   );
 
 const runtimeLookup = (
-  options: ReviewRunOptions,
-  executionOptions: ReviewRunOptions,
+  options: ReviewExecutionOptions,
+  executionOptions: ReviewExecutionOptions,
 ): ReviewLoop['runtimeFor'] => {
   const runtimes = new Map<string, Promise<ReviewRuntime>>();
   return (reviewer) => {
@@ -110,7 +110,7 @@ const overallStatus = (loop: ReviewLoop) => {
 /** Execute selected reviews under the caller's execution ownership; never acquire a second execution lock. */
 export const executeReviews = async (
   selection: Selection,
-  options: ReviewRunOptions = {},
+  options: ReviewExecutionOptions = {},
   prepared?: Awaited<ReturnType<typeof prepareReviewEvidence>>,
 ) => {
   const executionOptions = abortableOptions(options);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { runRecordSchema } from '@malm/eval-contracts';
-import { createJudgeFixture } from '../review.fixture.ts';
+import { createReviewFixture } from '../review.fixture.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
 import { createTaskReviewQueue } from './task-reviews.ts';
 
@@ -12,7 +12,7 @@ test('a task snapshot that cannot be finalized reports its cause', async () => {
   const home = await mkdtemp(join(tmpdir(), 'review-snapshot-error-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     const trial = (await readTrialRecords(fixture.directory))[0];
     expect.assert(trial?.harbor_directory);
     trial.status = 'completed';

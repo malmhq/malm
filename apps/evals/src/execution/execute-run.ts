@@ -10,7 +10,7 @@ import type {
   taskEnforcementSchema,
 } from '@malm/eval-contracts';
 import { prepareExecutionEnvironment } from './assigned/environment.ts';
-import type { createEvalRun, EvalRunRecord } from '../storage/execution-storage.ts';
+import type { createEvalExecution, EvalRunRecord } from '../storage/execution-storage.ts';
 import { pinRedactionValues } from '../storage/io/redaction.ts';
 import { saveTrialRecord } from '../storage/trial-storage.ts';
 import { getExecutionTrials } from './enumerate-trials.ts';
@@ -24,7 +24,7 @@ import type { ResultArtifacts } from '../results/write-result-artifacts.ts';
 import { describeExecutionError, evalErrors, EvaluationError, RuntimeExitError } from './errors.ts';
 import type { ExecutionProgress } from './execute.schema.ts';
 import { assignedAttempts, executionConcurrency } from './assigned/work.ts';
-import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-run.ts';
+import { createAutomaticReviewCoordinator } from '../review/automatic/coordinate-run.ts';
 import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
@@ -62,7 +62,7 @@ export type ExecuteOptions = {
 export type ExecutionState = {
   evaluationDirectory: string;
   config: EvalConfig;
-  execution: Awaited<ReturnType<typeof createEvalRun>>;
+  execution: Awaited<ReturnType<typeof createEvalExecution>>;
   options: ExecuteOptions;
   concurrency: number;
   scheduled: TrialRecord[];
@@ -75,7 +75,7 @@ export type ExecutionState = {
   gradeQueue: Promise<void>;
   secrets: string[];
   secondaryErrors: RunError[];
-  review: ReturnType<typeof createAutomaticJudgeCoordinator> | undefined;
+  review: ReturnType<typeof createAutomaticReviewCoordinator> | undefined;
   prepared: Awaited<ReturnType<typeof prepareExecutionEnvironment>> | undefined;
   progress: (stage: Parameters<ExecutionProgress>[0]) => void;
   checkCancellation: () => void;
@@ -255,7 +255,7 @@ const startHarbor = async (
     ...prepared.configuredEnvironment,
     ...prepared.environment,
   };
-  run.review = createAutomaticJudgeCoordinator({
+  run.review = createAutomaticReviewCoordinator({
     run: execution,
     concurrency: run.concurrency,
     secrets: run.secrets,
@@ -307,7 +307,7 @@ const handleLaunchFailure = (run: ExecutionState, error: unknown) => {
 export const executeEvaluation = async (input: {
   evaluationDirectory: string;
   config: EvalConfig;
-  execution: Awaited<ReturnType<typeof createEvalRun>>;
+  execution: Awaited<ReturnType<typeof createEvalExecution>>;
   options: ExecuteOptions;
 }): Promise<EvalRunRecord & ResultArtifacts> => {
   const run = createExecutionState(input);

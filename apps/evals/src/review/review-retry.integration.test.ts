@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { executeReviews } from './review-saved-trials.ts';
-import { createJudgeFixture, writeReviewFixtureJson } from './review.fixture.ts';
+import { createReviewFixture, writeReviewFixtureJson } from './review.fixture.ts';
 
 const runtime = {
   image_id: 'controlled-backend',
@@ -24,21 +24,21 @@ const submitted = (line: number) => reviewFor('invoice-status', line);
 
 const trial = 'scenario-0-coding-agent-0-repeat-1';
 const withFixture = async (
-  run: (fixture: Awaited<ReturnType<typeof createJudgeFixture>>) => Promise<void>,
+  run: (fixture: Awaited<ReturnType<typeof createReviewFixture>>) => Promise<void>,
 ) => {
   const home = await mkdtemp(join(tmpdir(), 'review-retry-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    await run(await createJudgeFixture(home));
+    await run(await createReviewFixture(home));
   } finally {
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
   }
 };
 
-const environment = { JUDGE_TEST_KEY: 'fixture-credential' };
+const environment = { REVIEW_TEST_KEY: 'fixture-credential' };
 const selectTrial = (fixture: Parameters<Parameters<typeof withFixture>[0]>[0]) =>
-  selectSavedReviews(fixture.runId, {
+  selectSavedReviews(fixture.executionId, {
     trials: [trial],
     codingAgent: 'claude',
     model: 'fixture-model',

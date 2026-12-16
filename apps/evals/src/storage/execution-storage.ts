@@ -35,7 +35,7 @@ export const evaluationRoot = (evaluationId: string): string => {
   return join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations', evaluationId);
 };
 
-export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise<void> => {
+export const saveExecutionRecord = async (path: string, value: EvalRunRecord): Promise<void> => {
   const parsed = runRecordSchema.parse(value);
   const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
@@ -68,7 +68,7 @@ export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise
   await atomicFile(path, `${JSON.stringify(parsed, null, 2)}\n`, true);
 };
 
-type CreateEvalRunInput = {
+type CreateEvalExecutionInput = {
   config: EvalConfig;
   candidate: PreparedEvalCandidate;
   authMethod?: EvalAuthMethod;
@@ -125,7 +125,7 @@ const claimPreallocatedDirectory = async (
   }
 };
 
-const createRunDirectories = async (
+const createExecutionDirectories = async (
   directory: string,
   harborDirectory: string,
   executionId: string,
@@ -150,7 +150,11 @@ const createRunDirectories = async (
   }
 };
 
-const newRunRecord = (input: CreateEvalRunInput, executionId: string, harborDirectory: string) =>
+const newExecutionRecord = (
+  input: CreateEvalExecutionInput,
+  executionId: string,
+  harborDirectory: string,
+) =>
   runRecordSchema.parse({
     execution_id: executionId,
     evaluation_id: input.config.evaluation_id,
@@ -168,13 +172,13 @@ const newRunRecord = (input: CreateEvalRunInput, executionId: string, harborDire
     harbor_directory: harborDirectory,
   });
 
-const newExecutionId = (input: CreateEvalRunInput) =>
+const newExecutionId = (input: CreateEvalExecutionInput) =>
   runRecordSchema.shape.execution_id.parse(
     input.assignment?.execution_id ??
       `eval-${new Date().toISOString().replaceAll(/[:.]/gu, '').replace('Z', '')}-${randomUUID().slice(0, 8)}`,
   );
 
-const prepareRunDirectory = async (directory: string, input: CreateEvalRunInput) => {
+const prepareExecutionDirectory = async (directory: string, input: CreateEvalExecutionInput) => {
   if (!isAbsolute(directory)) {
     throw new Error('Execution workspace must be an absolute path.');
   }
@@ -187,20 +191,20 @@ const prepareRunDirectory = async (directory: string, input: CreateEvalRunInput)
   await syncDirectory(dirname(directory));
 };
 
-export const createEvalRun = async (
-  input: CreateEvalRunInput,
+export const createEvalExecution = async (
+  input: CreateEvalExecutionInput,
 ): Promise<{ directory: string; record: EvalRunRecord }> => {
   const executionId = newExecutionId(input);
   const directory =
     input.assignment?.directory ??
     join(evaluationRoot(input.config.evaluation_id), 'executions', executionId);
-  await prepareRunDirectory(directory, input);
+  await prepareExecutionDirectory(directory, input);
   // Execution inputs stay separate from evidence written directly by Harbor and Docker.
   const harborDirectory = join(directory, 'evidence', 'harbor');
-  await createRunDirectories(directory, harborDirectory, executionId);
-  const record = newRunRecord(input, executionId, harborDirectory);
+  await createExecutionDirectories(directory, harborDirectory, executionId);
+  const record = newExecutionRecord(input, executionId, harborDirectory);
   try {
-    await saveRunRecord(join(directory, 'execution.json'), record);
+    await saveExecutionRecord(join(directory, 'execution.json'), record);
   } catch (error) {
     const fallback = evalErrors.runRecordCreationFailed(executionId, directory);
     throw new EvaluationError(
@@ -222,7 +226,7 @@ export const readRunRecord = async (directory: string): Promise<EvalRunRecord> =
   }
 };
 
-export const finishEvalRun = async (
+export const finishEvalExecution = async (
   directory: string,
   record: EvalRunRecord,
   result: Pick<EvalRunRecord, 'status' | 'failure'>,
@@ -232,11 +236,11 @@ export const finishEvalRun = async (
     ...result,
     finished_at: new Date().toISOString(),
   };
-  await saveRunRecord(join(directory, 'execution.json'), completed);
+  await saveExecutionRecord(join(directory, 'execution.json'), completed);
   return completed;
 };
 
-const readStoredRun = async (directory: string, evaluationId: string) => {
+const readStoredExecution = async (directory: string, evaluationId: string) => {
   const record = await readRunRecord(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
       return null;
@@ -253,7 +257,7 @@ const readStoredRun = async (directory: string, evaluationId: string) => {
 };
 
 /** Locate one retained run without requiring its original workspace. */
-export const findEvalRun = async (executionId: string) => {
+export const findEvalExecution = async (executionId: string) => {
   if (!runRecordSchema.shape.execution_id.safeParse(executionId).success) {
     throw new Error('Use an exact saved execution ID.');
   }
@@ -268,7 +272,7 @@ export const findEvalRun = async (executionId: string) => {
   );
   const matches = [];
   for (const entry of entries.filter((entry) => entry.isDirectory())) {
-    const found = await readStoredRun(
+    const found = await readStoredExecution(
       join(root, entry.name, 'executions', executionId),
       entry.name,
     );

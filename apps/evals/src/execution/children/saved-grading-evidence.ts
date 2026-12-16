@@ -39,9 +39,13 @@ const keepReviewFiles = async (source: Source, reviewPath: string, keep: Set<str
   }
 };
 
-export const keepJudgeState = async (source: Source, judgeStatePath: string, keep: Set<string>) => {
-  keep.add(judgeStatePath);
-  const bytes = await source.read(judgeStatePath);
+export const keepReviewState = async (
+  source: Source,
+  reviewStatePath: string,
+  keep: Set<string>,
+) => {
+  keep.add(reviewStatePath);
+  const bytes = await source.read(reviewStatePath);
   if (!bytes || bytes.length > oneMiB) {
     throw new Error('Saved independent review state is missing or oversized.');
   }

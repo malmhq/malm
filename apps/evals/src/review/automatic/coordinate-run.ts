@@ -92,7 +92,7 @@ const releaseModel = async (
 };
 
 /** One coordinator under the caller's run lock; handoffs wait for capture, never for model work. */
-export const createAutomaticJudgeCoordinator = (input: {
+export const createAutomaticReviewCoordinator = (input: {
   run: AdmissionState['run'];
   concurrency: number;
   environment: NodeJS.ProcessEnv;

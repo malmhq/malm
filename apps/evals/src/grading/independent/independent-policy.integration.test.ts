@@ -8,7 +8,7 @@ import {
   reviewAttemptSchema,
   judgeEvidenceManifestSchema,
 } from '@malm/eval-contracts';
-import { createJudgeFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
+import { createReviewFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
 import { saveGrade } from '../../storage/grade-storage.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
@@ -19,7 +19,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
   const home = await mkdtemp(join(tmpdir(), 'independent-citations-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     const trial = (await readTrialRecords(fixture.directory))[0];
     expect.assert(trial);
     const scenario = fixture.config.scenarios.find((entry) => entry.id === trial.scenario_id);
@@ -44,7 +44,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
     const sourceSha = evidenceDigest(sourceText);
     const manifest = judgeEvidenceManifestSchema.parse({
       version: 2,
-      execution_id: fixture.runId,
+      execution_id: fixture.executionId,
       trial_id: trial.trial_id,
       limitations: [],
       sources: [
@@ -102,7 +102,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
         policy_version: 'independent-v1',
         judgment_id: reviewId,
         attempt_id: attemptId,
-        execution_id: fixture.runId,
+        execution_id: fixture.executionId,
         trial_id: trial.trial_id,
         expectation_id: expectation.id,
         expectation: expectation.text,
@@ -136,7 +136,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
     const storedGrade = (gradeId: string, createdAt: string, attemptSha: string) =>
       gradeSchema.parse({
         grade_id: gradeId,
-        execution_id: fixture.runId,
+        execution_id: fixture.executionId,
         trial_id: trial.trial_id,
         created_at: createdAt,
         grader: { name: 'independent-interface-checks', version: '1.0.0' },
@@ -180,7 +180,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
     await saveGrade(fixture.directory, control);
     const readTrial = async () => {
       const results = await readResults(fixture.config.evaluation_id, {
-        execution_id: fixture.runId,
+        execution_id: fixture.executionId,
       });
       return results.executions[0]?.trials.find((entry) => entry.trial.trial_id === trial.trial_id);
     };

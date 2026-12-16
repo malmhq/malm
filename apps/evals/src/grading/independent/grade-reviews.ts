@@ -8,13 +8,13 @@ import {
   type TrialRecord,
   type JudgeEvidenceManifest,
 } from '@malm/eval-contracts';
-import type { readAutomaticJudgeState } from '../../storage/review/read-automatic-state.ts';
+import type { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { validateReviewAgainstManifest } from '../review/validate-review.ts';
 
-export type JudgeState = Extract<
-  Awaited<ReturnType<typeof readAutomaticJudgeState>>,
+export type ReviewState = Extract<
+  Awaited<ReturnType<typeof readAutomaticReviewState>>,
   { status: 'available' }
 >['data'];
 export type Scenario = EvalRunRecord['config']['scenarios'][number];
@@ -26,7 +26,7 @@ export type GradingContext = {
   run: EvalRunRecord;
   trial: TrialRecord;
   scenario: Scenario;
-  state: JudgeState | null;
+  state: ReviewState | null;
   terminal: boolean;
   limitations: string[];
 };

@@ -20,7 +20,7 @@ import {
   type Session,
   type TrialWork,
 } from './finish-trial-attempt.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 
 const reviewerCredential = (
   session: Session,
@@ -219,7 +219,7 @@ const writeReviewerLogs = async (
 export const runTrialAttempts = async (input: {
   works: TrialWork[];
   selection: Selection;
-  options: ReviewRunOptions;
+  options: ReviewExecutionOptions;
   prepareRuntime: (reviewer: TrialWork['record']['reviewer']) => Promise<ReviewRuntime>;
   redact: (value: string) => string;
   persist: (index: number, attempt: ReviewAttempt) => Promise<void>;

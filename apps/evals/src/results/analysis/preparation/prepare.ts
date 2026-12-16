@@ -21,10 +21,10 @@ import type {
   ResultsTrial,
   RunRecord,
   SourceIdentity,
-  TrialRun,
+  TrialExecution,
 } from './prepare/types.ts';
 
-const projectRetainedTrials = async (input: AnalysisInput, run: TrialRun) => {
+const projectRetainedTrials = async (input: AnalysisInput, run: TrialExecution) => {
   const trials: ResultsTrial[] = [];
   let first: RunRecord | undefined;
   for (const capture of input.trials) {
@@ -68,7 +68,7 @@ export const prepareAnalysis = async (input: AnalysisInput) => {
   const projection = join(input.directory, 'projection');
   await mkdir(projection, { recursive: true, mode: 0o700 });
   const collected: Collected = { documents: [], omissions: [] };
-  const run: TrialRun = {
+  const run: TrialExecution = {
     config: input.config,
     directory: input.directory,
     identity,

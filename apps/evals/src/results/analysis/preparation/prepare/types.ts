@@ -49,7 +49,7 @@ export interface TrialSource {
   read: ReadSource;
 }
 
-export interface TrialRun {
+export interface TrialExecution {
   config: AnalysisInput['config'];
   directory: string;
   identity: SourceIdentity;

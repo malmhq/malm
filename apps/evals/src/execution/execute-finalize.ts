@@ -1,5 +1,5 @@
 import type { EvalRunRecord } from '../storage/execution-storage.ts';
-import { finishEvalRun } from '../storage/execution-storage.ts';
+import { finishEvalExecution } from '../storage/execution-storage.ts';
 import { gradeSavedTrial } from '../grading/grade-saved-trial.ts';
 import { writeResultArtifacts, type ResultArtifacts } from '../results/write-result-artifacts.ts';
 import { finalizeTrials } from './finalize-trials.ts';
@@ -128,7 +128,7 @@ export const persistExecution = async (
   ];
   let saved: EvalRunRecord;
   try {
-    saved = await finishEvalRun(execution.directory, execution.record, {
+    saved = await finishEvalExecution(execution.directory, execution.record, {
       status: run.status,
       ...(run.failure ? { failure: run.failure } : {}),
     });

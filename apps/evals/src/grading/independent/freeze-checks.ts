@@ -137,7 +137,7 @@ const gradeFrozen = (
     task_outcome: handoff.outcome,
     evidence_sha256: input.snapshot.sha256,
     checks: gradeTrial({
-      runId: input.run.execution_id,
+      executionId: input.run.execution_id,
       trialId: input.trial.trial_id,
       scenario,
       observations,
