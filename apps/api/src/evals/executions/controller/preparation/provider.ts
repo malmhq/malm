@@ -6,7 +6,7 @@ import { isLocalSandbox } from '@malm/contracts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import {
   providerKeyPath,
-  readSandboxProviderKey,
+  readSandboxCredentials,
   removeProviderKeyFile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
@@ -29,7 +29,7 @@ export const providerPreparation = async ({
   if (isLocalSandbox(selection.provider)) {
     return undefined;
   }
-  const providerKey = await readSandboxProviderKey({
+  const credentials = await readSandboxCredentials({
     config,
     pool,
     orgId: scope.org_id,
@@ -48,7 +48,7 @@ export const providerPreparation = async ({
     session_id: randomUUID(),
     python: config.CONTROLLER_PYTHON,
   });
-  await writeProviderKeyFile(directory, providerKey);
+  await writeProviderKeyFile(directory, credentials);
   // A requeue after a controller crash finds and stops this sandbox by these labels.
   await writeFile(
     join(directory, providerPreparationRecord),

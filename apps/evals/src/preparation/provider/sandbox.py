@@ -141,7 +141,7 @@ async def main_async(request):
 
 
 if __name__ == '__main__':
-    key = ''
+    credentials = {}
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
         if len(raw) > MAX_INPUT:
@@ -149,16 +149,17 @@ if __name__ == '__main__':
         request = json.loads(raw)
         if request['operation'] not in OPERATIONS:
             raise ValueError('Unknown provider preparation operation.')
-        key = Path(request['key_file']).read_text().strip()
-        if not key:
+        credentials = json.loads(Path(request['key_file']).read_text())
+        if not credentials:
             raise ValueError('The provider key file holds no value.')
-        for variable in load_environment_module(request['sandbox_provider'])[0].key_env:
-            os.environ[variable] = key
+        os.environ.update(credentials)
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
         print(json.dumps({'error': 'Preparation was cancelled; its sandbox was deleted.'}), file=sys.stderr)
         sys.exit(130)
     except Exception as error:  # noqa: BLE001 - the helper reports every runtime failure.
-        message = str(error).replace(key, '[redacted]') if key else str(error)
+        message = str(error)
+        for value in credentials.values():
+            message = message.replace(value, '[redacted]')
         print(json.dumps({'error': message[-8192:]}), file=sys.stderr)
         sys.exit(1)

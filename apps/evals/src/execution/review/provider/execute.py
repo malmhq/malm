@@ -41,10 +41,10 @@ def load_environment_module(name):
 
 
 def read_provider_key(path):
-    key = Path(path).read_text().strip()
-    if not key:
+    credentials = json.loads(Path(path).read_text())
+    if not credentials:
         raise ValueError('The provider key file holds no value.')
-    return key
+    return credentials
 
 
 def write_definition(directory, dockerfile, files):
@@ -243,20 +243,21 @@ async def main_async(request):
 
 
 if __name__ == '__main__':
-    key = ''
+    credentials = {}
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
         if len(raw) > MAX_INPUT:
             raise ValueError('The provider review request exceeds its bound.')
         request = json.loads(raw)
-        key = read_provider_key(request['key_file'])
-        for variable in load_environment_module(request['sandbox_provider'])[0].key_env:
-            os.environ[variable] = key
+        credentials = read_provider_key(request['key_file'])
+        os.environ.update(credentials)
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
         # The controller's TypeScript side writes the one, redacted, failure record.
         sys.exit(130)
     except Exception as error:  # noqa: BLE001 - the helper reports every runtime failure.
-        message = str(error).replace(key, '[redacted]') if key else str(error)
+        message = str(error)
+        for value in credentials.values():
+            message = message.replace(value, '[redacted]')
         print(json.dumps({'error': message[-8192:]}), file=sys.stderr)
         sys.exit(1)

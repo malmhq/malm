@@ -14,8 +14,7 @@ import { readControllerFact, saveControllerFact } from '../state.ts';
 import { controllerDeliveredKeyFactSchema as deliveredKeyFactSchema } from '../credentials.schema.ts';
 import {
   providerKeyPath,
-  readSandboxProviderKey,
-  sandboxProviderKeyEnv,
+  readSandboxCredentials,
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
@@ -33,7 +32,7 @@ const providerModelRule = async ({
   scope,
   member,
   sandbox,
-  providerKey,
+  providerCredentials,
   signal,
 }: {
   config: ExecutionControllerConfig;
@@ -41,7 +40,7 @@ const providerModelRule = async ({
   scope: ControllerScope;
   member: RuntimeMember;
   sandbox: SandboxSelection;
-  providerKey: string;
+  providerCredentials: Record<string, string>;
   signal: AbortSignal;
 }): Promise<ProviderRuntime['modelSecret']> => {
   const secret = await controllerModelSecret({
@@ -55,7 +54,7 @@ const providerModelRule = async ({
     orgId: scope.org_id,
     sandbox,
     secret,
-    providerKey,
+    providerCredentials,
     signal,
   });
   return { name, ...modelProxyRule(secret.provider) };
@@ -127,7 +126,7 @@ export const readDeliveredSecrets = async (root: string) => {
 
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may
- * create anything. The key is read here, written root-only for the helper, and kept in
+ * create anything. The variables are read here, written root-only for the helper, and kept in
  * this process; it never enters a stored record.
  */
 export const prepareProviderRuntime = async ({
@@ -147,22 +146,24 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
-  const keyEnv = sandboxProviderKeyEnv(selection.provider);
   // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
   const delivery = evalAgentDelivery(member.agent, { headerProxy: profile.keepsKeyOut });
-  const key =
-    keyEnv === null
-      ? ''
-      : await readSandboxProviderKey({ config, pool, orgId: scope.org_id, selection });
+  const credentials = await readSandboxCredentials({
+    config,
+    pool,
+    orgId: scope.org_id,
+    selection,
+  });
+  const hasCredentials = Object.keys(credentials).length > 0;
   const modelSecret =
-    delivery === 'proxy' && key
+    delivery === 'proxy' && hasCredentials
       ? await providerModelRule({
           config,
           pool,
           scope,
           member,
           sandbox: selection,
-          providerKey: key,
+          providerCredentials: credentials,
           signal: shutdown,
         })
       : undefined;
@@ -174,9 +175,11 @@ export const prepareProviderRuntime = async ({
     delivery,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.
-  launchSecretValues.push(...[key, delivered].filter((value) => value !== ''));
+  launchSecretValues.push(
+    ...[...Object.values(credentials), delivered].filter((value) => value !== ''),
+  );
   await recordDeliveredModelKey(member.root, delivered);
-  const keyFile = key ? providerKeyPath(member.root) : undefined;
+  const keyFile = hasCredentials ? providerKeyPath(member.root) : undefined;
   const launch = await prepareProviderLaunch({
     config,
     pool,
@@ -187,16 +190,15 @@ export const prepareProviderRuntime = async ({
     keyFile,
     work: member.work,
   });
-  if (key) {
+  if (hasCredentials) {
     // The intent names the path first, so a crash never leaves an unreferenced key.
-    await writeProviderKeyFile(member.root, key);
+    await writeProviderKeyFile(member.root, credentials);
   }
   member.launch = launch;
   return {
     name: selection.provider,
     environment: profile.environment,
-    keyEnv,
-    key,
+    credentials,
     labels: launch.intent.labels,
     ...(modelSecret ? { modelSecret } : {}),
     ...(delivered ? { deliveredModelKey: delivered } : {}),

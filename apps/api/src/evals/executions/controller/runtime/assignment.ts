@@ -31,9 +31,8 @@ export type RuntimePlan = {
     name: string;
     labels: Record<string, string>;
     modelSecret?: ProviderModelSecret;
-    /** The provider SDK's key variable and value, passed only to the local Harbor child. */
-    keyEnv?: string | null;
-    key?: string;
+    /** The provider SDK's variables, passed only to the local Harbor child. */
+    credentials: Record<string, string>;
     /** The real model key a proxy-less sandbox holds, redacted from every output. */
     deliveredModelKey?: string;
   };
@@ -132,12 +131,12 @@ const runtimeProfile = ({ first, members }: RuntimePlan) => ({
   effective_concurrency: members.size,
 });
 
-/** A provider's key is passed only to its local Harbor child, never stored in the assignment. */
+/** A provider's variables are passed only to its local Harbor child, never stored in the assignment. */
 const runtimeProviderEnvironment = (plan: RuntimePlan) => {
   const { provider } = plan;
   return {
     ...runtimeEnvironment(plan),
-    ...(provider.keyEnv && provider.key ? { [provider.keyEnv]: provider.key } : {}),
+    ...provider.credentials,
   };
 };
 

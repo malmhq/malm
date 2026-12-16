@@ -7,12 +7,12 @@ import { measureControllerPhase, observeControllerAgent } from '../telemetry.ts'
 import type { RuntimeAssignment } from './assignment.ts';
 import type { RuntimeMember } from './members.ts';
 
-/** The provider a run drives; its key stays in this process and never enters a record. */
+/** The provider a run drives; its variables stay in this process and never enters a record. */
 export type ProviderRuntime = {
   name: string;
   environment: string;
-  keyEnv: string | null;
-  key: string;
+  /** The variables its profile names, by name. */
+  credentials: Record<string, string>;
   labels: Record<string, string>;
   modelSecret?: ProviderModelSecret;
   /**
