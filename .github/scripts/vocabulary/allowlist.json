@@ -845,7 +845,7 @@
     "coding-agent": 2
   },
   "packages/eval-contracts/src/execution/enumerate-trials.ts": {
-    "coding-agent": 6
+    "coding-agent": 3
   },
   "packages/eval-contracts/src/execution/run-record.schema.ts": {
     "coding-agent": 2,
@@ -880,18 +880,18 @@
   },
   "packages/eval-contracts/src/platform/execution.schema.ts": {
     "coding-agent": 1,
-    "judge": 3,
+    "judge": 1,
     "judge-type": 1
   },
   "packages/eval-contracts/src/platform/grading/validate.ts": {
-    "judge": 6
+    "judge": 2
   },
   "packages/eval-contracts/src/platform/judging/capacity.ts": {
     "judge": 1
   },
   "packages/eval-contracts/src/platform/judging/validate.ts": {
-    "judge": 18,
-    "judge-type": 7
+    "judge": 13,
+    "judge-type": 1
   },
   "packages/eval-contracts/src/platform/rerun/compose.ts": {
     "judge": 3
@@ -922,8 +922,8 @@
     "judge": 6
   },
   "packages/eval-contracts/src/results/judgment.schema.ts": {
-    "judge": 13,
-    "judge-type": 15
+    "judge": 8,
+    "judge-type": 6
   },
   "packages/eval-contracts/src/results/verdict.ts": {
     "judge": 1
