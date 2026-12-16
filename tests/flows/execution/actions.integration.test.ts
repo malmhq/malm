@@ -1,3 +1,5 @@
+import type * as Files from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -31,6 +33,12 @@ import {
   withControllerAttempt,
 } from '../../../apps/api/src/evals/executions/controller/ownership.ts';
 import { requeueAttempt } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { ControllerOperationError } from '../../../apps/api/src/evals/executions/controller/diagnostics.ts';
+import { recordControllerLaunchFailure } from '../../../apps/api/src/evals/executions/controller/launch-failure.ts';
+import { recoverControllerAttempt } from '../../../apps/api/src/evals/executions/controller/recovery.ts';
+import { controllerAttemptDirectory } from '../../../apps/api/src/evals/executions/controller/runtime.ts';
+import { prepareProviderLaunch } from '../../../apps/api/src/evals/executions/controller/runtime/provider.ts';
+import { providerControl } from '../../../apps/api/src/evals/executions/controller/sandbox/provider-control.ts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { withDatabaseSession } from '../../../apps/api/src/database/connection.ts';
 import {
@@ -50,6 +58,21 @@ import {
   ensureApiRole,
   type SuiteDatabase,
 } from '../../support/disposable-postgres.fixture.ts';
+
+/** Controller facts must be root-owned, which a test user cannot create; only the uid is stubbed. */
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const files = await importOriginal<typeof Files>();
+  return {
+    ...files,
+    open: async (...args: Parameters<typeof Files.open>) => {
+      const handle = await files.open(...args);
+      const inspect = handle.stat.bind(handle);
+      return Object.assign(handle, {
+        stat: async () => Object.assign(await inspect(), { uid: 0 }),
+      });
+    },
+  };
+});
 
 // A dedicated disposable database. The suite migrates it and refuses an existing
 // `malm` schema.
@@ -1068,5 +1091,70 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
     ]);
     // It is offered again and the next claim takes it for a new controller.
     expect(await claimTrialAttempt(controllerDb, claim)).toStrictEqual(claimed);
+  });
+
+  test.each([
+    { code: 'TRIAL_PLAN_SECRET_MISSING', starts: 1, number: 41 },
+    { code: 'SANDBOX_START_TIMEOUT', starts: 3, number: 42 },
+  ])('a trial failing with $code ends after $starts start(s)', async ({ code, starts, number }) => {
+    const execution = id(number),
+      request = id(number + 100);
+    await insertExecution({
+      execution,
+      request,
+      status: 'queued',
+      queuedAttempt: true,
+      preparation: true,
+    });
+    const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-start-'));
+    const loop = {
+      config: controllerConfig({ CONTROLLER_STATE_DIRECTORY: directory }),
+      pool: controllerDb,
+      startFailures: new Map<string, number>(),
+    };
+    const find = vi.spyOn(providerControl, 'find').mockResolvedValue(null);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const outcomes: string[] = [];
+    try {
+      for (let start = 0; start < starts; start += 1) {
+        const scope = await claimTrialAttempt(controllerDb, {
+          org_id: org,
+          execution_id: execution,
+          trial_id: trial.trial_id,
+          attempt: 1,
+          request_id: request,
+          controller_id: controller,
+        });
+        expect.assert(scope);
+        const root = controllerAttemptDirectory(loop.config, scope);
+        await mkdir(root, { recursive: true });
+        await prepareProviderLaunch({
+          config: loop.config,
+          pool: controllerDb,
+          scope,
+          root,
+          signal: new AbortController().signal,
+          provider: 'docker',
+          keyFile: undefined,
+        });
+        await recordControllerLaunchFailure(loop.config, [scope], {
+          error: new ControllerOperationError(code, 'The trial could not start.'),
+        });
+        outcomes.push(await recoverControllerAttempt(loop, scope));
+      }
+    } finally {
+      find.mockRestore();
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+    expect(outcomes).toStrictEqual([
+      ...Array.from({ length: starts - 1 }, () => 'requeued'),
+      'released-unstarted',
+    ]);
+    const shown = await get(`/v1/orgs/${org}/executions/${execution}`);
+    expect(shown.json()).toMatchObject({
+      status: 'failed',
+      status_detail: { trial_failures: [{ trial_id: trial.trial_id, attempt: 1, code }] },
+    });
   });
 });

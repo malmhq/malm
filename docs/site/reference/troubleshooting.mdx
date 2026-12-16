@@ -78,7 +78,8 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
     the eval again.
 
-    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with
+    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. The trial fails
+    at once, and `malm execution show` names the cause. Submit again with
     `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
     means the saved Codex login expires too soon: run `codex login` again.
     `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one
