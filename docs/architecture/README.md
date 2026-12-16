@@ -45,9 +45,9 @@ flowchart LR
    The CLI reads results back through the API.
 
 Reviews and analysis run the same way: the controller runs the judge or analyst
-as a child of its own container, and that child uses the sandbox of the
-organization's choice — a container on the local Docker daemon, or a sandbox of
-the selected provider. The same API image also runs the report
+as a child of its own container, and that child runs in a sandbox of the
+selected provider only when that provider keeps the model key out (E2B,
+SlashInfra); otherwise in a container on the local Docker daemon. The same API image also runs the report
 publisher (`apps/api/src/evals/publication/runtime`) and database migrations.
 
 ## Packages

@@ -32,6 +32,7 @@ const runtimeFiles: [string, string][] = [
   ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],
   ['execution/harbor/harbor-providers.py', 'harbor-providers.py'],
   ['execution/harbor/harbor-provider-settings.py', 'harbor-provider-settings.py'],
+  ['execution/harbor/harbor-generic-environment.py', 'harbor-generic-environment.py'],
   ['execution/harbor/handoff/harbor-task-handoff.py', 'harbor-task-handoff.py'],
   ['execution/harbor/harbor-agents.py', 'harbor-agents.py'],
   ['agents/codex/mcp-readiness.mjs', 'codex-mcp-readiness.mjs'],
@@ -80,7 +81,7 @@ const providerFiles = async (): Promise<[string, string][]> => {
   );
 };
 
-const copyRuntimeFiles = async (directory: string) => {
+export const copyRuntimeFiles = async (directory: string) => {
   for (const [source, name] of [...runtimeFiles, ...(await providerFiles())]) {
     await copyFile(evaluationRuntimeFile(source), join(directory, name));
   }

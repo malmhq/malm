@@ -46,11 +46,22 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
     ) {
       continue;
     }
-    const found = await providerControl.find(config, {
-      provider: record.provider,
-      labels: record.labels,
-      keyFile,
-    });
+    // A provider that cannot find and delete leaves its sandbox to Harbor's own cleanup, unverified.
+    const canFind = sandboxProviderProfile(record.provider).canFindAndDelete;
+    if (!canFind) {
+      controllerLogger.warn({
+        event: 'controller_sandbox_leftover_unverified',
+        provider: record.provider,
+        labels: record.labels,
+      });
+    }
+    const found = canFind
+      ? await providerControl.find(config, {
+          provider: record.provider,
+          labels: record.labels,
+          keyFile,
+        })
+      : null;
     if (
       found &&
       !(await providerControl.kill(config, {
