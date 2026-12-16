@@ -87,7 +87,11 @@ const failTrial = (
       )
     ).rows[0];
     if (!held) {
-      throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller ownership changed.');
+      throw new ApiError({
+        status: 409,
+        code: 'TRIAL_SCOPE_STALE',
+        message: 'Controller ownership changed.',
+      });
     }
     await ensureControllerExecutionState(client, scope);
     await client.execute(

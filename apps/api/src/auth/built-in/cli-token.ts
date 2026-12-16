@@ -42,7 +42,11 @@ const newToken = (prefix: string) => `${prefix}${randomBytes(32).toString('base6
 
 /** An unknown, expired or revoked CLI credential; the CLI signs in again. */
 const invalidToken = () =>
-  new ApiError(401, 'ORG_CLI_TOKEN_INVALID', 'Run malm login to sign in again.');
+  new ApiError({
+    status: 401,
+    code: 'ORG_CLI_TOKEN_INVALID',
+    message: 'Run malm login to sign in again.',
+  });
 
 const invalidGrant = () =>
   new APIError('BAD_REQUEST', {

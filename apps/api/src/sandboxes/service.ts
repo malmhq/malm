@@ -51,14 +51,12 @@ export const sandboxSettings = async (
 
 const requireProvider = (provider: string) => {
   if (!isSandboxProvider(provider)) {
-    throw new ApiError(
-      400,
-      'SANDBOX_PROVIDER_UNKNOWN',
-      `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
-      {
-        hint: 'Run malm sandboxes use docker or malm sandboxes use <e2b|slashinfra> --secret <name>.',
-      },
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'SANDBOX_PROVIDER_UNKNOWN',
+      message: `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
+      hint: 'Run malm sandboxes use docker or malm sandboxes use <e2b|slashinfra> --secret <name>.',
+    });
   }
   return provider;
 };
@@ -70,26 +68,22 @@ const sandboxSecret = async (
 ) => {
   if (isLocalSandbox(provider)) {
     if (name !== undefined) {
-      throw new ApiError(
-        400,
-        'SANDBOX_SECRET_UNEXPECTED',
-        `${provider} is a local sandbox choice and takes no secret.`,
-        {
-          hint: 'Run malm sandboxes use docker without --secret.',
-        },
-      );
+      throw new ApiError({
+        status: 400,
+        code: 'SANDBOX_SECRET_UNEXPECTED',
+        message: `${provider} is a local sandbox choice and takes no secret.`,
+        hint: 'Run malm sandboxes use docker without --secret.',
+      });
     }
     return null;
   }
   if (name === undefined) {
-    throw new ApiError(
-      409,
-      'SANDBOX_SECRET_REQUIRED',
-      `${provider} needs the name of its sandbox secret.`,
-      {
-        hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_REQUIRED',
+      message: `${provider} needs the name of its sandbox secret.`,
+      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+    });
   }
   const [row] = await db
     .select({ id: secrets.id, use: secrets.use, status: secrets.status })
@@ -104,17 +98,18 @@ const sandboxSecret = async (
     });
   }
   if (row.use !== 'sandbox') {
-    throw new ApiError(
-      409,
-      'SANDBOX_SECRET_USE_INVALID',
-      `Secret ${name} has use ${row.use}; a provider sandbox needs a sandbox secret.`,
-      {
-        hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_USE_INVALID',
+      message: `Secret ${name} has use ${row.use}; a provider sandbox needs a sandbox secret.`,
+      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+    });
   }
   if (row.status !== 'active') {
-    throw new ApiError(409, 'SANDBOX_SECRET_DISABLED', `Secret ${name} is disabled.`, {
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_DISABLED',
+      message: `Secret ${name} is disabled.`,
       hint: 'Add a new sandbox secret and choose it with malm sandboxes use.',
     });
   }

@@ -13,11 +13,11 @@ import type { z } from 'zod';
 
 export const requireCompleteInputPlan = (plan: z.infer<typeof inputUploadPlanSchema>) => {
   if (plan.completed.length !== plan.files.length) {
-    throw new ApiError(
-      409,
-      'EVALUATION_INPUTS_INCOMPLETE',
-      'Upload every declared file before completing inputs.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_INPUTS_INCOMPLETE',
+      message: 'Upload every declared file before completing inputs.',
+    });
   }
   return plan;
 };
@@ -66,11 +66,11 @@ export const commitInputManifest = async (
     !uploadRows[0] ||
     uploadRows[0].completed_at
   ) {
-    throw new ApiError(
-      409,
-      'EVALUATION_REVISION_CONFLICT',
-      'Evaluation changed during verification.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_REVISION_CONFLICT',
+      message: 'Evaluation changed during verification.',
+    });
   }
   requireCompleteInputPlan(inputUploadPlanSchema.parse(state));
   await client
@@ -146,7 +146,7 @@ const declaredUploadFile = (
   const plan = storedPlan(upload?.state);
   const entry = plan?.files[params.index];
   if (!upload || upload.completed_at || !plan || !entry || plan.id !== params.planId) {
-    throw new ApiError(404, 'NOT_FOUND', 'Declared file not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Declared file not found.' });
   }
   return { plan, entry };
 };
@@ -157,7 +157,11 @@ const requireOpenCurrentPlan = (plan: z.infer<typeof inputUploadPlanSchema>, rev
     Date.parse(plan.expires_at) <= Date.now() ||
     plan.revision !== revision
   ) {
-    throw new ApiError(409, 'EVALUATION_UPLOAD_CLOSED', 'Upload plan is closed or stale.');
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_UPLOAD_CLOSED',
+      message: 'Upload plan is closed or stale.',
+    });
   }
 };
 
@@ -172,7 +176,7 @@ export const reserveInputUpload = async (
     .from(evaluations)
     .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, params.evaluationId)));
   if (!rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   const uploadsRows = await client
     .select({ state: uploads.state, completed_at: uploads.completed_at })
@@ -202,10 +206,14 @@ export const createInputPlan = async (
     .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, evaluationId)))
     .for('update');
   if (!current.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   if (current[0]?.revision !== body.expected_revision) {
-    throw new ApiError(409, 'EVALUATION_REVISION_CONFLICT', 'Evaluation has changed.');
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_REVISION_CONFLICT',
+      message: 'Evaluation has changed.',
+    });
   }
   const open = await client
     .select({ state: uploads.state })
@@ -222,7 +230,10 @@ export const createInputPlan = async (
     ({ state }) => state?.state === 'open' && Date.parse(state.expires_at) > Date.now(),
   );
   if (active?.state) {
-    throw new ApiError(409, 'EVALUATION_UPLOAD_ACTIVE', 'Finish the current upload plan first.', {
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_UPLOAD_ACTIVE',
+      message: 'Finish the current upload plan first.',
       details: { upload_id: active.state.id },
     });
   }
@@ -247,7 +258,7 @@ export const readUploadPlan = async (client: Transaction, org: Organization, upl
     .from(uploads)
     .where(and(eq(uploads.org_id, org.id), eq(uploads.id, uploadId)));
   if (!row?.state) {
-    throw new ApiError(404, 'NOT_FOUND', 'Upload plan not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Upload plan not found.' });
   }
   return { evaluationId: row.evaluation_id, plan: inputUploadPlanSchema.parse(row.state) };
 };
@@ -262,11 +273,11 @@ export const readCurrentInputs = async (
     .from(evaluations)
     .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, context.evaluationId)));
   if (!rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   const row = inputReferenceRowSchema.parse(rows[0]);
   if (!row.inputs || row.inputs.revision !== row.revision) {
-    throw new ApiError(404, 'NOT_FOUND', 'Current inputs not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Current inputs not found.' });
   }
   return row.inputs;
 };

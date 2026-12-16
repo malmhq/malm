@@ -135,7 +135,13 @@ beforeAll(async () => {
             actor: { kind: 'api-key', id: 'fixture-key' },
             org_id: externalOrg,
           })
-        : Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.')),
+        : Promise.reject(
+            new ApiError({
+              status: 401,
+              code: 'ORG_API_KEY_INVALID',
+              message: 'Invalid test credential.',
+            }),
+          ),
     storage: { store, bucket },
     browserReport: {
       authenticate: async (request) => ({ session, state: await authenticate(request) }),
@@ -341,7 +347,9 @@ test('unknown analysis, foreign organization and missing output are the same bro
   };
   const bodies: string[] = [];
 
-  mocks.readAnalysis.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Analysis not found.'));
+  mocks.readAnalysis.mockRejectedValue(
+    new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Analysis not found.' }),
+  );
   bodies.push(await denied());
 
   mocks.readAnalysis.mockResolvedValue(row);
@@ -370,7 +378,9 @@ test('unknown analysis, foreign organization and missing output are the same bro
 });
 
 test('an unknown analysis is a uniform JSON denial without report bytes', async () => {
-  mocks.readAnalysis.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Analysis not found.'));
+  mocks.readAnalysis.mockRejectedValue(
+    new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Analysis not found.' }),
+  );
   const response = await servers.publicApi.inject({ method: 'GET', url: analysisUrl });
 
   expect(response.statusCode).toBe(404);
@@ -380,7 +390,11 @@ test('an unknown analysis is a uniform JSON denial without report bytes', async 
 
 test('an identity outage is an HTML 503 page and never analysis bytes', async () => {
   authenticate.mockRejectedValue(
-    new ApiError(503, 'ORG_IDENTITY_UNAVAILABLE', 'Identity verification is unavailable.'),
+    new ApiError({
+      status: 503,
+      code: 'ORG_IDENTITY_UNAVAILABLE',
+      message: 'Identity verification is unavailable.',
+    }),
   );
   const response = await servers.publicApi.inject({
     method: 'GET',

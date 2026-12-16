@@ -77,11 +77,11 @@ const runAnalysisController = <T>(options: {
       analysisSourceIdentity(row.source).evaluation_id !== scope.evaluation_id ||
       scope.action_revision !== 1
     ) {
-      throw new ApiError(
-        409,
-        'ANALYSIS_OWNER_LOST',
-        'Analysis ownership changed. Retain its original reviewer and model allocation.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'ANALYSIS_OWNER_LOST',
+        message: 'Analysis ownership changed. Retain its original reviewer and model allocation.',
+      });
     }
     return work(client, row);
   });

@@ -28,9 +28,10 @@ export const readCaptureOutcome = async (
     return outcome;
   }
   await requeueAttempt(config, pool, scope);
-  throw new ApiError(
-    409,
-    'TRIAL_SCOPE_STALE',
-    'The trial ended without a confirmed result and was put back in the queue to rerun from the start.',
-  );
+  throw new ApiError({
+    status: 409,
+    code: 'TRIAL_SCOPE_STALE',
+    message:
+      'The trial ended without a confirmed result and was put back in the queue to rerun from the start.',
+  });
 };

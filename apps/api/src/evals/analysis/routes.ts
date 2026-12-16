@@ -88,7 +88,11 @@ export const analysisRoutes = (
           const index = analysisArtifactParamsSchema.parse(request.params).index;
           const file = manifest.files[index];
           if (!file) {
-            throw new ApiError(404, 'NOT_FOUND', 'Analysis artifact not found.');
+            throw new ApiError({
+              status: 404,
+              code: 'NOT_FOUND',
+              message: 'Analysis artifact not found.',
+            });
           }
           const body = await store.readVerified(
             { bucket, key: `${prefix}/objects/${file.sha256}`, ...file },

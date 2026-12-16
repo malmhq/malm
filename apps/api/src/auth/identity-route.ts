@@ -12,7 +12,11 @@ export const identityRoute = (
   publicApi.get('/v1/me', { config: { access: 'identity' } }, async (request) => {
     const principal = principals.get(request);
     if (!principal) {
-      throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'An organization API key is required.');
+      throw new ApiError({
+        status: 401,
+        code: 'ORG_AUTH_REQUIRED',
+        message: 'An organization API key is required.',
+      });
     }
     const org = await inOrganization(options.pool, principal, (_client, org) =>
       Promise.resolve(org),

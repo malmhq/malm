@@ -37,6 +37,8 @@ type ResultRoutes = {
 };
 type ResultRequest = Parameters<ResultRoutes['withTenant']>[0];
 
+const notFound = (message: string) => new ApiError({ status: 404, code: 'NOT_FOUND', message });
+
 const base = '/v1/orgs/:orgId/executions/:executionId';
 
 const executionParams = async (routes: ResultRoutes, request: ResultRequest) => {
@@ -103,7 +105,7 @@ const savedGradeRoutes = (routes: ResultRoutes) => {
           const index = controllerSavedArtifactParamsSchema.parse(request.params).index;
           const file = manifest.files[index];
           if (!file) {
-            throw new ApiError(404, 'NOT_FOUND', 'Saved grade artifact not found.');
+            throw notFound('Saved grade artifact not found.');
           }
           const body = await store.readVerified(
             {
@@ -152,7 +154,7 @@ const loadExecutionResult = (routes: ResultRoutes, request: ResultRequest, histo
         selected ? { trial_id: selected.trialId, attempt: selected.attempt } : undefined,
       );
       if (baseline && baseline !== value.ref.sha256) {
-        throw new ApiError(404, 'NOT_FOUND', 'Saved evidence not found.');
+        throw notFound('Saved evidence not found.');
       }
       return { kind: 'trial' as const, value };
     }),
@@ -202,7 +204,7 @@ const executionResultRoutes = (routes: ResultRoutes, historical: boolean) => {
         const manifest = await readExecutionResultCheckpoint(routes, row, transfer.signal);
         const file = manifest.files[params.index];
         if (!file) {
-          throw new ApiError(404, 'NOT_FOUND', 'Execution artifact not found.');
+          throw notFound('Execution artifact not found.');
         }
         const body =
           'protocol' in manifest && manifest.protocol === 'controller_execution_checkpoint_v1'
@@ -235,7 +237,7 @@ const reportRoutes = (routes: ResultRoutes) => {
     const { baseline } = savedResultQuerySchema.parse(request.query);
     const row = baseline && (await readParentRow(routes, request, { ...params, baseline }));
     if (!row) {
-      throw new ApiError(404, 'NOT_FOUND', 'Report not found.');
+      throw notFound('Report not found.');
     }
     const transfer = requestTransferSignal(request, reply);
     try {
@@ -254,13 +256,13 @@ const reportRoutes = (routes: ResultRoutes) => {
       const name = reportFileParamsSchema.parse(request.params)['*'];
       const row = baseline && (await readParentRow(routes, request, { ...params, baseline }));
       if (!row) {
-        throw new ApiError(404, 'NOT_FOUND', 'Report not found.');
+        throw notFound('Report not found.');
       }
       const transfer = requestTransferSignal(request, reply);
       try {
         const file = await readInteractiveReportFile(routes, row, transfer.signal);
         if (!file || name !== file.path) {
-          throw new ApiError(404, 'NOT_FOUND', 'Report file not found.');
+          throw notFound('Report file not found.');
         }
         return await sendInteractiveReportFile(reply, routes, {
           prefix: row.prefix,
@@ -284,7 +286,7 @@ const resultPageRoute = (routes: ResultRoutes) => {
       const query = controllerResultPageQuerySchema.parse(request.query);
       const row = await readParentRow(routes, request, { ...params, baseline: query.baseline });
       if (!row) {
-        throw new ApiError(404, 'NOT_FOUND', 'Parent result index not found.');
+        throw notFound('Parent result index not found.');
       }
       const transfer = requestTransferSignal(request, reply);
       try {

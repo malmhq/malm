@@ -148,11 +148,11 @@ const controllerWork = async (client: Transaction, scope: ControllerScope) => {
 export const readControllerWork = (pool: Database, scope: ControllerScope) =>
   withControllerAttempt(pool, scope, async (client, _row, startable) => {
     if (!startable) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_NOT_STARTABLE',
-        'Trial cannot start under its current ownership or policy.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'ATTEMPT_NOT_STARTABLE',
+        message: 'Trial cannot start under its current ownership or policy.',
+      });
     }
     return controllerWork(client, scope);
   });

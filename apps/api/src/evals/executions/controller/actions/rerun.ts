@@ -11,11 +11,11 @@ export const admitControllerRerun = async (client: Transaction, input: SavedActi
     outcome: await acceptControllerAction(client, { action: 'rerun', ...input }),
   }).outcome;
   if (outcome === 'retired') {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_RETIRED',
-      'This request is historical. Read its retained evidence.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_REQUEST_RETIRED',
+      message: 'This request is historical. Read its retained evidence.',
+    });
   }
   return recordAdmittedExecution(client, {
     org_id: input.org,

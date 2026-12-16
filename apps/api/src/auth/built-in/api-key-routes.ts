@@ -45,18 +45,18 @@ export const organizationApiKeyRoutes = (
   const requireBuiltInAdmin = (request: FastifyRequest): string => {
     const principal = principalOf(request);
     if (!principal?.oauth_role) {
-      throw new ApiError(
-        403,
-        'ORG_ADMIN_REQUIRED',
-        'Only a signed-in organization admin can manage API keys.',
-      );
+      throw new ApiError({
+        status: 403,
+        code: 'ORG_ADMIN_REQUIRED',
+        message: 'Only a signed-in organization admin can manage API keys.',
+      });
     }
     if (principal.oauth_role !== 'org:admin') {
-      throw new ApiError(
-        403,
-        'ORG_ADMIN_REQUIRED',
-        'An organization admin must perform this action.',
-      );
+      throw new ApiError({
+        status: 403,
+        code: 'ORG_ADMIN_REQUIRED',
+        message: 'An organization admin must perform this action.',
+      });
     }
     return principal.actor.id;
   };

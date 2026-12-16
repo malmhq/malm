@@ -15,7 +15,11 @@ type Scope = z.infer<typeof controllerActionClaimSchema>;
 type Action = z.infer<typeof controllerExecutionActionSchema>;
 type WorkRow = z.infer<typeof controllerActionWorkRowSchema>;
 export const staleControllerAction = () =>
-  new ApiError(409, 'EXECUTION_ACTION_STALE', 'Execution action ownership changed.');
+  new ApiError({
+    status: 409,
+    code: 'EXECUTION_ACTION_STALE',
+    message: 'Execution action ownership changed.',
+  });
 
 export const lockControllerActionWork = async (
   client: Transaction,

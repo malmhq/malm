@@ -29,7 +29,11 @@ type CaptureWork = z.infer<typeof controllerCaptureWorkSchema>;
 type Reference = z.infer<typeof checkpointReferenceSchema>;
 type Verdict = z.infer<typeof controllerTrialVerdictSchema>;
 export const conflict = () =>
-  new ApiError(409, 'TRIAL_CHECKPOINT_CONFLICT', 'Trial capture identity or transfer changed.');
+  new ApiError({
+    status: 409,
+    code: 'TRIAL_CHECKPOINT_CONFLICT',
+    message: 'Trial capture identity or transfer changed.',
+  });
 
 export const persist = (client: Transaction, scope: ControllerScope, state: State) =>
   client.execute(

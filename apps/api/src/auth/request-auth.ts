@@ -26,21 +26,25 @@ const isCliToken = (secret: string, oauth: boolean) => {
   // Every other presentation of a built-in credential is refused above or
   // below: the kind header and the token prefix must agree.
   if (builtInCredential && !builtInCliToken) {
-    throw new ApiError(
-      401,
-      'ORG_AUTH_REQUIRED',
-      'This API does not accept built-in CLI login tokens.',
-    );
+    throw new ApiError({
+      status: 401,
+      code: 'ORG_AUTH_REQUIRED',
+      message: 'This API does not accept built-in CLI login tokens.',
+    });
   }
   if (oauth && !builtInCliToken) {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'OAuth login is unavailable for this API.');
+    throw new ApiError({
+      status: 401,
+      code: 'ORG_AUTH_REQUIRED',
+      message: 'OAuth login is unavailable for this API.',
+    });
   }
   if (!builtInCliToken && !builtInKey) {
-    throw new ApiError(
-      401,
-      'ORG_AUTH_REQUIRED',
-      'This API accepts only malm_ organization API keys.',
-    );
+    throw new ApiError({
+      status: 401,
+      code: 'ORG_AUTH_REQUIRED',
+      message: 'This API accepts only malm_ organization API keys.',
+    });
   }
   return builtInCliToken;
 };
@@ -49,11 +53,19 @@ const isCliToken = (secret: string, oauth: boolean) => {
 const presentedCredential = (headers: IncomingHttpHeaders) => {
   const bearer = headers.authorization;
   if (!bearer || !/^Bearer [^\s]+$/u.test(bearer)) {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'An organization API key is required.');
+    throw new ApiError({
+      status: 401,
+      code: 'ORG_AUTH_REQUIRED',
+      message: 'An organization API key is required.',
+    });
   }
   const kind = headers['malm-credential-type'];
   if (kind !== undefined && kind !== 'oauth') {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'OAuth login is unavailable for this API.');
+    throw new ApiError({
+      status: 401,
+      code: 'ORG_AUTH_REQUIRED',
+      message: 'OAuth login is unavailable for this API.',
+    });
   }
   const secret = bearer.slice(7);
   return { secret, cliToken: isCliToken(secret, kind === 'oauth') };
@@ -71,7 +83,7 @@ export const authenticateRequests = (
   const { telemetry, context } = observed;
   publicApi.addHook('onRequest', async (request, reply) => {
     if (!request.routeOptions.url) {
-      throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+      throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
     }
     if (unauthenticatedAccess.has(routeAccessSchema.parse(request.routeOptions.config).access)) {
       reply.header('Cache-Control', 'no-store');

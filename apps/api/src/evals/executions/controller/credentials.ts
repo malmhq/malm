@@ -83,22 +83,22 @@ const ownedTargetSecrets = (request: TargetCredentialRequest) => {
   if ('trial_id' in scope) {
     return withControllerAttempt(pool, scope, async (client, _attempt, startable) => {
       if (!startable) {
-        throw new ApiError(
-          409,
-          'ATTEMPT_NOT_STARTABLE',
-          'Trial ownership or policy prevents credential delivery.',
-        );
+        throw new ApiError({
+          status: 409,
+          code: 'ATTEMPT_NOT_STARTABLE',
+          message: 'Trial ownership or policy prevents credential delivery.',
+        });
       }
       return readScopedSecrets(client, request);
     });
   }
   return withControllerAction(pool, scope, async (client, row, action) => {
     if (!controllerActionEligible(row, action)) {
-      throw new ApiError(
-        409,
-        'EXECUTION_PREPARATION_DENIED',
-        'Preparation cannot start under current policy.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'EXECUTION_PREPARATION_DENIED',
+        message: 'Preparation cannot start under current policy.',
+      });
     }
     return readScopedSecrets(client, request);
   });
@@ -219,11 +219,11 @@ const targetSecret = async (source: SecretSource, name: string, reference: Secre
   );
   const resolved = row && (await storedSecret(source, name, row));
   if (!row || !resolved?.secret) {
-    throw new ApiError(
-      409,
-      'SECRET_VALUE_UNAVAILABLE',
-      'Bind an available secret value for this trial.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_VALUE_UNAVAILABLE',
+      message: 'Bind an available secret value for this trial.',
+    });
   }
   return { secret: resolved.secret, history: resolved.history };
 };

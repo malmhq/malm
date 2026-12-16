@@ -13,11 +13,11 @@ import { scopeControllerSecrets } from '../credential-gates.ts';
 
 export type Scope = z.infer<typeof controllerActionClaimSchema>;
 export const conflict = () =>
-  new ApiError(
-    409,
-    'EXECUTION_REPORT_CONFLICT',
-    'Preserve the original report action and its result pages.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'EXECUTION_REPORT_CONFLICT',
+    message: 'Preserve the original report action and its result pages.',
+  });
 
 /**
  * Report timing is keyed by the report request revision and kept outside the hashed action, so a

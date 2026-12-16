@@ -42,11 +42,11 @@ export const readObservationSecret = async (
 ) => {
   const reference = referenceFor(evaluation, scenarioId);
   if (!reference.id || !reference.revision) {
-    throw new ApiError(
-      409,
-      'SECRET_REQUIRED',
-      'Select and synchronize the observer secret with malm eval setup before execution.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_REQUIRED',
+      message: 'Select and synchronize the observer secret with malm eval setup before execution.',
+    });
   }
   const id = reference.id;
   const revision = reference.revision;
@@ -58,11 +58,11 @@ export const readObservationSecret = async (
       .from(attempts)
       .where(and(attemptKey(scope), eq(attempts.controller_id, scope.controller_id)));
     if (!owned) {
-      throw new ApiError(
-        409,
-        'TRIAL_SCOPE_STALE',
-        'This controller no longer owns the attempt scope.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'TRIAL_SCOPE_STALE',
+        message: 'This controller no longer owns the attempt scope.',
+      });
     }
     const [row] = await client
       .select()
@@ -101,11 +101,11 @@ export const resolveObservationCredential = async (
     }
     const token = observerTokenSchema.safeParse(readCredentialsPayload(cipher, row).value);
     if (!token.success) {
-      throw new ApiError(
-        409,
-        'SECRET_VALUE_UNAVAILABLE',
-        'The pinned observer secret has no valid value.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'SECRET_VALUE_UNAVAILABLE',
+        message: 'The pinned observer secret has no valid value.',
+      });
     }
     return token.data;
   } catch (error) {

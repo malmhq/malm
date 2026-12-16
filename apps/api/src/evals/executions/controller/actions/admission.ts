@@ -27,11 +27,11 @@ export const admitControllerSavedAction = async (
     outcome: await acceptControllerAction(client, { action, ...input }),
   }).outcome;
   if (outcome === 'retired') {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_RETIRED',
-      'Read this historical request instead of replaying it.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_REQUEST_RETIRED',
+      message: 'Read this historical request instead of replaying it.',
+    });
   }
   return recordAdmittedExecution(client, {
     org_id: input.org,

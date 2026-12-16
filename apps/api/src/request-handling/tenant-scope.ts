@@ -15,7 +15,11 @@ export const tenantScope =
   ): Promise<T> => {
     const principal = context.principals.get(request);
     if (!principal) {
-      throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'An organization API key is required.');
+      throw new ApiError({
+        status: 401,
+        code: 'ORG_AUTH_REQUIRED',
+        message: 'An organization API key is required.',
+      });
     }
     return telemetry.run('database.organization', context.spans.get(request)?.span, () =>
       (request.method === 'GET' ? inOrganization : inOrganizationWrite)(
@@ -24,18 +28,18 @@ export const tenantScope =
         async (client, org) => {
           const params = orgParamsSchema.parse(request.params);
           if (params.orgId !== org.id) {
-            throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+            throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
           }
           if (
             routeAccessSchema.parse(request.routeOptions.config).access === 'organization_admin' &&
             principal.oauth_role &&
             principal.oauth_role !== 'org:admin'
           ) {
-            throw new ApiError(
-              403,
-              'ORG_ADMIN_REQUIRED',
-              'An organization admin must perform this action.',
-            );
+            throw new ApiError({
+              status: 403,
+              code: 'ORG_ADMIN_REQUIRED',
+              message: 'An organization admin must perform this action.',
+            });
           }
           return work(client, org, principal.actor);
         },

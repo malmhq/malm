@@ -20,7 +20,7 @@ const requireEvaluation = async (client: Transaction, org: string, evaluation: s
     .from(evaluations)
     .where(and(eq(evaluations.org_id, org), eq(evaluations.id, evaluation)));
   if (!found.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
 };
 
@@ -33,7 +33,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     execution_id: id,
   });
   if (!execution) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const { stage, verdict } = await readExecutionStatus(client, {
     org,

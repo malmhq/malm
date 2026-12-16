@@ -104,11 +104,11 @@ afterAll(async () => {
 // Kept (FOUND-287): settlement itself is proven on PostgreSQL in controller-ownership, but only this
 // test fails if runControllerReport stops handing its failures to the settlement handler.
 test('routes a report failure through the settlement handler', async () => {
-  const error = new ApiError(
-    409,
-    'TRIAL_CHECKPOINT_UNAVAILABLE',
-    'Verified trial evidence is unavailable.',
-  );
+  const error = new ApiError({
+    status: 409,
+    code: 'TRIAL_CHECKPOINT_UNAVAILABLE',
+    message: 'Verified trial evidence is unavailable.',
+  });
   host.readControllerActionWork.mockResolvedValueOnce({ controller_action: action });
   host.pinnedControllerRuntime.mockResolvedValueOnce({ runtime: {} });
   host.readControllerReportPage.mockRejectedValueOnce(error);

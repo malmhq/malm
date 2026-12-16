@@ -85,7 +85,7 @@ export const readEval = async (client: Transaction, orgId: string, id: string) =
     .from(evaluations)
     .where(and(eq(evaluations.org_id, orgId), eq(evaluations.id, id)));
   if (!row) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   return databaseEvaluationSchema.parse(row);
 };
@@ -96,11 +96,11 @@ export const updateEval = async (
   body: z.infer<typeof evaluationUpdateSchema>,
 ) => {
   if (body.config.evaluation_id !== undefined && body.config.evaluation_id !== id) {
-    throw new ApiError(
-      400,
-      'EVALUATION_CONFIG_INVALID',
-      'Configuration evaluation_id must match the resource.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EVALUATION_CONFIG_INVALID',
+      message: 'Configuration evaluation_id must match the resource.',
+    });
   }
   await validateSecretPins(client, orgId, body.config);
   const db = client;
@@ -110,7 +110,7 @@ export const updateEval = async (
     .where(and(eq(evaluations.org_id, orgId), eq(evaluations.id, id)))
     .for('update');
   if (!current) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   const [row] = await db
     .update(evaluations)
@@ -128,11 +128,11 @@ export const updateEval = async (
     )
     .returning(columns);
   if (!row) {
-    throw new ApiError(
-      409,
-      'EVALUATION_REVISION_CONFLICT',
-      'Evaluation has changed. Read its current revision before updating.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_REVISION_CONFLICT',
+      message: 'Evaluation has changed. Read its current revision before updating.',
+    });
   }
   return databaseEvaluationSchema.parse(row);
 };

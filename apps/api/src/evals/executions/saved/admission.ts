@@ -20,16 +20,16 @@ export const readSavedReplay = async (
   );
   const row = result.rows[0];
   if (!row) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const current = parseExecutionRow(row);
   if (current.work_request.request_id === request) {
     if (current.work_request.action !== action || current.work_request.request_hash !== hash) {
-      throw new ApiError(
-        409,
-        'EXECUTION_REQUEST_CONFLICT',
-        'Request ID already belongs to different work.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'EXECUTION_REQUEST_CONFLICT',
+        message: 'Request ID already belongs to different work.',
+      });
     }
     return current;
   }
@@ -37,11 +37,12 @@ export const readSavedReplay = async (
     sql`SELECT 1 FROM malm.execution_requests WHERE org_id=${org}::uuid AND execution_id=${execution}::uuid AND id=${request}::uuid`,
   );
   if (prior.rows.length) {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_RETIRED',
-      'This request is historical. Read its retained evidence; do not replay it as new work.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_REQUEST_RETIRED',
+      message:
+        'This request is historical. Read its retained evidence; do not replay it as new work.',
+    });
   }
   return null;
 };

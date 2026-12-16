@@ -21,22 +21,23 @@ export const denied = (
     | 'SECRET_AUTHORIZATION_FAILED'
     | keyof typeof authorizationErrors = 'SECRET_AUTHORIZATION_FAILED',
 ) =>
-  new ApiError(
-    409,
+  new ApiError({
+    status: 409,
     code,
-    code === 'SECRET_AUTHORIZATION_FAILED'
-      ? 'Secret authorization failed. Check issuer, registered client, scopes and consent. No eval was replayed.'
-      : authorizationErrors[code],
-  );
+    message:
+      code === 'SECRET_AUTHORIZATION_FAILED'
+        ? 'Secret authorization failed. Check issuer, registered client, scopes and consent. No eval was replayed.'
+        : authorizationErrors[code],
+  });
 export const oauthDiscoveryUnavailable = (message: string) =>
-  new ApiError(409, 'SECRET_OAUTH_DISCOVERY', message);
+  new ApiError({ status: 409, code: 'SECRET_OAUTH_DISCOVERY', message });
 export const secretChanged = (
   message = 'The secret revision or authorization state changed. Read metadata before retrying.',
-) => new ApiError(409, 'SECRET_CHANGED', message);
+) => new ApiError({ status: 409, code: 'SECRET_CHANGED', message });
 export const secretNotFound = (
   message = 'Secret not found in this organization.',
-  recovery?: ConstructorParameters<typeof ApiError>[3],
-) => new ApiError(404, 'SECRET_NOT_FOUND', message, recovery);
+  recovery?: Partial<Pick<ApiError, 'details' | 'hint'>>,
+) => new ApiError({ status: 404, code: 'SECRET_NOT_FOUND', message, ...recovery });
 /**
  * A provider request failed before a usable response: destination policy, DNS,
  * timeout, abort, socket error or an unreadable body. These are authorization

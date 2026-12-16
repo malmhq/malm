@@ -18,11 +18,11 @@ export const secretOAuthPublicRoutes = (
 ) => {
   publicApi.get('/v1/public/oauth-client', { config: { access: 'public' } }, (_request, reply) => {
     if (!options.secretRedirectUri) {
-      throw new ApiError(
-        503,
-        'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
-        'The operator must configure the HTTPS OAuth callback.',
-      );
+      throw new ApiError({
+        status: 503,
+        code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+        message: 'The operator must configure the HTTPS OAuth callback.',
+      });
     }
     return reply.header('Cache-Control', 'public, max-age=300').send({
       client_id: new URL('/v1/public/oauth-client', options.secretRedirectUri).href,

@@ -197,11 +197,11 @@ test('a preparation claim refuses a secret it cannot read in its own organizatio
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
   host.readSecrets.mockRejectedValue(
-    new ApiError(
-      409,
-      'SECRET_CHANGED',
-      'The selected secret or credential field changed or was disabled.',
-    ),
+    new ApiError({
+      status: 409,
+      code: 'SECRET_CHANGED',
+      message: 'The selected secret or credential field changed or was disabled.',
+    }),
   );
   const database = pool();
   try {
@@ -223,7 +223,11 @@ test('a preparation claim whose ownership changed is refused', async () => {
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
   host.withAction.mockRejectedValue(
-    new ApiError(409, 'EXECUTION_ACTION_STALE', 'Execution action ownership changed.'),
+    new ApiError({
+      status: 409,
+      code: 'EXECUTION_ACTION_STALE',
+      message: 'Execution action ownership changed.',
+    }),
   );
   const database = pool();
   try {
@@ -263,11 +267,11 @@ test('a preparation claim keeps SECRET_CHANGED for a revision that moved on', as
     TARGET: { secret: 'target-conn', id, revision: 1 },
   });
   host.readSecrets.mockRejectedValue(
-    new ApiError(
-      409,
-      'SECRET_CHANGED',
-      'The selected secret or credential field changed or was disabled.',
-    ),
+    new ApiError({
+      status: 409,
+      code: 'SECRET_CHANGED',
+      message: 'The selected secret or credential field changed or was disabled.',
+    }),
   );
   const database = pool();
   try {

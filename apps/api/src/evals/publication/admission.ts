@@ -27,7 +27,7 @@ const readExecutionResultHead = async (
     sql`SELECT s.result_head FROM malm.executions e JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id WHERE e.org_id=${orgId}::uuid AND e.evaluation_id=${evaluationId}::uuid AND e.id=${executionId}::uuid`,
   );
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const parsed = controllerExecutionResultHeadSchema.safeParse(result.rows[0]?.['result_head']);
   if (!parsed.success) {
@@ -69,21 +69,21 @@ const assertSameApproval = (state: PublicationRow['state'], approval: Approval) 
     !state.approval ||
     canonicalJson(toJsonValue(state.approval)).hash !== canonicalJson(toJsonValue(approval)).hash
   ) {
-    throw new ApiError(
-      409,
-      'PUBLICATION_APPROVAL_CONFLICT',
-      'Publication request has changed or was withdrawn.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'PUBLICATION_APPROVAL_CONFLICT',
+      message: 'Publication request has changed or was withdrawn.',
+    });
   }
 };
 
 const assertSlugRetained = (row: PublicationRow | undefined, approval: Approval) => {
   if (row?.slug && row.slug !== approval.public_slug) {
-    throw new ApiError(
-      409,
-      'PUBLICATION_SLUG_IMMUTABLE',
-      'The existing share slug must be retained.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'PUBLICATION_SLUG_IMMUTABLE',
+      message: 'The existing share slug must be retained.',
+    });
   }
 };
 
@@ -95,11 +95,11 @@ const admittedState = (row: PublicationRow | undefined, approval: Approval) => {
     return row.state;
   }
   if ((row?.state.request_id ?? null) !== approval.expected_publication_request_id) {
-    throw new ApiError(
-      409,
-      'PUBLICATION_SUPERSEDED',
-      'Read the current publication before approving another revision.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'PUBLICATION_SUPERSEDED',
+      message: 'Read the current publication before approving another revision.',
+    });
   }
   return null;
 };
@@ -121,7 +121,11 @@ const checkDefinitionSource = async (
     current.revision !== approval.revision ||
     canonicalJson(current.config).hash !== approval.source_sha256
   ) {
-    throw new ApiError(409, 'EVALUATION_REVISION_CONFLICT', 'Evaluation revision has changed.');
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_REVISION_CONFLICT',
+      message: 'Evaluation revision has changed.',
+    });
   }
 };
 
@@ -141,7 +145,11 @@ const resolveSource = async (
     executionId: p.id,
   });
   if (current.head.manifest_sha256 !== approval.source_sha256) {
-    throw new ApiError(409, 'EVALUATION_REVISION_CONFLICT', 'Execution evidence has changed.');
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_REVISION_CONFLICT',
+      message: 'Execution evidence has changed.',
+    });
   }
   return current.ref;
 };
@@ -153,11 +161,11 @@ const insertPublication = async (client: Transaction, values: typeof publication
     // Drizzle wraps the driver error; the Postgres code lives on its cause.
     const databaseError = error instanceof DrizzleQueryError ? error.cause : error;
     if (uniqueViolationSchema.safeParse(databaseError).success) {
-      throw new ApiError(
-        409,
-        'PUBLICATION_SLUG_IMMUTABLE',
-        'That publication slug is already in use.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'PUBLICATION_SLUG_IMMUTABLE',
+        message: 'That publication slug is already in use.',
+      });
     }
     throw error;
   }
