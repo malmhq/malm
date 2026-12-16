@@ -10,7 +10,7 @@ import type { z } from 'zod';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 import { executionBudgetFull } from '../execution-budget.ts';
 import { lockControllerActionWork } from './ownership.ts';
-import { automaticJudgeCandidateSchema } from './saved.schema.ts';
+import { automaticReviewCandidateSchema } from './saved.schema.ts';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -31,7 +31,7 @@ export type SavedActionHold = {
 const stale = () =>
   new ApiError(409, 'EXECUTION_OWNERSHIP_STALE', 'Preserve the original judge allocation.');
 
-export const automaticJudgeResources = executionResourcesSchema.parse({
+export const automaticReviewResources = executionResourcesSchema.parse({
   concurrency: 1,
   cpu_millis: 2500,
   memory_mib: 2816,
@@ -79,7 +79,7 @@ export const persistSavedAction = (
     WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${owner.trial_id}`);
 };
 
-export const pendingAutomaticJudges = async (
+export const pendingAutomaticReviews = async (
   pool: Database,
   controllerId: string,
   excluded: { executions: string[]; reviews: string[] } = { executions: [], reviews: [] },
@@ -110,7 +110,7 @@ export const pendingAutomaticJudges = async (
       });
     }),
   );
-  return automaticJudgeCandidateSchema
+  return automaticReviewCandidateSchema
     .array()
     .parse(rows.flatMap((result) => result.rows).slice(0, 32));
 };
@@ -138,7 +138,7 @@ const firstClaimAllowed = async (
   return selected.rows.length > 0 && (row.cancelled || !(await executionBudgetFull(client, scope)));
 };
 
-export const claimAutomaticJudge = (
+export const claimAutomaticReviewCandidate = (
   pool: Database,
   target: SavedReviewTarget,
   { artifact }: { artifact: string },
@@ -157,7 +157,7 @@ export const claimAutomaticJudge = (
       scope,
       automatic_trial_id: trial,
       artifact_sha256: artifact,
-      resources: automaticJudgeResources,
+      resources: automaticReviewResources,
       saved: { active: false },
     });
     await persistSavedAction(client, scope, {
@@ -194,7 +194,7 @@ export const withSavedControllerAction = <T>(
   });
 
 /** Whether the review may keep acting: its organization is live and nothing cancelled it. */
-export const checkAutomaticJudge = (pool: Database, scope: Scope, trial?: string) =>
+export const checkAutomaticReview = (pool: Database, scope: Scope, trial?: string) =>
   withSavedControllerAction(pool, { scope, trial }, ({ action, eligible, owner }) =>
     Promise.resolve(Boolean(action.automatic_trial_id && eligible && owner.source !== 'action')),
   );

@@ -154,7 +154,7 @@ const selectOne = async (request: Request, requested: Requested) => {
 };
 
 /** Pin only unresolved reviews belonging to the selected stopped task attempts. */
-export const selectJudgeSources = async (request: Request) => {
+export const selectReviewSources = async (request: Request) => {
   if (!request.baseline.redaction_checked) {
     throw reviewSourceUnavailable();
   }

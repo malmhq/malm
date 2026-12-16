@@ -48,20 +48,13 @@
     "judge": 1
   },
   "apps/api/src/evals/executions/controller/actions/automatic-judge.ts": {
-    "judge": 2,
-    "judge-type": 7
-  },
-  "apps/api/src/evals/executions/controller/actions/report-commit.ts": {
-    "judge-type": 3
+    "judge": 2
   },
   "apps/api/src/evals/executions/controller/actions/report-pages.ts": {
     "coding-agent": 2
   },
   "apps/api/src/evals/executions/controller/actions/saved-grade.ts": {
     "judge": 2
-  },
-  "apps/api/src/evals/executions/controller/actions/saved.schema.ts": {
-    "judge-type": 1
   },
   "apps/api/src/evals/executions/controller/actions/saved.ts": {
     "judge": 8
@@ -106,15 +99,10 @@
     "runs-path": 1
   },
   "apps/api/src/evals/executions/controller/parent-claims.ts": {
-    "judge": 1,
-    "judge-type": 4
+    "judge": 1
   },
   "apps/api/src/evals/executions/controller/report/evidence.ts": {
-    "judge": 1,
-    "judge-type": 4
-  },
-  "apps/api/src/evals/executions/controller/report/main.test.ts": {
-    "judge-type": 1
+    "judge": 1
   },
   "apps/api/src/evals/executions/controller/reviews.test.ts": {
     "coding-agent": 10
@@ -148,8 +136,7 @@
     "judge-type": 2
   },
   "apps/api/src/evals/executions/controller/saved/main.ts": {
-    "judge": 5,
-    "judge-type": 2
+    "judge": 5
   },
   "apps/api/src/evals/executions/controller/saved/publish.ts": {
     "judge": 4
@@ -165,12 +152,11 @@
     "coding-agent": 3
   },
   "apps/api/src/evals/executions/judging/controller.ts": {
-    "judge": 3,
-    "judge-type": 5
+    "judge": 3
   },
   "apps/api/src/evals/executions/judging/sources.ts": {
     "judge": 3,
-    "judge-type": 4
+    "judge-type": 3
   },
   "apps/api/src/evals/executions/saved/accept.guards.ts": {
     "judge": 1
@@ -195,8 +181,7 @@
     "judge": 1
   },
   "apps/api/src/evals/executions/saved/routes.ts": {
-    "judge": 3,
-    "judge-type": 4
+    "judge": 3
   },
   "apps/api/src/evals/executions/service.ts": {
     "coding-agent": 2
