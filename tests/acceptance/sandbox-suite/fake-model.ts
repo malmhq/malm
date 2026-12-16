@@ -200,14 +200,23 @@ const server = createServer((request, response) => {
       response.end(JSON.stringify({ input_tokens: 10 }));
       return;
     }
-    const body = bodySchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-    const full = message(body, nextTurn(body));
-    if (body.stream) {
-      stream(response, full);
-      return;
+    try {
+      const body = bodySchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      const full = message(body, nextTurn(body));
+      if (body.stream) {
+        stream(response, full);
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(full));
+    } catch (error) {
+      // A bad script fails this request only; the server must outlive it.
+      process.stderr.write(`fake model: ${String(error)}\n`);
+      response.writeHead(500, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'fake model' } }),
+      );
     }
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(full));
   });
 });
 

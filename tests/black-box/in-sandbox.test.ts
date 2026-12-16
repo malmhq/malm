@@ -7,7 +7,7 @@
  */
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
-import { malm } from './support/cli.ts';
+import { dataOf, malm } from './support/cli.ts';
 import {
   checkResults,
   downloadEvidence,
@@ -15,6 +15,7 @@ import {
   executeEval,
   leftoverContainers,
   resultsVerdict,
+  serverLeftovers,
   waitFor,
   watchExecution,
 } from './support/runs.ts';
@@ -22,6 +23,7 @@ import type { Eval } from './support/runs.ts';
 import {
   addTrialSecret,
   filesContaining,
+  recordedSecrets,
   setupSandboxEval,
   trialSecretName,
   trialSecretValue,
@@ -29,13 +31,14 @@ import {
   useLocalJq,
   usePluginFolder,
 } from './support/sandbox.ts';
+import { serverDownSchema } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
 let stack: Stack;
 // startStack cleans up after itself when the server never comes up.
 let started = false;
-let secretRun: { evaluation: Eval; execution: string };
+let secretExecution: { evaluation: Eval; execution: string };
 
 afterEach(async ({ task }) => {
   if (!started) {
@@ -98,7 +101,7 @@ describe('inside the sandbox', () => {
     const execution = await executeEval(stack.account, evaluation);
     const watch = await watchExecution(stack.account, execution);
     const check = await checkResults(stack.account, execution);
-    secretRun = { evaluation, execution };
+    secretExecution = { evaluation, execution };
     // The eval's file requirement holds the sha-256 of the value's digest: only the true value passes.
     expect({ watch: watch.code, check: check.code, verdict: resultsVerdict(check) }).toStrictEqual(
       passed,
@@ -106,18 +109,25 @@ describe('inside the sandbox', () => {
   });
 
   test('2a.5 the secret value is absent from the download; its name, the env entry and the redaction stay', async () => {
-    const { run, output } = await downloadEvidence(stack.account, secretRun, 'secret');
+    const { run, output } = await downloadEvidence(stack.account, secretExecution, 'secret');
     expect({ code: run.code, problems: await evidenceProblems(output) }).toStrictEqual({
       code: 0,
       problems: [],
     });
     expect({
-      value: await filesContaining(output, trialSecretValue),
+      value: [
+        ...(await filesContaining(output, trialSecretValue)),
+        ...(await filesContaining(output, Buffer.from(trialSecretValue).toString('base64'))),
+      ],
       // The trial echoed the value; the trace keeps the line with the value taken out.
       redacted: (await filesContaining(output, 'token is [REDACTED]')).length > 0,
-      envEntry: (await filesContaining(output, 'BLACK_BOX_TOKEN')).length > 0,
-      secretName: (await filesContaining(output, trialSecretName)).length > 0,
-    }).toStrictEqual({ value: [], redacted: true, envEntry: true, secretName: true });
+      // The record of the run still names the env entry and the secret behind it.
+      recordedSecrets: await recordedSecrets(output),
+    }).toStrictEqual({
+      value: [],
+      redacted: true,
+      recordedSecrets: { BLACK_BOX_TOKEN: trialSecretName },
+    });
   });
 
   test('2a.7 a CLI eval from PyPI passes', async () => {
@@ -136,7 +146,14 @@ describe('inside the sandbox', () => {
     expect((await runEval('plugin', usePluginFolder)).outcome).toStrictEqual(passed);
   });
 
-  test('server down removes the stack', async () => {
-    expect((await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 })).code).toBe(0);
+  test('server down removes the server and leaves no Malm containers or volumes', async () => {
+    // Positive control: the filter finds the server's containers before they are removed.
+    expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
+    const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    expect({
+      code: down.code,
+      removed: dataOf(serverDownSchema, down).removed,
+      leftovers: await serverLeftovers(stack.account.project),
+    }).toStrictEqual({ code: 0, removed: true, leftovers: [] });
   });
 });

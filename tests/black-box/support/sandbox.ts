@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 
 import { malm, repoRoot } from './cli.ts';
 import { setupDirectory } from './runs.ts';
-import { evalFileSchema } from './shapes.schema.ts';
+import { evalFileSchema, executionRecordSchema } from './shapes.schema.ts';
 import { scratchDirectory } from './scratch.ts';
 import type { Account } from './cli.ts';
 
@@ -119,4 +119,16 @@ export const filesContaining = async (directory: string, text: string) => {
     }
   }
   return found.sort();
+};
+
+/** The secret each env entry of the eval names, as the download's execution record keeps it. */
+export const recordedSecrets = async (output: string) => {
+  const record = executionRecordSchema.parse(
+    JSON.parse(await readFile(join(output, 'trial-results/0/execution.json'), 'utf8')),
+  );
+  return Object.fromEntries(
+    Object.entries(record.config.env).flatMap(([name, entry]) =>
+      entry.secret === undefined ? [] : [[name, entry.secret]],
+    ),
+  );
 };

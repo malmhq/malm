@@ -172,3 +172,10 @@ export const jsonObjectSchema = z.record(z.string(), z.unknown());
 
 /** An `eval.json` read only to replace one field. */
 export const evalFileSchema = z.record(z.string(), z.unknown());
+
+/** The execution record a download keeps: the eval's env entries, secrets by name. */
+export const executionRecordSchema = z.looseObject({
+  config: z.looseObject({
+    env: z.record(z.string(), z.looseObject({ secret: z.string().optional() })),
+  }),
+});
