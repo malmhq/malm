@@ -5,7 +5,7 @@ name in the sandbox profile table (`packages/contracts/src/sandbox-profiles.ts`)
 reads each expected answer from that profile's facts, never from its name. Docker's
 trial containers are listed in the daemon on this machine; a hosted provider is
 listed, probed and waited out through its own API, in a module the suite has for it
-(today `e2b` and `slashinfra`). A provider in the table without such a module is
+(today `e2b`, `slashinfra` and `daytona`). A provider in the table without such a module is
 refused with exit `2` until one is added. It is a manual, local suite: it spends
 model tokens, starts the Compose server and never runs in CI. CI typechecks it and
 runs its unit tests only.
@@ -60,7 +60,7 @@ second. It maps them in the command and never prints, logs or writes a value:
 | Name                    | Used for                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
-| Each profile variable   | The names the chosen provider's profile lists under `credentials` (for example `E2B_API_KEY`, `SI_API_KEY`). Stored together as the provider's sandbox secret and used by the sandbox probe. Docker has none. |
+| Each profile variable   | The names the chosen provider's profile lists under `credentials` (for example `E2B_API_KEY`, `SI_API_KEY`, `DAYTONA_API_KEY`). Stored together as the provider's sandbox secret and used by the sandbox probe. Docker has none. |
 
 A variable is read only inside the process and reaches `malm secrets add` through
 its environment; a provider with several variables is stored as one JSON object.
@@ -79,6 +79,7 @@ pnpm build
 pnpm suite:sandbox --sandbox docker
 pnpm suite:sandbox --sandbox e2b
 pnpm suite:sandbox --sandbox slashinfra
+pnpm suite:sandbox --sandbox daytona   # needs DAYTONA_API_KEY, the name the profile lists
 ```
 
 For a provider: look up its profile, export every variable the profile names
@@ -89,6 +90,22 @@ export E2B_API_KEY=...   # the variables in the provider's profile
 pnpm suite:sandbox --sandbox e2b --plan   # lists each variable as found or missing
 pnpm suite:sandbox --sandbox e2b
 ```
+
+**Daytona.** Its sandboxes carry no Malm label, so the probe recognizes a trial's sandbox by
+Harbor's `harbor.session_id` label (`scenario-…__a<attempt>__env`) on a sandbox created after
+the suite started, and an execution owns those that appear after the probe first asks about it.
+The key probe runs through Daytona's toolbox `process/execute` endpoint, as root. The profile has
+`keepsKeyOut` false, so the key is expected `present`, and `canFindAndDelete` false, so leftovers
+are reported and the status must end `resource_release: released_unverified`. Daytona cannot
+be searched per execution, so after a run list everything the account holds (sandboxes and
+volumes, ids and states only, deletes nothing):
+
+```sh
+node tests/acceptance/sandbox-suite/daytona-holdings.ts   # reads DAYTONA_API_KEY
+```
+
+Endpoints: [sandboxes and volumes](https://www.daytona.io/docs/openapi.json),
+[toolbox process execute](https://www.daytona.io/docs/toolbox-openapi.json).
 
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
 `claude-sonnet-5-5` tokens. An E2B or SlashInfra run builds its one template (SlashInfra: snapshot) on the first run
