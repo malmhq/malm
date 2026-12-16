@@ -148,7 +148,7 @@ const writeEntry = async (entry: PreparationEntry, locations: PreparationLocatio
   }
   await mkdir(dirname(staged), { recursive: true, mode: 0o755 });
   await writeFile(staged, entry.bytes, { mode: entry.mode });
-  // The create mode is cut by the host umask (0027 leaves 0640), which the sandbox user cannot read.
+  // The controller runs with umask 027, which cuts the create mode to 0640; the sandbox user cannot read that.
   await chmod(staged, entry.mode);
 };
 
