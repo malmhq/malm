@@ -277,7 +277,10 @@ describe('one execution ID, followed with show --watch', () => {
 });
 
 describe('analysis as part of the execution', () => {
-  test('3.13 the watch ends only after analysis has ended and its stage is completed, for a passing and a failing run', () => {
+  test('3.13 the watch ends only after analysis has ended and its stage is completed, for a passing and a failing run', async () => {
+    process.stderr.write(
+      `DEBUGANALYSIS ${(await malm(stack.account, ['execution', 'results', main.execution])).stdout}\n`,
+    );
     const outcome = (watch: CliResult) => {
       const execution = dataOf(watchSchema, watch).execution;
       if (execution === null) {
