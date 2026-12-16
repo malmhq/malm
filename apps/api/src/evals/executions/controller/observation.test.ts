@@ -248,7 +248,11 @@ test('the destination helper rejects unsafe addresses', async () => {
   const signal = new AbortController().signal;
 
   await expect(actual.resolvePublicDestination(new URL('http://1.1.1.1'), signal)).rejects.toThrow(
-    'Outbound HTTPS URL is not permitted.',
+    expect.objectContaining({
+      status: 400,
+      code: 'OUTBOUND_DESTINATION_NOT_PERMITTED',
+      message: 'Outbound HTTPS URL is not permitted.',
+    }),
   );
   await expect(
     actual.resolvePublicDestination(new URL('https://10.0.0.1'), signal),

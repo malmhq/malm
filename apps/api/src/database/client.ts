@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole, type Database, type Transaction } from './connection.ts';
 import type { ActorPrincipal } from '@malm/contracts';
-import { organizationSchema, ApiError } from '@malm/contracts';
+import { ApiError, InvariantError, organizationSchema } from '@malm/contracts';
 import { runtimeRoleSchema } from '../config.schema.ts';
 
 export { openDatabase } from './connection.ts';
@@ -51,18 +51,20 @@ export const checkRuntimeRole = async (pool: Database) => {
   const { owns_no_tables, unprotected_tables, malm_tables, auth_grant_offenders } =
     runtimeRoleSchema.parse(result.rows[0]);
   if (!owns_no_tables) {
-    throw new Error('API database role must own no malm tables.');
+    throw new InvariantError('API database role must own no malm tables.');
   }
   if (malm_tables === 0) {
-    throw new Error('No malm tables exist; apply the database migrations before starting the API.');
+    throw new InvariantError(
+      'No malm tables exist; apply the database migrations before starting the API.',
+    );
   }
   if (unprotected_tables.length > 0) {
-    throw new Error(
+    throw new InvariantError(
       `Forced tenant policies must be enabled on every malm table; missing: ${unprotected_tables.join(', ')}. Apply pending migrations, or add a migration that enables and forces row-level security on these tables.`,
     );
   }
   if (auth_grant_offenders.length > 0) {
-    throw new Error(
+    throw new InvariantError(
       `Only malm_auth may access the auth schema; found: ${auth_grant_offenders.join(', ')}. Revoke the listed privileges and role memberships, and give any listed object back to the superuser migrator (ALTER ... OWNER TO); built-in identity tables rely on grants, not row-level security.`,
     );
   }

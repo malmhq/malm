@@ -1,6 +1,6 @@
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { providerReviewRecordSchema } from './provider.schema.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
@@ -105,7 +105,7 @@ export const prepareProviderReview = async ({
 }): Promise<{ sandbox: ProviderReviewSandbox; cleanup: () => Promise<void> }> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   if (selection.provider !== provider) {
-    throw new Error(
+    throw new InvariantError(
       'The organization sandbox changed during the review; retain its original intent.',
     );
   }

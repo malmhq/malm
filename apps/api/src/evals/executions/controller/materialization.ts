@@ -4,6 +4,7 @@ import { trialSelectionBatch } from '@malm/eval-contracts';
 import { materializationScopeSchema, materializationRowSchema } from './materialization.schema.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** Incomplete selections are expanded independently of trial admission in bounded transactions. */
 export const pendingControllerMaterializations = async (pool: Database) => {
@@ -53,7 +54,7 @@ export const materializeControllerExecution = (
       return { cursor: row.materialized_count, complete: true };
     }
     if (row.work_request.action !== 'execute') {
-      throw new Error('Initial materialization requires its original execute request.');
+      throw new InvariantError('Initial materialization requires its original execute request.');
     }
     const trials = trialSelectionBatch(executionId, row.config, {
       manifest: row.selection_manifest,

@@ -3,9 +3,10 @@ import type { z } from 'zod';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import {
   ApiError,
+  InvariantError,
   canonicalJson,
-  secretRedactionValues,
   isReservedEnvironmentName,
+  secretRedactionValues,
   toJsonValue,
 } from '@malm/contracts';
 import { evalAgentCredentialEnv, evalModelAgents } from '@malm/eval-contracts';
@@ -17,6 +18,7 @@ import type {
 import { observationSecretReference, readExecutionSecrets } from '../../secrets.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { secretOAuth } from '../../../secrets/oauth.ts';
+import { ControllerOperationError } from './diagnostics.ts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerActionEligible, withControllerAction } from './actions/ownership.ts';
 import {
@@ -110,7 +112,7 @@ const savedTargetCredentials = (
     existing.config_sha256 !== hash ||
     canonicalJson(toJsonValue(existing.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
   ) {
-    throw new Error('Original target credential ownership changed.');
+    throw new InvariantError('Original target credential ownership changed.');
   }
   return { ...existing, secrets: controllerTargetRedactionValues(existing) };
 };
@@ -176,10 +178,14 @@ const approvedSecretReference = (
   observerIds: Set<string | undefined>,
 ): SecretReference => {
   if (!('secret' in value)) {
-    throw new Error('Hosted target credentials must use approved secret references.');
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
+      'Hosted target credentials must use approved secret references.',
+    );
   }
   if (isReservedEnvironmentName(name)) {
-    throw new Error(
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
       'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
   }
@@ -247,7 +253,10 @@ const requireHttpsTarget = (config: ControllerCredentialConfig, evaluation: Eval
   }
   const url = new URL(evaluation.interface.url);
   if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new Error('Cloud MCP targets require their public HTTPS endpoint.');
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
+      'Cloud MCP targets require their public HTTPS endpoint.',
+    );
   }
 };
 
@@ -270,7 +279,9 @@ export const controllerTargetCredentials = async (
     return savedTargetCredentials(existing, scope, hash);
   }
   if (config.CONTROLLER_REHEARSAL === '1' && configured.length) {
-    throw new Error('Rehearsal target credentials require their separately approved fixture path.');
+    throw new InvariantError(
+      'Rehearsal target credentials require their separately approved fixture path.',
+    );
   }
   const source = await secretSource(config, request, { rows, observerIds });
   const { environment, secrets } = await resolveTargetEnvironment(source, configured);

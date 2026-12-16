@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { z } from 'zod';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { checkpointFileSchema, workerCheckpointSchema } from '../checkpoint.schema.ts';
 import { workerRerunCheckpointSchema } from './checkpoint.schema.ts';
 import type { workerSavedCheckpointSchema } from './checkpoint.schema.ts';
@@ -16,7 +16,7 @@ type TaskCheckpoint = z.infer<typeof workerCheckpointSchema>;
 type RerunWork = z.infer<typeof rerunWorkRequestSchema>;
 
 const rejectRerun = (): never => {
-  throw new Error('Rerun checkpoint differs from its baseline or allocated task scope.');
+  throw new InvariantError('Rerun checkpoint differs from its baseline or allocated task scope.');
 };
 
 const sameScope = (baseline: SavedBaseline, task: TaskCheckpoint) =>

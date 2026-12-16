@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { objectChunkSchema, parseJson } from '@malm/contracts';
+import { InvariantError, objectChunkSchema, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../../database/connection.ts';
 import type { checkpointFileSchema, controllerActionClaimSchema } from '@malm/eval-contracts';
@@ -40,7 +40,7 @@ export const controllerSavedStore = (
   const check = (reference: { bucket: string; key: string }) => {
     const file = inventory.get(reference.key);
     if (reference.bucket !== bucket || !file) {
-      throw new Error('Saved grading may only read its pinned evidence inventory.');
+      throw new InvariantError('Saved grading may only read its pinned evidence inventory.');
     }
     return file;
   };
@@ -49,7 +49,7 @@ export const controllerSavedStore = (
     verify: async (reference, signal) => {
       const file = check(reference);
       if (reference.bytes !== file.bytes || reference.sha256 !== file.sha256) {
-        throw new Error('Saved verification changed its source inventory.');
+        throw new InvariantError('Saved verification changed its source inventory.');
       }
       await grant(file.bytes, 1);
       return store.verify(reference, signal);
@@ -57,7 +57,7 @@ export const controllerSavedStore = (
     readVerified: async (reference, signal) => {
       const file = check(reference);
       if (reference.bytes !== file.bytes || reference.sha256 !== file.sha256) {
-        throw new Error('Saved read changed its source inventory.');
+        throw new InvariantError('Saved read changed its source inventory.');
       }
       await grant(file.bytes, 1);
       return store.readVerified(reference, signal);
@@ -70,7 +70,7 @@ export const controllerSavedStore = (
       const { maxBytes = 262144, signal } = options;
       const file = check(reference);
       if (file.bytes > maxBytes) {
-        throw new Error('Saved metadata exceeds its pinned read bound.');
+        throw new InvariantError('Saved metadata exceeds its pinned read bound.');
       }
       await grant(file.bytes, 1);
       const source = await store.readVerified({ bucket, key: reference.key, ...file }, signal);
@@ -81,12 +81,12 @@ export const controllerSavedStore = (
           const bytes = Buffer.from(objectChunkSchema.parse(part));
           size += bytes.length;
           if (size > file.bytes) {
-            throw new Error('Saved metadata bytes changed.');
+            throw new InvariantError('Saved metadata bytes changed.');
           }
           chunks.push(bytes);
         }
         if (size !== file.bytes) {
-          throw new Error('Saved metadata was truncated.');
+          throw new InvariantError('Saved metadata was truncated.');
         }
         return schema.parse(parseJson(Buffer.concat(chunks).toString('utf8')));
       } finally {

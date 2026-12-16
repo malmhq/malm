@@ -3,6 +3,7 @@ import { defaultKeyHasher } from '@better-auth/api-key';
 import { APIError } from 'better-auth/api';
 import {
   ApiError,
+  InvariantError,
   apiKeyCreatedSchema,
   apiKeyListSchema,
   type ActorPrincipal,
@@ -125,7 +126,7 @@ export const apiKeyCreator =
   async (organizationId: string, userId: string, name: string) => {
     const create = api.createApiKey;
     if (!create) {
-      throw new Error('The organization API key plugin is not mounted.');
+      throw new InvariantError('The organization API key plugin is not mounted.');
     }
     let created: Awaited<ReturnType<typeof create>>;
     try {
@@ -141,7 +142,7 @@ export const apiKeyCreator =
       throw error;
     }
     if (created.expiresAt === null) {
-      throw new Error('The API key plugin returned a key without an expiry.');
+      throw new InvariantError('The API key plugin returned a key without an expiry.');
     }
     return apiKeyCreatedSchema.parse({
       id: created.id,

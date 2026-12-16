@@ -1,9 +1,20 @@
 import type { z } from 'zod';
+import { ApiError } from '@malm/contracts';
 import type { checkpointReferenceSchema } from '@malm/eval-contracts';
 import type { analysisRowSchema } from './analysis.schema.ts';
 import { analysisPrefix } from './artifacts.ts';
 
 type AnalysisRow = z.infer<typeof analysisRowSchema>;
+type FinishRow = Pick<
+  AnalysisRow,
+  | 'id'
+  | 'org_id'
+  | 'evaluation_id'
+  | 'execution_id'
+  | 'reused_analysis_id'
+  | 'input_sha256'
+  | 'cancel_requested_at'
+>;
 type Count = { value: number; min: number; current: number; max: number };
 
 const maxBytes = 2147483647;
@@ -52,31 +63,32 @@ type FinishResult = {
   message?: string;
 };
 
-const assertCompletable = (row: AnalysisRow, result: FinishResult) => {
+const assertCompletable = (row: FinishRow, result: FinishResult) => {
   if (
     result.status === 'completed' &&
     (!result.output || !row.input_sha256 || row.cancel_requested_at)
   ) {
-    throw new Error(
+    throw new ApiError(
+      409,
+      'ANALYSIS_OUTPUT_UNAVAILABLE',
       'Completed analysis requires its exact acknowledged output and no pending cancellation.',
     );
   }
 };
 
-const assertOutputBelongs = (
-  row: AnalysisRow,
-  output: z.infer<typeof checkpointReferenceSchema>,
-) => {
+const assertOutputBelongs = (row: FinishRow, output: z.infer<typeof checkpointReferenceSchema>) => {
   const prefix = analysisPrefix(row, row.reused_analysis_id ?? row.id);
   if (!row.input_sha256 || output.key !== `${prefix}/manifests/${output.sha256}`) {
-    throw new Error(
-      'ANALYSIS_OUTPUT_INVALID: Analysis output must belong to its analysis prefix and frozen input.',
+    throw new ApiError(
+      409,
+      'ANALYSIS_OUTPUT_INVALID',
+      'Analysis output must belong to its analysis prefix and frozen input.',
     );
   }
 };
 
 /** Refuse a finish that has no acknowledged output or whose output is not this analysis's own. */
-export const assertFinishable = (row: AnalysisRow, result: FinishResult) => {
+export const assertFinishable = (row: FinishRow, result: FinishResult) => {
   assertCompletable(row, result);
   if (result.output) {
     assertOutputBelongs(row, result.output);

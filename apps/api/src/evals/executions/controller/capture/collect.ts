@@ -7,6 +7,7 @@ import { controllerCollectedCaptureSchema } from './capture.schema.ts';
 import { scopeHash } from './collect.shared.ts';
 import type { CaptureSubject } from './collect.shared.ts';
 import { collectProviderCapture } from './collect-provider.ts';
+import { InvariantError } from '@malm/contracts';
 
 const readRetainedCapture = async (
   config: ExecutionControllerConfig,
@@ -23,7 +24,7 @@ const readRetainedCapture = async (
       previous.artifact_sha256 !== config.CONTROLLER_RUNTIME_SHA256 ||
       previous.result.directory !== join(root, 'capture', 'sealed'))
   ) {
-    throw new Error('Retained capture belongs to another scope or release.');
+    throw new InvariantError('Retained capture belongs to another scope or release.');
   }
   return previous?.result;
 };

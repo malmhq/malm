@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/connection.ts';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import type { checkpointReferenceSchema, trialSelectionSchema } from '@malm/eval-contracts';
 import { controllerActionClaimSchema, analysisSourceIdentity } from '@malm/eval-contracts';
@@ -207,13 +207,13 @@ export const reserveAnalysisPublication = (
 ) =>
   withExclusiveAnalysisController(pool, scope, async (client, row) => {
     if (row.status !== 'preparing' || row.cancel_requested_at) {
-      throw new Error('Analysis publication must be reserved before model launch.');
+      throw new InvariantError('Analysis publication must be reserved before model launch.');
     }
     if (row.reserved_bytes === request.bytes && row.reserved_operations === request.operations) {
       return;
     }
     if (reservationRejected(row, request)) {
-      throw new Error('Analysis publication exceeds its transfer allowance.');
+      throw new InvariantError('Analysis publication exceeds its transfer allowance.');
     }
     await client
       .update(analyses)
@@ -235,7 +235,9 @@ export const grantAnalysisTransfer = (
       publication: !!transfer.publication,
     });
     if (grantRejected(row, transfer, reserved)) {
-      throw new Error('Analysis transfer allowance exhausted. Preserve its acknowledged evidence.');
+      throw new InvariantError(
+        'Analysis transfer allowance exhausted. Preserve its acknowledged evidence.',
+      );
     }
     await client
       .update(analyses)
@@ -261,7 +263,7 @@ export const freezeAnalysisInput = (
         row.input_sha256 !== input.hash ||
         canonicalJson(toJsonValue(row.anchor)).hash !== canonicalJson(toJsonValue(selection)).hash
       ) {
-        throw new Error('Frozen analysis input changed. Preserve the original capture.');
+        throw new InvariantError('Frozen analysis input changed. Preserve the original capture.');
       }
       // Already frozen; the guard forbids rewriting, even to the same selection.
       return;

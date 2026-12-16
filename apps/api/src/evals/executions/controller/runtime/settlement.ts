@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { controllerRuntimeResultSchema } from '@malm/eval-contracts';
 import type { ControllerRuntimeResult } from '@malm/eval-contracts';
 import { ControllerLaunchSkippedError, controlStrippedText } from '../diagnostics.ts';
@@ -26,7 +26,9 @@ const assertOwnedOutcome = (
     (outcome.execution_id !== session.scope.execution_id ||
       (child.code !== 0 && outcome.status === 'completed'))
   ) {
-    throw new Error('Runtime outcome differs from its assigned execution or process exit.');
+    throw new InvariantError(
+      'Runtime outcome differs from its assigned execution or process exit.',
+    );
   }
 };
 

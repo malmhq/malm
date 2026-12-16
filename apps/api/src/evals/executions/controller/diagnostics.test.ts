@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { startMetricsServer } from '../../../observability/telemetry.ts';
 import { controllerScopeSchema } from '@malm/eval-contracts';
-import { parseJson, resourceIdSchema } from '@malm/contracts';
+import { InvariantError, parseJson, resourceIdSchema } from '@malm/contracts';
 import { controllerFactSchema } from './config.schema.ts';
 import {
   ControllerOperationError,
@@ -103,6 +103,11 @@ test('a launch failure keeps a stable code and one bounded control-stripped caus
   expect(describeControllerFailure(config, new Error('unclassified'))).toStrictEqual({
     code: 'CONTROLLER_LAUNCH_FAILED',
     message: 'unclassified',
+    next: 'Inspect the controller diagnostic receipt for this trial, fix the named cause, then retry the execution.',
+  });
+  expect(describeControllerFailure(config, new InvariantError('broken'))).toStrictEqual({
+    code: 'CONTROLLER_LAUNCH_FAILED',
+    message: 'broken',
     next: 'Inspect the controller diagnostic receipt for this trial, fix the named cause, then retry the execution.',
   });
 });

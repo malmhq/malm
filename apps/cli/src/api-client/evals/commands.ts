@@ -86,6 +86,7 @@ export const registerEvaluationCommands = ({
   const context: EvaluationCommandContext = {
     ...options,
     sweepAfter: async () => {
+      // Best-effort: the command already succeeded, so a failed local cleanup must not fail it.
       await sweepTerminalPlanSecrets(options.account()).catch(() => undefined);
     },
   };
