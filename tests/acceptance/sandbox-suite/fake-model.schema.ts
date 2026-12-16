@@ -19,7 +19,6 @@ export const toolInputSchema = z.record(z.string(), z.unknown());
 /** What the fake reads from an OpenAI `/v1/responses` request (Codex); everything else is ignored. */
 export const responsesBodySchema = z.looseObject({
   model: z.string().optional(),
-  tools: z.array(z.looseObject({ name: z.string().optional() })).optional(),
   input: z
     .array(
       z.looseObject({
