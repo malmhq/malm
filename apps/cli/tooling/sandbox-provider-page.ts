@@ -56,7 +56,7 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
     'malm eval execute --evaluation EVAL_ID --receipt receipt.json',
     '```',
     '',
-    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval).`,
+    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval). If the run uses a Claude plan login, \`--dry-run\` also warns that these runs count against plan usage limits.`,
     '',
     ...(profile.credentials.length > 1
       ? [
