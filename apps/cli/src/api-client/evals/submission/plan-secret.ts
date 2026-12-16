@@ -1,10 +1,12 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CliError, cliErrors } from '../../../errors.ts';
 import { writeFileAtomic } from '../../../files.ts';
 import { malmHome } from '../../../home.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson } from '@malm/contracts';
+import { errorCode } from '@malm/os-compat';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { loadAccount } from '../../account.ts';
 import { planSecretReadFailureSchema, planSecretRecordSchema } from './plan-secret.schema.ts';
@@ -42,15 +44,19 @@ export const removePlanLoginFiles = async (executionId: string): Promise<void> =
 
 /** The execution ids with a local metadata record, as the sweep lists them. */
 const recordedPlanExecutionIds = async (): Promise<string[]> => {
+  const directory = planSecretDirectory();
   try {
     return (
-      (await readdir(planSecretDirectory()))
+      (await readdir(directory))
         // A login file shares this directory; only `<execution>.json` is a record.
         .filter((name) => name.endsWith('.json') && !name.endsWith('.chatgpt-auth.json'))
         .map((name) => name.slice(0, -'.json'.length))
     );
-  } catch {
-    return [];
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return [];
+    }
+    throw cliErrors.planLoginUnreadable(directory, errorCode(error));
   }
 };
 
@@ -63,13 +69,18 @@ export const writePlanSecretRecord = async (record: PlanSecretRecord): Promise<v
 export const readPlanSecretRecord = async (
   executionId: string,
 ): Promise<PlanSecretRecord | undefined> => {
+  const path = planSecretRecordPath(executionId);
+  let text: string;
   try {
-    return planSecretRecordSchema.parse(
-      parseJson(await readFile(planSecretRecordPath(executionId), 'utf8')),
-    );
-  } catch {
-    return undefined;
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return undefined;
+    }
+    throw cliErrors.planLoginUnreadable(path, errorCode(error));
   }
+  const record = planSecretRecordSchema.safeParse(tryParseJson(text));
+  return record.success ? record.data : undefined;
 };
 
 export const removePlanSecretRecord = async (executionId: string): Promise<void> => {
@@ -129,6 +140,13 @@ const sweepLocalPlanLogin = async (
   return true;
 };
 
+const skipUnreadableRecord = (error: unknown): false => {
+  if (error instanceof CliError && error.code === 'AI_PROVIDER_SECRET_FAILED') {
+    return false;
+  }
+  throw error;
+};
+
 /** Remove the login files whose executions the API reports missing. */
 export const sweepTerminalPlanSecrets = async (
   accountOptions: AccountOptions,
@@ -137,7 +155,8 @@ export const sweepTerminalPlanSecrets = async (
   const currentAccount = async () => (account ??= await loadAccount(accountOptions));
   let deleted = 0;
   for (const executionId of await recordedPlanExecutionIds()) {
-    if (await sweepLocalPlanLogin(executionId, currentAccount)) {
+    // Best-effort cleanup: one unreadable record must not keep the others from being swept.
+    if (await sweepLocalPlanLogin(executionId, currentAccount).catch(skipUnreadableRecord)) {
       deleted += 1;
     }
   }

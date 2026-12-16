@@ -135,6 +135,7 @@ const withdrawPublicationRoute = (
         );
         return { request_id: state.request_id, phase: 'withdrawn' };
       } catch {
+        // Withdrawal is already recorded; the caller retries the purge from this phase.
         return { request_id: state.request_id, phase: 'purge_pending' };
       }
     },
