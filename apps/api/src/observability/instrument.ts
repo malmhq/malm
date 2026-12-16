@@ -42,16 +42,23 @@ if (traces || metrics) {
   register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
   const [
     { NodeSDK },
+    { AggregationType },
     { HttpInstrumentation },
     { PgInstrumentation },
     { FastifyOtelInstrumentation },
   ] = await Promise.all([
     import('@opentelemetry/sdk-node'),
+    import('@opentelemetry/sdk-metrics'),
     import('@opentelemetry/instrumentation-http'),
     import('@opentelemetry/instrumentation-pg'),
     import('@fastify/otel'),
   ]);
   new NodeSDK({
+    // Keep only http.server.request.duration from the instrumentations; Malm's own series are the rest.
+    views: ['http.client.*', 'db.client.*'].map((instrumentName) => ({
+      instrumentName,
+      aggregation: { type: AggregationType.DROP },
+    })),
     instrumentations: [
       new HttpInstrumentation(),
       new PgInstrumentation(),
