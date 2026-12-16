@@ -22,12 +22,10 @@ The code is in `apps/api/src/observability`.
 
 ## Health
 
-Each process serves `/health/live` and `/health/ready`: the API on its private
-listener (3101), the controller on `127.0.0.1:3116` and the publisher on
-`127.0.0.1:3117` (`operations/operations.schema.ts`). The ports are fixed.
-Compose health checks run `node dist/operations/readiness.js api|controller|publisher`.
-The controller is ready when a pass finished without error in the last 60 s,
-the publisher when a tick finished in the last 120 s.
+Each process serves `/health/live` and `/health/ready`. The ports are fixed in
+`operations/operations.schema.ts` and the readiness windows are in the operator
+page. Compose health checks run
+`node dist/operations/readiness.js api|controller|publisher`.
 
 ## Traces
 
@@ -50,7 +48,7 @@ request, the attempt and the publication.
 
 Instruments (`instruments.ts`, `evals/executions/controller/telemetry.ts`) are
 no-ops until `OTEL_METRICS_EXPORTER` starts a reader: `prometheus` (scrape
-endpoint, `127.0.0.1:9464` by default) or `otlp`. There is no `/metrics` route
+endpoint, default port in the operator page) or `otlp`. There is no `/metrics` route
 on the API. HTTP request duration comes from the HTTP instrumentation.
 
 Keep a metric only if someone would act when it changes. Labels are bounded:
