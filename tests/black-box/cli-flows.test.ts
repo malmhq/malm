@@ -277,20 +277,7 @@ describe('one execution ID, followed with show --watch', () => {
 });
 
 describe('analysis as part of the execution', () => {
-  test('3.13 the watch ends only after analysis has ended and its stage is completed, for a passing and a failing run', async () => {
-    const { execFileSync } = await import('node:child_process');
-    const names = execFileSync('docker', ['ps', '--format', '{{.Names}}'])
-      .toString()
-      .split('\n')
-      .filter((n) => n.includes('malm-bb') && n.includes('controller'));
-    for (const name of names) {
-      process.stderr.write(
-        `DEBUGDIAG ${name} ${execFileSync('docker', ['exec', name, 'sh', '-c', 'id; ls -la $CONTROLLER_STATE_DIRECTORY/diagnostics | head; tail -c 2500 $CONTROLLER_STATE_DIRECTORY/diagnostics/* 2>&1 | head -c 6000']).toString()}\n`,
-      );
-    }
-    process.stderr.write(
-      `DEBUGANALYSIS ${(await malm(stack.account, ['execution', 'results', main.execution])).stdout}\n`,
-    );
+  test('3.13 the watch ends only after analysis has ended and its stage is completed, for a passing and a failing run', () => {
     const outcome = (watch: CliResult) => {
       const execution = dataOf(watchSchema, watch).execution;
       if (execution === null) {

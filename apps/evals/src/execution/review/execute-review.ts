@@ -272,9 +272,6 @@ export const executeReview = async (input: ReviewExecutionInput): Promise<Review
   } finally {
     await cleanUp(input, attempt);
   }
-  if (attempt.cleanupError) {
-    process.stderr.write(`CLEANUPDEBUG ${attempt.cleanupError.slice(0, 500)}\n`);
-  }
   return attempt.cleanupError
     ? {
         ...result,
