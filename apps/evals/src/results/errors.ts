@@ -160,6 +160,7 @@ export const resultsErrors = {
     failure(
       'PDF_PLATFORM_UNSUPPORTED',
       'PDF export does not support this operating system or CPU architecture.',
+      'Run the PDF export on a supported operating system and CPU architecture.',
     ),
   executionOtherEvaluation: () =>
     failure(
@@ -236,7 +237,7 @@ export const resultsErrors = {
   duplicateLabel: (label: string) => failure('DUPLICATE_LABEL', `Duplicate ${label}.`),
   executionNotFound: (executionId: string, evaluationId: string) =>
     failure(
-      'EXECUTION_NOT_FOUND',
+      'EXECUTION_NOT_FOUND_FOR_EVALUATION',
       `Execution ${executionId} was not found for ${evaluationId}. Remove --run to inspect the latest execution.`,
     ),
   noExecutionsSaved: (evaluationId: string) =>

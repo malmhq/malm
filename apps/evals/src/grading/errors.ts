@@ -52,13 +52,19 @@ export const gradingErrors = {
     failure(
       'REVIEWER_AGENT_REQUIRED',
       'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
+      'Repeat the command with --coding-agent set to codex, claude or opencode and its authentication configured.',
     ),
   opencodeOverrideProvider: () =>
     failure(
       'OPENCODE_OVERRIDE_PROVIDER',
       'An OpenCode review override must use the configured credential provider.',
     ),
-  trialSelectedTwice: () => failure('TRIAL_SELECTED_TWICE', 'Select each saved trial only once.'),
+  trialSelectedTwice: () =>
+    failure(
+      'TRIAL_SELECTED_TWICE',
+      'Select each saved trial only once.',
+      'Remove the repeated trial from the selection, then repeat the command.',
+    ),
   executionNotFinalized: () =>
     failure(
       'EXECUTION_NOT_FINALIZED',
@@ -74,7 +80,11 @@ export const gradingErrors = {
   evidenceChangedAfterSnapshot: () =>
     failure('EVIDENCE_CHANGED_AFTER_SNAPSHOT', 'Evidence changed after snapshot publication.'),
   lineCitationNeedsText: () =>
-    failure('LINE_CITATION_NEEDS_TEXT', 'Line citations require a textual source.'),
+    failure(
+      'LINE_CITATION_NEEDS_TEXT',
+      'Line citations require a textual source.',
+      'Cite this source by JSON pointer or whole source, or cite a textual source by line.',
+    ),
   jsonPointerInvalid: () =>
     failure('JSON_POINTER_INVALID', 'The citation is not a valid JSON pointer for this source.'),
   jsonLocationMissing: () =>
@@ -105,6 +115,25 @@ export const gradingErrors = {
     failure(
       'CITED_LINE_MISSING',
       `The cited line does not exist (${sourceId} line ${line}; that source has ${lineCount} ${lineCount === '1' ? 'line' : 'lines'}).`,
+      'Cite a line that exists in the source, then submit the reviewer output again.',
+    ),
+  assignedDirectoryNotAbsolute: () =>
+    failure(
+      'ASSIGNED_DIRECTORY_NOT_ABSOLUTE',
+      'Assigned grading requires an absolute saved execution directory.',
+      'Assign the absolute path of the saved execution directory, then retry.',
+    ),
+  assignedExecutionSnapshotInexact: () =>
+    failure(
+      'ASSIGNED_EXECUTION_SNAPSHOT_INEXACT',
+      'Assigned grading requires the exact finalized execution snapshot.',
+      'Preserve the saved execution and assign grading against its finalized snapshot, then retry.',
+    ),
+  assignedTrialSnapshotInexact: () =>
+    failure(
+      'ASSIGNED_TRIAL_SNAPSHOT_INEXACT',
+      'Assigned grading requires the exact terminal trial attempt snapshot.',
+      'Preserve the saved trial and assign grading against its terminal attempt snapshot, then retry.',
     ),
   trialAppearsTwice: (trialId: string) =>
     failure(

@@ -1,4 +1,6 @@
-import { parseJson, InvariantError } from '@malm/contracts';
+import { parseJson } from '@malm/contracts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 import { controllerPreparationInvocationSchema } from '@malm/eval-contracts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { prepareEvaluation } from '../../preparation/prepare.ts';
@@ -13,7 +15,7 @@ try {
   const input = await readBoundedStdin(1024 ** 2, 'Preparation invocation exceeds its allowance.');
   const { request, provider } = controllerPreparationInvocationSchema.parse(parseJson(input));
   if (request.frozen_baseline) {
-    throw new InvariantError('A local preparation cannot reuse a frozen baseline.');
+    throw new EvaluationError(childFailures.frozenBaselineUnsupported);
   }
   // A provider's helper deletes its sandbox on SIGTERM, so the controller's stop reaches it.
   const stop = new AbortController();

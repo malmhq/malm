@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { canonicalJson, parseJson, toJsonValue, InvariantError } from '@malm/contracts';
+import { canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
 import {
   evalAgentCredentialEnv,
   controllerSavedRuntimeInvocationSchema,
@@ -287,7 +287,7 @@ const writeReply = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new InvariantError('Saved grading requires its credential-free profile.');
+    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Saved grading'));
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
   const limits = await localRuntimeScope();

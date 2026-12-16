@@ -151,4 +151,40 @@ export const executionFailures = {
     message: 'An assigned per-trial model credential is unavailable.',
     hint: 'Re-deliver the per-trial model credential through the controller, then start a new execution.',
   } satisfies FailureDetail,
+  assignedModelForwardingUnbounded: {
+    code: 'EVAL_ASSIGNED_MODEL_FORWARDING_UNBOUNDED',
+    stage: 'execution',
+    message: 'Hosted model forwarding requires a bounded task enforcement profile.',
+    hint: 'Assign this execution a bounded task enforcement profile, or remove the model credentials, then retry.',
+  } satisfies FailureDetail,
+  assignedPathsNotAbsolute: {
+    code: 'EVAL_ASSIGNED_PATHS_NOT_ABSOLUTE',
+    stage: 'execution',
+    message: 'Assigned work requires absolute, supervisor-owned workspace paths.',
+    hint: 'Assign absolute directory and input_directory paths owned by the supervisor, then retry.',
+  } satisfies FailureDetail,
+  assignedImageNotPinned: {
+    code: 'EVAL_ASSIGNED_IMAGE_NOT_PINNED',
+    stage: 'execution',
+    message: 'Assigned runtime requires a pinned image identity.',
+    hint: 'Assign a runtime image identity of the form sha256:<64 hex digits>, then retry.',
+  } satisfies FailureDetail,
+  assignedConcurrencyDiffers: {
+    code: 'EVAL_ASSIGNED_CONCURRENCY_DIFFERS',
+    stage: 'execution',
+    message: 'Assigned concurrency differs from its task enforcement profile.',
+    hint: 'Assign the concurrency its task enforcement profile allows, then retry.',
+  } satisfies FailureDetail,
+  assignedConcurrencyExceeded: {
+    code: 'EVAL_ASSIGNED_CONCURRENCY_EXCEEDED',
+    stage: 'execution',
+    message: 'Effective concurrency cannot exceed the accepted execution configuration.',
+    hint: 'Assign a concurrency no higher than settings.concurrency in the accepted configuration, then retry.',
+  } satisfies FailureDetail,
+  trialIdentityMismatch: {
+    code: 'EVAL_SAVED_TRIAL_IDENTITY_MISMATCH',
+    stage: 'finalization',
+    message: 'Trial identity mismatch',
+    hint: 'Preserve the trial record and evidence; the saved trial.json belongs to a different trial, so restore the matching record before finalizing.',
+  } satisfies FailureDetail,
 };

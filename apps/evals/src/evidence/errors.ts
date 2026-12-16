@@ -21,11 +21,13 @@ export const evidenceErrors = {
     failure(
       'EVIDENCE_SOURCE_COUNT_EXCEEDED',
       'Evidence source count exceeds the supported snapshot budget; no partial snapshot was published.',
+      'Review fewer trials or a smaller selection of evidence sources, then repeat the command.',
     ),
   originalTaskBudgetExceeded: () =>
     failure(
       'ORIGINAL_TASK_BUDGET_EXCEEDED',
       'The original task could not be packaged within the supported evidence budget.',
+      'Reduce the size of the original task inputs, then repeat the command.',
     ),
   reviewTargetNotFinalized: () =>
     failure(

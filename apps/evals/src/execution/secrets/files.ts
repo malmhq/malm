@@ -37,7 +37,10 @@ if (import.meta.main) {
       throw new EvaluationError(executionFailures.credentialInputInvalid);
     }
     await materializeSecretFiles(parseJson(await file.readFile('utf8')));
-  } catch {
+  } catch (error) {
+    if (error instanceof EvaluationError) {
+      throw error;
+    }
     throw new EvaluationError(executionFailures.credentialFileSetupFailed);
   } finally {
     await file.close();

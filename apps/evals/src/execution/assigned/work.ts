@@ -4,14 +4,11 @@ import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
 import { EvaluationError } from '../errors.ts';
 import { executionFailures } from '../errors.catalogue.ts';
-import { InvariantError } from '@malm/contracts';
 
 export const executionConcurrency = (requested: number, effective?: number) => {
   const value = assignedConcurrencySchema.parse(effective ?? requested);
   if (value > requested) {
-    throw new InvariantError(
-      'Effective concurrency cannot exceed the accepted execution configuration.',
-    );
+    throw new EvaluationError(executionFailures.assignedConcurrencyExceeded);
   }
   return value;
 };

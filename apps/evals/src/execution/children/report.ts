@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { parseJson, sha256, InvariantError } from '@malm/contracts';
+import { parseJson, sha256 } from '@malm/contracts';
 import {
   controllerReportInvocationSchema,
   controllerReportReplySchema,
@@ -16,7 +16,7 @@ import { childFailures } from './errors.ts';
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new InvariantError('Offline reporting requires its credential-free profile.');
+    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Offline reporting'));
   }
   const limits = await localRuntimeScope();
   const text = await readBoundedStdin(1024 ** 2, 'Report metadata exceeds its allowance.');

@@ -146,4 +146,16 @@ export const childFailures = {
     message: 'Analysis transport/capture is uncertain. Preserve its original workspace.',
     hint: 'Keep the original workspace for inspection; do not publish or replay this analysis.',
   } satisfies FailureDetail,
+  credentialFreeRuntimeRequired: (task: string): FailureDetail => ({
+    code: 'EVAL_CREDENTIAL_FREE_RUNTIME_REQUIRED',
+    stage: 'execution',
+    message: `${task} requires its credential-free runtime.`,
+    hint: 'Remove credential, token and provider variables from the environment of this process, then retry.',
+  }),
+  frozenBaselineUnsupported: {
+    code: 'EVAL_FROZEN_BASELINE_UNSUPPORTED',
+    stage: 'task-preparation',
+    message: 'A local preparation cannot reuse a frozen baseline.',
+    hint: 'Prepare the evaluation again without a frozen baseline.',
+  } satisfies FailureDetail,
 };

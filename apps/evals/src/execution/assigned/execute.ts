@@ -10,20 +10,19 @@ import type { z } from 'zod';
 import type { preallocatedDirectorySchema } from '../../storage/execution-storage.schema.ts';
 import type { JsonValue } from '@malm/contracts';
 import type { ControllerAgentActivity, TrialRecord } from '@malm/eval-contracts';
-import { InvariantError } from '@malm/contracts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 /** A controller assignment must not hand the runtime anything it cannot bound or own. */
 const assertBoundWork = (input: AssignedExecution) => {
   if (input.model_credentials && !input.task_enforcement) {
-    throw new InvariantError(
-      'Hosted model forwarding requires a bounded task enforcement profile.',
-    );
+    throw new EvaluationError(executionFailures.assignedModelForwardingUnbounded);
   }
   if (!isAbsolute(input.directory) || !isAbsolute(input.input_directory)) {
-    throw new InvariantError('Assigned work requires absolute, supervisor-owned workspace paths.');
+    throw new EvaluationError(executionFailures.assignedPathsNotAbsolute);
   }
   if (!/^sha256:[a-f0-9]{64}$/u.test(input.candidate.runtime.image_id)) {
-    throw new InvariantError('Assigned runtime requires a pinned image identity.');
+    throw new EvaluationError(executionFailures.assignedImageNotPinned);
   }
 };
 
@@ -41,7 +40,7 @@ const assignedConcurrency = (
     effectiveConcurrency !== undefined &&
     effectiveConcurrency !== concurrency
   ) {
-    throw new InvariantError('Assigned concurrency differs from its task enforcement profile.');
+    throw new EvaluationError(executionFailures.assignedConcurrencyDiffers);
   }
   return concurrency;
 };

@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
 import { parseJson } from '@malm/contracts';
+import { EvaluationError } from '../../execution/errors.ts';
+import { agentsErrors } from '../errors.ts';
 import { createInterface } from 'node:readline';
 import { writeFile } from 'node:fs/promises';
 
@@ -164,7 +166,7 @@ try {
   await request('initialize', { clientInfo: { name: 'malm-readiness', version: '1' } });
   const configured = await request('mcpServerStatus/list', {});
   if (!configured.data.length) {
-    throw new Error('Codex has no configured MCP servers.');
+    throw new EvaluationError(agentsErrors.codexMcpServersMissing());
   }
   await request('thread/start', { ephemeral: true });
   let servers;
@@ -214,10 +216,7 @@ try {
     '/logs/agent/codex-mcp-readiness.json',
     `${JSON.stringify({ status: 'failed', reason })}\n`,
   );
-  throw new Error(
-    'Codex MCP tool discovery failed before the task. Check the server command, connection and forwarded environment variable names.',
-    { cause: error },
-  );
+  throw new EvaluationError(agentsErrors.codexMcpDiscoveryFailed(), { cause: error });
 } finally {
   clearTimeout(deadline);
   process.removeListener('SIGTERM', interrupt);

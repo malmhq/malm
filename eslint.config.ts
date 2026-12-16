@@ -196,13 +196,7 @@ export default tseslint.config(
   {
     // Evaluation failures carry a stable code and a recovery hint; a bug in Malm is an InvariantError.
     files: ['apps/evals/src/**/*.ts'],
-    ignores: [
-      ...testFiles,
-      '**/*.fixture.ts',
-      // Standalone programs that run inside the sandbox and cannot import Malm packages.
-      'apps/evals/src/agents/codex/mcp-readiness.ts',
-      'apps/evals/src/preparation/interfaces/mcp-readiness/inspect-*.ts',
-    ],
+    ignores: [...testFiles, '**/*.fixture.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

@@ -56,7 +56,13 @@ export const describeExecutionError = (
   fallback: RunError,
 ): RunError => {
   if (error instanceof EvaluationError) {
-    return error.detail;
+    const { detail } = error;
+    const context = { ...fallback.context, ...detail.context };
+    return {
+      ...detail,
+      message: redactSecrets(detail.message, []).slice(0, 512),
+      ...(Object.keys(context).length > 0 ? { context } : {}),
+    };
   }
   const systemCode =
     error instanceof Error ? systemCodeErrorSchema.safeParse(error).data?.code : undefined;

@@ -1,9 +1,10 @@
+import { InvariantError } from '@malm/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const [command, ...args] = process.argv.slice(2);
 if (!command) {
-  throw new Error('MCP stdio command is required.');
+  throw new InvariantError('MCP stdio command is required.');
 }
 const client = new Client({ name: 'malm-mcp-readiness-check', version: '1.0.0' });
 const transport = new StdioClientTransport({ command, args, env: process.env, stderr: 'pipe' });

@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson, parseJson, sha256, toJsonValue, InvariantError } from '@malm/contracts';
+import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   analysisPreparationSchema,
   analysisTrialsSchema,
@@ -65,7 +65,7 @@ const inventoryAnalysisOutput = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new InvariantError('Analysis requires its credential-free runtime.');
+    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Analysis'));
   }
   const preparing = process.argv[1]?.endsWith('/controller-analysis-prepare.js') === true;
   const text = await readBoundedStdin(4 * 1024 ** 2, 'Analysis invocation exceeds its bound.');
