@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { runErrorSchema, type RunError } from '@malm/eval-contracts';
+import { runErrorSchema } from '@malm/eval-contracts';
+import type { FailureDetail } from './execution/errors.ts';
 import { agentsErrors } from './agents/errors.ts';
 import { evidenceErrors } from './evidence/errors.ts';
 import { childFailures } from './execution/children/errors.ts';
@@ -16,7 +17,7 @@ import { storageErrors } from './storage/errors.ts';
 import { supervisionErrors } from './supervision/errors.ts';
 import { workflowErrors } from './workflow-errors.ts';
 
-type Entry = RunError | ((...args: string[]) => RunError);
+type Entry = FailureDetail | ((...args: string[]) => FailureDetail);
 
 it('gives every catalogue entry its own valid wire code', () => {
   // The two entries that take a list or a number are passed in by hand.

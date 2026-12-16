@@ -52,7 +52,6 @@ export const gradingErrors = {
     failure(
       'REVIEWER_AGENT_REQUIRED',
       'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
-      'Repeat the command with --coding-agent set to codex, claude or opencode and its authentication configured.',
     ),
   opencodeOverrideProvider: () =>
     failure(
