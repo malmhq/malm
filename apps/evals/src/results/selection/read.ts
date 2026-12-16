@@ -1,6 +1,8 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { gradeSchema, type EvalRunRecord, type TrialRecord } from '@malm/eval-contracts';
+import { gradeSchema, type EvalExecutionRecord, type TrialRecord } from '@malm/eval-contracts';
 import { getExecutionTrials } from '../../execution/enumerate-trials.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { readGrades } from '../../storage/grade-storage.ts';
@@ -9,7 +11,7 @@ import { resultRevisionSelectionSchema, type ResultRevisionSelection } from './r
 
 export const readResultTrials = async (
   directory: string,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   selection?: ResultRevisionSelection,
 ) => {
   if (!selection) {
@@ -25,7 +27,7 @@ export const readResultTrials = async (
     pinned.length !== expected.length ||
     pinned.some((trial) => !expected.some((entry) => entry.trial_id === trial.trial_id))
   ) {
-    throw new Error('A result revision requires a complete selection from a finalized execution.');
+    throw new EvaluationError(resultsErrors.revisionNeedsCompleteSelection());
   }
   return readTrialRecords(directory, pinned);
 };
@@ -33,7 +35,7 @@ export const readResultTrials = async (
 const belongsToAttempt = (
   grade: z.infer<typeof gradeSchema>,
   id: string,
-  context: { execution: EvalRunRecord; trial: TrialRecord },
+  context: { execution: EvalExecutionRecord; trial: TrialRecord },
 ) =>
   grade.grade_id === id &&
   grade.execution_id === context.execution.execution_id &&
@@ -43,7 +45,7 @@ const belongsToAttempt = (
 export const readResultGrades = async (
   directory: string,
   context: {
-    execution: EvalRunRecord;
+    execution: EvalExecutionRecord;
     trial: TrialRecord;
     selection?: ResultRevisionSelection | undefined;
   },
@@ -64,7 +66,7 @@ export const readResultGrades = async (
     active: false,
   });
   if (source.status !== 'available' || !belongsToAttempt(source.data, id, context)) {
-    throw new Error('The pinned grade is unavailable or belongs to another task attempt.');
+    throw new EvaluationError(resultsErrors.pinnedGradeUnavailable());
   }
   return { latest: source, revisions: [source] };
 };

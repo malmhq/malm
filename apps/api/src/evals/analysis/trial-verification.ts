@@ -35,11 +35,23 @@ export const analysisInventoryErrorMessage = {
 } as const;
 
 export const invalid = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_INVALID', analysisInventoryErrorMessage.invalid);
+  new ApiError({
+    status: 409,
+    code: 'ANALYSIS_SELECTION_INVALID',
+    message: analysisInventoryErrorMessage.invalid,
+  });
 export const noCaptured = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_INVALID', analysisInventoryErrorMessage.noCaptured);
+  new ApiError({
+    status: 409,
+    code: 'ANALYSIS_SELECTION_INVALID',
+    message: analysisInventoryErrorMessage.noCaptured,
+  });
 export const tooLarge = () =>
-  new ApiError(409, 'ANALYSIS_SELECTION_TOO_LARGE', analysisInventoryErrorMessage.tooLarge);
+  new ApiError({
+    status: 409,
+    code: 'ANALYSIS_SELECTION_TOO_LARGE',
+    message: analysisInventoryErrorMessage.tooLarge,
+  });
 
 /** A finalized report renders its own HTML per attempt; the analyst never reads that copy. */
 const derivedReportHtml = (file: File) =>

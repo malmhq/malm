@@ -68,11 +68,12 @@ export const secretRoutes = (
 ) => {
   const requireCipher = () => {
     if (!cipher) {
-      throw new ApiError(
-        503,
-        'SECRET_UNAVAILABLE',
-        'Customer secrets are not configured. Ask the operator to mount the protected encryption key file.',
-      );
+      throw new ApiError({
+        status: 503,
+        code: 'SECRET_UNAVAILABLE',
+        message:
+          'Customer secrets are not configured. Ask the operator to mount the protected encryption key file.',
+      });
     }
     return cipher;
   };

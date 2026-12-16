@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { resultsErrors } from '../../../errors.ts';
 import { parseJson, sha256 } from '@malm/contracts';
 import type { analysisPacketSchema } from '../../input/packet.schema.ts';
 import type { z } from 'zod';
@@ -39,7 +41,7 @@ export const attachDocumentEvidence = (packet: Packet, documents: RetainedDocume
       (item) => item.source_trial_id === document.trial_id,
     );
     if (!observation) {
-      throw new Error('Document has no exact analysis trial.');
+      throw new EvaluationError(resultsErrors.documentHasNoTrial());
     }
     const text = documentText(document);
     const locator = `documents/file-${String(index)}.txt`;
@@ -98,7 +100,7 @@ export const attachEvidenceOrigins = (
       if (isUnavailableResult(input, sourceTrialId, evidence.kind)) {
         continue;
       }
-      throw new Error('Analysis citation has no immutable source attempt.');
+      throw new EvaluationError(resultsErrors.citationHasNoSource());
     }
     evidence.grade_id = gradeIdOf(capture);
     evidence.origin = originOf(capture, capture.entry.checkpoint.sha256, identity);
@@ -118,8 +120,6 @@ export const assertTransportCapacity = (
     files.length + 2 > 512 ||
     total > 128 * 1024 ** 2
   ) {
-    throw new Error(
-      'Analysis evidence exceeds reviewer transport capacity. No files were silently dropped.',
-    );
+    throw new EvaluationError(resultsErrors.evidenceExceedsTransport());
   }
 };

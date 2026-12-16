@@ -1,9 +1,10 @@
+import { InvariantError } from '@malm/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const url = process.env.MALM_MCP_URL;
 if (!url) {
-  throw new Error('MCP HTTP URL is required.');
+  throw new InvariantError('MCP HTTP URL is required.');
 }
 const header = process.env.MALM_MCP_AUTH_HEADER;
 const value = process.env.MALM_MCP_AUTH_VALUE;

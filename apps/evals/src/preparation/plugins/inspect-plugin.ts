@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
 import type { Dirent } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -16,7 +18,7 @@ const readJson = async (root: string, path: string) => {
   const absolute = resolve(root, path);
   const local = relative(root, absolute);
   if (local.startsWith('..') || isAbsolute(local)) {
-    throw new Error(`Plugin path ${path} escapes its package root.`);
+    throw new EvaluationError(preparationErrors.pluginPathEscape(path));
   }
   try {
     return parseJson(await readFile(absolute, 'utf8'));
@@ -83,12 +85,10 @@ const onlyAvailableFormat = (available: PluginFormat[]) => {
 const resolveFormat = (target: PluginTarget, available: PluginFormat[]) => {
   const format = target.format ?? onlyAvailableFormat(available);
   if (!format) {
-    throw new Error(
-      'Plugin format is ambiguous or unknown. Set interface.format to claude, codex, opencode or agent-plugins.',
-    );
+    throw new EvaluationError(preparationErrors.pluginFormatUnknown());
   }
   if (target.entry && format !== 'opencode') {
-    throw new Error('interface.entry applies only to OpenCode JavaScript or TypeScript plugins.');
+    throw new EvaluationError(preparationErrors.pluginEntryNotOpenCode());
   }
   return format;
 };
@@ -116,7 +116,7 @@ const assertPortableSchema = (format: PluginFormat, manifest: Manifest) => {
     ('$schema' in manifest ? manifest.$schema : undefined) !==
       'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
   ) {
-    throw new Error('Portable plugins require the Agent Plugins 1.0.0 schema in root plugin.json.');
+    throw new EvaluationError(preparationErrors.pluginSchemaMissing());
   }
 };
 
@@ -141,7 +141,7 @@ const hasSkillFile = async (file: string) => {
 
 const skillsUnder = async (root: string, path: string) => {
   if (escapesRoot(root, path)) {
-    throw new Error('Plugin skill paths must remain inside the package.');
+    throw new EvaluationError(preparationErrors.pluginSkillPathEscape());
   }
   const directSkill = await readFile(join(root, path, 'SKILL.md')).catch(orIfMissing(undefined));
   if (directSkill) {
@@ -220,7 +220,7 @@ const assertEntry = async (root: string, entry: string | undefined) => {
     return;
   }
   if (escapesRoot(root, entry)) {
-    throw new Error('OpenCode entry must remain inside the package.');
+    throw new EvaluationError(preparationErrors.openCodeEntryEscape());
   }
   await readFile(resolve(root, entry));
 };

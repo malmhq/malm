@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
 import type { SavedAnalysis } from '@malm/eval-contracts';
-import { createJudgeFixture } from '../../../review/review.fixture.ts';
+import { createReviewFixture } from '../../../review/review.fixture.ts';
 import { readResults } from '../../read-results.ts';
 import { loadAnalystSettings } from '../settings.ts';
 import { readAnalysisView, saveAnalysisRecord } from '../storage.ts';
@@ -138,10 +138,10 @@ test('retained document and trajectory changes make a matching analysis stale th
   const home = await mkdtemp(join(tmpdir(), 'malm-analysis-retained-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     const read = async () => {
       const results = await readResults(fixture.config.evaluation_id, {
-        execution_id: fixture.runId,
+        execution_id: fixture.executionId,
       });
       return results.executions[0];
     };

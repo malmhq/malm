@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
@@ -6,7 +8,7 @@ import {
   gradeSchema,
   type controllerReportInvocationSchema,
   evaluationTraceArtifactSchema,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
   type EvaluationTraceArtifact,
 } from '@malm/eval-contracts';
 import { readResults, type EvaluationResults } from '../read-results.ts';
@@ -65,7 +67,7 @@ const readCheckpoint = async (trialDirectory: string, summary: Summary) => {
   const native = 'source' in checkpoint ? checkpoint.source : checkpoint;
   const attempt = 'source' in checkpoint ? checkpoint.attempt : checkpoint.attempts[0];
   if (!attempt || !matchesFrozenExecution(native, summary)) {
-    throw new Error('Report evidence differs from the frozen execution.');
+    throw new EvaluationError(resultsErrors.reportEvidenceDiffersFrozen());
   }
   return { checkpoint, attempt };
 };
@@ -96,7 +98,7 @@ const readSelectedTrial = async (summary: Summary, trialDirectory: string, attem
   const execution = view.executions[0];
   const entry = execution?.trials[0];
   if (execution?.trials.length !== 1 || entry?.trial.trial_id !== attempt.trial_id) {
-    throw new Error('Report evidence differs from its selected trial.');
+    throw new EvaluationError(resultsErrors.reportEvidenceDiffersTrial());
   }
   return { view, execution, entry };
 };
@@ -126,7 +128,7 @@ const verifiedTrajectoryPath = async (retained: Retained) => {
   ) {
     return null;
   }
-  const manifest = judgeEvidenceManifestSchema.parse(
+  const manifest = reviewEvidenceManifestSchema.parse(
     await read(join(directory, evidence.path, 'manifest.json')),
   );
   const source = manifest.sources.find(
@@ -220,7 +222,7 @@ const applySelection = (collected: Collected, summary: Summary) => {
     trials.length !== summary.progress.total ||
     summary.status === 'unknown'
   ) {
-    throw new Error('The interactive report needs the complete trial selection.');
+    throw new EvaluationError(resultsErrors.reportNeedsCompleteSelection());
   }
   const outcomes = trials.map(({ trial, result }) => ({ ...trial, result }));
   execution.status = summary.status;

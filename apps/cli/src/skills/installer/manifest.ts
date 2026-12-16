@@ -25,6 +25,15 @@ export class SkillInstallerError extends Error {
   }
 }
 
+export const skillPathUnsafe = (message: string, hint: string) =>
+  new SkillInstallerError('SKILL_PATH_UNSAFE', message, hint);
+
+export const skillConflict = (message: string, hint: string) =>
+  new SkillInstallerError('SKILL_CONFLICT', message, hint);
+
+export const skillInstallationFailed = (message: string, hint: string) =>
+  new SkillInstallerError('SKILL_INSTALLATION_FAILED', message, hint);
+
 export type ManagedManifest = z.infer<typeof managedManifestSchema>;
 
 export type BundledSuite = z.infer<typeof bundledSuiteSchema>;
@@ -52,8 +61,7 @@ const safeFileName = (value: string) =>
 
 export function validateIdentity(packageName: string, binary: string, version: string): void {
   if (!packageName || !safeFileName(binary) || !version) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
+    throw skillPathUnsafe(
       'Skill package identity is invalid',
       'Reinstall or regenerate the CLI package.',
     );
@@ -62,8 +70,7 @@ export function validateIdentity(packageName: string, binary: string, version: s
 
 export function validateSkillName(name: string): void {
   if (!skillNamePattern.test(name) || basename(name) !== name) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
+    throw skillPathUnsafe(
       'Skill name is invalid',
       'Use a lowercase Agent Skill name containing letters, numbers and hyphens.',
     );
@@ -72,11 +79,7 @@ export function validateSkillName(name: string): void {
 
 export function manifestFilename(binary: string): string {
   if (!safeFileName(binary)) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
-      'CLI binary name is invalid',
-      'Reinstall or regenerate the CLI package.',
-    );
+    throw skillPathUnsafe('CLI binary name is invalid', 'Reinstall or regenerate the CLI package.');
   }
   return `.${binary}-managed.json`;
 }
@@ -85,8 +88,7 @@ export function containedPath(root: string, ...parts: string[]): string {
   const resolvedRoot = resolve(root);
   const target = resolve(resolvedRoot, ...parts);
   if (target !== resolvedRoot && !target.startsWith(`${resolvedRoot}${sep}`)) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
+    throw skillPathUnsafe(
       'Skill path escapes the selected destination',
       'Choose a safe project directory and retry setup.',
     );
@@ -101,8 +103,7 @@ async function hashDirectory(root: string, current = root, hash = createHash('sh
     const path = join(current, entry.name);
     const info = await lstat(path);
     if (info.isSymbolicLink()) {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
+      throw skillPathUnsafe(
         'Skill directories cannot contain symbolic links',
         'Replace the symbolic link with regular files and retry.',
       );
@@ -117,8 +118,7 @@ async function hashDirectory(root: string, current = root, hash = createHash('sh
         .update(await readFile(path))
         .update('\0');
     } else {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
+      throw skillPathUnsafe(
         'Skill directories may contain only regular files and directories',
         'Remove unsupported filesystem entries and retry.',
       );
@@ -130,8 +130,7 @@ async function hashDirectory(root: string, current = root, hash = createHash('sh
 export async function hashSkillDirectory(path: string): Promise<string> {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink()) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
+    throw skillPathUnsafe(
       'Skill must be a regular directory',
       'Replace the Skill with a regular directory and retry.',
     );
@@ -152,8 +151,7 @@ export async function inspectBundledSuite(input: {
   for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
     validateSkillName(entry.name);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
+      throw skillPathUnsafe(
         'Bundled Skills must be regular directories',
         'Rebuild the CLI package with regular Skill directories.',
       );
@@ -162,8 +160,7 @@ export async function inspectBundledSuite(input: {
     try {
       await access(containedPath(skillRoot, 'SKILL.md'));
     } catch {
-      throw new SkillInstallerError(
-        'SKILL_INSTALLATION_FAILED',
+      throw skillInstallationFailed(
         'A bundled Skill is missing SKILL.md',
         'Rebuild the CLI package with complete Agent Skill directories.',
       );
@@ -171,8 +168,7 @@ export async function inspectBundledSuite(input: {
     skills[entry.name] = await hashSkillDirectory(skillRoot);
   }
   if (Object.keys(skills).length === 0) {
-    throw new SkillInstallerError(
-      'SKILL_INSTALLATION_FAILED',
+    throw skillInstallationFailed(
       'The CLI package contains no Skills',
       'Reinstall or regenerate the CLI package.',
     );
@@ -183,8 +179,7 @@ export async function inspectBundledSuite(input: {
 export function parseManifest(value: RuntimeValue, expectedBinary?: string): ManagedManifest {
   const parsed = managedManifestSchema.safeParse(value);
   if (!parsed.success) {
-    throw new SkillInstallerError(
-      'SKILL_CONFLICT',
+    throw skillConflict(
       'The managed Skill manifest is invalid',
       'Inspect or remove the invalid manifest before retrying setup.',
     );
@@ -192,8 +187,7 @@ export function parseManifest(value: RuntimeValue, expectedBinary?: string): Man
   const manifest = parsed.data;
   validateIdentity(manifest.package, manifest.binary, manifest.version);
   if (expectedBinary && manifest.binary !== expectedBinary) {
-    throw new SkillInstallerError(
-      'SKILL_CONFLICT',
+    throw skillConflict(
       'The managed Skill manifest belongs to another CLI',
       'Choose another destination or remove the conflicting installation.',
     );
@@ -220,8 +214,7 @@ export async function readManagedManifest(
   try {
     const info = await lstat(path);
     if (!info.isFile() || info.isSymbolicLink()) {
-      throw new SkillInstallerError(
-        'SKILL_CONFLICT',
+      throw skillConflict(
         'The managed Skill manifest cannot be read safely',
         'Inspect or remove the invalid manifest before retrying setup.',
       );
@@ -234,8 +227,7 @@ export async function readManagedManifest(
     if (error instanceof SkillInstallerError) {
       throw error;
     }
-    throw new SkillInstallerError(
-      'SKILL_CONFLICT',
+    throw skillConflict(
       'The managed Skill manifest cannot be read safely',
       'Inspect or remove the invalid manifest before retrying setup.',
     );

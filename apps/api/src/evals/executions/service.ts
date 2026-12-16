@@ -47,7 +47,7 @@ export const cancelExecution = async (
   );
   const row = result.rows[0];
   if (!row) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const current = parseExecutionRow(row);
   // Analysis runs after the execution completes, so a finished execution still has one to stop.
@@ -80,7 +80,7 @@ export const cancelExecution = async (
     execution_id: params.executionId,
   });
   if (!updated) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   return { ...updated, ...analysisCancelField };
 };
@@ -98,7 +98,7 @@ export const readExecution = async (
     execution_id: params.executionId,
   });
   if (!execution) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   return {
     ...execution,
@@ -124,7 +124,7 @@ const readEvaluationDefinition = async (
     .from(evaluations)
     .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, evaluationId)));
   if (!result.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   return definitionRowSchema.parse(result[0]);
 };
@@ -136,11 +136,11 @@ const sealPreviewSelection = (
   try {
     return sealTrialSelection(config, trials);
   } catch {
-    throw new ApiError(
-      400,
-      'EXECUTION_SELECTION_INVALID',
-      'Select unique trials from the saved evaluation within its metadata allowance.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_SELECTION_INVALID',
+      message: 'Select unique trials from the saved evaluation within its metadata allowance.',
+    });
   }
 };
 

@@ -100,7 +100,7 @@ test('nested Codex MCP calls use retained execution times without invocation rec
         agent: 'codex',
       });
       const grade = gradeTrial({
-        runId: 'run',
+        executionId: 'run',
         trialId: 'trial',
         scenario: { id: 'nested', prompt: 'Read records.', requirements },
         observations: gradingObservationsSchema.parse({

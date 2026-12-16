@@ -1,18 +1,20 @@
-import type { EvalConfig, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
+import type { EvalConfig, EvalExecutionRecord, TrialRecord } from '@malm/eval-contracts';
 import { trialRecordSchema, trialForId } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 export const executionConcurrency = (requested: number, effective?: number) => {
   const value = assignedConcurrencySchema.parse(effective ?? requested);
   if (value > requested) {
-    throw new Error('Effective concurrency cannot exceed the accepted execution configuration.');
+    throw new EvaluationError(executionFailures.assignedConcurrencyExceeded);
   }
   return value;
 };
 
 export const assignedAttempts = (
-  record: Pick<EvalRunRecord, 'execution_id' | 'config' | 'trials'>,
+  record: Pick<EvalExecutionRecord, 'execution_id' | 'config' | 'trials'>,
   attempts: TrialRecord[],
 ) => {
   const selected = attempts.map((trial) => trialRecordSchema.parse(trial));
@@ -34,7 +36,7 @@ export const assignedAttempts = (
       );
     })
   ) {
-    throw new Error('Assigned attempts differ from the frozen execution matrix.');
+    throw new EvaluationError(executionFailures.assignedAttemptsMismatch);
   }
   return selected;
 };

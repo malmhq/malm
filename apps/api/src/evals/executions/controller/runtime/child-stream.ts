@@ -4,6 +4,7 @@ import { StringDecoder } from 'node:string_decoder';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
 import type { BoundedChildInput } from './child-input.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** The live stream of one bounded child and what it has framed so far. */
 export type ChildStream = {
@@ -70,7 +71,7 @@ export const spawnProcessStream = (
 
 const acceptGreeting = (stream: ChildStream, framing: ChildFraming, line: string) => {
   if (line !== framing.greeting) {
-    throw new Error(
+    throw new InvariantError(
       framing.pod
         ? 'Child stream belongs to a different child or release.'
         : 'Compute runtime stream belongs to a different child or release.',
@@ -89,7 +90,7 @@ const acceptGreeting = (stream: ChildStream, framing: ChildFraming, line: string
 const dispatchRequest = (stream: ChildStream, framing: ChildFraming, line: string) => {
   const { dispatch } = framing;
   if (!dispatch) {
-    throw new Error('Runtime has no controller channel.');
+    throw new InvariantError('Runtime has no controller channel.');
   }
   const handler = dispatch(line.slice('request '.length))
     .then((reply) => {
@@ -138,7 +139,7 @@ const acceptRuntimeFrame = (stream: ChildStream, framing: ChildFraming, line: st
       stream.stdout = line.slice('result '.length);
       return;
     case undefined:
-      throw new Error('Unexpected runtime controller frame.');
+      throw new InvariantError('Unexpected runtime controller frame.');
   }
 };
 
@@ -199,7 +200,7 @@ export const attachChildFraming = (stream: ChildStream, framing: ChildFraming) =
   });
   if (framing.local) {
     if (!framing.invocation) {
-      throw new Error('A local child requires its invocation.');
+      throw new InvariantError('A local child requires its invocation.');
     }
     stream.ready = true;
     const invocation = JSON.stringify(framing.invocation) + '\n';
@@ -218,7 +219,9 @@ export const waitForChildStream = async (stream: ChildStream) => {
     stream.child.once('close', resolve);
   });
   if (!stream.ready || stream.partial || stream.handlers.size > 0) {
-    throw new Error('Runtime closed with an incomplete controller frame or pending request.');
+    throw new InvariantError(
+      'Runtime closed with an incomplete controller frame or pending request.',
+    );
   }
   if (stream.failure) {
     throw stream.failure;

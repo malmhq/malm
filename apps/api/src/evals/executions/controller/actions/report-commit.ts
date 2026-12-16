@@ -87,7 +87,7 @@ const summaryFor = async (
     ${latestSavedGrade(scope.action_revision)}`)
     ).rows[0],
   );
-  const failedJudging = await client.execute(
+  const failedReviewing = await client.execute(
     sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid
       AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid
       AND state='failed' LIMIT 1`,
@@ -96,7 +96,7 @@ const summaryFor = async (
     ...scope,
     protocol: 'controller_execution_checkpoint_v1',
     sequence: 1,
-    status: reportStatus(action, failedJudging.rows.length > 0, progress),
+    status: reportStatus(action, failedReviewing.rows.length > 0, progress),
     config_sha256: canonicalJson(toJsonValue(row.config)).hash,
     input_sha256: row.input_manifest.sha256,
     preparation_sha256: row.preparation ? canonicalJson(toJsonValue(row.preparation)).hash : null,
@@ -118,7 +118,7 @@ export const readControllerReportSummary = (pool: Database, scope: Scope) =>
     summaryFor(client, scope, { row, action }),
   );
 
-export const readControllerReportJudgeFailures = (pool: Database, scope: Scope) =>
+export const readControllerReportReviewFailures = (pool: Database, scope: Scope) =>
   withControllerAction(pool, scope, async (client, _row, action) => {
     if (action.phase !== 'report' || action.report?.before_ordinal !== 0) {
       throw conflict();

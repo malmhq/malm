@@ -203,7 +203,7 @@ const waitForModel = async (model: string) => {
   }
 };
 
-const reviewerRunArgs = (options: {
+const reviewerExecutionArgs = (options: {
   image: string;
   root: string;
   network: string;
@@ -333,9 +333,13 @@ asyncio.run(main())
         '/mnt/model.mjs',
       ]);
       await waitForModel(model);
-      const { stdout } = await execute('docker', reviewerRunArgs({ image, root, network, model }), {
-        timeout: 240000,
-      });
+      const { stdout } = await execute(
+        'docker',
+        reviewerExecutionArgs({ image, root, network, model }),
+        {
+          timeout: 240000,
+        },
+      );
       const result = opencodeRetryResultSchema.parse(parseJson(stdout));
       expect(result.error).toBeNull();
       expect(JSON.parse(result.output)).toStrictEqual(retryResponse);

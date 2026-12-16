@@ -386,12 +386,39 @@ test('CLI code throws CliError instead of a bare Error', async () => {
   };
   const message =
     'Throw a CliError (or a cliErrors helper) with a declared code and a hint, not a bare Error.';
+  const apiMessage =
+    'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.';
   expect(
     await Promise.all([
       lint('apps/cli/src/presentation.ts', "throw new Error('failed');"),
       lint('apps/cli/src/presentation.ts', "throw new TypeError('failed');"),
       lint('apps/cli/src/commands.test.ts', "throw new Error('failed');"),
       lint('apps/api/src/cli-version.ts', "throw new Error('failed');"),
+      lint('apps/api/src/cli-version.test.ts', "throw new Error('failed');"),
+      lint(
+        'packages/eval-contracts/src/platform/grading/validate.ts',
+        "throw new Error('failed');",
+      ),
+      lint('packages/http-client/src/client.ts', "throw new Error('failed');"),
     ]),
-  ).toStrictEqual([[message], [], [], []]);
+  ).toStrictEqual([[message], [], [], [apiMessage], [], [apiMessage], [apiMessage]]);
+});
+
+test('evaluation code throws coded errors instead of a bare Error', async () => {
+  const eslint = new ESLint({ flags: ['unstable_native_nodejs_ts_config'] });
+  const lint = async (filePath: string, source: string) => {
+    const [result] = await eslint.lintText(source, { filePath });
+    return result.messages
+      .filter((message) => message.ruleId === 'no-restricted-syntax')
+      .map((message) => message.message);
+  };
+  const message =
+    'Throw an EvaluationError (from a catalogue entry) for a failure the user can fix, or an InvariantError for a bug in Malm, not a bare Error.';
+  expect(
+    await Promise.all([
+      lint('apps/evals/src/storage/trial-storage.ts', "throw new Error('failed');"),
+      lint('apps/evals/src/storage/trial-storage.ts', "throw new InvariantError('failed');"),
+      lint('apps/evals/src/storage/trial-storage.test.ts', "throw new Error('failed');"),
+    ]),
+  ).toStrictEqual([[message], [], []]);
 });

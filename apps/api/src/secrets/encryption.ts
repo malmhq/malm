@@ -2,7 +2,7 @@ import { credentialsPayloadSchema, keyFileSchema } from './secrets.schema.ts';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { ApiError, parseJson } from '@malm/contracts';
+import { ApiError, InvariantError, parseJson } from '@malm/contracts';
 
 const context = (org: string, id: string, revision: number) =>
   Buffer.from(JSON.stringify([org, id, revision]));
@@ -12,11 +12,12 @@ const context = (org: string, id: string, revision: number) =>
  * A single code and message lets a controller retry treat each case identically.
  */
 export const secretKeyUnavailable = () =>
-  new ApiError(
-    503,
-    'SECRET_KEY_UNAVAILABLE',
-    'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
-  );
+  new ApiError({
+    status: 503,
+    code: 'SECRET_KEY_UNAVAILABLE',
+    message:
+      'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
+  });
 export type SecretCipher = ReturnType<typeof secretCipher>;
 type SecretRow = {
   org_id: string;
@@ -77,7 +78,7 @@ export const readCredentialsPayload = (cipher: SecretCipher, row: SecretRow) => 
   try {
     return credentialsPayloadSchema.parse(parseJson(plaintext));
   } catch {
-    throw new Error('The stored secret payload is unreadable.');
+    throw new InvariantError('The stored secret payload is unreadable.');
   }
 };
 

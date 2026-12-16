@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { parseJson } from '@malm/contracts';
+import { parseJson, InvariantError } from '@malm/contracts';
 import { createDiagnosticRedactor } from '../../evidence/utils/diagnostic-redactor.ts';
 import { acquireReviewCredentials, readPlanLoginSecrets } from './credentials.ts';
 import { readReviewerLogs } from './read-reviewer-logs.ts';
@@ -19,6 +19,8 @@ import {
   type ReviewExecutionInput,
   type ReviewBackendResult,
 } from './review-runtime.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { reviewFailures } from './errors.ts';
 
 const execute = promisify(execFile);
 
@@ -53,7 +55,7 @@ const writeRequestFiles = async (input: ReviewExecutionInput, scratch: string) =
   await mkdir(join(scratch, 'request'), { mode: 0o700 });
   if (input.submissions) {
     await writeFile(
-      join(scratch, 'request/judgment-schema.json'),
+      join(scratch, 'request/review-schema.json'),
       JSON.stringify(input.submissions.schema),
       { mode: 0o600 },
     );
@@ -75,7 +77,7 @@ const writeRequestFiles = async (input: ReviewExecutionInput, scratch: string) =
 const createContainer = async (input: ReviewExecutionInput, attempt: Attempt) => {
   const { credentials, network, forwarded } = attempt;
   if (!credentials || !network) {
-    throw new Error('The reviewer container needs credentials and a network.');
+    throw new InvariantError('The reviewer container needs credentials and a network.');
   }
   const args = [
     ...hardeningArguments(attempt.container, network.network),
@@ -104,9 +106,7 @@ const collectResult = async (
   attempt.capturedOutput = redact(captured.stdout);
   attempt.capturedLogs.push(redact(captured.stderr));
   if (completed.exit.stdout.trim() !== '0') {
-    throw new Error(
-      `The reviewer adapter exited unsuccessfully (${completed.exit.stdout.trim()}).`,
-    );
+    throw new EvaluationError(reviewFailures.reviewerAdapterFailed(completed.exit.stdout.trim()));
   }
   const parsed = reviewBackendResultSchema.parse(parseJson(captured.stdout.trim()));
   if ('retryable' in parsed && parsed.retryable === false) {

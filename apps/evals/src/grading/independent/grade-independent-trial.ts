@@ -1,5 +1,7 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { z } from 'zod';
-import type { judgeStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
+import type { reviewStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
 import { v4 as randomUUID } from 'uuid';
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,7 +14,7 @@ import {
   mtestObservationIssueId,
   mtestObservationSourcesCollide,
   type Grade,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import {
@@ -20,10 +22,10 @@ import {
   type FrozenEvidence,
   type GradeBasis,
   type GradingContext,
-  type JudgeState,
+  type ReviewState,
   type Scenario,
 } from './grade-reviews.ts';
-import { readAutomaticJudgeState } from '../../storage/review/read-automatic-state.ts';
+import { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { verifyReviewEvidence } from '../review/validate-review.ts';
@@ -44,7 +46,7 @@ const loadFrozenEvidence = async (
   try {
     const bytes = await readFile(await resolveEvidencePath(directory, references.checks.path));
     if (evidenceDigest(bytes) !== references.checks.sha256) {
-      throw new Error('Frozen checks changed.');
+      throw new EvaluationError(gradingErrors.frozenChecksChanged());
     }
     const frozen = frozenChecksSchema.parse(parseJson(bytes.toString('utf8')));
     if (
@@ -52,14 +54,14 @@ const loadFrozenEvidence = async (
       frozen.evidence_sha256 !== references.snapshot.sha256 ||
       !isDeepStrictEqual(frozen.checks.requirements, configuredRequirements(scenario))
     ) {
-      throw new Error('Frozen checks belong to different task inputs.');
+      throw new EvaluationError(gradingErrors.frozenChecksOtherInputs());
     }
     const manifest = await verifyReviewEvidence(
       await resolveEvidencePath(directory, references.snapshot.path),
       references.snapshot.sha256,
     );
     if (manifest.execution_id !== run.execution_id || manifest.trial_id !== trial.trial_id) {
-      throw new Error('The frozen manifest belongs to another trial.');
+      throw new EvaluationError(gradingErrors.frozenManifestOtherTrial());
     }
     context.limitations.push(...frozen.limitations);
     return {
@@ -138,7 +140,11 @@ const unavailableFindings = (scenario: Scenario): Grade['checks']['findings'] =>
     },
   }));
 
-const isTerminal = (run: EvalRunRecord, trial: TrialRecord, state: JudgeState | null): boolean =>
+const isTerminal = (
+  run: EvalExecutionRecord,
+  trial: TrialRecord,
+  state: ReviewState | null,
+): boolean =>
   run.status !== 'running' ||
   (state
     ? ['error', 'cancelled', 'completed'].includes(state.status)
@@ -153,7 +159,7 @@ const pinnedRevision = (assigned: Pick<Grade, 'grade_id' | 'created_at'> | undef
         created_at: gradeSchema.shape.created_at.parse(assigned.created_at),
       };
 
-const initialLimitations = (state: JudgeState | null, source: { status: string }): string[] =>
+const initialLimitations = (state: ReviewState | null, source: { status: string }): string[] =>
   [
     state?.error ??
       (source.status !== 'available' ? 'No current independent review state was retained.' : ''),
@@ -161,10 +167,10 @@ const initialLimitations = (state: JudgeState | null, source: { status: string }
 
 type IndependentGrading = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   revision?: Pick<Grade, 'grade_id' | 'created_at'> | undefined;
-  judgeState?: z.infer<typeof judgeStateReferenceSchema> | undefined;
+  reviewState?: z.infer<typeof reviewStateReferenceSchema> | undefined;
 };
 
 const frozenFor = (context: GradingContext) => {
@@ -216,7 +222,7 @@ const buildGrade = async (
     limitations: [...new Set(context.limitations)],
   });
   if (revision && Buffer.byteLength(JSON.stringify(grade, null, 2)) > 1024 ** 2) {
-    throw new Error('Assigned grade exceeds the hosted metadata limit.');
+    throw new EvaluationError(gradingErrors.gradeExceedsHostedLimit());
   }
   return grade;
 };
@@ -227,12 +233,12 @@ export const gradeIndependent = async (input: IndependentGrading) => {
   const revision = pinnedRevision(input.revision);
   const scenario = run.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   if (!scenario) {
-    throw new Error('Independent grading requires the saved independent policy and scenario.');
+    throw new EvaluationError(gradingErrors.independentPolicyMissing());
   }
-  const source = await readAutomaticJudgeState(directory, {
+  const source = await readAutomaticReviewState(directory, {
     execution: run,
     trial,
-    reference: input.judgeState,
+    reference: input.reviewState,
   });
   const state = source.status === 'available' ? source.data : null;
   const grade = await buildGrade(
@@ -254,5 +260,8 @@ export const gradeIndependent = async (input: IndependentGrading) => {
   };
 };
 
-export const gradeIndependentTrial = (directory: string, run: EvalRunRecord, trial: TrialRecord) =>
-  gradeIndependent({ directory, run, trial });
+export const gradeIndependentTrial = (
+  directory: string,
+  run: EvalExecutionRecord,
+  trial: TrialRecord,
+) => gradeIndependent({ directory, run, trial });

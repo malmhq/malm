@@ -2,7 +2,7 @@ import { constants, type Stats } from 'node:fs';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import { resolve, join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
-import { parseJson, sha256 } from '@malm/contracts';
+import { InvariantError, parseJson, sha256 } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { evaluationReleaseManifestSchema, inputPathSchema } from '@malm/eval-contracts';
 import { controllerRequestedFactSchema, type ExecutionControllerConfig } from './config.schema.ts';
@@ -73,7 +73,7 @@ const requireReleaseRoot = async (directory: string) => {
     throw error;
   });
   if (!root.isDirectory() || root.isSymbolicLink() || root.uid !== 0 || root.mode & 0o022) {
-    throw new Error('Controller runtime directory is not privately installed.');
+    throw new InvariantError('Controller runtime directory is not privately installed.');
   }
 };
 
@@ -86,18 +86,18 @@ const readSealedManifest = async (directory: string, expected: string) => {
   try {
     const info = await manifestFile.stat();
     if (!info.isFile() || info.uid !== 0 || info.mode & 0o222 || info.size > 1024 ** 2) {
-      throw new Error('Controller runtime manifest is not sealed.');
+      throw new InvariantError('Controller runtime manifest is not sealed.');
     }
     text = await manifestFile.readFile('utf8');
   } finally {
     await manifestFile.close();
   }
   if (sha256(Buffer.from(text)) !== expected) {
-    throw new Error('Controller runtime release identity changed.');
+    throw new InvariantError('Controller runtime release identity changed.');
   }
   const manifest = evaluationReleaseManifestSchema.parse(parseJson(text));
   if (manifest.node !== process.versions.node) {
-    throw new Error('Controller and evaluation Node versions differ.');
+    throw new InvariantError('Controller and evaluation Node versions differ.');
   }
   return manifest;
 };
@@ -108,7 +108,7 @@ const requireSealedParents = async (path: string, checked: Set<string>) => {
   for (let parent = dirname(path); !checked.has(parent); parent = dirname(parent)) {
     const info = await lstat(parent);
     if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== 0 || info.mode & 0o022) {
-      throw new Error('Controller runtime parent is writable or redirected.');
+      throw new InvariantError('Controller runtime parent is writable or redirected.');
     }
     checked.add(parent);
   }
@@ -121,7 +121,7 @@ const hashOpenFile = async (file: FileHandle) => {
   const hash = createHash('sha256');
   for await (const chunk of file.createReadStream({ autoClose: false })) {
     if (!Buffer.isBuffer(chunk)) {
-      throw new Error('Runtime inventory stream is not binary.');
+      throw new InvariantError('Runtime inventory stream is not binary.');
     }
     hash.update(chunk);
   }
@@ -133,7 +133,7 @@ const requireSealedFile = async (path: string, ref: ReleaseFileRef) => {
   try {
     const before = await file.stat();
     if (!isSealedFile(before, ref.bytes)) {
-      throw new Error('Controller runtime file is not sealed.');
+      throw new InvariantError('Controller runtime file is not sealed.');
     }
     const digest = await hashOpenFile(file);
     const after = await file.stat();
@@ -143,7 +143,7 @@ const requireSealedFile = async (path: string, ref: ReleaseFileRef) => {
       before.mtimeMs !== after.mtimeMs ||
       before.ctimeMs !== after.ctimeMs
     ) {
-      throw new Error('Controller runtime file changed.');
+      throw new InvariantError('Controller runtime file changed.');
     }
   } finally {
     await file.close();
@@ -159,7 +159,7 @@ export const verifyControllerRuntime = async (directory: string, expected: strin
     inputPathSchema.parse(name);
     const path = resolve(directory, name);
     if (!path.startsWith(directory + '/') || ref.bytes > 32 * 1024 ** 2) {
-      throw new Error('Controller runtime inventory escapes its file allowance.');
+      throw new InvariantError('Controller runtime inventory escapes its file allowance.');
     }
     await requireSealedParents(path, checked);
     await requireSealedFile(path, ref);
@@ -173,7 +173,7 @@ export const verifyControllerRuntime = async (directory: string, expected: strin
     'dist/eval-runtime/execution/harbor/harbor-model-secret.py',
   ]) {
     if (!manifest.files[name]) {
-      throw new Error('Controller runtime is missing its execution/control entry.');
+      throw new InvariantError('Controller runtime is missing its execution/control entry.');
     }
   }
   return manifest;

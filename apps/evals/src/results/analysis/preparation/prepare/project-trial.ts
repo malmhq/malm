@@ -12,7 +12,7 @@ import {
 } from './source-files.ts';
 import { readAttemptTrace } from './trace.ts';
 import { retainedTrialRow } from './trial-row.ts';
-import type { Capture, NativeRecords, ResultsTrial, TrialRun, TrialSource } from './types.ts';
+import type { Capture, NativeRecords, ResultsTrial, TrialExecution, TrialSource } from './types.ts';
 
 const writeTrace = async (
   projection: string,
@@ -30,7 +30,7 @@ const writeTrace = async (
 
 const projectAttempt = async (
   source: TrialSource,
-  run: TrialRun,
+  run: TrialExecution,
 ): Promise<{ execution: NativeRecords['execution']; row: ResultsTrial }> => {
   const records = await readNativeRecords(source, run.identity);
   const { trial } = records;
@@ -52,7 +52,7 @@ const projectAttempt = async (
 };
 
 /** Project one acknowledged attempt into a results row, verifying every byte against its inventory. */
-export const projectTrial = async (capture: Capture, run: TrialRun) => {
+export const projectTrial = async (capture: Capture, run: TrialExecution) => {
   const attempt = frozenAttempt(capture);
   const inventory = frozenInventory(capture);
   const files = await openRetainedFiles(join(run.directory, capture.directory));

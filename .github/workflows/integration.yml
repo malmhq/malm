@@ -170,6 +170,10 @@ jobs:
         env:
           MALM_GRADING_CONTAINER_TEST: '1'
         run: pnpm exec vitest run apps/evals/src/grading/container-check.integration.test.ts
+      - name: Verify scenario preparation runs as the sandbox user
+        env:
+          MALM_GRADING_CONTAINER_TEST: '1'
+        run: pnpm exec vitest run apps/evals/src/execution/scenarios/scenario-preparation.integration.test.ts
       - name: Verify the analyst schema in a real reviewer container
         env:
           # The judge runtime's Python base (review.Dockerfile), from the mirror; the build copies files only.

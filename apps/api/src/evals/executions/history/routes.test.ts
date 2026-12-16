@@ -153,7 +153,7 @@ test('another organization cannot read an attempt or grade by id', async () => {
 
 test('an execution outside the evaluation is not found', async () => {
   mocks.readExecutionEvaluationId.mockRejectedValue(
-    new ApiError(404, 'NOT_FOUND', 'Execution not found.'),
+    new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' }),
   );
   const response = await servers.publicApi.inject({
     method: 'GET',

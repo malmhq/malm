@@ -1,10 +1,13 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { reviewErrors } from './errors.ts';
+import { InvariantError } from '@malm/contracts';
 import { relative } from 'node:path';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { reviewConcurrency } from '../grading/review/reviewer-policy.ts';
 import { prepareReviewRuntime } from '../execution/review/runtime/prepare-runtime.ts';
 import type { ReviewRuntime } from '../execution/review/review-runtime.schema.ts';
 import { createDiagnosticRedactor } from '../evidence/utils/diagnostic-redactor.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 import { reviewerSecrets } from './reviewer-access.ts';
 import { prepareReviewEvidence } from './prepare-review-evidence.ts';
 import { createReviewAttempt } from './review-attempt.ts';
@@ -12,7 +15,7 @@ import { runReviewWorker, type ReviewLoop, type TrialWork } from './review-trial
 
 type Selection = Awaited<ReturnType<typeof selectSavedReviews>>;
 
-const abortableOptions = (options: ReviewRunOptions): ReviewRunOptions => {
+const abortableOptions = (options: ReviewExecutionOptions): ReviewExecutionOptions => {
   const controller = new AbortController();
   return {
     ...options,
@@ -28,7 +31,7 @@ const abortableOptions = (options: ReviewRunOptions): ReviewRunOptions => {
 
 const collectSecrets = async (
   selection: Selection,
-  options: ReviewRunOptions,
+  options: ReviewExecutionOptions,
   environment: NodeJS.ProcessEnv,
 ) => [
   ...(await reviewerSecrets(selection, environment, options.planLogin)),
@@ -47,8 +50,8 @@ const effectiveConcurrency = (selection: Selection) =>
   );
 
 const runtimeLookup = (
-  options: ReviewRunOptions,
-  executionOptions: ReviewRunOptions,
+  options: ReviewExecutionOptions,
+  executionOptions: ReviewExecutionOptions,
 ): ReviewLoop['runtimeFor'] => {
   const runtimes = new Map<string, Promise<ReviewRuntime>>();
   return (reviewer) => {
@@ -73,7 +76,7 @@ const queueReviews = (
       const input = evidence[index];
       const choice = review.reviewers[0];
       if (!input || !choice) {
-        throw new Error('A selected review has no evidence or reviewer.');
+        throw new InvariantError('A selected review has no evidence or reviewer.');
       }
       return {
         ...(await createReviewAttempt({ selection, review, evidence: input, choice, effective })),
@@ -110,7 +113,7 @@ const overallStatus = (loop: ReviewLoop) => {
 /** Execute selected reviews under the caller's execution ownership; never acquire a second execution lock. */
 export const executeReviews = async (
   selection: Selection,
-  options: ReviewRunOptions = {},
+  options: ReviewExecutionOptions = {},
   prepared?: Awaited<ReturnType<typeof prepareReviewEvidence>>,
 ) => {
   const executionOptions = abortableOptions(options);
@@ -120,7 +123,7 @@ export const executeReviews = async (
   for (const { expectation } of selection.reviews) {
     const submission = JSON.stringify({ expectation: expectation.text });
     if (redact(submission) !== submission) {
-      throw new Error('The saved expectation contains credential material.');
+      throw new EvaluationError(reviewErrors.savedExpectationHoldsCredentials());
     }
   }
   const effective = effectiveConcurrency(selection);
@@ -144,9 +147,7 @@ export const executeReviews = async (
     Array.from({ length: effective }, () => runReviewWorker(loop)),
   );
   if (workers.some((worker) => worker.status === 'rejected')) {
-    throw new Error(
-      'A review attempt could not be persisted. Preserve the review directories and correct storage access before retrying; completed sibling records remain available.',
-    );
+    throw new EvaluationError(reviewErrors.reviewAttemptNotPersisted());
   }
   return {
     execution_id: selection.record.execution_id,

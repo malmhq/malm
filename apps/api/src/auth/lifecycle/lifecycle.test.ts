@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { ApiError } from '@malm/contracts';
 import { v4 as uuid } from 'uuid';
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { applyOrganizationAction } from './apply.ts';
@@ -210,7 +211,13 @@ test.skipIf(!dbUrl)('resume restores the organization and admission', async () =
 });
 
 test.skipIf(!dbUrl)('an unknown organization is refused without changes', async () => {
-  await expect(applyOrganizationAction(fixture(), uuid(), 'suspend')).rejects.toThrow(
-    'Organization is not enrolled.',
+  const error = await applyOrganizationAction(fixture(), uuid(), 'suspend').catch(
+    (caught: unknown) => caught,
   );
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({
+    status: 404,
+    code: 'ORG_NOT_ENROLLED',
+    message: 'Organization is not enrolled.',
+  });
 });

@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import {
   controllerCaptureInvocationSchema,
   controllerCaptureResultSchema,
@@ -98,7 +98,9 @@ const readProviderOutcome = async (
   );
   const runtime = controllerRuntimeLocation(config.CONTROLLER_STATE_DIRECTORY, scope);
   if (!providerOutcomeMatches(config, scope, { launch, outcome, requested, runtime, exited })) {
-    throw new Error('Provider capture requires the original acknowledged runtime outcome.');
+    throw new InvariantError(
+      'Provider capture requires the original acknowledged runtime outcome.',
+    );
   }
   return { outcome, runtime };
 };
@@ -147,13 +149,13 @@ const sealProviderCapture = async (
     signal,
   );
   if (child.code !== 0) {
-    throw new Error(
+    throw new InvariantError(
       `Provider capture failed (exit ${String(child.code)}); retain its source and workspace. ${child.stderr.slice(-1500)}`,
     );
   }
   const captured = controllerCaptureResultSchema.parse(parseJson(child.stdout.trim()));
   if (captured.directory !== invocation.collection.spool_directory) {
-    throw new Error('Provider capture returned a different spool.');
+    throw new InvariantError('Provider capture returned a different spool.');
   }
   await saveControllerFact(join(root, 'capture-collected.json'), {
     scope,

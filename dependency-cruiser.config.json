@@ -59,6 +59,17 @@
       "to": {
         "path": "^apps/"
       }
+    },
+    {
+      "name": "black-box-tests-use-only-the-cli",
+      "comment": "Black-box tests judge what a user sees through the built CLI, so they never import product code.",
+      "severity": "error",
+      "from": {
+        "path": "^tests/black-box/"
+      },
+      "to": {
+        "path": "^(apps|packages)/"
+      }
     }
   ],
   "options": {

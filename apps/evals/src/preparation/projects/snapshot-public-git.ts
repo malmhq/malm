@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { sourceErrors } from '../source-errors.ts';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
@@ -16,11 +18,11 @@ export const verifyPublicGitCheckout = async (
   directory?: string,
 ): Promise<string> => {
   if (!/^[a-f0-9]{40}$/u.test(revision)) {
-    throw new Error('The Git source revision must be a full commit ID.');
+    throw new EvaluationError(sourceErrors.gitRevisionNotCommit());
   }
   const commit = await readCheckedOutCommit(join(root, '.git'));
   if (commit !== revision) {
-    throw new Error('The Git source checkout does not match the pinned revision.');
+    throw new EvaluationError(sourceErrors.gitCheckoutMismatch());
   }
   const submodules = await lstat(join(root, '.gitmodules')).catch(
     (error: NodeJS.ErrnoException) => {
@@ -30,13 +32,13 @@ export const verifyPublicGitCheckout = async (
     },
   );
   if (submodules) {
-    throw new Error('Git submodules are unsupported. Use a self-contained repository.');
+    throw new EvaluationError(sourceErrors.gitSubmodules());
   }
   let project = root;
   for (const part of directory?.split('/').filter(Boolean) ?? []) {
     project = join(project, part);
     if (!(await lstat(project)).isDirectory()) {
-      throw new Error('The Git source directory must select an actual directory.');
+      throw new EvaluationError(sourceErrors.gitDirectoryNotDirectory());
     }
   }
   return project;
@@ -48,7 +50,7 @@ const readCheckedJson = async (root: string, path: string) => {
   for (const part of path.split('/')) {
     current = join(current, part);
     if ((await lstat(current)).isSymbolicLink()) {
-      throw new Error(`Marketplace path ${path} is a symlink. Commit real files instead.`);
+      throw new EvaluationError(sourceErrors.marketplacePathSymlink(path));
     }
   }
   return parseJson(await readFile(current, 'utf8'));
@@ -60,9 +62,7 @@ const entryFolder = (plugin: string, source: string, pluginRoot: string | undefi
   const path = pluginRoot && !source.startsWith('./') ? `${pluginRoot}/${source}` : source;
   const parts = path.split('/').filter((part) => part !== '' && part !== '.');
   if (path.startsWith('/') || /[\\\0]/u.test(path) || parts.includes('..')) {
-    throw new Error(
-      `Marketplace plugin ${plugin} must be a folder inside the marketplace repository.`,
-    );
+    throw new EvaluationError(sourceErrors.marketplacePluginNotFolder(plugin));
   }
   return parts;
 };
@@ -96,19 +96,15 @@ export const resolveClaudeMarketplacePlugin = async (
   const entries = marketplace.plugins.filter((entry) => entry.name === plugin);
   const [entry] = entries;
   if (!entry || entries.length > 1) {
-    throw new Error(`The marketplace must list plugin ${plugin} exactly once.`);
+    throw new EvaluationError(sourceErrors.marketplacePluginNotUnique(plugin));
   }
   if (typeof entry.source !== 'string') {
-    throw new Error(
-      `Marketplace plugin ${plugin} loads from outside the marketplace repository. Use source.kind git-repository with that repository's commit, or npm.`,
-    );
+    throw new EvaluationError(sourceErrors.marketplacePluginExternal(plugin));
   }
   const parts = entryFolder(plugin, entry.source, marketplace.metadata?.pluginRoot);
   const listed = await listedVersion(root, parts, entry.version);
   if (listed !== version) {
-    throw new Error(
-      `Marketplace plugin ${plugin} is version ${listed ?? 'unversioned'} at this commit, not ${version}. Pin the marketplace commit that publishes ${version}.`,
-    );
+    throw new EvaluationError(sourceErrors.marketplaceVersionMismatch(plugin, listed, version));
   }
   return parts.join('/');
 };

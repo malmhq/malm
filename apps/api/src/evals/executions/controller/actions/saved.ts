@@ -20,11 +20,11 @@ import { ensureControllerExecutionState } from '../execution-state.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 export const staleSavedAction = () =>
-  new ApiError(
-    409,
-    'EXECUTION_OWNERSHIP_STALE',
-    'Preserve the original saved action and its allocated revisions.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'EXECUTION_OWNERSHIP_STALE',
+    message: 'Preserve the original saved action and its allocated revisions.',
+  });
 
 export const pendingControllerSavedActions = async (pool: Database, controllerId: string) => {
   const candidates = await pool.execute(

@@ -6,7 +6,11 @@ import {
   savedReportSchema,
   type HtmlReportStatus,
 } from './report-state.schema.ts';
-import type { IndependentJudgingSummary, EvaluationAnalysis, RunError } from '@malm/eval-contracts';
+import type {
+  IndependentReviewingSummary,
+  EvaluationAnalysis,
+  ExecutionError,
+} from '@malm/eval-contracts';
 import type { DebriefEvidence } from '../../../evidence/debrief/read-debrief.ts';
 
 export type { HtmlReportStatus } from './report-state.schema.ts';
@@ -22,8 +26,8 @@ export const reportSourceSignature = (
     grade: { grade_id: string } | null;
     grade_status: string;
     auth_method: string;
-    interruption?: RunError | null;
-    judging?: IndependentJudgingSummary;
+    interruption?: ExecutionError | null;
+    judging?: IndependentReviewingSummary;
     evidence?: { debrief?: DebriefEvidence | undefined };
   }>,
   analysis?: EvaluationAnalysis,

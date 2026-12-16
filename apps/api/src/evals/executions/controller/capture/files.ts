@@ -2,18 +2,19 @@ import { constants } from 'node:fs';
 import { open, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { inputPathSchema } from '@malm/eval-contracts';
+import { InvariantError } from '@malm/contracts';
 
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
 const capturePathParts = (directory: string, path: string) => {
   inputPathSchema.parse(path.startsWith('files/') ? path.slice('files/'.length) : path);
   if (resolve(directory) !== directory) {
-    throw new Error('Capture directory must be an absolute normalized path.');
+    throw new InvariantError('Capture directory must be an absolute normalized path.');
   }
   const parts = [...directory.split('/').filter(Boolean), ...path.split('/')];
   const name = parts.pop();
   if (!name) {
-    throw new Error('Capture file name is missing.');
+    throw new InvariantError('Capture file name is missing.');
   }
   return { parts, name };
 };
@@ -35,7 +36,7 @@ export const openCaptureFile = async (directory: string, path: string, bytes: nu
     try {
       const info = await file.stat();
       if (!info.isFile() || info.nlink !== 1 || info.size !== bytes) {
-        throw new Error('Capture file differs from its declared inventory.');
+        throw new InvariantError('Capture file differs from its declared inventory.');
       }
       return file;
     } catch (error) {

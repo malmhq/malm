@@ -1,7 +1,7 @@
 import { chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import { evalAgentCredentialEnv, evalAgentPlans, evalModelAgents } from '@malm/eval-contracts';
 import type {
   ControllerScope,
@@ -63,15 +63,16 @@ const readMemberWork = async (setup: MemberSetup, owned: ControllerScope, root: 
     evalAgentPlans(evalModelAgents(work.config)).length > 0 &&
     setup.config.LOCAL_PLAN_SECRETS !== '1'
   ) {
-    throw new ApiError(
-      409,
-      'TRIAL_PLAN_UNSUPPORTED',
-      'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'TRIAL_PLAN_UNSUPPORTED',
+      message:
+        'This controller does not allow plan logins; start the local server with malm server up or connect an API key.',
+    });
   }
   const agent = selectedAgent(work.config.agents.trials, work.attempt);
   if (!agent) {
-    throw new Error('Controller selected an unavailable agent.');
+    throw new InvariantError('Controller selected an unavailable agent.');
   }
   return { work, agent };
 };
@@ -171,11 +172,13 @@ export const primaryRuntimeMember = (
 ) => {
   const first = members.get(scope.trial_id);
   if (!first) {
-    throw new Error('The primary trial is missing from the initialized runtime.');
+    throw new InvariantError('The primary trial is missing from the initialized runtime.');
   }
   const fingerprint = sharedFingerprint(first);
   if ([...members.values()].some((member) => sharedFingerprint(member) !== fingerprint)) {
-    throw new Error('Shared runtime members differ in their frozen work or target permissions.');
+    throw new InvariantError(
+      'Shared runtime members differ in their frozen work or target permissions.',
+    );
   }
   return first;
 };

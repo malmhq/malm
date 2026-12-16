@@ -3,25 +3,25 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { createJudgeFixture } from './review.fixture.ts';
-import { createAutomaticJudgeCoordinator } from './automatic/coordinate-run.ts';
+import { createReviewFixture } from './review.fixture.ts';
+import { createAutomaticReviewCoordinator } from './automatic/coordinate-run.ts';
 import { readTrialRecords, saveTrialRecord } from '../storage/trial-storage.ts';
 
 test('immediate and repeated admission cancellation does not abort healthy siblings', async () => {
   const home = await mkdtemp(join(tmpdir(), 'admission-cancel-race-'));
-  let coordinator: ReturnType<typeof createAutomaticJudgeCoordinator> | undefined;
+  let coordinator: ReturnType<typeof createAutomaticReviewCoordinator> | undefined;
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     const trial = (await readTrialRecords(fixture.directory))[0];
     expect.assert(trial);
     trial.status = 'running';
     trial.harbor_trial_id = randomUUID();
     await saveTrialRecord(fixture.directory, trial);
-    coordinator = createAutomaticJudgeCoordinator({
+    coordinator = createAutomaticReviewCoordinator({
       run: { directory: fixture.directory, record: { ...fixture.run, status: 'running' } },
       concurrency: 1,
       capture: () => Promise.resolve(),
-      environment: { JUDGE_TEST_KEY: 'fixture-only' },
+      environment: { REVIEW_TEST_KEY: 'fixture-only' },
     });
     const healthy = randomUUID();
     await coordinator.handleRequest(

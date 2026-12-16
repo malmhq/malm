@@ -155,14 +155,12 @@ export const sandboxSettings = async (
 
 const requireProvider = (provider: string) => {
   if (!isSandboxProvider(provider)) {
-    throw new ApiError(
-      400,
-      'SANDBOX_PROVIDER_UNKNOWN',
-      `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
-      {
-        hint: `Run malm sandboxes use ${dockerSandboxProvider} or malm sandboxes use <${sandboxProvidersWhere((profile) => !profile.local).join('|')}> --secret <name>.`,
-      },
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'SANDBOX_PROVIDER_UNKNOWN',
+      message: `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
+      hint: `Run malm sandboxes use ${dockerSandboxProvider} or malm sandboxes use <${sandboxProvidersWhere((profile) => !profile.local).join('|')}> --secret <name>.`,
+    });
   }
   return provider;
 };
@@ -174,23 +172,22 @@ const requireHeldVariables = (
   row: Parameters<typeof readCredentialsPayload>[1],
 ) => {
   if (!cipher) {
-    throw new ApiError(
-      503,
-      'SECRET_UNAVAILABLE',
-      'Customer secrets are not configured. Ask the operator to mount the protected encryption key file.',
-    );
+    throw new ApiError({
+      status: 503,
+      code: 'SECRET_UNAVAILABLE',
+      message:
+        'Customer secrets are not configured. Ask the operator to mount the protected encryption key file.',
+    });
   }
   const profile = sandboxProfile(provider);
   const missing = missingVariables(profile, readCredentialsPayload(cipher, row).value);
   if (missing.length > 0) {
-    throw new ApiError(
-      409,
-      'SANDBOX_SECRET_VARIABLE_MISSING',
-      `Secret ${name} lacks ${missing.join(', ')}, which the ${provider} sandbox needs.`,
-      {
-        hint: `Run malm secrets replace ${name} --secret-stdin, sending ${missing.length === 1 && profile.credentials.length === 1 ? 'the value' : `a JSON object with ${missing.join(', ')}`}.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_VARIABLE_MISSING',
+      message: `Secret ${name} lacks ${missing.join(', ')}, which the ${provider} sandbox needs.`,
+      hint: `Run malm secrets replace ${name} --secret-stdin, sending ${missing.length === 1 && profile.credentials.length === 1 ? 'the value' : `a JSON object with ${missing.join(', ')}`}.`,
+    });
   }
 };
 
@@ -211,26 +208,22 @@ const sandboxSecret = async (
 ) => {
   if (isLocalSandbox(provider)) {
     if (name !== undefined) {
-      throw new ApiError(
-        400,
-        'SANDBOX_SECRET_UNEXPECTED',
-        `${provider} is a local sandbox choice and takes no secret.`,
-        {
-          hint: 'Run malm sandboxes use docker without --secret.',
-        },
-      );
+      throw new ApiError({
+        status: 400,
+        code: 'SANDBOX_SECRET_UNEXPECTED',
+        message: `${provider} is a local sandbox choice and takes no secret.`,
+        hint: 'Run malm sandboxes use docker without --secret.',
+      });
     }
     return null;
   }
   if (name === undefined) {
-    throw new ApiError(
-      409,
-      'SANDBOX_SECRET_REQUIRED',
-      `${provider} needs the name of its sandbox secret.`,
-      {
-        hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_REQUIRED',
+      message: `${provider} needs the name of its sandbox secret.`,
+      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+    });
   }
   const [row] = await db
     .select({
@@ -253,17 +246,18 @@ const sandboxSecret = async (
     });
   }
   if (row.use !== 'sandbox') {
-    throw new ApiError(
-      409,
-      'SANDBOX_SECRET_USE_INVALID',
-      `Secret ${name} has use ${row.use}; a provider sandbox needs a sandbox secret.`,
-      {
-        hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_USE_INVALID',
+      message: `Secret ${name} has use ${row.use}; a provider sandbox needs a sandbox secret.`,
+      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+    });
   }
   if (row.status !== 'active') {
-    throw new ApiError(409, 'SANDBOX_SECRET_DISABLED', `Secret ${name} is disabled.`, {
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_DISABLED',
+      message: `Secret ${name} is disabled.`,
       hint: 'Add a new sandbox secret and choose it with malm sandboxes use.',
     });
   }

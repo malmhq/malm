@@ -27,7 +27,7 @@ export const readTrialGrade = async (
        AND ta.trial_id=${trial} AND ta.attempt=${attempt} AND ta.grade_id=${gradeId}
        AND ta.kind IN ('grade','review')`);
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Grade not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Grade not found.' });
   }
   return trialGradeSummarySchema.parse(result.rows[0]);
 };
@@ -45,7 +45,7 @@ export const readTrialGrades = async (
      WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution} AND t.trial_id=${trial} AND t.attempt=${attempt}`)
     ).rows.length
   ) {
-    throw new ApiError(404, 'NOT_FOUND', 'Trial attempt not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Trial attempt not found.' });
   }
   const result = await client.execute(sql`${gradeSelect}
      WHERE ta.org_id=${org} AND ta.execution_id=${execution}
@@ -55,7 +55,11 @@ export const readTrialGrades = async (
      ORDER BY revision LIMIT ${limit + 1}`);
   const items = result.rows.slice(0, limit).map((row) => trialGradeSummarySchema.parse(row));
   if (items.some((item, index) => item.revision <= (items[index - 1]?.revision ?? cursor))) {
-    throw new ApiError(409, 'GRADE_HISTORY_UNAVAILABLE', 'Stored grading history is inconsistent.');
+    throw new ApiError({
+      status: 409,
+      code: 'GRADE_HISTORY_UNAVAILABLE',
+      message: 'Stored grading history is inconsistent.',
+    });
   }
   return {
     items,

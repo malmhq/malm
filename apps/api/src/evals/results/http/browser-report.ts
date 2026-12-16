@@ -56,7 +56,8 @@ type LoadedReport = {
   downloadName: string;
 };
 
-const notFound = () => new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+const notFound = () =>
+  new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
 
 const reportLink = (request: FastifyRequest, origin: string) => {
   const incoming = new URL(request.url, origin);

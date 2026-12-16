@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
-import { automaticJudgmentStateSchema, runRecordSchema } from '@malm/eval-contracts';
-import { createJudgeFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
-import { createAutomaticJudgeCoordinator } from '../../review/automatic/coordinate-run.ts';
+import { automaticReviewStateSchema, runRecordSchema } from '@malm/eval-contracts';
+import { createReviewFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
+import { createAutomaticReviewCoordinator } from '../../review/automatic/coordinate-run.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
 import { frozenChecksSchema } from './frozen-checks.schema.ts';
 
@@ -24,7 +24,7 @@ const freezeFileChecks = async (skipRecord: string) => {
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
   });
-  const fixture = await createJudgeFixture(home);
+  const fixture = await createReviewFixture(home);
   const config = structuredClone(fixture.config);
   const scenario = config.scenarios[0];
   expect.assert(scenario);
@@ -61,10 +61,10 @@ const freezeFileChecks = async (skipRecord: string) => {
   await mkdir(join(artifacts, 'workspace/.claude'), { recursive: true });
   await writeFile(join(artifacts, 'workspace/.agents/skills/eval/SKILL.md'), 'skill');
   await writeFile(join(artifacts, 'workspace.skipped.json'), skipRecord);
-  const coordinator = createAutomaticJudgeCoordinator({
+  const coordinator = createAutomaticReviewCoordinator({
     run: { directory: fixture.directory, record },
     concurrency: 2,
-    environment: { JUDGE_TEST_KEY: 'fixture-only' },
+    environment: { REVIEW_TEST_KEY: 'fixture-only' },
     capture: () => Promise.resolve(),
   });
   await coordinator.handleRequest(
@@ -78,7 +78,7 @@ const freezeFileChecks = async (skipRecord: string) => {
     randomUUID(),
   );
   expect(await coordinator.settle()).toStrictEqual([]);
-  const state = automaticJudgmentStateSchema.parse(
+  const state = automaticReviewStateSchema.parse(
     parseJson(
       await readFile(
         join(

@@ -1,16 +1,18 @@
-import { readRunRecord } from '../../storage/execution-storage.ts';
+import { EvaluationError } from '../../execution/errors.ts';
+import { evidenceErrors } from '../errors.ts';
+import { readExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewEvidenceInput } from './review-evidence.schema.ts';
 import { readScenarioHandoff } from './read-scenario-handoff.ts';
 
-export type RunRecord = Awaited<ReturnType<typeof readRunRecord>>;
-export type Scenario = RunRecord['config']['scenarios'][number];
+export type ExecutionRecord = Awaited<ReturnType<typeof readExecutionRecord>>;
+export type Scenario = ExecutionRecord['config']['scenarios'][number];
 export type Handoff = Awaited<ReturnType<typeof readScenarioHandoff>>;
 export type Trial = Awaited<ReturnType<typeof readTrialRecords>>[number];
 
 /** The recorded trial and its scenario, refusing a trial that is still running. */
 export const loadPackagingTarget = async (input: ReviewEvidenceInput) => {
-  const execution = await readRunRecord(input.runDirectory);
+  const execution = await readExecutionRecord(input.runDirectory);
   const trial = (await readTrialRecords(input.runDirectory)).find(
     (item) => item.trial_id === input.trialId,
   );
@@ -20,11 +22,11 @@ export const loadPackagingTarget = async (input: ReviewEvidenceInput) => {
     (!handoff &&
       (execution.status === 'running' || trial.status === 'running' || trial.status === 'queued'))
   ) {
-    throw new Error('Review evidence requires a recorded trial from a finalized execution.');
+    throw new EvaluationError(evidenceErrors.reviewTargetNotFinalized());
   }
   const scenario = execution.config.scenarios.find((item) => item.id === trial.scenario_id);
   if (!scenario) {
-    throw new Error('The original saved scenario is missing.');
+    throw new EvaluationError(evidenceErrors.originalScenarioMissing());
   }
   return { execution, trial, handoff, scenario };
 };

@@ -27,8 +27,9 @@ export const admissionCodes = (action: AdmissionAction) =>
   action === 'rerun' ? rerunCodes : savedCodes;
 
 export const refusal = (codes: Record<RefusalKey, ApiErrorCode>, key: RefusalKey) =>
-  new ApiError(
-    key === 'missing' || key === 'denied' ? 404 : 409,
-    codes[key],
-    'The saved action was not admitted. Read the current acknowledged parent before retrying.',
-  );
+  new ApiError({
+    status: key === 'missing' || key === 'denied' ? 404 : 409,
+    code: codes[key],
+    message:
+      'The saved action was not admitted. Read the current acknowledged parent before retrying.',
+  });

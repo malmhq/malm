@@ -1,9 +1,11 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { readResultGrades } from './selection/read.ts';
 import type { readResultTrials } from './selection/read.ts';
 import type { ResultRevisionSelection } from './selection/revision.schema.ts';
-import type { readRunRecord } from '../storage/execution-storage.ts';
-import type { inspectRunOwner } from '../storage/execution-lock.ts';
+import type { readExecutionRecord } from '../storage/execution-storage.ts';
+import type { inspectExecutionOwner } from '../storage/execution-lock.ts';
 import { scenarioResult } from '../grading/shared/scenario-result.ts';
 import { configuredRequirements } from '../grading/shared/configured-requirements.ts';
 import { readTrialEvidence } from '../evidence/read-evidence.ts';
@@ -14,7 +16,7 @@ import { validateIndependentGrade } from '../grading/independent/validate-grade.
 import { readReviewProgress } from '../storage/review/read-review-progress.ts';
 import { readAnalysisDocuments } from './analysis/input/documents.ts';
 
-type Execution = Awaited<ReturnType<typeof readRunRecord>>;
+type Execution = Awaited<ReturnType<typeof readExecutionRecord>>;
 type SavedTrials = Awaited<ReturnType<typeof readResultTrials>>;
 type Scenario = Execution['config']['scenarios'][number];
 type Grades = Awaited<ReturnType<typeof readResultGrades>>;
@@ -24,7 +26,7 @@ type Availability = 'available' | 'pending' | 'unavailable';
 export interface TrialReadContext {
   directory: string;
   execution: Execution;
-  owner: Awaited<ReturnType<typeof inspectRunOwner>>;
+  owner: Awaited<ReturnType<typeof inspectExecutionOwner>>;
   savedTrials: SavedTrials;
   revisions?: ResultRevisionSelection | undefined;
   /** Filled while reading: per-trial hashes of the sources and analysis documents. */
@@ -38,9 +40,7 @@ const findTrialConfig = (execution: Execution, trial: RecordedTrial) => {
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   const agent = execution.config.agents.trials[trial.coding_agent_index];
   if (trial.execution_id !== execution.execution_id || !scenario || !agent) {
-    throw new Error(
-      'A trial does not match its saved execution configuration. Restore the original records; do not omit the trial from scoring.',
-    );
+    throw new EvaluationError(resultsErrors.trialDiffersFromConfiguration());
   }
   return { scenario, agent };
 };
@@ -82,9 +82,7 @@ const assertGradeBelongsToTrial = (
     grade &&
     (grade.execution_id !== execution.execution_id || grade.trial_id !== trial.trial_id)
   ) {
-    throw new Error(
-      'A saved grade belongs to another trial. Restore the correct grade association before reading scenario results.',
-    );
+    throw new EvaluationError(resultsErrors.gradeOtherTrial());
   }
 };
 
@@ -97,9 +95,7 @@ const assertGradeMatchesScenario = (grade: AcceptedGrade | null, scenario: Scena
         scenario.expectations ?? [],
       ))
   ) {
-    throw new Error(
-      'Grade requirements differ from the saved scenario. Regrade using the original execution configuration before reading its result.',
-    );
+    throw new EvaluationError(resultsErrors.gradeRequirementsDiffer());
   }
 };
 
@@ -152,7 +148,7 @@ const recordSourceHashes = (
   );
 };
 
-const judgeReference = (revisions: ResultRevisionSelection | undefined, trial: RecordedTrial) =>
+const reviewReference = (revisions: ResultRevisionSelection | undefined, trial: RecordedTrial) =>
   revisions?.find((entry) => entry.trial_id === trial.trial_id)?.judge_state;
 
 export const readTrialResult = async (trial: RecordedTrial, context: TrialReadContext) => {
@@ -165,7 +161,7 @@ export const readTrialResult = async (trial: RecordedTrial, context: TrialReadCo
       execution,
       trial,
       owner,
-      reference: judgeReference(revisions, trial),
+      reference: reviewReference(revisions, trial),
     }),
   ]);
   const grade = await acceptedGrade(grades, reviewing, { directory, trial, scenario });

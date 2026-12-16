@@ -1,9 +1,11 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { evidenceErrors } from '../errors.ts';
 import { createHash } from 'node:crypto';
 import { v4 as randomUUID } from 'uuid';
 import type { Stats } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
-import { judgeEvidenceManifestSchema, type JudgeEvidenceSource } from '@malm/eval-contracts';
+import { reviewEvidenceManifestSchema, type ReviewEvidenceSource } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../utils/read-evidence-file.ts';
 import { harborEvidenceLayout } from '../harbor/evidence-layout.ts';
 import { createDiagnosticRedactor } from '../utils/diagnostic-redactor.ts';
@@ -28,8 +30,8 @@ export const credentialFile =
   /^(?:auth|credentials|secrets)\.json$|^\.env(?:\.|$)|\.(?:pem|key|p12)$/iu;
 const binaryNative = /\.(?:db|sqlite|sqlite3)(?:-wal|-shm)?$/iu;
 
-type Role = JudgeEvidenceSource['role'];
-type Subject = { path: string; role: Role; original?: JudgeEvidenceSource['original'] };
+type Role = ReviewEvidenceSource['role'];
+type Subject = { path: string; role: Role; original?: ReviewEvidenceSource['original'] };
 
 const unavailable = (packaging: Packaging, subject: Subject, reason: string): void => {
   packaging.sources.push({
@@ -170,9 +172,7 @@ const visit = async (packaging: Packaging, path: string, role: Role): Promise<vo
   }
   packaging.visited.add(path);
   if (packaging.sources.length >= maximumSources) {
-    throw new Error(
-      'Evidence source count exceeds the supported snapshot budget; no partial snapshot was published.',
-    );
+    throw new EvaluationError(evidenceErrors.evidenceSourceCountExceeded());
   }
   const subject = { path, role };
   const inspected = await inspectSource(packaging, subject);
@@ -236,7 +236,7 @@ const publishSnapshot = async (
   input: ReviewEvidenceInput,
   identity: { executionId: string; trialId: string },
 ) => {
-  const manifest = judgeEvidenceManifestSchema.parse({
+  const manifest = reviewEvidenceManifestSchema.parse({
     version: 2,
     execution_id: identity.executionId,
     trial_id: identity.trialId,
@@ -255,7 +255,7 @@ const publishSnapshot = async (
 };
 
 /** Freeze task-only saved sources; unavailable exports remain explicit rather than reconstructed. */
-export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
+export const packageReviewEvidence = async (input: ReviewEvidenceInput) => {
   const { execution, trial, handoff, scenario } = await loadPackagingTarget(input);
   const temporary = `${input.snapshotDirectory}.${randomUUID()}.pending`;
   await mkdir(join(temporary, 'sources'), { recursive: true, mode: 0o700 });
@@ -284,9 +284,7 @@ export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
       Buffer.from(JSON.stringify(scenario, null, 2)),
     );
     if (packaging.sources[0]?.status !== 'available') {
-      throw new Error(
-        'The original task could not be packaged within the supported evidence budget.',
-      );
+      throw new EvaluationError(evidenceErrors.originalTaskBudgetExceeded());
     }
     await visitTrialEvidence(packaging, input, { trial, handoff, scenario });
     return await publishSnapshot(packaging, input, {

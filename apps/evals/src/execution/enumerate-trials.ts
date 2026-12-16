@@ -1,9 +1,9 @@
-import type { EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
+import type { EvalExecutionRecord, TrialRecord } from '@malm/eval-contracts';
 import { enumerateTrials } from '@malm/eval-contracts';
 export { enumerateTrials } from '@malm/eval-contracts';
 
 export const getExecutionTrials = (
-  record: Pick<EvalRunRecord, 'execution_id' | 'config' | 'trials'>,
+  record: Pick<EvalExecutionRecord, 'execution_id' | 'config' | 'trials'>,
 ): TrialRecord[] =>
   record.trials
     ? record.trials.map((trial) => ({

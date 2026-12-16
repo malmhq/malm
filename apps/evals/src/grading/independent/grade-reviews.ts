@@ -1,32 +1,34 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { z } from 'zod';
 import { readFile } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
 import {
   reviewAttemptSchema,
   type Grade,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type TrialRecord,
-  type JudgeEvidenceManifest,
+  type ReviewEvidenceManifest,
 } from '@malm/eval-contracts';
-import type { readAutomaticJudgeState } from '../../storage/review/read-automatic-state.ts';
+import type { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { validateReviewAgainstManifest } from '../review/validate-review.ts';
 
-export type JudgeState = Extract<
-  Awaited<ReturnType<typeof readAutomaticJudgeState>>,
+export type ReviewState = Extract<
+  Awaited<ReturnType<typeof readAutomaticReviewState>>,
   { status: 'available' }
 >['data'];
-export type Scenario = EvalRunRecord['config']['scenarios'][number];
+export type Scenario = EvalExecutionRecord['config']['scenarios'][number];
 export type Expectation = NonNullable<Scenario['expectations']>[number];
 export type GradeBasis = NonNullable<Grade['basis']>;
 
 export type GradingContext = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   scenario: Scenario;
-  state: JudgeState | null;
+  state: ReviewState | null;
   terminal: boolean;
   limitations: string[];
 };
@@ -37,7 +39,7 @@ export type FrozenEvidence = {
   reference: NonNullable<GradeBasis['checks']>;
   snapshot: NonNullable<GradeBasis['evidence']>;
   taskOutcome: GradeBasis['task_outcome'];
-  manifest: JudgeEvidenceManifest;
+  manifest: ReviewEvidenceManifest;
 };
 
 type Review = Grade['reviews'][number];
@@ -84,7 +86,7 @@ const gradeSelectedReview = async (
     !attemptBelongsToTrial(context, attempt, selected) ||
     !attemptMatchesExpectation(attempt, expectation, frozen.snapshot.sha256)
   ) {
-    throw new Error('The selected review belongs to different task inputs.');
+    throw new EvaluationError(gradingErrors.selectedReviewOtherInputs());
   }
   const validated = await validateReviewAgainstManifest(
     JSON.stringify(attempt.judgment),

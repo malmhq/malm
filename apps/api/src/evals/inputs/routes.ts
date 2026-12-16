@@ -92,7 +92,11 @@ const uploadFileRoute = ({ api, withTenant, store, bucket }: InputRoutes) => {
     async (request, reply) => {
       const parsed = uploadResourceArtifactParamsSchema.parse(request.params);
       if (!(request.body instanceof Readable)) {
-        throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send application/octet-stream.');
+        throw new ApiError({
+          status: 415,
+          code: 'UNSUPPORTED_MEDIA_TYPE',
+          message: 'Send application/octet-stream.',
+        });
       }
       const scope = await uploadScope(withTenant, request, parsed.uploadId);
       const params = {
@@ -160,11 +164,11 @@ const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) =>
         return evaluationRevisionRowSchema.parse(result.rows[0]).revision;
       });
       if (plan.revision !== evaluationRevision || Date.parse(plan.expires_at) <= Date.now()) {
-        throw new ApiError(
-          409,
-          'EVALUATION_INPUTS_INCOMPLETE',
-          'Inputs are incomplete, active or stale.',
-        );
+        throw new ApiError({
+          status: 409,
+          code: 'EVALUATION_INPUTS_INCOMPLETE',
+          message: 'Inputs are incomplete, active or stale.',
+        });
       }
       const transfer = `${String(Date.now() + 180000)}~${randomUUID()}`;
       await withTenant(request, async (client, org) =>
@@ -213,7 +217,7 @@ const downloadInputRoute = ({ api, withTenant, store, bucket }: InputRoutes) => 
         manifest.evaluation_id !== params.evaluationId ||
         !file
       ) {
-        throw new ApiError(404, 'NOT_FOUND', 'File not found.');
+        throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'File not found.' });
       }
       reply
         .type('application/octet-stream')

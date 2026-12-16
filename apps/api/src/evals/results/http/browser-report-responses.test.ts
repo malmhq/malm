@@ -252,7 +252,11 @@ test('every browser denial returns one uniform page with no report data', async 
 
   member.mockResolvedValue('org:member');
   mocks.readControllerExecutionResultRow.mockRejectedValue(
-    new ApiError(403, 'ORG_NOT_ENROLLED', 'Organization is not enrolled.'),
+    new ApiError({
+      status: 403,
+      code: 'ORG_NOT_ENROLLED',
+      message: 'Organization is not enrolled.',
+    }),
   );
   bodies.push(await denied());
 
@@ -264,7 +268,11 @@ test('every browser denial returns one uniform page with no report data', async 
   bodies.push(await denied());
 
   mocks.readControllerExecutionResultRow.mockRejectedValue(
-    new ApiError(409, 'TRIAL_CHECKPOINT_UNAVAILABLE', 'Parent results are not acknowledged yet.'),
+    new ApiError({
+      status: 409,
+      code: 'TRIAL_CHECKPOINT_UNAVAILABLE',
+      message: 'Parent results are not acknowledged yet.',
+    }),
   );
   bodies.push(await denied());
   bodies.push(await denied(reportUrl.replace(revision, 'not-a-sha256')));
@@ -292,7 +300,11 @@ test('a denial inside the frame is an embeddable page with the same wording', as
 
 test('an identity outage is an HTML 503 page and never report bytes', async () => {
   authenticate.mockRejectedValue(
-    new ApiError(503, 'ORG_IDENTITY_UNAVAILABLE', 'Identity verification is unavailable.'),
+    new ApiError({
+      status: 503,
+      code: 'ORG_IDENTITY_UNAVAILABLE',
+      message: 'Identity verification is unavailable.',
+    }),
   );
   const response = await servers.publicApi.inject({
     method: 'GET',

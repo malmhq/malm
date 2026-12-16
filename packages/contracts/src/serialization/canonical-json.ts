@@ -31,7 +31,7 @@ function serializeCanonicalJson(value: JsonValue): string | undefined {
 function rejectIllFormedUnicode(value: JsonValue): void {
   const message = unpairedSurrogateMessage(value);
   if (message !== null) {
-    throw new ApiError(400, 'INVALID_UNICODE_STRING', message);
+    throw new ApiError({ status: 400, code: 'INVALID_UNICODE_STRING', message });
   }
 }
 
