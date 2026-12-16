@@ -7,7 +7,7 @@ This folder holds tests that cross more than one module: `api`, `cli`, `secrets`
 | `pnpm test`          | Every `*.test.ts` from `vitest.config.ts`.                 |
 | `pnpm test:coverage` | The same run with a V8 coverage report in `coverage/`.     |
 | `pnpm test:browser`  | The report and reader browser tests. CI does not run them. |
-| `pnpm test:black-box` | The keyless end-to-end flow: needs Docker and a built CLI (`pnpm --filter @malmhq/malm... build`). `black-box.yml` runs it on every PR. |
+| `pnpm test:black-box` | The keyless end-to-end flow and the server lifecycle flows: needs Docker and a built CLI (`pnpm --filter @malmhq/malm... build`). `black-box.yml` runs it on every PR. |
 
 Suites that need Postgres or Docker skip unless their variable is set.
 [CONTRIBUTING.md](../CONTRIBUTING.md#testing) lists the variables, and the
@@ -27,6 +27,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Cancel, interrupt and recover         | `flows/execution/actions.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
 | Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
+| Server lifecycle (up, rerun, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |
 | Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B key, and model tokens)                                                                              | —     |
 
 Known gaps: analysis cannot finish keyless (its reviewer reaches the model only through an HTTPS proxy to the real provider), the trial downloads suite needs a live input and runs in no workflow, and delivery of a

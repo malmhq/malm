@@ -156,9 +156,9 @@ export const evidenceProblems = async (output: string): Promise<string[]> => {
 const names = (...outputs: string[]) =>
   outputs.flatMap((output) => output.split('\n')).filter((name) => name.trim() !== '');
 
-/** Containers and volumes still labelled as part of the Malm server's Compose project. */
-export const serverLeftovers = async (): Promise<string[]> => {
-  const filter = ['--filter', 'label=com.docker.compose.project=malm-server'];
+/** Containers and volumes still labelled as part of one Malm server's Compose project. */
+export const serverLeftovers = async (project: string): Promise<string[]> => {
+  const filter = ['--filter', `label=com.docker.compose.project=${project}`];
   const containers = await docker('docker', ['ps', '--all', '--format', '{{.Names}}', ...filter]);
   const volumes = await docker('docker', ['volume', 'ls', '--format', '{{.Name}}', ...filter]);
   return names(containers.stdout, volumes.stdout);
@@ -227,12 +227,12 @@ export const leftoverContainers = async (): Promise<string[]> => {
 };
 
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */
-export const crashController = async (): Promise<void> => {
+export const crashController = async (project: string): Promise<void> => {
   const { stdout } = await docker('docker', [
     'ps',
     '--quiet',
     '--filter',
-    'label=com.docker.compose.project=malm-server',
+    `label=com.docker.compose.project=${project}`,
     '--filter',
     'label=com.docker.compose.service=controller',
   ]);

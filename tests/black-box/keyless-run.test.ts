@@ -228,7 +228,7 @@ describe('keyless end-to-end run', () => {
     await waitFor('a trial container', async () =>
       (await leftoverContainers()).length > 0 ? true : undefined,
     );
-    await crashController();
+    await crashController(stack.account.project);
     const watch = await watchExecution(stack.account, execution);
     const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'crash');
     expect({ watch: watch.code, attempts: await attemptsIn(output) }).toStrictEqual({
@@ -239,12 +239,12 @@ describe('keyless end-to-end run', () => {
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
     // Positive control: the filter finds the server's containers before they are removed.
-    expect((await serverLeftovers()).length).toBeGreaterThan(0);
+    expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
     const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
     expect({
       code: down.code,
       removed: dataOf(serverDownSchema, down).removed,
-      leftovers: await serverLeftovers(),
+      leftovers: await serverLeftovers(stack.account.project),
     }).toStrictEqual({ code: 0, removed: true, leftovers: [] });
   });
 });

@@ -11,7 +11,25 @@ export const envelopeSchema = z.looseObject({
 });
 
 export const serverStatusSchema = z.looseObject({ api: z.looseObject({ reachable: z.boolean() }) });
-export const serverDownSchema = z.looseObject({ removed: z.boolean() });
+export const serverDownSchema = z.looseObject({
+  removed: z.boolean(),
+  profile_removed: z.boolean(),
+});
+
+/** `server status`: whether the record is complete, and whether the API answers. */
+export const serverStateSchema = z.looseObject({
+  state: z.union([
+    z.looseObject({ exists: z.literal(false) }),
+    z.looseObject({ exists: z.literal(true), phase: z.string(), port: z.number().int() }),
+  ]),
+  api: z.looseObject({ reachable: z.boolean() }),
+});
+
+/** `server up` and `server reset`: the port, and the admin only when this run created one. */
+export const serverUpSchema = z.looseObject({
+  port: z.number().int(),
+  admin: z.looseObject({ email: z.string() }).nullable(),
+});
 export const setupSchema = z.looseObject({ evaluation_id: z.string().min(1) });
 export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
@@ -46,3 +64,6 @@ export const receiptSchema = z.looseObject({
     files: z.array(z.looseObject({ path: z.string(), bytes: z.number().int().nonnegative() })),
   }),
 });
+
+/** `eval list`: the evaluations the organization holds. */
+export const evalListSchema = z.looseObject({ items: z.array(z.looseObject({ id: z.string() })) });

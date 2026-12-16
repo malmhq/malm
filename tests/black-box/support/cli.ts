@@ -3,7 +3,7 @@
  * Black-box tests import nothing from `apps/` or `packages/`: shapes are Zod
  * schemas written here, and the only way in is the CLI binary.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,13 @@ export const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const builtCli = join(repoRoot, 'apps/cli/dist/index.js');
 
 /** The ambient settings that would point the CLI at another server or account. */
-const ambientNames = new Set(['MALM_API_KEY', 'MALM_API_ORIGIN', 'MALM_HOME', 'ANTHROPIC_API_KEY']);
+const ambientNames = new Set([
+  'MALM_API_KEY',
+  'MALM_API_ORIGIN',
+  'MALM_COMPOSE_PROJECT',
+  'MALM_HOME',
+  'ANTHROPIC_API_KEY',
+]);
 
 export type Envelope = z.infer<typeof envelopeSchema>;
 
@@ -32,6 +38,8 @@ export type CliResult = {
 
 export type Account = {
   readonly home: string;
+  /** The Compose project of this account's server; never the default one a developer may run. */
+  readonly project: string;
   readonly origin: string;
   readonly apiKey: string | null;
 };
@@ -70,29 +78,42 @@ export type CliOptions = {
   readonly signal?: AbortSignal;
 };
 
-/** Run the CLI with `--json`. A non-zero exit is a result to assert, never a throw. */
-export const malm = (
-  account: Account,
-  args: readonly string[],
-  options: CliOptions = {},
-): Promise<CliResult> => {
+const invocation = (account: Account, args: readonly string[], options: CliOptions) => {
   const environment: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !ambientNames.has(name)),
   );
-  Object.assign(environment, { MALM_HOME: account.home }, options.env);
+  Object.assign(
+    environment,
+    { MALM_HOME: account.home, MALM_COMPOSE_PROJECT: account.project },
+    options.env,
+  );
   if (account.apiKey !== null) {
     environment['MALM_API_KEY'] = account.apiKey;
   }
   const accountArguments =
     account.apiKey === null ? [] : ['--api-origin', account.origin, '--allow-loopback-http'];
+  return {
+    argv: [process.env['MALM_BIN'] ?? builtCli, '--json', ...accountArguments, ...args],
+    // Never the checkout by default: the CLI keeps receipts beside its working directory.
+    cwd: options.cwd ?? account.home,
+    env: environment,
+  };
+};
+
+/** The CLI's raw output, for a command whose stdout is not one envelope (`server logs`). */
+export const malmRaw = (
+  account: Account,
+  args: readonly string[],
+  options: CliOptions = {},
+): Promise<{ code: number; stdout: string; stderr: string }> => {
+  const { argv, cwd, env } = invocation(account, args, options);
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
-      [process.env['MALM_BIN'] ?? builtCli, '--json', ...accountArguments, ...args],
+      argv,
       {
-        // Never the checkout: the CLI keeps receipts beside its working directory.
-        cwd: options.cwd ?? account.home,
-        env: environment,
+        cwd,
+        env,
         encoding: 'utf8',
         timeout: options.timeoutMs ?? 120_000,
         maxBuffer: 64 * 1024 * 1024,
@@ -107,15 +128,59 @@ export const malm = (
           );
           return;
         }
-        try {
-          const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
-          resolve(readResult(code, stdout, stderr));
-        } catch (problem) {
-          reject(problem instanceof Error ? problem : new Error(String(problem)));
-        }
+        resolve({
+          code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1,
+          stdout,
+          stderr,
+        });
       },
     );
   });
+};
+
+/** Run the CLI with `--json`. A non-zero exit is a result to assert, never a throw. */
+export const malm = async (
+  account: Account,
+  args: readonly string[],
+  options: CliOptions = {},
+): Promise<CliResult> => {
+  const { code, stdout, stderr } = await malmRaw(account, args, options);
+  return readResult(code, stdout, stderr);
+};
+
+/**
+ * Start the CLI in its own process group and return at once, so a test can
+ * interrupt it as a closed terminal would. `finished` is the result when it ends.
+ */
+export const startMalm = (account: Account, args: readonly string[], options: CliOptions = {}) => {
+  const { argv, cwd, env } = invocation(account, args, options);
+  const child = spawn(process.execPath, argv, { cwd, env, detached: true });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+  const ended = new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code) => {
+      resolve(code);
+    });
+  });
+  return {
+    /** SIGKILL the CLI and everything it started, such as `docker compose`. */
+    kill: () => {
+      try {
+        if (child.pid !== undefined) {
+          process.kill(-child.pid, 'SIGKILL');
+        }
+      } catch {
+        // The group already ended; there is nothing left to stop.
+      }
+    },
+    finished: async () => {
+      const code = await ended;
+      return code === null ? null : readResult(code, stdout, stderr);
+    },
+  };
 };
 
 /** The organization key `malm server up` wrote under the home. */
