@@ -1,26 +1,51 @@
-import type { Database } from '../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import type { ExecutionControllerConfig } from './config.schema.ts';
+import { isUnrecoverableControllerCode } from './diagnostics.ts';
+import { readControllerLaunchFailure } from './launch-failure.ts';
+import type { ControllerLoop } from './loop-state.ts';
 import { readRecoveryFacts } from './recovery-facts.ts';
 import type { RecoveryFacts } from './recovery-facts.ts';
 import { releaseNoStart } from './recovery-no-start.ts';
 import { requeueAttempt } from './requeue.ts';
+import { stopSandboxesByLabel } from './sandbox/provider.ts';
+
+/** A trial whose start keeps failing ends with its last cause after this many starts. */
+const startAttempts = 3;
 
 /** No launch was recorded, or its placement was never journaled, and no task started. */
 const neverLaunched = ({ row, requested, placement }: RecoveryFacts) =>
   !row.task_may_have_started &&
   (!row.launch_intent || Boolean(requested?.placement_protocol && !placement));
 
-/** An attempt that never started is released; any other interrupted attempt reruns from the start. */
+/**
+ * An attempt that never launched is released. A failed start reruns from the start until its
+ * cause cannot succeed on a retry or its starts run out; a started task always reruns.
+ */
 export const recoverControllerAttempt = async (
-  config: ExecutionControllerConfig,
-  pool: Database,
+  loop: Pick<ControllerLoop, 'config' | 'pool' | 'startFailures'>,
   scope: ControllerScope,
 ) => {
+  const { config, pool, startFailures } = loop;
   const facts = await readRecoveryFacts(config, pool, scope);
   if (neverLaunched(facts)) {
+    startFailures.delete(facts.root);
     return releaseNoStart(facts, false);
   }
+  if (facts.row.task_may_have_started) {
+    startFailures.delete(facts.root);
+    await requeueAttempt(config, pool, scope);
+    return 'requeued';
+  }
+  const failures = (startFailures.get(facts.root) ?? 0) + 1;
+  const failure = await readControllerLaunchFailure(config, scope);
+  if (failures >= startAttempts || (failure && isUnrecoverableControllerCode(failure.cause.code))) {
+    if (facts.fact) {
+      await stopSandboxesByLabel(config, facts.fact.operation);
+    }
+    const released = await releaseNoStart(facts, true);
+    startFailures.delete(facts.root);
+    return released;
+  }
   await requeueAttempt(config, pool, scope);
+  startFailures.set(facts.root, failures);
   return 'requeued';
 };

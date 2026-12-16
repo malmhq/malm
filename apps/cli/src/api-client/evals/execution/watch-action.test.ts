@@ -144,3 +144,29 @@ test.each([
     vi.useRealTimers();
   }
 });
+
+test.each(['failed', 'cancelled'])(
+  'a %s execution is not done while its analysis is still running',
+  async (status) => {
+    const running = {
+      ...execution,
+      status,
+      stage: 'analysis',
+      analysis: { id, state: 'preparing', error: null, last_success_id: null },
+    };
+    boundary.execution
+      .mockResolvedValueOnce(running)
+      .mockResolvedValue({ ...running, stage: 'done' });
+    vi.useFakeTimers();
+    try {
+      const pending = watchExecution(account, { execution: id, interval: 1 });
+      await vi.advanceTimersByTimeAsync(1000);
+      const result = await pending;
+      expect(boundary.execution).toHaveBeenCalledTimes(2);
+      expect(result.exitCode).toBe(3);
+      expect(result.data.observation.reason).toBe('terminal');
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

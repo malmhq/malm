@@ -88,11 +88,15 @@ export class ControllerOperationError extends Error {
 export const unrecoverableControllerCodes = [
   'CONTROLLER_RELEASE_MISSING',
   'CONTROLLER_REVIEWER_IMAGE_MISSING',
+  'TRIAL_PLAN_SECRET_INVALID',
+  'TRIAL_PLAN_SECRET_MISSING',
 ] as const;
 
+export const isUnrecoverableControllerCode = (value: string) =>
+  unrecoverableControllerCodes.some((code) => code === value);
+
 export const isUnrecoverableControllerError = (error: unknown): error is ControllerOperationError =>
-  error instanceof ControllerOperationError &&
-  unrecoverableControllerCodes.some((code) => code === error.code);
+  error instanceof ControllerOperationError && isUnrecoverableControllerCode(error.code);
 
 /**
  * A claimed attempt left the runtime phase without a launch grant. The recorder
