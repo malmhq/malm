@@ -112,11 +112,6 @@ const cleanupPending = (execution: Execution) => {
   return waitCode === 'awaiting_receipt' || releasePending(status);
 };
 
-// A failed execution still runs its reviews and analysis; stopping the server now strands them.
-const followUpRunning = (execution: Execution) =>
-  execution.stages?.review.state === 'running' ||
-  ['queued', 'preparing', 'running'].includes(execution.analysis?.state ?? '');
-
 const completedResult = async (state: WatchState, execution: Execution) => {
   const result = await readResults(
     state.accountOptions,
@@ -141,21 +136,18 @@ const completedResult = async (state: WatchState, execution: Execution) => {
   });
 };
 
-/** The terminal result once cleanup has settled, or null to keep observing. */
+/** The terminal result once cleanup and analysis have settled, or null to keep observing. */
 const settledResult = async (state: WatchState, execution: Execution) => {
-  const pending = cleanupPending(execution);
-  // A completed run is not done until its analysis has ended too.
-  if (!pending && execution.status === 'completed' && (execution.stage ?? 'done') === 'done') {
+  // Not done until its analysis has ended too; stopping the server earlier strands it.
+  if (cleanupPending(execution) || (execution.stage ?? 'done') !== 'done') {
+    return null;
+  }
+  if (execution.status === 'completed') {
     return await completedResult(state, execution);
   }
-  if (
-    !pending &&
-    ['failed', 'cancelled'].includes(execution.status) &&
-    !followUpRunning(execution)
-  ) {
-    return watchResult(state, { reason: 'terminal', exitCode: 3 });
-  }
-  return null;
+  return ['failed', 'cancelled'].includes(execution.status)
+    ? watchResult(state, { reason: 'terminal', exitCode: 3 })
+    : null;
 };
 
 /** Read the execution once; return the result when the watch ends, otherwise null. */

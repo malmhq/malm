@@ -185,9 +185,17 @@ const buildFailure = (
     : null;
 };
 
-const activeStage = (execution: Execution, unfinished: (typeof stageNames)[number] | undefined) => {
+const activeStage = (
+  execution: Execution,
+  unfinished: (typeof stageNames)[number] | undefined,
+  analysisRunning: boolean,
+) => {
   if (settled.has(execution.status)) {
-    return execution.status === 'completed' ? (unfinished ?? 'done') : 'done';
+    if (execution.status === 'completed') {
+      return unfinished ?? 'done';
+    }
+    // A failed or cancelled run still has its analysis to finish; its other stages ended with it.
+    return analysisRunning ? 'analysis' : 'done';
   }
   // An earlier analysis can have ended while the run still produces its replacement.
   return unfinished ?? 'analysis';
@@ -204,6 +212,7 @@ export const buildExecutionStatus = (
   const stage = activeStage(
     execution,
     names.find((name) => !ended.has(stages[name].state)),
+    stages.analysis.state === 'running',
   );
   const { verdicts } = detail;
   return {
