@@ -6,13 +6,14 @@ import {
   sandboxProvidersWhere,
   secretNameSchema,
 } from '@malm/contracts';
+import type { SandboxProviderInfo, SandboxSettings } from '@malm/contracts';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount } from '../account.ts';
 import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
 import { CliError } from '../../errors.ts';
 import { chooseSandbox, listSandboxes } from './client.ts';
-import { modelKeyInSandboxWarning } from './model-key-warning.ts';
+import { sandboxFactWarnings } from './fact-warnings.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
@@ -36,15 +37,77 @@ const checkSecretName = (secret: string | undefined) => {
   }
 };
 
+const providerInfo = (settings: SandboxSettings, name: string): SandboxProviderInfo => {
+  const info = settings.providers.find((provider) => provider.name === name);
+  if (info === undefined) {
+    throw new CliError({
+      code: 'SANDBOX_PROVIDER_UNKNOWN',
+      message: `${name} is not a sandbox provider.`,
+      hint: `Run malm sandboxes list to see the providers: ${sandboxProviderOr()}.`,
+    });
+  }
+  return info;
+};
+
+/** The commands that make a provider usable, in order. The key never appears in them. */
+const setupCommands = (info: SandboxProviderInfo): string[] => {
+  if (info.blocker === 'server_key_unavailable') {
+    return [];
+  }
+  if (info.secret !== null) {
+    return [`malm sandboxes use ${info.name} --secret ${info.secret}`];
+  }
+  // A secret named after the provider may already exist without every variable, so use a new name.
+  const secretName = info.blocker === 'variables_missing' ? `${info.name}-sandbox` : info.name;
+  const names = info.credentials.map((credential) => credential.name);
+  const create = (flags: string) => `malm secrets add ${secretName} --use sandbox ${flags}`;
+  const secret =
+    names.length === 0
+      ? []
+      : names.length === 1
+        ? [create(`--from-env ${names[0] ?? ''}`)]
+        : [
+            `jq -n '{${names.map((name) => `${name}: env.${name}`).join(', ')}}' | ${create('--secret-stdin')}`,
+          ];
+  return [
+    ...secret,
+    `malm sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${secretName}`}`,
+  ];
+};
+
+/** What a provider still lacks and the command that fixes it, or `null` when it is ready. */
+const missing = (info: SandboxProviderInfo): { message: string; hint: string } | null => {
+  const fix = `Run, in order: ${setupCommands(info).join(' ; ')}`;
+  switch (info.blocker) {
+    case null:
+      return null;
+    case 'secret_missing':
+      return { message: `No active sandbox secret exists for ${info.name}.`, hint: fix };
+    case 'variables_missing':
+      return {
+        message: `No active sandbox secret holds all of: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
+        hint: `${fix}. If a secret with that name already exists, choose another name.`,
+      };
+    case 'server_key_unavailable':
+      return {
+        message: `The server has no key for ${info.name}.`,
+        hint: 'Ask whoever runs the Malm server to configure it, then run malm sandboxes show for the details.',
+      };
+  }
+};
+
+const readiness = (info: SandboxProviderInfo) =>
+  info.ready ? 'ready' : `not ready (${info.blocker ?? 'unknown'})`;
+
 const registerList = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('list')
-    .description(`Show where this organization runs trials: ${sandboxProviderOr()}`)
+    .description('Show every sandbox provider and whether this organization can use it')
     .action(async () => {
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
       const selected = result.selection.provider;
-      const warning = modelKeyInSandboxWarning(selected);
+      const warnings = sandboxFactWarnings(selected, true);
       printResult(result, mode(), {
         title: 'Sandbox',
         fields: [
@@ -54,14 +117,54 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
               ? selected
               : `${selected} · secret ${result.selection.secret}`,
           ],
-          ['Available', result.providers.map((provider) => provider.name).join(', ')],
-          ...(warning === null ? [] : [['Warning', warning] as const]),
+          ...result.providers.map((info) => [info.name, readiness(info)] as const),
+          ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
         ],
         next: [
-          'Run malm sandboxes use <provider> to choose where this organization’s trials run.',
-          ...(warning === null ? [] : [`Warning: ${warning}`]),
+          'Run malm sandboxes show <provider> to see what a provider needs, then malm sandboxes use <provider>.',
+          ...warnings.map((warning) => `Warning: ${warning}`),
         ].join('\n'),
-        ...(warning === null ? {} : { tone: 'warning' as const }),
+        ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
+      });
+    });
+};
+
+const registerShow = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
+  command
+    .command('show')
+    .argument('<provider>', sandboxProviderOr())
+    .description('Show what a provider needs and the commands that set it up, in order')
+    .action(async (provider: string) => {
+      const account = await loadAccount(accountOptions());
+      const info = providerInfo(await listSandboxes(account), provider);
+      const commands = setupCommands(info);
+      const warnings = sandboxFactWarnings(info.name, true);
+      printResult({ ...info, commands }, mode(), {
+        title: `Sandbox provider ${info.name}`,
+        fields: [
+          ['Status', readiness(info)],
+          ...info.credentials.map(
+            (credential) =>
+              [
+                credential.name,
+                `${credential.description} Create it at ${credential.createAt}.${credential.shape === null ? '' : ` Format: ${credential.shape}.`}`,
+              ] as const,
+          ),
+          ['Secret name limit', `${String(info.options.secretNameMax)} characters`],
+          ['Keeps the model key out of the sandbox', info.keepsKeyOut ? 'yes' : 'no'],
+          ['Caps a sandbox lifetime', info.capsLifetime ? 'yes' : 'no'],
+          ['Finds and deletes a leftover sandbox', info.canFindAndDelete ? 'yes' : 'no'],
+          ['Run live', info.runLive === null ? 'not run live' : `on Malm ${info.runLive}`],
+          ['Commands', commands.join(' ; ')],
+          ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
+        ],
+        next: [
+          info.blocker === 'server_key_unavailable'
+            ? 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.'
+            : `Run, in order: ${commands.join(' ; ')}`,
+          ...warnings.map((w) => `Warning: ${w}`),
+        ].join('\n'),
+        ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
       });
     });
 };
@@ -80,23 +183,29 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     .action(async (provider: string, options: { secret?: string }) => {
       checkSecretName(options.secret);
       const account = await loadAccount(accountOptions());
+      const info = providerInfo(await listSandboxes(account), provider);
+      // A named --secret is the server's to decide; without one, say what is missing first.
+      const lacking = options.secret === undefined ? missing(info) : null;
+      if (lacking !== null) {
+        throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
+      }
       const result = await chooseSandbox(account, provider, options.secret);
       const fields: [string, string][] = [['Provider', result.selection.provider]];
       if (result.selection.secret !== null) {
         fields.push(['Secret', result.selection.secret]);
       }
-      const warning = modelKeyInSandboxWarning(result.selection.provider);
-      if (warning !== null) {
-        fields.push(['Warning', warning]);
+      const warnings = sandboxFactWarnings(result.selection.provider, true);
+      if (warnings.length > 0) {
+        fields.push(['Warning', warnings.join(' ')]);
       }
       printResult(result, mode(), {
         title: `Sandbox set to ${result.selection.provider}`,
         fields,
         next: [
           `Run malm eval execute --evaluation <id> to run trials on ${result.selection.provider}.`,
-          ...(warning === null ? [] : [`Warning: ${warning}`]),
+          ...warnings.map((warning) => `Warning: ${warning}`),
         ].join('\n'),
-        ...(warning === null ? {} : { tone: 'warning' as const }),
+        ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
       });
     });
 };
@@ -108,7 +217,8 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: local Docker, E2B or SlashInfra');
+    .description('Choose where trials run: local Docker or a hosted sandbox provider');
   registerList(command, accountOptions, mode);
+  registerShow(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
 };

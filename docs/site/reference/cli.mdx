@@ -373,15 +373,25 @@ No arguments or options.
 
 ## `malm sandboxes`
 
-Choose where trials run: local Docker, E2B or SlashInfra
+Choose where trials run: local Docker or a hosted sandbox provider
 
-Subcommands: `malm sandboxes list`, `malm sandboxes use`.
+Subcommands: `malm sandboxes list`, `malm sandboxes show`, `malm sandboxes use`.
 
 ### `malm sandboxes list`
 
-Show where this organization runs trials: docker, e2b, slashinfra, daytona, modal, runloop, vercel, novita, blaxel, beam, islo, tensorlake, cwsandbox, wandb, langsmith, hf-sandbox or opensandbox
+Show every sandbox provider and whether this organization can use it
 
 No arguments or options.
+
+### `malm sandboxes show`
+
+Show what a provider needs and the commands that set it up, in order
+
+Arguments:
+
+| Argument     | Required | Description                                                                                                                                              |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<provider>` | Yes      | docker, e2b, slashinfra, daytona, modal, runloop, vercel, novita, blaxel, beam, islo, tensorlake, cwsandbox, wandb, langsmith, hf-sandbox or opensandbox |
 
 ### `malm sandboxes use`
 
