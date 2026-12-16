@@ -96,10 +96,6 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'The sandbox secret is disabled.',
   },
-  SANDBOX_SECRET_VARIABLE_MISSING: {
-    status: 409,
-    meaning: 'The sandbox secret does not hold every variable the provider needs.',
-  },
   SANDBOX_SECRET_REQUIRED: {
     status: 409,
     meaning: 'A provider sandbox needs the name of a sandbox secret.',
@@ -111,6 +107,10 @@ export const platformErrorCodes = {
   SANDBOX_SECRET_USE_INVALID: {
     status: 409,
     meaning: 'The selected secret is not a sandbox secret.',
+  },
+  SANDBOX_SECRET_VARIABLE_MISSING: {
+    status: 409,
+    meaning: 'The sandbox secret does not hold every variable the provider needs.',
   },
   SECRET_AUTHORIZATION_FAILED: { status: 409, meaning: 'Secret authorization failed.' },
   SECRET_CHANGED: {
