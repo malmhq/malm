@@ -378,12 +378,16 @@ export const describeResultsExit = (exit: number | null, failure: string | null 
 
 export const describeStatus = (status: string | null): string => status ?? 'not observed';
 
-export const describeKey = (found: boolean | null, planLogin = false): string => {
+export const describeKey = (
+  found: boolean | null,
+  planLogin = false,
+  problem: string | null = null,
+): string => {
   if (planLogin) {
-    return planLoginKeyNote;
+    return problem === null ? planLoginKeyNote : `${planLoginKeyNote}; probe problem: ${problem}`;
   }
   if (found === null) {
-    return 'not observed';
+    return problem ?? 'not observed';
   }
   return found ? 'present in the sandbox' : 'absent from the sandbox';
 };

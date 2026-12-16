@@ -339,10 +339,7 @@ const rowsForPassing = async (
         modelKeyFound: outcome.keyFound,
         planLogin: run.planLogin,
       },
-      actual:
-        outcome.keyFound === null && !run.planLogin
-          ? (outcome.keyProblem ?? describeKey(null))
-          : describeKey(outcome.keyFound, run.planLogin),
+      actual: describeKey(outcome.keyFound, run.planLogin, outcome.keyProblem),
     }),
     toRow(run, {
       check: checkOf(run, 'evidence'),

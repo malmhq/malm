@@ -114,7 +114,17 @@ const withPlanLogin = (pick: SuiteEvalPick, text: string): string => {
   ) {
     throw new Error(`${pick.name}: expected trial agents.`);
   }
-  const rest = Object.fromEntries(Object.entries(raw).filter(([name]) => name !== 'env'));
+  const env = raw['env'];
+  const rest = {
+    ...raw,
+    ...(isJsonObject(env)
+      ? {
+          env: Object.fromEntries(
+            Object.entries(env).filter(([name]) => name !== 'ANTHROPIC_API_KEY'),
+          ),
+        }
+      : {}),
+  };
   const trials = raw['agents']['trials'].map((trial) =>
     isJsonObject(trial) ? { ...trial, auth: { kind: 'claude-plan' } } : trial,
   );

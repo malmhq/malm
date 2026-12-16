@@ -97,6 +97,7 @@ export const baseEnvironment = (
     ...suiteKeyNames,
     'ANTHROPIC_API_KEY',
     planLoginEnv,
+    'CLAUDE_CODE_OAUTH_TOKEN',
     'MALM_API_KEY',
     'MALM_API_ORIGIN',
   ]);
