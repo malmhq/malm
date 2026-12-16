@@ -55,7 +55,7 @@ const manual: Manual[] = [
   python('e2b', '2.67.1', 'MIT'),
   {
     ...python('harbor', '0.22.0', 'Apache-2.0'),
-    pin: 'harbor[modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0',
+    pin: 'harbor[modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,langsmith]==0.22.0',
   },
   python('harbor-rewardkit', '0.2.3', 'Apache-2.0'),
   image('node', '22.23.5-bookworm-slim', 'MIT'),

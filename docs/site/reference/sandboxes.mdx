@@ -52,11 +52,7 @@ so it cannot differ from `show`:
 - [beam](/reference/sandbox-providers/beam)
 - [islo](/reference/sandbox-providers/islo)
 - [tensorlake](/reference/sandbox-providers/tensorlake)
-- [cwsandbox](/reference/sandbox-providers/cwsandbox)
-- [wandb](/reference/sandbox-providers/wandb)
 - [langsmith](/reference/sandbox-providers/langsmith)
-- [hf-sandbox](/reference/sandbox-providers/hf-sandbox)
-- [opensandbox](/reference/sandbox-providers/opensandbox)
 
 ## What differs between providers
 
@@ -128,6 +124,10 @@ today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491)
 - `openshift`: it authenticates through an `oc login` session, and no environment variable carries that.
 - `skypilot`: its SDK is an unpinned nightly build, so it cannot be pinned in the controller image.
 - `daytona`: it does not run on Harbor 0.22.0, see [#537](https://github.com/malmhq/malm/issues/537).
+- `cwsandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `wandb`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `hf-sandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `opensandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
 
 ## Plan logins
 
