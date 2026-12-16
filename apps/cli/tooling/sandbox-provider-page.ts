@@ -1,4 +1,4 @@
-import type { SandboxProfile } from '@malm/contracts';
+import { sandboxProfile, type SandboxProvider } from '@malm/contracts';
 import { setupCommands } from '../src/api-client/sandboxes/commands.ts';
 import { sandboxFactWarnings } from '../src/api-client/sandboxes/fact-warnings.ts';
 import { code, mdxText } from './reference-text.ts';
@@ -10,14 +10,15 @@ const table = (header: readonly string[], rows: readonly (readonly string[])[]):
 ];
 
 /** One provider's docs page as unformatted MDX, from its profile. */
-export const renderSandboxProviderPage = (profile: SandboxProfile): string => {
+export const renderSandboxProviderPage = (provider: SandboxProvider): string => {
+  const profile = sandboxProfile(provider);
   const commands = setupCommands({
     name: profile.name,
     credentials: profile.credentials,
     blocker: 'secret_missing',
     secret: null,
   });
-  const warnings = sandboxFactWarnings(profile.name, true);
+  const warnings = sandboxFactWarnings(provider, true);
   const lines: string[] = [
     '---',
     `title: 'Sandbox: ${profile.name}'`,

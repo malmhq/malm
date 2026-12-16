@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apiErrorCodes, apiRecoveryHint, sandboxProfiles } from '@malm/contracts';
+import { apiErrorCodes, apiRecoveryHint, sandboxProviderNames } from '@malm/contracts';
 import { cliErrorCodes } from '../src/errors.ts';
 import { evaluationSchemaUrl } from '@malm/eval-contracts';
 import type { Argument, Command, Option } from 'commander';
@@ -238,9 +238,9 @@ export const renderReferencePages = async (): Promise<ReferencePage[]> => {
   const errorCodesPath = resolve(repoRoot, 'docs/site/reference/error-codes.mdx');
   const evalSchemaPath = resolve(repoRoot, 'docs/site/schemas/eval/v1.json');
   const providerPages = await Promise.all(
-    Object.values(sandboxProfiles).map(async (profile) => {
-      const path = resolve(repoRoot, `docs/site/reference/sandbox-providers/${profile.name}.mdx`);
-      return { path, contents: await formatMdx(path, renderSandboxProviderPage(profile)) };
+    sandboxProviderNames.map(async (name) => {
+      const path = resolve(repoRoot, `docs/site/reference/sandbox-providers/${name}.mdx`);
+      return { path, contents: await formatMdx(path, renderSandboxProviderPage(name)) };
     }),
   );
   return [
