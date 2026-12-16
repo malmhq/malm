@@ -4,7 +4,7 @@
  * evidence. Each helper returns the CLI run so a test reads what a user sees.
  */
 import { execFile } from 'node:child_process';
-import { copyFile, readdir, readFile, stat } from 'node:fs/promises';
+import { copyFile, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -26,17 +26,33 @@ const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
 
 export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliResult };
 
-/** Copy a canary eval into its own directory (setup writes a lock file beside it) and set it up. */
-export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
-  const directory = await scratchDirectory(`malm-black-box-${name}-`);
-  await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
+/** Set up the `eval.json` in a directory (setup writes a lock file beside it). */
+export const setupDirectory = async (account: Account, directory: string): Promise<Eval> => {
   const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
     cwd: directory,
   });
   if (!setup.envelope.ok) {
-    throw new Error(`eval setup ${name} failed: ${setup.stdout}`);
+    throw new Error(`eval setup in ${directory} failed: ${setup.stdout}`);
   }
   return { id: dataOf(setupSchema, setup).evaluation_id, directory, setup };
+};
+
+/** Copy a canary eval into its own directory and set it up. */
+export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
+  const directory = await scratchDirectory(`malm-black-box-${name}-`);
+  await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
+  return setupDirectory(account, directory);
+};
+
+/**
+ * A canary `eval.json` written with seven-space indentation and no final newline:
+ * valid, but not what `malm format` writes. Returns the file's exact text.
+ */
+export const writeIndentedCanary = async (directory: string, name = 'claude-cli-npm') => {
+  const parsed: unknown = JSON.parse(await readFile(join(canaryEvals, name, 'eval.json'), 'utf8'));
+  const text = JSON.stringify(parsed, null, 7);
+  await writeFile(join(directory, 'eval.json'), text);
+  return text;
 };
 
 export const executeEval = async (account: Account, evaluation: Eval): Promise<string> => {

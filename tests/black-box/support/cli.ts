@@ -176,6 +176,10 @@ export const startMalm = (account: Account, args: readonly string[], options: Cl
         // The group already ended; there is nothing left to stop.
       }
     },
+    /** Ctrl-C: SIGINT to the CLI alone, as a terminal sends it to the foreground process. */
+    interrupt: () => child.kill('SIGINT'),
+    /** What the CLI has printed so far. */
+    output: () => stdout,
     finished: async () => {
       const code = await ended;
       return code === null ? null : readResult(code, stdout, stderr);
