@@ -4,7 +4,7 @@ import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
 import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
-import { createRuntimeTelemetry } from './observability/telemetry.ts';
+import { createTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { loadSecretCipher } from './secrets/encryption.ts';
@@ -21,7 +21,7 @@ const browserReport = reportBrowserAccess({
   hasOrganization: builtInAuth.hasOrganization,
 });
 const builtInSignInOrigins = [new URL(config.BETTER_AUTH_URL).origin];
-const telemetry = createRuntimeTelemetry('malm-api', apiLogger);
+const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,

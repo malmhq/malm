@@ -1,4 +1,4 @@
-import { createRuntimeTelemetry } from '../../../observability/telemetry.ts';
+import { createTelemetry } from '../../../observability/telemetry.ts';
 import { openDatabase } from '../../../database/client.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { createPublicationReconciler } from '../reconcile.ts';
@@ -14,7 +14,10 @@ const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
 const operator = openDatabase(config.DISPATCH_DATABASE_URL);
 const apiPool = openDatabase(config.DATABASE_URL);
-const telemetry = createRuntimeTelemetry('malm-report-publisher', publisherLogger);
+const telemetry = createTelemetry({
+  serviceName: 'malm-report-publisher',
+  logger: publisherLogger,
+});
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,

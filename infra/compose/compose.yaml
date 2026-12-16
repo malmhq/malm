@@ -99,7 +99,7 @@ services:
 
   api:
     image: ${MALM_API_IMAGE}
-    command: ['node', 'dist/main.js']
+    command: ['node', '--import', './dist/observability/instrument.js', 'dist/main.js']
     # Run as the person who installed the server, so the 0600 key file it mounts
     # is readable on a host where container users are not remapped.
     user: '${MALM_UID}:${MALM_GID}'
@@ -140,7 +140,13 @@ services:
 
   report-publisher:
     image: ${MALM_API_IMAGE}
-    command: ['node', 'dist/evals/publication/runtime/main.js']
+    command:
+      [
+        'node',
+        '--import',
+        './dist/observability/instrument.js',
+        'dist/evals/publication/runtime/main.js',
+      ]
     user: '${MALM_UID}:${MALM_GID}'
     environment:
       DATABASE_URL: postgresql://malm_api:${MALM_API_DATABASE_PASSWORD}@postgresql:5432/malm
