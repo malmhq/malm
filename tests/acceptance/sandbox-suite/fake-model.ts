@@ -1,5 +1,7 @@
 /**
- * A fake Anthropic `/v1/messages` server, so trials run without a model key.
+ * A fake Anthropic `/v1/messages` and OpenAI `/v1/responses` server, so trials run
+ * without a model key. `/v1/responses` serves Codex: it runs each
+ * "fake-run: `<command>`" the prompt names through `exec_command`, then reports.
  * It scripts Claude Code from the prompt it is given: it runs the `semver`
  * commands the prompt names, one per turn, then reports. The canary evals
  * `claude-cli-npm` (one call, passes) and `claude-fail-call-limit` (three calls,
@@ -11,13 +13,14 @@
  */
 import { createServer } from 'node:http';
 import type { ServerResponse } from 'node:http';
-import { bodySchema, toolInputSchema } from './fake-model.schema.ts';
+import { bodySchema, responsesBodySchema, toolInputSchema } from './fake-model.schema.ts';
 import type { z } from 'zod';
 import type { blockSchema, messageSchema } from './fake-model.schema.ts';
 
 type Block = z.infer<typeof blockSchema>;
 type Message = z.infer<typeof messageSchema>;
 type Body = z.infer<typeof bodySchema>;
+type ResponsesBody = z.infer<typeof responsesBodySchema>;
 
 type Step = { name: string; input: Record<string, unknown> };
 
@@ -189,33 +192,120 @@ const stream = (response: ServerResponse, full: Reply) => {
   response.end();
 };
 
+/** The shell commands a Codex prompt names with "fake-run: `<command>`", in order. */
+const codexCommands = (body: ResponsesBody) =>
+  [
+    ...body.input
+      .filter((item) => item.type === 'message' && item.role === 'user')
+      .map((item) =>
+        typeof item.content === 'string'
+          ? item.content
+          : (item.content ?? []).map((part) => part.text ?? '').join('\n'),
+      )
+      .join('\n')
+      .matchAll(/fake-run: `([^`]+)`/gu),
+  ].map((match) => match[1] ?? '');
+
+/** Codex answers each call with a `function_call_output` item; a turn per command still owed. */
+const streamResponses = (response: ServerResponse, body: ResponsesBody) => {
+  const commands = codexCommands(body);
+  const done = body.input.filter((item) => item.type === 'function_call_output').length;
+  const command = commands[done];
+  const item =
+    command === undefined
+      ? {
+          type: 'message',
+          id: `msg_fake_${String(done)}`,
+          role: 'assistant',
+          status: 'completed',
+          content: [
+            { type: 'output_text', text: `Ran ${String(done)} command(s). Done.`, annotations: [] },
+          ],
+        }
+      : {
+          type: 'function_call',
+          id: `fc_fake_${String(done + 1)}`,
+          call_id: `call_fake_${String(done + 1).padStart(4, '0')}`,
+          name: 'exec_command',
+          arguments: JSON.stringify({ cmd: command }),
+          status: 'completed',
+        };
+  const shell = {
+    id: `resp_fake_${String(done)}`,
+    object: 'response',
+    model: body.model ?? 'fake',
+  };
+  response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  send(response, 'response.created', {
+    type: 'response.created',
+    response: { ...shell, status: 'in_progress', output: [] },
+  });
+  send(response, 'response.output_item.added', {
+    type: 'response.output_item.added',
+    output_index: 0,
+    item,
+  });
+  send(response, 'response.output_item.done', {
+    type: 'response.output_item.done',
+    output_index: 0,
+    item,
+  });
+  send(response, 'response.completed', {
+    type: 'response.completed',
+    response: {
+      ...shell,
+      status: 'completed',
+      output: [item],
+      usage: { input_tokens: 10, output_tokens: 10, total_tokens: 20 },
+    },
+  });
+  response.end();
+};
+
+const fail = (response: ServerResponse, error: unknown, body: unknown) => {
+  // A bad script fails this request only; the server must outlive it.
+  process.stderr.write(`fake model: ${String(error)}\n`);
+  response.writeHead(500, { 'content-type': 'application/json' });
+  response.end(JSON.stringify(body));
+};
+
+const answerMessages = (response: ServerResponse, text: string) => {
+  try {
+    const body = bodySchema.parse(JSON.parse(text || '{}'));
+    const full = message(body, nextTurn(body));
+    if (body.stream) {
+      stream(response, full);
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(full));
+  } catch (error) {
+    fail(response, error, { type: 'error', error: { type: 'api_error', message: 'fake model' } });
+  }
+};
+
+const answerResponses = (response: ServerResponse, text: string) => {
+  try {
+    streamResponses(response, responsesBodySchema.parse(JSON.parse(text || '{}')));
+  } catch (error) {
+    fail(response, error, { error: { type: 'server_error', message: 'fake model' } });
+  }
+};
+
 const server = createServer((request, response) => {
   const chunks: Buffer[] = [];
   request.on('data', (chunk: Buffer) => chunks.push(chunk));
   request.on('end', () => {
-    const path = (request.url ?? '').split('?')[0];
-    if (request.method !== 'POST' || !path?.endsWith('/messages')) {
+    const path = (request.url ?? '').split('?')[0] ?? '';
+    const text = Buffer.concat(chunks).toString('utf8');
+    if (request.method === 'POST' && path.endsWith('/responses')) {
+      answerResponses(response, text);
+    } else if (request.method === 'POST' && path.endsWith('/messages')) {
+      answerMessages(response, text);
+    } else {
       // count_tokens and anything else a client probes: a fixed small answer.
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ input_tokens: 10 }));
-      return;
-    }
-    try {
-      const body = bodySchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-      const full = message(body, nextTurn(body));
-      if (body.stream) {
-        stream(response, full);
-        return;
-      }
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(full));
-    } catch (error) {
-      // A bad script fails this request only; the server must outlive it.
-      process.stderr.write(`fake model: ${String(error)}\n`);
-      response.writeHead(500, { 'content-type': 'application/json' });
-      response.end(
-        JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'fake model' } }),
-      );
     }
   });
 });
