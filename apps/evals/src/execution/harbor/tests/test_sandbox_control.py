@@ -227,5 +227,14 @@ class DockerFindTest(unittest.TestCase):
 
 class UnsupportedProviderTest(unittest.TestCase):
     def test_an_unwired_provider_is_refused_by_name(self):
-        with self.assertRaisesRegex(RuntimeError, 'not supported'):
+        with self.assertRaisesRegex(Exception, 'no unknown sandbox environment'):
             module.asyncio.run(module.run({'provider': 'unknown', 'action': 'find'}))
+
+    def test_a_provider_that_cannot_find_or_delete_answers_unverified(self):
+        generic = SimpleNamespace(can_find_and_delete=False)
+        with patch.object(module, 'load_registry', return_value=SimpleNamespace(load_provider=lambda name: generic)):
+            for action in ('find', 'kill'):
+                self.assertEqual(
+                    module.asyncio.run(module.run({'provider': 'openshift', 'action': action})),
+                    {'unverified': True},
+                )

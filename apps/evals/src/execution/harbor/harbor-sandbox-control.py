@@ -161,6 +161,9 @@ async def run(request):
         return docker_find(request) if action == 'find' else docker_kill(request)
     registry = load_registry()
     module = registry.load_provider(provider)
+    if not getattr(module, 'can_find_and_delete', True):
+        # Harbor's driver can release a sandbox but Malm cannot look for or confirm one.
+        return {'unverified': True}
     configure_key(module, read_key(request))
     if action == 'find':
         return await provider_find(request, module)
