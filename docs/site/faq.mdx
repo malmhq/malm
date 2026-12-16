@@ -36,7 +36,7 @@ sidebarTitle: 'FAQ'
     On the local server, yes: set an agent's `auth` to `claude-plan` or `chatgpt-plan` in
     `eval.json`, after saving the login. A saved login is never used unless `eval.json` names it.
     The login is delivered into whichever sandbox runs the trial, so the agent can read it; use
-    `"kind": "api-key"` with E2B or SlashInfra to keep the credential outside the sandbox. See
+    `"kind": "api-key"` with E2B or SlashInfra (the providers that keep the key outside the sandbox). See
     [Run an eval](/guides/run-an-eval#plan-logins).
   </Accordion>
   <Accordion title="What is the admin password?">
@@ -69,8 +69,9 @@ sidebarTitle: 'FAQ'
 <AccordionGroup>
   <Accordion title="Where do my API keys go?">
     Model keys are organization `model` secrets. They never go in `eval.json`, in prompts or into
-    the agent's chat. On a hosted provider its proxy adds the key; with local Docker the controller
-    delivers it into the user's own sandbox after a warning.
+    the agent's chat. On E2B and SlashInfra the provider's proxy adds the key, so it never enters
+    the sandbox; on local Docker and every other provider the controller delivers it into the
+    sandbox after a warning.
   </Accordion>
   <Accordion title="Can the agent change my real systems?">
     Each trial runs in its own isolated sandbox, but it can call your product with the credentials

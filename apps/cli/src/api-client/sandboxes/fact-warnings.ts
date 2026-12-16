@@ -16,9 +16,9 @@ export const sandboxFactWarnings = (provider: SandboxProvider, modelKey: boolean
       : null,
     profile.canFindAndDelete
       ? null
-      : `Malm cannot find a leftover ${provider} sandbox after a crash. It releases each sandbox through Harbor and records the result as "released, unverified", so one may keep running.`,
+      : `Malm cannot find a leftover ${provider} sandbox after a crash. It releases each sandbox through Harbor and records the result as "released, unverified", so one may keep running and billing. Check the ${provider} dashboard and stop any leftover sandbox.`,
     profile.capsLifetime || profile.local
       ? null
-      : `Malm cannot cap a ${provider} sandbox's lifetime, so it lives as long as ${provider}'s own default allows.`,
+      : `Malm cannot cap a ${provider} sandbox's lifetime, so it lives as long as ${provider}'s own default allows. Set an auto-stop at ${provider} so a stuck sandbox ends.`,
   ].filter((warning): warning is string => warning !== null);
 };
