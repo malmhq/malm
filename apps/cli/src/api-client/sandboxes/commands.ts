@@ -51,8 +51,16 @@ const providerInfo = (settings: SandboxSettings, name: string): SandboxProviderI
 
 /** The commands that make a provider usable, in order. The key never appears in them. */
 const setupCommands = (info: SandboxProviderInfo): string[] => {
+  if (info.blocker === 'server_key_unavailable') {
+    return [];
+  }
+  if (info.secret !== null) {
+    return [`malm sandboxes use ${info.name} --secret ${info.secret}`];
+  }
+  // A secret named after the provider may already exist without every variable, so use a new name.
+  const secretName = info.blocker === 'variables_missing' ? `${info.name}-sandbox` : info.name;
   const names = info.credentials.map((credential) => credential.name);
-  const create = (flags: string) => `malm secrets add ${info.name} --use sandbox ${flags}`;
+  const create = (flags: string) => `malm secrets add ${secretName} --use sandbox ${flags}`;
   const secret =
     names.length === 0
       ? []
@@ -63,7 +71,7 @@ const setupCommands = (info: SandboxProviderInfo): string[] => {
           ];
   return [
     ...secret,
-    `malm sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${info.name}`}`,
+    `malm sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${secretName}`}`,
   ];
 };
 
@@ -77,8 +85,8 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
       return { message: `No active sandbox secret exists for ${info.name}.`, hint: fix };
     case 'variables_missing':
       return {
-        message: `The sandbox secret for ${info.name} lacks a variable it needs: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
-        hint: fix,
+        message: `No active sandbox secret holds all of: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
+        hint: `${fix}. If a secret with that name already exists, choose another name.`,
       };
     case 'server_key_unavailable':
       return {
@@ -151,7 +159,9 @@ const registerShow = (command: Command, accountOptions: AccountOptions, mode: ()
           ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
         ],
         next: [
-          `Run, in order: ${commands.join(' ; ')}`,
+          info.blocker === 'server_key_unavailable'
+            ? 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.'
+            : `Run, in order: ${commands.join(' ; ')}`,
           ...warnings.map((w) => `Warning: ${w}`),
         ].join('\n'),
         ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),

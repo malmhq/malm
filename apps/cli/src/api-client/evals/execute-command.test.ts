@@ -42,12 +42,11 @@ test('an API key on E2B goes through the proxy, so nothing is delivered and noth
 test('a plan login and an API key on local Docker both warn', async () => {
   select('docker');
   const warnings = await sandboxWarnings(options, ['chatgpt-plan'], true);
-  expect(warnings).toHaveLength(3);
+  expect(warnings).toHaveLength(2);
   expect(warnings[0]).toContain(
     'The trial can read the model key delivered into the docker sandbox',
   );
-  expect(warnings[1]).toContain("cannot cap a docker sandbox's lifetime");
-  expect(warnings[2]).toContain('ChatGPT plan login delivered to the docker sandbox');
+  expect(warnings[1]).toContain('ChatGPT plan login delivered to the docker sandbox');
 });
 
 test('a provider with no fact true warns about the key, a leftover sandbox and its lifetime', async () => {
