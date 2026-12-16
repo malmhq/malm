@@ -72,9 +72,15 @@ const verifiedRelease = (attempt: Attempt, pending: boolean) => {
 };
 
 /** Harbor released the sandbox, but its provider cannot confirm the delete. */
-const releasedUnverified = (attempt: Attempt) => {
+const releasedUnverified = (attempt: Attempt, pending: boolean) => {
   const proof = sandboxProofSchema.safeParse(attempt.release_proof);
-  return proof.success && proves(() => releaseUnconfirmed(proof.data));
+  return (
+    attempt.released_at !== null &&
+    attempt.capture_state === 'applied' &&
+    !pending &&
+    proof.success &&
+    proves(() => releaseUnconfirmed(proof.data))
+  );
 };
 
 /** The recorded cause of one terminal launch or trial failure; a lost cause still names itself. */
@@ -123,7 +129,7 @@ const releaseState = (
     ? 'unreleased'
     : pending
       ? 'pending_receipt'
-      : releasedUnverified(attempt)
+      : releasedUnverified(attempt, pending)
         ? 'released_unverified'
         : verifiedRelease(attempt, pending)
           ? 'verified'
