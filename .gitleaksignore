@@ -11,3 +11,5 @@ tests/api/built-in-auth-roles.integration.test.ts:generic-api-key:155
 
 # Test fixture: the matched value is the created_by_id literal in an INSERT, not a key.
 tests/api/built-in-auth-roles.integration.test.ts:generic-api-key:183
+# Test fixture: the matched value is a made-up trial secret the in-sandbox black-box flow stores and then looks for in the evidence, not a key.
+tests/black-box/support/sandbox.ts:generic-api-key:20

@@ -1,0 +1,244 @@
+/**
+ * Group 3 of #464, the cases that need no server: `malm format`, the removed
+ * `execution watch` command and the envelope of an argument error. No Docker and
+ * no model: every test runs the built CLI in a temporary home and checks the
+ * exit code, the JSON envelope and the bytes of the file.
+ */
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+
+import { dataOf, malm, repoRoot } from './support/cli.ts';
+import type { Account } from './support/cli.ts';
+import { emptyServer } from './support/lifecycle.ts';
+import { writeIndentedCanary } from './support/runs.ts';
+import { removeScratch, scratchDirectory } from './support/scratch.ts';
+import {
+  failureEnvelopeSchema,
+  formatDetailsSchema,
+  formatSchema,
+  jsonObjectSchema,
+  nextActionDetailsSchema,
+  successEnvelopeSchema,
+} from './support/shapes.schema.ts';
+
+const parseJson = (text: string): unknown => JSON.parse(text);
+
+let account: Account;
+
+beforeAll(async () => {
+  account = await emptyServer();
+});
+
+afterAll(async () => {
+  await removeScratch();
+});
+
+/** A directory holding a canary `eval.json` that is written badly indented. */
+const indentedEval = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-');
+  return { directory, original: await writeIndentedCanary(directory) };
+};
+
+/** The same canary with three schema errors, each at its own path. */
+const brokenEval = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-broken-');
+  const canary = jsonObjectSchema.parse(
+    parseJson(
+      await readFile(
+        join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+        'utf8',
+      ),
+    ),
+  );
+  const text = JSON.stringify(
+    {
+      ...Object.fromEntries(Object.entries(canary).filter(([key]) => key !== 'name')),
+      interface: { kind: 'bogus' },
+      settings: { repetitions: 0 },
+    },
+    null,
+    2,
+  );
+  await writeFile(join(directory, 'eval.json'), text);
+  return { directory, original: text };
+};
+
+describe('malm format', () => {
+  test('3.1 --check on a valid file reports it valid and leaves its bytes alone', async () => {
+    const { directory, original } = await indentedEval();
+    const run = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    expect({
+      code: run.code,
+      valid: dataOf(formatSchema, run).valid,
+      formatted: dataOf(formatSchema, run).formatted,
+      bytes: await readFile(join(directory, 'eval.json'), 'utf8'),
+    }).toStrictEqual({
+      code: 0,
+      valid: true,
+      formatted: undefined,
+      bytes: original,
+    });
+  });
+
+  test('3.2 format rewrites a badly indented file to the same content, and a second run changes nothing', async () => {
+    const { directory, original } = await indentedEval();
+    const path = join(directory, 'eval.json');
+    const run = await malm(account, ['format', 'eval.json'], { cwd: directory });
+    const formatted = await readFile(path, 'utf8');
+    expect({
+      code: run.code,
+      formatted: dataOf(formatSchema, run).formatted,
+      changed: formatted !== original,
+      sameContent: parseJson(formatted),
+    }).toStrictEqual({
+      code: 0,
+      formatted: true,
+      changed: true,
+      sameContent: parseJson(original),
+    });
+    const check = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    await malm(account, ['format', 'eval.json'], { cwd: directory });
+    expect({ check: check.code, again: await readFile(path, 'utf8') }).toStrictEqual({
+      check: 0,
+      again: formatted,
+    });
+  });
+
+  test('3.3 a file with schema errors is refused with every bad path listed and is not rewritten', async () => {
+    const { directory, original } = await brokenEval();
+    const run = await malm(account, ['format', 'eval.json'], { cwd: directory });
+    const paths = formatDetailsSchema
+      .parse(run.envelope.error?.['details'])
+      .fields.map((field) => field.path.join('.'));
+    expect({
+      code: run.code,
+      ok: run.envelope.ok,
+      error: run.envelope.error?.code,
+      paths,
+      bytes: await readFile(join(directory, 'eval.json'), 'utf8'),
+    }).toStrictEqual({
+      code: 2,
+      ok: false,
+      error: 'INVALID_ARGUMENTS',
+      paths: ['name', 'interface.kind', 'settings.repetitions'],
+      bytes: original,
+    });
+    for (const path of paths) {
+      expect(run.envelope.error?.message).toContain(path);
+    }
+  });
+
+  test('3.4 invalid JSON and a file not named eval.json are coded errors that say which', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-json-');
+    await writeFile(join(directory, 'eval.json'), '{ not json');
+    await copyFile(
+      join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+      join(directory, 'other.json'),
+    );
+    const notJson = await malm(account, ['format', 'eval.json'], { cwd: directory });
+    const wrongName = await malm(account, ['format', 'other.json'], { cwd: directory });
+    expect({
+      notJson: [notJson.code, notJson.envelope.error?.code, notJson.envelope.error?.message],
+      wrongName: [
+        wrongName.code,
+        wrongName.envelope.error?.code,
+        wrongName.envelope.error?.message,
+      ],
+    }).toStrictEqual({
+      notJson: [2, 'INVALID_ARGUMENTS', 'eval.json is not valid JSON.'],
+      wrongName: [2, 'INVALID_ARGUMENTS', 'Only eval.json can be formatted'],
+    });
+  });
+
+  test('3.5 the starter from eval setup --init passes format --check', async () => {
+    const directory = await scratchDirectory('malm-black-box-starter-');
+    const init = await malm(account, ['eval', 'setup', '--init'], { cwd: directory });
+    const check = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    expect({
+      init: init.code,
+      check: check.code,
+      valid: dataOf(formatSchema, check).valid,
+    }).toStrictEqual({
+      init: 0,
+      check: 0,
+      valid: true,
+    });
+  });
+});
+
+describe('commands that fail before they reach a server', () => {
+  test('3.10 show --timeout without --watch is EXECUTION_OPTIONS_INVALID, not silently ignored', async () => {
+    const run = await malm(account, [
+      'execution',
+      'show',
+      '11111111-1111-4111-8111-111111111111',
+      '--timeout',
+      '5',
+    ]);
+    expect({ code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+      code: 1,
+      error: 'EXECUTION_OPTIONS_INVALID',
+    });
+    expect(run.envelope.error?.hint).toContain('--watch');
+  });
+
+  // The product's hint is "Run malm execution --help."; its message lists `show`
+  // among the commands, and the next action it names runs.
+  test('3.11 the removed execution watch command fails with exit 2 and a runnable next action', async () => {
+    const run = await malm(account, ['execution', 'watch', '11111111-1111-4111-8111-111111111111']);
+    const { argv } = nextActionDetailsSchema.parse(run.envelope.error?.['details']).next_action;
+    expect({
+      code: run.code,
+      error: run.envelope.error?.code,
+      listsShow: /Commands: [^.]*\bshow\b/u.test(run.envelope.error?.message ?? ''),
+      argv,
+    }).toStrictEqual({
+      code: 2,
+      error: 'INVALID_ARGUMENTS',
+      listsShow: true,
+      argv: ['malm', 'execution', '--help'],
+    });
+    const followed = await malm(account, argv.slice(1));
+    expect({ code: followed.code, ok: followed.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+    expect(JSON.stringify(followed.envelope.data)).toContain('show');
+  });
+});
+
+describe('3.17 the envelope of the commands that need no server', () => {
+  test('every success names its next step and every failure has a code, a hint and a retry flag', async () => {
+    const directory = await scratchDirectory('malm-black-box-envelope-');
+    const { directory: formatDirectory } = await indentedEval();
+    const { directory: brokenDirectory } = await brokenEval();
+    const runs = {
+      'eval setup --init': await malm(account, ['eval', 'setup', '--init'], { cwd: directory }),
+      'format --check': await malm(account, ['format', 'eval.json', '--check'], {
+        cwd: formatDirectory,
+      }),
+      format: await malm(account, ['format', 'eval.json'], { cwd: formatDirectory }),
+    };
+    const failures = {
+      'format (schema errors)': await malm(account, ['format', 'eval.json'], {
+        cwd: brokenDirectory,
+      }),
+      'execution show --timeout': await malm(account, [
+        'execution',
+        'show',
+        '11111111-1111-4111-8111-111111111111',
+        '--timeout',
+        '5',
+      ]),
+      'execution watch': await malm(account, ['execution', 'watch', 'x']),
+    };
+    const broken = [
+      ...Object.entries(runs).filter(
+        ([, run]) => !successEnvelopeSchema.safeParse(run.envelope).success,
+      ),
+      ...Object.entries(failures).filter(
+        ([, run]) => !failureEnvelopeSchema.safeParse(run.envelope).success,
+      ),
+    ].map(([command]) => command);
+    expect(broken).toStrictEqual([]);
+  });
+});
