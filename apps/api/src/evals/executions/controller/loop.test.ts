@@ -82,3 +82,11 @@ test.each<[string, string | null]>([
   stored({ shared: e2bKey, other: slashinfraKey }, now);
   await expect(keyFor('slashinfra', 'shared')).rejects.toMatchObject(refused);
 });
+
+test.each([' ', '\n'])('a key stored after %j is checked and sent on without it', async (space) => {
+  stored({ shared: space + slashinfraKey }, ['e2b', 'shared']);
+  await expect(keyFor('e2b', 'shared')).rejects.toMatchObject({
+    code: 'SANDBOX_PROVIDER_KEY_REJECTED',
+  });
+  await expect(keyFor('slashinfra', 'shared')).resolves.toBe(slashinfraKey);
+});

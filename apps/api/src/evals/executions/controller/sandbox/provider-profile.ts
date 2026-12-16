@@ -92,6 +92,23 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
 const modelKeyRejected = (message: string, cause?: unknown) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });
 
+/** The stored key without surrounding whitespace, refused unless it has its provider's shape. */
+const checkedProviderKey = (provider: string, secret: string, stored?: string) => {
+  // The Python helpers strip the key they read, so check and send on that same value.
+  const value = stored?.trim();
+  if (!value) {
+    throw modelKeyRejected(
+      `The ${provider} sandbox secret ${secret} holds no key; replace it before retrying.`,
+    );
+  }
+  if (!sandboxProviderProfile(provider).keyShape?.test(value)) {
+    throw modelKeyRejected(
+      `The sandbox secret ${secret} does not hold a ${provider} key, so Malm did not send it there; store a ${provider} key under that name.`,
+    );
+  }
+  return value;
+};
+
 /**
  * The provider key the controller passes to Harbor's environment: the active `sandbox`
  * secret the organization chose. It is decrypted here and never written to evidence.
@@ -135,18 +152,8 @@ export const readSandboxProviderKey = async ({
   if (!cipher) {
     throw secretKeyUnavailable();
   }
-  const value = readCredentialsPayload(cipher, row).value;
-  if (!value) {
-    throw modelKeyRejected(
-      `The ${selection.provider} sandbox secret ${selection.secret} holds no key; replace it before retrying.`,
-    );
-  }
-  if (!profile.keyShape?.test(value)) {
-    throw modelKeyRejected(
-      `The sandbox secret ${selection.secret} does not hold a ${selection.provider} key, so Malm did not send it there; store a ${selection.provider} key under that name.`,
-    );
-  }
-  return value;
+  const stored = readCredentialsPayload(cipher, row).value;
+  return checkedProviderKey(selection.provider, selection.secret, stored);
 };
 
 /**
