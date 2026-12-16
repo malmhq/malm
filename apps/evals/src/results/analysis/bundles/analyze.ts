@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -119,7 +121,7 @@ const completedRecord = (
   response: ReviewResponse,
 ): SavedAnalysis => {
   if (Buffer.byteLength(response.output) > 1024 * 1024) {
-    throw new Error('Analyst output exceeds 1 MiB.');
+    throw new EvaluationError(resultsErrors.analystOutputOversized());
   }
   const finalized = finalizeAnalysis(parseJson(prepared.redact(response.output)), prepared.packet);
   const output = finalized.output;

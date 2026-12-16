@@ -87,11 +87,11 @@ const unstartedReservation = (row: AttemptRow) => {
     capture.active ||
     row.checkpoint
   ) {
-    throw new ApiError(
-      409,
-      'ATTEMPT_START_UNCERTAIN',
-      'Unstarted release conflicts with retained capture state.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ATTEMPT_START_UNCERTAIN',
+      message: 'Unstarted release conflicts with retained capture state.',
+    });
   }
   return capture;
 };
@@ -113,11 +113,11 @@ export const releaseUnstartedTrial = (
       unitMismatch ||
       noStartProofStale(scope, proof)
     ) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_START_UNCERTAIN',
-        'An uncertain task grant cannot be released as unstarted.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'ATTEMPT_START_UNCERTAIN',
+        message: 'An uncertain task grant cannot be released as unstarted.',
+      });
     }
     if (row.released_at) {
       return;

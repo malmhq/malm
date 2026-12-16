@@ -7,7 +7,7 @@ import type { Database } from '../../../../database/connection.ts';
 import { readControllerSavedWork, finishControllerSavedAction } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
 import { checkControllerAction } from '../actions/ownership.ts';
-import { checkAutomaticJudge } from '../actions/automatic-judge.ts';
+import { checkAutomaticReview } from '../actions/automatic-judge.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
@@ -65,7 +65,7 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
     while (!run.workSignal.aborted) {
       await delay(15000, undefined, { signal: run.workSignal });
       const renewed = action.automatic_trial_id
-        ? await checkAutomaticJudge(pool, scope, action.automatic_trial_id)
+        ? await checkAutomaticReview(pool, scope, action.automatic_trial_id)
         : await checkControllerAction(pool, scope);
       if (!renewed) {
         lifetime.abort();

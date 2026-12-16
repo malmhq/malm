@@ -22,14 +22,12 @@ const trialUse = (row: Pick<typeof secrets.$inferSelect, 'use'>) => row.use === 
 /** Refuses a pinned row that exists but is not a `trial` secret, naming it and its use. */
 const requireTrialUse = (row: Pick<typeof secrets.$inferSelect, 'name' | 'use'> | undefined) => {
   if (row && !trialUse(row)) {
-    throw new ApiError(
-      409,
-      'SECRET_USE_NOT_ALLOWED',
-      `Secret ${row.name} has use ${row.use}. eval.json may reference only trial secrets.`,
-      {
-        hint: 'Add a trial secret with malm secrets add --use trial, reference it in eval.json, then rerun eval setup.',
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_USE_NOT_ALLOWED',
+      message: `Secret ${row.name} has use ${row.use}. eval.json may reference only trial secrets.`,
+      hint: 'Add a trial secret with malm secrets add --use trial, reference it in eval.json, then rerun eval setup.',
+    });
   }
 };
 export const observationSecretMatches = (
@@ -113,11 +111,12 @@ const assertExecutionSecret = (
     row.auth.type === 'oauth2' &&
     row.check_status !== 'authorized'
   ) {
-    throw new ApiError(
-      409,
-      'SECRET_RECONNECT_REQUIRED',
-      'Complete browser/device authorization for this exact secret version before execution.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_RECONNECT_REQUIRED',
+      message:
+        'Complete browser/device authorization for this exact secret version before execution.',
+    });
   }
 };
 
@@ -139,11 +138,11 @@ export const readExecutionSecrets = async (
   const rows: SecretRow[] = [];
   for (const ref of secretReferences(config)) {
     if (!ref.id || !ref.revision) {
-      throw new ApiError(
-        409,
-        'SECRET_REQUIRED',
-        'Select and synchronize the named secret with malm eval setup before execution.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'SECRET_REQUIRED',
+        message: 'Select and synchronize the named secret with malm eval setup before execution.',
+      });
     }
     let row = rows.find((item) => item.id === ref.id);
     if (!row) {

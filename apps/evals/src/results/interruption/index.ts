@@ -1,7 +1,7 @@
 import { join, relative } from 'node:path';
 import type { z } from 'zod';
 import { tryParseJson, type JsonValue } from '@malm/contracts';
-import type { EvalAuthMethod, RunError, TrialRecord } from '@malm/eval-contracts';
+import type { EvalAuthMethod, ExecutionError, TrialRecord } from '@malm/eval-contracts';
 import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
 import { readArtifact, resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evalErrors } from '../../execution/errors.ts';
@@ -32,7 +32,7 @@ type CodexErrorEvent = {
  * `turn.failed` message. Only its structured `code` or `subreason` decides, so a
  * plain 400 without either field stays unclassified.
  */
-const classifyModelRejection = (message: string, executionId: string): RunError | null => {
+const classifyModelRejection = (message: string, executionId: string): ExecutionError | null => {
   const value = tryParseJson(message);
   if (value === undefined) {
     return null;
@@ -47,7 +47,7 @@ const classifyModelRejection = (message: string, executionId: string): RunError 
     : null;
 };
 
-const classifyText = (text: string, executionId: string): RunError | null => {
+const classifyText = (text: string, executionId: string): ExecutionError | null => {
   if (SESSION_INVALID_TEXT.test(text)) {
     return evalErrors.planSessionInvalid(executionId);
   }
@@ -57,7 +57,10 @@ const classifyText = (text: string, executionId: string): RunError | null => {
   return null;
 };
 
-const classifyErrorInfo = (value: JsonValue | undefined, executionId: string): RunError | null => {
+const classifyErrorInfo = (
+  value: JsonValue | undefined,
+  executionId: string,
+): ExecutionError | null => {
   const parsed = codexErrorInfoSchema.safeParse(value);
   if (!parsed.success) {
     return null;
@@ -80,7 +83,7 @@ const classifyErrorInfo = (value: JsonValue | undefined, executionId: string): R
 };
 
 /** Codex's final `turn.failed` event decides the interruption. */
-const classifyCodexEvent = (event: CodexErrorEvent, executionId: string): RunError | null =>
+const classifyCodexEvent = (event: CodexErrorEvent, executionId: string): ExecutionError | null =>
   classifyErrorInfo(event.codexErrorInfo, executionId) ??
   classifyModelRejection(event.message, executionId) ??
   classifyText(event.message, executionId);
@@ -135,7 +138,7 @@ export const readTrialInterruption = async (
   directory: string,
   trial: TrialRecord,
   authMethod: EvalAuthMethod,
-): Promise<RunError | null> => {
+): Promise<ExecutionError | null> => {
   if (authMethod !== 'chatgpt-plan' || trial.status !== 'failed' || !trial.harbor_directory) {
     return null;
   }

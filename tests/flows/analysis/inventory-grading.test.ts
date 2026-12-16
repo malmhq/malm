@@ -151,12 +151,20 @@ test('reports no captured attempts instead of a source mismatch', async () => {
 test('known preparation failures keep their stable code and message', () => {
   expect(
     analysisPreparationMessage(
-      new ApiError(409, 'ANALYSIS_SOURCE_STALE', 'The selected result changed.'),
+      new ApiError({
+        status: 409,
+        code: 'ANALYSIS_SOURCE_STALE',
+        message: 'The selected result changed.',
+      }),
     ),
   ).toBe('ANALYSIS_SOURCE_STALE: The selected result changed.');
   expect(
     analysisPreparationMessage(
-      new ApiError(409, 'ANALYSIS_SELECTION_TOO_LARGE', 'Retained input is too large.'),
+      new ApiError({
+        status: 409,
+        code: 'ANALYSIS_SELECTION_TOO_LARGE',
+        message: 'Retained input is too large.',
+      }),
     ),
   ).toBe('ANALYSIS_SELECTION_TOO_LARGE: Retained input is too large.');
   expect(analysisPreparationMessage(new Error('internal database password'))).toBe(

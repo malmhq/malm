@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
-import { createJudgeFixture } from '../../../review/review.fixture.ts';
+import { createReviewFixture } from '../../../review/review.fixture.ts';
 import { readResults } from '../../read-results.ts';
 import { toEvaluationResultsArtifact } from '../../artifacts/evaluation/evaluation-results.ts';
 import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-artifacts.ts';
@@ -61,9 +61,9 @@ ENTRYPOINT []
 `,
       );
       await execute('docker', ['build', '--network=none', '-t', image, root], { timeout: 120000 });
-      const fixture = await createJudgeFixture(join(root, 'home'));
+      const fixture = await createReviewFixture(join(root, 'home'));
       const results = await readResults(fixture.config.evaluation_id, {
-        execution_id: fixture.runId,
+        execution_id: fixture.executionId,
       });
       const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00.000Z', {
         complete: true,

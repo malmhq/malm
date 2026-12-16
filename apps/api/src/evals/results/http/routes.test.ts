@@ -107,7 +107,13 @@ beforeAll(async () => {
     verifyBuiltInApiKey: (secret) =>
       secret === 'malm_fixture-key'
         ? Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org })
-        : Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.')),
+        : Promise.reject(
+            new ApiError({
+              status: 401,
+              code: 'ORG_API_KEY_INVALID',
+              message: 'Invalid test credential.',
+            }),
+          ),
     storage: { store, bucket },
   });
 });

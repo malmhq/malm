@@ -47,11 +47,11 @@ export const belongsToAnyOrganization = async (database: Database, userId: strin
  * and resolving a principal never creates an organization.
  */
 export const noOrganization = () =>
-  new ApiError(
-    403,
-    ORG_NOT_SELECTED,
-    'You are not a member of any organization. Ask an admin for an invitation.',
-  );
+  new ApiError({
+    status: 403,
+    code: ORG_NOT_SELECTED,
+    message: 'You are not a member of any organization. Ask an admin for an invitation.',
+  });
 
 /**
  * Refuses an organization the user is not a member of, with the session
@@ -69,5 +69,9 @@ export const requireMembership = async (
   if (!(await belongsToAnyOrganization(database, userId))) {
     throw noOrganization();
   }
-  throw new ApiError(403, 'ORG_MEMBERSHIP_REQUIRED', 'You are not a member of that organization.');
+  throw new ApiError({
+    status: 403,
+    code: 'ORG_MEMBERSHIP_REQUIRED',
+    message: 'You are not a member of that organization.',
+  });
 };

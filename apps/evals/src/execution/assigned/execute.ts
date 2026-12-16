@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
-import { createEvalRun } from '../../storage/execution-storage.ts';
-import { lockEvalRun } from '../../storage/execution-lock.ts';
+import { createEvalExecution } from '../../storage/execution-storage.ts';
+import { lockEvalExecution } from '../../storage/execution-lock.ts';
 import { executeEvaluation } from '../execute.ts';
 import { assignedExecutionSchema, type AssignedExecution } from './assignment.schema.ts';
 import { assignedAttempts, executionConcurrency } from './work.ts';
@@ -10,17 +10,19 @@ import type { z } from 'zod';
 import type { preallocatedDirectorySchema } from '../../storage/execution-storage.schema.ts';
 import type { JsonValue } from '@malm/contracts';
 import type { ControllerAgentActivity, TrialRecord } from '@malm/eval-contracts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 /** A controller assignment must not hand the runtime anything it cannot bound or own. */
 const assertBoundWork = (input: AssignedExecution) => {
   if (input.model_credentials && !input.task_enforcement) {
-    throw new Error('Hosted model forwarding requires a bounded task enforcement profile.');
+    throw new EvaluationError(executionFailures.assignedModelForwardingUnbounded);
   }
   if (!isAbsolute(input.directory) || !isAbsolute(input.input_directory)) {
-    throw new Error('Assigned work requires absolute, supervisor-owned workspace paths.');
+    throw new EvaluationError(executionFailures.assignedPathsNotAbsolute);
   }
   if (!/^sha256:[a-f0-9]{64}$/u.test(input.candidate.runtime.image_id)) {
-    throw new Error('Assigned runtime requires a pinned image identity.');
+    throw new EvaluationError(executionFailures.assignedImageNotPinned);
   }
 };
 
@@ -38,7 +40,7 @@ const assignedConcurrency = (
     effectiveConcurrency !== undefined &&
     effectiveConcurrency !== concurrency
   ) {
-    throw new Error('Assigned concurrency differs from its task enforcement profile.');
+    throw new EvaluationError(executionFailures.assignedConcurrencyDiffers);
   }
   return concurrency;
 };
@@ -86,7 +88,7 @@ export const executeAssignedEvaluation = async (
   const expected = { execution_id: input.execution_id, config: input.config };
   const selected = assignedAttempts(expected, input.attempts);
   await requireCliRecorderRuntime(input.config, input.candidate);
-  const execution = await createEvalRun({
+  const execution = await createEvalExecution({
     config: input.config,
     candidate: input.candidate,
     trials: selected.map(({ trial_id, scenario_id, coding_agent_index, repetition }) => ({
@@ -102,7 +104,7 @@ export const executeAssignedEvaluation = async (
       ...(preallocatedDirectory ? { preallocated_directory: preallocatedDirectory } : {}),
     },
   });
-  const unlock = await lockEvalRun(execution.directory);
+  const unlock = await lockEvalExecution(execution.directory);
   try {
     return await executeEvaluation({
       evaluationDirectory: input.input_directory,

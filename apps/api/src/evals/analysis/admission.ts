@@ -34,11 +34,11 @@ const analystAgent = (
 ) => {
   const agent = config.agents.trials[reviewerIndex];
   if (!agent) {
-    throw new ApiError(
-      400,
-      'ANALYSIS_REVIEWER_INVALID',
-      'Choose an agent from the saved execution.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'ANALYSIS_REVIEWER_INVALID',
+      message: 'Choose an agent from the saved execution.',
+    });
   }
   return evalAnalystAgent(config, agent);
 };
@@ -72,7 +72,7 @@ const analysisSelect = sql`SELECT a.* FROM malm.analyses a
 const foundAnalysis = async (client: Transaction, query: SQL) => {
   const found = await client.execute(query);
   if (!found.rows[0]) {
-    throw new ApiError(404, 'NOT_FOUND', 'Analysis not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Analysis not found.' });
   }
   return analysisRowSchema.parse(found.rows[0]);
 };
@@ -85,7 +85,7 @@ export const readAnalysisStatus = async (client: Transaction, org: string, id: s
   const [row] = (await client.execute(sql`${analysisSelect} WHERE a.org_id=${org} AND a.id=${id}`))
     .rows;
   if (!row) {
-    throw new ApiError(404, 'NOT_FOUND', 'Analysis not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Analysis not found.' });
   }
   return analysisStatusRowSchema.parse(row);
 };

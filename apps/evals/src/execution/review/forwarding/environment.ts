@@ -1,11 +1,12 @@
 import type { ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { modelRouteForAgent, type EvalAgent } from '@malm/eval-contracts';
-import { forwardedReviewModelSchema, forwardedJudgeNonceSchema } from './model.schema.ts';
+import { forwardedReviewModelSchema, forwardedReviewNonceSchema } from './model.schema.ts';
+import { InvariantError } from '@malm/contracts';
 
 export const forwardedReviewerEnvironment = (reviewer: EvalAgent, base: string, nonce: string) => {
   modelRouteForAgent(reviewer);
   forwardedReviewModelSchema.parse({ base_url: base });
-  forwardedJudgeNonceSchema.parse(nonce);
+  forwardedReviewNonceSchema.parse(nonce);
   const environment: Record<string, string> = { MALM_MODEL_BASE_URL: base };
   if (reviewer.kind === 'claude') {
     environment['ANTHROPIC_BASE_URL'] = base;
@@ -23,8 +24,8 @@ export const parseForwardedReviewer = (
   if (!input.forwardedModel) {
     return undefined;
   }
-  if (!forwardedJudgeNonceSchema.safeParse(input.credential).success) {
-    throw new Error('Forwarded review requires the assigned API-key nonce.');
+  if (!forwardedReviewNonceSchema.safeParse(input.credential).success) {
+    throw new InvariantError('Forwarded review requires the assigned API-key nonce.');
   }
   modelRouteForAgent(input.reviewer);
   return forwardedReviewModelSchema.parse(input.forwardedModel);

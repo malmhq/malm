@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import {
   evalAgentSchema,
   evalModelAgents,
@@ -44,9 +46,7 @@ const choice = (reviewer: EvalAgent, source: ReviewerChoice['source']): Reviewer
 const credential = (entries: EvalAgent[]) => {
   const distinct = new Map(entries.map((entry) => [JSON.stringify(entry.auth), entry]));
   if (distinct.size > 1) {
-    throw new Error(
-      'Multiple authentication bindings match this review provider. Select an unambiguous evaluation configuration.',
-    );
+    throw new EvaluationError(gradingErrors.reviewProviderAmbiguous());
   }
   return distinct.values().next().value;
 };
@@ -68,13 +68,11 @@ const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions):
   const clients = new Set(entries.map((entry) => entry.kind));
   const selected = credential(entries);
   if (!selected || clients.size !== 1) {
-    throw new Error(
-      'Select --coding-agent codex, claude or opencode with configured authentication. A model override does not require adding it to the task matrix.',
-    );
+    throw new EvaluationError(gradingErrors.reviewerAgentRequired());
   }
   const model = overrideModel(selected, options);
   if (selected.kind === 'opencode' && model.split('/')[0] !== selected.model.split('/')[0]) {
-    throw new Error('An OpenCode review override must use the configured credential provider.');
+    throw new EvaluationError(gradingErrors.opencodeOverrideProvider());
   }
   return choice({ ...selected, model }, 'explicit');
 };

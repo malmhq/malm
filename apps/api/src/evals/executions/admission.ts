@@ -28,11 +28,11 @@ import { BUILDER_INTERFACE_KINDS } from './controller/preparation/interface-kind
 
 const requireSupportedInterface = (config: EvalConfig) => {
   if (!BUILDER_INTERFACE_KINDS.includes(config.interface.kind)) {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      `This server cannot run ${config.interface.kind} evals yet. Set interface.kind to "cli" with a published package or an uploaded Linux executable, "mcp-stdio" with a published package, "mcp-http" for a remote server, or "plugin" with an npm package, Git commit, marketplace plugin or uploaded folder.`,
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message: `This server cannot run ${config.interface.kind} evals yet. Set interface.kind to "cli" with a published package or an uploaded Linux executable, "mcp-stdio" with a published package, "mcp-http" for a remote server, or "plugin" with an npm package, Git commit, marketplace plugin or uploaded folder.`,
+    });
   }
 };
 
@@ -53,11 +53,12 @@ const requireSupportedSecrets = (config: EvalConfig) => {
         config.interface.kind !== 'cli') ||
         anAgentUsesSecret(config)))
   ) {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      'Trial secrets support static environment values for CLI, stdio MCP and HTTP MCP only.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message:
+        'Trial secrets support static environment values for CLI, stdio MCP and HTTP MCP only.',
+    });
   }
 };
 
@@ -67,11 +68,11 @@ const requireMcpHttpAuth = (config: EvalConfig) => {
   }
   const binding = config.env?.[config.interface.auth.key_env];
   if (!binding || !('secret' in binding)) {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      `MCP header authentication needs ${config.interface.auth.key_env} to reference a Secret for the MCP server's origin. Run malm eval setup to select one.`,
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message: `MCP header authentication needs ${config.interface.auth.key_env} to reference a Secret for the MCP server's origin. Run malm eval setup to select one.`,
+    });
   }
 };
 
@@ -81,11 +82,12 @@ const requireCodexMcpAuth = (config: EvalConfig) => {
     // Codex sends an environment variable only as a Bearer token or a whole header value.
     const bearer = header.toLowerCase() === 'authorization' && prefix === 'Bearer ';
     if (!bearer && prefix !== '' && config.agents.trials.some((agent) => agent.kind === 'codex')) {
-      throw new ApiError(
-        400,
-        'EXECUTION_PROFILE_UNAVAILABLE',
-        'Codex can send the MCP credential only as an Authorization header with the "Bearer " prefix, or as a header value with no prefix. Change auth.prefix or remove the Codex agent.',
-      );
+      throw new ApiError({
+        status: 400,
+        code: 'EXECUTION_PROFILE_UNAVAILABLE',
+        message:
+          'Codex can send the MCP credential only as an Authorization header with the "Bearer " prefix, or as a header value with no prefix. Change auth.prefix or remove the Codex agent.',
+      });
     }
   }
 };
@@ -93,18 +95,20 @@ const requireCodexMcpAuth = (config: EvalConfig) => {
 const requireSupportedSource = (config: EvalConfig) => {
   // A plugin Git source is fetched and snapshotted inside the disk-limited builder; it never builds.
   if (config.source?.kind === 'git-repository' && config.interface.kind !== 'plugin') {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      'Git checkout preparation is unavailable until its writable storage has an enforced disk limit. Submit a published package or native executable instead.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message:
+        'Git checkout preparation is unavailable until its writable storage has an enforced disk limit. Submit a published package or native executable instead.',
+    });
   }
   if (config.source?.kind === 'go' || config.source?.kind === 'cargo') {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      "Go and Cargo sources aren't supported on the local server yet; use npm, PyPI or an uploaded local executable.",
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message:
+        "Go and Cargo sources aren't supported on the local server yet; use npm, PyPI or an uploaded local executable.",
+    });
   }
 };
 
@@ -114,11 +118,12 @@ const requireStdioPackageSource = (config: EvalConfig) => {
     config.source?.kind !== 'npm' &&
     config.source?.kind !== 'pypi'
   ) {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      'A stdio MCP server needs a published npm or PyPI package as its source on this server.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message:
+        'A stdio MCP server needs a published npm or PyPI package as its source on this server.',
+    });
   }
 };
 
@@ -128,11 +133,11 @@ const requireSupportedAgents = (config: EvalConfig) => {
       modelRouteForAgent(agent);
     }
   } catch {
-    throw new ApiError(
-      400,
-      'EXECUTION_PROFILE_UNAVAILABLE',
-      'Hosted agents require a supported provider and API-key authentication.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_PROFILE_UNAVAILABLE',
+      message: 'Hosted agents require a supported provider and API-key authentication.',
+    });
   }
 };
 
@@ -155,20 +160,20 @@ export const requireDeclaredSource = (
   }
   if (config.interface.kind === 'plugin') {
     if (!manifest.files.some((file) => file.path.startsWith(`${source.path}/`))) {
-      throw new ApiError(
-        409,
-        'EVALUATION_SOURCE_INPUT_MISSING',
-        'Upload and seal the declared plugin folder before submitting.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'EVALUATION_SOURCE_INPUT_MISSING',
+        message: 'Upload and seal the declared plugin folder before submitting.',
+      });
     }
     return;
   }
   if (!manifest.files.some((file) => file.path === source.path && file.bytes > 0)) {
-    throw new ApiError(
-      409,
-      'EVALUATION_SOURCE_INPUT_MISSING',
-      'Upload and seal the declared executable before submitting.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EVALUATION_SOURCE_INPUT_MISSING',
+      message: 'Upload and seal the declared executable before submitting.',
+    });
   }
 };
 

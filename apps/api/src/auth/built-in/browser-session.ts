@@ -14,7 +14,11 @@ export type BrowserSession = {
 };
 
 const unavailable = () =>
-  new ApiError(503, 'ORG_IDENTITY_UNAVAILABLE', 'Identity verification is unavailable.');
+  new ApiError({
+    status: 503,
+    code: 'ORG_IDENTITY_UNAVAILABLE',
+    message: 'Identity verification is unavailable.',
+  });
 
 type SessionLookup = (headers: Headers) => Promise<{ user: { id: string } } | null>;
 

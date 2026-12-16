@@ -18,8 +18,11 @@ type EngineOutcome<V> = {
   isSettled: () => boolean;
 };
 
+// Lowest API version every caller needs (container inspect) that Docker 29.0 daemons still accept (min 1.44).
+export const ENGINE_API_PREFIX = '/v1.44';
+
 const encodeEnginePayload = (path: string, body: JsonValue | null) => {
-  if ((!path.startsWith('/v1.56/') && path !== '/version') || path.includes('\0')) {
+  if ((!path.startsWith(`${ENGINE_API_PREFIX}/`) && path !== '/version') || path.includes('\0')) {
     throw new OwnedContainerError('OWNED_CONTAINER_INVALID');
   }
   const payload = body === null ? null : Buffer.from(JSON.stringify(body));

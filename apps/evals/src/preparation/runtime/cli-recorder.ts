@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { sha256 } from '@malm/contracts';
@@ -12,7 +14,7 @@ export const recorderCommandsFor = (config: EvalConfig, candidate: PreparedEvalC
         ? (config.interface.commands ?? [])
         : [];
   if (new Set(commands).size !== commands.length) {
-    throw new Error('CLI recorder commands must be unique.');
+    throw new EvaluationError(preparationErrors.recorderCommandsNotUnique());
   }
   return commands;
 };
@@ -56,15 +58,11 @@ export const requireCliRecorderRuntime = async (
   const commands = recorderCommandsFor(config, candidate);
   if (candidate.install) {
     if (installRecorderDiffers(candidate.install, commands)) {
-      throw new Error(
-        'The recorded commands or install script changed after preparation. Run malm eval setup again before starting a new execution.',
-      );
+      throw new EvaluationError(preparationErrors.recorderChangedAfterPreparation());
     }
     return;
   }
   if (await imageRecorderDiffers(candidate, commands)) {
-    throw new Error(
-      'Prepared CLI recorder is missing or differs from the current runtime. Run malm eval setup again before starting a new execution.',
-    );
+    throw new EvaluationError(preparationErrors.recorderMissing());
   }
 };

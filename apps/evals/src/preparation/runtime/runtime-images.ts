@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
 import { runtimeImagesSchema, type RuntimeImage } from '@malm/eval-contracts';
@@ -19,12 +21,12 @@ export const imageExists = async (image: string): Promise<boolean> => {
 export const readRuntimeImages = async () => {
   const bytes = await readFile(evaluationRuntimeFile('preparation/runtime/runtime-images.json'));
   if (bytes.length > 1024 ** 2) {
-    throw new Error('The release runtime catalog exceeds its metadata allowance.');
+    throw new EvaluationError(preparationErrors.runtimeCatalogTooLarge());
   }
   const catalog = runtimeImagesSchema.parse(parseJson(bytes.toString('utf8')));
   const platform = `linux/${process.arch === 'arm64' ? 'arm64' : 'amd64'}`;
   if (catalog.platform !== platform) {
-    throw new Error('The release runtime catalog does not support this worker architecture.');
+    throw new EvaluationError(preparationErrors.runtimeCatalogArchitecture());
   }
   return catalog;
 };
@@ -42,9 +44,7 @@ export const selectRuntimeImage = (
     )
     .toSorted((left, right) => left.installations.length - right.installations.length)[0];
   if (!image) {
-    throw new Error(
-      `The release has no ${kind} runtime for ${installations.join(', ')}. Deploy a matching runtime catalog before accepting evaluations.`,
-    );
+    throw new EvaluationError(preparationErrors.runtimeMissing(kind, installations));
   }
   return image;
 };
@@ -59,8 +59,6 @@ export const requireRuntimeImage = async (image: RuntimeImage) => {
     image.image_id,
   ]);
   if (inspected.stdout.trim() !== image.image_id) {
-    throw new Error(
-      `Runtime ${image.reference} is missing or changed. Restore the exact release image before accepting evaluations.`,
-    );
+    throw new EvaluationError(preparationErrors.runtimeImageChanged(image.reference));
   }
 };

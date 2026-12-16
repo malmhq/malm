@@ -68,19 +68,19 @@ const gradeRequirement = (
 
 /** Assemble a new grading revision without Docker, credentials, source parsing or persistence. */
 export const gradeTrial = ({
-  runId,
+  executionId,
   trialId,
   scenario,
   observations,
 }: {
-  runId: string;
+  executionId: string;
   trialId: string;
   scenario: EvalScenario;
   observations: GradingObservations;
 }) => {
   const grade = gradeSchema.parse({
     grade_id: randomUUID(),
-    execution_id: runId,
+    execution_id: executionId,
     trial_id: trialId,
     created_at: new Date().toISOString(),
     grader: { name: 'configured-interface-checks', version: '2.1.0' },

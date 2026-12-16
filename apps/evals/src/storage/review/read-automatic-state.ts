@@ -2,16 +2,16 @@ import { join } from 'node:path';
 import { parseJson, resourceIdSchema } from '@malm/contracts';
 
 import {
-  automaticJudgmentStateSchema,
-  type EvalRunRecord,
+  automaticReviewStateSchema,
+  type EvalExecutionRecord,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { judgeStateReferenceSchema } from './state-reference.schema.ts';
+import { reviewStateReferenceSchema } from './state-reference.schema.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { readArtifact, readEvidenceJson } from '../../evidence/utils/read-evidence-file.ts';
 
-type JudgeStateReference = z.infer<typeof judgeStateReferenceSchema>;
+type ReviewStateReference = z.infer<typeof reviewStateReferenceSchema>;
 
 const outsideExecution = (original: string, path: string) => {
   const prefix = original.slice(0, -'state.json'.length) + 'revisions/';
@@ -22,7 +22,7 @@ const outsideExecution = (original: string, path: string) => {
 const readSelectedRevision = async (
   directory: string,
   path: string,
-  selected: JudgeStateReference,
+  selected: ReviewStateReference,
 ) => {
   const bytes = await readArtifact(directory, path);
   if (bytes.status !== 'available') {
@@ -35,16 +35,20 @@ const readSelectedRevision = async (
     return {
       status: 'available' as const,
       path,
-      data: automaticJudgmentStateSchema.parse(parseJson(bytes.data.toString('utf8'))),
+      data: automaticReviewStateSchema.parse(parseJson(bytes.data.toString('utf8'))),
     };
   } catch {
     return { status: 'unavailable' as const, path, reason: 'Invalid review revision.' };
   }
 };
 
-type JudgmentState = z.infer<typeof automaticJudgmentStateSchema>;
+type AutomaticReviewState = z.infer<typeof automaticReviewStateSchema>;
 
-const expectationsMatch = (data: JudgmentState, execution: EvalRunRecord, trial: TrialRecord) => {
+const expectationsMatch = (
+  data: AutomaticReviewState,
+  execution: EvalExecutionRecord,
+  trial: TrialRecord,
+) => {
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   const ids = data.reviews.map((review) => review.expectation_id);
   const expected = scenario?.expectations?.map((expectation) => expectation.id) ?? [];
@@ -55,14 +59,18 @@ const expectationsMatch = (data: JudgmentState, execution: EvalRunRecord, trial:
   );
 };
 
-const stateMatchesExecution = (data: JudgmentState, execution: EvalRunRecord, trial: TrialRecord) =>
+const stateMatchesExecution = (
+  data: AutomaticReviewState,
+  execution: EvalExecutionRecord,
+  trial: TrialRecord,
+) =>
   data.execution_id === execution.execution_id &&
   data.trial_id === trial.trial_id &&
   data.task_execution_id === trial.harbor_trial_id &&
   data.status !== 'superseded' &&
   expectationsMatch(data, execution, trial);
 
-const locateState = (trial: TrialRecord, reference: JudgeStateReference | undefined) => {
+const locateState = (trial: TrialRecord, reference: ReviewStateReference | undefined) => {
   const original = join(
     'judgments',
     trial.trial_id,
@@ -70,29 +78,29 @@ const locateState = (trial: TrialRecord, reference: JudgeStateReference | undefi
     trial.harbor_trial_id ?? 'not-started',
     'state.json',
   );
-  const selected = reference ? judgeStateReferenceSchema.parse(reference) : undefined;
+  const selected = reference ? reviewStateReferenceSchema.parse(reference) : undefined;
   return { original, selected, path: selected?.path ?? original };
 };
 
 const readState = (
   directory: string,
   located: ReturnType<typeof locateState>,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
 ) =>
   located.selected
     ? readSelectedRevision(directory, located.path, located.selected)
     : readEvidenceJson(directory, located.path, {
-        schema: automaticJudgmentStateSchema,
+        schema: automaticReviewStateSchema,
         active: execution.status === 'running',
       });
 
 /** Select only the current execution. Historical or superseded reviews cannot attach to a rerun. */
-export const readAutomaticJudgeState = async (
+export const readAutomaticReviewState = async (
   directory: string,
   subject: {
-    execution: EvalRunRecord;
+    execution: EvalExecutionRecord;
     trial: TrialRecord;
-    reference?: JudgeStateReference | undefined;
+    reference?: ReviewStateReference | undefined;
   },
 ) => {
   const { execution, trial, reference } = subject;

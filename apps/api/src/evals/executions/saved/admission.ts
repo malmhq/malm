@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import { ApiError } from '@malm/contracts';
 import { executionRowProjection, parseExecutionRow } from '../records.ts';
+import { executionRequestRetired } from '../execution-errors.ts';
 
 /**
  * Resolve a saved-action request before admitting it. The current request with
@@ -20,16 +21,16 @@ export const readSavedReplay = async (
   );
   const row = result.rows[0];
   if (!row) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const current = parseExecutionRow(row);
   if (current.work_request.request_id === request) {
     if (current.work_request.action !== action || current.work_request.request_hash !== hash) {
-      throw new ApiError(
-        409,
-        'EXECUTION_REQUEST_CONFLICT',
-        'Request ID already belongs to different work.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'EXECUTION_REQUEST_CONFLICT',
+        message: 'Request ID already belongs to different work.',
+      });
     }
     return current;
   }
@@ -37,9 +38,7 @@ export const readSavedReplay = async (
     sql`SELECT 1 FROM malm.execution_requests WHERE org_id=${org}::uuid AND execution_id=${execution}::uuid AND id=${request}::uuid`,
   );
   if (prior.rows.length) {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_RETIRED',
+    throw executionRequestRetired(
       'This request is historical. Read its retained evidence; do not replay it as new work.',
     );
   }

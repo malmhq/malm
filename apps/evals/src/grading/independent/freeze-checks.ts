@@ -1,8 +1,10 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import { v4 as randomUUID } from 'uuid';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { EvalRunRecord, TrialRecord, CheckFinding } from '@malm/eval-contracts';
+import type { EvalExecutionRecord, TrialRecord, CheckFinding } from '@malm/eval-contracts';
 import { parseJson } from '@malm/contracts';
 import { taskEvidenceHandoffSchema } from '@malm/eval-contracts';
 import { verifyReviewEvidence } from '../review/validate-review.ts';
@@ -14,7 +16,7 @@ import { frozenChecksSchema } from './frozen-checks.schema.ts';
 
 type FreezeInput = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   snapshot: { directory: string; sha256: string };
   outputPath: string;
@@ -27,7 +29,7 @@ const safeTarget = (view: string, originalPath: string): string => {
   const target = resolve(view, originalPath);
   const path = relative(view, target);
   if (!path || isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`)) {
-    throw new Error('A frozen source has an unsafe original path.');
+    throw new EvaluationError(gradingErrors.frozenSourcePathUnsafe());
   }
   return target;
 };
@@ -54,9 +56,7 @@ const restoreSource = async (
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   const original = await readFile(await resolveEvidencePath(input.directory, source.original.path));
   if (evidenceDigest(original) !== source.original_sha256) {
-    throw new Error(
-      'The original check evidence changed after capture or lacks its captured digest.',
-    );
+    throw new EvaluationError(gradingErrors.checkEvidenceChanged());
   }
   await writeFile(target, original, { flag: 'wx', mode: 0o600 });
 };
@@ -75,7 +75,7 @@ const readHandoff = async (view: string, harbor: string, input: FreezeInput) => 
     handoff.trial_id !== input.trial.trial_id ||
     handoff.execution_id !== input.run.execution_id
   ) {
-    throw new Error('Frozen checks must use this exact task execution.');
+    throw new EvaluationError(gradingErrors.frozenChecksWrongExecution());
   }
   return handoff;
 };
@@ -129,7 +129,7 @@ const gradeFrozen = (
   const { manifest, handoff, observations } = evidence;
   const scenario = input.run.config.scenarios.find((entry) => entry.id === input.trial.scenario_id);
   if (!scenario) {
-    throw new Error('The saved scenario is missing.');
+    throw new EvaluationError(gradingErrors.savedScenarioMissing());
   }
   return frozenChecksSchema.parse({
     version: 1,
@@ -137,7 +137,7 @@ const gradeFrozen = (
     task_outcome: handoff.outcome,
     evidence_sha256: input.snapshot.sha256,
     checks: gradeTrial({
-      runId: input.run.execution_id,
+      executionId: input.run.execution_id,
       trialId: input.trial.trial_id,
       scenario,
       observations,
@@ -194,7 +194,7 @@ export const freezeIndependentChecks = async (input: FreezeInput) => {
     manifest.trial_id !== input.trial.trial_id ||
     !input.trial.harbor_directory
   ) {
-    throw new Error('Frozen check evidence belongs to another trial.');
+    throw new EvaluationError(gradingErrors.frozenEvidenceOtherTrial());
   }
   const view = await mkdtemp(join(tmpdir(), 'malm-frozen-checks-'));
   try {

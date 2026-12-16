@@ -26,6 +26,15 @@ export class LinearObservationError extends Error {
   }
 }
 
+export const linearObservationConflict = (message: string, options?: ErrorOptions) =>
+  new LinearObservationError('LINEAR_OBSERVATION_CONFLICT', message, options);
+
+export const linearObservationGraphql = (message: string, options?: ErrorOptions) =>
+  new LinearObservationError('LINEAR_OBSERVATION_GRAPHQL', message, options);
+
+export const linearObservationCredentialUnavailable = (message: string, options?: ErrorOptions) =>
+  new LinearObservationError('LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE', message, options);
+
 /** The request is the durable phase identity; a receipt is scoped to it by generation and identity. */
 export const observationRequestPath = (
   directory: string,
@@ -57,11 +66,9 @@ export const saveLinearObservationReceipt = async (
   try {
     await saveControllerFact(observationReceiptPath(directory, receipt), receipt);
   } catch (error) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The observation receipt could not be published immutably.',
-      { cause: error },
-    );
+    throw linearObservationConflict('The observation receipt could not be published immutably.', {
+      cause: error,
+    });
   }
 };
 
@@ -127,11 +134,9 @@ export const recordObservationRequest = async (
       request,
     );
   } catch (error) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The observation request could not be recorded immutably.',
-      { cause: error },
-    );
+    throw linearObservationConflict('The observation request could not be recorded immutably.', {
+      cause: error,
+    });
   }
 };
 
@@ -193,8 +198,7 @@ export const markLinearObservationUnresolved = async (
   try {
     await saveControllerFact(observationUnresolvedPath(directory, phase), marker);
   } catch (error) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
+    throw linearObservationConflict(
       'The unresolved observation marker could not be recorded immutably.',
       { cause: error },
     );

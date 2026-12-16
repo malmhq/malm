@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
 import { isJsonObject, parseJson } from '@malm/contracts';
-import { createJudgeFixture } from '../../../review/review.fixture.ts';
+import { createReviewFixture } from '../../../review/review.fixture.ts';
 import { readResults } from '../../read-results.ts';
 import { toEvaluationResultsArtifact } from '../../artifacts/evaluation/evaluation-results.ts';
 import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-artifacts.ts';
@@ -16,7 +16,7 @@ test('late recovery and long saved schema responses remain searchable with secre
   const root = await mkdtemp(join(tmpdir(), 'malm-analysis-coverage-'));
   vi.stubEnv('MALM_HOME', join(root, 'home'));
   try {
-    const fixture = await createJudgeFixture(join(root, 'home'));
+    const fixture = await createReviewFixture(join(root, 'home'));
     const trajectory = join(
       fixture.directory,
       'evidence/harbor/invoice-case-0/steps/task/agent/trajectory.json',
@@ -51,7 +51,7 @@ test('late recovery and long saved schema responses remain searchable with secre
       }),
     );
     const results = await readResults(fixture.config.evaluation_id, {
-      execution_id: fixture.runId,
+      execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, generatedAt, {
       secrets: [canary],

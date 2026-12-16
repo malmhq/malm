@@ -12,11 +12,11 @@ import type { ObjectStore } from '@malm/object-storage';
 import { retainedGradingChunkSchema } from './frozen-checks.schema.ts';
 
 export const invalid = () =>
-  new ApiError(
-    409,
-    'TRIAL_CHECKPOINT_GRADE_INVALID',
-    'Retained grading does not match its frozen trial evidence.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'TRIAL_CHECKPOINT_GRADE_INVALID',
+    message: 'Retained grading does not match its frozen trial evidence.',
+  });
 export const decodeJson = (bytes: Buffer) => {
   try {
     return parseJson(bytes.toString('utf8'));

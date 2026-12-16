@@ -56,11 +56,11 @@ const createPublicationRoute = (
       canonicalJson(toJsonValue({ projection: approval.projection, files })).hash !==
       approval.approved_content_sha256
     ) {
-      throw new ApiError(
-        409,
-        'PUBLICATION_APPROVAL_MISMATCH',
-        'Approve the exact projection and file inventory.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'PUBLICATION_APPROVAL_MISMATCH',
+        message: 'Approve the exact projection and file inventory.',
+      });
     }
     const traceparent = options.traceparent?.(request);
     const orgId = orgParamsSchema.parse(request.params).orgId;

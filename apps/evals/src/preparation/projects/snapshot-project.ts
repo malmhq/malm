@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { sourceErrors } from '../source-errors.ts';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, realpath, writeFile } from 'node:fs/promises';
@@ -15,9 +17,7 @@ const assertDestinationOutside = async (project: string, destination: string) =>
   const target = join(await realpath(dirname(destination)), basename(destination));
   const path = relative(project, target);
   if (path === '' || (path !== '..' && !path.startsWith('../') && !isAbsolute(path))) {
-    throw new Error(
-      'Preparation storage must be outside the source project. Move the project or MALM_HOME so snapshotting cannot include its own output.',
-    );
+    throw new EvaluationError(sourceErrors.storageInsideProject());
   }
 };
 
@@ -27,9 +27,7 @@ const skipExcluded = (snapshot: Snapshot, path: string, explicitlyIncluded: bool
     return false;
   }
   if (explicitlyIncluded) {
-    throw new Error(
-      `source.include selects excluded path ${path}. Credentials, dependencies and generated storage must not enter the build. Select source files instead.`,
-    );
+    throw new EvaluationError(sourceErrors.includeSelectsExcluded(path));
   }
   snapshot.skipped.add(path);
   return true;
@@ -41,14 +39,10 @@ const assertNoSymlinkComponents = async (project: string, path: string) => {
   for (let index = 1; index <= segments.length; index += 1) {
     const part = segments.slice(0, index).join('/');
     const info = await lstat(join(project, part)).catch(() => {
-      throw new Error(
-        `Selected project path ${part} cannot be read under ${project}. Correct source.include or file permissions and retry setup.`,
-      );
+      throw new EvaluationError(sourceErrors.projectPathUnreadable(part, project));
     });
     if (info.isSymbolicLink()) {
-      throw new Error(
-        `Project path ${part} is a symlink. Include real files/directories inside the project; symlinks are not followed or copied.`,
-      );
+      throw new EvaluationError(sourceErrors.projectPathSymlink(part));
     }
   }
 };
@@ -66,9 +60,7 @@ const copyFile = async (snapshot: Snapshot, path: string, mode: number) => {
   const absolute = join(snapshot.project, path);
   const bytes = await readProjectFile(absolute);
   if (bytes.subarray(0, 80).toString().startsWith('version https://git-lfs.github.com/spec/v1')) {
-    throw new Error(
-      `Project file ${path} is a Git LFS pointer. LFS downloads are not supported; commit the actual file to the repository.`,
-    );
+    throw new EvaluationError(sourceErrors.projectFileLfs(path));
   }
   const executable = (mode & 0o111) !== 0;
   snapshot.files.set(path, {
@@ -101,9 +93,7 @@ const visit = async (
     return;
   }
   if (!info.isFile()) {
-    throw new Error(
-      `Project input ${path} is not a regular file. Include only source files and directories.`,
-    );
+    throw new EvaluationError(sourceErrors.projectInputNotFile(path));
   }
   if (!snapshot.files.has(path)) {
     await copyFile(snapshot, path, info.mode);
@@ -116,9 +106,7 @@ const assertIncludePath = (path: string) => {
     /[\\\0]/u.test(path) ||
     path.split('/').some((part) => !part || part === '.' || part === '..')
   ) {
-    throw new Error(
-      `Invalid include path ${JSON.stringify(path)}. Use relative file/directory names inside the project.`,
-    );
+    throw new EvaluationError(sourceErrors.includePathInvalid(path));
   }
 };
 
@@ -132,9 +120,7 @@ export const snapshotProject = async (
   destination?: string,
 ) => {
   const project = await realpath(root).catch(() => {
-    throw new Error(
-      `Project directory ${root} cannot be read. Check source.path relative to eval.json and directory permissions, then retry setup.`,
-    );
+    throw new EvaluationError(sourceErrors.projectDirectoryUnreadable(root));
   });
   if (destination) {
     await assertDestinationOutside(project, destination);
@@ -145,9 +131,7 @@ export const snapshotProject = async (
     await visit(snapshot, path, include !== undefined);
   }
   if (!snapshot.files.size) {
-    throw new Error(
-      'source.include selected no usable files. Include the project manifest and source files, then retry setup.',
-    );
+    throw new EvaluationError(sourceErrors.includeSelectedNothing());
   }
   const manifest = [...snapshot.files.values()].sort((a, b) => a.path.localeCompare(b.path));
   return {

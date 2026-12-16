@@ -8,6 +8,8 @@ import {
   type trialStartedSchema,
 } from './schemas/trial-lifecycle-event.schema.ts';
 import type { z } from 'zod';
+import { EvaluationError } from '../errors.ts';
+import { harborFailures } from './errors.ts';
 
 type StartedEvent = z.infer<typeof trialStartedSchema>;
 type EndedEvent = z.infer<typeof trialCancelledSchema> | z.infer<typeof trialFinishedSchema>;
@@ -39,9 +41,7 @@ const startTrial = (
 ): TrialRecord => {
   const trial = trials.find((entry) => matchesQueuedTrial(entry, event, selection));
   if (!trial) {
-    throw new Error(
-      'The runtime started a trial that has no matching queued scenario/agent. Check the saved run configuration and launcher; do not interpret this run as complete.',
-    );
+    throw new EvaluationError(harborFailures.trialStartedUnqueued);
   }
   trial.status = 'running';
   trial.started_at = event.timestamp;
@@ -77,14 +77,10 @@ const endTrial = (
   ended: Set<string>,
 ): TrialRecord => {
   if (!trial) {
-    throw new Error(
-      'The runtime reported a trial outcome before its start event. Preserve the evidence; this trial cannot be associated with a scheduled trial reliably.',
-    );
+    throw new EvaluationError(harborFailures.trialOutcomeBeforeStart);
   }
   if (trial.status !== 'running' && trial.status !== 'cancelled') {
-    throw new Error(
-      'The runtime reported another outcome for a finished trial. Preserve the evidence; the lifecycle stream is inconsistent.',
-    );
+    throw new EvaluationError(harborFailures.trialOutcomeRepeated);
   }
   trial.finished_at = event.timestamp;
   if (event.event === 'trial_cancelled') {
@@ -113,23 +109,17 @@ export const createTrialLifecycleRecorder = async (
   return async (value: JsonValue): Promise<string> => {
     const parsed = harborLifecycleEventSchema.safeParse(value);
     if (!parsed.success) {
-      throw new Error(
-        'The runtime sent an invalid lifecycle event. Trial status could not be recorded reliably. Preserve the run evidence and check the launcher/event schema versions before retrying.',
-      );
+      throw new EvaluationError(harborFailures.lifecycleEventInvalid);
     }
     const event = parsed.data;
     if (ended.has(event.harbor_trial_id)) {
-      throw new Error(
-        'The runtime sent another event after a trial finished. Preserve the run evidence; the lifecycle stream is inconsistent.',
-      );
+      throw new EvaluationError(harborFailures.eventAfterTrialFinished);
     }
     const existing = assigned.get(event.harbor_trial_id);
     let trial: TrialRecord;
     if (event.event === 'trial_started') {
       if (existing) {
-        throw new Error(
-          'The runtime reported an already started trial. Preserve this run for diagnosis; trial assignments are inconsistent.',
-        );
+        throw new EvaluationError(harborFailures.trialStartRepeated);
       }
       trial = startTrial(trials, event, options);
       assigned.set(event.harbor_trial_id, trial);

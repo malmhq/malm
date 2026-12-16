@@ -1,15 +1,17 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import {
   type EvaluationResultsArtifact,
   evaluationResultsArtifactSchemaVersion,
   evaluationResultsArtifactSchema,
-  type RunError,
+  type ExecutionError,
 } from '@malm/eval-contracts';
 import type { EvaluationResults } from '../../read-results.ts';
 
 type Execution = EvaluationResults['executions'][number];
 type TrialEntry = Execution['trials'][number];
 
-const publicError = (error: RunError) => ({
+const publicError = (error: ExecutionError) => ({
   code: error.code,
   stage: error.stage,
   message: error.message,
@@ -141,7 +143,7 @@ export const toEvaluationResultsArtifact = (
     results.selection.scenario ||
     results.selection.trial
   ) {
-    throw new Error('A result artifact requires one complete saved execution.');
+    throw new EvaluationError(resultsErrors.artifactNeedsCompleteExecution());
   }
 
   return evaluationResultsArtifactSchema.parse({

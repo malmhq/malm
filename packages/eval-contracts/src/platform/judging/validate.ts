@@ -1,26 +1,26 @@
 import type { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
-import type { judgeWorkRequestSchema } from '../execution.schema.ts';
+import type { reviewWorkRequestSchema } from '../execution.schema.ts';
 import type { workerGradeCheckpointSchema } from '../grading/checkpoint.schema.ts';
 import type { workerSavedCheckpointSchema } from '../rerun/checkpoint.schema.ts';
 import { resourceIdSchema } from '@malm/contracts';
 
 type GradeManifest = z.infer<typeof workerGradeCheckpointSchema>;
 type SavedBaseline = z.infer<typeof workerSavedCheckpointSchema>;
-type JudgeRequest = z.infer<typeof judgeWorkRequestSchema>;
+type ReviewRequest = z.infer<typeof reviewWorkRequestSchema>;
 type Attempt = GradeManifest['attempts'][number];
-type Revision = JudgeRequest['grading_revisions'][number];
+type Revision = ReviewRequest['grading_revisions'][number];
 
 type Projection = {
   manifest: GradeManifest;
   baseline: SavedBaseline;
-  request: JudgeRequest;
+  request: ReviewRequest;
   revisions: Map<string, Revision>;
   original: Map<string, SavedBaseline['files'][number]>;
   statePaths: Set<string>;
 };
 
-const judgeArtifactNames = new Set([
+const reviewArtifactNames = new Set([
   'attempt.json',
   'prompt.md',
   'schema.json',
@@ -51,13 +51,13 @@ const isSourceStatePath = (parts: string[], trialId: string): boolean => {
   return isStateFile(parts) || isRevisionFile(parts);
 };
 
-const isJudgeArtifactPath = (parts: string[], revisions: Map<string, Revision>): boolean =>
+const isReviewArtifactPath = (parts: string[], revisions: Map<string, Revision>): boolean =>
   parts.length === 6 &&
   revisions.has(parts[1] ?? '') &&
   resourceIdSchema.safeParse(parts[2]).success &&
   parts[3] === 'attempts' &&
   resourceIdSchema.safeParse(parts[4]).success &&
-  judgeArtifactNames.has(parts[5] ?? '');
+  reviewArtifactNames.has(parts[5] ?? '');
 
 const revisionStatePath = (revision: Revision, attempt: Attempt, p: Projection): string => {
   if (p.original.get(revision.source_state.path)?.sha256 !== revision.source_state.sha256) {
@@ -130,17 +130,17 @@ const keepFile = (file: GradeManifest['files'][number], p: Projection): boolean 
   if (parts[0] !== 'judgments') {
     return true;
   }
-  if (!isJudgeArtifactPath(parts, p.revisions)) {
+  if (!isReviewArtifactPath(parts, p.revisions)) {
     throw invalid();
   }
   return false;
 };
 
 /** Validate judging-only additions, then reuse the ordinary immutable grading checks. */
-export const judgeBaselineProjection = (
+export const reviewBaselineProjection = (
   manifest: GradeManifest,
   baseline: SavedBaseline,
-  request: JudgeRequest,
+  request: ReviewRequest,
 ) => {
   const projection: Projection = {
     manifest,

@@ -57,7 +57,7 @@ export const readExecutionTrial = async (
     sql`SELECT ${trialResult} AS item ${selection(scope, { trial })} AND s.trial_id=${trial} LIMIT 1`,
   );
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Selected trial not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Selected trial not found.' });
   }
   return executionTrialPageSchema.shape.items.element.parse(result.rows[0]?.['item']);
 };
@@ -156,7 +156,7 @@ export const listExecutionTrials = async (
     sql`SELECT selection->'manifest' AS selection_manifest,materialized_count,is_materialized AS materialization_complete FROM malm.executions WHERE org_id=${org} AND evaluation_id=${evaluation} AND id=${execution}`,
   );
   if (!exists.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const state = trialPageStateSchema.parse(exists.rows[0]);
   const result = await client.execute(sql`SELECT ${trialResult} AS item
