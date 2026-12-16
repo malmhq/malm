@@ -238,7 +238,10 @@ export const reviewerLifecycle = (
       try {
         await settleReviewerLaunch(directory);
         return true;
-      } catch {
+      } catch (error) {
+        process.stderr.write(
+          `SETTLEDEBUG ${String(error instanceof Error ? error.stack : error).slice(0, 700)}\n`,
+        );
         return false;
       }
     },
