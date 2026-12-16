@@ -32,7 +32,11 @@ import {
   usePluginFolder,
 } from './support/sandbox.ts';
 import { serverDownSchema } from './support/shapes.schema.ts';
-import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
+import {
+  addPlaceholderModelSecret,
+  addPlaceholderOpenAiSecret,
+  startStack,
+} from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
 let stack: Stack;
@@ -82,12 +86,14 @@ describe('inside the sandbox', () => {
     stack = await startStack();
     started = true;
     const model = await addPlaceholderModelSecret(stack.account);
+    const openai = await addPlaceholderOpenAiSecret(stack.account);
     const secret = await addTrialSecret(stack.account);
-    expect({ up: stack.up.code, model: model.code, secret: secret.code }).toStrictEqual({
-      up: 0,
-      model: 0,
-      secret: 0,
-    });
+    expect({
+      up: stack.up.code,
+      model: model.code,
+      openai: openai.code,
+      secret: secret.code,
+    }).toStrictEqual({ up: 0, model: 0, openai: 0, secret: 0 });
   });
 
   test('2a.1 a scenario setup script that writes a file the requirement checks passes', async () => {
@@ -144,6 +150,10 @@ describe('inside the sandbox', () => {
       redacted: true,
       recordedSecrets: { BLACK_BOX_TOKEN: trialSecretName },
     });
+  });
+
+  test('2a.6 a Codex trial runs its commands against the fake OpenAI model and passes', async () => {
+    expect((await runEval('codex-cli-pypi')).outcome).toStrictEqual(passed);
   });
 
   test('2a.7 a CLI eval from PyPI passes', async () => {
