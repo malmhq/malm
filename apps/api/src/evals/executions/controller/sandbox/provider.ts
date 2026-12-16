@@ -8,7 +8,11 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import type { SandboxAdapter } from './adapter.ts';
 import { providerControl } from './provider-control.ts';
-import { controllerProviderKeyFile, removeProviderKeyFile } from './provider-profile.ts';
+import {
+  controllerProviderKeyFile,
+  removeProviderKeyFile,
+  sandboxProviderProfile,
+} from './provider-profile.ts';
 import {
   foundSandbox,
   invalid,
@@ -84,13 +88,30 @@ const findFor = (
   });
 };
 
+/** A provider that cannot find and delete a sandbox is released through Harbor, unconfirmed. */
+const cannotConfirm = (operation: ProviderControlRequest) =>
+  !sandboxProviderProfile(operation.provider).canFindAndDelete;
+
+/** Delete what is still running and confirm it; a failed confirmation retries the release. */
+const deleteLeftover = async (
+  config: ExecutionControllerConfig,
+  request: ProviderControlRequest,
+  known: ReturnType<typeof providerSandboxOf> | null,
+) => {
+  if (!known) {
+    await stopSandboxesByLabel(config, request);
+  } else if (await remaining(config, request, known)) {
+    await kill(config, request, known.id);
+  }
+};
+
 /** Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop. */
 export const stopSandboxesByLabel = async (
   config: ExecutionControllerConfig,
   operation: ProviderControlRequest,
 ) => {
   const request = providerControlRequestSchema.parse(operation);
-  const found = await findFor(config, request, null);
+  const found = cannotConfirm(request) ? null : await findFor(config, request, null);
   if (found) {
     await kill(config, request, found.sandbox_id);
   }
@@ -117,6 +138,9 @@ export const providerSandbox: SandboxAdapter = {
     ),
   observe: async (config, operation, sandbox) => {
     const request = providerControlRequestSchema.parse(operation);
+    if (cannotConfirm(request)) {
+      return { state: 'absent' };
+    }
     const found = await findFor(config, request, sandbox ?? null);
     return found
       ? { state: 'ready', sandbox: foundSandbox(request, found), ended: false }
@@ -124,6 +148,9 @@ export const providerSandbox: SandboxAdapter = {
   },
   stop: async (config, operation, sandbox) => {
     const request = providerControlRequestSchema.parse(operation);
+    if (cannotConfirm(request)) {
+      return;
+    }
     if (!sandbox) {
       await stopSandboxesByLabel(config, request);
       return;
@@ -134,14 +161,13 @@ export const providerSandbox: SandboxAdapter = {
   release: async (config, operation, { sandbox, acknowledgementSha256 }) => {
     const request = providerControlRequestSchema.parse(operation);
     const known = sandbox ? knownSandbox(request, sandbox) : null;
-    if (known && (await remaining(config, request, known))) {
-      await kill(config, request, known.id);
-    } else if (!known) {
-      await stopSandboxesByLabel(config, request);
+    const unconfirmed = cannotConfirm(request);
+    if (!unconfirmed) {
+      await deleteLeftover(config, request, known);
     }
     await removeProviderKeyFile(config, request.key_file);
     return proofOfState({
-      state: 'released',
+      state: unconfirmed ? 'released_unverified' : 'released',
       provider: request.provider,
       sandbox_id: known?.id ?? null,
       ...(acknowledgementSha256 ? { acknowledgement_sha256: acknowledgementSha256 } : {}),

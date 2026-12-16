@@ -69,6 +69,7 @@ const detail = (over: {
       not_started: over.total,
       unreleased: 0,
       unverified: 0,
+      released_unverified: 0,
     },
     report: { ready: false, status: null },
     timings: { requested_at: null, started_at: null, captured_at: null, released_at: null },

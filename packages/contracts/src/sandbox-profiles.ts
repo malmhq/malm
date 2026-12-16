@@ -53,7 +53,7 @@ export const sandboxProfiles = {
     options: { secretNameMax: 64 },
     keepsKeyOut: false,
     capsLifetime: false,
-    canFindAndDelete: false,
+    canFindAndDelete: true,
     local: true,
     runLive: '0.4.4',
   },

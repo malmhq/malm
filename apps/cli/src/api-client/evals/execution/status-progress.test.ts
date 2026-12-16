@@ -60,6 +60,7 @@ const status = {
     not_started: 2,
     unreleased: 1,
     unverified: 0,
+    released_unverified: 0,
   },
   report: { ready: false, status: null },
   timings: {
@@ -138,7 +139,14 @@ test('a queued execution before the controller observes it renders without a wai
     },
     verdicts: { passed: 0, failed: 0, incomplete: 1 },
     capture: { complete: 0, pending: 0, unavailable: 1 },
-    release: { verified: 0, pending_receipt: 0, not_started: 0, unreleased: 1, unverified: 0 },
+    release: {
+      verified: 0,
+      pending_receipt: 0,
+      not_started: 0,
+      unreleased: 1,
+      unverified: 0,
+      released_unverified: 0,
+    },
     report: { ready: false, status: null },
     timings: {
       requested_at: null,

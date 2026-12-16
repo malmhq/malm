@@ -10,7 +10,7 @@ import {
   type executionStatusDetailSchema,
 } from '@malm/eval-contracts';
 import { controllerInterruptionSchema } from '../controller/ownership.schema.ts';
-import { releaseProves } from '../controller/sandbox/identity.ts';
+import { releaseProves, releaseUnconfirmed } from '../controller/sandbox/identity.ts';
 import type { z } from 'zod';
 import type { ExecutionAttemptStatusRow } from './status.schema.ts';
 import type { classifyUnmaterialized } from './trials.ts';
@@ -71,6 +71,12 @@ const verifiedRelease = (attempt: Attempt, pending: boolean) => {
   );
 };
 
+/** Harbor released the sandbox, but its provider cannot confirm the delete. */
+const releasedUnverified = (attempt: Attempt) => {
+  const proof = sandboxProofSchema.safeParse(attempt.release_proof);
+  return proof.success && proves(() => releaseUnconfirmed(proof.data));
+};
+
 /** The recorded cause of one terminal launch or trial failure; a lost cause still names itself. */
 export const trialFailure = (attempt: Attempt) => {
   if (!['failed', 'unknown'].includes(attempt.status)) {
@@ -117,11 +123,13 @@ const releaseState = (
     ? 'unreleased'
     : pending
       ? 'pending_receipt'
-      : verifiedRelease(attempt, pending)
-        ? 'verified'
-        : notStarted
-          ? 'not_started'
-          : 'unverified';
+      : releasedUnverified(attempt)
+        ? 'released_unverified'
+        : verifiedRelease(attempt, pending)
+          ? 'verified'
+          : notStarted
+            ? 'not_started'
+            : 'unverified';
 
 const waitState = (attempt: Attempt, applied: boolean): Classification['wait'] =>
   attempt.controller_id === null || attempt.released_at !== null
@@ -169,6 +177,7 @@ export const countAttempts = (
     not_started: 0,
     unreleased: 0,
     unverified: 0,
+    released_unverified: 0,
   };
   const wait = { capture: 0, release: 0 };
   const unmaterializedTotal =

@@ -107,7 +107,14 @@ test('a cancelled execution with every stop and release verified reports the rel
     stage: 'cancelled',
     total: 1,
     wait: null,
-    release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 },
+    release: {
+      verified: 1,
+      pending_receipt: 0,
+      not_started: 0,
+      unreleased: 0,
+      unverified: 0,
+      released_unverified: 0,
+    },
   };
   boundary.execution.mockResolvedValue({
     ...execution,
@@ -127,7 +134,16 @@ test('a cancelled execution with every stop and release verified reports the rel
 });
 
 test.each([
-  { release: { verified: 0, pending_receipt: 1, not_started: 0, unreleased: 0, unverified: 0 } },
+  {
+    release: {
+      verified: 0,
+      pending_receipt: 1,
+      not_started: 0,
+      unreleased: 0,
+      unverified: 0,
+      released_unverified: 0,
+    },
+  },
 ])('a release with a pending receipt stays unverified: %j', async ({ release }) => {
   vi.useFakeTimers();
   const status_detail = {
