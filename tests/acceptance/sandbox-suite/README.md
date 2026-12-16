@@ -116,10 +116,12 @@ local install; a plain `http` origin without a path. It sends the stored model k
 
 ```sh
 node tests/acceptance/sandbox-suite/fake-model.ts 8787 &
-export MALM_LOCAL_MODEL_URL=http://host.docker.internal:8787
+export MALM_LOCAL_MODEL_URL=http://<private-ipv4-of-this-host>:8787
 malm server up
 ```
 
 Add any placeholder as the model key (the fake never checks it), then run the
-evals as usual. `host.docker.internal` resolves on Docker Desktop and OrbStack;
-Linux Docker has no such name: use the default bridge gateway address (`docker network inspect bridge`), as `tests/black-box` does in CI.
+evals as usual. Use a private IPv4 address that containers can reach, not a name:
+the analyst's reviewer rejects `host.docker.internal`. On Linux that is the default bridge
+gateway (`docker network inspect bridge`); on macOS, an address of this host a container can reach.
+`tests/black-box` picks it as `support/stack.ts` does.
