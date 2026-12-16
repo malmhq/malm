@@ -96,6 +96,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'The sandbox secret is disabled.',
   },
+  SANDBOX_SECRET_VARIABLE_MISSING: {
+    status: 409,
+    meaning: 'The sandbox secret does not hold every variable the provider needs.',
+  },
   SANDBOX_SECRET_REQUIRED: {
     status: 409,
     meaning: 'A provider sandbox needs the name of a sandbox secret.',

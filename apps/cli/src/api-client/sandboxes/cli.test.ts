@@ -38,7 +38,7 @@ const account = {
 const settings = (provider: string, secret: string | null) =>
   sandboxSettingsSchema.parse({
     selection: { provider, secret },
-    providers: ['docker', 'e2b'],
+    providers: [],
   });
 
 const collect = (target: string[]) => (chunk: string | Uint8Array) => {

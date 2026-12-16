@@ -54,7 +54,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
               ? selected
               : `${selected} · secret ${result.selection.secret}`,
           ],
-          ['Available', result.providers.join(', ')],
+          ['Available', result.providers.map((provider) => provider.name).join(', ')],
           ...(warning === null ? [] : [['Warning', warning] as const]),
         ],
         next: [

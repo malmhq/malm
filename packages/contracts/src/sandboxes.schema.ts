@@ -12,10 +12,36 @@ export const sandboxSelectionSchema = z.strictObject({
 });
 export type SandboxSelection = z.infer<typeof sandboxSelectionSchema>;
 
+/** One credential variable, enough to render its field in a setup form. */
+const sandboxCredentialInfoSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+  createAt: z.string(),
+  /** The source of the regular expression a valid value matches; `null` when any value is accepted. */
+  shape: z.string().nullable(),
+  required: z.boolean(),
+});
+
+/** One provider's public profile and whether this organization can use it now. */
+export const sandboxProviderInfoSchema = z.strictObject({
+  name: sandboxProviderSchema,
+  credentials: z.array(sandboxCredentialInfoSchema),
+  options: z.strictObject({ secretNameMax: z.number().int().positive() }),
+  keepsKeyOut: z.boolean(),
+  capsLifetime: z.boolean(),
+  canFindAndDelete: z.boolean(),
+  runLive: z.string().nullable(),
+  /** An active sandbox secret in this organization holds every variable, or the provider needs none. */
+  ready: z.boolean(),
+  /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
+  secret: secretNameSchema.nullable(),
+});
+export type SandboxProviderInfo = z.infer<typeof sandboxProviderInfoSchema>;
+
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettingsSchema = z.strictObject({
   selection: sandboxSelectionSchema,
-  providers: z.array(sandboxProviderSchema),
+  providers: z.array(sandboxProviderInfoSchema),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 
