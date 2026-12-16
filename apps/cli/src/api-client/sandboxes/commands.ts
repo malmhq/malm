@@ -1,6 +1,11 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { sandboxProviderList, sandboxProvidersWhere, secretNameSchema } from '@malm/contracts';
+import {
+  sandboxProviderList,
+  sandboxProviderNames,
+  sandboxProvidersWhere,
+  secretNameSchema,
+} from '@malm/contracts';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount } from '../account.ts';
 import type { OutputMode } from '../../presentation.ts';
@@ -58,7 +63,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
 const registerUse = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('use')
-    .argument('<provider>', sandboxProviderList())
+    .argument('<provider>', sandboxProviderNames.join(' | '))
     .description(
       `Choose where this organization’s trials run. An API key stays outside ${sandboxProviderList(sandboxProvidersWhere((profile) => profile.keepsKeyOut))}, which have a header proxy; a plan login is delivered into any sandbox`,
     )
