@@ -15,6 +15,7 @@ import { controllerDeliveredKeyFactSchema as deliveredKeyFactSchema } from '../c
 import {
   providerKeyPath,
   readSandboxProviderKey,
+  sandboxProviderKeyEnv,
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
@@ -146,10 +147,11 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
+  const keyEnv = sandboxProviderKeyEnv(selection.provider);
   // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
-  const delivery = evalAgentDelivery(member.agent, profile);
+  const delivery = evalAgentDelivery(member.agent, { headerProxy: profile.keepsKeyOut });
   const key =
-    profile.keyEnv === null
+    keyEnv === null
       ? ''
       : await readSandboxProviderKey({ config, pool, orgId: scope.org_id, selection });
   const modelSecret =
@@ -193,7 +195,7 @@ export const prepareProviderRuntime = async ({
   return {
     name: selection.provider,
     environment: profile.environment,
-    keyEnv: profile.keyEnv,
+    keyEnv,
     key,
     labels: launch.intent.labels,
     ...(modelSecret ? { modelSecret } : {}),

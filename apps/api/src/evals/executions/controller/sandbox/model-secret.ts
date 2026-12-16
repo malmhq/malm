@@ -9,7 +9,11 @@ import { ControllerOperationError } from '../diagnostics.ts';
 import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { HeldProviderSecret, ProviderSecretAnswer } from './model-secret.schema.ts';
-import { providerModelSecretName, sandboxProviderProfile } from './provider-profile.ts';
+import {
+  providerModelSecretName,
+  sandboxProviderKeyEnv,
+  sandboxProviderProfile,
+} from './provider-profile.ts';
 
 /**
  * The provider's own SDK stores the model key; Malm only names it in the proxy rule.
@@ -40,7 +44,7 @@ const unreadableAnswer = () =>
   );
 
 const requireProvider = (provider: string) => {
-  if (!sandboxProviderProfile(provider).headerProxy) {
+  if (!sandboxProviderProfile(provider).keepsKeyOut) {
     throw unsupportedProvider(provider);
   }
 };
@@ -167,7 +171,7 @@ export const runProviderSecret = ({
 }) =>
   new Promise<unknown>((resolve, reject) => {
     signal?.throwIfAborted();
-    const { keyEnv } = sandboxProviderProfile(provider);
+    const keyEnv = sandboxProviderKeyEnv(provider);
     const child = execFile(
       config.CONTROLLER_PYTHON,
       [join(config.CONTROLLER_RUNTIME_DIRECTORY, HELPER)],
