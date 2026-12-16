@@ -150,7 +150,7 @@ export const cancelSchema = z.looseObject({
 });
 
 /** `execution grade|rerun --dry-run`: the selection a real request would submit. */
-export const savedDryRunSchema = z.looseObject({
+export const savedPreviewSchema = z.looseObject({
   dry_run: z.literal(true),
   execution_id: z.string().min(1),
   task_reruns: z.boolean(),

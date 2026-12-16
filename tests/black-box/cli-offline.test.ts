@@ -1,7 +1,7 @@
 /**
  * Group 3 of #464, the cases that need no server: `malm format`, the removed
  * `execution watch` command and the envelope of an argument error. No Docker and
- * no model: every test runs the built CLI in a temporary home and judges the
+ * no model: every test runs the built CLI in a temporary home and checks the
  * exit code, the JSON envelope and the bytes of the file.
  */
 import { copyFile, readFile, writeFile } from 'node:fs/promises';

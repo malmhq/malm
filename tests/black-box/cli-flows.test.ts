@@ -42,7 +42,7 @@ import {
   gradeSchema,
   progressEventSchema,
   resultsIdSchema,
-  savedDryRunSchema,
+  savedPreviewSchema,
   statusSchema,
   successEnvelopeSchema,
   watchSchema,
@@ -255,7 +255,7 @@ describe('one execution ID, followed with show --watch', () => {
         show: dataOf(statusSchema, runs.show).id,
         results: dataOf(resultsIdSchema, runs.results).execution_id,
         cancel: dataOf(cancelSchema, runs.cancel).execution.id,
-        rerun: dataOf(savedDryRunSchema, runs.rerun).execution_id,
+        rerun: dataOf(savedPreviewSchema, runs.rerun).execution_id,
         download: dataOf(resultsIdSchema, runs.download).execution_id,
       },
     }).toStrictEqual({
@@ -362,7 +362,7 @@ describe('analysis as part of the execution', () => {
     ]);
     expect({
       code: run.code,
-      data: dataOf(savedDryRunSchema, run).task_reruns,
+      data: dataOf(savedPreviewSchema, run).task_reruns,
       after: await show(cancelled.execution),
     }).toStrictEqual({ code: 0, data: false, after: before });
     expect(run.envelope.next).toContain('starts one analysis that calls a model');
