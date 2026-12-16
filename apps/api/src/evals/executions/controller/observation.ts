@@ -29,6 +29,9 @@ export class LinearObservationError extends Error {
 export const linearObservationConflict = (message: string, options?: ErrorOptions) =>
   new LinearObservationError('LINEAR_OBSERVATION_CONFLICT', message, options);
 
+export const linearObservationGraphql = (message: string, options?: ErrorOptions) =>
+  new LinearObservationError('LINEAR_OBSERVATION_GRAPHQL', message, options);
+
 export const linearObservationCredentialUnavailable = (message: string, options?: ErrorOptions) =>
   new LinearObservationError('LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE', message, options);
 

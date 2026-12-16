@@ -34,6 +34,7 @@ import {
   type LinearObservationReleaseBinding,
   linearObservationConflict,
   linearObservationCredentialUnavailable,
+  linearObservationGraphql,
 } from './observation.ts';
 
 const maxDiagnosticBytes = 64 * 1024;
@@ -201,10 +202,7 @@ const assertObservationReply = (
   request: LinearObservationRequest,
 ) => {
   if (replyDiffersFromFixture(reply, request)) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'The observation does not match the pinned fixture.',
-    );
+    throw linearObservationGraphql('The observation does not match the pinned fixture.');
   }
   if (Math.abs(Date.now() - Date.parse(reply.observed_at)) > 60_000) {
     throw linearObservationConflict('The observation clock is outside its allowed skew.');

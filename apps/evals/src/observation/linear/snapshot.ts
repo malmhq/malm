@@ -43,7 +43,7 @@ export class LinearObservationError extends Error {
   }
 }
 
-const graphqlError = (message: string) =>
+export const graphqlError = (message: string) =>
   new LinearObservationError('LINEAR_OBSERVATION_GRAPHQL', message);
 
 const assertPinnedLocation = (issue: MtestSnapshotIssue) => {
