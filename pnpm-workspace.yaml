@@ -10,6 +10,7 @@ allowBuilds:
   '@asamarts/alint': true
   esbuild: true
   msgpackr-extract: false
+  protobufjs: false
   tree-sitter-bash: false
   unrs-resolver: false
 overrides:

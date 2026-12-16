@@ -11,8 +11,9 @@ import type { ControllerLoop } from './loop-state.ts';
 import { claimTrialWithinBudget } from './execution-budget.ts';
 import { runControllerTrials } from './runtime.ts';
 import { recordCapacityWait } from './runtime/capacity.ts';
-import { measureControllerPhase } from './telemetry.ts';
-import { pendingControllerAttempts } from './work.ts';
+import { controllerTelemetry, measureControllerPhase } from './telemetry.ts';
+import { controllerTraceparent, pendingControllerAttempts } from './work.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 /**
  * The sandboxes one organization holds, counted from claimed attempts that are not released;
@@ -63,7 +64,12 @@ const organizationAtSandboxCap = async (
     limit_count: config.CONTROLLER_SANDBOXES_PER_ORG,
   });
   if (loop.capacityWaitOn?.execution_id !== pending.execution_id) {
-    console.log(JSON.stringify({ event: 'controller_admission_waiting', reason: 'sandbox_limit' }));
+    controllerLogger.info({
+      event: 'controller_admission_waiting',
+      reason: 'sandbox_limit',
+      organization_id: pending.org_id,
+      execution_id: pending.execution_id,
+    });
   }
   loop.capacityWaitOn = pending;
   return true;
@@ -79,20 +85,33 @@ const startTrialRuntime = (
     members: [scope],
     work: async () => {
       const launchSecretValues: string[] = [];
+      const span = controllerTelemetry.consumer(
+        'controller.attempt',
+        // A missing trace context only starts a new trace; it never fails the attempt.
+        (await controllerTraceparent(pool, scope).catch(() => null)) ?? undefined,
+      );
+      span.setAttributes({
+        'malm.organization.id': scope.org_id,
+        'malm.execution.id': scope.execution_id,
+        'malm.trial.id': scope.trial_id,
+        'malm.attempt': scope.attempt,
+      });
       try {
-        await measureControllerPhase(
-          'runtime',
-          () =>
-            runControllerTrials({
-              config,
-              pool,
-              store,
-              claims: members,
-              shutdown: shutdown.signal,
-              stdio: runtimeManifest.controller_stdio === true,
-              launchSecretValues,
-            }),
-          scope,
+        await controllerTelemetry.run(span, () =>
+          measureControllerPhase(
+            'runtime',
+            () =>
+              runControllerTrials({
+                config,
+                pool,
+                store,
+                claims: members,
+                shutdown: shutdown.signal,
+                stdio: runtimeManifest.controller_stdio === true,
+                launchSecretValues,
+              }),
+            scope,
+          ),
         );
       } catch (error) {
         if (!shutdown.signal.aborted) {
@@ -105,6 +124,8 @@ const startTrialRuntime = (
           );
         }
         throw error;
+      } finally {
+        span.end();
       }
     },
     backoffAfterSuccess: false,

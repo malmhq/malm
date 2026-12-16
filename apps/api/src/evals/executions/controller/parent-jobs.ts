@@ -6,6 +6,7 @@ import { runControllerReport } from './report/main.ts';
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { closeExhaustedAutomaticReview, runControllerSaved } from './saved/main.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 const automaticReviewAttempts = 3;
 
@@ -20,15 +21,14 @@ const reserveParentAction = (
   const reviewTrial = action.automatic_trial_id;
   parentActions.add(key);
   if (reviewTrial) {
-    console.log(
-      JSON.stringify({
-        event: 'controller_automatic_review',
-        state: 'started',
-        execution_id: action.scope.execution_id,
-        trial_id: reviewTrial,
-        active_reviews: activeAutomaticReviews(parentActions),
-      }),
-    );
+    controllerLogger.info({
+      event: 'controller_automatic_review',
+      state: 'started',
+      organization_id: action.scope.org_id,
+      execution_id: action.scope.execution_id,
+      trial_id: reviewTrial,
+      active_reviews: activeAutomaticReviews(parentActions),
+    });
   }
 };
 
@@ -49,17 +49,16 @@ const settleFailedParentAction = async (
     if (failures >= automaticReviewAttempts) {
       await closeExhaustedAutomaticReview(pool, action);
       automaticReviewFailures.delete(key);
-      console.error(
-        JSON.stringify({
-          event: 'controller_automatic_review',
-          state: 'failed',
-          code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
-          message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
-          execution_id: action.scope.execution_id,
-          trial_id: reviewTrial,
-          controller_id: action.scope.controller_id,
-        }),
-      );
+      controllerLogger.error({
+        event: 'controller_automatic_review',
+        state: 'failed',
+        code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
+        message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
+        organization_id: action.scope.org_id,
+        execution_id: action.scope.execution_id,
+        trial_id: reviewTrial,
+        controller_id: action.scope.controller_id,
+      });
       return;
     }
     await requeueAction(config, pool, {
@@ -114,15 +113,14 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
       parentActions.delete(key);
       parentJobs.delete(key);
       if (reviewTrial) {
-        console.log(
-          JSON.stringify({
-            event: 'controller_automatic_review',
-            state: 'finished',
-            execution_id: action.scope.execution_id,
-            trial_id: reviewTrial,
-            active_reviews: activeAutomaticReviews(parentActions),
-          }),
-        );
+        controllerLogger.info({
+          event: 'controller_automatic_review',
+          state: 'finished',
+          organization_id: action.scope.org_id,
+          execution_id: action.scope.execution_id,
+          trial_id: reviewTrial,
+          active_reviews: activeAutomaticReviews(parentActions),
+        });
       }
       if (retryDelay) {
         retryAfter.set(key, Date.now() + retryDelay);

@@ -36,6 +36,8 @@ export type ControllerLoop = {
   counts: Awaited<ReturnType<typeof readControllerCounts>>;
   analysisOldestWaitingSeconds: number;
   observedAt: number;
+  /** When the last coordination pass finished without error; the health check reads it. */
+  lastPassAt?: number;
   countRetryAt: number;
   countsHealthy: boolean;
   countJob: Promise<void> | undefined;

@@ -11,7 +11,7 @@ import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from './ownership.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
-import { controllerWorkRowSchema } from './work.schema.ts';
+import { controllerTraceparentRowSchema, controllerWorkRowSchema } from './work.schema.ts';
 import { attemptNotStartable } from '../execution-errors.ts';
 
 type SelectionRow = Pick<
@@ -125,6 +125,16 @@ export const pendingControllerAttempts = async (
   );
   return controllerScopeSchema.array().parse(claims.flat());
 };
+
+/** The trace the request was accepted in, so the attempt's work continues it. */
+export const controllerTraceparent = (pool: Database, scope: ControllerScope) =>
+  pool.transaction(async (client) => {
+    await scopeControllerSecrets(client, scope.org_id);
+    const result = await client.execute(
+      sql`SELECT request->>'traceparent' AS traceparent FROM malm.execution_requests WHERE org_id=${scope.org_id}::uuid AND id=${scope.request_id}::uuid`,
+    );
+    return controllerTraceparentRowSchema.parse(result.rows[0]).traceparent;
+  });
 
 const controllerWork = async (client: Transaction, scope: ControllerScope) => {
   const result = await client.execute(
