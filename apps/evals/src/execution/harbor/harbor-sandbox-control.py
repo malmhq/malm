@@ -32,13 +32,12 @@ def read_key(request):
     path = request.get('key_file')
     if not path:
         return None
-    return Path(path).read_text().strip()
+    return json.loads(Path(path).read_text())
 
 
-def configure_key(module, key):
-    if key:
-        for name in module.key_env:
-            os.environ[name] = key
+def configure_key(credentials):
+    if credentials:
+        os.environ.update(credentials)
 
 
 def compose_project(labels):
@@ -165,7 +164,7 @@ async def run(request):
         raise registry.load_settings().ProviderError(
             f'The {provider} sandbox provider is not supported by this runtime for find or stop.'
         )
-    configure_key(module, read_key(request))
+    configure_key(read_key(request))
     if action == 'find':
         return await provider_find(request, module)
     if action == 'kill':

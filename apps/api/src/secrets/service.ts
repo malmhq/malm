@@ -6,6 +6,7 @@ import {
   secretMetadataSchema,
   canonicalJson,
   newId,
+  readSandboxSecretText,
   toJsonValue,
   type secretCreateSchema,
   type secretReplaceSchema,
@@ -143,6 +144,7 @@ const sameCreate = (existing: typeof secrets.$inferSelect, create: SecretCreate)
 export const createSecret = async (db: Transaction, create: SecretCreate) => {
   const { orgId, input, cipher } = create;
   validateValue(input.auth, input.value);
+  validateSandboxValue(input.use, input.value);
   requireDestinations(input);
   requireResourceInScope(input);
   const id = input.id ?? newId();
@@ -212,6 +214,7 @@ const replacedValue = (
   }
   const value = 'value' in input ? input.value : undefined;
   validateValue(current.auth, value);
+  validateSandboxValue(current.use, value);
   const previous = readCredentialsPayload(cipher, current);
   // A publication redacts the evidence of every run that used this secret by
   // reading the current row, so a replacement keeps the values earlier runs
@@ -283,6 +286,20 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
     throw conflict();
   }
   return secretMetadata(row);
+};
+
+/** A sandbox secret written as JSON must be a non-empty object of variable names to values. */
+const validateSandboxValue = (use: string, value: string | undefined) => {
+  if (use === 'sandbox' && value !== undefined && readSandboxSecretText(value) === null) {
+    throw new ApiError(
+      400,
+      'SECRET_VALUE_INVALID',
+      'A sandbox secret written as JSON must be an object of variable names to non-empty values.',
+      {
+        hint: 'Send one plain value, or {"VARIABLE":"value",...} for a provider with several variables.',
+      },
+    );
+  }
 };
 
 /** A static secret holds one value; an OAuth secret holds only its client secret, when it has one. */

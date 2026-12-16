@@ -117,6 +117,11 @@ provider's API key as a `sandbox` secret, then select it:
 - `--secret` must name an active secret whose use is `sandbox`. A `trial` or
   `model` secret is rejected with `SANDBOX_SECRET_USE_INVALID`, and a missing one
   with `SECRET_NOT_FOUND`.
+- A provider that needs several variables takes them as one JSON object on
+  `--secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`. A
+  single-variable provider takes the plain value, as it always has. A missing or
+  malformed variable fails the run with `SANDBOX_PROVIDER_KEY_REJECTED`, naming the variable
+  and the `malm secrets replace` command that fixes it.
 - A provider without `--secret` fails with `SANDBOX_SECRET_REQUIRED`.
 - A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
   `malm sandboxes list` to see the current names.

@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
 import {
   isSandboxProvider,
+  readSandboxSecretText,
   sandboxProfile,
   sandboxProviderList,
   type SandboxProfile,
@@ -33,10 +34,6 @@ export const sandboxProviderProfile = (provider: string): SandboxProfile => {
   return sandboxProfile(provider);
 };
 
-/** The one variable a hosted provider's API key is stored for; none for a local sandbox. */
-export const sandboxProviderKeyEnv = (provider: string): string | null =>
-  sandboxProviderProfile(provider).credentials[0]?.name ?? null;
-
 /**
  * The provider-side name for one organization's model key. It is opaque and
  * stable per organization, sandbox provider and model secret, so two model
@@ -58,28 +55,53 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
 const modelKeyRejected = (message: string, cause?: unknown) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });
 
-/** The stored key without surrounding whitespace, refused unless it has its provider's shape. */
-const checkedProviderKey = (provider: string, secret: string, stored?: string) => {
-  // The Python helpers strip the key they read, so check and send on that same value.
-  const value = stored?.trim();
-  if (!value) {
-    throw modelKeyRejected(
-      `The ${provider} sandbox secret ${secret} holds no key; replace it before retrying.`,
-    );
+/** The stored text as variables by name; a plain value is the sole variable of a one-credential provider. */
+const storedVariables = (provider: string, text: string | undefined): Record<string, string> => {
+  const [only, ...more] = sandboxProviderProfile(provider).credentials;
+  const stored = readSandboxSecretText(text ?? '');
+  if (stored && 'variables' in stored) {
+    return stored.variables;
   }
-  if (!sandboxProviderProfile(provider).credentials[0]?.shape?.test(value)) {
-    throw modelKeyRejected(
-      `The sandbox secret ${secret} does not hold a ${provider} key, so Malm did not send it there; store a ${provider} key under that name.`,
-    );
-  }
-  return value;
+  return stored?.plain && only && more.length === 0 ? { [only.name]: stored.plain } : {};
 };
 
 /**
- * The provider key the controller passes to Harbor's environment: the active `sandbox`
- * secret the organization chose. It is decrypted here and never written to evidence.
+ * The variables a provider's profile names, taken from the stored text and checked one by one.
+ * A plain value is how 0.4.4 stored the one key of a single-credential provider.
  */
-export const readSandboxProviderKey = async ({
+const checkedCredentials = (provider: string, secret: string, text: string | undefined) => {
+  const { credentials } = sandboxProviderProfile(provider);
+  const variables = storedVariables(provider, text);
+  const sent =
+    credentials.length === 1
+      ? 'the value'
+      : `{${credentials.map((credential) => `"${credential.name}":"…"`).join(',')}}`;
+  const fix = `malm secrets replace ${secret} --secret-stdin, sending ${sent}`;
+  return Object.fromEntries(
+    credentials.map((credential) => {
+      // The Python helpers send each value as stored, so check and send on the trimmed one.
+      const value = variables[credential.name]?.trim();
+      if (!value) {
+        throw modelKeyRejected(
+          `The ${provider} sandbox secret ${secret} holds no ${credential.name}; replace it with ${fix} before retrying.`,
+        );
+      }
+      if (!credential.shape?.test(value)) {
+        throw modelKeyRejected(
+          `The sandbox secret ${secret} does not hold a ${provider} ${credential.name}, so Malm did not send it there; store a ${provider} ${credential.name} under that name with ${fix}.`,
+        );
+      }
+      return [credential.name, value];
+    }),
+  );
+};
+
+/**
+ * The provider variables the controller passes to Harbor's environment: the active `sandbox`
+ * secret the organization chose, one entry per variable its profile names. They are decrypted
+ * here and never written to evidence.
+ */
+export const readSandboxCredentials = async ({
   config,
   pool,
   orgId,
@@ -89,9 +111,9 @@ export const readSandboxProviderKey = async ({
   pool: Database;
   orgId: string;
   selection: SandboxSelection;
-}): Promise<string> => {
-  if (sandboxProviderKeyEnv(selection.provider) === null) {
-    return '';
+}): Promise<Record<string, string>> => {
+  if (sandboxProviderProfile(selection.provider).credentials.length === 0) {
+    return {};
   }
   if (!selection.secret) {
     throw modelKeyRejected(
@@ -118,7 +140,7 @@ export const readSandboxProviderKey = async ({
     throw secretKeyUnavailable();
   }
   const stored = readCredentialsPayload(cipher, row).value;
-  return checkedProviderKey(selection.provider, selection.secret, stored);
+  return checkedCredentials(selection.provider, selection.secret, stored);
 };
 
 /**
@@ -144,12 +166,12 @@ export const controllerProviderKeyFile = (
 /** The root-only key file's path, recorded before the value exists so no orphan key remains. */
 export const providerKeyPath = (root: string) => join(root, 'control', 'provider-key');
 
-/** The root-only key file the sealed helper reads; never a value in a stored record. */
-export const writeProviderKeyFile = async (root: string, value: string) => {
+/** The root-only key file the sealed helper reads, a JSON object of variables; never a value in a stored record. */
+export const writeProviderKeyFile = async (root: string, credentials: Record<string, string>) => {
   const directory = join(root, 'control');
   await mkdir(directory, { mode: 0o700, recursive: true });
   const path = providerKeyPath(root);
-  await writeFile(path, value, { mode: 0o600 });
+  await writeFile(path, JSON.stringify(credentials), { mode: 0o600 });
   await chmod(path, 0o600);
   return path;
 };

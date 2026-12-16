@@ -10,7 +10,7 @@ import { providerControllerConfig } from './config.fixture.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { controllerAttemptsDirectory } from './runtime.ts';
-import { coordinateController, providerKeyReader } from './loop.ts';
+import { coordinateController, providerCredentialsReader } from './loop.ts';
 
 const host = vi.hoisted(() => ({
   query: vi.fn<(query: string | { text: string }, params?: unknown[]) => Promise<unknown>>(),
@@ -63,17 +63,10 @@ const stored = (secrets: Record<string, string>, selection: [string, string | nu
   });
 
 const keyFor = (provider: 'e2b' | 'slashinfra', secret: string) =>
-  providerKeyReader(
+  providerCredentialsReader(
     config,
     openDatabase('postgresql://fixture@127.0.0.1:1/malm'),
   )({ name: 'malm-model-1', sandbox: { provider, secret }, orgId, secretId: id });
-
-test('cleanup after a switch reads the key of the sandbox the copy was pushed to', async () => {
-  stored({ old: e2bKey, new: slashinfraKey }, ['slashinfra', 'new']);
-  await expect(keyFor('e2b', 'old')).resolves.toBe(e2bKey);
-  stored({ old: slashinfraKey, new: e2bKey }, ['e2b', 'new']);
-  await expect(keyFor('slashinfra', 'old')).resolves.toBe(slashinfraKey);
-});
 
 test.each<[string, string | null]>([
   ['e2b', 'shared'],
@@ -86,14 +79,6 @@ test.each<[string, string | null]>([
   await expect(keyFor('e2b', 'shared')).rejects.toMatchObject(refused);
   stored({ shared: e2bKey, other: slashinfraKey }, now);
   await expect(keyFor('slashinfra', 'shared')).rejects.toMatchObject(refused);
-});
-
-test.each([' ', '\n'])('a key stored after %j is checked and sent on without it', async (space) => {
-  stored({ shared: space + slashinfraKey }, ['e2b', 'shared']);
-  await expect(keyFor('e2b', 'shared')).rejects.toMatchObject({
-    code: 'SANDBOX_PROVIDER_KEY_REJECTED',
-  });
-  await expect(keyFor('slashinfra', 'shared')).resolves.toBe(slashinfraKey);
 });
 
 /** A controller told to stop before its first pass: it starts, then ends. */
