@@ -1,4 +1,6 @@
-import { parseJson } from '@malm/contracts';
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { mcpToolListSchema, type EvalConfig, type PreparedEvalRuntime } from '@malm/eval-contracts';
 
 import { executePreparationDocker as execute } from '../docker/runner.ts';
@@ -8,7 +10,7 @@ const toolsFromOutput = (output: string) => {
   try {
     return mcpToolListSchema.parse(parseJson(output)).tools;
   } catch {
-    throw new Error('MCP readiness check returned an invalid tool list.');
+    throw new EvaluationError(preparationErrors.mcpToolListInvalid());
   }
 };
 
@@ -33,7 +35,7 @@ export const inspectStdioCandidate = async (
   supplied?: NodeJS.ProcessEnv,
 ) => {
   if (config.interface.kind !== 'mcp-stdio') {
-    throw new Error('Expected a stdio MCP candidate.');
+    throw new InvariantError('Expected a stdio MCP candidate.');
   }
   if (Object.values(config.env ?? {}).some((value) => 'secret' in value)) {
     return { kind: 'mcp' as const, tools: [], discovery: 'deferred' as const };

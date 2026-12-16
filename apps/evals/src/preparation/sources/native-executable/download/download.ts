@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { sourceErrors } from '../../../source-errors.ts';
 import { resolveExecutableDestination } from './destination.ts';
 import { requestExecutable } from './request.ts';
 
@@ -17,8 +19,8 @@ export const downloadHostedExecutable = async (
       }
       url = new URL(response.location, url);
     }
-    throw new Error('Executable redirect limit exceeded.');
+    throw new EvaluationError(sourceErrors.executableRedirectLimit());
   } catch {
-    throw new Error('Hosted executable download failed; preserve preparation evidence.');
+    throw new EvaluationError(sourceErrors.hostedDownloadFailed());
   }
 };
