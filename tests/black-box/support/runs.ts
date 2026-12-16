@@ -4,7 +4,7 @@
  * evidence. Each helper returns the CLI run so a test reads what a user sees.
  */
 import { execFile } from 'node:child_process';
-import { copyFile, readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -26,10 +26,18 @@ const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
 
 export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliResult };
 
-/** Copy a canary eval into its own directory (setup writes a lock file beside it) and set it up. */
-export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
+/**
+ * Copy a canary eval into its own directory (setup writes a lock file beside it)
+ * and set it up. `edit` rewrites the file's text first, for a variant of the canary.
+ */
+export const setupCanary = async (
+  account: Account,
+  name: string,
+  edit?: (text: string) => string,
+): Promise<Eval> => {
   const directory = await scratchDirectory(`malm-black-box-${name}-`);
-  await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
+  const text = await readFile(join(canaryEvals, name, 'eval.json'), 'utf8');
+  await writeFile(join(directory, 'eval.json'), edit === undefined ? text : edit(text));
   const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
     cwd: directory,
   });
@@ -156,9 +164,9 @@ export const evidenceProblems = async (output: string): Promise<string[]> => {
 const names = (...outputs: string[]) =>
   outputs.flatMap((output) => output.split('\n')).filter((name) => name.trim() !== '');
 
-/** Containers and volumes still labelled as part of the Malm server's Compose project. */
-export const serverLeftovers = async (): Promise<string[]> => {
-  const filter = ['--filter', 'label=com.docker.compose.project=malm-server'];
+/** Containers and volumes still labelled as part of one Malm server's Compose project. */
+export const serverLeftovers = async (project: string): Promise<string[]> => {
+  const filter = ['--filter', `label=com.docker.compose.project=${project}`];
   const containers = await docker('docker', ['ps', '--all', '--format', '{{.Names}}', ...filter]);
   const volumes = await docker('docker', ['volume', 'ls', '--format', '{{.Name}}', ...filter]);
   return names(containers.stdout, volumes.stdout);
@@ -227,12 +235,12 @@ export const leftoverContainers = async (): Promise<string[]> => {
 };
 
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */
-export const crashController = async (): Promise<void> => {
+export const crashController = async (project: string): Promise<void> => {
   const { stdout } = await docker('docker', [
     'ps',
     '--quiet',
     '--filter',
-    'label=com.docker.compose.project=malm-server',
+    `label=com.docker.compose.project=${project}`,
     '--filter',
     'label=com.docker.compose.service=controller',
   ]);
