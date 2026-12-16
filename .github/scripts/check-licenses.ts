@@ -53,7 +53,10 @@ const image = (name: string, version: string, license: string): Manual => ({
 const manual: Manual[] = [
   python('dockerfile-parse', '2.0.1', 'BSD-3-Clause'),
   python('e2b', '2.67.1', 'MIT'),
-  python('harbor', '0.22.0', 'Apache-2.0'),
+  {
+    ...python('harbor', '0.22.0', 'Apache-2.0'),
+    pin: 'harbor[daytona,modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0',
+  },
   python('harbor-rewardkit', '0.2.3', 'Apache-2.0'),
   image('node', '22.23.5-bookworm-slim', 'MIT'),
   image('python', '3.12.16-slim-bookworm', 'PSF-2.0'),
