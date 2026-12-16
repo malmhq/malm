@@ -11,6 +11,8 @@ import {
 import type { reader } from '../../supervision/capture/files.ts';
 import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { addControllerObservationCopies } from './observation-copies.ts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
 export type Input = z.infer<typeof controllerSavedRuntimeInvocationSchema>;
 export type Source = Awaited<ReturnType<typeof reader>>;
@@ -22,11 +24,11 @@ const keepReviewFiles = async (source: Source, reviewPath: string, keep: Set<str
   keep.add(reviewPath);
   const body = await source.read(reviewPath);
   if (!body || body.length > oneMiB) {
-    throw new Error('Saved review metadata is missing or oversized.');
+    throw new EvaluationError(childFailures.savedReviewMetadataInvalid);
   }
   const record = reviewAttemptSchema.parse(parseJson(body.toString('utf8')));
   if (record.raw_output !== 'raw-output.txt' || record.logs !== 'reviewer.log') {
-    throw new Error('Saved review paths differ from the native reviewer contract.');
+    throw new EvaluationError(childFailures.savedReviewPathsDiffer);
   }
   for (const file of [
     'prompt.md',
@@ -43,7 +45,7 @@ export const keepJudgeState = async (source: Source, judgeStatePath: string, kee
   keep.add(judgeStatePath);
   const bytes = await source.read(judgeStatePath);
   if (!bytes || bytes.length > oneMiB) {
-    throw new Error('Saved independent review state is missing or oversized.');
+    throw new EvaluationError(childFailures.savedReviewStateInvalid);
   }
   const state = automaticJudgmentStateSchema.parse(parseJson(bytes.toString('utf8')));
   for (const review of state.reviews) {
@@ -64,7 +66,7 @@ export const copyObservation = async (
     source.read(records.trial.path),
   ]);
   if (!executionBytes || !trialBytes) {
-    throw new Error('Saved grading needs its frozen execution and trial records.');
+    throw new EvaluationError(childFailures.savedGradingRecordsInvalid);
   }
   const executionRecord = runRecordSchema.parse(parseJson(executionBytes.toString('utf8')));
   const trialRecordValue = trialRecordSchema.parse(parseJson(trialBytes.toString('utf8')));
@@ -91,9 +93,7 @@ export const addKeptFiles = async (
   for (const path of keep) {
     const body = await source.read(path);
     if (!body || body.length > 64 * oneMiB || carriesSecret(body, input, loginSecrets)) {
-      throw new Error(
-        'Saved review evidence is missing, oversized or contains its forwarding nonce.',
-      );
+      throw new EvaluationError(childFailures.savedReviewEvidenceInvalid);
     }
     files.set(path, { path, sha256: sha256(body), bytes: body.length });
   }
@@ -103,7 +103,7 @@ export const assertFilesUnchanged = async (source: Source, files: FileEntry[]) =
   for (const file of files) {
     const body = await source.read(file.path);
     if (!body || body.length !== file.bytes || sha256(body) !== file.sha256) {
-      throw new Error('Saved grading source bytes changed.');
+      throw new EvaluationError(childFailures.savedGradingSourceChanged);
     }
   }
 };
@@ -115,7 +115,7 @@ export const singleRevision = <T extends { path: string }>(
 ) => {
   const revision = revisions[0];
   if (revisions.length !== 1 || !revision || relative(directory, revision.path) !== gradePath) {
-    throw new Error('Saved grading returned a different grade allocation.');
+    throw new EvaluationError(childFailures.savedGradeAllocationDiffers);
   }
   return revision;
 };
@@ -123,7 +123,7 @@ export const singleRevision = <T extends { path: string }>(
 export const sealedGrade = async (source: Source, gradePath: string, expectedSha256: string) => {
   const bytes = await source.read(gradePath);
   if (!bytes || bytes.length > oneMiB || sha256(bytes) !== expectedSha256) {
-    throw new Error('Saved grade changed after grading.');
+    throw new EvaluationError(childFailures.savedGradeChanged);
   }
   return { path: gradePath, sha256: expectedSha256, bytes: bytes.length };
 };

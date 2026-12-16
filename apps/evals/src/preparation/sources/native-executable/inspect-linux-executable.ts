@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { sourceErrors } from '../../source-errors.ts';
 type Platform = 'linux/arm64' | 'linux/amd64';
 
 const hasElfIdentity = (bytes: Buffer) =>
@@ -16,15 +18,11 @@ const hasElfHeader = (bytes: Buffer) =>
 
 const assertPlatformExecutable = (bytes: Buffer, platform: Platform) => {
   if (!hasElfHeader(bytes)) {
-    throw new Error(
-      'Expected a raw 64-bit Linux ELF executable. Supply the extracted Linux binary, not a ZIP/tar archive, script, macOS executable or Windows .exe.',
-    );
+    throw new EvaluationError(sourceErrors.notElf());
   }
   const expectedMachine = platform === 'linux/arm64' ? 183 : 62;
   if (bytes.readUInt16LE(18) !== expectedMachine) {
-    throw new Error(
-      `Executable architecture does not match ${platform}. Download or build the Linux binary for this architecture, then retry setup.`,
-    );
+    throw new EvaluationError(sourceErrors.elfArchitecture(platform));
   }
 };
 
@@ -37,9 +35,7 @@ const programHeaders = (bytes: Buffer) => {
     (entryCount > 0 && entrySize < 56) ||
     tableOffset + entrySize * entryCount > bytes.length
   ) {
-    throw new Error(
-      'The ELF program header is truncated or invalid. Supply a complete executable.',
-    );
+    throw new EvaluationError(sourceErrors.elfHeaderInvalid());
   }
   return { tableOffset, entrySize, entryCount };
 };
@@ -54,7 +50,7 @@ const readInterpreter = (bytes: Buffer, entry: number) => {
     offset + length > bytes.length ||
     bytes[offset + length - 1] !== 0
   ) {
-    throw new Error('The ELF loader path is truncated or invalid. Supply a complete executable.');
+    throw new EvaluationError(sourceErrors.elfLoaderInvalid());
   }
   return bytes.subarray(offset, offset + length - 1).toString('utf8');
 };
@@ -63,9 +59,7 @@ const assertSupportedLoader = (interpreter: string, platform: Platform) => {
   const supportedLoader =
     platform === 'linux/arm64' ? '/lib/ld-linux-aarch64.so.1' : '/lib64/ld-linux-x86-64.so.2';
   if (interpreter !== supportedLoader) {
-    throw new Error(
-      `This executable requires loader ${JSON.stringify(interpreter)}. The evaluation runtime supports ${supportedLoader}. Supply a glibc-compatible or statically linked Linux binary; custom loaders such as dynamic musl are not supported yet.`,
-    );
+    throw new EvaluationError(sourceErrors.elfLoaderUnsupported(interpreter, supportedLoader));
   }
 };
 

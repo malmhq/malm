@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { evidenceErrors } from './errors.ts';
 import { join, relative } from 'node:path';
 import { trialRecordSchema, type TrialRecord } from '@malm/eval-contracts';
 import { readHarborEvidence, readHarborTrajectory } from './harbor/read-harbor-evidence.ts';
@@ -10,9 +12,7 @@ export const readTrialEvidence = async (executionDirectory: string, trial: Trial
   const record = trialRecordSchema.parse(trial);
   const execution = await readRunRecord(executionDirectory);
   if (execution.execution_id !== record.execution_id) {
-    throw new Error(
-      'The selected trial belongs to another execution. Read it using its recorded execution directory; evidence from different executions must not be combined.',
-    );
+    throw new EvaluationError(evidenceErrors.trialOtherExecution());
   }
   const scenario = execution.config.scenarios.find(
     (scenario) => scenario.id === record.scenario_id,

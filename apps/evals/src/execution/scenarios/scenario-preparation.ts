@@ -2,6 +2,8 @@ import { chmod, lstat, mkdir, readFile, readdir, realpath, writeFile } from 'nod
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { EvalScenario } from '@malm/eval-contracts';
 import { errorCode } from '@malm/os-compat';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 interface PreparationEntry {
   path: string;
@@ -19,14 +21,10 @@ const locate = async ({ root, scenarioId }: PreparationReader, path: string) => 
   const target = resolve(root, path);
   const within = relative(root, target);
   if (isAbsolute(path) || !within || within === '..' || within.startsWith(`..${sep}`)) {
-    throw new Error(
-      `Scenario ${scenarioId}: preparation path "${path}" must be a relative path inside the evaluation folder, not the folder itself. Select a dedicated input folder or Bash script beside eval.json.`,
-    );
+    throw new EvaluationError(executionFailures.preparationPathOutsideFolder(scenarioId, path));
   }
   if ((await realpath(target)) !== target) {
-    throw new Error(
-      `Scenario ${scenarioId}: preparation path "${path}" uses a symbolic link. Copy the actual input into the evaluation folder and reference that copy.`,
-    );
+    throw new EvaluationError(executionFailures.preparationPathSymlink(scenarioId, path));
   }
   return target;
 };
@@ -49,18 +47,14 @@ const retain = async (
       mode: 0o644 | (stat.mode & 0o111),
     });
   } else {
-    throw new Error(
-      `Scenario ${reader.scenarioId}: preparation contains a symlink or special file at "${source}". Supply regular files and folders only.`,
-    );
+    throw new EvaluationError(executionFailures.preparationSpecialFile(reader.scenarioId, source));
   }
 };
 
 const retainDirectory = async (reader: PreparationReader, directory: string) => {
   const source = await locate(reader, directory);
   if (!(await lstat(source)).isDirectory()) {
-    throw new Error(
-      `Scenario ${reader.scenarioId}: preparation.directory must name a folder whose contents will be copied into the trial working directory.`,
-    );
+    throw new EvaluationError(executionFailures.preparationDirectoryNotFolder(reader.scenarioId));
   }
   await retain(reader, source, 'files');
   if (
@@ -68,18 +62,14 @@ const retainDirectory = async (reader: PreparationReader, directory: string) => 
       ['files/setup.sh', 'files/.malm-preparation.sh'].includes(entry.path),
     )
   ) {
-    throw new Error(
-      `Scenario ${reader.scenarioId}: setup.sh and .malm-preparation.sh are reserved at the input-folder root. Move the script outside preparation.directory and declare it with preparation.script.`,
-    );
+    throw new EvaluationError(executionFailures.preparationScriptReserved(reader.scenarioId));
   }
 };
 
 const retainScript = async (reader: PreparationReader, script: string) => {
   const source = await locate(reader, script);
   if (!(await lstat(source)).isFile()) {
-    throw new Error(
-      `Scenario ${reader.scenarioId}: preparation.script must name a regular Bash file, not a folder.`,
-    );
+    throw new EvaluationError(executionFailures.preparationScriptNotFile(reader.scenarioId));
   }
   await retain(reader, source, 'script.sh');
 };
@@ -98,8 +88,8 @@ const retainPreparation = async (
   } catch (error) {
     const code = errorCode(error);
     if (code !== undefined) {
-      throw new Error(
-        `Scenario ${reader.scenarioId}: preparation inputs could not be read (${code}). Check preparation.directory/script relative to eval.json and their read permissions. No script was executed.`,
+      throw new EvaluationError(
+        executionFailures.preparationInputsUnreadable(reader.scenarioId, code),
         { cause: error },
       );
     }

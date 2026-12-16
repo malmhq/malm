@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import { getExecutionTrials } from '../execution/enumerate-trials.ts';
 import { readResultTrials } from './selection/read.ts';
 import { summarizeScenarioResults } from '../grading/shared/summarize-scenario-results.ts';
@@ -36,9 +38,7 @@ const assertExecutionBelongs = (
     execution.evaluation_id !== evaluationId ||
     (selection.execution_id && execution.execution_id !== selection.execution_id)
   ) {
-    throw new Error(
-      'A saved execution belongs to another evaluation. Preserve the records and correct the storage association before reading results.',
-    );
+    throw new EvaluationError(resultsErrors.executionOtherEvaluation());
   }
 };
 
@@ -77,7 +77,7 @@ const filterSelectedTrials = (allTrials: TrialResult[], selection: ResultSelecti
       (!selection.trial || entry.trial.trial_id === selection.trial),
   );
   if (selection.trial && !trials.length) {
-    throw new Error('Selected trial was not found in the execution.');
+    throw new EvaluationError(resultsErrors.selectedTrialNotFound());
   }
   return trials;
 };

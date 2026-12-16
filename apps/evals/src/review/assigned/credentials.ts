@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import type { AssignedReview } from './assignment.schema.ts';
 import type { ReviewRunOptions } from '../review-run.schema.ts';
 import {
@@ -36,12 +37,14 @@ export const assignedReviewCredentials = (
   const bindings = reviewModelBindingsSchema.parse(options.modelCredentials);
   const seen: Seen = { names: new Set(), values: new Set(), pairs: new Set() };
   if (bindings.length !== work.trials.length) {
-    throw new Error('Each assigned review trial requires one forwarding binding.');
+    throw new InvariantError('Each assigned review trial requires one forwarding binding.');
   }
   for (const binding of bindings) {
     const nonce = options.environment[binding.credential_env];
     if (!nonce || !isDistinctAssignedAttempt(work, seen, { binding, nonce })) {
-      throw new Error('Reviewer forwarding bindings must belong to distinct assigned attempts.');
+      throw new InvariantError(
+        'Reviewer forwarding bindings must belong to distinct assigned attempts.',
+      );
     }
     seen.names.add(binding.credential_env);
     seen.values.add(nonce);

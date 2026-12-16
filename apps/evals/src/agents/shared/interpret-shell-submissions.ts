@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { fileURLToPath } from 'node:url';
 import { Language, Parser, type Node } from 'web-tree-sitter';
 import type { CliObservation, ShellSubmission } from '../../evidence/observations.schema.ts';
@@ -62,7 +63,7 @@ const withTree = async <T>(command: string, use: (root: Node) => T): Promise<T> 
     parser.setLanguage(grammar);
     const tree = parser.parse(command);
     if (!tree) {
-      throw new Error('The shell parser returned no syntax tree.');
+      throw new InvariantError('The shell parser returned no syntax tree.');
     }
     try {
       return use(tree.rootNode);

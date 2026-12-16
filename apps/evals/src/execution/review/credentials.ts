@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { planLoginSecrets } from '@malm/contracts';
 import type { EvalAgent } from '@malm/eval-contracts';
+import { EvaluationError } from '../errors.ts';
+import { reviewFailures } from './errors.ts';
 
 const providerKeys = new Map([
   ['openai', 'OPENAI_API_KEY'],
@@ -11,7 +13,7 @@ const providerKeys = new Map([
 /** A plan reviewer sends no key: it reads its own login and the nonce only redacts its output. */
 const planCredentials = (reviewer: EvalAgent, credential: string) => {
   if (reviewer.kind !== 'claude' && reviewer.kind !== 'codex') {
-    throw new Error('Only a Claude Code or Codex reviewer runs on a plan login.');
+    throw new EvaluationError(reviewFailures.reviewerPlanLoginUnsupported);
   }
   return { environment: {}, secrets: [credential] };
 };
@@ -19,7 +21,7 @@ const planCredentials = (reviewer: EvalAgent, credential: string) => {
 /** Select one explicit API key; never import a host login or credential cache. */
 export const acquireReviewCredentials = (reviewer: EvalAgent, credential: string, plan = false) => {
   if (!credential.trim()) {
-    throw new Error('The selected reviewer API key is unavailable.');
+    throw new EvaluationError(reviewFailures.reviewerApiKeyUnavailable);
   }
   if (plan) {
     return planCredentials(reviewer, credential);
@@ -32,9 +34,7 @@ export const acquireReviewCredentials = (reviewer: EvalAgent, credential: string
         : 'anthropic';
   const key = providerKeys.get(provider ?? '');
   if (!key) {
-    throw new Error(
-      'The OpenCode reviewer supports configured DeepSeek, OpenAI or Anthropic API credentials.',
-    );
+    throw new EvaluationError(reviewFailures.opencodeCredentialsUnsupported);
   }
   return { environment: { [key]: credential }, secrets: [credential] };
 };

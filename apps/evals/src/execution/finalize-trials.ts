@@ -4,7 +4,8 @@ import { enoentErrorSchema } from './finalize-trials.schema.ts';
 import { parseJson, type RuntimeValue } from '@malm/contracts';
 import { trialRecordSchema, type TrialRecord, type RunError } from '@malm/eval-contracts';
 import { saveTrialRecord, trialAttemptDirectory } from '../storage/trial-storage.ts';
-import { describeExecutionError, evalErrors } from './errors.ts';
+import { describeExecutionError, evalErrors, EvaluationError } from './errors.ts';
+import { executionFailures } from './errors.catalogue.ts';
 
 type FinalStatus = 'completed' | 'failed' | 'cancelled';
 
@@ -35,7 +36,7 @@ const readSavedTrial = async (path: string, expected: TrialRecord, harborLaunche
 
 const assertSameTrial = (trial: TrialRecord, expected: TrialRecord) => {
   if (identityFields.some((field) => trial[field] !== expected[field])) {
-    throw new Error('Trial identity mismatch');
+    throw new EvaluationError(executionFailures.trialIdentityMismatch);
   }
 };
 

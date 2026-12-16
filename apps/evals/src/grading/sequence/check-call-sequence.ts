@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { EvalRequirement, CheckFinding } from '@malm/eval-contracts';
 import type { CallOrdering, GradingObservations } from '../../evidence/observations.schema.ts';
 import { commandAttempts } from '../cli/check-command-result.ts';
@@ -47,7 +49,7 @@ type Step = { id: string; target: Extract<EvalRequirement, { kind: 'cli' | 'mcp'
 const resolveStep = (id: string, requirements: EvalRequirement[]): Step => {
   const target = requirements.find((entry) => entry.id === id);
   if (!target || (target.kind !== 'cli' && target.kind !== 'mcp' && target.kind !== 'tool')) {
-    throw new Error('Invalid call sequence reference.');
+    throw new EvaluationError(gradingErrors.callSequenceReferenceInvalid());
   }
   return { id, target };
 };

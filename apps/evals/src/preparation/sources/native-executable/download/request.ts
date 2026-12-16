@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { sourceErrors } from '../../../source-errors.ts';
 import { request } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { assertExecutableUrl } from './destination.ts';
@@ -10,7 +12,7 @@ const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status
 const assertPermittedResponse = (response: IncomingMessage, status: number) => {
   const encoding = response.headers['content-encoding'];
   if (status < 200 || status >= 300 || (encoding && encoding !== 'identity')) {
-    throw new Error('Executable response is not permitted.');
+    throw new EvaluationError(sourceErrors.executableResponseRefused());
   }
 };
 
@@ -22,7 +24,7 @@ const declaredLength = (response: IncomingMessage) => {
       !Number.isSafeInteger(Number(length)) ||
       Number(length) > MAX_EXECUTABLE_BYTES)
   ) {
-    throw new Error('Executable exceeds its byte limit.');
+    throw new EvaluationError(sourceErrors.executableTooLarge());
   }
   return length;
 };
@@ -32,16 +34,16 @@ const readBody = async (response: IncomingMessage, length: string | undefined) =
   let bytes = 0;
   for await (const chunk of response) {
     if (!(chunk instanceof Uint8Array)) {
-      throw new Error('Executable response bytes are invalid.');
+      throw new EvaluationError(sourceErrors.executableBytesInvalid());
     }
     bytes += chunk.byteLength;
     if (bytes > MAX_EXECUTABLE_BYTES) {
-      throw new Error('Executable exceeds its byte limit.');
+      throw new EvaluationError(sourceErrors.executableTooLarge());
     }
     chunks.push(chunk);
   }
   if (length !== undefined && bytes !== Number(length)) {
-    throw new Error('Executable response is incomplete.');
+    throw new EvaluationError(sourceErrors.executableIncomplete());
   }
   return Buffer.concat(chunks);
 };
@@ -51,7 +53,7 @@ const readResponse = async (response: IncomingMessage) => {
   if (isRedirect(status)) {
     const location = response.headers.location;
     if (!location) {
-      throw new Error('Executable redirect destination is missing.');
+      throw new EvaluationError(sourceErrors.executableRedirectMissing());
     }
     return { location, bytes: null };
   }

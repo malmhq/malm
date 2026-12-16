@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJson } from '@malm/contracts';
@@ -121,7 +123,7 @@ const verifyGradeEvidence = async (
   const evidenceDirectory = await resolveEvidencePath(directory, basis.evidence.path);
   const manifest = await verifyReviewEvidence(evidenceDirectory, basis.evidence.sha256);
   if (manifest.execution_id !== grade.execution_id || manifest.trial_id !== trial.trial_id) {
-    throw new Error('The evidence manifest belongs to another trial.');
+    throw new EvaluationError(gradingErrors.evidenceManifestOtherTrial());
   }
   return { directory: evidenceDirectory, manifest };
 };

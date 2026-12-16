@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
@@ -15,7 +17,7 @@ import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 export const verifyReviewEvidence = async (directory: string, snapshotHash: string) => {
   const manifestBytes = await readFile(join(directory, 'manifest.json'));
   if (evidenceDigest(manifestBytes) !== snapshotHash) {
-    throw new Error('The evidence manifest changed after snapshot publication.');
+    throw new EvaluationError(gradingErrors.manifestChangedAfterSnapshot());
   }
   const manifest = judgeEvidenceManifestSchema.parse(parseJson(manifestBytes.toString('utf8')));
   for (const source of manifest.sources) {
@@ -24,7 +26,7 @@ export const verifyReviewEvidence = async (directory: string, snapshotHash: stri
     }
     const bytes = await readFile(await resolveEvidencePath(directory, source.path));
     if (bytes.length !== source.bytes || evidenceDigest(bytes) !== source.sha256) {
-      throw new Error('Evidence changed after snapshot publication.');
+      throw new EvaluationError(gradingErrors.evidenceChangedAfterSnapshot());
     }
   }
   return manifest;
@@ -39,15 +41,15 @@ export type ReviewSnapshot = { directory: string; manifest: JudgeEvidenceManifes
 
 const checkLineCitation = (source: ManifestSource, bytes: Buffer, line: number) => {
   if (source.format === 'binary') {
-    throw new Error('Line citations require a textual source.');
+    throw new EvaluationError(gradingErrors.lineCitationNeedsText());
   }
   const lines = bytes.toString('utf8').split(/\r?\n/u);
   if (lines.at(-1) === '') {
     lines.pop();
   }
   if (line > lines.length) {
-    throw new Error(
-      `The cited line does not exist (${source.source_id} line ${String(line)}; that source has ${String(lines.length)} ${lines.length === 1 ? 'line' : 'lines'}).`,
+    throw new EvaluationError(
+      gradingErrors.citedLineMissing(source.source_id, String(line), String(lines.length)),
     );
   }
 };
@@ -65,13 +67,13 @@ const checkPointerCitation = (source: ManifestSource, bytes: Buffer, pointer: st
     (pointer !== '' && !pointer.startsWith('/')) ||
     /~(?:[^01]|$)/u.test(pointer)
   ) {
-    throw new Error('The citation is not a valid JSON pointer for this source.');
+    throw new EvaluationError(gradingErrors.jsonPointerInvalid());
   }
   let value = parseJson(bytes.toString('utf8'));
   for (const part of pointer === '' ? [] : pointer.slice(1).split('/')) {
     const next = pointerStep(value, part.replaceAll('~1', '/').replaceAll('~0', '~'));
     if (next === undefined) {
-      throw new Error('The cited JSON location does not exist.');
+      throw new EvaluationError(gradingErrors.jsonLocationMissing());
     }
     value = next;
   }
@@ -90,7 +92,7 @@ const checkCitedSourcesAvailable = (review: SubmittedReview, manifest: JudgeEvid
   for (const citation of review.evidence) {
     const source = manifest.sources.find((item) => item.source_id === citation.source_id);
     if (!source || source.status !== 'available') {
-      throw new Error('The reviewer cited an unknown or unavailable source.');
+      throw new EvaluationError(gradingErrors.citedSourceUnknown());
     }
   }
 };
@@ -101,7 +103,7 @@ const validateAgainstManifest = async (
   { directory, manifest }: ReviewSnapshot,
 ) => {
   if (review.expectation_id !== expectationId) {
-    throw new Error('The reviewer returned a different expectation ID.');
+    throw new EvaluationError(gradingErrors.expectationIdDiffers());
   }
   checkCitedSourcesAvailable(review, manifest);
   for (const source of manifest.sources) {

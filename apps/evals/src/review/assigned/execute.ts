@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { readFile, realpath } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { atomicFile, durableDirectory } from '../../storage/io/atomic-file.ts';
@@ -18,7 +19,7 @@ const stateSaver =
   async (trialId: string, exclusive = false) => {
     const state = states.get(trialId);
     if (!state) {
-      throw new Error('Assigned review state is missing.');
+      throw new InvariantError('Assigned review state is missing.');
     }
     await durableDirectory(dirname(join(directory, state.path)));
     await atomicFile(
@@ -36,7 +37,7 @@ const assignedReview = (
   const state = states.get(attempt.trial_id)?.data;
   const review = state?.reviews.find((entry) => entry.expectation_id === attempt.expectation_id);
   if (!state || !review || review.status === 'completed') {
-    throw new Error(message);
+    throw new InvariantError(message);
   }
   return { state, review };
 };
@@ -80,7 +81,7 @@ const gradingTrials = (work: Prepared['work'], references: Reference[]) =>
   work.trials.map((trial) => {
     const reference = references.find((entry) => entry.trial_id === trial.trial_id);
     if (!reference) {
-      throw new Error('Assigned review revision was not saved.');
+      throw new InvariantError('Assigned review revision was not saved.');
     }
     return {
       trial_id: trial.trial_id,

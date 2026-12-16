@@ -1,3 +1,6 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { reviewErrors } from './errors.ts';
+import { InvariantError } from '@malm/contracts';
 import { v4 as randomUUID } from 'uuid';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -72,13 +75,11 @@ export const prepareReviewEvidence = async ({
   return selection.reviews.map((review) => {
     const revision = revisions.get(review.trial.trial_id);
     if (!revision) {
-      throw new Error('The trial evidence snapshot was not prepared.');
+      throw new InvariantError('The trial evidence snapshot was not prepared.');
     }
     const expectation = JSON.stringify({ expectation: review.expectation.text });
     if (redact(expectation) !== expectation) {
-      throw new Error(
-        'The saved expectation contains credential material. Select an expectation that can be safely supplied to the reviewer.',
-      );
+      throw new EvaluationError(reviewErrors.expectationHoldsCredentials());
     }
     return {
       ...revision,

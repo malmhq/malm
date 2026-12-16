@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReviewAttempt } from '@malm/eval-contracts';
@@ -93,7 +94,7 @@ const reviewedRecord = async (
   const { work, record, base } = item;
   const { runtime, redact } = session;
   if (!runtime) {
-    throw new Error('The reviewer runtime was not started.');
+    throw new InvariantError('The reviewer runtime was not started.');
   }
   // Snapshot integrity failures are not the reviewer's fault and are never retried.
   let manifest: Awaited<ReturnType<typeof verifyReviewEvidence>> | undefined;
@@ -130,7 +131,7 @@ const assignedItem = (session: Session, index: number, response?: ReviewBackendR
   const work = session.works[index];
   const record = session.records[index];
   if (!work || !record) {
-    throw new Error('The submitted expectation is not assigned.');
+    throw new InvariantError('The submitted expectation is not assigned.');
   }
   return { work, record, base: attemptBase(record, attemptUsage(session, index, response)) };
 };

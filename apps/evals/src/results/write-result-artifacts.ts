@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import { v4 as randomUUID } from 'uuid';
 import { join } from 'node:path';
 import { readResults, type EvaluationResults } from './read-results.ts';
@@ -38,7 +40,7 @@ const assertCompleteExecution = (evaluationResults: EvaluationResults) => {
     evaluationResults.selection.scenario ||
     evaluationResults.selection.trial
   ) {
-    throw new Error('Result artifact generation requires one complete saved execution.');
+    throw new EvaluationError(resultsErrors.artifactsNeedCompleteExecution());
   }
   return execution;
 };
@@ -210,7 +212,7 @@ export const writeResultArtifacts = async (
   } = {},
 ): Promise<ResultArtifacts> => {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(executionId)) {
-    throw new Error('Use the exact saved execution ID when generating result artifacts.');
+    throw new EvaluationError(resultsErrors.artifactsNeedExactExecutionId());
   }
   let redactionBlocked = false;
   try {
@@ -221,13 +223,13 @@ export const writeResultArtifacts = async (
     );
     const selected = results.executions[0];
     if (!selected) {
-      throw new Error('Execution is not available.');
+      throw new EvaluationError(resultsErrors.executionUnavailable());
     }
     const record = await readRunRecord(selected.directory);
     const secrets = options.secrets ?? (await resolvePublicRedactionSecrets(record.config));
     if (!redactionValuesAvailable(record, secrets)) {
       redactionBlocked = true;
-      throw new Error('Original redaction values are unavailable.');
+      throw new EvaluationError(resultsErrors.redactionValuesUnavailable());
     }
     return await writeResultArtifactsFromResults(results, new Date().toISOString(), {
       ...options,

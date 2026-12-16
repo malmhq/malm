@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { resultsErrors } from '../../../errors.ts';
 import { runRecordSchema, trialRecordSchema } from '@malm/eval-contracts';
 import { readParsed } from './source-files.ts';
 import type {
@@ -33,7 +35,7 @@ export const readNativeRecords = async (
     trial.execution_id !== execution.execution_id ||
     !belongsToEntry(trial, source)
   ) {
-    throw new Error('Analysis native records belong to a different trial or attempt.');
+    throw new EvaluationError(resultsErrors.nativeRecordsOtherTrial());
   }
   return { execution, trial };
 };
@@ -45,7 +47,7 @@ export const frozenConfiguration = (
   const scenario = config.scenarios.find((item) => item.id === trial.scenario_id);
   const agent = config.agents.trials[trial.coding_agent_index];
   if (!scenario || !agent) {
-    throw new Error('Analysis trial is outside its frozen configuration.');
+    throw new EvaluationError(resultsErrors.trialOutsideFrozenConfiguration());
   }
   return { scenario, agent };
 };

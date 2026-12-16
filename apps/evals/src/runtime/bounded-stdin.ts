@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { runtimeErrors } from './errors.ts';
 /** Reads all of stdin as UTF-8 text and fails with `message` once it exceeds `limit` bytes. */
 export const readBoundedStdin = async (limit: number, message: string): Promise<string> => {
   const chunks: Buffer[] = [];
@@ -6,7 +8,7 @@ export const readBoundedStdin = async (limit: number, message: string): Promise<
     const chunk = Buffer.isBuffer(part) ? part : Buffer.from(String(part));
     bytes += chunk.byteLength;
     if (bytes > limit) {
-      throw new Error(message);
+      throw new EvaluationError(runtimeErrors.stdinOversized(message));
     }
     chunks.push(chunk);
   }

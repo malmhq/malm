@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import {
   type EvaluationResultsArtifact,
   evaluationResultsArtifactSchemaVersion,
@@ -141,7 +143,7 @@ export const toEvaluationResultsArtifact = (
     results.selection.scenario ||
     results.selection.trial
   ) {
-    throw new Error('A result artifact requires one complete saved execution.');
+    throw new EvaluationError(resultsErrors.artifactNeedsCompleteExecution());
   }
 
   return evaluationResultsArtifactSchema.parse({

@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import type { ReviewAttempt } from '@malm/eval-contracts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import type { ReviewRuntime } from '../execution/review/review-runtime.schema.ts';
@@ -161,7 +162,7 @@ const runSession = async (loop: ReviewLoop, works: TrialWork[], pending: TrialWo
   const commit = async (index: number, attempt: ReviewAttempt) => {
     const work = works[index];
     if (!work) {
-      throw new Error('The submitted expectation is not assigned.');
+      throw new InvariantError('The submitted expectation is not assigned.');
     }
     const path = await saveReviewAttempt(work.directory, attempt);
     await loop.options.onAttempt?.(attempt, path);
@@ -188,7 +189,7 @@ const runSession = async (loop: ReviewLoop, works: TrialWork[], pending: TrialWo
     const work = works[index];
     const path = saved.get(index);
     if (!work || !path) {
-      throw new Error('The expectation result was not persisted.');
+      throw new InvariantError('The expectation result was not persisted.');
     }
     await settleRecord(loop, work, { path, final, pending });
   }

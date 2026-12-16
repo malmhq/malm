@@ -1,3 +1,6 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { reviewErrors } from './errors.ts';
+import { InvariantError } from '@malm/contracts';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReviewAttempt } from '@malm/eval-contracts';
@@ -38,10 +41,10 @@ const reviewerCredential = (
     ? environment[binding.credential_env]
     : resolveReviewerCredential(selection.config, first.record.reviewer, environment);
   if (options.modelCredentials && !binding) {
-    throw new Error('The reviewer has no assigned forwarding binding.');
+    throw new InvariantError('The reviewer has no assigned forwarding binding.');
   }
   if (!credential) {
-    throw new Error('The selected reviewer credential is unavailable.');
+    throw new EvaluationError(reviewErrors.reviewerCredentialUnavailable());
   }
   return { binding, credential };
 };
@@ -227,7 +230,7 @@ export const runTrialAttempts = async (input: {
   const { works, selection, options, prepareRuntime, redact, persist } = input;
   const first = works[0];
   if (!first) {
-    throw new Error('A trial reviewer needs at least one expectation.');
+    throw new InvariantError('A trial reviewer needs at least one expectation.');
   }
   const session: Session = {
     works,
