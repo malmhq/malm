@@ -6,6 +6,7 @@ import { publicationSecretResolver, requirePublicationVault } from './secrets.ts
 import { publisherConfigSchema } from './runtime.schema.ts';
 
 import { loadSecretCipher } from '../../../secrets/encryption.ts';
+import { publisherLogger } from '../../../observability/logger.ts';
 const config = publisherConfigSchema.parse(process.env);
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
@@ -46,11 +47,11 @@ const tick = () => {
   active = reconcile()
     .then((result) => {
       if (result.completed || result.pending) {
-        console.log(JSON.stringify({ event: 'publication_reconciled', ...result }));
+        publisherLogger.info({ event: 'publication_reconciled', ...result });
       }
     })
     .catch(() => {
-      console.error(JSON.stringify({ event: 'publication_reconciliation_failed' }));
+      publisherLogger.error({ event: 'publication_reconciliation_failed' });
     })
     .finally(() => {
       active = undefined;

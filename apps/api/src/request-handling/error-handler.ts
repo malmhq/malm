@@ -50,7 +50,6 @@ export const apiErrorHandler =
     request.log.info({
       event: 'request_rejected',
       code,
-      request_id: request.id,
       status,
       ...actorFields(principal),
       org_id: principal ? principal.org_id : undefined,

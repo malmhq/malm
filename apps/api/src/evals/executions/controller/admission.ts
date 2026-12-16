@@ -13,6 +13,7 @@ import { runControllerTrials } from './runtime.ts';
 import { recordCapacityWait } from './runtime/capacity.ts';
 import { measureControllerPhase } from './telemetry.ts';
 import { pendingControllerAttempts } from './work.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 /**
  * The sandboxes one organization holds, counted from claimed attempts that are not released;
@@ -63,7 +64,12 @@ const organizationAtSandboxCap = async (
     limit_count: config.CONTROLLER_SANDBOXES_PER_ORG,
   });
   if (loop.capacityWaitOn?.execution_id !== pending.execution_id) {
-    console.log(JSON.stringify({ event: 'controller_admission_waiting', reason: 'sandbox_limit' }));
+    controllerLogger.info({
+      event: 'controller_admission_waiting',
+      reason: 'sandbox_limit',
+      organization_id: pending.org_id,
+      execution_id: pending.execution_id,
+    });
   }
   loop.capacityWaitOn = pending;
   return true;

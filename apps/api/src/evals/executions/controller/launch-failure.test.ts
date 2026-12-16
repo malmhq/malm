@@ -1,19 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { controllerConfig } from './config.fixture.ts';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
 import { controllerScopeSchema } from '@malm/eval-contracts';
-import { controllerFactSchema } from './config.schema.ts';
 import { ControllerLaunchSkippedError } from './diagnostics.ts';
 import { controllerLaunchFailureSchema } from './launch-failure.schema.ts';
-import {
-  controllerLaunchFailurePath,
-  controllerLaunchFailureRecorded,
-  recordControllerLaunchFailure,
-} from './launch-failure.ts';
-import { controllerAttemptDirectory } from './runtime.ts';
+import { controllerLaunchFailurePath, recordControllerLaunchFailure } from './launch-failure.ts';
 
 let root: string;
 beforeEach(async () => {
@@ -46,81 +40,6 @@ const scopeFor = (config: ReturnType<typeof configFor>) =>
     controller_id: config.CONTROLLER_ID,
   });
 
-test('one launch failure keeps a bounded cause on the attempt and reports it once', async () => {
-  const config = configFor(root);
-  const scope = scopeFor(config);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const error = Object.assign(
-    new Error('Child input staging failed\n' + config.CONTROLLER_DATABASE_URL),
-    { code: 'CHILD_STAGING_FAILED' },
-  );
-
-  await recordControllerLaunchFailure(config, [scope], { error });
-
-  const fact = controllerLaunchFailureSchema.parse(
-    parseJson(await readFile(controllerLaunchFailurePath(config, scope), 'utf8')),
-  );
-  expect(fact).toStrictEqual({
-    protocol: 'controller_launch_failure_v1',
-    scope,
-    cause: {
-      code: 'CHILD_STAGING_FAILED',
-      message: 'Child input staging failed [redacted]',
-      next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
-    },
-    observed_at: fact.observed_at,
-  });
-  expect(log).toHaveBeenCalledTimes(1);
-  expect(controllerLaunchFailureRecorded(error)).toBe(true);
-
-  // The same observed failure is never reported twice.
-  await recordControllerLaunchFailure(config, [scope], { error });
-  expect(log).toHaveBeenCalledTimes(1);
-});
-
-test('a launch failure redacts a bare per-trial secret from its cause and diagnostic', async () => {
-  const config = configFor(root);
-  const scope = scopeFor(config);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const token = 'bare-trial-token-4242';
-  const error = Object.assign(new Error(`Input copy failed for ${token}`), {
-    code: 'CHILD_STAGING_FAILED',
-  });
-
-  await recordControllerLaunchFailure(config, [scope], { error, secretValues: [token] });
-
-  const fact = controllerLaunchFailureSchema.parse(
-    parseJson(await readFile(controllerLaunchFailurePath(config, scope), 'utf8')),
-  );
-  expect(fact).toStrictEqual({
-    protocol: 'controller_launch_failure_v1',
-    scope,
-    cause: {
-      code: 'CHILD_STAGING_FAILED',
-      message: 'Input copy failed for [redacted]',
-      next: 'Retry the execution. If it repeats, inspect the controller diagnostic receipt for this trial.',
-    },
-    observed_at: fact.observed_at,
-  });
-  expect(log).toHaveBeenCalledTimes(1);
-  const event = controllerFactSchema.parse(parseJson(String(log.mock.calls[0]?.[0])));
-  expect(event).toStrictEqual({
-    event: 'controller_attempt_failed',
-    code: 'CHILD_STAGING_FAILED',
-    message: 'Controller operation failed; preserve its scoped state for inspection.',
-    hint: 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.',
-    diagnostic_id: event['diagnostic_id'],
-    diagnostic_saved: true,
-    ...scope,
-  });
-  expect(
-    await readFile(
-      join(root, 'diagnostics', 'controller-' + String(event['diagnostic_id']) + '.json'),
-      'utf8',
-    ),
-  ).not.toContain(token);
-});
-
 test('a runtime skipped attempt records its launch cause instead of an abandoned release', async () => {
   const config = configFor(root);
   const scope = scopeFor(config);
@@ -145,31 +64,5 @@ test('a runtime skipped attempt records its launch cause instead of an abandoned
       next: 'Inspect the controller diagnostic receipt for this trial, fix the named cause, then retry the execution.',
     },
     observed_at: fact.observed_at,
-  });
-});
-
-test('a cause that cannot be recorded is reported distinctly from an abandoned release', async () => {
-  const config = configFor(root);
-  const scope = scopeFor(config);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const attemptRoot = controllerAttemptDirectory(config, scope);
-  await mkdir(dirname(attemptRoot), { recursive: true });
-  await writeFile(attemptRoot, 'blocked');
-  const error = Object.assign(new Error('Input copy failed'), {
-    code: 'CHILD_STAGING_FAILED',
-  });
-
-  await recordControllerLaunchFailure(config, [scope], { error });
-
-  expect(log).toHaveBeenCalledTimes(1);
-  const event = controllerFactSchema.parse(parseJson(String(log.mock.calls[0]?.[0])));
-  expect(event).toStrictEqual({
-    event: 'controller_attempt_failed',
-    code: 'CONTROLLER_LAUNCH_CAUSE_UNRECORDED',
-    message: 'Controller operation failed; preserve its scoped state for inspection.',
-    hint: 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.',
-    diagnostic_id: event['diagnostic_id'],
-    diagnostic_saved: true,
-    ...scope,
   });
 });

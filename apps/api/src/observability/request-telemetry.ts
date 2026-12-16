@@ -34,10 +34,6 @@ const requestFinisher =
     }
     telemetry.finish(observation.span, { method, route, status }, { duration_ms, outcome });
     request.log.info({
-      timestamp: new Date().toISOString(),
-      severity: 'INFO',
-      service_name: 'malm-api',
-      service_version: process.env['OTEL_SERVICE_VERSION'] ?? 'development',
       ...(scope.success
         ? {
             organization_id: scope.data.orgId,
@@ -54,7 +50,6 @@ const requestFinisher =
       status,
       outcome,
       duration_ms,
-      request_id: request.id,
     });
   };
 

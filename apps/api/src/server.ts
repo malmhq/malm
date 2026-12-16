@@ -142,7 +142,10 @@ export const buildServers = async (options: ServerOptions) => {
       requestTimeout: 0,
       routerOptions: { maxParamLength: 128 },
       logger: options.logger ?? false,
-      logController: new LogController({ disableRequestLogging: true }),
+      logController: new LogController({
+        disableRequestLogging: true,
+        requestIdLogLabel: 'request_id',
+      }),
       trustProxy: false,
     });
     app.addHook('onRoute', (route) => {
