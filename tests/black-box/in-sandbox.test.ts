@@ -90,6 +90,22 @@ describe('inside the sandbox', () => {
     });
   });
 
+  test('2a.1 a scenario setup script that writes a file the requirement checks passes', async () => {
+    const run = await runEval('setup-script', () => Promise.resolve(['prepare.sh']));
+    expect(run.outcome).toStrictEqual(passed);
+  });
+
+  test('2a.2 a scenario setup script that exits 127 fails the trial and names the cause', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'setup-script-fails', () =>
+      Promise.resolve(['prepare.sh']),
+    );
+    const execution = await executeEval(stack.account, evaluation);
+    const watch = await watchExecution(stack.account, execution);
+    expect(watch.code).not.toBe(0);
+    expect(watch.stdout).toContain('Scenario setup failed');
+    expect(watch.stdout).toContain('was not found in the sandbox');
+  });
+
   test('2a.3 a CLI eval from a downloaded native executable passes on local Docker', async () => {
     const run = await runEval('download-native', useDownloadedJq);
     expect(run.outcome).toStrictEqual(passed);
