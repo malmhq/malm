@@ -1,5 +1,7 @@
 """Any Harbor environment loads by name behind Malm's provider contract."""
 
+import re
+import sys
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -9,6 +11,7 @@ spec = spec_from_file_location('malm_providers', Path(__file__).parent.parent / 
 registry = module_from_spec(spec)
 spec.loader.exec_module(registry)
 shared = registry.load_settings()
+PROFILES = Path(__file__).parents[6] / 'packages/contracts/src/sandbox-profiles.ts'
 
 
 class GenericEnvironmentTest(unittest.TestCase):
@@ -51,6 +54,22 @@ class GenericEnvironmentTest(unittest.TestCase):
     def test_an_unknown_environment_is_a_typed_error(self):
         with self.assertRaises(shared.ProviderError):
             registry.load_provider('no-such-sandbox')
+
+    def test_every_profile_provider_loads_with_its_sdk_importable(self):
+        table = re.search(r'sandboxProviderNames = \[(.*?)\] as const', PROFILES.read_text(), re.S)
+        names = [name for name in re.findall(r"'([^']+)'", table.group(1)) if name != 'docker']
+        self.assertGreater(len(names), 10)
+        for name in names:
+            with self.subTest(provider=name):
+                environment = registry.load_provider(name).Environment
+                # Harbor sets a module's _HAS_* flag false when its SDK import fails, and only raises later.
+                missing = [
+                    f'{cls.__module__}.{flag}'
+                    for cls in environment.__mro__
+                    for flag, value in vars(sys.modules.get(cls.__module__, object)).items()
+                    if flag.startswith('_HAS_') and value is False
+                ]
+                self.assertEqual(missing, [])
 
 
 if __name__ == '__main__':

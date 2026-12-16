@@ -183,7 +183,7 @@ for (const [source, name] of [
     resolve(runtime, 'evidence', name),
   );
 }
-for (const file of ['package.json', 'package-lock.json']) {
+for (const file of ['package.json', 'package-lock.json', 'harbor-constraints.txt']) {
   await copyFile(resolve(root, `apps/evals/deployment/${file}`), resolve(output, file));
 }
 const files = await readdir(output, { recursive: true, withFileTypes: true });

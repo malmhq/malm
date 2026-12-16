@@ -1,0 +1,2 @@
+# Harbor 0.22.0 declares daytona>=0.192.0 with no ceiling; daytona 2.x renamed the names Harbor imports.
+daytona==0.241.0

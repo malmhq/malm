@@ -8,11 +8,11 @@ ENV MALM_HOME=/opt/malm HOME=/tmp PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/malm/eval
 RUN apt-get update && apt-get install -y --no-install-recommends tini=0.19.0-1+b3 \
     && rm -rf /var/lib/apt/lists/*
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json harbor-constraints.txt ./
 RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && rm -rf /tmp/.npm /usr/local/lib/node_modules/npm \
     && python -m venv /opt/malm/runtime/harbor-0.22.0/.venv \
-    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[daytona,modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1 \
+    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir -c harbor-constraints.txt 'harbor[daytona,modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1 \
     && find /opt/malm/runtime/harbor-0.22.0/.venv -type f -name '.env*' -delete
 
 ARG MALM_EVAL_RELEASE_SHA256
@@ -35,7 +35,7 @@ for name, expected in json.loads(manifest)["files"].items():
         assert hashlib.file_digest(body, "sha256").hexdigest() == expected["sha256"]
 PY
 
-RUN chmod -R a+rX,a-w dist build-manifest.json build-manifest.sha256 package.json package-lock.json
+RUN chmod -R a+rX,a-w dist build-manifest.json build-manifest.sha256 package.json package-lock.json harbor-constraints.txt
 
 USER 2000:2000
 RUN node --input-type=module - <<'JS'
