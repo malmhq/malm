@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { readResultGrades } from './selection/read.ts';
 import type { readResultTrials } from './selection/read.ts';
@@ -38,9 +40,7 @@ const findTrialConfig = (execution: Execution, trial: RecordedTrial) => {
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   const agent = execution.config.agents.trials[trial.coding_agent_index];
   if (trial.execution_id !== execution.execution_id || !scenario || !agent) {
-    throw new Error(
-      'A trial does not match its saved execution configuration. Restore the original records; do not omit the trial from scoring.',
-    );
+    throw new EvaluationError(resultsErrors.trialDiffersFromConfiguration());
   }
   return { scenario, agent };
 };
@@ -82,9 +82,7 @@ const assertGradeBelongsToTrial = (
     grade &&
     (grade.execution_id !== execution.execution_id || grade.trial_id !== trial.trial_id)
   ) {
-    throw new Error(
-      'A saved grade belongs to another trial. Restore the correct grade association before reading scenario results.',
-    );
+    throw new EvaluationError(resultsErrors.gradeOtherTrial());
   }
 };
 
@@ -97,9 +95,7 @@ const assertGradeMatchesScenario = (grade: AcceptedGrade | null, scenario: Scena
         scenario.expectations ?? [],
       ))
   ) {
-    throw new Error(
-      'Grade requirements differ from the saved scenario. Regrade using the original execution configuration before reading its result.',
-    );
+    throw new EvaluationError(resultsErrors.gradeRequirementsDiffer());
   }
 };
 

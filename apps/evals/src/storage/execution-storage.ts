@@ -1,3 +1,6 @@
+import { EvaluationError, describeExecutionError, evalErrors } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import {
   type EvalAuthMethod,
   type EvalConfig,
@@ -13,9 +16,7 @@ import { mkdir, readFile, readdir, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { parseJson } from '@malm/contracts';
 
-import { describeExecutionError, evalErrors, EvaluationError } from '../execution/errors.ts';
 import type { z } from 'zod';
 import { preallocatedDirectorySchema, type DirectoryCreation } from './execution-storage.schema.ts';
 import { atomicFile, durableDirectory, syncDirectory } from './io/atomic-file.ts';
@@ -28,9 +29,7 @@ export const evaluationRoot = (evaluationId: string): string => {
     evaluationId === '..' ||
     /[/\\\0]/u.test(evaluationId)
   ) {
-    throw new Error(
-      'Evaluation ID must be one folder name without slashes or control characters. Correct evaluation_id in eval.json before accessing evaluation storage.',
-    );
+    throw new EvaluationError(storageErrors.evaluationIdInvalid());
   }
   return join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations', evaluationId);
 };
@@ -46,7 +45,7 @@ export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise
   if (previous) {
     const saved = runRecordSchema.parse(parseJson(previous));
     if (saved.redaction_sha256?.some((hash) => !parsed.redaction_sha256?.includes(hash))) {
-      throw new Error('Execution redaction fingerprints cannot be removed.');
+      throw new InvariantError('Execution redaction fingerprints cannot be removed.');
     }
     const immutable = [
       'execution_id',
@@ -60,9 +59,7 @@ export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise
       'created_at',
     ] as const;
     if (immutable.some((key) => !isDeepStrictEqual(saved[key], parsed[key]))) {
-      throw new Error(
-        'Execution inputs are immutable. Start a new execution for a different configuration, candidate or trial matrix.',
-      );
+      throw new EvaluationError(storageErrors.executionInputsImmutable());
     }
   }
   await atomicFile(path, `${JSON.stringify(parsed, null, 2)}\n`, true);
@@ -113,7 +110,7 @@ const claimPreallocatedDirectory = async (
   try {
     const actual = await folder.stat({ bigint: true });
     if (!(await isVerifiedEmptyFilesystem(actual, identity, directory))) {
-      throw new Error(
+      throw new InvariantError(
         'Preallocated execution directory must be the verified private empty filesystem.',
       );
     }
@@ -176,7 +173,7 @@ const newExecutionId = (input: CreateEvalRunInput) =>
 
 const prepareRunDirectory = async (directory: string, input: CreateEvalRunInput) => {
   if (!isAbsolute(directory)) {
-    throw new Error('Execution workspace must be an absolute path.');
+    throw new InvariantError('Execution workspace must be an absolute path.');
   }
   await durableDirectory(dirname(directory));
   if (input.assignment?.preallocated_directory) {
@@ -216,9 +213,7 @@ export const readRunRecord = async (directory: string): Promise<EvalRunRecord> =
   try {
     return runRecordSchema.parse(parseJson(source));
   } catch {
-    throw new Error(
-      `Execution record ${path} is invalid JSON or does not match the current execution schema. Preserve the file for diagnosis; do not overwrite historical results by rerunning setup.`,
-    );
+    throw new EvaluationError(storageErrors.executionRecordInvalid(path));
   }
 };
 
@@ -247,7 +242,7 @@ const readStoredRun = async (directory: string, evaluationId: string) => {
     return null;
   }
   if (record.execution_id !== basename(directory) || record.evaluation_id !== evaluationId) {
-    throw new Error('Saved execution identity does not match its storage location.');
+    throw new EvaluationError(storageErrors.executionIdentityMismatch());
   }
   return { directory, record };
 };
@@ -255,7 +250,7 @@ const readStoredRun = async (directory: string, evaluationId: string) => {
 /** Locate one retained run without requiring its original workspace. */
 export const findEvalRun = async (executionId: string) => {
   if (!runRecordSchema.shape.execution_id.safeParse(executionId).success) {
-    throw new Error('Use an exact saved execution ID.');
+    throw new EvaluationError(storageErrors.executionIdNotExact());
   }
   const root = join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations');
   const entries = await readdir(root, { withFileTypes: true }).catch(
@@ -278,10 +273,10 @@ export const findEvalRun = async (executionId: string) => {
   }
   const match = matches[0];
   if (matches.length !== 1 || !match) {
-    throw new Error(
+    throw new EvaluationError(
       matches.length
-        ? 'Execution ID matches multiple evaluations.'
-        : `Execution ${executionId} was not found.`,
+        ? storageErrors.executionIdAmbiguous()
+        : storageErrors.executionNotFound(executionId),
     );
   }
   return match;

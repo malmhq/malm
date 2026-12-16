@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { resultsErrors } from '../../../errors.ts';
 import { sha256, parseJson } from '@malm/contracts';
 import type { z } from 'zod';
 import { reader } from '../../../../supervision/capture/files.ts';
@@ -11,7 +13,7 @@ export const frozenAttempt = (capture: Capture): Attempt => {
     attempt.trial_id !== capture.entry.trial_id ||
     attempt.attempt !== capture.entry.attempt
   ) {
-    throw new Error('Analysis source attempt differs from its frozen result entry.');
+    throw new EvaluationError(resultsErrors.sourceAttemptDiffers());
   }
   return attempt;
 };
@@ -28,7 +30,7 @@ export const inventoryReader =
     const declared = inventory.find((file) => file.path === path);
     const body = declared && (await files.read(path));
     if (!declared || !body || body.length !== declared.bytes || sha256(body) !== declared.sha256) {
-      throw new Error('Analysis source bytes differ from the acknowledged inventory.');
+      throw new EvaluationError(resultsErrors.sourceBytesDiffer());
     }
     return body;
   };

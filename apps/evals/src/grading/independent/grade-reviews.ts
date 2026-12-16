@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { z } from 'zod';
 import { readFile } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
@@ -84,7 +86,7 @@ const gradeSelectedReview = async (
     !attemptBelongsToTrial(context, attempt, selected) ||
     !attemptMatchesExpectation(attempt, expectation, frozen.snapshot.sha256)
   ) {
-    throw new Error('The selected review belongs to different task inputs.');
+    throw new EvaluationError(gradingErrors.selectedReviewOtherInputs());
   }
   const validated = await validateReviewAgainstManifest(
     JSON.stringify(attempt.judgment),

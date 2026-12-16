@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
 import { open, readFile, unlink } from 'node:fs/promises';
 import { v4 as randomUUID } from 'uuid';
 import { join } from 'node:path';
@@ -17,9 +19,7 @@ export const lockEvalRun = async (
     try {
       const owner = await inspectRunOwner(directory);
       if (owner !== 'stopped') {
-        throw new Error(
-          'Recovery requires a retained execution lock with a confirmed stopped owner.',
-        );
+        throw new EvaluationError(storageErrors.lockRecoveryUnconfirmed());
       }
       await unlink(path);
       return await lockEvalRun(directory);
@@ -29,9 +29,7 @@ export const lockEvalRun = async (
   }
   const file = await open(path, 'wx', 0o600).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'EEXIST') {
-      throw new Error(
-        `This execution is already active. If its process was interrupted, verify it has stopped before removing ${path}.`,
-      );
+      throw new EvaluationError(storageErrors.executionActive(path));
     }
     throw error;
   });

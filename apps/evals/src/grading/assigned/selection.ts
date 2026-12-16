@@ -1,6 +1,6 @@
+import { InvariantError, parseJson } from '@malm/contracts';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
-import { parseJson } from '@malm/contracts';
 import { runRecordSchema, trialRecordSchema, trialForId } from '@malm/eval-contracts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
@@ -53,7 +53,9 @@ const loadTrialAttempt = async (directory: string, run: Run, assignment: Assignm
   const bytes = await readFile(await resolveEvidencePath(directory, path));
   const trial = trialRecordSchema.parse(parseJson(bytes.toString('utf8')));
   if (!isTerminalAttempt({ bytes, trial }, run, assignment)) {
-    throw new Error('Assigned grading requires the exact terminal trial attempt snapshot.');
+    throw new InvariantError(
+      'Assigned grading requires the exact terminal trial attempt snapshot.',
+    );
   }
   return { assignment, trial };
 };
@@ -65,13 +67,13 @@ export const loadAssignedTrials = async (
 ) => {
   const work = assignedGradingSchema.parse(input);
   if (!isAbsolute(directory)) {
-    throw new Error('Assigned grading requires an absolute saved execution directory.');
+    throw new InvariantError('Assigned grading requires an absolute saved execution directory.');
   }
   signal?.throwIfAborted();
   const source = await readFile(await resolveEvidencePath(directory, 'execution.json'));
   const run = runRecordSchema.parse(parseJson(source.toString('utf8')));
   if (!isFinalizedExecution(source, run, work)) {
-    throw new Error('Assigned grading requires the exact finalized execution snapshot.');
+    throw new InvariantError('Assigned grading requires the exact finalized execution snapshot.');
   }
   const selected = [];
   for (const assignment of work.trials) {

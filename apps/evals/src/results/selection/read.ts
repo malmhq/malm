@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import { gradeSchema, type EvalRunRecord, type TrialRecord } from '@malm/eval-contracts';
@@ -25,7 +27,7 @@ export const readResultTrials = async (
     pinned.length !== expected.length ||
     pinned.some((trial) => !expected.some((entry) => entry.trial_id === trial.trial_id))
   ) {
-    throw new Error('A result revision requires a complete selection from a finalized execution.');
+    throw new EvaluationError(resultsErrors.revisionNeedsCompleteSelection());
   }
   return readTrialRecords(directory, pinned);
 };
@@ -64,7 +66,7 @@ export const readResultGrades = async (
     active: false,
   });
   if (source.status !== 'available' || !belongsToAttempt(source.data, id, context)) {
-    throw new Error('The pinned grade is unavailable or belongs to another task attempt.');
+    throw new EvaluationError(resultsErrors.pinnedGradeUnavailable());
   }
   return { latest: source, revisions: [source] };
 };

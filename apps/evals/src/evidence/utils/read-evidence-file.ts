@@ -7,22 +7,25 @@ import type { evidenceSourceSchema } from './read-evidence-file.schema.ts';
 
 export type EvidenceSource<T> = z.infer<ReturnType<typeof evidenceSourceSchema<z.ZodType<T>>>>;
 
+/** Signals that an evidence path escapes the execution directory; handled in this file. */
+class OutsideRunError extends Error {}
+
 export const resolveEvidencePath = async (
   executionDirectory: string,
   path: string,
 ): Promise<string> => {
   const root = await realpath(executionDirectory);
   if (isAbsolute(path)) {
-    throw new Error('outside_run');
+    throw new OutsideRunError();
   }
   const lexical = relative(root, resolve(root, path));
   if (lexical === '..' || lexical.startsWith(`..${sep}`)) {
-    throw new Error('outside_run');
+    throw new OutsideRunError();
   }
   const target = await realpath(resolve(root, path));
   const resolved = relative(root, target);
   if (resolved === '..' || resolved.startsWith(`..${sep}`) || isAbsolute(resolved)) {
-    throw new Error('outside_run');
+    throw new OutsideRunError();
   }
   return target;
 };
@@ -31,7 +34,7 @@ export const resolveEvidencePath = async (
 const maximumEvidenceBytes = 64 * 1024 * 1024;
 
 const unreadableSource = (error: unknown, path: string, active: boolean): EvidenceSource<never> => {
-  if (error instanceof Error && error.message === 'outside_run') {
+  if (error instanceof OutsideRunError) {
     return { status: 'unavailable', path, reason: 'outside_run' };
   }
   const missing = enoentErrorSchema.safeParse(error).success;
