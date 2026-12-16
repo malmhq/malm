@@ -56,7 +56,7 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
     'malm eval execute --evaluation EVAL_ID --receipt receipt.json',
     '```',
     '',
-    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval). If the run uses a Claude plan login, \`--dry-run\` also warns that these runs count against plan usage limits.`,
+    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval). If the run uses a Claude plan login, \`--dry-run\` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.`,
     '',
     ...(profile.credentials.length > 1
       ? [
@@ -69,7 +69,7 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
 
 /** The no-warning case, stated from the same facts `sandboxFactWarnings` reads. */
 const keptOutWarning = (profile: SandboxProfile): string[] => [
-  `Malm has no warning for this provider: it keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
+  `The provider itself adds no warning, so the Claude plan login warning is the only one a dry run can print. Malm keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
   '',
   'Malm copies your model key into the provider’s own secret store before the first run. A provider caps a project’s secrets, and a full project fails the run with `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.',
 ];
