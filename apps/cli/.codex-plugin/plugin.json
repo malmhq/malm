@@ -1,6 +1,6 @@
 {
   "name": "malm",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Skills for setting up the Malm CLI and authoring, running and inspecting Malm evaluations.",
   "author": {
     "name": "Malm",

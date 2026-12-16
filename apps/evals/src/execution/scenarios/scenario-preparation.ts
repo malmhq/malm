@@ -129,6 +129,8 @@ const writeEntry = async (entry: PreparationEntry, locations: PreparationLocatio
       await mkdir(saved, { recursive: true, mode: 0o700 });
     }
     await mkdir(staged, { recursive: true, mode: entry.mode });
+    // The controller's umask masks mkdir/writeFile modes; the sandbox user needs the intended ones.
+    await chmod(staged, entry.mode);
     return;
   }
   if (locations.retain) {
@@ -137,6 +139,7 @@ const writeEntry = async (entry: PreparationEntry, locations: PreparationLocatio
   }
   await mkdir(dirname(staged), { recursive: true, mode: 0o755 });
   await writeFile(staged, entry.bytes, { mode: entry.mode });
+  await chmod(staged, entry.mode);
 };
 
 // Harbor bind-mounts agent logs, so setup output survives even if setup fails

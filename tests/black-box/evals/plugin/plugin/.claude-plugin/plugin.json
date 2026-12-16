@@ -1,0 +1,5 @@
+{
+  "name": "canary-phrase",
+  "version": "1.0.0",
+  "description": "A skill whose phrase a trial writes to a file."
+}
