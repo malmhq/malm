@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BuildOptions } from 'esbuild';
+import { z } from 'zod';
 
 /**
  * esbuild options shared by the API and controller bundles.
@@ -21,10 +23,22 @@ export const bundleOptions = (root: string): BuildOptions => ({
     '@malm/contracts': resolve(root, 'packages/contracts/src/index.ts'),
     '@malm/eval-contracts': resolve(root, 'packages/eval-contracts/src/index.ts'),
   },
+  // The root package carries the release version.
+  define: {
+    MALM_VERSION: JSON.stringify(
+      z
+        .object({ version: z.string().min(1) })
+        .parse(JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))).version,
+    ),
+  },
   banner: {
     js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
   },
 });
 
 /** The controller process entries bundled into the controller archive. */
-export const controllerEntries = ['evals/executions/controller/main'];
+export const controllerEntries = [
+  'evals/executions/controller/main',
+  'observability/instrument',
+  'operations/readiness',
+];

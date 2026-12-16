@@ -11,6 +11,7 @@ import {
   controllerErrorMessageSchema,
 } from './launch-failure.schema.ts';
 import { saveControllerFact } from './state.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 // Operational diagnostics only: 32 receipts / 4 MiB. Native evidence is never rotated.
 const recent = new Map<string, { id: string; first: string; last: string; count: number }>();
@@ -227,22 +228,18 @@ const defaultEvent = (scope: ReportScope | undefined) =>
       : 'controller_action_failed'
     : 'controller_iteration_failed';
 
-const stableReportCode = (error: unknown, event: string) => {
+const stableReportCode = (error: unknown) => {
   if (error instanceof ApiError || error instanceof ControllerOperationError) {
     return error.code;
   }
-  return event === 'controller_metrics_start_failed'
-    ? 'CONTROLLER_METRICS_UNAVAILABLE'
-    : 'CONTROLLER_OPERATION_FAILED';
+  return 'CONTROLLER_OPERATION_FAILED';
 };
 
-const reportMessage = (error: unknown, event: string) => {
+const reportMessage = (error: unknown) => {
   if (error instanceof ApiError) {
     return error.message;
   }
-  return event === 'controller_metrics_start_failed'
-    ? 'Controller metrics could not start; execution coordination continues.'
-    : 'Controller operation failed; preserve its scoped state for inspection.';
+  return 'Controller operation failed; preserve its scoped state for inspection.';
 };
 
 const diagnosticCauses = (
@@ -319,25 +316,25 @@ export const reportControllerError = async (
     scope: report.scope,
     causes,
   });
-  console.error(
-    JSON.stringify({
-      event,
-      code: stableReportCode(error, event),
-      message: reportMessage(error, event),
-      hint: saved
-        ? 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.'
-        : 'The private diagnostic could not be saved. Check controller state storage and permissions; preserve existing work.',
-      diagnostic_id: diagnosticId,
-      diagnostic_saved: saved,
-      ...(repeated
-        ? {
-            first_observed_at: repeated.first,
-            observed_at: repeated.last,
-            occurrences: repeated.count,
-          }
-        : {}),
-      controller_id: config.CONTROLLER_ID,
-      ...report.scope,
-    }),
-  );
+  controllerLogger.error({
+    event,
+    code: stableReportCode(error),
+    message: reportMessage(error),
+    hint: saved
+      ? 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.'
+      : 'The private diagnostic could not be saved. Check controller state storage and permissions; preserve existing work.',
+    diagnostic_id: diagnosticId,
+    diagnostic_saved: saved,
+    ...(repeated
+      ? {
+          first_observed_at: repeated.first,
+          observed_at: repeated.last,
+          occurrences: repeated.count,
+        }
+      : {}),
+    controller_id: config.CONTROLLER_ID,
+    ...(report.scope
+      ? { ...report.scope, org_id: undefined, organization_id: report.scope.org_id }
+      : {}),
+  });
 };

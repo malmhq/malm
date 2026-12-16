@@ -22,6 +22,7 @@ import {
   releasedAttemptRowSchema,
 } from './release-replaced.schema.ts';
 import { pendingControllerRecoveries } from './work.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 type Action = z.infer<typeof controllerExecutionActionSchema>;
 
@@ -142,15 +143,14 @@ const endReplacedExecution = async (loop: ControllerLoop, action: Action) => {
   );
   await removeExecutionResources(loop, action);
   await settleReplacedExecution(pool, action);
-  console.error(
-    JSON.stringify({
-      event: 'controller_release_replaced',
-      ...controllerReleaseReplacedCause,
-      execution_id: action.scope.execution_id,
-      artifact_sha256: action.artifact_sha256,
-      controller_id: config.CONTROLLER_ID,
-    }),
-  );
+  controllerLogger.error({
+    event: 'controller_release_replaced',
+    ...controllerReleaseReplacedCause,
+    organization_id: action.scope.org_id,
+    execution_id: action.scope.execution_id,
+    artifact_sha256: action.artifact_sha256,
+    controller_id: config.CONTROLLER_ID,
+  });
 };
 
 /** True only when the pinned release is not installed in this controller's image. */

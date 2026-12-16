@@ -3,7 +3,8 @@ import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
-import { createRuntimeTelemetry } from './observability/telemetry.ts';
+import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
+import { createTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { loadSecretCipher } from './secrets/encryption.ts';
@@ -20,7 +21,7 @@ const browserReport = reportBrowserAccess({
   hasOrganization: builtInAuth.hasOrganization,
 });
 const builtInSignInOrigins = [new URL(config.BETTER_AUTH_URL).origin];
-const telemetry = createRuntimeTelemetry('malm-api');
+const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,
@@ -55,7 +56,7 @@ const servers = await buildServers({
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
   localPlanSecrets: config.LOCAL_PLAN_SECRETS === '1',
-  logger: true,
+  logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
   publication: { bucket: config.S3_PUBLICATION_BUCKET },
   browserReport,
@@ -63,7 +64,7 @@ const servers = await buildServers({
 const close = async () => {
   await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
   await builtInAuth.close();
-  await telemetry.shutdown();
+  await telemetry.shutdown().catch(() => undefined);
   store.close();
   await pool.$client.end();
 };

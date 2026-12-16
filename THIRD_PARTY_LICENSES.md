@@ -41,20 +41,53 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @fastify/fast-json-stringify-compiler | 5.1.1 | MIT |
 | apps/api/deployment | @fastify/forwarded | 3.1.2 | MIT |
 | apps/api/deployment | @fastify/merge-json-schemas | 0.2.2 | MIT |
+| apps/api/deployment | @fastify/otel | 1.0.3 | MIT |
 | apps/api/deployment | @fastify/proxy-addr | 5.1.2 | MIT |
+| apps/api/deployment | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
+| apps/api/deployment | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
+| apps/api/deployment | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
+| apps/api/deployment | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | apps/api/deployment | @noble/ciphers | 2.4.0 | MIT |
 | apps/api/deployment | @noble/hashes | 2.4.0 | MIT |
 | apps/api/deployment | @opentelemetry/api | 1.10.0 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/configuration | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/core | 3.1.1 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-logs-otlp-grpc | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-logs-otlp-http | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-logs-otlp-proto | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-metrics-otlp-grpc | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-metrics-otlp-http | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-metrics-otlp-proto | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-prometheus | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-trace-otlp-grpc | 0.301.2 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/exporter-trace-otlp-http | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-trace-otlp-proto | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/exporter-zipkin | 3.1.1 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/instrumentation | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/instrumentation-http | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/instrumentation-pg | 0.78.0 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/otlp-exporter-base | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/otlp-grpc-exporter-base | 0.301.2 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/otlp-transformer | 0.301.2 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/propagator-b3 | 3.1.1 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/resources | 3.1.1 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/sdk-logs | 3.1.1 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/sdk-node | 0.301.2 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/semantic-conventions | 1.45.0 | Apache-2.0 |
+| apps/api/deployment | @opentelemetry/sql-common | 0.43.1 | Apache-2.0 |
 | apps/api/deployment | @pinojs/redact | 0.4.0 | MIT |
+| apps/api/deployment | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/base64 | 1.1.2 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/codegen | 2.0.5 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/fetch | 1.1.1 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/float | 1.0.2 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/path | 1.1.2 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
+| apps/api/deployment | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
 | apps/api/deployment | @smithy/core | 3.41.1 | Apache-2.0 |
 | apps/api/deployment | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 |
 | apps/api/deployment | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 |
@@ -62,21 +95,32 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @smithy/signature-v4 | 5.7.5 | Apache-2.0 |
 | apps/api/deployment | @smithy/types | 4.20.0 | Apache-2.0 |
 | apps/api/deployment | @standard-schema/spec | 1.1.0 | MIT |
+| apps/api/deployment | @types/node | 26.6.12 | MIT |
+| apps/api/deployment | @types/pg | 8.15.6 | MIT |
+| apps/api/deployment | @types/pg-pool | 2.0.7 | MIT |
 | apps/api/deployment | abstract-logging | 2.0.1 | MIT |
 | apps/api/deployment | agent-base | 6.0.2 | MIT |
 | apps/api/deployment | ajv | 8.20.0 | MIT |
 | apps/api/deployment | ajv-formats | 3.0.1 | MIT |
+| apps/api/deployment | ansi-regex | 5.0.1 | MIT |
+| apps/api/deployment | ansi-styles | 4.3.0 | MIT |
 | apps/api/deployment | asynckit | 0.4.0 | MIT |
 | apps/api/deployment | atomic-sleep | 1.0.0 | MIT |
 | apps/api/deployment | avvio | 9.3.1 | MIT |
 | apps/api/deployment | axios | 1.21.1 | MIT |
+| apps/api/deployment | balanced-match | 4.0.4 | MIT |
 | apps/api/deployment | base64-js | 1.5.1 | MIT |
 | apps/api/deployment | better-auth | 1.7.29 | MIT |
 | apps/api/deployment | better-call | 1.4.6 | MIT |
 | apps/api/deployment | bowser | 2.15.1 | MIT |
+| apps/api/deployment | brace-expansion | 5.1.5 | MIT |
 | apps/api/deployment | buffer | 5.6.0 | MIT |
 | apps/api/deployment | call-bind-apply-helpers | 1.0.2 | MIT |
 | apps/api/deployment | canonicalize | 5.1.0 | Apache-2.0 |
+| apps/api/deployment | cjs-module-lexer | 2.3.0 | MIT |
+| apps/api/deployment | cliui | 8.0.1 | ISC |
+| apps/api/deployment | color-convert | 2.0.1 | MIT |
+| apps/api/deployment | color-name | 1.1.4 | MIT |
 | apps/api/deployment | combined-stream | 1.0.8 | MIT |
 | apps/api/deployment | cookie | 2.0.1 | MIT |
 | apps/api/deployment | debug | 4.4.3 | MIT |
@@ -86,10 +130,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | drizzle-orm | 0.45.4 | Apache-2.0 |
 | apps/api/deployment | drizzle-zod | 0.8.3 | Apache-2.0 |
 | apps/api/deployment | dunder-proto | 1.0.1 | MIT |
+| apps/api/deployment | emoji-regex | 8.0.0 | MIT |
 | apps/api/deployment | es-define-property | 1.0.1 | MIT |
 | apps/api/deployment | es-errors | 1.3.0 | MIT |
+| apps/api/deployment | es-module-lexer | 3.0.6 | MIT |
 | apps/api/deployment | es-object-atoms | 1.1.2 | MIT |
 | apps/api/deployment | es-set-tostringtag | 2.1.0 | MIT |
+| apps/api/deployment | escalade | 3.2.0 | MIT |
 | apps/api/deployment | events | 3.3.0 | MIT |
 | apps/api/deployment | fast-decode-uri-component | 1.0.1 | MIT |
 | apps/api/deployment | fast-deep-equal | 3.1.3 | MIT |
@@ -102,7 +149,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | find-my-way | 9.10.0 | MIT |
 | apps/api/deployment | follow-redirects | 1.16.2 | MIT |
 | apps/api/deployment | form-data | 4.0.6 | MIT |
+| apps/api/deployment | forwarded-parse | 2.2.0 | MIT |
 | apps/api/deployment | function-bind | 1.1.2 | MIT |
+| apps/api/deployment | get-caller-file | 2.0.5 | ISC |
 | apps/api/deployment | get-intrinsic | 1.3.0 | MIT |
 | apps/api/deployment | get-proto | 1.0.1 | MIT |
 | apps/api/deployment | gopd | 1.2.0 | MIT |
@@ -111,16 +160,22 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | hasown | 2.0.4 | MIT |
 | apps/api/deployment | https-proxy-agent | 5.0.1 | MIT |
 | apps/api/deployment | ieee754 | 1.2.1 | BSD-3-Clause |
+| apps/api/deployment | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | apps/api/deployment | inherits | 2.0.4 | ISC |
 | apps/api/deployment | ipaddr.js | 2.5.0 | MIT |
+| apps/api/deployment | is-fullwidth-code-point | 3.0.0 | MIT |
 | apps/api/deployment | jose | 6.2.19 | MIT |
 | apps/api/deployment | json-schema-ref-resolver | 3.0.1 | MIT |
 | apps/api/deployment | json-schema-traverse | 1.0.0 | MIT |
 | apps/api/deployment | kysely | 0.29.9 | MIT |
 | apps/api/deployment | light-my-request | 6.8.0 | BSD-3-Clause |
+| apps/api/deployment | lodash.camelcase | 4.3.0 | MIT |
+| apps/api/deployment | long | 5.3.2 | Apache-2.0 |
 | apps/api/deployment | math-intrinsics | 1.1.0 | MIT |
 | apps/api/deployment | mime-db | 1.52.0 | MIT |
 | apps/api/deployment | mime-types | 2.1.35 | MIT |
+| apps/api/deployment | minimatch | 11.0.13 | BlueOak-1.0.0 |
+| apps/api/deployment | module-details-from-path | 1.0.4 | MIT |
 | apps/api/deployment | ms | 2.1.3 | MIT |
 | apps/api/deployment | nanostores | 1.5.5 | MIT |
 | apps/api/deployment | oauth4webapi | 3.8.9 | MIT |
@@ -141,11 +196,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | postgres-date | 1.0.7 | MIT |
 | apps/api/deployment | postgres-interval | 1.2.0 | MIT |
 | apps/api/deployment | process-warning | 5.1.1 | MIT |
+| apps/api/deployment | protobufjs | 7.6.6 | BSD-3-Clause |
 | apps/api/deployment | proxy-from-env | 2.1.0 | MIT |
 | apps/api/deployment | quick-format-unescaped | 4.0.4 | MIT |
 | apps/api/deployment | readable-stream | 3.6.2 | MIT |
 | apps/api/deployment | real-require | 1.0.0 | MIT |
+| apps/api/deployment | require-directory | 2.1.1 | MIT |
 | apps/api/deployment | require-from-string | 2.0.2 | MIT |
+| apps/api/deployment | require-in-the-middle | 8.0.1 | MIT |
 | apps/api/deployment | ret | 0.5.1 | MIT |
 | apps/api/deployment | reusify | 1.1.0 | MIT |
 | apps/api/deployment | rfdc | 1.4.1 | MIT |
@@ -160,12 +218,20 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | split2 | 4.2.0 | ISC |
 | apps/api/deployment | stream-browserify | 3.0.0 | MIT |
 | apps/api/deployment | string_decoder | 1.3.0 | MIT |
+| apps/api/deployment | string-width | 4.2.3 | MIT |
+| apps/api/deployment | strip-ansi | 6.0.1 | MIT |
 | apps/api/deployment | thread-stream | 4.2.0 | MIT |
 | apps/api/deployment | toad-cache | 3.7.4 | MIT |
 | apps/api/deployment | tslib | 2.9.1 | 0BSD |
+| apps/api/deployment | undici-types | 8.9.0 | MIT |
 | apps/api/deployment | util-deprecate | 1.0.2 | MIT |
 | apps/api/deployment | uuid | 14.0.3 | MIT |
+| apps/api/deployment | wrap-ansi | 7.0.0 | MIT |
 | apps/api/deployment | xtend | 4.0.2 | MIT |
+| apps/api/deployment | y18n | 5.0.8 | ISC |
+| apps/api/deployment | yaml | 2.9.1 | ISC |
+| apps/api/deployment | yargs | 17.7.3 | MIT |
+| apps/api/deployment | yargs-parser | 21.1.1 | ISC |
 | apps/api/deployment | zod | 4.6.7 | MIT |
 | apps/evals/deployment | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
 | apps/evals/deployment | @visulima/redact | 5.0.0 | MIT |
@@ -280,25 +346,58 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @fastify/fast-json-stringify-compiler | 5.1.1 | MIT |
 | pnpm workspace | @fastify/forwarded | 3.1.2 | MIT |
 | pnpm workspace | @fastify/merge-json-schemas | 0.2.2 | MIT |
+| pnpm workspace | @fastify/otel | 1.0.3 | MIT |
 | pnpm workspace | @fastify/proxy-addr | 5.1.2 | MIT |
+| pnpm workspace | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
+| pnpm workspace | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
+| pnpm workspace | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | pnpm workspace | @jridgewell/resolve-uri | 3.1.2 | MIT |
 | pnpm workspace | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | pnpm workspace | @jridgewell/trace-mapping | 0.3.31 | MIT |
+| pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | pnpm workspace | @napi-rs/keyring | 2.1.2 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
 | pnpm workspace | @opentelemetry/api | 1.10.0 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/configuration | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/core | 3.1.1 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-logs-otlp-grpc | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-logs-otlp-http | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-logs-otlp-proto | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-metrics-otlp-grpc | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-metrics-otlp-http | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-metrics-otlp-proto | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-prometheus | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-trace-otlp-grpc | 0.301.2 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/exporter-trace-otlp-http | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-trace-otlp-proto | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/exporter-zipkin | 3.1.1 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/instrumentation | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/instrumentation-http | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/instrumentation-pg | 0.78.0 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/otlp-exporter-base | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/otlp-grpc-exporter-base | 0.301.2 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/otlp-transformer | 0.301.2 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/propagator-b3 | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/resources | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/sdk-logs | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/sdk-node | 0.301.2 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 |
+| pnpm workspace | @opentelemetry/sql-common | 0.43.1 | Apache-2.0 |
 | pnpm workspace | @oxc-project/types | 0.152.0 | MIT |
 | pnpm workspace | @pinojs/redact | 0.4.0 | MIT |
+| pnpm workspace | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/base64 | 1.1.2 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/codegen | 2.0.5 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/fetch | 1.1.1 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/float | 1.0.2 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/path | 1.1.2 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
+| pnpm workspace | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
 | pnpm workspace | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
 | pnpm workspace | @rolldown/pluginutils | 1.0.1 | MIT |
 | pnpm workspace | @smithy/core | 3.41.1 | Apache-2.0 |
@@ -312,7 +411,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.9 | MIT |
 | pnpm workspace | @types/node | 22.20.7 | MIT |
+| pnpm workspace | @types/pg | 8.15.6 | MIT |
 | pnpm workspace | @types/pg | 8.23.1 | MIT |
+| pnpm workspace | @types/pg-pool | 2.0.7 | MIT |
 | pnpm workspace | @visulima/redact | 5.0.0 | MIT |
 | pnpm workspace | @vitest/coverage-v8 | 5.1.2 | MIT |
 | pnpm workspace | @vitest/istanbul-lib-coverage | 2.1.1 | MIT |
@@ -323,7 +424,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | agent-base | 6.0.2 | MIT |
 | pnpm workspace | ajv | 8.20.0 | MIT |
 | pnpm workspace | ajv-formats | 3.0.1 | MIT |
+| pnpm workspace | ansi-regex | 5.0.1 | MIT |
 | pnpm workspace | ansi-regex | 6.3.0 | MIT |
+| pnpm workspace | ansi-styles | 4.3.0 | MIT |
 | pnpm workspace | ansi-styles | 6.2.3 | MIT |
 | pnpm workspace | argparse | 3.0.4 | PSF-2.0 |
 | pnpm workspace | assertion-error | 2.0.1 | MIT |
@@ -332,17 +435,23 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | atomic-sleep | 1.0.0 | MIT |
 | pnpm workspace | avvio | 9.3.1 | MIT |
 | pnpm workspace | axios | 1.21.1 | MIT |
+| pnpm workspace | balanced-match | 4.0.4 | MIT |
 | pnpm workspace | base64-js | 1.5.1 | MIT |
 | pnpm workspace | better-auth | 1.7.29 | MIT |
 | pnpm workspace | better-call | 1.4.6 | MIT |
 | pnpm workspace | bowser | 2.15.0 | MIT |
+| pnpm workspace | brace-expansion | 5.0.12 | MIT |
 | pnpm workspace | buffer | 5.6.0 | MIT |
 | pnpm workspace | buffer-from | 1.1.2 | MIT |
 | pnpm workspace | call-bind-apply-helpers | 1.0.2 | MIT |
 | pnpm workspace | canonicalize | 5.1.0 | Apache-2.0 |
 | pnpm workspace | chai | 6.3.0 | MIT |
 | pnpm workspace | chromium-bidi | 157.0.8090-0 | Apache-2.0 |
+| pnpm workspace | cjs-module-lexer | 2.3.0 | MIT |
+| pnpm workspace | cliui | 8.0.1 | ISC |
 | pnpm workspace | cliui | 9.0.1 | ISC |
+| pnpm workspace | color-convert | 2.0.1 | MIT |
+| pnpm workspace | color-name | 1.1.4 | MIT |
 | pnpm workspace | combined-stream | 1.0.8 | MIT |
 | pnpm workspace | cookie | 2.0.1 | MIT |
 | pnpm workspace | debug | 4.4.3 | MIT |
@@ -356,10 +465,12 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | drizzle-zod | 0.8.3 | Apache-2.0 |
 | pnpm workspace | dunder-proto | 1.0.1 | MIT |
 | pnpm workspace | emoji-regex | 10.6.0 | MIT |
+| pnpm workspace | emoji-regex | 8.0.0 | MIT |
 | pnpm workspace | entities | 8.1.0 | BSD-2-Clause |
 | pnpm workspace | es-define-property | 1.0.1 | MIT |
 | pnpm workspace | es-errors | 1.3.0 | MIT |
 | pnpm workspace | es-module-lexer | 2.3.2 | MIT |
+| pnpm workspace | es-module-lexer | 3.0.5 | MIT |
 | pnpm workspace | es-object-atoms | 1.1.2 | MIT |
 | pnpm workspace | es-set-tostringtag | 2.1.0 | MIT |
 | pnpm workspace | esbuild | 0.18.20 | MIT |
@@ -381,6 +492,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | find-my-way | 9.10.0 | MIT |
 | pnpm workspace | follow-redirects | 1.16.2 | MIT |
 | pnpm workspace | form-data | 4.0.6 | MIT |
+| pnpm workspace | forwarded-parse | 2.2.0 | MIT |
 | pnpm workspace | function-bind | 1.1.2 | MIT |
 | pnpm workspace | get-caller-file | 2.0.5 | ISC |
 | pnpm workspace | get-east-asian-width | 1.7.0 | MIT |
@@ -394,8 +506,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | hasown | 2.0.4 | MIT |
 | pnpm workspace | https-proxy-agent | 5.0.1 | MIT |
 | pnpm workspace | ieee754 | 1.2.1 | BSD-3-Clause |
+| pnpm workspace | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | pnpm workspace | inherits | 2.0.4 | ISC |
 | pnpm workspace | ipaddr.js | 2.5.0 | MIT |
+| pnpm workspace | is-fullwidth-code-point | 3.0.0 | MIT |
 | pnpm workspace | jiti | 2.7.0 | MIT |
 | pnpm workspace | jose | 6.2.18 | MIT |
 | pnpm workspace | js-tokens | 10.0.1 | MIT |
@@ -405,6 +519,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | light-my-request | 6.8.0 | BSD-3-Clause |
 | pnpm workspace | lightningcss | 1.33.0 | MPL-2.0 |
 | pnpm workspace | linkify-it | 6.1.0 | MIT |
+| pnpm workspace | lodash.camelcase | 4.3.0 | MIT |
+| pnpm workspace | long | 5.3.2 | Apache-2.0 |
 | pnpm workspace | magic-string | 1.4.5 | MIT |
 | pnpm workspace | magicast | 0.5.5 | MIT |
 | pnpm workspace | markdown-it | 15.0.3 | MIT |
@@ -412,8 +528,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | mdurl | 2.1.0 | MIT |
 | pnpm workspace | mime-db | 1.52.0 | MIT |
 | pnpm workspace | mime-types | 2.1.35 | MIT |
+| pnpm workspace | minimatch | 11.0.10 | BlueOak-1.0.0 |
 | pnpm workspace | mitt | 3.0.1 | MIT |
 | pnpm workspace | modern-tar | 0.8.6 | MIT |
+| pnpm workspace | module-details-from-path | 1.0.4 | MIT |
 | pnpm workspace | ms | 2.1.3 | MIT |
 | pnpm workspace | nanoid | 3.3.19 | MIT |
 | pnpm workspace | nanostores | 1.5.5 | MIT |
@@ -441,13 +559,16 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | postgres-date | 1.0.7 | MIT |
 | pnpm workspace | postgres-interval | 1.2.0 | MIT |
 | pnpm workspace | process-warning | 5.1.1 | MIT |
+| pnpm workspace | protobufjs | 7.6.6 | BSD-3-Clause |
 | pnpm workspace | proxy-from-env | 2.1.0 | MIT |
 | pnpm workspace | punycode.js | 2.3.1 | MIT |
 | pnpm workspace | puppeteer-core | 25.19.0 | Apache-2.0 |
 | pnpm workspace | quick-format-unescaped | 4.0.4 | MIT |
 | pnpm workspace | readable-stream | 3.6.2 | MIT |
 | pnpm workspace | real-require | 1.0.0 | MIT |
+| pnpm workspace | require-directory | 2.1.1 | MIT |
 | pnpm workspace | require-from-string | 2.0.2 | MIT |
+| pnpm workspace | require-in-the-middle | 8.0.1 | MIT |
 | pnpm workspace | resolve-pkg-maps | 1.0.0 | MIT |
 | pnpm workspace | ret | 0.5.1 | MIT |
 | pnpm workspace | reusify | 1.1.0 | MIT |
@@ -468,8 +589,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | std-env | 4.3.0 | MIT |
 | pnpm workspace | stream-browserify | 3.0.0 | MIT |
 | pnpm workspace | string_decoder | 1.3.0 | MIT |
+| pnpm workspace | string-width | 4.2.3 | MIT |
 | pnpm workspace | string-width | 7.2.0 | MIT |
 | pnpm workspace | string-width | 8.2.2 | MIT |
+| pnpm workspace | strip-ansi | 6.0.1 | MIT |
 | pnpm workspace | strip-ansi | 7.2.0 | MIT |
 | pnpm workspace | supports-color | 7.2.0 | MIT |
 | pnpm workspace | tar | 8.0.4 | BlueOak-1.0.0 |
@@ -492,12 +615,15 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | web-tree-sitter | 0.27.2 | MIT |
 | pnpm workspace | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
 | pnpm workspace | why-is-node-running | 3.2.1 | MIT |
+| pnpm workspace | wrap-ansi | 7.0.0 | MIT |
 | pnpm workspace | wrap-ansi | 9.0.2 | MIT |
 | pnpm workspace | ws | 8.23.0 | MIT |
 | pnpm workspace | xtend | 4.0.2 | MIT |
 | pnpm workspace | y18n | 5.0.8 | ISC |
 | pnpm workspace | yaml | 2.9.1 | ISC |
+| pnpm workspace | yargs | 17.7.3 | MIT |
 | pnpm workspace | yargs | 18.1.0 | MIT |
+| pnpm workspace | yargs-parser | 21.1.1 | ISC |
 | pnpm workspace | yargs-parser | 22.0.0 | ISC |
 | pnpm workspace | zod | 4.6.7 | MIT |
 | python | dockerfile-parse | 2.0.1 | BSD-3-Clause |

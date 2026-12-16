@@ -83,4 +83,4 @@ ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 # main.ts refuses to start without an exclusive flock on <state>/controller.lock.
 # Runs as uid 0 with group malm-runtime (2000) under umask 027 and the lock;
 # FOUND-274 supplies the state mount and can override CONTROLLER_STATE_DIRECTORY.
-CMD ["/bin/sh", "-c", "umask 027 && exec /usr/bin/flock --exclusive --nonblock --no-fork \"$CONTROLLER_STATE_DIRECTORY/controller.lock\" /usr/local/bin/node /opt/malm/controller/dist/evals/executions/controller/main.js"]
+CMD ["/bin/sh", "-c", "umask 027 && exec /usr/bin/flock --exclusive --nonblock --no-fork \"$CONTROLLER_STATE_DIRECTORY/controller.lock\" /usr/local/bin/node --import /opt/malm/controller/dist/observability/instrument.js /opt/malm/controller/dist/evals/executions/controller/main.js"]

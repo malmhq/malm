@@ -15,7 +15,7 @@ Malm's three server processes (the API, the execution controller and the report 
 
 ## Logs
 
-Each process prints one JSON object per line on stdout or stderr. Every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, `trace_id` and `span_id`.
+Each process prints one JSON object per line on stdout or stderr. Every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, and, when tracing is on, `trace_id` and `span_id`.
 
 Logs never contain request bodies, prompts, secret values or failure causes. The controller keeps a failure's cause in a private diagnostic receipt and logs only a stable code.
 
@@ -33,13 +33,13 @@ docker compose --project-name malm-server \
 
 Each process answers two URLs. `/health/live` says the process is up. `/health/ready` says it can do work.
 
-| Process          | Where                             |
-| ---------------- | --------------------------------- |
-| API              | port 3101 in the container        |
-| Controller       | `127.0.0.1:3116` in the container |
-| Report publisher | `127.0.0.1:3117` in the container |
+| Process          | Where                             | Ready when                             |
+| ---------------- | --------------------------------- | -------------------------------------- |
+| API              | port 3101 in the container        | It can reach its dependencies.         |
+| Controller       | `127.0.0.1:3116` in the container | A pass finished without error in 60 s. |
+| Report publisher | `127.0.0.1:3117` in the container | A tick finished in the last 120 s.     |
 
-Compose runs the readiness check for you. `docker compose ps` shows a health state for all three services; add the `--project-name malm-server` and `--project-directory` options from the command above.
+Compose runs `node dist/operations/readiness.js api|controller|publisher` as each service's health check. `docker compose ps` shows a health state for all three services; add the `--project-name malm-server` and `--project-directory` options from the command above.
 
 ## Traces
 
@@ -52,25 +52,29 @@ Tracing is off until `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACE
 | `OTEL_RESOURCE_ATTRIBUTES`                                          | Extra resource attributes, such as `deployment.environment=prod`. |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`                    | Sampling. The default samples every trace.                        |
 
-Each process has its own service name by default. Don't set `OTEL_SERVICE_NAME` for the whole server.
+Each process has its own service name by default (`malm-api`, `malm-execution-controller`, `malm-report-publisher`). Don't set `OTEL_SERVICE_NAME` for the whole server.
 
 One trace covers a CLI command, its API requests, the controller's attempt and the publication. The CLI passes its context to the API from `MALM_TRACEPARENT`, a W3C `traceparent` value. Without it the trace starts at the API.
+
+Spans cover HTTP requests, routes, database queries (parameterised SQL, never values), storage calls, each controller attempt and publication.
 
 ## Metrics
 
 Metrics are off until `OTEL_METRICS_EXPORTER` is set:
 
-- `prometheus` serves a scrape endpoint on a private address.
-- `otlp` pushes to the OTLP endpoint above.
+- `prometheus` serves a scrape endpoint at `127.0.0.1:9464/metrics` inside each container. It isn't published outside the container, so use it with `docker compose exec`, or use `otlp`.
+- `otlp` pushes to the OTLP endpoint above (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 
-| Metric (names to confirm)                                    | Labels                         | When it changes                                                |
-| ------------------------------------------------------------ | ------------------------------ | -------------------------------------------------------------- |
-| `http.server.request.duration` (count and duration)          | method, route template, status | A rising 5xx rate or slow route points at the API.             |
-| `malm.storage.operations`, `malm.storage.operation.duration` | operation, outcome             | Failures or slowness point at the object store.                |
-| `malm.controller.attempts`                                   | status                         | Failed attempts rising: read the controller logs for the code. |
-| `malm.controller.active_trials`                              | none                           | Stuck at the limit: trials are not finishing.                  |
-| `malm.controller.oldest_waiting_analysis`                    | none                           | Growing: analysis work is queued and not being picked up.      |
-| `malm.controller.phase.duration`                             | phase                          | One phase getting slower shows where runs spend time.          |
+Names are as the Prometheus scrape shows them. Other backends may format them differently.
+
+| Metric                                            | Labels                         | When it changes                                                |
+| ------------------------------------------------- | ------------------------------ | -------------------------------------------------------------- |
+| `http_server_request_duration_seconds`            | method, route template, status | A rising 5xx rate or slow route points at the API.             |
+| `malm_dependency_operation_duration_seconds`      | `operation`, `outcome`         | Failures or slowness point at the object store.                |
+| `malm_controller_attempts`                        | `status`                       | Failed attempts rising: read the controller logs for the code. |
+| `malm_controller_active_runtime_trials`           | none                           | Stuck high: trials are not finishing.                          |
+| `malm_controller_analysis_oldest_waiting_seconds` | none                           | Growing: analysis work is queued and not being picked up.      |
+| `malm_controller_phase_duration_seconds`          | `phase`, `outcome`             | One phase getting slower shows where runs spend time.          |
 
 Labels never carry organization, evaluation or execution IDs; use logs and traces for those.
 

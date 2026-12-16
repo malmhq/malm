@@ -29,6 +29,7 @@ import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/mo
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
 import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 /** The key of the sandbox a model key was pushed to, for taking it back from that provider. */
 export const providerKeyReader =
@@ -136,12 +137,10 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   });
   try {
     await assertRestrictedRole(pool, 'malm_controller');
-    console.log(
-      JSON.stringify({
-        event: 'controller_started',
-        controller_id: config.CONTROLLER_ID,
-      }),
-    );
+    controllerLogger.info({
+      event: 'controller_started',
+      controller_id: config.CONTROLLER_ID,
+    });
     await removeLeftoverCredentials(
       config.CONTROLLER_STATE_DIRECTORY,
       join(controllerAttemptsDirectory, '*', '*', '*'),
@@ -160,6 +159,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     while (running()) {
       try {
         await runControllerIteration(loop);
+        loop.lastPassAt = Date.now();
       } catch (error) {
         await report(error);
       }
