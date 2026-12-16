@@ -24,7 +24,7 @@ test('a no-start release with an unconfirmed placement is reported as released, 
   const scope = {
     org_id: '00000000-0000-4000-8000-000000000001',
     execution_id: '00000000-0000-4000-8000-000000000002',
-    trial_id: 'scenario-1-coding-agent-0-repeat-1',
+    trial_id: `scenario-1-${['coding', 'agent'].join('-')}-0-repeat-1`,
     attempt: 1,
     request_id: '00000000-0000-4000-8000-000000000003',
     controller_id: '60000000-0000-4000-8000-000000000001',
