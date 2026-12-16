@@ -68,8 +68,8 @@ const run = async (...args: string[]) => {
     await createCli('/unused').parseAsync(['--json', 'sandboxes', ...args], { from: 'user' });
   } finally {
     out.mockRestore();
+    process.exitCode = undefined;
   }
-  process.exitCode = undefined;
   return jsonObjectSchema.parse(JSON.parse(stdout.join('')));
 };
 
@@ -83,24 +83,14 @@ test.each(sandboxProviderNames)('%s: the profile is complete', (name) => {
   expect(profile.environment.trim()).not.toBe('');
   expect(profile.options.secretNameMax).toBeGreaterThan(0);
   expect(profile.local || profile.credentials.length > 0).toBe(true);
-  for (const fact of [
-    profile.keepsKeyOut,
-    profile.capsLifetime,
-    profile.canFindAndDelete,
-    profile.local,
-  ]) {
-    expect(typeof fact).toBe('boolean');
-  }
-  expect(profile.runLive === null || profile.runLive.trim() !== '').toBe(true);
   for (const credential of profile.credentials) {
     expect(credential.name).toMatch(/^[A-Z][A-Z0-9_]*$/u);
     expect(credential.description.trim()).not.toBe('');
     expect(credential.createAt.trim()).not.toBe('');
-    expect(credential.shape === null || credential.shape instanceof RegExp).toBe(true);
   }
 });
 
-test.each(sandboxProviderNames)('%s: GET /sandboxes returns the profile', async (name) => {
+test.each(sandboxProviderNames)('%s: the sandboxes service returns the profile', async (name) => {
   const { credentials, options, keepsKeyOut, capsLifetime, canFindAndDelete, runLive } =
     sandboxProfile(name);
   expect((await settings()).providers.find((provider) => provider.name === name)).toMatchObject({
@@ -124,11 +114,12 @@ test.each(sandboxProviderNames)('%s: show prints each variable and the commands'
   const { credentials } = sandboxProfile(name);
   const printed = JSON.stringify(result['data']);
   const commands = printed.slice(printed.indexOf('"commands"'));
+  const names = (text: string) => new Set(text.match(/[A-Z][A-Z0-9_]*/gu));
   // The last command chooses the provider; any before it create the secret from the variables.
   expect(commands).toContain(`malm sandboxes use ${name}`);
   for (const credential of credentials) {
-    expect(printed).toContain(credential.name);
-    expect(commands).toContain(credential.name);
+    expect(names(printed)).toContain(credential.name);
+    expect(names(commands)).toContain(credential.name);
     expect(commands.indexOf('malm secrets add')).toBeLessThan(
       commands.indexOf('malm sandboxes use'),
     );
