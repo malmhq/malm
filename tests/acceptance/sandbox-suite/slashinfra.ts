@@ -13,7 +13,11 @@ const authUrl = (process.env['SI_AUTH_URL'] ?? 'https://auth.slashinfra.com').re
 /** Harbor labels the VMs it builds an image on with this; none may outlive a run. */
 export const buildLabel = { key: 'harbor_build', value: 'true' } as const;
 
-type Vm = { readonly id: string; readonly url: string };
+type Vm = {
+  readonly id: string;
+  readonly url: string;
+  readonly labels?: Readonly<Record<string, string>> | null | undefined;
+};
 
 /** Like the official SDK: an optional `si_` prefix, then client id and secret split at the first dot. */
 const credentials = (apiKey: string): string => {
