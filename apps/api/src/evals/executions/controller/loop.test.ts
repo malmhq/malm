@@ -26,8 +26,8 @@ vi.mock('pg', async (importOriginal) => {
 const orgId = '00000000-0000-4000-8000-000000000002';
 const id = '00000000-0000-4000-8000-000000000003';
 const keyFile = { active: 'k', keys: { k: 'a'.repeat(64) } };
-const e2bKey = 'e2b_fixture';
-const slashinfraKey = 'si_client.secret';
+const e2bKey = 'e2b_e2b.e2b';
+const slashinfraKey = 'si_key_id.id';
 let root: string;
 let config: ExecutionControllerConfig;
 
@@ -81,4 +81,12 @@ test.each<[string, string | null]>([
   await expect(keyFor('e2b', 'shared')).rejects.toMatchObject(refused);
   stored({ shared: e2bKey, other: slashinfraKey }, now);
   await expect(keyFor('slashinfra', 'shared')).rejects.toMatchObject(refused);
+});
+
+test.each([' ', '\n'])('a key stored after %j is checked and sent on without it', async (space) => {
+  stored({ shared: space + slashinfraKey }, ['e2b', 'shared']);
+  await expect(keyFor('e2b', 'shared')).rejects.toMatchObject({
+    code: 'SANDBOX_PROVIDER_KEY_REJECTED',
+  });
+  await expect(keyFor('slashinfra', 'shared')).resolves.toBe(slashinfraKey);
 });
