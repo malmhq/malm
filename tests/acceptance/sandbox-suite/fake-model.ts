@@ -11,7 +11,7 @@
  */
 import { createServer } from 'node:http';
 import type { ServerResponse } from 'node:http';
-import { bodySchema } from './fake-model.schema.ts';
+import { bodySchema, toolInputSchema } from './fake-model.schema.ts';
 import type { z } from 'zod';
 import type { blockSchema, messageSchema } from './fake-model.schema.ts';
 
@@ -69,10 +69,41 @@ const thinkingSteps = (names: string[]): Step[] => [
   { name: 'Bash', input: { command: 'echo done > answer.txt', description: 'Write answer' } },
 ];
 
+/**
+ * The in-sandbox black-box evals script their own agent: "fake-mcp: <tool> <json>"
+ * calls one MCP tool, then each "fake-run: `<command>`" runs one shell command.
+ */
+const directedSteps = (prompt: string, names: string[]): Step[] => {
+  const mcp = [...prompt.matchAll(/fake-mcp: (\S+) (\{.*\})/gu)].flatMap((match) => {
+    const tool = match[1] ?? '';
+    return [
+      ...(names.includes('ToolSearch')
+        ? [{ name: 'ToolSearch', input: { query: `select:${tool}`, max_results: 1 } }]
+        : []),
+      { name: tool, input: toolInputSchema.parse(JSON.parse(match[2] ?? '{}')) },
+    ];
+  });
+  const run = [...prompt.matchAll(/fake-run: `([^`]+)`/gu)].map((match) => ({
+    name: 'Bash',
+    input: { command: match[1] ?? '', description: 'Run command' },
+  }));
+  return [...mcp, ...run];
+};
+
+/** The task itself: later turns echo it back with escaped quotes. */
+const firstUserText = (messages: Message[]) =>
+  blocks(messages.find((entry) => entry.role === 'user') ?? { role: 'user', content: '' })
+    .map((block) => block.text ?? '')
+    .join('\n');
+
 /** The tool calls a prompt asks for, in order. */
 const stepsFor = (body: Body): Step[] => {
   const names = body.tools?.map((tool) => tool.name) ?? [];
   const prompt = firstPrompt(body.messages);
+  const task = firstUserText(body.messages);
+  if (/fake-(run|mcp): /u.test(task) && names.includes('Bash')) {
+    return directedSteps(task, names);
+  }
   if (prompt.includes('sequential-thinking MCP server') && names.includes('Bash')) {
     return thinkingSteps(names);
   }
@@ -169,14 +200,23 @@ const server = createServer((request, response) => {
       response.end(JSON.stringify({ input_tokens: 10 }));
       return;
     }
-    const body = bodySchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-    const full = message(body, nextTurn(body));
-    if (body.stream) {
-      stream(response, full);
-      return;
+    try {
+      const body = bodySchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      const full = message(body, nextTurn(body));
+      if (body.stream) {
+        stream(response, full);
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(full));
+    } catch (error) {
+      // A bad script fails this request only; the server must outlive it.
+      process.stderr.write(`fake model: ${String(error)}\n`);
+      response.writeHead(500, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'fake model' } }),
+      );
     }
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(full));
   });
 });
 

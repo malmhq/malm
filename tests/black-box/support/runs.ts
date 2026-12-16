@@ -27,10 +27,16 @@ const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
 export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliResult };
 
 /** Set up the `eval.json` in a directory (setup writes a lock file beside it). */
-export const setupDirectory = async (account: Account, directory: string): Promise<Eval> => {
-  const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
-    cwd: directory,
-  });
+export const setupDirectory = async (
+  account: Account,
+  directory: string,
+  inputs: readonly string[] = [],
+): Promise<Eval> => {
+  const setup = await malm(
+    account,
+    ['eval', 'setup', '--config', './eval.json', ...inputs.flatMap((input) => ['--input', input])],
+    { cwd: directory },
+  );
   if (!setup.envelope.ok) {
     throw new Error(`eval setup in ${directory} failed: ${setup.stdout}`);
   }
