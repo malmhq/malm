@@ -49,6 +49,9 @@ mark is stale when its controller no longer holds its session advisory lock
 restarted, has its sandboxes stopped by label and its work directory deleted,
 and the row is reset in place and requeued from the start. A report that was
 already published stays published. Nothing resumes and nothing renews.
+A trial whose start fails is requeued the same way, up to three starts; then, or
+at once when its error code cannot succeed on a retry, it ends `failed` with
+that cause.
 `one_live_attempt` allows only one live attempt per trial.
 
 ## Sandbox records
