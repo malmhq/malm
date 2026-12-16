@@ -4,9 +4,8 @@
  * only what a user sees: exit code, the JSON envelope and files on disk.
  * The tests share one server and run in order.
  *
- * Analysis cannot finish keyless: its reviewer container reaches the model
- * only through an HTTPS proxy to the real provider, never the fake. The watch
- * still ends and exits as `results --check` does, so no test asserts on analysis.
+ * The analyst reaches the fake too, so analysis completes keyless; the flow
+ * tests in cli-flows.test.ts assert on it.
  */
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
