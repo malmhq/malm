@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   controllerTrialCheckpointSchema,
   controllerSavedTrialCheckpointSchema,
@@ -56,7 +56,7 @@ const observer = (
   let staged: ReturnType<typeof stageControllerObservation> | undefined;
   return () => {
     if (!attempt) {
-      throw new Error('Saved grading needs its sealed trial attempt.');
+      throw new InvariantError('Saved grading needs its sealed trial attempt.');
     }
     const { run, work, trial, target } = site;
     staged ??= stageControllerObservation({
@@ -138,7 +138,7 @@ const launchAllowed = async (site: SavedTrialSite) => {
     return true;
   }
   if (!work.cancelled && work.organization_live) {
-    throw new Error('Saved grading stopped before its launch was granted.');
+    throw new InvariantError('Saved grading stopped before its launch was granted.');
   }
   await closeSavedTrial(run, site.trial.trial_id, work.cancelled);
   return false;
@@ -157,7 +157,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
     return Promise.resolve<PreparedProviderReview | undefined>(undefined);
   }
   if (!agent) {
-    throw new Error('A provider review requires its frozen reviewer agent.');
+    throw new InvariantError('A provider review requires its frozen reviewer agent.');
   }
   return startProviderReview({
     config: run.runtime,
@@ -260,7 +260,7 @@ export const launchQueuedTrial = async (
     launch.fingerprint,
   );
   if (!granted) {
-    throw new Error('Saved launch grant is uncertain; the trial reruns from the start.');
+    throw new InvariantError('Saved launch grant is uncertain; the trial reruns from the start.');
   }
   const { review, cleanup } = await reviewInvocationFor(site, inputs, launch);
   try {
@@ -271,7 +271,7 @@ export const launchQueuedTrial = async (
     );
     if (child.code !== 0) {
       // The diagnostic receipt redacts this; without it a failed review leaves no cause.
-      throw new Error(
+      throw new InvariantError(
         `The saved grading child exited ${String(child.code)}. ${child.stderr.slice(-1500)}`,
       );
     }

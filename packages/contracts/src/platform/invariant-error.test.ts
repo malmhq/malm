@@ -1,14 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { expect, test } from 'vitest';
 import { InvariantError } from './invariant-error.ts';
 
-describe('InvariantError', () => {
-  it('is an Error with a stable code and name', () => {
-    const error = new InvariantError('caller broke it');
-    expect(error).toBeInstanceOf(Error);
-    expect({ code: error.code, name: error.name, message: error.message }).toStrictEqual({
-      code: 'INTERNAL_INVARIANT',
-      name: 'InvariantError',
-      message: 'caller broke it',
-    });
-  });
+test('InvariantError carries a stable code, its name, message and cause', () => {
+  const cause = new Error('root');
+  const error = new InvariantError('broken precondition', { cause });
+  expect([
+    error.code,
+    error.name,
+    error.message,
+    error.cause,
+    error instanceof Error,
+  ]).toStrictEqual(['INTERNAL_INVARIANT', 'InvariantError', 'broken precondition', cause, true]);
 });

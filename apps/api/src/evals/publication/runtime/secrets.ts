@@ -1,10 +1,11 @@
 import {
-  secretRedactionValues,
-  canonicalJson,
-  toJsonValue,
-  parseJson,
-  sha256,
   ApiError,
+  InvariantError,
+  canonicalJson,
+  parseJson,
+  secretRedactionValues,
+  sha256,
+  toJsonValue,
 } from '@malm/contracts';
 import { secretReferences, readExecutionSecrets } from '../../secrets.ts';
 import { readCredentialsPayload } from '../../../secrets/encryption.ts';
@@ -208,7 +209,7 @@ export const requirePublicationVault = async (operator: Database, store: boolean
   );
   const required = publicationVaultStatusSchema.parse(result.rows[0]);
   if (required.store_required && !store) {
-    throw new Error(
+    throw new InvariantError(
       'Publisher credentials required: provide the Secret key file before starting services while active Secrets exist.',
     );
   }

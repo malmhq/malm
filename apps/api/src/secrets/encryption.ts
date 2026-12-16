@@ -2,7 +2,7 @@ import { credentialsPayloadSchema, keyFileSchema } from './secrets.schema.ts';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { ApiError, parseJson } from '@malm/contracts';
+import { ApiError, InvariantError, parseJson } from '@malm/contracts';
 
 const context = (org: string, id: string, revision: number) =>
   Buffer.from(JSON.stringify([org, id, revision]));
@@ -77,7 +77,7 @@ export const readCredentialsPayload = (cipher: SecretCipher, row: SecretRow) => 
   try {
     return credentialsPayloadSchema.parse(parseJson(plaintext));
   } catch {
-    throw new Error('The stored secret payload is unreadable.');
+    throw new InvariantError('The stored secret payload is unreadable.');
   }
 };
 

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import type { Database } from '../../../../database/connection.ts';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import { trialCaptureStaging } from './verify.ts';
 import { sandboxProofSchema } from '@malm/eval-contracts';
@@ -28,7 +28,7 @@ const retainDiskRelease = async (root: string, released: CommittedRelease) => {
     return;
   }
   if (!releaseProves(disk, released.sandbox, released.acknowledgementSha256)) {
-    throw new Error('Retained disk release differs from its committed identity.');
+    throw new InvariantError('Retained disk release differs from its committed identity.');
   }
 };
 
@@ -54,7 +54,7 @@ const retainReleaseReceipt = async (
     canonicalJson(toJsonValue(previous.proof)).hash !==
       canonicalJson(toJsonValue(released.proof)).hash
   ) {
-    throw new Error('Retained release receipt differs from its committed proof.');
+    throw new InvariantError('Retained release receipt differs from its committed proof.');
   }
 };
 
@@ -67,7 +67,7 @@ const deleteCaptureStaging = async (
     return;
   }
   if (capture.active || !capture.manifest || !capture.sha256) {
-    throw new Error('Staging cleanup requires a closed, acknowledged capture.');
+    throw new InvariantError('Staging cleanup requires a closed, acknowledged capture.');
   }
   for (const file of capture.completed) {
     await store.deleteStaging({
@@ -124,7 +124,7 @@ const releaseWorkspaceDisk = async (
     canonicalJson(toJsonValue(launch.scope)).hash !== canonicalJson(toJsonValue(scope)).hash ||
     !acknowledged.capture.sha256
   ) {
-    throw new Error('Workspace release lacks its original capture authority.');
+    throw new InvariantError('Workspace release lacks its original capture authority.');
   }
   const proof = await sandbox.release(config, launch.operation, {
     sandbox: acknowledged.sandbox,
@@ -137,7 +137,7 @@ const releaseWorkspaceDisk = async (
   if (!previous) {
     await saveControllerFact(join(root, 'disk-released.json'), proof);
   } else if (!releaseProves(previous, acknowledged.sandbox, acknowledged.capture.sha256)) {
-    throw new Error('Workspace release identity changed.');
+    throw new InvariantError('Workspace release identity changed.');
   }
   return proof;
 };
@@ -160,7 +160,7 @@ export const releaseControllerCapture = async (
   }
   const released = await resumeControllerRelease(config, release, signal);
   if (!released) {
-    throw new Error('Release acknowledgement was not committed.');
+    throw new InvariantError('Release acknowledgement was not committed.');
   }
   return released;
 };

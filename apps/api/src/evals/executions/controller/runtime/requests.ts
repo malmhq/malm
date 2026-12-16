@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import {
   controllerProviderRuntimeReplySchema,
   controllerProviderRuntimeRequestSchema,
@@ -35,7 +35,7 @@ const matchingStartGrant = (member: RuntimeMember, request: CompletedRequest) =>
   const granted = member.granted;
   const closed = !granted || member.completed || member.denied;
   if (closed || !completionMatches(member, request)) {
-    throw new Error('Runtime completion has no matching start grant.');
+    throw new InvariantError('Runtime completion has no matching start grant.');
   }
   return granted;
 };
@@ -85,7 +85,7 @@ const assertOwnedHarborDirectory = (
       `${scope.trial_id}__a${String(scope.attempt)}`,
     )
   ) {
-    throw new Error('Runtime placement differs from its owned trial.');
+    throw new InvariantError('Runtime placement differs from its owned trial.');
   }
 };
 
@@ -104,10 +104,12 @@ const placeMember = (session: RuntimeSession, member: RuntimeMember, request: St
   const { pool, provider } = session;
   const launch = member.launch;
   if (!launch || !('sandbox' in request)) {
-    throw new Error('A provider launch was not recorded before Harbor started its sandbox.');
+    throw new InvariantError(
+      'A provider launch was not recorded before Harbor started its sandbox.',
+    );
   }
   if (request.sandbox.kind !== provider.name) {
-    throw new Error('The runtime reported a sandbox from a different provider.');
+    throw new InvariantError('The runtime reported a sandbox from a different provider.');
   }
   const signal = AbortSignal.any([session.cancellation.signal, member.cancel.signal]);
   const assertLive = () => {
@@ -154,7 +156,7 @@ const startMember = async (
   request: StartRequest,
 ) => {
   if (member.requested) {
-    throw new Error('Unexpected duplicate runtime placement request.');
+    throw new InvariantError('Unexpected duplicate runtime placement request.');
   }
   member.requested = true;
   member.harborTrialId = request.harbor_trial_id;
@@ -171,7 +173,7 @@ const handleRuntimeRequest = async (session: RuntimeSession, line: string) => {
   const request = controllerProviderRuntimeRequestSchema.parse(parseJson(line));
   const member = session.members.get(request.trial_id);
   if (!member || member.scope.attempt !== request.attempt) {
-    throw new Error('Runtime request differs from its owned attempt.');
+    throw new InvariantError('Runtime request differs from its owned attempt.');
   }
   return request.event === 'trial_completed'
     ? recordMemberCompletion(session, member, request)

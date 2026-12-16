@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   ApiError,
+  InvariantError,
   canonicalJson,
   objectChunkSchema,
   parseJson,
@@ -49,7 +50,7 @@ const readManifestText = async (
       const chunk = Buffer.from(objectChunkSchema.parse(part));
       bytes += chunk.length;
       if (bytes > limit) {
-        throw new Error('Analysis metadata exceeds its inventory.');
+        throw new InvariantError('Analysis metadata exceeds its inventory.');
       }
       chunks.push(chunk);
     }
