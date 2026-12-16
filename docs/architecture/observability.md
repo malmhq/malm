@@ -1,37 +1,55 @@
 # Observability
 
-`apps/api/src/observability` gives every server process the same three signals:
+The API, the execution controller and the report publisher (`apps/api`) emit
+logs always, and traces and metrics only when an operator opts in. Operators
+read [Logs, health, traces and metrics](../site/self-host/observability.mdx).
 
-- **Logs**: one JSON line per event on stderr, with `timestamp`, `severity`,
-  `service_name`, `service_version`, `event`, `outcome`, `trace_id` and `span_id`.
-- **Traces**: OpenTelemetry over OTLP/HTTP, ratio-sampled (10% by default).
-  Spans are capped at 32 attributes of 256 characters, with no events or links.
-- **Metrics**: Prometheus text from `startMetricsServer`, bound to `127.0.0.1`
-  unless configured otherwise.
+## Logs
 
-## What each process emits
+- All three processes log through pino, one JSON line per event on
+  stdout/stderr. The logger configuration sets `timestamp`, `severity`,
+  `service_name` and `service_version` once; call sites pass only `event` and
+  the known IDs (`organization_id`, `evaluation_id`, `execution_id`,
+  `trial_id`, `request_id`; `trace_id` and `span_id` come from the active span).
+- Never log request bodies, prompts, secret values or failure causes. The
+  controller writes a cause to its private diagnostic receipt and logs only a
+  stable code.
 
-| Process | Service name | Signals |
-| --- | --- | --- |
-| API | `malm-api` | An `http_request` log per request (route template, status, duration, actor, organization and execution IDs). `/metrics` on the private listener: request counts, durations, outcomes, evaluation phases, Postgres up. |
-| Controller | `malm-execution-controller` | Metrics on `CONTROLLER_METRICS_PORT` (3115): attempts by status, retained attempts, active trials, phase durations (runtime, stop, capture, upload, release), memory and disk headroom. |
-| Report publisher | `malm-report-publisher` | Logs and traces. |
+## Health
 
-Storage and model calls add spans and `dependency_operation_finished` logs
-(`operations.ts`). The CLI sends `MALM_TRACEPARENT` as W3C trace context, so a
-CLI command and its API calls share a trace.
+Each process serves `/health/live` and `/health/ready`: the API on its private
+listener, the controller and publisher on `127.0.0.1`. Compose health checks run
+`node dist/operations/readiness.js api|controller|publisher`. Readiness fails
+when a process cannot do its work, such as a controller loop that stopped
+making progress.
 
-## Privacy
+## Traces
 
-Logs and spans carry IDs, route templates and outcomes, never request bodies,
-secret values or prompts. Attribute values are length-capped. A trial holds
-a model provider key only on local Docker.
+OpenTelemetry, configured only by standard variables
+(`OTEL_EXPORTER_OTLP_ENDPOINT` or `_TRACES_ENDPOINT`, `_HEADERS`,
+`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_TRACES_SAMPLER`,
+`OTEL_TRACES_SAMPLER_ARG`). With no endpoint, no tracer provider or exporter
+starts. The default sampler is parent-based always-on.
 
-## Configuration
+The CLI sends `MALM_TRACEPARENT` as W3C trace context. The API stores it on
+execution and publication work requests, and the controller and publisher
+continue it, so one trace covers the command, the request, the attempt and the
+publication.
 
-`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SERVICE_VERSION`,
-`OTEL_DEPLOYMENT_ENVIRONMENT` and `OTEL_TRACES_SAMPLER_ARG`
-(`telemetry.schema.ts`). The Compose project sets them from its environment.
-With no endpoint, traces are not exported.
+## Metrics
 
-Malm Cloud runs this same code; its dashboards and alerts live in a private repo.
+Recorded through the OpenTelemetry metrics API. `OTEL_METRICS_EXPORTER`
+chooses `prometheus` (a scrape endpoint on a private address) or `otlp`. With it
+unset, no metrics listener starts.
+
+Keep a metric only if someone would act when it changes. Labels are bounded:
+route templates, statuses, operations, outcomes and phases. Never put an
+organization, evaluation, execution or trial ID in a label.
+
+## Compose
+
+`infra/compose/compose.yaml` passes the `OTEL_*` variables above, except
+`OTEL_SERVICE_NAME`, from the environment of `malm server up` to all three
+services, empty when unset. Each process sets its own default service name.
+
+Malm ships no dashboards or alert rules.

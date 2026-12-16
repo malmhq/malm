@@ -124,6 +124,14 @@ services:
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
     healthcheck:
@@ -152,6 +160,14 @@ services:
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
     depends_on:
@@ -210,6 +226,14 @@ services:
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       # The daemon resolves these sources, so each path is the host's own. The
       # controller starts trial containers on that daemon.
