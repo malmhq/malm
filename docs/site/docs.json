@@ -259,11 +259,7 @@
               "reference/sandbox-providers/beam",
               "reference/sandbox-providers/islo",
               "reference/sandbox-providers/tensorlake",
-              "reference/sandbox-providers/cwsandbox",
-              "reference/sandbox-providers/wandb",
-              "reference/sandbox-providers/langsmith",
-              "reference/sandbox-providers/hf-sandbox",
-              "reference/sandbox-providers/opensandbox"
+              "reference/sandbox-providers/langsmith"
             ]
           },
           {

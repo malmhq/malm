@@ -254,7 +254,7 @@ jobs:
       - name: Install the pinned Harbor runtime
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
-          "$RUNNER_TEMP/harbor/bin/pip" install 'harbor[modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1
+          "$RUNNER_TEMP/harbor/bin/pip" install 'harbor[modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,langsmith]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1
       - name: Test the Harbor adapters
         run: >-
           "$RUNNER_TEMP/harbor/bin/python" -m unittest discover
