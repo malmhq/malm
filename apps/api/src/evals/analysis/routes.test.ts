@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../database/client.ts', () => ({
   checkRuntimeRole: mocks.checkRuntimeRole,
   inOrganization: mocks.inOrganization,
+  inOrganizationWrite: mocks.inOrganization,
 }));
 vi.mock('./admission.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof AnalysisAdmission>()),

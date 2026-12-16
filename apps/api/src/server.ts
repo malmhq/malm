@@ -115,7 +115,12 @@ const storageRoutes = (
       },
     });
   }
-  analysisRoutes(publicApi, withTenant, storage.store, storage.bucket, options.browserReport);
+  analysisRoutes(publicApi, {
+    withTenant,
+    store: storage.store,
+    bucket: storage.bucket,
+    browserReport: options.browserReport,
+  });
   executionRoutes(publicApi, {
     withTenant,
     store: storage.store,

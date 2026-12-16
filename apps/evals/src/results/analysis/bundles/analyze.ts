@@ -33,39 +33,49 @@ export const bundleEvidenceFiles = (
   ];
 };
 
-/** One isolated reviewer over frozen exports. The source executions and their grades are never written. */
-export const analyzeBundleEvidence = async (
-  prepared: Awaited<ReturnType<typeof prepareBundleAnalysis>>,
+type Prepared = Awaited<ReturnType<typeof prepareBundleAnalysis>>;
+type ReviewResponse = Awaited<ReturnType<typeof executeReview>>;
+type Settings = ReturnType<typeof loadAnalystSettings>;
+
+interface Attempt {
+  record: SavedAnalysis;
+  unsafe: boolean;
+}
+
+interface AnalysisContext {
+  prepared: Prepared;
+  reviewer: EvalAgent;
+  credential: string;
+  options: AnalysisOptions;
+  settings: Settings;
+  directory: string;
+}
+
+const initialRecord = (
+  prepared: Prepared,
   reviewer: EvalAgent,
-  credential: string,
-  outputDirectory: string,
-  options: AnalysisOptions = {},
-) => {
-  // A new destination cannot overwrite an existing report or bypass a prior recovery state.
-  await mkdir(dirname(outputDirectory), { recursive: true, mode: 0o700 });
-  await mkdir(outputDirectory, { mode: 0o700 });
-  const settings = loadAnalystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
-  let record: SavedAnalysis = {
-    analysis_id: options.analysisId ?? randomUUID(),
-    generated_at: new Date().toISOString(),
-    source_sha256: prepared.packet.source_sha256,
-    settings_sha256: settings.sha256,
-    reviewer: {
-      coding_agent: reviewer.kind,
-      model: reviewer.model,
-      reasoning_effort: reviewer.kind === 'codex' ? 'high' : null,
-    },
-    status: 'running',
-    message: null,
-    usage: {},
-    facts: prepared.packet.facts,
-    evidence: [],
-    measurements: prepared.packet.measurements,
-    sources: prepared.packet.sources,
-    output: null,
-  };
-  const started = performance.now();
-  const directory = join(outputDirectory, 'analysis', record.analysis_id);
+  seed: { settings: Settings; analysisId: string | undefined },
+): SavedAnalysis => ({
+  analysis_id: seed.analysisId ?? randomUUID(),
+  generated_at: new Date().toISOString(),
+  source_sha256: prepared.packet.source_sha256,
+  settings_sha256: seed.settings.sha256,
+  reviewer: {
+    coding_agent: reviewer.kind,
+    model: reviewer.model,
+    reasoning_effort: reviewer.kind === 'codex' ? 'high' : null,
+  },
+  status: 'running',
+  message: null,
+  usage: {},
+  facts: prepared.packet.facts,
+  evidence: [],
+  measurements: prepared.packet.measurements,
+  sources: prepared.packet.sources,
+  output: null,
+});
+
+const writeInputs = async (prepared: Prepared, settings: Settings, directory: string) => {
   await mkdir(join(directory, 'evidence'), { recursive: true, mode: 0o700 });
   for (const file of bundleEvidenceFiles(prepared)) {
     const path = join(directory, 'evidence', file.path);
@@ -74,89 +84,137 @@ export const analyzeBundleEvidence = async (
   }
   await writeAnalysisFile(join(directory, 'prompt.md'), settings.prompt);
   await writeAnalysisFile(join(directory, 'schema.json'), JSON.stringify(settings.schema));
-  await saveAnalysisRecord(outputDirectory, record);
-  let unsafe = false;
-  try {
-    options.signal?.throwIfAborted();
-    const runtime = await (options.prepareRuntime ?? prepareReviewRuntime)(
-      reviewer,
-      options.signal,
-    );
-    await writeAnalysisFile(join(directory, 'runtime.json'), JSON.stringify(runtime));
-    const response = await (options.execute ?? executeReview)({
-      executionId: record.analysis_id,
-      runtime,
-      reviewer,
-      credential,
-      snapshot: join(directory, 'evidence'),
-      prompt: settings.prompt,
-      schema: settings.schema,
-      reasoningEffort: record.reviewer.reasoning_effort ?? null,
-      ...(options.signal ? { signal: options.signal } : {}),
-    });
-    unsafe = response.retryable === false;
-    await writeAnalysisFile(join(directory, 'response.txt'), prepared.redact(response.output));
-    await writeAnalysisFile(
-      join(directory, 'reviewer.log'),
-      prepared.redact(JSON.stringify({ logs: response.logs, error: response.error })),
-    );
-    record.usage = savedAnalysisSchema.shape.usage.parse(
-      parseJson(prepared.redact(JSON.stringify(response.usage))),
-    );
-    if (unsafe) {
-      record.status = 'error';
-      record.message =
-        'Reviewer termination or credential recovery is unconfirmed. Preserve the private attempt before retrying.';
-    } else if (response.status !== 'completed' || options.signal?.aborted) {
-      record.status =
-        response.status === 'cancelled' || options.signal?.aborted ? 'cancelled' : 'error';
-      record.message = 'The analyst did not finish. Inspect private attempt diagnostics.';
-    } else {
-      if (Buffer.byteLength(response.output) > 1024 * 1024) {
-        throw new Error('Analyst output exceeds 1 MiB.');
-      }
-      const finalized = finalizeAnalysis(
-        parseJson(prepared.redact(response.output)),
-        prepared.packet,
-      );
-      const output = finalized.output;
-      const measurements = validateMeasurementReferences(output, prepared.packet.observations);
-      const cited = new Set(output.findings.flatMap((finding) => finding.evidence_ids));
-      record = {
-        ...record,
-        status: 'completed',
-        output,
-        facts: finalized.facts,
-        measurements,
-        evidence: prepared.packet.evidence.filter((item) => cited.has(item.id)),
-      };
-    }
-  } catch (error) {
-    record.status = options.signal?.aborted && !unsafe ? 'cancelled' : 'error';
-    record.message =
-      'Analysis failed. Inspect private attempt diagnostics; no source grades changed.';
-    await writeAnalysisFile(
-      join(directory, 'error.txt'),
-      prepared.redact(error instanceof Error ? error.message : 'Analysis failed.'),
-    );
+};
+
+const callReviewer = async (context: AnalysisContext, record: SavedAnalysis) => {
+  const { reviewer, credential, options, settings, directory } = context;
+  options.signal?.throwIfAborted();
+  const runtime = await (options.prepareRuntime ?? prepareReviewRuntime)(reviewer, options.signal);
+  await writeAnalysisFile(join(directory, 'runtime.json'), JSON.stringify(runtime));
+  return (options.execute ?? executeReview)({
+    executionId: record.analysis_id,
+    runtime,
+    reviewer,
+    credential,
+    snapshot: join(directory, 'evidence'),
+    prompt: settings.prompt,
+    schema: settings.schema,
+    reasoningEffort: record.reviewer.reasoning_effort ?? null,
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+};
+
+const writeResponseFiles = async (context: AnalysisContext, response: ReviewResponse) => {
+  const { prepared, directory } = context;
+  await writeAnalysisFile(join(directory, 'response.txt'), prepared.redact(response.output));
+  await writeAnalysisFile(
+    join(directory, 'reviewer.log'),
+    prepared.redact(JSON.stringify({ logs: response.logs, error: response.error })),
+  );
+};
+
+const completedRecord = (
+  prepared: Prepared,
+  record: SavedAnalysis,
+  response: ReviewResponse,
+): SavedAnalysis => {
+  if (Buffer.byteLength(response.output) > 1024 * 1024) {
+    throw new Error('Analyst output exceeds 1 MiB.');
   }
+  const finalized = finalizeAnalysis(parseJson(prepared.redact(response.output)), prepared.packet);
+  const output = finalized.output;
+  const measurements = validateMeasurementReferences(output, prepared.packet.observations);
+  const cited = new Set(output.findings.flatMap((finding) => finding.evidence_ids));
+  return {
+    ...record,
+    status: 'completed',
+    output,
+    facts: finalized.facts,
+    measurements,
+    evidence: prepared.packet.evidence.filter((item) => cited.has(item.id)),
+  };
+};
+
+const runReview = async (context: AnalysisContext, attempt: Attempt) => {
+  const { prepared, options } = context;
+  const response = await callReviewer(context, attempt.record);
+  attempt.unsafe = response.retryable === false;
+  await writeResponseFiles(context, response);
+  attempt.record.usage = savedAnalysisSchema.shape.usage.parse(
+    parseJson(prepared.redact(JSON.stringify(response.usage))),
+  );
+  if (attempt.unsafe) {
+    attempt.record.status = 'error';
+    attempt.record.message =
+      'Reviewer termination or credential recovery is unconfirmed. Preserve the private attempt before retrying.';
+  } else if (response.status !== 'completed' || options.signal?.aborted) {
+    attempt.record.status =
+      response.status === 'cancelled' || options.signal?.aborted ? 'cancelled' : 'error';
+    attempt.record.message = 'The analyst did not finish. Inspect private attempt diagnostics.';
+  } else {
+    attempt.record = completedRecord(prepared, attempt.record, response);
+  }
+};
+
+const recordFailure = async (context: AnalysisContext, attempt: Attempt, error: unknown) => {
+  attempt.record.status =
+    context.options.signal?.aborted && !attempt.unsafe ? 'cancelled' : 'error';
+  attempt.record.message =
+    'Analysis failed. Inspect private attempt diagnostics; no source grades changed.';
+  await writeAnalysisFile(
+    join(context.directory, 'error.txt'),
+    context.prepared.redact(error instanceof Error ? error.message : 'Analysis failed.'),
+  );
+};
+
+const publishReport = async (
+  outputDirectory: string,
+  record: SavedAnalysis,
+  options: AnalysisOptions,
+) => {
+  await writeAnalysisFile(join(outputDirectory, 'analysis.json'), JSON.stringify(record, null, 2));
+  await writeAnalysisFile(
+    join(outputDirectory, 'report.html'),
+    await renderBundleAnalysis(record, options.executionSummary),
+  );
+};
+
+/** One isolated reviewer over frozen exports. The source executions and their grades are never written. */
+export const analyzeBundleEvidence = async (
+  prepared: Prepared,
+  reviewer: EvalAgent,
+  run: AnalysisOptions & { credential: string; outputDirectory: string },
+) => {
+  const { credential, outputDirectory, ...options } = run;
+  // A new destination cannot overwrite an existing report or bypass a prior recovery state.
+  await mkdir(dirname(outputDirectory), { recursive: true, mode: 0o700 });
+  await mkdir(outputDirectory, { mode: 0o700 });
+  const settings = loadAnalystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
+  const attempt: Attempt = {
+    record: initialRecord(prepared, reviewer, { settings, analysisId: options.analysisId }),
+    unsafe: false,
+  };
+  const started = performance.now();
+  const directory = join(outputDirectory, 'analysis', attempt.record.analysis_id);
+  const context = { prepared, reviewer, credential, options, settings, directory };
+  await writeInputs(prepared, settings, directory);
+  await saveAnalysisRecord(outputDirectory, attempt.record);
+  try {
+    await runReview(context, attempt);
+  } catch (error) {
+    await recordFailure(context, attempt, error);
+  }
+  const { record } = attempt;
   record.finished_at = new Date().toISOString();
   record.duration_seconds = (performance.now() - started) / 1000;
   await saveAnalysisRecord(outputDirectory, record);
-  if (!unsafe) {
-    await writeAnalysisFile(
-      join(outputDirectory, 'analysis.json'),
-      JSON.stringify(record, null, 2),
-    );
-    await writeAnalysisFile(
-      join(outputDirectory, 'report.html'),
-      await renderBundleAnalysis(record, options.executionSummary),
-    );
+  if (!attempt.unsafe) {
+    await publishReport(outputDirectory, record, options);
   }
   return {
     analysis_id: record.analysis_id,
     status: record.status,
     output_directory: outputDirectory,
-    recovery_required: unsafe,
+    recovery_required: attempt.unsafe,
   };
 };

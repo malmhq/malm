@@ -68,15 +68,17 @@ export const checkRuntimeRole = async (pool: Database) => {
   }
 };
 
-export const inOrganization = async <T>(
+type OrganizationWork<T> = (
+  client: Transaction,
+  organization: ReturnType<typeof organizationSchema.parse>,
+) => Promise<T>;
+
+const runInOrganization = <T>(
   pool: Database,
   principal: ActorPrincipal,
-  work: (
-    client: Transaction,
-    organization: ReturnType<typeof organizationSchema.parse>,
-  ) => Promise<T>,
-  write = false,
+  scope: { work: OrganizationWork<T>; write: boolean },
 ): Promise<T> => {
+  const { work, write } = scope;
   const orgId = principal.org_id;
   return pool.transaction(async (client) => {
     await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
@@ -95,3 +97,15 @@ export const inOrganization = async <T>(
     return value;
   });
 };
+
+export const inOrganization = <T>(
+  pool: Database,
+  principal: ActorPrincipal,
+  work: OrganizationWork<T>,
+): Promise<T> => runInOrganization(pool, principal, { work, write: false });
+
+export const inOrganizationWrite = <T>(
+  pool: Database,
+  principal: ActorPrincipal,
+  work: OrganizationWork<T>,
+): Promise<T> => runInOrganization(pool, principal, { work, write: true });

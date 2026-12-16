@@ -27,7 +27,7 @@ type Request = {
   signal: AbortSignal;
 };
 
-const invalid = () =>
+const reviewSourceUnavailable = () =>
   new ApiError(
     409,
     'REVIEW_SOURCE_UNAVAILABLE',
@@ -38,7 +38,7 @@ const readBaselineFile = async <T extends z.ZodType>(request: Request, path: str
   const { baseline, store, bucket, prefix, signal } = request;
   const file = baseline.files.find((file) => file.path === path);
   if (!file || file.bytes > 1024 ** 2) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   const stream = await store.readVerified(
     { bucket, key: `${prefix}/objects/${file.sha256}`, ...file },
@@ -48,7 +48,7 @@ const readBaselineFile = async <T extends z.ZodType>(request: Request, path: str
     const chunks: Buffer[] = [];
     for await (const chunk of stream) {
       if (!Buffer.isBuffer(chunk)) {
-        throw invalid();
+        throw reviewSourceUnavailable();
       }
       chunks.push(chunk);
     }
@@ -63,7 +63,7 @@ const findStoppedAttempt = (baseline: Baseline, requested: Requested) => {
     (attempt) => attempt.trial_id === requested.trial_id && attempt.attempt === requested.attempt,
   );
   if (!attempt || ['queued', 'running'].includes(attempt.status)) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   return attempt;
 };
@@ -85,7 +85,7 @@ const resolveStateFile = (
   const revisionValid =
     resourceIdSchema.safeParse(revision).success && path === `${root}revisions/${revision}.json`;
   if (!reference || (path !== `${root}state.json` && !revisionValid)) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   return { path, reference };
 };
@@ -137,18 +137,18 @@ const selectOne = async (request: Request, requested: Requested) => {
   const scenario = config.scenarios.find((scenario) => scenario.id === trial.scenario_id);
   const harbor = trial.harbor_trial_id;
   if (!trialMatches(trial, baseline, requested) || !harbor || !scenario) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   const root = `judgments/${trial.trial_id}/executions/${harbor}/`;
   const { path, reference } = resolveStateFile(baseline, attempt, root);
   const state = await readBaselineFile(request, path, automaticJudgmentStateSchema);
   const expectedIds = (scenario.expectations ?? []).map((expectation) => expectation.id);
   if (!stateMatchesTrial(state, { baseline, trial, harbor, root, expectedIds })) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   const pending = state.reviews.filter((review) => review.status !== 'completed').length;
   if (!pending) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   return { pending, source: { ...requested, source_state: { path, sha256: reference.sha256 } } };
 };
@@ -156,7 +156,7 @@ const selectOne = async (request: Request, requested: Requested) => {
 /** Pin only unresolved reviews belonging to the selected stopped task attempts. */
 export const selectJudgeSources = async (request: Request) => {
   if (!request.baseline.redaction_checked) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   let reviews = 0;
   const selected = [];
@@ -167,7 +167,7 @@ export const selectJudgeSources = async (request: Request) => {
     selected.push(source);
   }
   if (!reviews) {
-    throw invalid();
+    throw reviewSourceUnavailable();
   }
   return { trials: selected, reviews };
 };

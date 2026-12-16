@@ -59,12 +59,10 @@ export const readResultGrades = async (
   if (!id) {
     return { latest: null, revisions: [] };
   }
-  const source = await readEvidenceJson(
-    directory,
-    join('grades', trial.trial_id, `${id}.json`),
-    gradeSchema,
-    false,
-  );
+  const source = await readEvidenceJson(directory, join('grades', trial.trial_id, `${id}.json`), {
+    schema: gradeSchema,
+    active: false,
+  });
   if (source.status !== 'available' || !belongsToAttempt(source.data, id, context)) {
     throw new Error('The pinned grade is unavailable or belongs to another task attempt.');
   }

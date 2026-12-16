@@ -18,12 +18,10 @@ const claimAndStartAnalysis = async (
   if (parentJobs.has(key) || retryAfter.has(key)) {
     return false;
   }
-  const claimed = await claimAnalysis(
-    pool,
-    pending,
-    config.CONTROLLER_ID,
-    config.CONTROLLER_RUNTIME_SHA256,
-  );
+  const claimed = await claimAnalysis(pool, pending, {
+    controllerId: config.CONTROLLER_ID,
+    artifact: config.CONTROLLER_RUNTIME_SHA256,
+  });
   if (!claimed) {
     return false;
   }

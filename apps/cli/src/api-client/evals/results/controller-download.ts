@@ -1,14 +1,15 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { canonicalJson, jsonValueSchema, toJsonValue } from '@malm/contracts';
 import {
   controllerTrialCheckpointSchema,
+  gradeSchema,
   nativeCheckpointLimits,
   trialAt,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { apiClientError, requestApiJson } from '../../client.ts';
-import { writeLocalJson } from '../../files/local.ts';
+import { readLocalJson, writeLocalJson } from '../../files/local.ts';
 import { jsonHash } from '../setup/definition.ts';
 import {
   executionDiffers,
@@ -17,7 +18,7 @@ import {
   type ControllerDownloadExecution,
   type ControllerResultEntry,
 } from './controller.ts';
-import { downloadSavedGrading } from './download-saved-grading.ts';
+import { isSupersededFile, readSavedCheckpoint } from './download-saved-grading.ts';
 import { createDownloadDirectory, writeArtifact } from './transfer.ts';
 import { retainedReportPath, type DownloadReportTrial } from './report.ts';
 
@@ -113,25 +114,76 @@ const readNativeCheckpoint = async (
   return { native, hash: canonical.hash };
 };
 
-/** Download one indexed trial's native checkpoint, then its saved grading when one exists. */
+/** The indexed trial's current evidence: its saved grading checkpoint when one exists, else its capture. */
+const readTrialEvidence = async (
+  run: ControllerDownloadExecution,
+  root: string,
+  trial: NativeTrial,
+) => {
+  const { native, hash } = await readNativeCheckpoint(run, root, trial);
+  const grading = trial.entry.grading_revision;
+  if (!grading) {
+    return {
+      root,
+      files: [...native.files.entries()],
+      receipt: { checkpoint_sha256: hash, manifest: native },
+      grade: null,
+    };
+  }
+  const savedRoot = `${root}/grades/${encodeURIComponent(grading.grade_id)}`;
+  const saved = await readSavedCheckpoint(run, { grading, savedRoot, nativeHash: hash });
+  const { revised } = saved;
+  const files = [...revised.files.entries()].filter(
+    ([, file]) => !isSupersededFile(revised, file.path),
+  );
+  return {
+    root: savedRoot,
+    files,
+    receipt: {
+      protocol: 'controller_saved_download_v1',
+      checkpoint_sha256: saved.hash,
+      manifest: { ...revised, files: files.map(([, file]) => file) },
+      superseded_files: revised.files
+        .map((file) => file.path)
+        .filter((path) => isSupersededFile(revised, path)),
+      head: grading,
+    },
+    grade: saved.grade,
+  };
+};
+
+const readSavedReviews = async (
+  run: ControllerDownloadExecution,
+  trialId: string,
+  path: string,
+) => {
+  const saved = gradeSchema.safeParse(await readLocalJson(path, jsonValueSchema, 1024 ** 2));
+  return saved.success &&
+    saved.data.execution_id === run.manifest.execution_id &&
+    saved.data.trial_id === trialId
+    ? saved.data.reviews
+    : undefined;
+};
+
+/** Download one indexed trial's current evidence. */
 const downloadTrialEvidence = async (run: ControllerDownloadExecution, trial: NativeTrial) => {
   const { entry, reportTrial } = trial;
-  const root = `${run.context.root}/trials/${encodeURIComponent(entry.trial_id)}/attempts/${String(entry.attempt)}`;
-  const { native, hash } = await readNativeCheckpoint(run, root, trial);
+  const evidence = await readTrialEvidence(
+    run,
+    `${run.context.root}/trials/${encodeURIComponent(entry.trial_id)}/attempts/${String(entry.attempt)}`,
+    trial,
+  );
+  const files = evidence.files.map(([, file]) => file);
   const directory = await createDownloadDirectory(
     join(run.output, 'trial-results', String(entry.ordinal)),
-    native.files.map((file) => file.path),
+    files.map((file) => file.path),
   );
   const receipt = join(directory, '.malm-download.json');
-  const state = {
-    schema_version: 1,
-    checkpoint_sha256: trial.checkpoint.sha256,
-    manifest: native,
-  };
+  const state = { schema_version: 1, ...evidence.receipt };
   await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }), true);
-  for (const [index, file] of native.files.entries()) {
+  for (const [index, file] of evidence.files) {
     await writeArtifact(run.context.account, {
-      route: `${root}/artifacts/${String(index)}`,
+      route: `${evidence.root}/artifacts/${String(index)}`,
       root: directory,
       descriptor: file,
       signal: run.signal,
@@ -142,20 +194,17 @@ const downloadTrialEvidence = async (run: ControllerDownloadExecution, trial: Na
   await writeLocalJson(receipt, toJsonValue({ ...state, complete: true }));
   run.tally.checkpoints++;
   const relativeDirectory = `trial-results/${String(entry.ordinal)}`;
-  const nativeReport = await retainedReportPath(directory, native.files);
+  const nativeReport = await retainedReportPath(directory, files);
   reportTrial.report = nativeReport ? `${relativeDirectory}/${nativeReport}` : null;
   reportTrial.evidence = relativeDirectory;
-  const grading = entry.grading_revision;
-  if (grading) {
-    await downloadSavedGrading(run, {
-      entry,
-      grading,
-      root,
-      native,
-      nativeHash: hash,
-      directory,
-      reportTrial,
-    });
+  if (evidence.grade) {
+    run.tally.gradingRevisions++;
+    reportTrial.savedGrade = `${relativeDirectory}/${evidence.grade}`;
+    reportTrial.savedReviews = await readSavedReviews(
+      run,
+      entry.trial_id,
+      join(directory, evidence.grade),
+    );
   }
 };
 

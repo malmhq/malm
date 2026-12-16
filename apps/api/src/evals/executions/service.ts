@@ -74,7 +74,11 @@ export const cancelExecution = async (
       updated_at=clock_timestamp()
       WHERE org_id=${org.id}::uuid AND id=${current.id}::uuid`,
   );
-  const updated = await readExecutionRow(client, org.id, params.evaluationId, params.executionId);
+  const updated = await readExecutionRow(client, {
+    org_id: org.id,
+    evaluation_id: params.evaluationId,
+    execution_id: params.executionId,
+  });
   if (!updated) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }
@@ -88,7 +92,11 @@ export const readExecution = async (
 ) => {
   const { params } = context;
 
-  const execution = await readExecutionRow(client, org.id, params.evaluationId, params.executionId);
+  const execution = await readExecutionRow(client, {
+    org_id: org.id,
+    evaluation_id: params.evaluationId,
+    execution_id: params.executionId,
+  });
   if (!execution) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }

@@ -44,12 +44,10 @@ const retainedTraceArtifacts = (
 };
 
 const redactionSecrets = async (execution: Execution, suppliedSecrets: string[] | undefined) => {
-  const savedExecution = await readEvidenceJson(
-    execution.directory,
-    'execution.json',
-    savedEnvironmentSchema,
-    false,
-  );
+  const savedExecution = await readEvidenceJson(execution.directory, 'execution.json', {
+    schema: savedEnvironmentSchema,
+    active: false,
+  });
   if (suppliedSecrets !== undefined) {
     return suppliedSecrets;
   }

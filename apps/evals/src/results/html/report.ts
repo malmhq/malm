@@ -98,13 +98,16 @@
     detailText.scrollTop = 0;
     updateTraceOverflow();
   };
+  // A finding copied in from the analysis report names its source but no trial detail.
+  const showDetail = (detail) => {
+    document.querySelector('#detail-title').textContent = detail?.dataset.title ?? 'Evidence';
+    detailText.replaceChildren(...(detail ? [detail.content.cloneNode(true)] : []));
+  };
   const openDetail = (cell) => {
     if (cell.hasAttribute('popovertarget')) {
       return;
     }
-    const detail = document.getElementById(cell.dataset.detail);
-    document.querySelector('#detail-title').textContent = detail.dataset.title;
-    detailText.replaceChildren(detail.content.cloneNode(true));
+    showDetail(document.getElementById(cell.dataset.detail));
     if (cell.dataset.openAttempt) {
       cell.closest('[popover]')?.hidePopover();
     }

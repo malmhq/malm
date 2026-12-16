@@ -21,8 +21,10 @@ const safe = (work: () => void) => {
 export const observeControllerPhase = (
   phase: Phase,
   seconds: number,
-  scope?: ControllerScope,
-  outcome: 'completed' | 'failed' = 'completed',
+  {
+    scope,
+    outcome = 'completed',
+  }: { scope?: ControllerScope | undefined; outcome?: 'completed' | 'failed' } = {},
 ) => {
   safe(() => {
     const key = `phase="${phase}",outcome="${outcome}"`;
@@ -64,10 +66,13 @@ export const measureControllerPhase = async <T>(
   const started = performance.now();
   try {
     const result = await work();
-    observeControllerPhase(phase, (performance.now() - started) / 1000, scope);
+    observeControllerPhase(phase, (performance.now() - started) / 1000, { scope });
     return result;
   } catch (error) {
-    observeControllerPhase(phase, (performance.now() - started) / 1000, scope, 'failed');
+    observeControllerPhase(phase, (performance.now() - started) / 1000, {
+      scope,
+      outcome: 'failed',
+    });
     throw error;
   }
 };

@@ -1,17 +1,25 @@
 import { createHash } from 'node:crypto';
 import { v4 as randomUUID } from 'uuid';
+import type { Stats } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
-import { parseJson, secretValueForms } from '@malm/contracts';
 import { judgeEvidenceManifestSchema, type JudgeEvidenceSource } from '@malm/eval-contracts';
-import { readRunRecord } from '../../storage/execution-storage.ts';
-import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { resolveEvidencePath } from '../utils/read-evidence-file.ts';
 import { harborEvidenceLayout } from '../harbor/evidence-layout.ts';
-import { createDiagnosticRedactor, sensitiveKeyPattern } from '../utils/diagnostic-redactor.ts';
+import { createDiagnosticRedactor } from '../utils/diagnostic-redactor.ts';
 import { artifactCaptureGaps } from './artifact-capture.ts';
 import type { ReviewEvidenceInput } from './review-evidence.schema.ts';
-import { readScenarioHandoff } from './read-scenario-handoff.ts';
+import {
+  exceedsBudget,
+  maximumSources,
+  rawRefusal,
+  sanitizeBody,
+  sanitizedRefusal,
+  type Packaging,
+  type Sanitized,
+} from './sanitize-evidence.ts';
+import { loadPackagingTarget, snapshotLimitations } from './packaging-target.ts';
+import type { Handoff, Scenario, Trial } from './packaging-target.ts';
 
 export const evidenceDigest = (value: string | Buffer): string =>
   createHash('sha256').update(value).digest('hex');
@@ -20,278 +28,271 @@ export const credentialFile =
   /^(?:auth|credentials|secrets)\.json$|^\.env(?:\.|$)|\.(?:pem|key|p12)$/iu;
 const binaryNative = /\.(?:db|sqlite|sqlite3)(?:-wal|-shm)?$/iu;
 
+type Role = JudgeEvidenceSource['role'];
+type Subject = { path: string; role: Role; original?: JudgeEvidenceSource['original'] };
+
+const unavailable = (packaging: Packaging, subject: Subject, reason: string): void => {
+  packaging.sources.push({
+    source_id: `source-${String(packaging.sources.length)}`,
+    original: { path: packaging.redact(subject.path) },
+    role: subject.role,
+    status: 'unavailable',
+    reason,
+  });
+};
+
+const store = async (
+  packaging: Packaging,
+  subject: Subject,
+  copy: { data: Buffer; sanitized: Sanitized },
+): Promise<void> => {
+  const { data, sanitized } = copy;
+  const { body } = sanitized;
+  const original = subject.original ?? { path: subject.path };
+  const extension = sanitized.format === 'binary' ? '.bin' : extname(subject.path) || '.txt';
+  const sourceId =
+    subject.role === 'task'
+      ? 'task.json'
+      : `source-${String(packaging.sources.length)}${extension}`;
+  const destination = subject.role === 'task' ? sourceId : join('sources', sourceId);
+  await writeFile(join(packaging.temporary, destination), body, { mode: 0o600, flag: 'wx' });
+  packaging.totalBytes += body.length;
+  packaging.sources.push({
+    source_id: sourceId,
+    original: { ...original, path: packaging.redact(original.path) },
+    role: subject.role,
+    status: 'available',
+    path: destination,
+    format: sanitized.format,
+    bytes: body.length,
+    sha256: evidenceDigest(body),
+    original_sha256: evidenceDigest(data),
+    redacted: sanitized.redacted,
+  });
+};
+
+const save = async (packaging: Packaging, subject: Subject, data: Buffer): Promise<void> => {
+  const decoded = data.toString('utf8');
+  const binary = decoded.includes('\0') || !Buffer.from(decoded).equals(data);
+  const early = rawRefusal(packaging, data, binary);
+  if (early) {
+    unavailable(packaging, subject, early);
+    return;
+  }
+  const sanitized = sanitizeBody(packaging, subject.path, { data, binary });
+  const late = sanitizedRefusal(packaging, sanitized);
+  if (late) {
+    unavailable(packaging, subject, late);
+    return;
+  }
+  await store(packaging, subject, { data, sanitized });
+};
+
+/** Resolve a retained path; records the source as unavailable and returns undefined when unsafe. */
+const inspectSource = async (packaging: Packaging, subject: Subject) => {
+  const { path } = subject;
+  try {
+    const target = await resolveEvidencePath(packaging.root, path);
+    const metadata = await lstat(join(packaging.root, path));
+    if (metadata.isSymbolicLink() || target !== resolve(packaging.root, path)) {
+      unavailable(packaging, subject, 'Symbolic-link evidence is not copied.');
+      return undefined;
+    }
+    return { target, metadata };
+  } catch {
+    unavailable(
+      packaging,
+      subject,
+      'The retained source is missing, inaccessible or outside this execution.',
+    );
+    return undefined;
+  }
+};
+
+const visitDirectory = async (
+  packaging: Packaging,
+  subject: Subject,
+  target: string,
+): Promise<void> => {
+  const children = await readdir(target);
+  if (!children.length) {
+    unavailable(packaging, subject, 'The retained directory is empty.');
+  }
+  for (const child of children.sort()) {
+    await visit(
+      packaging,
+      join(subject.path, child),
+      subject.role === 'native' && child === 'cli-invocations' ? 'recorder' : subject.role,
+    );
+  }
+};
+
+const visitFile = async (packaging: Packaging, subject: Subject, target: string): Promise<void> => {
+  const body = await readFile(target).catch(() => null);
+  if (body === null) {
+    unavailable(packaging, subject, 'The retained source could not be read.');
+    return;
+  }
+  await save(packaging, subject, body);
+};
+
+const visitInspected = async (
+  packaging: Packaging,
+  subject: Subject,
+  inspected: { target: string; metadata: Stats },
+): Promise<void> => {
+  const { path, role } = subject;
+  const { target, metadata } = inspected;
+  if (credentialFile.test(basename(path)) || (role === 'native' && binaryNative.test(path))) {
+    unavailable(
+      packaging,
+      subject,
+      'Credential file or unsupported credential-bearing native database excluded.',
+    );
+  } else if (metadata.isDirectory()) {
+    await visitDirectory(packaging, subject, target);
+  } else if (!metadata.isFile()) {
+    unavailable(packaging, subject, 'Unsupported evidence file type.');
+  } else if (exceedsBudget(packaging, metadata.size)) {
+    unavailable(
+      packaging,
+      subject,
+      'Evidence storage budget exceeded; the body was not truncated or copied.',
+    );
+  } else {
+    await visitFile(packaging, subject, target);
+  }
+};
+
+const visit = async (packaging: Packaging, path: string, role: Role): Promise<void> => {
+  if (packaging.visited.has(path)) {
+    return;
+  }
+  packaging.visited.add(path);
+  if (packaging.sources.length >= maximumSources) {
+    throw new Error(
+      'Evidence source count exceeds the supported snapshot budget; no partial snapshot was published.',
+    );
+  }
+  const subject = { path, role };
+  const inspected = await inspectSource(packaging, subject);
+  if (inspected) {
+    await visitInspected(packaging, subject, inspected);
+  }
+};
+
+const visitHarborEvidence = async (
+  packaging: Packaging,
+  input: ReviewEvidenceInput,
+  harbored: { trial: Trial & { harbor_directory: string }; handoff: Handoff },
+): Promise<void> => {
+  const harbor = relative(input.runDirectory, harbored.trial.harbor_directory);
+  if (harbored.handoff) {
+    await visit(packaging, harbored.handoff.path, 'collection');
+  }
+  await visit(packaging, join(harbor, harborEvidenceLayout.taskTrajectory), 'trajectory');
+  const artifactManifest = join(harbor, harborEvidenceLayout.taskArtifacts);
+  await visit(packaging, artifactManifest, 'collection');
+  const collectionSource = packaging.sources.find(
+    (source) => source.original.path === packaging.redact(artifactManifest),
+  );
+  if (collectionSource?.status === 'available') {
+    packaging.limitations.push(
+      ...(await artifactCaptureGaps(
+        join(packaging.temporary, collectionSource.path),
+        packaging.redact,
+      )),
+    );
+  }
+  await visit(packaging, join(harbor, harborEvidenceLayout.taskAgentDirectory), 'native');
+  await visit(packaging, join(harbor, 'steps/task/artifacts'), 'artifact');
+};
+
+const visitTrialEvidence = async (
+  packaging: Packaging,
+  input: ReviewEvidenceInput,
+  target: { trial: Trial; handoff: Handoff; scenario: Scenario },
+): Promise<void> => {
+  const { trial, handoff, scenario } = target;
+  if (trial.harbor_directory) {
+    await visitHarborEvidence(packaging, input, {
+      trial: { ...trial, harbor_directory: trial.harbor_directory },
+      handoff,
+    });
+  } else {
+    unavailable(
+      packaging,
+      { path: 'harbor/task', role: 'trajectory' },
+      'No runtime evidence directory was retained.',
+    );
+  }
+  if (scenario.preparation) {
+    await visit(packaging, join('evidence/preparation', scenario.id), 'preparation');
+  }
+};
+
+const publishSnapshot = async (
+  packaging: Packaging,
+  input: ReviewEvidenceInput,
+  identity: { executionId: string; trialId: string },
+) => {
+  const manifest = judgeEvidenceManifestSchema.parse({
+    version: 2,
+    execution_id: identity.executionId,
+    trial_id: identity.trialId,
+    sources: packaging.sources,
+    limitations: packaging.limitations,
+  });
+  const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
+  await writeFile(join(packaging.temporary, 'manifest.json'), serialized, { mode: 0o600 });
+  await writeFile(
+    join(packaging.temporary, 'timeline.jsonl'),
+    packaging.sources.map((source) => JSON.stringify(source)).join('\n') + '\n',
+    { mode: 0o600 },
+  );
+  await rename(packaging.temporary, input.snapshotDirectory);
+  return { manifest, sha256: evidenceDigest(serialized), directory: input.snapshotDirectory };
+};
+
 /** Freeze task-only saved sources; unavailable exports remain explicit rather than reconstructed. */
 export const packageJudgeEvidence = async (input: ReviewEvidenceInput) => {
-  const execution = await readRunRecord(input.runDirectory);
-  const trial = (await readTrialRecords(input.runDirectory)).find(
-    (item) => item.trial_id === input.trialId,
-  );
-  const handoff = await readScenarioHandoff(input, execution.execution_id, trial);
-  if (
-    !trial ||
-    (!handoff &&
-      (execution.status === 'running' || trial.status === 'running' || trial.status === 'queued'))
-  ) {
-    throw new Error('Review evidence requires a recorded trial from a finalized execution.');
-  }
-  const scenario = execution.config.scenarios.find((item) => item.id === trial.scenario_id);
-  if (!scenario) {
-    throw new Error('The original saved scenario is missing.');
-  }
+  const { execution, trial, handoff, scenario } = await loadPackagingTarget(input);
   const temporary = `${input.snapshotDirectory}.${randomUUID()}.pending`;
   await mkdir(join(temporary, 'sources'), { recursive: true, mode: 0o700 });
-  const sources: JudgeEvidenceSource[] = [];
-  const limitations = [
-    ...(handoff?.gaps ?? []),
-    'This snapshot accounts for retained sources, not unrecorded actions, provider-private reasoning or uncaptured remote state.',
-    'Task-authored records are evidence; their authenticity before collection is not established by snapshot hashes.',
-    'timeline.jsonl is a source catalog; event chronology must be read from the retained source bodies.',
-    'File capture covers declared task locations. Files outside the task working directory and explicit file-check paths may not be retained; a missing export is not proof of file absence.',
-  ];
-  const redact = createDiagnosticRedactor(input.secrets, 'evidence');
-  const redactValue = createDiagnosticRedactor(input.secrets, 'structured');
-  const root = await resolveEvidencePath(input.runDirectory, '.');
-  const visited = new Set<string>();
-  let totalBytes = 0;
-  const unavailable = (path: string, role: JudgeEvidenceSource['role'], reason: string) => {
-    sources.push({
-      source_id: `source-${String(sources.length)}`,
-      original: { path: redact(path) },
-      role,
-      status: 'unavailable',
-      reason,
-    });
-  };
-  const save = async (
-    path: string,
-    role: JudgeEvidenceSource['role'],
-    data: Buffer,
-    original: JudgeEvidenceSource['original'] = { path },
-  ) => {
-    if (data.length > 64 * 1024 * 1024 || totalBytes + data.length > 512 * 1024 * 1024) {
-      unavailable(
-        path,
-        role,
-        'Evidence storage budget exceeded; the body was not truncated or copied.',
-      );
-      return;
-    }
-    const decoded = data.toString('utf8');
-    const binary = decoded.includes('\0') || !Buffer.from(decoded).equals(data);
-    const sourceId =
-      role === 'task'
-        ? 'task.json'
-        : `source-${String(sources.length)}${binary ? '.bin' : extname(path) || '.txt'}`;
-    if (
-      binary &&
-      input.secrets.some(
-        (secret) =>
-          secret && secretValueForms(secret).some((form) => data.includes(Buffer.from(form))),
-      )
-    ) {
-      unavailable(
-        path,
-        role,
-        'Binary source contains a known secret and cannot be safely redacted.',
-      );
-      return;
-    }
-    let body = binary ? data : Buffer.from(redact(decoded));
-    let redacted = !['.json', '.jsonl'].includes(extname(path)) && !body.equals(data);
-    const sanitization = { unsafeKey: false };
-    const sanitizeJson = (text: string, space?: number): string => {
-      try {
-        return JSON.stringify(
-          parseJson(text),
-          (key, value: string | number | boolean | null | object) => {
-            sanitization.unsafeKey ||= redact(key) !== key;
-            if (sensitiveKeyPattern.test(key)) {
-              redacted ||= value !== '[REDACTED]';
-              return '[REDACTED]';
-            }
-            const sanitized =
-              typeof value === 'string' ? parseJson(redactValue(JSON.stringify(value))) : value;
-            redacted ||= sanitized !== value;
-            return sanitized;
-          },
-          space,
-        );
-      } catch {
-        // Preserve malformed text; validation gaps belong to the manifest, not invented data.
-        const sanitized = redact(text);
-        redacted ||= sanitized !== text;
-        return sanitized;
-      }
-    };
-    if (!binary && extname(path) === '.json') {
-      body = Buffer.from(sanitizeJson(decoded, 2));
-    } else if (!binary && extname(path) === '.jsonl') {
-      body = Buffer.from(
-        decoded
-          .split('\n')
-          .map((line) => (line.trim() ? sanitizeJson(line) : line))
-          .join('\n'),
-      );
-    }
-    if (sanitization.unsafeKey) {
-      unavailable(path, role, 'Credential-bearing JSON keys cannot be safely copied or renamed.');
-      return;
-    }
-    if (
-      input.secrets.some(
-        (secret) =>
-          secret && secretValueForms(secret).some((value) => body.includes(Buffer.from(value))),
-      )
-    ) {
-      unavailable(
-        path,
-        role,
-        'Known credential material remains after sanitization; body excluded.',
-      );
-      return;
-    }
-    const format = binary
-      ? 'binary'
-      : extname(path) === '.json'
-        ? 'json'
-        : extname(path) === '.jsonl'
-          ? 'jsonl'
-          : 'text';
-    if (body.length > 64 * 1024 * 1024 || totalBytes + body.length > 512 * 1024 * 1024) {
-      unavailable(
-        path,
-        role,
-        'Sanitized evidence exceeds the storage budget; no partial body was copied.',
-      );
-      return;
-    }
-    const destination = role === 'task' ? sourceId : join('sources', sourceId);
-    await writeFile(join(temporary, destination), body, { mode: 0o600, flag: 'wx' });
-    totalBytes += body.length;
-    sources.push({
-      source_id: sourceId,
-      original: { ...original, path: redact(original.path) },
-      role,
-      status: 'available',
-      path: destination,
-      format,
-      bytes: body.length,
-      sha256: evidenceDigest(body),
-      original_sha256: evidenceDigest(data),
-      redacted,
-    });
-  };
-  const visit = async (path: string, role: JudgeEvidenceSource['role']): Promise<void> => {
-    if (visited.has(path)) {
-      return;
-    }
-    visited.add(path);
-    if (sources.length >= 10000) {
-      throw new Error(
-        'Evidence source count exceeds the supported snapshot budget; no partial snapshot was published.',
-      );
-    }
-    let target: string;
-    let metadata: Awaited<ReturnType<typeof lstat>>;
-    try {
-      target = await resolveEvidencePath(root, path);
-      metadata = await lstat(join(root, path));
-      if (metadata.isSymbolicLink() || target !== resolve(root, path)) {
-        unavailable(path, role, 'Symbolic-link evidence is not copied.');
-        return;
-      }
-    } catch {
-      unavailable(
-        path,
-        role,
-        'The retained source is missing, inaccessible or outside this execution.',
-      );
-      return;
-    }
-    if (credentialFile.test(basename(path)) || (role === 'native' && binaryNative.test(path))) {
-      unavailable(
-        path,
-        role,
-        'Credential file or unsupported credential-bearing native database excluded.',
-      );
-    } else if (metadata.isDirectory()) {
-      const children = await readdir(target);
-      if (!children.length) {
-        unavailable(path, role, 'The retained directory is empty.');
-      }
-      for (const child of children.sort()) {
-        await visit(
-          join(path, child),
-          role === 'native' && child === 'cli-invocations' ? 'recorder' : role,
-        );
-      }
-    } else if (!metadata.isFile()) {
-      unavailable(path, role, 'Unsupported evidence file type.');
-    } else if (metadata.size > 64 * 1024 * 1024 || totalBytes + metadata.size > 512 * 1024 * 1024) {
-      unavailable(
-        path,
-        role,
-        'Evidence storage budget exceeded; the body was not truncated or copied.',
-      );
-    } else {
-      const body = await readFile(target).catch(() => null);
-      if (body === null) {
-        unavailable(path, role, 'The retained source could not be read.');
-        return;
-      }
-      await save(path, role, body);
-    }
+  const packaging: Packaging = {
+    secrets: input.secrets,
+    root: await resolveEvidencePath(input.runDirectory, '.'),
+    temporary,
+    sources: [],
+    limitations: snapshotLimitations(handoff),
+    visited: new Set<string>(),
+    totalBytes: 0,
+    redact: createDiagnosticRedactor(input.secrets, 'evidence'),
+    redactValue: createDiagnosticRedactor(input.secrets, 'structured'),
   };
   try {
-    await save('task.json', 'task', Buffer.from(JSON.stringify(scenario, null, 2)), {
-      path: 'execution.json',
-      pointer: `/config/scenarios/${String(execution.config.scenarios.indexOf(scenario))}`,
-    });
-    if (sources[0]?.status !== 'available') {
+    await save(
+      packaging,
+      {
+        path: 'task.json',
+        role: 'task',
+        original: {
+          path: 'execution.json',
+          pointer: `/config/scenarios/${String(execution.config.scenarios.indexOf(scenario))}`,
+        },
+      },
+      Buffer.from(JSON.stringify(scenario, null, 2)),
+    );
+    if (packaging.sources[0]?.status !== 'available') {
       throw new Error(
         'The original task could not be packaged within the supported evidence budget.',
       );
     }
-    if (trial.harbor_directory) {
-      const harbor = relative(input.runDirectory, trial.harbor_directory);
-      if (handoff) {
-        await visit(handoff.path, 'collection');
-      }
-      await visit(join(harbor, harborEvidenceLayout.taskTrajectory), 'trajectory');
-      const artifactManifest = join(harbor, harborEvidenceLayout.taskArtifacts);
-      await visit(artifactManifest, 'collection');
-      const collectionSource = sources.find(
-        (source) => source.original.path === redact(artifactManifest),
-      );
-      if (collectionSource?.status === 'available') {
-        limitations.push(
-          ...(await artifactCaptureGaps(join(temporary, collectionSource.path), redact)),
-        );
-      }
-      await visit(join(harbor, harborEvidenceLayout.taskAgentDirectory), 'native');
-      await visit(join(harbor, 'steps/task/artifacts'), 'artifact');
-    } else {
-      unavailable('harbor/task', 'trajectory', 'No runtime evidence directory was retained.');
-    }
-    if (scenario.preparation) {
-      await visit(join('evidence/preparation', scenario.id), 'preparation');
-    }
-    const manifest = judgeEvidenceManifestSchema.parse({
-      version: 2,
-      execution_id: execution.execution_id,
-      trial_id: trial.trial_id,
-      sources,
-      limitations,
+    await visitTrialEvidence(packaging, input, { trial, handoff, scenario });
+    return await publishSnapshot(packaging, input, {
+      executionId: execution.execution_id,
+      trialId: trial.trial_id,
     });
-    const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
-    await writeFile(join(temporary, 'manifest.json'), serialized, { mode: 0o600 });
-    await writeFile(
-      join(temporary, 'timeline.jsonl'),
-      sources.map((source) => JSON.stringify(source)).join('\n') + '\n',
-      { mode: 0o600 },
-    );
-    await rename(temporary, input.snapshotDirectory);
-    return { manifest, sha256: evidenceDigest(serialized), directory: input.snapshotDirectory };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

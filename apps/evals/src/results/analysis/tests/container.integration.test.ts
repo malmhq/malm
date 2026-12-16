@@ -88,9 +88,9 @@ ENTRYPOINT []
           model: 'fixture-model',
           auth: { kind: 'api-key', key_env: 'TEST_KEY' },
         },
-        'synthetic-container-key',
-        output,
         {
+          credential: 'synthetic-container-key',
+          outputDirectory: output,
           prepareRuntime: () =>
             Promise.resolve({
               image_id: image,

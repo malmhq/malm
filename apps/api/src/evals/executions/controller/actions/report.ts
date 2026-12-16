@@ -172,12 +172,7 @@ const trialsStillActive = (progress: Awaited<ReturnType<typeof readTrialProgress
   progress.stopping;
 
 const requireClosedReport = async (client: Transaction, scope: Scope, row: WorkRow) => {
-  const progress = await readTrialProgress(
-    client,
-    scope.org_id,
-    scope.evaluation_id,
-    scope.execution_id,
-  );
+  const progress = await readTrialProgress(client, scope);
   if (rowStillOpen(row) || trialsStillActive(progress)) {
     throw conflict();
   }

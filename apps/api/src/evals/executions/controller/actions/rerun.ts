@@ -17,5 +17,9 @@ export const admitControllerRerun = async (client: Transaction, input: SavedActi
       'This request is historical. Read its retained evidence.',
     );
   }
-  return recordAdmittedExecution(client, input.org, input.evaluation, input.execution);
+  return recordAdmittedExecution(client, {
+    org_id: input.org,
+    evaluation_id: input.evaluation,
+    execution_id: input.execution,
+  });
 };

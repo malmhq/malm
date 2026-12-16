@@ -90,6 +90,31 @@ export const analysisReadySelectionSchema = z
     'Ready selection counts must match the selected trials.',
   );
 
+const revisionInScope = (
+  revision: z.infer<typeof controllerResultEntrySchema>['grading_revision'],
+  scope: z.infer<typeof controllerActionClaimSchema>,
+) =>
+  !revision ||
+  (revision.action_revision <= scope.action_revision &&
+    (['org_id', 'evaluation_id', 'execution_id'] as const).every(
+      (key) => revision[key] === scope[key],
+    ));
+
+const entryMatchesTrial = (
+  entry: z.infer<typeof controllerResultEntrySchema>,
+  trial: z.infer<typeof analysisReadySelectionSchema>['trials'][number],
+) =>
+  entry.trial_id === trial.trial_id &&
+  entry.attempt === trial.attempt &&
+  entry.checkpoint?.sha256 === trial.checkpoint_sha256 &&
+  (entry.grading_revision?.checkpoint.sha256 ?? null) === trial.grading_checkpoint_sha256;
+
+const readyEntryMatches = (
+  scope: z.infer<typeof controllerActionClaimSchema>,
+  entry: z.infer<typeof controllerResultEntrySchema>,
+  trial: z.infer<typeof analysisReadySelectionSchema>['trials'][number],
+) => revisionInScope(entry.grading_revision, scope) && entryMatchesTrial(entry, trial);
+
 /**
  * A frozen ready-trial source: the FOUND-67 selection block is its identity, and every selected trial
  * carries the exact acknowledged attempt entry the analyst may cite. It is intentionally partial and
@@ -123,19 +148,7 @@ export const analysisReadySourceSchema = z
     }
     for (const [index, entry] of source.entries.entries()) {
       const trial = selection.trials[index];
-      const revision = entry.grading_revision;
-      if (
-        !trial ||
-        (revision &&
-          (revision.org_id !== source.scope.org_id ||
-            revision.evaluation_id !== source.scope.evaluation_id ||
-            revision.execution_id !== source.scope.execution_id ||
-            revision.action_revision > source.scope.action_revision)) ||
-        entry.trial_id !== trial.trial_id ||
-        entry.attempt !== trial.attempt ||
-        entry.checkpoint?.sha256 !== trial.checkpoint_sha256 ||
-        (entry.grading_revision?.checkpoint.sha256 ?? null) !== trial.grading_checkpoint_sha256
-      ) {
+      if (!trial || !readyEntryMatches(source.scope, entry, trial)) {
         problem(
           'Ready source entries must preserve the selected trials, checkpoints and grading revisions of this execution.',
           ['entries', index],

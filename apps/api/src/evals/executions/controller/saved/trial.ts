@@ -8,7 +8,8 @@ import {
   type SavedTrialSite,
 } from './context.ts';
 import { readControllerSavedWork } from '../actions/saved.ts';
-import { launchQueuedTrial, planSavedLaunch, readSavedInputs } from './launch.ts';
+import { launchQueuedTrial, planSavedLaunch, readSavedInputs, type SavedInputs } from './launch.ts';
+import { removePlanLogin } from '../plan-login.ts';
 import { publishSavedGrade } from './publish.ts';
 
 const openTrial = async (
@@ -34,6 +35,16 @@ const admitQueuedTrial = async (site: SavedTrialSite) => {
   return false;
 };
 
+/** Run the trial's grading child; its staged reviewer login goes when the child ends. */
+const launchSavedTrial = async (site: SavedTrialSite, inputs: SavedInputs) => {
+  try {
+    const launch = await planSavedLaunch(site, inputs);
+    return launch && (await launchQueuedTrial(site, inputs, launch));
+  } finally {
+    await removePlanLogin(site.directory);
+  }
+};
+
 /** Grade (or review) one queued trial from the start; a restart reruns it, never resumes it. */
 export const runSavedTrial = async (run: SavedActionContext, trial: SavedTrialRow) => {
   run.signal.throwIfAborted();
@@ -42,8 +53,7 @@ export const runSavedTrial = async (run: SavedActionContext, trial: SavedTrialRo
     return;
   }
   const inputs = await readSavedInputs(site);
-  const launch = await planSavedLaunch(site, inputs);
-  if (launch && (await launchQueuedTrial(site, inputs, launch))) {
+  if (await launchSavedTrial(site, inputs)) {
     await publishSavedGrade(site, inputs);
   }
 };

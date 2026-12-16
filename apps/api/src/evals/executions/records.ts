@@ -48,13 +48,12 @@ export const executionRowProjection: SQL = sql`e.id,e.org_id,e.evaluation_id,
 /** Parse one projected execution row into the public contract. */
 export const parseExecutionRow = (row: unknown) => executionRowSchema.parse(row);
 
+/** The tenant, evaluation and id that scope every execution read. */
+export type ExecutionScope = { org_id: string; evaluation_id: string; execution_id: string };
+
 /** Read the current execution row scoped to its tenant, evaluation and id. */
-export const readExecutionRow = async (
-  client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-) => {
+export const readExecutionRow = async (client: Transaction, scope: ExecutionScope) => {
+  const { org_id: org, evaluation_id: evaluation, execution_id: execution } = scope;
   const result = await client.execute(
     sql`SELECT ${executionRowProjection} FROM malm.executions e
       JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
@@ -84,12 +83,8 @@ export const readExecutionEvaluationId = async (
  * own entrypoint and retired-request guard first, and writes the trace context into the request
  * JSON as it inserts that request, so this runs only for an admitted request.
  */
-export const recordAdmittedExecution = async (
-  client: Transaction,
-  org: string,
-  evaluation: string,
-  execution: string,
-) => {
+export const recordAdmittedExecution = async (client: Transaction, scope: ExecutionScope) => {
+  const { org_id: org, evaluation_id: evaluation, execution_id: execution } = scope;
   const result = await client.execute(
     sql`SELECT ${executionRowProjection} FROM malm.executions e
       JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id

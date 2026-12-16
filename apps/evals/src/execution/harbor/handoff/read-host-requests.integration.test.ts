@@ -20,10 +20,9 @@ test('a waiting admission cannot block a release response on the lifecycle chann
       received.push(line);
     }
   })();
-  const consume = readHostRequests(
-    channel,
-    () => Promise.resolve('trial'),
-    async (_body, id) => {
+  const consume = readHostRequests(channel, {
+    recordEvent: () => Promise.resolve('trial'),
+    handle: async (_body, id) => {
       if (id === admissionId) {
         await admission.promise;
       } else {
@@ -31,10 +30,10 @@ test('a waiting admission cannot block a release response on the lifecycle chann
       }
       return { admission_id: id };
     },
-    (error) => {
+    onFailure: (error) => {
       throw error;
     },
-  );
+  });
   input.write(JSON.stringify({ event: 'model_admit', request_id: admissionId }) + '\n');
   input.write(JSON.stringify({ event: 'model_release', request_id: releaseId }) + '\n');
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -65,22 +64,20 @@ test('a provider reports its sandbox after its trial start and gets the grant de
   })();
   // Harbor creates no sandbox before its start hook, so a provider run passes
   // no start handler: the sandbox arrives as its own acknowledged event.
-  const consume = readHostRequests(
-    channel,
-    (value) => {
+  const consume = readHostRequests(channel, {
+    recordEvent: (value) => {
       recorded.push(value);
       return Promise.resolve('scenario-1-coding-agent-0-repeat-0');
     },
-    () => Promise.reject(new Error('A provider run sends no host request.')),
-    (error) => {
+    handle: () => Promise.reject(new Error('A provider run sends no host request.')),
+    onFailure: (error) => {
       throw error;
     },
-    undefined,
-    (value) => {
+    onTrialSandbox: (value) => {
       reported.push(value);
       return Promise.resolve({ status: 'recorded' });
     },
-  );
+  });
   const identity = {
     trial_id: 'scenario-1-coding-agent-0-repeat-0',
     attempt: 1,
@@ -167,12 +164,11 @@ test.each([
         received.push(line);
       }
     })();
-    const consume = readHostRequests(
-      channel,
-      () => Promise.resolve('trial'),
-      () => Promise.reject(error()),
-      () => undefined,
-    );
+    const consume = readHostRequests(channel, {
+      recordEvent: () => Promise.resolve('trial'),
+      handle: () => Promise.reject(error()),
+      onFailure: () => undefined,
+    });
     input.write(JSON.stringify({ event: 'model_admit', request_id: admissionId }) + '\n');
     input.end();
     await consume;

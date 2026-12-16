@@ -1,9 +1,13 @@
 import { parseJson } from '@malm/contracts';
 import { evaluationResultsArtifactSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { CaptureError, currentRevisionSchema, resultManifestSchema } from './capture.schema.ts';
+import {
+  currentRevisionSchema,
+  resultManifestSchema,
+  trialCheckpointIncomplete,
+  trialCheckpointScopeInvalid,
+} from './capture.schema.ts';
 import type { inventory } from './inventory.ts';
-import { invalid } from './scope.ts';
 import type { CaptureScope } from './scope.ts';
 
 type Files = ReturnType<typeof inventory>;
@@ -40,7 +44,7 @@ const retainReport = async (
       !['report.html', 'results.json'].includes(file.path) &&
       !/^traces\/scenario-\d+-coding-agent-\d+-repeat-\d+\.json$/u.test(file.path)
     ) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
     await files.required(`${prefix}/${file.path}`, file.sha256);
   }
@@ -48,14 +52,14 @@ const retainReport = async (
     !manifest.files.some((file) => file.path === 'report.html') ||
     !manifest.files.some((file) => file.path === 'results.json')
   ) {
-    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+    throw trialCheckpointIncomplete();
   }
   const result = await files.json(`${prefix}/results.json`, evaluationResultsArtifactSchema);
   if (
     result.execution.execution_id !== scope.identity.execution_id ||
     result.evaluation_id !== scope.identity.evaluation_id
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   await files.add(`${prefix}/report-state.json`, undefined, true);
 };
@@ -78,7 +82,7 @@ export const captureResultRevision = async (
     manifest.revision !== current.revision ||
     manifest.execution_id !== scope.identity.execution_id
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   if (scope.groupTrial) {
     await retainMemberTrace(files, prefix, { manifest, trialId: scope.groupTrial.trial_id });

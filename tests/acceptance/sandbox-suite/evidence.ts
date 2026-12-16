@@ -104,7 +104,7 @@ export const inspectDownloadedEvidence = async (
   return problems;
 };
 
-/** Every JSON file in a `grades` directory of a download, whichever trial or grading revision kept it. */
+/** Every JSON file in a `grades` directory of a download. */
 const gradeFiles = async (directory: string): Promise<readonly string[]> => {
   const files: string[] = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -119,9 +119,7 @@ const gradeFiles = async (directory: string): Promise<readonly string[]> => {
 };
 
 /**
- * The grade of each review in the newest grade the download holds. A trial's
- * first grade keeps its review `pending` until the independent reviewer
- * finishes; the reviewer then writes a newer grade, so only the newest counts.
+ * The grade of each review in the newest grade the download holds.
  * `passed`, `failed` and `ungradable` mean the review completed.
  */
 export const downloadedReviewGrades = async (

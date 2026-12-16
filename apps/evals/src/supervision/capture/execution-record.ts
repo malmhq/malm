@@ -4,8 +4,8 @@ import { enumerateTrials, runRecordSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { digest } from './files.ts';
 import type { inventory } from './inventory.ts';
-import { invalid } from './scope.ts';
 import type { CaptureScope } from './scope.ts';
+import { trialCheckpointScopeInvalid } from './capture.schema.ts';
 
 type Files = ReturnType<typeof inventory>;
 type Execution = z.infer<typeof runRecordSchema>;
@@ -52,7 +52,7 @@ const checkFrozenSelection = (scope: CaptureScope, matrix: Matrix) => {
       frozen.coding_agent_index !== selected.coding_agent_index ||
       frozen.repetition !== selected.repetition
     ) {
-      throw invalid();
+      throw trialCheckpointScopeInvalid();
     }
   }
 };
@@ -66,7 +66,7 @@ const memberView = (scope: CaptureScope, execution: Execution, matrix: Matrix) =
     selected.trial_id !== identity.trial_id ||
     selected.attempt !== identity.attempt
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   return runRecordSchema.parse({
     ...execution,
@@ -95,10 +95,10 @@ export const captureExecution = async (
     (request.ephemeral_secrets ?? []).map((secret) => digest(Buffer.from(secret))),
   );
   if ([...ephemeral].some((hash) => !fingerprints.has(hash))) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   if (foreignExecution(scope, execution)) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   const matrix = execution.trials ?? enumerateTrials(identity.execution_id, execution.config);
   checkFrozenSelection(scope, matrix);

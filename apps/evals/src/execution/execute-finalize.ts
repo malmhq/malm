@@ -139,9 +139,11 @@ export const persistExecution = async (
     );
     throw new EvaluationError(
       error instanceof Error ? describeExecutionError(error, fallback) : fallback,
-      run.failure,
-      run.secondaryErrors,
-      run.status === 'cancelled',
+      {
+        originalFailure: run.failure,
+        secondaryErrors: run.secondaryErrors,
+        cancelled: run.status === 'cancelled',
+      },
     );
   }
   const artifacts = await writeResultArtifacts(saved.evaluation_id, saved.execution_id, {

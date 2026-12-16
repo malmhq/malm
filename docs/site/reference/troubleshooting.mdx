@@ -66,10 +66,12 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `SECRET_KEYS_INVALID`: the encryption key file under `~/.malm/server/compose/` is unreadable. Restore it from a copy; a new key would make every stored secret unreadable.
     - `SECRET_KEYS_MISSING`, `SERVER_SECRETS_MISSING`: the server exists but its key file or `malm.env` is gone. Restore it from a copy; PostgreSQL keeps the passwords it was created with, so `up` will not generate new ones.
   </Accordion>
+  <Accordion title="ORIGIN_REQUIRED: any command says no API origin was chosen">
+    No server was chosen and none is running locally: no `--api-origin`, no `MALM_API_ORIGIN`, and no local server recorded by `malm server up`. Run `malm server up`, or pass `--api-origin` (or set `MALM_API_ORIGIN`) to use another server.
+  </Accordion>
   <Accordion title="malm login fails">
     - `DEVICE_CODE_EXPIRED`, `LOGIN_CANCELLED`, `DEVICE_LOGIN_DENIED`: run `malm login` again and approve the code in your browser before it expires.
     - `DEVICE_LOGIN_REJECTED`, `DEVICE_LOGIN_UNAVAILABLE`: the API refused or couldn't complete the login. Check that `malm server status` shows a reachable API, then run `malm login` again.
-    - `ORIGIN_REQUIRED`: no server is chosen. Run `malm server up`, or pass `--api-origin`.
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
@@ -78,7 +80,8 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     for its provider with `malm secrets add <anthropic|openai|deepseek> --use model --from-env <VARIABLE>`, then run
     the eval again.
 
-    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. Submit again with
+    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. The trial fails
+    at once, and `malm execution show` names the cause. Submit again with
     `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
     means the saved Codex login expires too soon: run `codex login` again.
     `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one

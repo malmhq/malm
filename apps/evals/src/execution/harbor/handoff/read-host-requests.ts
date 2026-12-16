@@ -24,30 +24,52 @@ const admissionRefusal = (error: unknown): string => {
   return `${refusal.code}: ${refusal.message}`;
 };
 
-/** Correlation permits blocked admissions and independent release/capture replies on one pipe. */
-export const readHostRequests = async (
-  channel: Duplex,
-  recordEvent: (value: JsonValue) => Promise<string>,
-  handle: (value: JsonValue, requestId: string) => Promise<JsonValue>,
-  onFailure: (error: Error) => void,
-  onTrialStart?: (value: JsonValue) => Promise<JsonValue>,
-  onTrialSandbox?: (value: JsonValue) => Promise<JsonValue>,
-) => {
-  const lines = createInterface({ input: channel, crlfDelay: Infinity });
-  const pending = new Set<Promise<void>>();
-  let failure: Error | undefined;
-  const received = new Set<string>();
-  const reply = (value: object) =>
-    new Promise<void>((resolve, reject) => {
-      channel.write(JSON.stringify(value) + '\n', (error) => {
-        if (error) {
-          reject(error);
-        } else {
-          resolve();
-        }
-      });
+type HostHandlers = {
+  recordEvent: (value: JsonValue) => Promise<string>;
+  handle: (value: JsonValue, requestId: string) => Promise<JsonValue>;
+  onFailure: (error: Error) => void;
+  onTrialStart?: ((value: JsonValue) => Promise<JsonValue>) | undefined;
+  onTrialSandbox?: ((value: JsonValue) => Promise<JsonValue>) | undefined;
+};
+
+const writeReply = (channel: Duplex, value: object) =>
+  new Promise<void>((resolve, reject) => {
+    channel.write(JSON.stringify(value) + '\n', (error) => {
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
     });
-  const dispatch = async (line: string) => {
+  });
+
+const recordTrialEvent = async (event: string, message: JsonValue, handlers: HostHandlers) => ({
+  trial_id: await handlers.recordEvent(message),
+  ...(event === 'trial_started' && handlers.onTrialStart
+    ? { placement: await handlers.onTrialStart(message) }
+    : {}),
+});
+
+// Not async: the reply order of concurrent requests depends on awaiting the handler's own promise.
+const routeRequest = (
+  { event, message, requestId }: { event: string; message: JsonValue; requestId: string },
+  handlers: HostHandlers,
+): Promise<unknown> => {
+  if (event === 'trial_sandbox') {
+    if (!handlers.onTrialSandbox) {
+      throw new Error('The runtime reported a provider sandbox outside a provider run.');
+    }
+    return handlers.onTrialSandbox(message);
+  }
+  if (event.startsWith('trial_')) {
+    return recordTrialEvent(event, message, handlers);
+  }
+  return handlers.handle(message, requestId);
+};
+
+const createDispatch = (channel: Duplex, handlers: HostHandlers) => {
+  const received = new Set<string>();
+  return async (line: string) => {
     const envelope = hostEnvelopeSchema.parse(parseJson(line));
     const { request_id: requestId, ...body } = envelope;
     if (received.has(requestId)) {
@@ -56,25 +78,10 @@ export const readHostRequests = async (
     received.add(requestId);
     const message = hostBodySchema.parse(body);
     try {
-      let result: unknown;
-      if (envelope.event === 'trial_sandbox') {
-        if (!onTrialSandbox) {
-          throw new Error('The runtime reported a provider sandbox outside a provider run.');
-        }
-        result = await onTrialSandbox(message);
-      } else if (envelope.event.startsWith('trial_')) {
-        result = {
-          trial_id: await recordEvent(message),
-          ...(envelope.event === 'trial_started' && onTrialStart
-            ? { placement: await onTrialStart(message) }
-            : {}),
-        };
-      } else {
-        result = await handle(message, requestId);
-      }
-      await reply({ request_id: requestId, ...hostReplySchema.parse(result) });
+      const result = await routeRequest({ event: envelope.event, message, requestId }, handlers);
+      await writeReply(channel, { request_id: requestId, ...hostReplySchema.parse(result) });
     } catch (error) {
-      await reply({
+      await writeReply(channel, {
         request_id: requestId,
         error: envelope.event === 'model_admit' ? admissionRefusal(error) : genericRefusal,
       });
@@ -83,6 +90,15 @@ export const readHostRequests = async (
       }
     }
   };
+};
+
+/** Correlation permits blocked admissions and independent release/capture replies on one pipe. */
+export const readHostRequests = async (channel: Duplex, handlers: HostHandlers) => {
+  const { onFailure } = handlers;
+  const lines = createInterface({ input: channel, crlfDelay: Infinity });
+  const pending = new Set<Promise<void>>();
+  let failure: Error | undefined;
+  const dispatch = createDispatch(channel, handlers);
   try {
     for await (const line of lines) {
       const request = dispatch(line).catch((error) => {

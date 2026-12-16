@@ -1,15 +1,11 @@
-import { join, relative, dirname } from 'node:path';
-import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import { join } from 'node:path';
+import { canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
 import {
-  automaticJudgmentStateSchema,
   evalAgentCredentialEnv,
   controllerSavedRuntimeInvocationSchema,
   controllerSavedGradeReplySchema,
   controllerSavedTrialCheckpointSchema,
   savedCheckpointLimits,
-  reviewAttemptSchema,
-  runRecordSchema,
-  trialRecordSchema,
 } from '@malm/eval-contracts';
 import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
@@ -18,18 +14,25 @@ import { reader } from '../../supervision/capture/files.ts';
 import { localReviewScratch, localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
-import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { executeProviderReview } from '../review/provider/execute.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
-import { addControllerObservationCopies } from './observation-copies.ts';
+import {
+  addKeptFiles,
+  assertFilesUnchanged,
+  copyObservation,
+  keepJudgeState,
+  sealedGrade,
+  singleRevision,
+  type FileEntry,
+  type Input,
+  type Source,
+} from './saved-grading-evidence.ts';
 
-try {
-  if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new Error('Saved grading requires its credential-free profile.');
-  }
-  const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
-  const limits = await localRuntimeScope();
+type JudgeInput = Extract<Input, { protocol: 'controller_saved_judge_v1' }>;
+type Attempt = NonNullable<Input['source']['attempts'][number]>;
+
+const loadInvocation = async (reviewing: boolean) => {
   const text = await readBoundedStdin(
     2 * savedCheckpointLimits.metadata,
     'Saved grading metadata exceeds its allowance.',
@@ -38,254 +41,260 @@ try {
   if (reviewing !== (input.protocol === 'controller_saved_judge_v1')) {
     throw new Error('Saved action requires its matching sealed entry and isolation profile.');
   }
-  const baseline = input.baseline ?? input.source;
-  let attempt = input.baseline?.attempt ?? input.source.attempts[0];
-  const gradePath = `grades/${input.revision.trial_id}/${input.revision.grade_id}.json`;
-  if (!attempt || baseline.files.some((file) => file.path === gradePath)) {
-    throw new Error('Saved grading requires an unused allocated grade revision.');
-  }
-  const trialRecord = attempt.record;
-  const source = await reader(input.directory, []);
-  const checkOriginal = async () => {
-    for (const file of baseline.files) {
-      const body = await source.read(file.path);
-      if (!body || body.length !== file.bytes || sha256(body) !== file.sha256) {
-        throw new Error('Saved grading source bytes changed.');
-      }
-    }
+  return input;
+};
+
+const abortOnSignals = () => {
+  const stop = new AbortController();
+  process.once('SIGTERM', () => {
+    stop.abort();
+  });
+  process.once('SIGINT', () => {
+    stop.abort();
+  });
+  return stop;
+};
+
+// A local container reads its API key from the agent's own variable; a plan reviewer has
+// none and reads its mounted login. No forwarder binds either.
+const reviewerRoute = (input: JudgeInput) => {
+  const keyEnv = evalAgentCredentialEnv(input.reviewer);
+  const local = input.model_key !== undefined || input.plan_login_file !== undefined;
+  const environment = !local
+    ? { MALM_REVIEWER_NONCE: input.model_nonce }
+    : keyEnv === undefined
+      ? {}
+      : { [keyEnv]: input.model_key ?? input.model_nonce };
+  return {
+    environment,
+    ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
+    ...(local
+      ? {}
+      : {
+          modelCredentials: [
+            {
+              trial_id: input.revision.trial_id,
+              attempt: input.revision.attempt,
+              credential_env: 'MALM_REVIEWER_NONCE',
+              base_url: input.model_base_url,
+            },
+          ],
+        }),
   };
+};
+
+const executeReviewJob = async (
+  input: JudgeInput,
+  job: Parameters<typeof executeReview>[0],
+  reviewerCapture: { uncertain: boolean },
+) => {
+  let response;
   try {
-    await checkOriginal();
-    const execution = baseline.files.find((file) => file.path === 'execution.json');
-    const trial = baseline.files.find((file) => file.path === trialRecord);
-    if (!execution || !trial) {
-      throw new Error('Saved grading needs the original execution and trial records.');
-    }
-    const stop = new AbortController();
-    process.once('SIGTERM', () => {
-      stop.abort();
-    });
-    process.once('SIGINT', () => {
-      stop.abort();
-    });
-    const assigned = {
-      execution_id: input.scope.execution_id,
-      execution_sha256: execution.sha256,
+    response = input.provider
+      ? await executeProviderReview(job, {
+          directory: input.directory,
+          python: input.python,
+          provider: input.provider,
+        })
+      : await executeReview({
+          ...job,
+          scratchRoot: localReviewScratch(input.directory),
+        });
+  } catch (error) {
+    reviewerCapture.uncertain = true;
+    throw error;
+  }
+  reviewerCapture.uncertain ||= response.retryable === false;
+  return response;
+};
+
+const prepareReviewerRuntime = async (
+  input: JudgeInput,
+  reviewer: Parameters<typeof reviewRuntimeRecipe>[0],
+  signal: AbortSignal,
+) => {
+  if (input.provider) {
+    // A provider review builds its reviewer sandbox from the pinned review recipe.
+    const pinned = await reviewRuntimeRecipe(reviewer);
+    return {
+      image_id: pinned.image,
+      client_version: pinned.clientVersion,
+      rewardkit_version: '0.2.3' as const,
+    };
+  }
+  // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
+  return prepareReviewRuntime(reviewer, signal);
+};
+
+const reviewAssignedTrial = async (
+  input: JudgeInput,
+  context: {
+    assigned: { execution_id: string; execution_sha256: string };
+    trialSha256: string;
+    judgeState: NonNullable<Attempt['judge_state']>;
+    signal: AbortSignal;
+  },
+) => {
+  const reviewerCapture = { uncertain: false };
+  const result = await judgeAssignedTrials(
+    input.directory,
+    {
+      execution_id: context.assigned.execution_id,
+      execution_sha256: context.assigned.execution_sha256,
+      request_id: input.scope.request_id,
+      reviewer: input.reviewer,
       trials: [
         {
           ...input.revision,
-          trial_sha256: trial.sha256,
-          ...(attempt.judge_state ? { judge_state: attempt.judge_state } : {}),
+          trial_sha256: context.trialSha256,
+          source_state: context.judgeState,
         },
       ],
-    };
-    let revisions;
-    const reviewerCapture = { uncertain: false };
-    if (input.protocol === 'controller_saved_judge_v1') {
-      const keyEnv = evalAgentCredentialEnv(input.reviewer);
-      const local = input.model_key !== undefined || input.plan_login_file !== undefined;
-      if (!attempt.judge_state) {
-        throw new Error('Saved reviewing needs its frozen independent-review state.');
-      }
-      const result = await judgeAssignedTrials(
-        input.directory,
-        {
-          execution_id: assigned.execution_id,
-          execution_sha256: assigned.execution_sha256,
-          request_id: input.scope.request_id,
-          reviewer: input.reviewer,
-          trials: [
-            { ...input.revision, trial_sha256: trial.sha256, source_state: attempt.judge_state },
-          ],
-        },
-        {
-          signal: stop.signal,
-          // A local container reads its API key from the agent's own variable; a plan reviewer has
-          // none and reads its mounted login. No forwarder binds either.
-          environment: !local
-            ? { MALM_REVIEWER_NONCE: input.model_nonce }
-            : keyEnv === undefined
-              ? {}
-              : { [keyEnv]: input.model_key ?? input.model_nonce },
-          ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
-          ...(local
-            ? {}
-            : {
-                modelCredentials: [
-                  {
-                    trial_id: input.revision.trial_id,
-                    attempt: input.revision.attempt,
-                    credential_env: 'MALM_REVIEWER_NONCE',
-                    base_url: input.model_base_url,
-                  },
-                ],
-              }),
-          prepareRuntime: async (reviewer) => {
-            if (input.provider) {
-              // A provider review builds its reviewer sandbox from the pinned review recipe.
-              const pinned = await reviewRuntimeRecipe(reviewer);
-              return {
-                image_id: pinned.image,
-                client_version: pinned.clientVersion,
-                rewardkit_version: '0.2.3',
-              };
-            }
-            // Local Docker has no release catalog check: build or reuse the sealed recipe's image.
-            return prepareReviewRuntime(reviewer, stop.signal);
-          },
-          execute: async (job) => {
-            let response;
-            try {
-              response = input.provider
-                ? await executeProviderReview(job, {
-                    directory: input.directory,
-                    python: input.python,
-                    provider: input.provider,
-                  })
-                : await executeReview({
-                    ...job,
-                    scratchRoot: localReviewScratch(input.directory),
-                  });
-            } catch (error) {
-              reviewerCapture.uncertain = true;
-              throw error;
-            }
-            reviewerCapture.uncertain ||= response.retryable === false;
-            return response;
-          },
-        },
-      );
-      if (reviewerCapture.uncertain) {
-        throw new Error(
-          'Reviewer transport/capture is uncertain; preserve the original workspace without publication or replay.',
-        );
-      }
-      const state = result.states[0];
-      if (result.states.length !== 1 || !state || state.trial_id !== input.revision.trial_id) {
-        throw new Error('Reviewer state differs from its assigned trial.');
-      }
-      attempt = { ...attempt, judge_state: { path: state.path, sha256: state.sha256 } };
-      revisions = result.revisions;
-    } else {
-      revisions = await gradeAssignedTrials(input.directory, assigned, stop.signal);
-    }
-    const revision = revisions[0];
-    if (
-      revisions.length !== 1 ||
-      !revision ||
-      relative(input.directory, revision.path) !== gradePath
-    ) {
-      throw new Error('Saved grading returned a different grade allocation.');
-    }
-    await checkOriginal();
-    const keep = new Set<string>();
-    let observationSnapshot: string | undefined;
-    if (attempt.judge_state) {
-      keep.add(attempt.judge_state.path);
-      const bytes = await source.read(attempt.judge_state.path);
-      if (!bytes || bytes.length > 1024 ** 2) {
-        throw new Error('Saved independent review state is missing or oversized.');
-      }
-      const state = automaticJudgmentStateSchema.parse(parseJson(bytes.toString('utf8')));
-      observationSnapshot = state.snapshot?.path;
-      for (const review of state.reviews) {
-        if (review.path) {
-          keep.add(review.path);
-          const body = await source.read(review.path);
-          if (!body || body.length > 1024 ** 2) {
-            throw new Error('Saved review metadata is missing or oversized.');
-          }
-          const record = reviewAttemptSchema.parse(parseJson(body.toString('utf8')));
-          if (record.raw_output !== 'raw-output.txt' || record.logs !== 'reviewer.log') {
-            throw new Error('Saved review paths differ from the native reviewer contract.');
-          }
-          for (const file of [
-            'prompt.md',
-            'schema.json',
-            record.raw_output,
-            record.logs,
-            ...(record.usage['session_usage'] === 'session-usage.json'
-              ? ['session-usage.json']
-              : []),
-          ]) {
-            keep.add(join(dirname(review.path), file));
-          }
-        }
-      }
-    }
-    const files = new Map(input.source.files.map((file) => [file.path, file]));
-    if (observationSnapshot) {
-      const [executionBytes, trialBytes] = await Promise.all([
-        source.read(execution.path),
-        source.read(trial.path),
-      ]);
-      if (!executionBytes || !trialBytes) {
-        throw new Error('Saved grading needs its frozen execution and trial records.');
-      }
-      const executionRecord = runRecordSchema.parse(parseJson(executionBytes.toString('utf8')));
-      const trialRecordValue = trialRecordSchema.parse(parseJson(trialBytes.toString('utf8')));
-      await addControllerObservationCopies(source, files, {
-        snapshotPath: observationSnapshot,
-        config: executionRecord.config,
-        scenarioId: trialRecordValue.scenario_id,
-      });
-    }
-    const loginSecrets = await readPlanLoginSecrets(
-      'plan_login_file' in input ? input.plan_login_file : undefined,
+    },
+    {
+      signal: context.signal,
+      ...reviewerRoute(input),
+      prepareRuntime: (reviewer) => prepareReviewerRuntime(input, reviewer, context.signal),
+      execute: (job) => executeReviewJob(input, job, reviewerCapture),
+    },
+  );
+  if (reviewerCapture.uncertain) {
+    throw new Error(
+      'Reviewer transport/capture is uncertain; preserve the original workspace without publication or replay.',
     );
-    for (const path of keep) {
-      const body = await source.read(path);
-      if (
-        !body ||
-        body.length > 64 * 1024 ** 2 ||
-        (input.protocol === 'controller_saved_judge_v1' &&
-          (body.includes(Buffer.from(input.model_nonce)) ||
-            (input.model_key && body.includes(Buffer.from(input.model_key))) ||
-            loginSecrets.some((secret) => body.includes(Buffer.from(secret)))))
-      ) {
-        throw new Error(
-          'Saved review evidence is missing, oversized or contains its forwarding nonce.',
-        );
-      }
-      files.set(path, { path, sha256: sha256(body), bytes: body.length });
-    }
-    const bytes = await source.read(gradePath);
-    if (!bytes || bytes.length > 1024 ** 2 || sha256(bytes) !== revision.sha256) {
-      throw new Error('Saved grade changed after grading.');
-    }
-    files.set(gradePath, {
-      path: gradePath,
-      sha256: revision.sha256,
-      bytes: bytes.length,
-    });
-    const manifest = controllerSavedTrialCheckpointSchema.parse({
-      ...input.scope,
-      protocol: 'controller_saved_trial_v1',
-      action: reviewing ? 'judge' : 'grade',
-      source_checkpoint: input.source_checkpoint,
-      source: input.source,
-      attempt: { ...attempt, grade: gradePath },
-      files: [...files.values()],
-    });
-    const encoded = canonicalJson(toJsonValue(manifest));
-    if (encoded.bytes.length > savedCheckpointLimits.metadata) {
-      throw new Error('Saved grading checkpoint exceeds its metadata allowance.');
-    }
-    const path = join(input.directory, 'saved-grading.json');
-    await atomicFile(path, encoded.bytes);
-    process.stdout.write(
-      JSON.stringify(
-        controllerSavedGradeReplySchema.parse({
-          path,
-          sha256: encoded.hash,
-          bytes: encoded.bytes.length,
-          resources: {
-            ...limits.bounds,
-            memory_peak: await limits.memoryPeak(),
-          },
-        }),
-      ) + '\n',
-    );
+  }
+  const state = result.states[0];
+  if (result.states.length !== 1 || !state || state.trial_id !== input.revision.trial_id) {
+    throw new Error('Reviewer state differs from its assigned trial.');
+  }
+  return { state, revisions: result.revisions };
+};
+
+const frozenRecords = (input: Input, gradePath: string) => {
+  const baseline = input.baseline ?? input.source;
+  const attempt = input.baseline?.attempt ?? input.source.attempts[0];
+  if (!attempt || baseline.files.some((file) => file.path === gradePath)) {
+    throw new Error('Saved grading requires an unused allocated grade revision.');
+  }
+  return { baseline, attempt };
+};
+
+const findOriginalRecords = (baseline: { files: FileEntry[] }, attempt: Attempt) => {
+  const execution = baseline.files.find((file) => file.path === 'execution.json');
+  const trial = baseline.files.find((file) => file.path === attempt.record);
+  if (!execution || !trial) {
+    throw new Error('Saved grading needs the original execution and trial records.');
+  }
+  return { execution, trial };
+};
+
+const reviewOrGrade = async (
+  input: Input,
+  context: { attempt: Attempt; execution: FileEntry; trial: FileEntry },
+) => {
+  const stop = abortOnSignals();
+  const assigned = {
+    execution_id: input.scope.execution_id,
+    execution_sha256: context.execution.sha256,
+    trials: [
+      {
+        ...input.revision,
+        trial_sha256: context.trial.sha256,
+        ...(context.attempt.judge_state ? { judge_state: context.attempt.judge_state } : {}),
+      },
+    ],
+  };
+  if (input.protocol !== 'controller_saved_judge_v1') {
+    const revisions = await gradeAssignedTrials(input.directory, assigned, stop.signal);
+    return { revisions, attempt: context.attempt };
+  }
+  if (!context.attempt.judge_state) {
+    throw new Error('Saved reviewing needs its frozen independent-review state.');
+  }
+  const reviewed = await reviewAssignedTrial(input, {
+    assigned,
+    trialSha256: context.trial.sha256,
+    judgeState: context.attempt.judge_state,
+    signal: stop.signal,
+  });
+  return {
+    revisions: reviewed.revisions,
+    attempt: {
+      ...context.attempt,
+      judge_state: { path: reviewed.state.path, sha256: reviewed.state.sha256 },
+    },
+  };
+};
+
+const runGrading = async (input: Input, source: Source, reviewing: boolean) => {
+  const gradePath = `grades/${input.revision.trial_id}/${input.revision.grade_id}.json`;
+  const { baseline, attempt: original } = frozenRecords(input, gradePath);
+  await assertFilesUnchanged(source, baseline.files);
+  const { execution, trial } = findOriginalRecords(baseline, original);
+  const { revisions, attempt } = await reviewOrGrade(input, {
+    attempt: original,
+    execution,
+    trial,
+  });
+  const revision = singleRevision(revisions, input.directory, gradePath);
+  await assertFilesUnchanged(source, baseline.files);
+  const keep = new Set<string>();
+  const observationSnapshot = attempt.judge_state
+    ? await keepJudgeState(source, attempt.judge_state.path, keep)
+    : undefined;
+  const files = new Map<string, FileEntry>(input.source.files.map((file) => [file.path, file]));
+  if (observationSnapshot) {
+    await copyObservation(source, files, { execution, trial, snapshotPath: observationSnapshot });
+  }
+  await addKeptFiles(source, { files, keep, input });
+  files.set(gradePath, await sealedGrade(source, gradePath, revision.sha256));
+  return controllerSavedTrialCheckpointSchema.parse({
+    ...input.scope,
+    protocol: 'controller_saved_trial_v1',
+    action: reviewing ? 'judge' : 'grade',
+    source_checkpoint: input.source_checkpoint,
+    source: input.source,
+    attempt: { ...attempt, grade: gradePath },
+    files: [...files.values()],
+  });
+};
+
+const writeReply = async (
+  directory: string,
+  manifest: Awaited<ReturnType<typeof runGrading>>,
+  limits: Awaited<ReturnType<typeof localRuntimeScope>>,
+) => {
+  const encoded = canonicalJson(toJsonValue(manifest));
+  if (encoded.bytes.length > savedCheckpointLimits.metadata) {
+    throw new Error('Saved grading checkpoint exceeds its metadata allowance.');
+  }
+  const path = join(directory, 'saved-grading.json');
+  await atomicFile(path, encoded.bytes);
+  process.stdout.write(
+    JSON.stringify(
+      controllerSavedGradeReplySchema.parse({
+        path,
+        sha256: encoded.hash,
+        bytes: encoded.bytes.length,
+        resources: {
+          ...limits.bounds,
+          memory_peak: await limits.memoryPeak(),
+        },
+      }),
+    ) + '\n',
+  );
+};
+
+try {
+  if (!isCredentialFreeLocal(Object.keys(process.env))) {
+    throw new Error('Saved grading requires its credential-free profile.');
+  }
+  const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
+  const limits = await localRuntimeScope();
+  const input = await loadInvocation(reviewing);
+  const source = await reader(input.directory, []);
+  try {
+    await writeReply(input.directory, await runGrading(input, source, reviewing), limits);
   } finally {
     await source.close();
   }

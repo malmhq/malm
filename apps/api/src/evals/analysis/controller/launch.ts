@@ -11,6 +11,7 @@ import type { AnalysisJob } from './job.ts';
 import { runtimeRecord } from './runtime.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
+import { removePlanLogin } from '../../executions/controller/plan-login.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
 import { deliveredModelKey } from '../../executions/controller/runtime/provider-runtime.ts';
@@ -103,7 +104,11 @@ const executeAnalyst = async (
 export const runAnalyst = async (job: AnalysisJob, prepared: PreparedAnalysis) => {
   const plan = evalAgentPlan(job.row.reviewer_agent);
   const model = await analysisModel(job, prepared);
-  return executeAnalyst(job, prepared, { model, plan });
+  try {
+    return await executeAnalyst(job, prepared, { model, plan });
+  } finally {
+    await removePlanLogin(job.root);
+  }
 };
 
 export type AnalystResult = Awaited<ReturnType<typeof runAnalyst>>;

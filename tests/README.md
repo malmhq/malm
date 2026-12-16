@@ -24,7 +24,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Reject an invalid result download     | `flows/analysis/results-download-integrity.test.ts`                                                                                             | Q     |
 | Submit and publish an analysis        | `flows/analysis/submission.integration.test.ts`, `flows/analysis/service-*.integration.test.ts`, `flows/publication/flow*.integration.test.ts` | CA    |
 | Auth and tenant isolation             | `api/built-in-auth-*.integration.test.ts`, `api/cli-login.integration.test.ts`, `secrets/*.integration.test.ts`                          | CA    |
-| Cancel, interrupt and recover         | `flows/execution/actions.integration.test.ts`                                                                                                   | CA    |
+| Cancel, interrupt and recover         | `flows/execution/actions-*.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
 | Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
 | Server lifecycle (up, rerun, upgrade during a run, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |

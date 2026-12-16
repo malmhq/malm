@@ -169,14 +169,14 @@ const runSession = async (loop: ReviewLoop, works: TrialWork[], pending: TrialWo
   };
   const result = loop.recoveryError
     ? await failRecovered(works, loop.recoveryError, commit)
-    : await runTrialAttempts(
+    : await runTrialAttempts({
         works,
-        loop.selection,
-        loop.executionOptions,
-        loop.runtimeFor,
-        loop.redact,
-        commit,
-      );
+        selection: loop.selection,
+        options: loop.executionOptions,
+        prepareRuntime: loop.runtimeFor,
+        redact: loop.redact,
+        persist: commit,
+      });
   if (result.unsafe) {
     loop.recoveryError = {
       code: 'JUDGE_RECOVERY_REQUIRED',

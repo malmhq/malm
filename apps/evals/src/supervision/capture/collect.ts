@@ -2,7 +2,11 @@ import { dirname } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { controllerTrialCheckpointSchema } from '@malm/eval-contracts';
 import { durableDirectory } from '../journal.ts';
-import { CaptureError, rawDiagnosticPolicySchema } from './capture.schema.ts';
+import {
+  CaptureError,
+  rawDiagnosticPolicySchema,
+  trialCheckpointIncomplete,
+} from './capture.schema.ts';
 import type { TrialCollection } from './capture.schema.ts';
 import type { z } from 'zod';
 import { digest, publishSpool, reader } from './files.ts';
@@ -42,7 +46,7 @@ const publish = async <T extends Checkpoint>(
   });
   const serialized = Buffer.from(canonicalJson(toJsonValue(manifest)).bytes);
   if (serialized.length > 262144) {
-    throw new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+    throw trialCheckpointIncomplete();
   }
   await durableDirectory(dirname(request.spool_directory), dirname(request.spool_directory));
   await publishSpool(request.spool_directory, files.files, serialized);

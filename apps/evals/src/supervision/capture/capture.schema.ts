@@ -39,3 +39,7 @@ export class CaptureError extends Error {
     this.name = 'CaptureError';
   }
 }
+
+export const trialCheckpointIncomplete = () => new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
+
+export const trialCheckpointScopeInvalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');

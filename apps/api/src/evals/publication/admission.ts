@@ -13,6 +13,7 @@ import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import { evaluations } from '../database/tables/evaluations.ts';
 import { publications } from '../database/tables/publications.ts';
+import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
 
 type Approval = z.infer<typeof publishDefinitionSchema> | z.infer<typeof publishReportSchema>;
 type PublicationRow = typeof publications.$inferSelect;
@@ -30,20 +31,12 @@ const readExecutionResultHead = async (
   }
   const parsed = controllerExecutionResultHeadSchema.safeParse(result.rows[0]?.['result_head']);
   if (!parsed.success) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_UNAVAILABLE',
-      'Verified execution evidence is unavailable.',
-    );
+    throw trialCheckpointUnavailable('Verified execution evidence is unavailable.');
   }
   const head = parsed.data;
   const prefix = `orgs/${orgId}/evaluations/${evaluationId}/executions/${executionId}`;
   if (head.execution_id !== executionId || !head.checkpoint.key.startsWith(`${prefix}/`)) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_UNAVAILABLE',
-      'Verified execution evidence is unavailable.',
-    );
+    throw trialCheckpointUnavailable('Verified execution evidence is unavailable.');
   }
   return { head, ref: head.checkpoint };
 };

@@ -1,9 +1,7 @@
 import { basename, join, resolve } from 'node:path';
 import { controllerRuntimeGroupId } from '@malm/eval-contracts';
-import { trialCollectionSchema, CaptureError } from './capture.schema.ts';
+import { trialCollectionSchema, trialCheckpointScopeInvalid } from './capture.schema.ts';
 import type { TrialCollection } from './capture.schema.ts';
-
-export const invalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');
 
 type Request = TrialCollection;
 type Group = NonNullable<TrialCollection['runtime_group']>;
@@ -87,7 +85,7 @@ export const captureScope = (input: Request): CaptureScope => {
     unsafeSpool(request) ||
     duplicateTrials(request)
   ) {
-    throw invalid();
+    throw trialCheckpointScopeInvalid();
   }
   return {
     request,

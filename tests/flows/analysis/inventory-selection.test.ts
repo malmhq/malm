@@ -24,9 +24,18 @@ test('preview and staging select the same ordered inventory without mutating sto
       ]),
     );
     const signal = new AbortController().signal;
-    const preview = await selectAnalysisInventory(store, 'fixture', fixture.source, signal);
+    const preview = await selectAnalysisInventory(fixture.source, {
+      store: store,
+      bucket: 'fixture',
+      signal: signal,
+    });
     const grant = vi.fn(() => Promise.resolve());
-    const staging = await selectAnalysisInventory(store, 'fixture', fixture.source, signal, grant);
+    const staging = await selectAnalysisInventory(fixture.source, {
+      store: store,
+      bucket: 'fixture',
+      signal: signal,
+      grant: grant,
+    });
     expect(staging).toStrictEqual(preview);
     expect(grant).toHaveBeenCalled();
     expect(store.writeStaging.mock.calls).toStrictEqual([]);
@@ -77,17 +86,16 @@ test('the selector excludes only the duplicate derived report HTML', async () =>
         { path: kept, bytes: 32, sha256: 'b'.repeat(64) },
       );
     });
-    const inventory = await selectAnalysisInventory(
-      storeFor(
+    const inventory = await selectAnalysisInventory(rebuilt.source, {
+      store: storeFor(
         new Map([
           [rebuilt.page.hash, rebuilt.page.bytes],
           [rebuilt.native.hash, rebuilt.native.bytes],
         ]),
       ),
-      'fixture',
-      rebuilt.source,
-      new AbortController().signal,
-    );
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     expect(inventory.inventory.files).toBe(fixture.files.length + 1);
     const expectedPaths = [...fixture.files.map((file) => file.path), kept].toSorted(
       orderByCodePoint,
@@ -111,12 +119,11 @@ test('the selector rejects changed page identity with a stable code', async () =
       page.selection_sha256 = 'e'.repeat(64);
     });
     await expect(
-      selectAnalysisInventory(
-        storeFor(new Map([[changed.page.hash, changed.page.bytes]])),
-        'fixture',
-        changed.source,
-        new AbortController().signal,
-      ),
+      selectAnalysisInventory(changed.source, {
+        store: storeFor(new Map([[changed.page.hash, changed.page.bytes]])),
+        bucket: 'fixture',
+        signal: new AbortController().signal,
+      }),
     ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_INVALID' });
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -139,17 +146,16 @@ test('unavailable attempts are counted and listed separately from captured attem
         manifest.progress.failed = 2;
       },
     );
-    const selection = await selectAnalysisInventory(
-      storeFor(
+    const selection = await selectAnalysisInventory(rebuilt.source, {
+      store: storeFor(
         new Map([
           [rebuilt.page.hash, rebuilt.page.bytes],
           [fixture.native.hash, fixture.native.bytes],
         ]),
       ),
-      'fixture',
-      rebuilt.source,
-      new AbortController().signal,
-    );
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     expect(selection.inventory.captured_attempts).toBe(1);
     expect(selection.inventory.unavailable_attempts).toBe(2);
     expect(selection.inventory.unavailable).toStrictEqual([

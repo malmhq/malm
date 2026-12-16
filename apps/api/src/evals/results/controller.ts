@@ -17,9 +17,7 @@ import type { controllerActionClaimSchema, controllerResultHeadSchema } from '@m
 import type { z } from 'zod';
 import { controllerResultRowSchema } from './controller.schema.ts';
 import { trialCaptureKey, trialCapturePrefix } from '../executions/controller/capture/verify.ts';
-
-const unavailable = () =>
-  new ApiError(409, 'TRIAL_CHECKPOINT_UNAVAILABLE', 'Verified trial evidence is unavailable.');
+import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
 
 /**
  * The stored row does not match the deployed schema. That is deploy or schema drift and can
@@ -28,7 +26,8 @@ const unavailable = () =>
  */
 class ControllerResultShapeUnavailable extends ApiError {
   constructor() {
-    super(409, 'TRIAL_CHECKPOINT_UNAVAILABLE', 'Verified trial evidence is unavailable.');
+    const { status, code, message } = trialCheckpointUnavailable();
+    super(status, code, message);
   }
 }
 
@@ -77,7 +76,7 @@ const requireVerifiedCapture = (row: ControllerResultRow) => {
     manifestDiffersFromExecution(row, capture.manifest) ||
     captureDiffersFromCheckpoint(row, capture)
   ) {
-    throw unavailable();
+    throw trialCheckpointUnavailable();
   }
   return capture;
 };
@@ -101,7 +100,7 @@ const requireResultHead = (row: ControllerResultRow, capture: VerifiedCapture) =
     controllerScopeSchema.keyof().options.some((key) => head[key] !== row[key]) ||
     resultHeadDiffersFromCapture(head, capture)
   ) {
-    throw unavailable();
+    throw trialCheckpointUnavailable();
   }
 };
 
@@ -159,7 +158,7 @@ export const readControllerResultCheckpoint = async (
       const chunk = Buffer.from(objectChunkSchema.parse(part));
       bytes += chunk.byteLength;
       if (bytes > nativeCheckpointLimits.metadata) {
-        throw unavailable();
+        throw trialCheckpointUnavailable();
       }
       chunks.push(chunk);
     }
@@ -170,11 +169,11 @@ export const readControllerResultCheckpoint = async (
       canonicalJson(toJsonValue(manifest)).hash !== row.ref.sha256 ||
       canonicalJson(toJsonValue(manifest)).hash !== canonicalJson(toJsonValue(row.manifest)).hash
     ) {
-      throw unavailable();
+      throw trialCheckpointUnavailable();
     }
     return manifest;
   } catch {
-    throw unavailable();
+    throw trialCheckpointUnavailable();
   } finally {
     body.destroy();
   }

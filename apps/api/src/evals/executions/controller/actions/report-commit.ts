@@ -76,12 +76,7 @@ const summaryFor = async (
   ) {
     throw conflict();
   }
-  const progress = await readTrialProgress(
-    client,
-    scope.org_id,
-    scope.evaluation_id,
-    scope.execution_id,
-  );
+  const progress = await readTrialProgress(client, scope);
   const released = await requireReleasedAttempts(client, scope);
   const gradingCounts = controllerGradingCountsSchema.parse(
     (

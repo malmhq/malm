@@ -1,7 +1,6 @@
-import { join } from 'node:path';
 import { evalAgentPlan, evalReviewerAgent, trialForId } from '@malm/eval-contracts';
 import { controllerModelCredential } from '../model.ts';
-import { stagePlanLogin } from '../plan-login.ts';
+import { planLoginDirectory, stagePlanLogin } from '../plan-login.ts';
 import type { SavedTrialSite } from './context.ts';
 
 type SavedAgent = SavedTrialSite['work']['config']['agents']['trials'][number];
@@ -58,7 +57,7 @@ const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) => {
     ? await stagePlanLogin({
         plan,
         executionId: site.run.scope.execution_id,
-        directory: join(site.directory, 'plan-login'),
+        directory: planLoginDirectory(site.directory),
       })
     : undefined;
 };

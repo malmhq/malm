@@ -12,6 +12,21 @@ import { writeScenarioPreparation } from '../scenarios/scenario-preparation.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
+// A provider resolves these names from the launcher's environment at sandbox
+// creation, so every command the agent runs inherits the trial's secrets.
+// Only the names travel; the values stay in the launcher process.
+const providerEnvironmentToml = (provider: boolean, environmentNames: readonly string[]): string =>
+  provider && environmentNames.length > 0
+    ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${name}}`)}`).join(', ')} }\n`
+    : '';
+
+const evaluatedInterfaceOf = (candidate: PreparedEvalCandidate): string =>
+  candidate.kind === 'plugin'
+    ? `Plugin: ${JSON.stringify(candidate.identity.name)} (${candidate.format}); skills: ${JSON.stringify(candidate.inspection.skills)}; MCP servers: ${JSON.stringify(candidate.inspection.mcp_servers)}`
+    : candidate.kind === 'cli'
+      ? `CLI executable: ${JSON.stringify(candidate.command)}`
+      : `MCP server: ${JSON.stringify(candidate.name)}`;
+
 const taskToml = ({
   candidate,
   scenario,
@@ -47,13 +62,7 @@ const taskToml = ({
     candidate.kind === 'mcp-http'
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
       : '';
-  // A provider resolves these names from the launcher's environment at sandbox
-  // creation, so every command the agent runs inherits the trial's secrets.
-  // Only the names travel; the values stay in the launcher process.
-  const providerEnvironment =
-    provider && environmentNames.length > 0
-      ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${name}}`)}`).join(', ')} }\n`
-      : '';
+  const providerEnvironment = providerEnvironmentToml(provider, environmentNames);
   return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
@@ -74,12 +83,7 @@ export const writeScenarioTasks = async (input: {
     evaluationRuntimeFile('execution/debrief/feedback-prompt.md'),
     'utf8',
   );
-  const evaluatedInterface =
-    input.candidate.kind === 'plugin'
-      ? `Plugin: ${JSON.stringify(input.candidate.identity.name)} (${input.candidate.format}); skills: ${JSON.stringify(input.candidate.inspection.skills)}; MCP servers: ${JSON.stringify(input.candidate.inspection.mcp_servers)}`
-      : input.candidate.kind === 'cli'
-        ? `CLI executable: ${JSON.stringify(input.candidate.command)}`
-        : `MCP server: ${JSON.stringify(input.candidate.name)}`;
+  const evaluatedInterface = evaluatedInterfaceOf(input.candidate);
   for (const scenario of input.config.scenarios) {
     const debriefContext: Record<string, string> = {
       evaluated_interface: evaluatedInterface,

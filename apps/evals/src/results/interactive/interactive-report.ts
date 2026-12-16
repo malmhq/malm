@@ -77,15 +77,17 @@ const readAttemptView = async (summary: Summary, trialDirectory: string, attempt
   return readResults(
     summary.evaluation_id,
     { execution_id: summary.execution_id },
-    trialDirectory,
-    [
-      {
-        trial_id: attempt.trial_id,
-        attempt: attempt.attempt,
-        grade_id: grade?.grade_id ?? null,
-        ...(attempt.judge_state ? { judge_state: attempt.judge_state } : {}),
-      },
-    ],
+    {
+      executionDirectory: trialDirectory,
+      revisions: [
+        {
+          trial_id: attempt.trial_id,
+          attempt: attempt.attempt,
+          grade_id: grade?.grade_id ?? null,
+          ...(attempt.judge_state ? { judge_state: attempt.judge_state } : {}),
+        },
+      ],
+    },
   );
 };
 

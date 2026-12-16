@@ -3,7 +3,7 @@ import { link, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promis
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { malmHome } from '../home.ts';
 import { CliError } from '../errors.ts';
@@ -47,7 +47,8 @@ const processIsAlive = (pid: number): boolean => {
 
 const readLock = async (path: string): Promise<z.infer<typeof refreshLockSchema> | undefined> => {
   try {
-    return refreshLockSchema.parse(parseJson(await readFile(path, 'utf8')));
+    const parsed = refreshLockSchema.safeParse(tryParseJson(await readFile(path, 'utf8')));
+    return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
   }

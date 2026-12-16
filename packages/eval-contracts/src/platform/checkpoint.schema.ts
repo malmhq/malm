@@ -75,6 +75,23 @@ export const checkpointRecoveryEnvelopeSchema = z
     missing: z.array(checkpointRecoveryPartSchema).max(3),
   })
   .strict();
+const recoveryComplete = (value: {
+  status: 'not_started' | 'complete' | 'incomplete';
+  envelope: string | null;
+  missing: readonly string[];
+}) => {
+  if (new Set(value.missing).size !== value.missing.length) {
+    return false;
+  }
+  switch (value.status) {
+    case 'not_started':
+      return value.envelope === null && value.missing.length === 0;
+    case 'complete':
+      return value.envelope !== null && value.missing.length === 0;
+    case 'incomplete':
+      return value.envelope !== null && value.missing.length !== 0;
+  }
+};
 export const checkpointRecoverySchema = z
   .object({
     status: z.enum(['not_started', 'complete', 'incomplete']),
@@ -83,13 +100,7 @@ export const checkpointRecoverySchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (
-      new Set(value.missing).size !== value.missing.length ||
-      (value.status === 'not_started' && (value.envelope !== null || value.missing.length !== 0)) ||
-      (value.status !== 'not_started' && value.envelope === null) ||
-      (value.status === 'complete' && value.missing.length !== 0) ||
-      (value.status === 'incomplete' && value.missing.length === 0)
-    ) {
+    if (!recoveryComplete(value)) {
       context.addIssue({
         code: 'custom',
         message: 'Recovery completeness must match its retained envelope and missing evidence.',
@@ -201,36 +212,51 @@ const checkpointContentsSchema = z
   })
   .strict();
 
+type CheckpointContents = z.infer<typeof checkpointContentsSchema>;
+
+const redactionDigestsValid = (value: CheckpointContents) =>
+  value.ephemeral_redaction_sha256 === undefined ||
+  (value.redaction_checked &&
+    new Set(value.ephemeral_redaction_sha256).size === value.ephemeral_redaction_sha256.length);
+
+const recoveryEnvelopeDeclared = (
+  trial: CheckpointContents['attempts'][number],
+  paths: ReadonlySet<string>,
+) =>
+  trial.recovery.envelope === null ||
+  (trial.recovery.envelope === trial.record.replace(/trial\.json$/u, 'recovery.json') &&
+    paths.has(trial.recovery.envelope));
+
+const attemptFilesDeclared = (
+  trial: CheckpointContents['attempts'][number],
+  value: CheckpointContents,
+  paths: ReadonlySet<string>,
+) =>
+  trial.record === `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/trial.json` &&
+  paths.has(trial.record) &&
+  (trial.grade === null || paths.has(trial.grade)) &&
+  (trial.judge_state === undefined ||
+    value.files.some(
+      (file) => file.path === trial.judge_state?.path && file.sha256 === trial.judge_state.sha256,
+    )) &&
+  recoveryEnvelopeDeclared(trial, paths);
+
+const inventoryValid = (value: CheckpointContents, limits: typeof nativeCheckpointLimits) => {
+  const paths = new Set(value.files.map((file) => file.path));
+  return (
+    paths.size === value.files.length &&
+    redactionDigestsValid(value) &&
+    new Set(value.attempts.map((trial) => trial.trial_id)).size === value.attempts.length &&
+    !value.files.some((file) => file.path === 'execution.json' && file.bytes > limits.execution) &&
+    paths.has('execution.json') &&
+    value.attempts.every((trial) => attemptFilesDeclared(trial, value, paths))
+  );
+};
+
 const checkCheckpointInventory =
   (limits: typeof nativeCheckpointLimits) =>
   (value: z.infer<typeof checkpointContentsSchema>, context: z.RefinementCtx) => {
-    const paths = new Set(value.files.map((file) => file.path));
-    const trials = new Set(value.attempts.map((trial) => trial.trial_id));
-    if (
-      paths.size !== value.files.length ||
-      (value.ephemeral_redaction_sha256 !== undefined &&
-        (!value.redaction_checked ||
-          new Set(value.ephemeral_redaction_sha256).size !==
-            value.ephemeral_redaction_sha256.length)) ||
-      trials.size !== value.attempts.length ||
-      value.files.some((file) => file.path === 'execution.json' && file.bytes > limits.execution) ||
-      !paths.has('execution.json') ||
-      value.attempts.some(
-        (trial) =>
-          trial.record !==
-            `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/trial.json` ||
-          !paths.has(trial.record) ||
-          (trial.grade !== null && !paths.has(trial.grade)) ||
-          (trial.judge_state !== undefined &&
-            !value.files.some(
-              (file) =>
-                file.path === trial.judge_state?.path && file.sha256 === trial.judge_state.sha256,
-            )) ||
-          (trial.recovery.envelope !== null &&
-            (trial.recovery.envelope !== trial.record.replace(/trial\.json$/u, 'recovery.json') ||
-              !paths.has(trial.recovery.envelope))),
-      )
-    ) {
+    if (!inventoryValid(value, limits)) {
       context.addIssue({
         code: 'custom',
         message: 'Checkpoint inventory must be unique and include every declared record.',

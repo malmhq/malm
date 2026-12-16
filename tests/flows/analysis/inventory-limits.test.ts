@@ -80,22 +80,20 @@ test('accepts exactly 500 attempts and rejects 501', async () => {
       };
     };
     const accepted = sourceFor(analysisInputLimits.attempts);
-    const selection = await selectAnalysisInventory(
-      storeFor(accepted.bodies),
-      'fixture',
-      accepted.source,
-      new AbortController().signal,
-    );
+    const selection = await selectAnalysisInventory(accepted.source, {
+      store: storeFor(accepted.bodies),
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     expect(selection.inventory.captured_attempts).toBe(1);
     expect(selection.inventory.unavailable_attempts).toBe(analysisInputLimits.attempts - 1);
     const rejected = sourceFor(analysisInputLimits.attempts + 1);
     await expect(
-      selectAnalysisInventory(
-        storeFor(rejected.bodies),
-        'fixture',
-        rejected.source,
-        new AbortController().signal,
-      ),
+      selectAnalysisInventory(rejected.source, {
+        store: storeFor(rejected.bodies),
+        bucket: 'fixture',
+        signal: new AbortController().signal,
+      }),
     ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_TOO_LARGE' });
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -114,17 +112,16 @@ test('accepts exactly 128 MiB and rejects one byte more', async () => {
         sha256: sha256(Buffer.from('at-limit')),
       });
     });
-    const selection = await selectAnalysisInventory(
-      storeFor(
+    const selection = await selectAnalysisInventory(atLimit.source, {
+      store: storeFor(
         new Map([
           [atLimit.page.hash, atLimit.page.bytes],
           [atLimit.native.hash, atLimit.native.bytes],
         ]),
       ),
-      'fixture',
-      atLimit.source,
-      new AbortController().signal,
-    );
+      bucket: 'fixture',
+      signal: new AbortController().signal,
+    });
     expect(selection.inventory.bytes).toBe(analysisInputLimits.bytes);
     const overLimit = withNative(fixture, (native) => {
       native.files.push({
@@ -134,17 +131,16 @@ test('accepts exactly 128 MiB and rejects one byte more', async () => {
       });
     });
     await expect(
-      selectAnalysisInventory(
-        storeFor(
+      selectAnalysisInventory(overLimit.source, {
+        store: storeFor(
           new Map([
             [overLimit.page.hash, overLimit.page.bytes],
             [overLimit.native.hash, overLimit.native.bytes],
           ]),
         ),
-        'fixture',
-        overLimit.source,
-        new AbortController().signal,
-      ),
+        bucket: 'fixture',
+        signal: new AbortController().signal,
+      }),
     ).rejects.toMatchObject({ code: 'ANALYSIS_SELECTION_TOO_LARGE' });
   } finally {
     await rm(directory, { recursive: true, force: true });

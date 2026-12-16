@@ -6,7 +6,12 @@ import type { checkpointReferenceSchema, trialSelectionSchema } from '@malm/eval
 import { controllerActionClaimSchema, analysisSourceIdentity } from '@malm/eval-contracts';
 import { analyses } from '../database/tables/analyses.ts';
 import { analysisAnchorSchema, analysisRowSchema } from './analysis.schema.ts';
-import { analysisPrefix } from './artifacts.ts';
+import {
+  assertFinishable,
+  grantRejected,
+  remainingReservation,
+  reservationRejected,
+} from './allowance.ts';
 import { scopeControllerSecrets } from '../executions/controller/credential-gates.ts';
 
 export const analysisReaderUnsupportedMessage =
@@ -41,13 +46,16 @@ export const analysisControllerScope = (
     action_revision: 1,
   });
 
-export const withAnalysisController = <T>(
-  pool: Database,
-  scope: z.infer<typeof controllerActionClaimSchema>,
-  work: (client: Transaction, row: z.infer<typeof analysisRowSchema>) => Promise<T>,
-  options: { exclusiveOrganization?: boolean } = {},
-) =>
-  pool.transaction(async (client) => {
+type AnalysisWork<T> = (client: Transaction, row: z.infer<typeof analysisRowSchema>) => Promise<T>;
+
+const runAnalysisController = <T>(options: {
+  pool: Database;
+  scope: z.infer<typeof controllerActionClaimSchema>;
+  work: AnalysisWork<T>;
+  exclusiveOrganization: boolean;
+}) => {
+  const { pool, scope, work } = options;
+  return pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
     await client.execute(
       options.exclusiveOrganization
@@ -77,6 +85,19 @@ export const withAnalysisController = <T>(
     }
     return work(client, row);
   });
+};
+
+export const withAnalysisController = <T>(
+  pool: Database,
+  scope: z.infer<typeof controllerActionClaimSchema>,
+  work: AnalysisWork<T>,
+) => runAnalysisController({ pool, scope, work, exclusiveOrganization: false });
+
+const withExclusiveAnalysisController = <T>(
+  pool: Database,
+  scope: z.infer<typeof controllerActionClaimSchema>,
+  work: AnalysisWork<T>,
+) => runAnalysisController({ pool, scope, work, exclusiveOrganization: true });
 
 export const pendingAnalyses = async (pool: Database) => {
   const candidates = await pool.execute(sql`SELECT * FROM malm.pending_controller_analyses(8)`);
@@ -107,8 +128,7 @@ export const pendingAnalyses = async (pool: Database) => {
 export const claimAnalysis = async (
   pool: Database,
   row: z.infer<typeof analysisRowSchema>,
-  controllerId: string,
-  artifact: string,
+  claim: { controllerId: string; artifact: string },
 ) =>
   pool.transaction(async (client) => {
     await scopeControllerSecrets(client, row.org_id);
@@ -121,8 +141,8 @@ export const claimAnalysis = async (
     const claimed = await client
       .update(analyses)
       .set({
-        controller_id: controllerId,
-        artifact_sha256: artifact,
+        controller_id: claim.controllerId,
+        artifact_sha256: claim.artifact,
         claimed_at: sql`COALESCE(claimed_at,clock_timestamp())`,
         status: 'preparing',
         updated_at: new Date(),
@@ -183,92 +203,62 @@ export const readOwnedAnalysis = async (
 export const reserveAnalysisPublication = (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
-  bytes: number,
-  operations: number,
+  request: { bytes: number; operations: number },
 ) =>
-  withAnalysisController(
-    pool,
-    scope,
-    async (client, row) => {
-      if (row.status !== 'preparing' || row.cancel_requested_at) {
-        throw new Error('Analysis publication must be reserved before model launch.');
-      }
-      if (row.reserved_bytes === bytes && row.reserved_operations === operations) {
-        return;
-      }
-      if (
-        row.reserved_bytes ||
-        row.reserved_operations ||
-        !Number.isSafeInteger(bytes) ||
-        bytes < 1 ||
-        row.bytes + bytes > 2147483647 ||
-        !Number.isSafeInteger(operations) ||
-        operations < 1 ||
-        row.operations + operations > 10000
-      ) {
-        throw new Error('Analysis publication exceeds its transfer allowance.');
-      }
-      await client
-        .update(analyses)
-        .set({ reserved_bytes: BigInt(bytes), reserved_operations: BigInt(operations) })
-        .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
-    },
-    { exclusiveOrganization: true },
-  );
+  withExclusiveAnalysisController(pool, scope, async (client, row) => {
+    if (row.status !== 'preparing' || row.cancel_requested_at) {
+      throw new Error('Analysis publication must be reserved before model launch.');
+    }
+    if (row.reserved_bytes === request.bytes && row.reserved_operations === request.operations) {
+      return;
+    }
+    if (reservationRejected(row, request)) {
+      throw new Error('Analysis publication exceeds its transfer allowance.');
+    }
+    await client
+      .update(analyses)
+      .set({
+        reserved_bytes: BigInt(request.bytes),
+        reserved_operations: BigInt(request.operations),
+      })
+      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
+  });
 
 export const grantAnalysisTransfer = (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
-  bytes: number,
-  operations: number,
-  publication = false,
+  transfer: { bytes: number; operations: number; publication?: boolean },
 ) =>
-  withAnalysisController(
-    pool,
-    scope,
-    async (client, row) => {
-      const reservedBytes =
-        row.reserved_bytes - (publication ? Math.min(bytes, row.reserved_bytes) : 0);
-      const reservedOperations =
-        row.reserved_operations - (publication ? Math.min(operations, row.reserved_operations) : 0);
-      if (
-        row.released_at !== null ||
-        !Number.isSafeInteger(bytes) ||
-        bytes < 0 ||
-        !Number.isSafeInteger(operations) ||
-        operations < 1 ||
-        row.bytes + bytes + reservedBytes > 2147483647 ||
-        row.operations + operations + reservedOperations > 10000
-      ) {
-        throw new Error(
-          'Analysis transfer allowance exhausted. Preserve its acknowledged evidence.',
-        );
-      }
-      await client
-        .update(analyses)
-        .set({
-          bytes: BigInt(row.bytes + bytes),
-          operations: BigInt(row.operations + operations),
-          reserved_bytes: BigInt(reservedBytes),
-          reserved_operations: BigInt(reservedOperations),
-        })
-        .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
-    },
-    { exclusiveOrganization: true },
-  );
+  withExclusiveAnalysisController(pool, scope, async (client, row) => {
+    const reserved = remainingReservation(row, {
+      ...transfer,
+      publication: !!transfer.publication,
+    });
+    if (grantRejected(row, transfer, reserved)) {
+      throw new Error('Analysis transfer allowance exhausted. Preserve its acknowledged evidence.');
+    }
+    await client
+      .update(analyses)
+      .set({
+        bytes: BigInt(row.bytes + transfer.bytes),
+        operations: BigInt(row.operations + transfer.operations),
+        reserved_bytes: BigInt(reserved.bytes),
+        reserved_operations: BigInt(reserved.operations),
+      })
+      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
+  });
 
 export const freezeAnalysisInput = (
   pool: Database,
   scope: z.infer<typeof controllerActionClaimSchema>,
-  hash: string,
-  anchor: z.infer<typeof trialSelectionSchema>,
+  input: { hash: string; anchor: z.infer<typeof trialSelectionSchema> },
 ) =>
   withAnalysisController(pool, scope, async (client, row) => {
     // Store only the selection fields; callers may pass a whole trial record.
-    const selection = analysisAnchorSchema.parse(anchor);
+    const selection = analysisAnchorSchema.parse(input.anchor);
     if (row.input_sha256) {
       if (
-        row.input_sha256 !== hash ||
+        row.input_sha256 !== input.hash ||
         canonicalJson(toJsonValue(row.anchor)).hash !== canonicalJson(toJsonValue(selection)).hash
       ) {
         throw new Error('Frozen analysis input changed. Preserve the original capture.');
@@ -278,7 +268,7 @@ export const freezeAnalysisInput = (
     }
     await client
       .update(analyses)
-      .set({ input_sha256: hash, anchor: selection })
+      .set({ input_sha256: input.hash, anchor: selection })
       .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
   });
 
@@ -292,25 +282,7 @@ export const finishAnalysis = (
   },
 ) =>
   withAnalysisController(pool, scope, async (client, row) => {
-    if (
-      result.status === 'completed' &&
-      (!result.output || !row.input_sha256 || row.cancel_requested_at)
-    ) {
-      throw new Error(
-        'Completed analysis requires its exact acknowledged output and no pending cancellation.',
-      );
-    }
-    if (result.output) {
-      const prefix = analysisPrefix(row, row.reused_analysis_id ?? row.id);
-      if (
-        !row.input_sha256 ||
-        result.output.key !== `${prefix}/manifests/${result.output.sha256}`
-      ) {
-        throw new Error(
-          'ANALYSIS_OUTPUT_INVALID: Analysis output must belong to its analysis prefix and frozen input.',
-        );
-      }
-    }
+    assertFinishable(row, result);
     const now = new Date();
     await client
       .update(analyses)

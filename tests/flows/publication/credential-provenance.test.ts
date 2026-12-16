@@ -271,17 +271,15 @@ test('saved grading cannot change capability provenance and reruns retain both s
   });
   const execution = { path: 'execution.json', bytes: 2, sha256: hash('{}') };
   expect(
-    composeRerunCheckpoint(baseline, task, rerun, execution).ephemeral_redaction_sha256,
+    composeRerunCheckpoint(baseline, task, { work: rerun, execution }).ephemeral_redaction_sha256,
   ).toStrictEqual([hash(nonce), hash('second-capability')].sort());
   const unchecked = { ...task };
   delete unchecked.redaction_checked;
   delete unchecked.ephemeral_redaction_sha256;
-  const composed = composeRerunCheckpoint(
-    baseline,
-    workerCheckpointSchema.parse(unchecked),
-    rerun,
+  const composed = composeRerunCheckpoint(baseline, workerCheckpointSchema.parse(unchecked), {
+    work: rerun,
     execution,
-  );
+  });
   expect({
     checked: composed.redaction_checked,
     capabilities: composed.ephemeral_redaction_sha256,

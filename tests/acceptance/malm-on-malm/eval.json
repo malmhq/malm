@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.4.2"
+    "version": "0.4.4"
   },
   "interface": {
     "kind": "cli",
@@ -394,7 +394,7 @@
     },
     {
       "id": "docs-agent-experience",
-      "prompt": "I write the Bruno docs. Make a Malm eval that checks whether Claude Code and Codex can answer \"how do I run a collection from CI?\" through our docs MCP at https://docs.usebruno.com/mcp, and that they find the right page. Save it as eval.json.",
+      "prompt": "I write the Bruno docs. Make a Malm eval that checks whether Claude Code and Codex can answer \"how do I run a collection from CI?\" through our docs MCP at https://docs.usebruno.com/mcp, and that they find the right page. They should search the docs first and then read the page they found. Save it as eval.json.",
       "requirements": [
         {
           "id": "eval",

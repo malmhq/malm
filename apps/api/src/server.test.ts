@@ -9,7 +9,7 @@ import {
 } from '@malm/contracts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { buildServers } from './server.ts';
-import { inOrganization } from './database/client.ts';
+import { inOrganization, inOrganizationWrite } from './database/client.ts';
 import { secretCipher } from './secrets/encryption.ts';
 import { unusedBuiltIn } from './auth/built-in/unused.fixture.ts';
 import { tenantClient } from './database/tenant-client.fixture.ts';
@@ -17,6 +17,7 @@ import { tenantClient } from './database/tenant-client.fixture.ts';
 vi.mock('./database/client.ts', () => ({
   checkRuntimeRole: vi.fn(),
   inOrganization: vi.fn(),
+  inOrganizationWrite: vi.fn(),
 }));
 
 type MeVerify = (secret: string) => Promise<ActorPrincipal>;
@@ -26,13 +27,13 @@ const organization: Organization = {
 };
 
 const servers = async (config: Partial<Omit<Parameters<typeof buildServers>[0], 'pool'>> = {}) => {
-  vi.mocked(inOrganization).mockImplementation(
-    (
-      _pool: unknown,
-      _principal: unknown,
-      work: (client: Transaction, org: Organization) => Promise<unknown>,
-    ) => work(tenantClient(), organization),
-  );
+  const inTenant = (
+    _pool: unknown,
+    _principal: unknown,
+    work: (client: Transaction, org: Organization) => Promise<unknown>,
+  ) => work(tenantClient(), organization);
+  vi.mocked(inOrganization).mockImplementation(inTenant);
+  vi.mocked(inOrganizationWrite).mockImplementation(inTenant);
   const pool = openDatabase('postgresql://unused:unused@127.0.0.1:1/unused');
   const connect = vi.spyOn(pool.$client, 'connect');
   const app = await buildServers({ ...unusedBuiltIn, ...config, pool });

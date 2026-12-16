@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole } from '../../../database/connection.ts';
@@ -22,6 +23,8 @@ import {
   requeueStaleAttempts,
   requeueStaleJobs,
 } from './requeue.ts';
+import { controllerAttemptsDirectory } from './runtime.ts';
+import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
 import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
@@ -139,6 +142,10 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
         controller_id: config.CONTROLLER_ID,
       }),
     );
+    await removeLeftoverCredentials(
+      config.CONTROLLER_STATE_DIRECTORY,
+      join(controllerAttemptsDirectory, '*', '*', '*'),
+    ).catch(report);
     // A restarted controller owns no running job, so every model key an earlier process pushed goes back.
     await loadHeldProviderSecrets(config)
       .then(() =>

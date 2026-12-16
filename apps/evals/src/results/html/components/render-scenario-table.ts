@@ -48,79 +48,114 @@ export const renderAttemptMenu = (trials: ReportTrial[], id: string, groupId?: s
     )
     .join('')}</div>`;
 
+type Summary = ReturnType<typeof cellSummary>;
+type Scenario = ReportTrial['scenario'];
+type TableGroup = { id: string; title: string; trials: ReportTrial[] };
+
+const scenarioFilters = (all: ReportTrial[]): string => {
+  const total = cellSummary(all);
+  const issues = all.some(hasIssue);
+  return [
+    total.failed > 0 ? 'failed' : '',
+    issues ? 'execution' : '',
+    !issues && total.total > 0 && total.passed === total.total ? 'passed' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+};
+
+const countLabels = (summary: Summary): string =>
+  [
+    summary.passed ? `${String(summary.passed)} passed` : '',
+    summary.failed ? `${String(summary.failed)} failed` : '',
+    summary.ungradable ? `${String(summary.ungradable)} ungradable` : '',
+    summary.errors ? `${String(summary.errors)} errors` : '',
+    summary.not_graded ? `${String(summary.not_graded)} not graded` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+const cellResultLabel = (trials: ReportTrial[], summary: Summary): string =>
+  trials.length === 1 && trials[0]
+    ? scenarioResultLabel[trials[0].result]
+    : countLabels(summary) || 'Not graded';
+
+const medianTaskSeconds = (trials: ReportTrial[]) =>
+  median(
+    trials.flatMap(({ evidence }) => {
+      const task = 'steps' in evidence.harbor ? evidence.harbor.steps.task : null;
+      return task && !task.failure && task.duration_seconds !== null ? [task.duration_seconds] : [];
+    }),
+  );
+
+// A partial call trace is a lower bound. Keep it in trial details only.
+const medianCompleteCalls = (trials: ReportTrial[]) => {
+  const calls = trials.map((entry) => {
+    const count = interfaceCallCount(entry);
+    return count?.coverage === 'complete' ? count.confirmed_calls : null;
+  });
+  return calls.length && calls.every((value) => value !== null) ? median(calls) : null;
+};
+
+const cellStyle = (summary: Summary, trials: ReportTrial[]): string => {
+  if (summary.failed && !summary.passed && summary.failed === trials.length) {
+    return 'fail';
+  }
+  if (summary.failed || trials.some(hasIssue)) {
+    return 'issue';
+  }
+  return summary.graded === 0 ? 'incomplete' : 'pass';
+};
+
+const cellResultIcon = (trials: ReportTrial[], summary: Summary): string => {
+  const single = trials.length === 1 ? trials[0] : undefined;
+  if (single) {
+    return (
+      icon(resultIcons[single.result]) +
+      (single.result === 'passed' && hasIssue(single) ? icon('WarningCircle') : '')
+    );
+  }
+  return summary.pass_rate === null
+    ? 'No graded trials'
+    : `${passRateLabel(summary.pass_rate)}<small>${String(summary.passed)}/${String(summary.graded)} passed</small>`;
+};
+
+const renderCell = (trials: ReportTrial[], id: string, title: string): string => {
+  const summary = cellSummary(trials);
+  const resultLabel = cellResultLabel(trials, summary);
+  const time = medianTaskSeconds(trials);
+  const callMedian = medianCompleteCalls(trials);
+  const label = `${title}. ${resultLabel}; ${String(trials.length)} scheduled repetitions. Open for statuses and evidence.`;
+  const multiple = trials.length > 1;
+  return `<td><button class="scenario-result ${cellStyle(summary, trials)}" data-detail="${id}" ${multiple ? `popovertarget="${id}-attempts"` : ''} title="${html(label)}" aria-label="${html(label)}" data-result="${html(resultLabel)}" data-calls="${html(callMedian ?? 'Unavailable')}" data-time="${time === null ? 'Unavailable' : `${time.toFixed(1)} s`}"><span class="result-value">${cellResultIcon(trials, summary)}</span><span class="result-action">${multiple ? icon('CaretDown') : 'View details'}</span></button>${multiple ? renderAttemptMenu(trials, `${id}-attempts`, id) : ''}</td>`;
+};
+
+const renderRow = (
+  execution: ReportExecution,
+  scenario: Scenario,
+  position: { scenarioIndex: number; groups: TableGroup[] },
+): string => {
+  const { scenarioIndex, groups } = position;
+  const all = execution.trials.filter((entry) => entry.scenario.id === scenario.id);
+  const cells = execution.agents
+    .map((agent, index) => {
+      const trials = all.filter((entry) => entry.trial.coding_agent_index === index);
+      const id = `case-${String(scenarioIndex)}-${String(index)}`;
+      const title = `${scenario.id} — ${agent.kind} / ${agent.model}`;
+      groups.push({ id, title, trials });
+      return renderCell(trials, id, title);
+    })
+    .join('');
+  return `<tr class="scenario-row" data-search="${html(`${scenario.id} ${scenario.prompt}`.toLowerCase())}" data-filters="${scenarioFilters(all)}"><td title="${html(scenario.prompt)}"><span class="case-name">${html(scenarioName(scenario.id))}</span></td>${cells}</tr>`;
+};
+
 export const renderScenarioTable = (execution: ReportExecution) => {
   const scenarios = [
     ...new Map(execution.trials.map((entry) => [entry.scenario.id, entry.scenario])).values(),
   ];
-  const groups: Array<{ id: string; title: string; trials: ReportTrial[] }> = [];
+  const groups: TableGroup[] = [];
   const rows = scenarios
-    .map((scenario, scenarioIndex) => {
-      const all = execution.trials.filter((entry) => entry.scenario.id === scenario.id);
-      const total = cellSummary(all);
-      const issues = all.some(hasIssue);
-      const filters = [
-        total.failed > 0 ? 'failed' : '',
-        issues ? 'execution' : '',
-        !issues && total.total > 0 && total.passed === total.total ? 'passed' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      const cells = execution.agents
-        .map((agent, index) => {
-          const trials = all.filter((entry) => entry.trial.coding_agent_index === index);
-          const summary = cellSummary(trials);
-          const resultLabel =
-            trials.length === 1 && trials[0]
-              ? scenarioResultLabel[trials[0].result]
-              : [
-                  summary.passed ? `${String(summary.passed)} passed` : '',
-                  summary.failed ? `${String(summary.failed)} failed` : '',
-                  summary.ungradable ? `${String(summary.ungradable)} ungradable` : '',
-                  summary.errors ? `${String(summary.errors)} errors` : '',
-                  summary.not_graded ? `${String(summary.not_graded)} not graded` : '',
-                ]
-                  .filter(Boolean)
-                  .join(', ') || 'Not graded';
-          const id = `case-${String(scenarioIndex)}-${String(index)}`;
-          const title = `${scenario.id} — ${agent.kind} / ${agent.model}`;
-          groups.push({ id, title, trials });
-          const time = median(
-            trials.flatMap(({ evidence }) => {
-              const task = 'steps' in evidence.harbor ? evidence.harbor.steps.task : null;
-              return task && !task.failure && task.duration_seconds !== null
-                ? [task.duration_seconds]
-                : [];
-            }),
-          );
-          // A partial call trace is a lower bound. Keep it in trial details only.
-          const calls = trials.map((entry) => {
-            const count = interfaceCallCount(entry);
-            return count?.coverage === 'complete' ? count.confirmed_calls : null;
-          });
-          const callMedian =
-            calls.length && calls.every((value) => value !== null) ? median(calls) : null;
-          const style =
-            summary.failed && !summary.passed && summary.failed === trials.length
-              ? 'fail'
-              : summary.failed || trials.some(hasIssue)
-                ? 'issue'
-                : summary.graded === 0
-                  ? 'incomplete'
-                  : 'pass';
-          const label = `${title}. ${resultLabel}; ${String(trials.length)} scheduled repetitions. Open for statuses and evidence.`;
-          const single = trials.length === 1 ? trials[0] : undefined;
-          const resultIcon = single
-            ? icon(resultIcons[single.result]) +
-              (single.result === 'passed' && hasIssue(single) ? icon('WarningCircle') : '')
-            : summary.pass_rate === null
-              ? 'No graded trials'
-              : `${passRateLabel(summary.pass_rate)}<small>${String(summary.passed)}/${String(summary.graded)} passed</small>`;
-          const multiple = trials.length > 1;
-          return `<td><button class="scenario-result ${style}" data-detail="${id}" ${multiple ? `popovertarget="${id}-attempts"` : ''} title="${html(label)}" aria-label="${html(label)}" data-result="${html(resultLabel)}" data-calls="${html(callMedian ?? 'Unavailable')}" data-time="${time === null ? 'Unavailable' : `${time.toFixed(1)} s`}"><span class="result-value">${resultIcon}</span><span class="result-action">${multiple ? icon('CaretDown') : 'View details'}</span></button>${multiple ? renderAttemptMenu(trials, `${id}-attempts`, id) : ''}</td>`;
-        })
-        .join('');
-      return `<tr class="scenario-row" data-search="${html(`${scenario.id} ${scenario.prompt}`.toLowerCase())}" data-filters="${filters}"><td title="${html(scenario.prompt)}"><span class="case-name">${html(scenarioName(scenario.id))}</span></td>${cells}</tr>`;
-    })
+    .map((scenario, scenarioIndex) => renderRow(execution, scenario, { scenarioIndex, groups }))
     .join('');
   return { rows, groups };
 };

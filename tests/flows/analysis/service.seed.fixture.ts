@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { v4 as randomUUID } from 'uuid';
 import { sql } from 'drizzle-orm';
-import { inOrganization } from '../../../apps/api/src/database/client.ts';
+import { inOrganizationWrite } from '../../../apps/api/src/database/client.ts';
 import { toJsonValue, canonicalJson } from '@malm/contracts';
 import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
 import { previewAnalysis } from '../../../apps/api/src/evals/analysis/admission.ts';
@@ -54,20 +54,18 @@ export const seed = async (options: { ready?: boolean; actionRevision?: number }
   await admin.execute(sql`INSERT INTO malm.execution_states(execution_id,org_id,action,result_head)
   VALUES(${fixture.execution},${fixture.org},${controllerAction ? toJsonValue(controllerAction) : null}::jsonb,
     ${toJsonValue({ manifest_sha256: source.checkpoint.sha256 })}::jsonb)`);
-  const tenant = <T>(work: Parameters<typeof inOrganization<T>>[2]) =>
-    inOrganization(
+  const tenant = <T>(work: Parameters<typeof inOrganizationWrite<T>>[2]) =>
+    inOrganizationWrite(
       api,
       { actor: { kind: 'api-key', id: 'fixture' }, org_id: fixture.org },
       work,
-      true,
     );
   const store = objectStore(fixture);
-  const selection = await selectAnalysisInventory(
-    store,
-    'fixture',
-    source,
-    new AbortController().signal,
-  );
+  const selection = await selectAnalysisInventory(source, {
+    store: store,
+    bucket: 'fixture',
+    signal: new AbortController().signal,
+  });
   const preview = previewAnalysis(source, 0);
   const request = {
     request_id: randomUUID(),

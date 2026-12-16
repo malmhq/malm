@@ -9,6 +9,7 @@ import {
   type EvalConfigDraft,
 } from '@malm/eval-contracts';
 import { secrets } from './database/tables/secrets.ts';
+import { secretChanged, secretNotFound } from '../secrets/oauth-errors.ts';
 
 export { observationSecretReference };
 export const secretReferences = (config: EvalConfigDraft) =>
@@ -103,9 +104,7 @@ const assertExecutionSecret = (
     !secretMatches(row, ref, read.config) ||
     (read.purpose === 'runtime' && row.status !== 'active')
   ) {
-    throw new ApiError(
-      409,
-      'SECRET_CHANGED',
+    throw secretChanged(
       'The selected secret changed or was disabled. Explicitly select and synchronize it; no replacement credential was used.',
     );
   }
@@ -175,9 +174,7 @@ const validateEnvironmentPins = async (db: Transaction, orgId: string, config: E
     const row = await selectPinnedSecret(db, orgId, { id: ref.id, revision: ref.revision });
     requireTrialUse(row);
     if (!row || !secretMatches(row, ref, config)) {
-      throw new ApiError(
-        404,
-        'SECRET_NOT_FOUND',
+      throw secretNotFound(
         'The pinned secret or destination is not available in this organization. Select the intended secret with eval setup.',
       );
     }
@@ -191,9 +188,7 @@ const validateObserverPins = async (db: Transaction, orgId: string, config: Eval
     const row = await selectPinnedSecret(db, orgId, { id: ref.id, revision: ref.revision });
     requireTrialUse(row);
     if (!row || !observationSecretMatches(row, ref, config)) {
-      throw new ApiError(
-        404,
-        'SECRET_NOT_FOUND',
+      throw secretNotFound(
         'The pinned observer secret must be an active, separate static Secret for https://api.linear.app. Select it with eval setup.',
       );
     }

@@ -143,7 +143,8 @@ jobs:
       - name: Verify publication publish, read, withdraw and recovery with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/publication/flow*.integration.test.ts
       - name: Verify HTTP cancel and saved actions with PostgreSQL
-        run: pnpm exec vitest run tests/flows/execution/actions.integration.test.ts
+        # The files share one cluster and alter its roles, so they run one at a time.
+        run: pnpm exec vitest run --no-file-parallelism tests/flows/execution/actions-*.integration.test.ts
       - name: Verify built-in auth with PostgreSQL
         # The suites share one cluster and each one creates and alters its roles, so they run one at a time.
         run: pnpm exec vitest run --no-file-parallelism tests/api/built-in-auth
