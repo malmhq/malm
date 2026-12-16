@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { chmod, mkdir, open, stat } from 'node:fs/promises';
+import { errorCode } from '@malm/os-compat';
 import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
@@ -145,8 +146,11 @@ export const tokenFileExists = async (profile: string): Promise<boolean> => {
   try {
     const info = await stat(claudePlanContainerTokenPath(profile));
     return info.isFile() && info.size > 0 && info.size <= 4096;
-  } catch {
-    return false;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return false;
+    }
+    throw error;
   }
 };
 

@@ -4,7 +4,8 @@ import { writeFileAtomic } from '../../../files.ts';
 import { malmHome } from '../../../home.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
+import { tryParseJson } from '@malm/contracts';
+import { errorCode } from '@malm/os-compat';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { loadAccount } from '../../account.ts';
 import { planSecretReadFailureSchema, planSecretRecordSchema } from './plan-secret.schema.ts';
@@ -49,8 +50,11 @@ const recordedPlanExecutionIds = async (): Promise<string[]> => {
         .filter((name) => name.endsWith('.json') && !name.endsWith('.chatgpt-auth.json'))
         .map((name) => name.slice(0, -'.json'.length))
     );
-  } catch {
-    return [];
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return [];
+    }
+    throw error;
   }
 };
 
@@ -63,13 +67,17 @@ export const writePlanSecretRecord = async (record: PlanSecretRecord): Promise<v
 export const readPlanSecretRecord = async (
   executionId: string,
 ): Promise<PlanSecretRecord | undefined> => {
+  let text: string;
   try {
-    return planSecretRecordSchema.parse(
-      parseJson(await readFile(planSecretRecordPath(executionId), 'utf8')),
-    );
-  } catch {
-    return undefined;
+    text = await readFile(planSecretRecordPath(executionId), 'utf8');
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
   }
+  const record = planSecretRecordSchema.safeParse(tryParseJson(text));
+  return record.success ? record.data : undefined;
 };
 
 export const removePlanSecretRecord = async (executionId: string): Promise<void> => {
