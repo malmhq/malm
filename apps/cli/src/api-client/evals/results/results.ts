@@ -1,10 +1,10 @@
-import { rename } from 'node:fs/promises';
+import { readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { toJsonValue } from '@malm/contracts';
+import { sha256, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
-import { writeLocalJson } from '../../files/local.ts';
+import { writeLocalFile, writeLocalJson } from '../../files/local.ts';
 import { createDownloadOutputDirectory, writeArtifact, resultError } from './transfer.ts';
 import { loadEvidence, unchanged } from './context.ts';
 import { loadAttemptEvidence, unchangedAttemptEvidence } from '../history/evidence.ts';
@@ -29,6 +29,7 @@ import {
   analysisReportPaths,
   analysisSummary,
   loadAnalysisDownload,
+  withAnalysis,
   writeAnalysisReport,
 } from './analysis-report.ts';
 import { retainedReportPath, writeDownloadReport, type DownloadReportTrial } from './report.ts';
@@ -45,6 +46,7 @@ type DownloadReports = {
   manifest: DownloadManifest;
   output: string;
   reportTrials: DownloadReportTrial[] | null;
+  analysis: Awaited<ReturnType<typeof loadAnalysisDownload>>;
   deadline: AbortSignal;
 };
 
@@ -121,8 +123,14 @@ const writeReports = async (step: DownloadReports) => {
     });
     const summaryPath = 'execution-summary.html';
     await rename(join(output, 'report.html'), join(output, summaryPath));
-    await rename(join(output, interactive.file.path), join(output, 'report.html'));
-    return { summaryPath, interactive };
+    const rendered = join(output, interactive.file.path);
+    const html = Buffer.from(
+      await withAnalysis(await readFile(rendered, 'utf8'), step.analysis, output),
+    );
+    await writeLocalFile(join(output, 'report.html'), html, true);
+    await rm(rendered);
+    const file = { ...interactive.file, bytes: html.length, sha256: sha256(html) };
+    return { summaryPath, interactive: { file } };
   }
   const summaryPath = await writeDownloadReport(output, {
     name,
@@ -157,7 +165,7 @@ const downloadedBytes = (
   (stats?.bytes ?? 0) +
   (interactive?.file?.bytes ?? 0);
 
-const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials'>) => {
+const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials' | 'analysis'>) => {
   for (const [index, file] of step.manifest.files.entries()) {
     await writeArtifact(step.context.account, {
       route: `${step.context.root}/artifacts/${String(index)}`,
@@ -260,7 +268,7 @@ export const downloadEvidence = async (
       ? await downloadControllerTrials({ context, manifest, output, signal: deadline })
       : { reportTrials: null, stats: null };
     await confirmUnchanged(context, deadline);
-    const { summaryPath, interactive } = await writeReports({ ...step, reportTrials });
+    const { summaryPath, interactive } = await writeReports({ ...step, reportTrials, analysis });
     await writeLocalJson(
       receipt,
       toJsonValue({ ...state, ...reportReceiptFields(summaryPath, interactive), complete: true }),

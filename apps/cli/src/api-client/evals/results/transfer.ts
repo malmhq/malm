@@ -137,7 +137,7 @@ export const createDownloadOutputDirectory = async (selected: string, paths: str
   return createDownloadDirectory(join(await realpath(dirname(path)), basename(path)), paths);
 };
 
-export const createArtifactDirectories = async (root: string, path: string) => {
+const createArtifactDirectories = async (root: string, path: string) => {
   let directory = root;
   const parents = new Set([root]);
   for (const part of path.split('/').slice(0, -1)) {

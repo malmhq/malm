@@ -39,7 +39,7 @@ export type DownloadReportTrial = {
   report: string | null;
   evidence: string | null;
   savedGrade: string | null;
-  savedReviews?: Grade['reviews'];
+  savedReviews?: Grade['reviews'] | undefined;
 };
 
 const gradeCell = (trial: DownloadReportTrial) => {
@@ -53,10 +53,7 @@ const gradeCell = (trial: DownloadReportTrial) => {
 };
 
 const linksCell = (trial: DownloadReportTrial) => {
-  const reportLabel = trial.savedGrade ? 'Original trial report' : 'Trial report';
-  const reportLink = trial.report
-    ? `<a href="${reportUrl(trial.report)}">${reportLabel}</a> · `
-    : '';
+  const reportLink = trial.report ? `<a href="${reportUrl(trial.report)}">Trial report</a> · ` : '';
   const evidenceLink = trial.evidence
     ? `<a href="${reportUrl(trial.evidence)}/">Retained files</a>`
     : 'No native evidence';

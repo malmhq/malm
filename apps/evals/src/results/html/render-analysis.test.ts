@@ -156,6 +156,9 @@ test('no findings is explicit and announced', () => {
 test('a citation names its exact source, locator span, attempt and hashes', () => {
   const rendered = render([finding({ id: 'F1', support: 'interaction' })]);
 
+  // `execution download` copies these marked regions into the results report.
+  expect(rendered.panels).toMatch(/^<!--analysis-panels-->.*<!--\/analysis-panels-->$/su);
+  expect(rendered.sources).toMatch(/^<!--analysis-sources-->.*<!--\/analysis-sources-->$/su);
   expect(rendered.sources).toContain('<template id="analysis-source-e1">');
   expect(rendered.sources).toContain('step/1 characters 120–130');
   expect(rendered.sources).toContain('t1 / attempt 2 / assess-1');

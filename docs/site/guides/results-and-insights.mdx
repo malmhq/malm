@@ -31,7 +31,7 @@ This prints each trial's grade. Add `--check` to use it in CI:
 malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./report
 ```
 
-Open `report/report.html` in your browser. `--output` must be a new folder. To download one attempt, add `--trial <id> --attempt <number>`.
+Open `report/report.html` in your browser. `--output` must be a new folder. Each `report/trial-results/<n>` folder holds one trial's evidence and its latest grade. `report.html` shows the analysis once it has finished; if you downloaded earlier, download again to a new folder. To download one attempt as it was captured, before its review, add `--trial <id> --attempt <number>`.
 
 The report shows every scenario as a row and every agent and model as a column:
 
