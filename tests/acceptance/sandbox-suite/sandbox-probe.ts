@@ -13,7 +13,12 @@ import { createHash } from 'node:crypto';
 
 import { Sandbox } from 'e2b';
 
-import { listSuiteSandboxes, listVolumeIds, runProbeInSandbox } from './daytona.ts';
+import {
+  listSuiteSandboxes,
+  listVolumeIds,
+  runProbeInSandbox,
+  volumesNotChecked,
+} from './daytona.ts';
 import { runProcess } from './malm.ts';
 import { buildLabel, listExecutionVms, listVmsByLabel, runProbeInVm } from './slashinfra.ts';
 import { providerExecutionLabel, sleep, trialContainerLabel } from './suite.ts';
@@ -345,18 +350,21 @@ export const probeDaytonaKey = async (
 
 /**
  * Wait until Daytona holds none of the suite's sandboxes and no volume beyond
- * `baselineVolumes` (the volume ids held before the suite started), then report the count.
+ * `baselineVolumes` (the volume ids held before the suite started; null when the key
+ * cannot read volumes, so none are checked), then report the count.
  * Daytona sandboxes carry no execution label, so the count covers the whole suite run.
  */
 export const waitForNoDaytonaLeftovers = async (
   apiKey: string,
   timeoutMs: number,
-  baselineVolumes: ReadonlySet<string>,
+  baselineVolumes: ReadonlySet<string> | null,
 ): Promise<number> => {
   const deadline = Date.now() + timeoutMs;
   const remaining = async () =>
     (await listSuiteSandboxes(apiKey)).length +
-    (await listVolumeIds(apiKey)).filter((id) => !baselineVolumes.has(id)).length;
+    (baselineVolumes === null
+      ? 0
+      : ((await listVolumeIds(apiKey)) ?? []).filter((id) => !baselineVolumes.has(id)).length);
   let count = await remaining();
   while (count > 0 && Date.now() < deadline) {
     await sleep(5_000);
@@ -373,6 +381,8 @@ export type SandboxProbe = {
   readonly attempts: (execution: string) => Promise<readonly string[]>;
   readonly key: (sandbox: string, digest: string) => Promise<KeyProbe>;
   readonly waitForNone: (executions: readonly string[], timeoutMs: number) => Promise<number>;
+  /** What this probe could not check, said plainly, once `waitForNone` has run; null when it checked everything. */
+  readonly notChecked?: () => Promise<string | null>;
 };
 
 const e2bProbe = (apiKey: string): SandboxProbe => ({
@@ -396,7 +406,7 @@ const slashInfraProbe = (apiKey: string): SandboxProbe => ({
  */
 const daytonaProbe = (apiKey: string): SandboxProbe => {
   const before = new Map<string, ReadonlySet<string>>();
-  const baselineVolumes = listVolumeIds(apiKey).then((ids) => new Set(ids));
+  const baselineVolumes = listVolumeIds(apiKey).then((ids) => (ids === null ? null : new Set(ids)));
   baselineVolumes.catch(() => undefined); // a failure surfaces where the wait awaits it
   const own = async (execution: string, running: boolean): Promise<readonly string[]> => {
     const current = await listSuiteSandboxes(apiKey);
@@ -415,6 +425,7 @@ const daytonaProbe = (apiKey: string): SandboxProbe => {
     key: (sandboxId, digest) => probeDaytonaKey(apiKey, sandboxId, digest),
     waitForNone: async (_executions, timeoutMs) =>
       waitForNoDaytonaLeftovers(apiKey, timeoutMs, await baselineVolumes),
+    notChecked: async () => ((await baselineVolumes) === null ? volumesNotChecked : null),
   };
 };
 

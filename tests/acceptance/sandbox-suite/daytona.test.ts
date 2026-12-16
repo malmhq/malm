@@ -63,6 +63,19 @@ test('volumes still held are listed, deleted ones are not', async () => {
   await expect(listVolumeIds('k')).resolves.toStrictEqual(['volume:v1']);
 });
 
+test('a key without read:volumes leaves volumes unchecked and any other failure still throws', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response('Access denied', { status: 403 }))),
+  );
+  await expect(listVolumeIds('k')).resolves.toBeNull();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response('boom', { status: 500 }))),
+  );
+  await expect(listVolumeIds('k')).rejects.toThrow('HTTP 500');
+});
+
 test('the key probe runs through the sandbox toolbox and sends only the digest', async () => {
   const posted: { url: string; body: string }[] = [];
   vi.stubGlobal(

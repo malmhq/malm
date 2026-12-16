@@ -52,10 +52,18 @@ const checkedProxy = (proxyUrl: string): string => {
   return proxyUrl.replace(/\/$/u, '');
 };
 
-const get = async (apiKey: string, path: string): Promise<unknown> => {
+/** `forbidden` is returned for a 403 only when the caller says it can carry on without the answer. */
+const get = async (
+  apiKey: string,
+  path: string,
+  forbidden?: typeof volumesNotChecked,
+): Promise<unknown> => {
   const response = await fetch(`${apiUrl}${path}`, {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
+  if (response.status === 403 && forbidden !== undefined) {
+    return forbidden;
+  }
   if (!response.ok) {
     throw new Error(
       `Daytona refused ${path.split('?')[0] ?? path} (HTTP ${String(response.status)}).`,
@@ -93,11 +101,16 @@ export const listAllSandboxes = async (
   return sandboxes;
 };
 
-/** Every volume the account holds that is not already deleted. */
-export const listAllVolumes = async (apiKey: string): Promise<readonly DaytonaVolume[]> =>
-  daytonaVolumesSchema
-    .parse(await get(apiKey, '/volumes'))
-    .filter((volume) => volume.state !== 'deleted');
+/** Said wherever volumes go unchecked: a key without read:volumes gets a 403 on /volumes. */
+export const volumesNotChecked = 'volumes not checked: the key lacks read:volumes';
+
+/** Every volume the account holds that is not already deleted, or null when the key cannot read volumes. */
+export const listAllVolumes = async (apiKey: string): Promise<readonly DaytonaVolume[] | null> => {
+  const body = await get(apiKey, '/volumes', volumesNotChecked);
+  return body === volumesNotChecked
+    ? null
+    : daytonaVolumesSchema.parse(body).filter((volume) => volume.state !== 'deleted');
+};
 
 /** The suite's sandboxes in any state short of destroyed. */
 export const listSuiteSandboxes = async (apiKey: string): Promise<readonly DaytonaSandbox[]> =>
@@ -107,8 +120,8 @@ export const listSuiteSandboxes = async (apiKey: string): Promise<readonly Dayto
   );
 
 /** Ids of the volumes still held, prefixed so they never read as sandbox ids. */
-export const listVolumeIds = async (apiKey: string): Promise<readonly string[]> =>
-  (await listAllVolumes(apiKey)).map((volume) => `volume:${volume.id}`);
+export const listVolumeIds = async (apiKey: string): Promise<readonly string[] | null> =>
+  (await listAllVolumes(apiKey))?.map((volume) => `volume:${volume.id}`) ?? null;
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 

@@ -4,7 +4,7 @@
  * Reads DAYTONA_API_KEY inside the process; prints sandbox and volume ids and
  * states only, never the key. Deletes nothing.
  */
-import { listAllSandboxes, listAllVolumes, sessionLabel } from './daytona.ts';
+import { listAllSandboxes, listAllVolumes, sessionLabel, volumesNotChecked } from './daytona.ts';
 
 const apiKey = process.env['DAYTONA_API_KEY'];
 if (apiKey === undefined || apiKey === '') {
@@ -15,7 +15,9 @@ const [sandboxes, volumes] = await Promise.all([listAllSandboxes(apiKey), listAl
 for (const sandbox of sandboxes) {
   console.log(`sandbox ${sandbox.id} ${sandbox.state} ${sandbox.labels[sessionLabel] ?? '-'}`);
 }
-for (const volume of volumes) {
+for (const volume of volumes ?? []) {
   console.log(`volume ${volume.id} ${volume.state} ${volume.name}`);
 }
-console.log(`${String(sandboxes.length)} sandboxes, ${String(volumes.length)} volumes`);
+console.log(
+  `${String(sandboxes.length)} sandboxes, ${volumes === null ? volumesNotChecked : `${String(volumes.length)} volumes`}`,
+);

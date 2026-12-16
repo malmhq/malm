@@ -290,6 +290,8 @@ export type Observation = {
   readonly planLogin: boolean;
   readonly evidenceProblems: readonly string[] | null;
   readonly leftoverSandboxes: number | null;
+  /** What the leftovers check could not look at (for example volumes), or null. */
+  readonly leftoversNotChecked: string | null;
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
   readonly attemptsSeen: number | null;
   readonly analysisState: string | null;
@@ -306,6 +308,7 @@ export const emptyObservation = (): Observation => ({
   planLogin: false,
   evidenceProblems: null,
   leftoverSandboxes: null,
+  leftoversNotChecked: null,
   attemptsSeen: null,
   analysisState: null,
   reviewGrades: null,
@@ -335,14 +338,15 @@ const reviewVerdict = (observed: Observation): Verdict =>
 const analysisVerdict = (observed: Observation): Verdict =>
   observed.analysisState === 'completed' ? 'ok' : 'bad';
 /** A provider Malm cannot search is never reported clean: the status must say "released, unverified". */
-const leftoverVerdict = (observed: Observation, sandbox: Sandbox): Verdict =>
-  (
-    sandbox.canFindAndDelete
-      ? observed.leftoverSandboxes === 0
-      : observed.resourceRelease === 'released_unverified'
-  )
-    ? 'ok'
-    : 'bad';
+const leftoverVerdict = (observed: Observation, sandbox: Sandbox): Verdict => {
+  const clean = sandbox.canFindAndDelete
+    ? observed.leftoverSandboxes === 0
+    : observed.resourceRelease === 'released_unverified';
+  if (!clean) {
+    return 'bad';
+  }
+  return observed.leftoversNotChecked === null ? 'ok' : 'skipped';
+};
 
 const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) => Verdict> = {
   passing: (observed) => resultsVerdict(observed, 0),
@@ -404,11 +408,15 @@ export const describeRelease = (release: string | null): string =>
     ? 'released, unverified (the provider cannot be searched)'
     : `${release ?? 'not observed'}, expected released_unverified`;
 
-export const describeLeftovers = (count: number | null): string => {
+export const describeLeftovers = (
+  count: number | null,
+  notChecked: string | null = null,
+): string => {
   if (count === null) {
     return 'not checked';
   }
-  return count === 0 ? 'none left running' : `${String(count)} left running`;
+  const found = count === 0 ? 'none left running' : `${String(count)} left running`;
+  return notChecked === null ? found : `${found}; ${notChecked}`;
 };
 
 export const describeAttempts = (status: string | null, attempts: number | null): string =>

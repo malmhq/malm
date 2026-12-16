@@ -485,11 +485,16 @@ const rowsForLeftovers = async (run: SuiteContext): Promise<readonly Row[]> => {
     ];
   }
   const count = await run.probe.waitForNone([...run.startedExecutions], cleanupTimeoutMs);
+  const notChecked = (await run.probe.notChecked?.()) ?? null;
   return [
     toRow(run, {
       check: checkOf(run, 'leftovers'),
-      observed: { ...emptyObservation(), leftoverSandboxes: count },
-      actual: describeLeftovers(count),
+      observed: {
+        ...emptyObservation(),
+        leftoverSandboxes: count,
+        leftoversNotChecked: notChecked,
+      },
+      actual: describeLeftovers(count, notChecked),
     }),
   ];
 };
