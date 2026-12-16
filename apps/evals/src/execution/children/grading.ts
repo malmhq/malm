@@ -287,7 +287,11 @@ const writeReply = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Saved grading'));
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired(
+        'Saved grading requires its credential-free profile.',
+      ),
+    );
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
   const limits = await localRuntimeScope();

@@ -16,7 +16,11 @@ import { childFailures } from './errors.ts';
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Offline reporting'));
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired(
+        'Offline reporting requires its credential-free profile.',
+      ),
+    );
   }
   const limits = await localRuntimeScope();
   const text = await readBoundedStdin(1024 ** 2, 'Report metadata exceeds its allowance.');

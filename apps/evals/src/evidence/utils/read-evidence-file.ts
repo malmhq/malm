@@ -8,7 +8,11 @@ import type { evidenceSourceSchema } from './read-evidence-file.schema.ts';
 export type EvidenceSource<T> = z.infer<ReturnType<typeof evidenceSourceSchema<z.ZodType<T>>>>;
 
 /** Signals that an evidence path escapes the execution directory; handled in this file. */
-class OutsideExecutionError extends Error {}
+class OutsideExecutionError extends Error {
+  constructor() {
+    super('outside_run');
+  }
+}
 
 export const resolveEvidencePath = async (
   executionDirectory: string,

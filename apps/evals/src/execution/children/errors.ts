@@ -146,10 +146,10 @@ export const childFailures = {
     message: 'Analysis transport/capture is uncertain. Preserve its original workspace.',
     hint: 'Keep the original workspace for inspection; do not publish or replay this analysis.',
   } satisfies FailureDetail,
-  credentialFreeRuntimeRequired: (task: string): FailureDetail => ({
+  credentialFreeRuntimeRequired: (message: string): FailureDetail => ({
     code: 'EVAL_CREDENTIAL_FREE_RUNTIME_REQUIRED',
     stage: 'execution',
-    message: `${task} requires its credential-free runtime.`,
+    message,
     hint: 'Remove credential, token and provider variables from the environment of this process, then retry.',
   }),
   frozenBaselineUnsupported: {

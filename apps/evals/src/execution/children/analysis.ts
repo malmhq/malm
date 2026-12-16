@@ -65,7 +65,9 @@ const inventoryAnalysisOutput = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new EvaluationError(childFailures.credentialFreeRuntimeRequired('Analysis'));
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired('Analysis requires its credential-free runtime.'),
+    );
   }
   const preparing = process.argv[1]?.endsWith('/controller-analysis-prepare.js') === true;
   const text = await readBoundedStdin(4 * 1024 ** 2, 'Analysis invocation exceeds its bound.');
