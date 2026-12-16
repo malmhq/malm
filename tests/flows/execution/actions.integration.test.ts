@@ -1,5 +1,5 @@
 import type * as Files from 'node:fs/promises';
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -1115,6 +1115,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
     const find = vi.spyOn(providerControl, 'find').mockResolvedValue(null);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const outcomes: string[] = [];
+    let left: string[] = [];
     try {
       for (let start = 0; start < starts; start += 1) {
         const scope = await claimTrialAttempt(controllerDb, {
@@ -1127,7 +1128,9 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
         });
         expect.assert(scope);
         const root = controllerAttemptDirectory(loop.config, scope);
-        await mkdir(root, { recursive: true });
+        await mkdir(join(root, 'plan-login'), { recursive: true });
+        await writeFile(join(root, 'plan-login', 'claude-token'), 'login');
+        await writeFile(join(root, `delivered-model-key-${'a'.repeat(64)}.json`), '{}');
         await prepareProviderLaunch({
           config: loop.config,
           pool: controllerDb,
@@ -1141,6 +1144,7 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
           error: new ControllerOperationError(code, 'The trial could not start.'),
         });
         outcomes.push(await recoverControllerAttempt(loop, scope));
+        left = await readdir(root).catch(() => []);
       }
     } finally {
       find.mockRestore();
@@ -1151,6 +1155,11 @@ describe.skipIf(!dbUrl)('execution actions through HTTP and PostgreSQL', () => {
       ...Array.from({ length: starts - 1 }, () => 'requeued'),
       'released-unstarted',
     ]);
+    // The ended attempt keeps its facts but no credential: no capture follows a failed start.
+    expect(left).toContain('no-start.json');
+    expect(left.filter((name) => /^(?:plan-login|delivered-model-key-)/u.test(name))).toStrictEqual(
+      [],
+    );
     const shown = await get(`/v1/orgs/${org}/executions/${execution}`);
     expect(shown.json()).toMatchObject({
       status: 'failed',
