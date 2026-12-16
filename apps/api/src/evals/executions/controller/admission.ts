@@ -87,7 +87,8 @@ const startTrialRuntime = (
       const launchSecretValues: string[] = [];
       const span = controllerTelemetry.consumer(
         'controller.attempt',
-        (await controllerTraceparent(pool, scope)) ?? undefined,
+        // A missing trace context only starts a new trace; it never fails the attempt.
+        (await controllerTraceparent(pool, scope).catch(() => null)) ?? undefined,
       );
       span.setAttributes({
         'malm.organization.id': scope.org_id,
