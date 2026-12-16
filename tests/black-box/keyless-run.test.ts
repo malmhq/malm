@@ -1,0 +1,250 @@
+/**
+ * Group 1 of #464: one keyless run from `server up` to `server down`. The fake
+ * model answers the agent, so no model key exists anywhere. Each test asserts
+ * only what a user sees: exit code, the JSON envelope and files on disk.
+ * The tests share one server and run in order.
+ *
+ * Analysis cannot finish keyless: its reviewer container reaches the model
+ * only through an HTTPS proxy to the real provider, never the fake. The watch
+ * still ends and exits as `results --check` does, so no test asserts on analysis.
+ */
+import { appendFile, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
+
+import { dataOf, malm } from './support/cli.ts';
+import {
+  attemptsIn,
+  cancelExecution,
+  checkResults,
+  crashController,
+  downloadEvidence,
+  dryRunEval,
+  evidenceProblems,
+  executeEval,
+  firstTrialRecord,
+  leftoverContainers,
+  rerunExecution,
+  resultsVerdict,
+  serverLeftovers,
+  setupCanary,
+  waitFor,
+  waitForTrialRunning,
+  watchExecution,
+} from './support/runs.ts';
+import type { Eval } from './support/runs.ts';
+import { downloadSchema, serverDownSchema, serverStatusSchema } from './support/shapes.schema.ts';
+import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
+import type { Stack } from './support/stack.ts';
+
+type Finished = { evaluation: Eval; execution: string };
+
+let stack: Stack;
+// startStack cleans up after itself when the server never comes up.
+let started = false;
+let passing: Finished;
+let failing: Finished;
+let passingDownload = '';
+
+afterEach(async ({ task }) => {
+  if (started && task.result?.state === 'fail') {
+    await stack.saveLogs();
+  }
+});
+
+afterAll(async () => {
+  if (started) {
+    await stack.dispose();
+  }
+});
+
+// 1.11: after every case no trial, reviewer or child container is left.
+afterEach(async () => {
+  if (started) {
+    await waitFor(
+      'Malm containers to be gone',
+      async () => ((await leftoverContainers()).length === 0 ? true : undefined),
+      60_000,
+    ).catch(() => undefined);
+    expect(await leftoverContainers()).toStrictEqual([]);
+  }
+});
+
+const finished = async (name: string) => {
+  const evaluation = await setupCanary(stack.account, name);
+  const execution = await executeEval(stack.account, evaluation);
+  await watchExecution(stack.account, execution);
+  return { evaluation, execution };
+};
+
+describe('keyless end-to-end run', () => {
+  test('1.1 server up, then server status reports the API reachable', async () => {
+    stack = await startStack();
+    started = true;
+    const status = await malm(stack.account, ['server', 'status']);
+    expect({
+      up: stack.up.code,
+      status: status.code,
+      reachable: dataOf(serverStatusSchema, status).api.reachable,
+    }).toStrictEqual({ up: 0, status: 0, reachable: true });
+    const secret = await addPlaceholderModelSecret(stack.account);
+    expect(secret.code).toBe(0);
+  });
+
+  test('1.2 eval setup names eval execute as the next step', async () => {
+    const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
+    expect(evaluation.setup.code).toBe(0);
+    expect(evaluation.setup.envelope.next).toContain('eval execute');
+    passing = { evaluation, execution: '' };
+  });
+
+  test('1.3 a dry run starts nothing and says what a real run does', async () => {
+    const { run, data } = await dryRunEval(stack.account, passing.evaluation);
+    expect({
+      code: run.code,
+      dryRun: data.dry_run,
+      trials: data.trial_count,
+      execution: data.execution,
+      containers: await leftoverContainers(),
+    }).toStrictEqual({ code: 0, dryRun: true, trials: 1, execution: undefined, containers: [] });
+    expect(run.envelope.next).toContain('without --dry-run');
+  });
+
+  test('1.4 a passing eval is watched to the end and graded passed', async () => {
+    passing.execution = await executeEval(stack.account, passing.evaluation);
+    const watch = await watchExecution(stack.account, passing.execution);
+    const check = await checkResults(stack.account, passing.execution);
+    expect({
+      watch: watch.code,
+      check: check.code,
+      verdict: resultsVerdict(check),
+    }).toStrictEqual({ watch: 0, check: 0, verdict: 'passed' });
+  });
+
+  test('1.5 a call-limit eval fails on purpose: check exits 2, not 3', async () => {
+    const evaluation = await setupCanary(stack.account, 'claude-fail-call-limit');
+    const execution = await executeEval(stack.account, evaluation);
+    const watch = await watchExecution(stack.account, execution);
+    const check = await checkResults(stack.account, execution);
+    failing = { evaluation, execution };
+    expect({
+      watch: watch.code,
+      check: check.code,
+      verdict: resultsVerdict(check),
+    }).toStrictEqual({ watch: 2, check: 2, verdict: 'failed' });
+  });
+
+  test('1.6 an MCP stdio eval passes', async () => {
+    const mcp = await finished('claude-mcp-stdio-npm');
+    const check = await checkResults(stack.account, mcp.execution);
+    expect({ check: check.code, verdict: resultsVerdict(check) }).toStrictEqual({
+      check: 0,
+      verdict: 'passed',
+    });
+  });
+
+  test('1.7 download of the passing run is complete and holds every recorded file', async () => {
+    const { run, output } = await downloadEvidence(stack.account, passing, 'passing');
+    passingDownload = output;
+    expect({
+      code: run.code,
+      complete: dataOf(downloadSchema, run).complete,
+      problems: await evidenceProblems(output),
+    }).toStrictEqual({ code: 0, complete: true, problems: [] });
+  });
+
+  test('1.13 the report of the passing run is titled with the eval and lists its trial as passed', async () => {
+    const report = await readFile(join(passingDownload, 'report.html'), 'utf8');
+    const title = /<title>([^<]*)<\/title>/u.exec(report)?.[1];
+    const trial = /<template id="case-0-0"[\s\S]*?<\/template>/u.exec(report)?.[0] ?? '';
+    expect({
+      title,
+      listsTrial: /data-attempt="[^"]+"/u.test(trial),
+      passed: /\bpassed\b/iu.test(trial),
+    }).toStrictEqual({
+      title: `claude-cli-npm — ${passing.execution}`,
+      listsTrial: true,
+      passed: true,
+    });
+  });
+
+  test('1.8 a download into a directory holding a changed file is refused, not called complete', async () => {
+    await appendFile(await firstTrialRecord(passingDownload), ' tampered');
+    const again = await malm(stack.account, [
+      'execution',
+      'download',
+      '--evaluation',
+      passing.evaluation.id,
+      '--execution',
+      passing.execution,
+      '--output',
+      passingDownload,
+    ]);
+    expect({
+      code: again.code,
+      ok: again.envelope.ok,
+      error: again.envelope.error?.code,
+    }).toStrictEqual({
+      code: 1,
+      ok: false,
+      error: 'DOWNLOAD_INCOMPLETE',
+    });
+  });
+
+  test('1.12 rerun of the failing run starts a new attempt and the results reflect it', async () => {
+    const { run: rerun, request } = await rerunExecution(stack.account, failing);
+    const watch = await watchExecution(stack.account, failing.execution, { request });
+    const check = await checkResults(stack.account, failing.execution);
+    const { output } = await downloadEvidence(stack.account, failing, 'rerun');
+    expect({
+      rerun: rerun.code,
+      watch: watch.code,
+      check: check.code,
+      verdict: resultsVerdict(check),
+      attempts: await attemptsIn(output),
+    }).toStrictEqual({
+      rerun: 0,
+      watch: 2,
+      check: 2,
+      verdict: 'failed',
+      attempts: ['2'],
+    });
+  });
+
+  test('1.9 cancel while a trial runs settles as cancelled and the watch exits 3', async () => {
+    const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
+    const execution = await executeEval(stack.account, evaluation);
+    await waitForTrialRunning(stack.account, execution);
+    const cancel = await cancelExecution(stack.account, execution);
+    const watch = await watchExecution(stack.account, execution);
+    expect({ cancel: cancel.code, watch: watch.code }).toStrictEqual({ cancel: 0, watch: 3 });
+  });
+
+  test('1.10 a controller crash mid-trial still ends in one finished passing trial', async () => {
+    const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
+    const execution = await executeEval(stack.account, evaluation);
+    // A trial container exists only while the trial runs: it is also the crash's target.
+    await waitFor('a trial container', async () =>
+      (await leftoverContainers()).length > 0 ? true : undefined,
+    );
+    await crashController();
+    const watch = await watchExecution(stack.account, execution);
+    const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'crash');
+    expect({ watch: watch.code, attempts: await attemptsIn(output) }).toStrictEqual({
+      watch: 0,
+      attempts: ['1'],
+    });
+  });
+
+  test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
+    // Positive control: the filter finds the server's containers before they are removed.
+    expect((await serverLeftovers()).length).toBeGreaterThan(0);
+    const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    expect({
+      code: down.code,
+      removed: dataOf(serverDownSchema, down).removed,
+      leftovers: await serverLeftovers(),
+    }).toStrictEqual({ code: 0, removed: true, leftovers: [] });
+  });
+});
