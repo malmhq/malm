@@ -16,6 +16,16 @@ const checkLocalInstall: Check = (config, context) => {
   }
 };
 
+const checkLocalModelUrl: Check = (config, context) => {
+  if (config.CONTROLLER_LOCAL_MODEL_URL && config.CONTROLLER_LOCAL_INSTALL !== '1') {
+    context.addIssue({
+      code: 'custom',
+      path: ['CONTROLLER_LOCAL_MODEL_URL'],
+      message: 'CONTROLLER_LOCAL_MODEL_URL is accepted only with CONTROLLER_LOCAL_INSTALL=1.',
+    });
+  }
+};
+
 const rehearsalModelIncomplete = (config: ExecutionControllerConfig) =>
   !config.CONTROLLER_REHEARSAL_INPUTS ||
   !config.CONTROLLER_REHEARSAL_MODEL_URL ||
@@ -31,4 +41,8 @@ const checkRehearsalModel: Check = (config, context) => {
 };
 
 /** Cross-field controller configuration rules, in the order their issues are reported. */
-export const executionControllerConfigChecks = [checkLocalInstall, checkRehearsalModel];
+export const executionControllerConfigChecks = [
+  checkLocalInstall,
+  checkLocalModelUrl,
+  checkRehearsalModel,
+];
