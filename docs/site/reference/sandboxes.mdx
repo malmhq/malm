@@ -1,6 +1,6 @@
 ---
 title: 'Sandboxes'
-description: 'Choose where Malm runs trials: local Docker (the default), E2B or SlashInfra.'
+description: 'Choose where Malm runs trials: local Docker (the default) or one of the hosted providers.'
 sidebarTitle: 'Sandboxes'
 ---
 
@@ -8,12 +8,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Check which sandbox my organization runs trials on with malm sandboxes list. Local Docker is the default. If I ask to move trials to e2b or slashinfra, first tell me the exact malm secrets add command to store the provider's API key with --use sandbox, then the malm sandboxes use command. Never handle the API key yourself."
+  prompt="Run malm sandboxes list to see which sandbox my organization uses and which providers are ready. Local Docker is the default. If I ask to move trials to a provider, run malm sandboxes show <name> and give me its commands in order, to run in my own terminal. Never handle the provider's keys yourself."
 />
 
-A sandbox is where one trial runs. Malm offers three: local Docker, which is the
-default, and the hosted providers E2B and SlashInfra. The choice is one setting
-per organization, stored on the server.
+A sandbox is where one trial runs. The choice is one setting per organization,
+stored on the server. Every provider takes the same three steps: store its
+variables as a `sandbox` secret, select it with `malm sandboxes use`, then run the
+eval. What differs is a few facts about each provider, below.
 
 The choice selects where trials run, and reviews and analysis run in the same
 kind of sandbox: a local container on Docker, or a sandbox of the provider you
@@ -24,46 +25,80 @@ chosen trial agent unless it sets `agents.analyst`. Each uses the credential its
 or the `model` secret named after the model's provider). No other model or credential is
 used as a fallback.
 
-## List the options
+## Set up a provider
 
 ```bash
 malm sandboxes list
+malm sandboxes show <name>
+malm sandboxes use <name> --secret <secret>
 ```
 
-This shows which of the three this organization runs trials on.
+`list` shows every provider and whether this organization can use it. `show` prints
+what the provider needs, its facts and the exact commands in order. `use` checks
+everything first and says what is missing. Local Docker is the default and takes no
+secret: `malm sandboxes use docker` goes back to it.
 
-## How they differ
+Each provider has a page with the same information, generated from the same table,
+so it cannot differ from `show`:
 
-- **Model key.** E2B and SlashInfra have a proxy: the sandbox holds a placeholder and the provider adds the
-  real key to calls to the model host. The model in `eval.json` picks the
-  provider (Anthropic, OpenAI or DeepSeek) and its `model` secret, an API key.
-  Local Docker has no proxy, so the key is
-  delivered into the sandbox, and Malm says so first. The key never enters
-  evidence either way.
+- [docker](/reference/sandbox-providers/docker)
+- [e2b](/reference/sandbox-providers/e2b)
+- [slashinfra](/reference/sandbox-providers/slashinfra)
+- [daytona](/reference/sandbox-providers/daytona)
+- [modal](/reference/sandbox-providers/modal)
+- [runloop](/reference/sandbox-providers/runloop)
+- [vercel](/reference/sandbox-providers/vercel)
+- [novita](/reference/sandbox-providers/novita)
+- [blaxel](/reference/sandbox-providers/blaxel)
+- [beam](/reference/sandbox-providers/beam)
+- [islo](/reference/sandbox-providers/islo)
+- [tensorlake](/reference/sandbox-providers/tensorlake)
+- [cwsandbox](/reference/sandbox-providers/cwsandbox)
+- [wandb](/reference/sandbox-providers/wandb)
+- [langsmith](/reference/sandbox-providers/langsmith)
+- [hf-sandbox](/reference/sandbox-providers/hf-sandbox)
+- [opensandbox](/reference/sandbox-providers/opensandbox)
+
+## What differs between providers
+
+- **Model key.** E2B and SlashInfra have a proxy: the sandbox holds a placeholder and
+  the provider adds the real key to calls to the model host. Every other provider,
+  and local Docker, delivers the key into the sandbox, so the agent can read it.
+  Malm says so before the run. The key never enters evidence either way.
+- **Leftover sandboxes.** Malm can find and delete a leftover sandbox on Docker, E2B
+  and SlashInfra. On any other provider it releases the sandbox through Harbor and
+  records the result as "released, unverified": one may keep running after a crash,
+  and the trial, review and analysis still finish and say so.
+- **Lifetime.** Malm caps a sandbox's life on E2B and SlashInfra. On any other
+  provider a sandbox lives as long as that provider's default allows.
+- **Run live.** A provider is run live once Malm's own checks have run on it with a
+  real account, and its page names the Malm version. Docker, E2B and
+  SlashInfra were run live on Malm 0.4.4. The other hosted providers are not run live.
 - **Network.** Every sandbox has an open network. `settings.network` in
   `eval.json` is accepted but not enforced yet.
 - **Installing the tool under test.** Every sandbox starts from the same runtime
-  definition: local Docker runs the shared runtime image. E2B and SlashInfra each
-  build one template (SlashInfra calls it a snapshot) from the same recipe on first
-  use and reuse it for every eval. Before the
-  agent starts, Malm installs the user's tool at the version recorded during setup
-  (plus the eval's [`setup`](/reference/eval-json) commands) inside that trial's
-  sandbox, then repeats it in every trial. Nothing builds an image per eval; a
-  compiled source installs each time, so expect slower startup.
-- **Lifetime.** E2B and SlashInfra cap a sandbox's life. Local Docker has no such cap: a
-  container left by a crash keeps running until the controller finds it.
+  definition. Before the agent starts, Malm installs the user's tool at the version
+  recorded during setup (plus the eval's [`setup`](/reference/eval-json) commands)
+  inside that trial's sandbox, then repeats it in every trial. Nothing builds an
+  image per eval; a compiled source installs each time, so expect slower startup.
 
-## Run trials in local Docker
+## Secrets for a provider
 
-Local Docker is the default, and the choice when nothing is set:
+- `--use sandbox` keeps the keys out of trials. Only the controller reads them.
+- `--secret` must name an active secret whose use is `sandbox`. A `trial` or `model`
+  secret is rejected with `SANDBOX_SECRET_USE_INVALID`.
+- A provider that needs several variables takes them as one JSON object on
+  `--secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`; the provider page
+  has the command. A single-variable provider takes the plain value. A missing or
+  malformed variable fails the run with `SANDBOX_PROVIDER_KEY_REJECTED`, naming the
+  variable and the `malm secrets replace` command that fixes it.
+- An authenticated HTTP MCP server does not run on a hosted provider yet. Run those
+  evals in local Docker.
 
-```bash
-malm sandboxes use docker
-```
+## Local Docker
 
-Docker takes no secret. Harbor starts the trial containers in the Docker daemon
-on the machine running Malm, so it needs no provider account and reuses the
-images you already have.
+Harbor starts the trial containers in the Docker daemon on the machine running Malm,
+so it needs no provider account and reuses the images you already have.
 
 Local Docker is for evaluations of code you trust. Harbor 0.22.0's Docker
 environment shells out to `docker` and `docker compose`: it starts each trial in
@@ -78,13 +113,21 @@ containers when it ends. It adds no security layer of its own:
   service or a host mount gets it.
 - Malm's controller controls the Docker daemon of this machine, so a trial can
   reach anything else running there.
-- The trial can read the model key Malm delivers to it: local Docker has no
-  provider proxy to hold the key out of the sandbox. Run evaluations of code you
-  do not trust on a hosted sandbox provider instead.
+- The trial can read the model key Malm delivers to it. Run evaluations of code you
+  do not trust on E2B or SlashInfra, the providers that keep the key out.
 
 Malm warns about the Docker access when `malm server up` runs and about the key
 when a run is submitted on this sandbox. The key is still redacted from evidence
 like every other secret.
+
+## Providers Malm does not offer yet
+
+Harbor 0.22.0 has drivers for these, but Malm's generic driver cannot start them
+today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491).
+
+- `gke`, `ack` and `ec2`: the driver's constructor needs required arguments (cluster, namespace, cloud credentials, instance settings) that a provider profile cannot pass.
+- `openshift`: it authenticates through an `oc login` session, and no environment variable carries that.
+- `skypilot`: its SDK is an unpinned nightly build, so it cannot be pinned in the controller image.
 
 ## Plan logins
 
@@ -103,59 +146,14 @@ old record is never needed.
 
 One rule decides delivery for trials, reviews and analysis: a plan login is always delivered and never
 proxied. An API key goes through the sandbox's header proxy when it has one (E2B, SlashInfra), so it never enters
-the sandbox, and is delivered, with the same warning, to a sandbox without one (local Docker). A
+the sandbox, and is delivered, with the same warning, to a sandbox without one (local Docker and the other providers). A
 reviewer or analyst whose `auth` names a plan uses that login on the same sandbox as the trials. To
 keep the credential away from the agent, set `auth` to `api-key` and add the key:
 `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
-## Hosted providers
+## On a hosted provider
 
-E2B and SlashInfra host only the sandbox and run the trial there. Store the
-provider's API key as a `sandbox` secret, then select it:
-
-- `--use sandbox` keeps the key out of trials. Only the controller reads it.
-- `--secret` must name an active secret whose use is `sandbox`. A `trial` or
-  `model` secret is rejected with `SANDBOX_SECRET_USE_INVALID`, and a missing one
-  with `SECRET_NOT_FOUND`.
-- A provider that needs several variables takes them as one JSON object on
-  `--secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`. A
-  single-variable provider takes the plain value, as it always has. A missing or
-  malformed variable fails the run with `SANDBOX_PROVIDER_KEY_REJECTED`, naming the variable
-  and the `malm secrets replace` command that fixes it.
-- A provider without `--secret` fails with `SANDBOX_SECRET_REQUIRED`.
-- A name this server does not offer fails with `SANDBOX_PROVIDER_UNKNOWN`; run
-  `malm sandboxes list` to see the current names.
-- `malm sandboxes use docker` goes back to local Docker.
-- An authenticated HTTP MCP server does not run on E2B or SlashInfra yet. Run
-  those evals in local Docker.
-
-## Run trials on E2B
-
-Create an API key in the E2B dashboard and export it as `E2B_API_KEY`, then:
-
-```bash
-malm secrets add e2b --use sandbox --from-env E2B_API_KEY
-malm sandboxes use e2b --secret e2b
-```
-
-## Run trials on SlashInfra
-
-Create an API key in the SlashInfra console and export it as `SI_API_KEY`, then:
-
-```bash
-malm secrets add slashinfra --use sandbox --from-env SI_API_KEY
-malm sandboxes use slashinfra --secret slashinfra
-```
-
-- The first run builds the snapshot, which takes a few minutes. Later runs reuse it.
-- Each trial runs in its own VM. A VM has a lifetime
-  cap, and the controller removes leftovers after a crash.
-- Your SlashInfra plan limits concurrent VMs, and a run needs one per concurrent
-  trial. Check the limit in the SlashInfra console.
-
-## What changes on a hosted provider
-
-- E2B and SlashInfra isolate the sandbox, so local Docker's access to your machine does not
+- A hosted provider isolates the sandbox, so local Docker's access to your machine does not
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
@@ -164,7 +162,7 @@ malm sandboxes use slashinfra --secret slashinfra
   runs the install check there. The controller does not touch this machine's
   Docker daemon for any of it. An MCP server over HTTP is not listed at setup but
   when the first trial runs.
-- Malm stores the organization's `model` secret in the provider's own secret store before
+- On E2B and SlashInfra, Malm stores the organization's `model` secret in the provider's own secret store before
   the first run, under a name derived from the organization and provider. The
   sandbox's network rule only names it, and replacing the secret replaces the
   stored value on the next run. The key itself never enters the sandbox or
@@ -180,27 +178,4 @@ malm sandboxes use slashinfra --secret slashinfra
   `malm eval execute --dry-run` fails with the same code, or with "is not a Secret" when
   `env` names the key without a Secret.
 
-## Errors
-
-Choosing a sandbox and submitting a run use these codes:
-
-| Code                           | Meaning                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `SANDBOX_MODEL_SECRET_MISSING` | The run has no model secret for the agent's provider.                    |
-| `SANDBOX_PROVIDER_UNKNOWN`     | The server does not offer that provider.                                 |
-| `SANDBOX_SECRET_REQUIRED`      | A provider needs the name of its sandbox secret.                         |
-| `SANDBOX_SECRET_UNEXPECTED`    | `docker` takes no secret.                                                |
-| `SANDBOX_SECRET_USE_INVALID`   | The named secret's use is not `sandbox`.                                 |
-| `SANDBOX_SECRET_DISABLED`      | The named secret was deleted, so it cannot be chosen.                    |
-| `SECRET_NOT_FOUND`             | No secret with that name exists in the organization.                     |
-| `SANDBOX_INPUT_INVALID`        | The `--secret` value is not a valid secret name.                         |
-| `SANDBOX_CHANGE_UNCERTAIN`     | The change was not confirmed; read the selection.                        |
-| `SANDBOX_SELECTION_UNREADABLE` | `malm eval execute` could not read the sandbox, so it submitted nothing. |
-
-A run that fails inside the sandbox records its cause in the execution's
-diagnostics, with the same recovery hint in the API and CLI:
-`SANDBOX_PROVIDER_KEY_REJECTED`, `SANDBOX_PROVIDER_SECRET_LIMIT`, `SANDBOX_START_TIMEOUT`,
-`SANDBOX_FEATURE_UNSUPPORTED`,
-`SANDBOX_ORPHAN_REMOVED`, `SANDBOX_RECORD_INVALID` and
-`SANDBOX_PROVIDER_UNREACHABLE`. [Error codes](/reference/error-codes) has every
-public code.
+Every public error code, with its recovery step, is in [Error codes](/reference/error-codes).
