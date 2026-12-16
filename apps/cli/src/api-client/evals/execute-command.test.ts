@@ -17,7 +17,7 @@ vi.mock('../sandboxes/client.ts', async (original) => ({
 }));
 
 const options = { profile: 'default', allowLoopbackHttp: false };
-const select = (provider: 'docker' | 'e2b') =>
+const select = (provider: 'docker' | 'e2b' | 'daytona') =>
   boundary.list.mockResolvedValue({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
     providers: [],
@@ -42,7 +42,19 @@ test('an API key on E2B goes through the proxy, so nothing is delivered and noth
 test('a plan login and an API key on local Docker both warn', async () => {
   select('docker');
   const warnings = await sandboxWarnings(options, ['chatgpt-plan'], true);
-  expect(warnings).toHaveLength(2);
-  expect(warnings[0]).toContain('the trial can read the model key delivered to it');
-  expect(warnings[1]).toContain('ChatGPT plan login delivered to the docker sandbox');
+  expect(warnings).toHaveLength(3);
+  expect(warnings[0]).toContain(
+    'The trial can read the model key delivered into the docker sandbox',
+  );
+  expect(warnings[1]).toContain("cannot cap a docker sandbox's lifetime");
+  expect(warnings[2]).toContain('ChatGPT plan login delivered to the docker sandbox');
+});
+
+test('a provider with no fact true warns about the key, a leftover sandbox and its lifetime', async () => {
+  select('daytona');
+  const warnings = await sandboxWarnings(options, [], true);
+  expect(warnings).toHaveLength(3);
+  expect(warnings[0]).toContain('delivered into the daytona sandbox');
+  expect(warnings[1]).toContain('"released, unverified"');
+  expect(warnings[2]).toContain("cannot cap a daytona sandbox's lifetime");
 });

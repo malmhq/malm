@@ -107,7 +107,9 @@ test.skipIf(!dbUrl)(
       ok: true,
       data: { selection: { provider: 'docker', secret: null } },
     });
-    expect(back.cli['next']).toContain('Warning: Local Docker runs trials');
+    expect(back.cli['next']).toContain(
+      'Warning: The trial can read the model key delivered into the docker sandbox',
+    );
   },
 );
 
