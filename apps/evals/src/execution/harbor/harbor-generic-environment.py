@@ -46,6 +46,9 @@ def load_generic(name):
     base = _load_class(name)
 
     class Environment(base):
+        # The sandbox builds Malm's runtime definition, which already carries the agent.
+        prepared_agent_image = True
+
         def __init__(self, *args, malm_provider=None, **kwargs):
             self._malm_settings = shared.read_provider_settings(malm_provider)
             super().__init__(*args, **kwargs)

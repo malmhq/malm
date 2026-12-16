@@ -1,5 +1,6 @@
 """Any Harbor environment loads by name behind Malm's provider contract."""
 
+import re
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -11,7 +12,19 @@ spec.loader.exec_module(registry)
 shared = registry.load_settings()
 
 
+PROFILES = Path(__file__).parents[6] / 'packages/contracts/src/sandbox-profiles.ts'
+# The profile table's names are the one list; Malm's own modules are the ones with a registry entry.
+OFFERED = re.search(r'sandboxProviderNames = \[(.*?)\]', PROFILES.read_text(), re.S).group(1)
+GENERIC = [n for n in re.findall(r"'([a-z-]+)'", OFFERED) if n != 'docker' and n not in registry.PROVIDERS]
+
+
 class GenericEnvironmentTest(unittest.TestCase):
+    def test_every_generic_provider_in_the_profile_table_loads_with_its_installed_sdk(self):
+        self.assertEqual(len(GENERIC), 13)
+        for name in GENERIC:
+            with self.subTest(provider=name):
+                self.assertEqual(registry.load_provider(name).KIND, name)
+
     def test_an_environment_without_a_module_loads_by_name_as_malm_user_with_no_proxy_or_find(self):
         module = registry.load_provider('openshift')
         self.assertEqual(module.Environment.__module__, 'malm_provider_openshift')
