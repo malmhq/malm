@@ -144,3 +144,25 @@ test.each([
     vi.useRealTimers();
   }
 });
+
+test('a failed execution is not done while its analysis is still running', async () => {
+  const failed = {
+    ...execution,
+    status: 'failed',
+    analysis: { id, state: 'preparing', error: null, last_success_id: null },
+  };
+  boundary.execution
+    .mockResolvedValueOnce(failed)
+    .mockResolvedValue({ ...failed, analysis: { ...failed.analysis, state: 'completed' } });
+  vi.useFakeTimers();
+  try {
+    const pending = watchExecution(account, { execution: id, interval: 1 });
+    await vi.advanceTimersByTimeAsync(1000);
+    const result = await pending;
+    expect(boundary.execution).toHaveBeenCalledTimes(2);
+    expect(result.exitCode).toBe(3);
+    expect(result.data.observation.reason).toBe('terminal');
+  } finally {
+    vi.useRealTimers();
+  }
+});
