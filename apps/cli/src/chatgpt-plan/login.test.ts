@@ -23,5 +23,18 @@ test('no Codex login reads as no plan', async () => {
 test('an unreadable Codex login surfaces instead of reading as no plan', async () => {
   await writeFile(join(home, 'file'), 'x');
   vi.stubEnv('CODEX_HOME', join(home, 'file'));
-  await expect(chatgptPlanAvailable()).rejects.toMatchObject({ code: 'ENOTDIR' });
+  await expect(chatgptPlanAvailable()).rejects.toMatchObject({ code: 'AI_PROVIDER_SECRET_FAILED' });
+});
+
+test('a login that expires too soon reads as no plan', async () => {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const accessToken = `${encode({ alg: 'none' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 60 })}.x`;
+  await writeFile(
+    join(home, 'auth.json'),
+    JSON.stringify({
+      auth_mode: 'chatgpt',
+      tokens: { access_token: accessToken, account_id: 'account' },
+    }),
+  );
+  expect(await chatgptPlanAvailable()).toBe(false);
 });

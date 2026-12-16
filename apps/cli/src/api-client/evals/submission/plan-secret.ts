@@ -1,5 +1,6 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cliErrors } from '../../../errors.ts';
 import { writeFileAtomic } from '../../../files.ts';
 import { malmHome } from '../../../home.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
@@ -43,9 +44,10 @@ export const removePlanLoginFiles = async (executionId: string): Promise<void> =
 
 /** The execution ids with a local metadata record, as the sweep lists them. */
 const recordedPlanExecutionIds = async (): Promise<string[]> => {
+  const directory = planSecretDirectory();
   try {
     return (
-      (await readdir(planSecretDirectory()))
+      (await readdir(directory))
         // A login file shares this directory; only `<execution>.json` is a record.
         .filter((name) => name.endsWith('.json') && !name.endsWith('.chatgpt-auth.json'))
         .map((name) => name.slice(0, -'.json'.length))
@@ -54,7 +56,7 @@ const recordedPlanExecutionIds = async (): Promise<string[]> => {
     if (errorCode(error) === 'ENOENT') {
       return [];
     }
-    throw error;
+    throw cliErrors.planLoginUnreadable(directory, errorCode(error));
   }
 };
 
@@ -67,14 +69,15 @@ export const writePlanSecretRecord = async (record: PlanSecretRecord): Promise<v
 export const readPlanSecretRecord = async (
   executionId: string,
 ): Promise<PlanSecretRecord | undefined> => {
+  const path = planSecretRecordPath(executionId);
   let text: string;
   try {
-    text = await readFile(planSecretRecordPath(executionId), 'utf8');
+    text = await readFile(path, 'utf8');
   } catch (error) {
     if (errorCode(error) === 'ENOENT') {
       return undefined;
     }
-    throw error;
+    throw cliErrors.planLoginUnreadable(path, errorCode(error));
   }
   const record = planSecretRecordSchema.safeParse(tryParseJson(text));
   return record.success ? record.data : undefined;
@@ -145,7 +148,8 @@ export const sweepTerminalPlanSecrets = async (
   const currentAccount = async () => (account ??= await loadAccount(accountOptions));
   let deleted = 0;
   for (const executionId of await recordedPlanExecutionIds()) {
-    if (await sweepLocalPlanLogin(executionId, currentAccount)) {
+    // Best-effort cleanup: one unreadable record must not keep the others from being swept.
+    if (await sweepLocalPlanLogin(executionId, currentAccount).catch(() => false)) {
       deleted += 1;
     }
   }

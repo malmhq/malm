@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { tryParseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
-import { CliError } from '../errors.ts';
+import { CliError, cliErrors } from '../errors.ts';
 import { accessClaimsSchema, hostAuthSchema } from './login.schema.ts';
 
 /** A plan run needs this much access-token lifetime left; Codex refreshes only in its last 5 minutes. */
@@ -37,7 +37,7 @@ export const readChatgptLogin = async (now = Date.now()): Promise<ChatgptLogin> 
     text = await readFile(path, 'utf8');
   } catch (error) {
     if (errorCode(error) !== 'ENOENT') {
-      throw error;
+      throw cliErrors.planLoginUnreadable(path, errorCode(error));
     }
     throw loginMissing(`No Codex login was found at ${path}.`);
   }

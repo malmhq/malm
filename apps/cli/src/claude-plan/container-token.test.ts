@@ -125,5 +125,7 @@ test('a missing token file is reported as absent', async () => {
 
 test('an unreadable token location surfaces instead of reading as absent', async () => {
   await writeFile(join(home, 'agents'), 'not a directory');
-  await expect(tokenFileExists('default')).rejects.toMatchObject({ code: 'ENOTDIR' });
+  await expect(tokenFileExists('default')).rejects.toMatchObject({
+    code: 'AI_PROVIDER_SECRET_FAILED',
+  });
 });
