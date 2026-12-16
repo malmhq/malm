@@ -52,7 +52,7 @@ With a local server (`malm server up`) and an Anthropic key:
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
 malm eval setup --config tests/acceptance/malm-on-malm/eval.json
-malm eval execute
+malm eval execute --evaluation <eval-id>
 ```
 
 Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not commit them.
