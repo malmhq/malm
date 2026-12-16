@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { pino, type LoggerOptions } from 'pino';
-import { parseJson } from '@malm/contracts';
-import { packageVersionSchema } from './logger.schema.ts';
+
+/** The release version, set by the bundle build; unset when running from source. */
+declare const MALM_VERSION: string | undefined;
 
 const severities: Record<string, string> = {
   trace: 'DEBUG',
@@ -12,18 +12,11 @@ const severities: Record<string, string> = {
   fatal: 'FATAL',
 };
 
-// Every process runs with its own package.json (the app or the image artifact) as the working directory.
-const serviceVersion = () => {
-  try {
-    return packageVersionSchema.parse(parseJson(readFileSync('package.json', 'utf8'))).version;
-  } catch {
-    return 'unknown';
-  }
-};
+export const serviceVersion = typeof MALM_VERSION === 'undefined' ? 'development' : MALM_VERSION;
 
 /** Pino options for the one log shape: timestamp, severity, service_name, service_version, then the event's fields. */
 export const loggerOptions = (serviceName: string): LoggerOptions => ({
-  base: { service_name: serviceName, service_version: serviceVersion() },
+  base: { service_name: serviceName, service_version: serviceVersion },
   timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
   formatters: { level: (label) => ({ severity: severities[label] ?? 'INFO' }) },
 });
