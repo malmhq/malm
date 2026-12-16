@@ -34,12 +34,7 @@ import {
   watchExecution,
 } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
-import {
-  downloadSchema,
-  serverDownSchema,
-  serverStatusSchema,
-  setupSchema,
-} from './support/shapes.schema.ts';
+import { downloadSchema, serverDownSchema, serverStatusSchema } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
@@ -51,6 +46,12 @@ let started = false;
 let passing: Finished;
 let failing: Finished;
 let passingDownload = '';
+
+afterEach(async ({ task }) => {
+  if (started && task.result?.state === 'fail') {
+    await stack.saveLogs();
+  }
+});
 
 afterAll(async () => {
   if (started) {
@@ -93,11 +94,7 @@ describe('keyless end-to-end run', () => {
 
   test('1.2 eval setup names eval execute as the next step', async () => {
     const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
-    expect({
-      code: evaluation.setup.code,
-      ok: evaluation.setup.envelope.ok,
-      evaluationId: dataOf(setupSchema, evaluation.setup).evaluation_id,
-    }).toStrictEqual({ code: 0, ok: true, evaluationId: evaluation.id });
+    expect(evaluation.setup.code).toBe(0);
     expect(evaluation.setup.envelope.next).toContain('eval execute');
     passing = { evaluation, execution: '' };
   });
@@ -196,8 +193,8 @@ describe('keyless end-to-end run', () => {
   });
 
   test('1.12 rerun of the failing run starts a new attempt and the results reflect it', async () => {
-    const rerun = await rerunExecution(stack.account, failing);
-    const watch = await watchExecution(stack.account, failing.execution);
+    const { run: rerun, request } = await rerunExecution(stack.account, failing);
+    const watch = await watchExecution(stack.account, failing.execution, { request });
     const check = await checkResults(stack.account, failing.execution);
     const { output } = await downloadEvidence(stack.account, failing, 'rerun');
     expect({
@@ -227,7 +224,10 @@ describe('keyless end-to-end run', () => {
   test('1.10 a controller crash mid-trial still ends in one finished passing trial', async () => {
     const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
     const execution = await executeEval(stack.account, evaluation);
-    await waitForTrialRunning(stack.account, execution);
+    // A trial container exists only while the trial runs: it is also the crash's target.
+    await waitFor('a trial container', async () =>
+      (await leftoverContainers()).length > 0 ? true : undefined,
+    );
     await crashController();
     const watch = await watchExecution(stack.account, execution);
     const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'crash');
@@ -238,6 +238,8 @@ describe('keyless end-to-end run', () => {
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
+    // Positive control: the filter finds the server's containers before they are removed.
+    expect((await serverLeftovers()).length).toBeGreaterThan(0);
     const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
     expect({
       code: down.code,

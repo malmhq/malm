@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { malm, readApiKey, repoRoot } from './cli.ts';
+import { serverLeftovers } from './runs.ts';
 import { removeScratch, scratchDirectory } from './scratch.ts';
 import type { Account, CliResult } from './cli.ts';
 
@@ -73,15 +74,34 @@ const startFakeModel = async (port: number): Promise<ChildProcess> => {
   return fake;
 };
 
-/** With MALM_BLACK_BOX_LOGS set (CI), keep every container's log before `server down` removes them. */
+/**
+ * With MALM_BLACK_BOX_LOGS set (CI), keep the logs of the Malm server's
+ * containers and of any trial or reviewer container still present.
+ */
 const saveContainerLogs = async () => {
   const directory = process.env['MALM_BLACK_BOX_LOGS'];
   if (directory === undefined) {
     return;
   }
   await mkdir(directory, { recursive: true });
-  const { stdout } = await exec('docker', ['ps', '--all', '--format', '{{.Names}}']);
-  for (const name of stdout.split('\n').filter((line) => line.trim() !== '')) {
+  const names = new Set<string>();
+  for (const filter of [
+    'label=com.docker.compose.project=malm-server',
+    'label=com.malm.evaluation-run',
+  ]) {
+    const { stdout } = await exec('docker', [
+      'ps',
+      '--all',
+      '--format',
+      '{{.Names}}',
+      '--filter',
+      filter,
+    ]);
+    for (const name of stdout.split('\n').filter((line) => line.trim() !== '')) {
+      names.add(name);
+    }
+  }
+  for (const name of names) {
     const log = await exec('docker', ['logs', name]).catch((error: unknown) => ({
       stdout: String(error),
       stderr: '',
@@ -94,6 +114,8 @@ export type Stack = {
   readonly account: Account;
   readonly port: number;
   readonly up: CliResult;
+  /** Keep container logs now, while a failing test's containers still exist. */
+  readonly saveLogs: () => Promise<void>;
   /** Stop the server, the fake and the temporary home; safe to call after `server down`. */
   readonly dispose: () => Promise<void>;
 };
@@ -101,41 +123,53 @@ export type Stack = {
 /** Start the fake model and `malm server up` on a free port with a temporary home. */
 export const startStack = async (): Promise<Stack> => {
   const home = await scratchDirectory('malm-black-box-');
-  const [port, fakePort, host] = await Promise.all([freePort(), freePort(), hostForContainers()]);
-  const fake = await startFakeModel(fakePort);
-  const unauthenticated: Account = {
-    home,
-    origin: `http://127.0.0.1:${String(port)}`,
-    apiKey: null,
-  };
-  const up = await malm(unauthenticated, ['server', 'up', '--port', String(port)], {
-    // `server up` builds from the checkout it runs in.
-    cwd: repoRoot,
-    env: { MALM_LOCAL_MODEL_URL: `http://${host}:${String(fakePort)}` },
-    timeoutMs: 1_500_000,
-  });
+  let fake: ChildProcess | undefined;
   const dispose = async () => {
-    fake.kill();
-    await saveContainerLogs();
+    fake?.kill();
     try {
+      await saveContainerLogs();
       // A test may already have run `server down`; a second one has nothing to remove.
-      await malm(unauthenticated, ['server', 'down'], { timeoutMs: 300_000 }).catch(
-        () => undefined,
-      );
+      await malm({ home, origin: '', apiKey: null }, ['server', 'down'], {
+        timeoutMs: 300_000,
+      }).catch((error: unknown) => {
+        console.warn(`malm server down failed: ${String(error)}`);
+      });
+      const remaining = await serverLeftovers();
+      if (remaining.length > 0) {
+        console.warn(`Malm containers or volumes remain: ${remaining.join(', ')}`);
+      }
     } finally {
       await removeScratch();
     }
   };
-  if (!up.envelope.ok) {
+  try {
+    const [port, fakePort, host] = await Promise.all([freePort(), freePort(), hostForContainers()]);
+    fake = await startFakeModel(fakePort);
+    const unauthenticated: Account = {
+      home,
+      origin: `http://127.0.0.1:${String(port)}`,
+      apiKey: null,
+    };
+    const up = await malm(unauthenticated, ['server', 'up', '--port', String(port)], {
+      // `server up` builds from the checkout it runs in.
+      cwd: repoRoot,
+      env: { MALM_LOCAL_MODEL_URL: `http://${host}:${String(fakePort)}` },
+      timeoutMs: 1_500_000,
+    });
+    if (!up.envelope.ok) {
+      throw new Error(`malm server up failed: ${up.stdout}`);
+    }
+    return {
+      account: { ...unauthenticated, apiKey: await readApiKey(home) },
+      port,
+      up,
+      saveLogs: saveContainerLogs,
+      dispose,
+    };
+  } catch (error) {
     await dispose();
-    throw new Error(`malm server up failed: ${up.stdout}`);
+    throw error;
   }
-  return {
-    account: { ...unauthenticated, apiKey: await readApiKey(home) },
-    port,
-    up,
-    dispose,
-  };
 };
 
 /** Store the placeholder model secret every keyless eval needs. */

@@ -15,6 +15,7 @@ import {
   dryRunSchema,
   executeSchema,
   receiptSchema,
+  rerunSchema,
   resultsSchema,
   setupSchema,
   showSchema,
@@ -48,9 +49,18 @@ export const executeEval = async (account: Account, evaluation: Eval): Promise<s
   return dataOf(executeSchema, run).execution.execution_id;
 };
 
-/** Block until the execution is terminal; exits as `results --check` would, and never cancels. */
-export const watchExecution = (account: Account, execution: string, timeoutSeconds = 900) =>
-  malm(
+/**
+ * Block until the execution is terminal; exits as `results --check` would, and
+ * never cancels. After a rerun pass its request ID, or the watch could end on
+ * the earlier, still terminal state.
+ */
+export const watchExecution = (
+  account: Account,
+  execution: string,
+  options: { readonly request?: string; readonly timeoutSeconds?: number } = {},
+) => {
+  const timeoutSeconds = options.timeoutSeconds ?? 900;
+  return malm(
     account,
     [
       'execution',
@@ -61,9 +71,11 @@ export const watchExecution = (account: Account, execution: string, timeoutSecon
       '3',
       '--timeout',
       String(timeoutSeconds),
+      ...(options.request === undefined ? [] : ['--request', options.request]),
     ],
     { timeoutMs: (timeoutSeconds + 60) * 1000 },
   );
+};
 
 export const checkResults = (account: Account, execution: string) =>
   malm(account, ['execution', 'results', execution, '--check']);
@@ -174,16 +186,21 @@ export const waitFor = async <T>(
 /** Wait until the execution's trials are running, so a cancel or a crash lands mid-trial. */
 export const waitForTrialRunning = (account: Account, execution: string) =>
   waitFor('the trial to start running', async () => {
-    const shown = await malm(account, ['execution', 'show', execution]);
-    return dataOf(showSchema, shown).stages.trials.state === 'running' ? true : undefined;
+    const shown = dataOf(showSchema, await malm(account, ['execution', 'show', execution]));
+    if (shown.status === 'completed' || shown.status === 'failed' || shown.status === 'cancelled') {
+      throw new Error(
+        `The execution ended (${shown.status}) before its trial could be interrupted.`,
+      );
+    }
+    return shown.stages.trials.state === 'running' ? true : undefined;
   });
 
 export const cancelExecution = (account: Account, execution: string) =>
   malm(account, ['execution', 'cancel', execution]);
 
 /** Rerun every saved trial of an execution as a new attempt. */
-export const rerunExecution = (account: Account, target: Target) =>
-  malm(account, [
+export const rerunExecution = async (account: Account, target: Target) => {
+  const run = await malm(account, [
     'execution',
     'rerun',
     '--evaluation',
@@ -191,6 +208,8 @@ export const rerunExecution = (account: Account, target: Target) =>
     '--execution',
     target.execution,
   ]);
+  return { run, request: dataOf(rerunSchema, run).execution.request_id };
+};
 
 export const dryRunEval = async (account: Account, evaluation: Eval) => {
   const run = await malm(account, ['eval', 'execute', '--evaluation', evaluation.id, '--dry-run'], {

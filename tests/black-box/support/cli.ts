@@ -99,6 +99,14 @@ export const malm = (
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       },
       (error, stdout, stderr) => {
+        if (error?.killed === true) {
+          reject(
+            new Error(
+              `malm ${args.join(' ')} was stopped after its time limit.\nstdout: ${stdout}`,
+            ),
+          );
+          return;
+        }
         try {
           const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
           resolve(readResult(code, stdout, stderr));

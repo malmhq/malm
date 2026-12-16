@@ -97,7 +97,7 @@ exempt from the missing-key check.
 `fake-model.ts` is a small Anthropic `/v1/messages` server (streaming and plain)
 that scripts Claude Code from the canary prompts: `claude-cli-npm` runs
 `semver 1.2.3` once and passes, `claude-fail-call-limit` runs three commands and
-breaks its one-call limit. It is not wired into `pnpm suite:sandbox` yet.
+breaks its one-call limit, `claude-mcp-stdio-npm` records one thought on its MCP server and writes `answer.txt`. It is not wired into `pnpm suite:sandbox`; `pnpm test:black-box` starts it (see `tests/black-box`).
 
 Start it, then export the model origin before `malm server up`. The controller
 accepts `CONTROLLER_LOCAL_MODEL_URL` (set from `MALM_LOCAL_MODEL_URL`) only on a
@@ -111,4 +111,4 @@ malm server up
 
 Add any placeholder as the model key (the fake never checks it), then run the
 evals as usual. `host.docker.internal` resolves on Docker Desktop and OrbStack;
-Linux Docker needs the host gateway address instead.
+Linux Docker has no such name: use the default bridge gateway address (`docker network inspect bridge`), as `tests/black-box` does in CI.

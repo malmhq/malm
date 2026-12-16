@@ -17,6 +17,11 @@ export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
 });
 
+/** A rerun's own request, which `show --watch --request` follows. */
+export const rerunSchema = z.looseObject({
+  execution: z.looseObject({ request_id: z.string().min(1) }),
+});
+
 /** `execution show` without --watch. */
 export const showSchema = z.looseObject({
   status: z.string(),

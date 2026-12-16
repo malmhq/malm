@@ -38,6 +38,8 @@ jobs:
       - name: Build the CLI
         run: pnpm --filter @malmhq/malm... build
       - name: Run the black-box flows
+        # Below the job limit, so a hang fails this step and the logs still upload.
+        timeout-minutes: 45
         run: pnpm test:black-box
       - name: Upload server logs
         if: failure()

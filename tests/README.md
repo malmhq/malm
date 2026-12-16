@@ -1,12 +1,13 @@
 # Tests
 
-This folder holds tests that cross more than one module: `api`, `cli`, `secrets`, `sandboxes`, `server`, `database`, `docs`, `ci`, `flows`, `acceptance` and the shared `support` fixtures. Unit tests live next to their code.
+This folder holds tests that cross more than one module: `api`, `cli`, `secrets`, `sandboxes`, `server`, `database`, `docs`, `ci`, `flows`, `acceptance`, `black-box` and the shared `support` fixtures. Unit tests live next to their code.
 
 | Command              | What it runs                                               |
 | -------------------- | ---------------------------------------------------------- |
 | `pnpm test`          | Every `*.test.ts` from `vitest.config.ts`.                 |
 | `pnpm test:coverage` | The same run with a V8 coverage report in `coverage/`.     |
 | `pnpm test:browser`  | The report and reader browser tests. CI does not run them. |
+| `pnpm test:black-box` | The keyless end-to-end flow: needs Docker and a built CLI (`pnpm --filter @malmhq/malm... build`). `black-box.yml` runs it on every PR. |
 
 Suites that need Postgres or Docker skip unless their variable is set.
 [CONTRIBUTING.md](../CONTRIBUTING.md#testing) lists the variables, and the
@@ -15,7 +16,7 @@ Suites that need Postgres or Docker skip unless their variable is set.
 ## Core flow map
 
 The strongest boundary test for each core flow. Paths are under `tests/` unless they start with
-`apps/`. CI: Q is `quality.yml`, CA is `integration.yml`.
+`apps/`. CI: Q is `quality.yml`, CA is `integration.yml`, BB is `black-box.yml`.
 
 | Flow                                  | Strongest boundary test                                                                                                                         | CI    |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
@@ -25,8 +26,9 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Auth and tenant isolation             | `api/built-in-auth-*.integration.test.ts`, `api/cli-login.integration.test.ts`, `secrets/*.integration.test.ts`                          | CA    |
 | Cancel, interrupt and recover         | `flows/execution/actions.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
+| Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
 | Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B key, and model tokens)                                                                              | —     |
 
-Known gaps: submitting an evaluation has no boundary test, the trial downloads suite needs a live input and runs in no workflow, and delivery of a
-resolved secret into a real trial sandbox is not tested in CI. The shared sandbox suite runs
+Known gaps: analysis cannot finish keyless (its reviewer reaches the model only through an HTTPS proxy to the real provider), the trial downloads suite needs a live input and runs in no workflow, and delivery of a
+resolved secret into a real trial sandbox is not tested in CI. The black-box suite imports nothing from `apps/` or `packages/`; `lint:architecture` enforces it. The shared sandbox suite runs
 locally by design, never in CI. Update this map when a suite is added, wired into CI or removed.

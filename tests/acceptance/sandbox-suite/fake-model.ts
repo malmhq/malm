@@ -73,7 +73,7 @@ const thinkingSteps = (names: string[]): Step[] => [
 const stepsFor = (body: Body): Step[] => {
   const names = body.tools?.map((tool) => tool.name) ?? [];
   const prompt = firstPrompt(body.messages);
-  if (prompt.includes('sequential-thinking MCP server')) {
+  if (prompt.includes('sequential-thinking MCP server') && names.includes('Bash')) {
     return thinkingSteps(names);
   }
   return names.includes('Bash')
