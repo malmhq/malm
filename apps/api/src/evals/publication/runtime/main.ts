@@ -96,7 +96,7 @@ try {
       readinessPorts.publisher,
       () => !closing && lastTickAt !== undefined && Date.now() - lastTickAt < 120_000,
     ).catch((error: unknown) => {
-      console.error(JSON.stringify({ event: 'publisher_health_listener_failed' }));
+      publisherLogger.error({ event: 'publisher_health_listener_failed' });
       throw error;
     });
     tick();
