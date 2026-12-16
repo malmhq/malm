@@ -27,6 +27,7 @@
     "@opentelemetry/instrumentation": "0.301.2",
     "@opentelemetry/instrumentation-http": "0.301.2",
     "@opentelemetry/instrumentation-pg": "0.78.0",
+    "@opentelemetry/sdk-metrics": "3.1.1",
     "@opentelemetry/sdk-node": "0.301.2",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
