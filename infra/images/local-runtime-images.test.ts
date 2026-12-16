@@ -68,13 +68,15 @@ beforeEach(async () => {
   );
   await Promise.all([
     writeFile(join(runtime, 'runtime-base.Dockerfile'), 'FROM synthetic AS runtime-base'),
-    writeFile(join(runtime, 'agents.Dockerfile'), 'FROM runtime-base'),
+    writeFile(join(runtime, 'agents.Dockerfile'), 'RUN true'),
+    writeFile(join(runtime, 'runtime-base.sh'), 'synthetic'),
     writeFile(join(recorder, 'cli-recorder.mjs'), 'recorder'),
     writeFile(join(readiness, 'inspect-http.mjs'), 'http'),
     writeFile(join(readiness, 'inspect-stdio.mjs'), 'stdio'),
     writeFile(join(runtime, 'runtime-images.json'), 'invalid previous catalog'),
     ...[
       'runtime/review.Dockerfile',
+      'provider/review-install.sh',
       'review-adapter.py',
       'runtime/model-proxy.py',
       'backends/opencode_backend.py',

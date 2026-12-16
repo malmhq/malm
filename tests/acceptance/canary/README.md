@@ -1,8 +1,8 @@
 # Canary evals
 
 Committed Malm evals, one trial each, that cover the CLI, MCP and plugin interface kinds with each
-agent. The [shared sandbox suite](../sandbox-suite/README.md) runs three of them on local Docker or
-E2B, and `tests/acceptance/canary.test.ts` validates all of them. For one eval that runs all three
+agent. The [shared sandbox suite](../sandbox-suite/README.md) runs three of them on local Docker, E2B or
+SlashInfra, and `tests/acceptance/canary.test.ts` validates all of them. For one eval that runs all three
 agents on Malm itself, see [Malm on Malm](../malm-on-malm/README.md).
 
 To run one by hand against a local server (it spends model tokens and needs Docker with 6 GiB or

@@ -79,7 +79,7 @@ path for all of them.
 ### The model key
 
 Model calls go straight from the sandbox to the model provider. On a provider
-whose proxy can hold the key (`e2b`),
+whose proxy can hold the key (`e2b`, `slashinfra`),
 the controller stores the organization's `model` secret in the provider's own
 secret store and the sandbox only names it, so the key never enters the sandbox.
 Local Docker has no proxy, so the controller delivers the key into the sandbox

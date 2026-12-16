@@ -53,8 +53,10 @@ const requireProvider = (provider: string) => {
     throw new ApiError(
       400,
       'SANDBOX_PROVIDER_UNKNOWN',
-      `Malm offers only the docker and e2b sandboxes, not ${provider}.`,
-      { hint: 'Run malm sandboxes use docker or malm sandboxes use e2b --secret <name>.' },
+      `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
+      {
+        hint: 'Run malm sandboxes use docker or malm sandboxes use <e2b|slashinfra> --secret <name>.',
+      },
     );
   }
   return provider;

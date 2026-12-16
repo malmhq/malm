@@ -25,17 +25,18 @@ assignment_module = importlib.util.module_from_spec(assignment_spec)
 sys.modules[assignment_spec.name] = assignment_module
 assignment_spec.loader.exec_module(assignment_module)
 
+registry_spec = importlib.util.spec_from_file_location('malm_providers', Path(__file__).with_name('harbor-providers.py'))
+registry = importlib.util.module_from_spec(registry_spec)
+sys.modules[registry_spec.name] = registry
+registry_spec.loader.exec_module(registry)
+settings_module = registry.load_settings()
 
-E2B_IMPORT = 'malm_e2b:MalmE2BEnvironment'
-# The launcher accepts Harbor's own local Docker environment and stock provider
-# environments by name. A provider with a Malm
-# subclass (E2B today) caps the sandbox lifetime and adds the model-key rule
-# instead of Harbor's stock class. Local Docker runs Harbor's stock environment:
-# there is no provider proxy, so the key is delivered into the sandbox.
-ADAPTERS = {
-    E2B_IMPORT: ('provider', 'malm_e2b', 'harbor-e2b-environment.py'),
-}
-PROVIDER_ENVIRONMENTS = {EnvironmentType.E2B: E2B_IMPORT}
+
+# The launcher accepts Harbor's own local Docker environment and the provider
+# environments registered in `harbor-providers.py`. A provider's Malm subclass
+# caps the sandbox lifetime and adds the model-key rule instead of Harbor's stock
+# class. Local Docker runs Harbor's stock environment: there is no provider
+# proxy, so the key is delivered into the sandbox.
 # Stock environments Malm adds no subclass to; Harbor builds its own class.
 LOCAL_ENVIRONMENTS = {EnvironmentType.DOCKER}
 DIRECT_AGENTS = (
@@ -49,31 +50,31 @@ SANDBOX_PROXY_KEY_ENV = 'MALM_SANDBOX_PROXY_KEY'
 SANDBOX_PROXY_KEY = 'malm-sandbox-proxy-placeholder'
 
 
-def configure_environment(config):
-    """Accept a stock local or provider environment, or Malm's own; return how it runs."""
+def read_job_config(raw):
+    """Validate the job; a registered provider name is not a Harbor type, so it is set aside first."""
+    environment = raw['environment']
+    name = environment.get('type')
+    if name in registry.PROVIDERS:
+        environment['type'] = None
+        return JobConfig.model_validate(raw), name
+    return JobConfig.model_validate(raw), None
+
+
+def configure_environment(config, name=None):
+    """Accept a stock local or registered provider environment; return how it runs and its module."""
     environment = config.environment
-    if environment.import_path is None:
+    if environment.import_path is not None:
+        raise RuntimeError('Unsupported Malm environment adapter')
+    if name is None:
         if environment.type in LOCAL_ENVIRONMENTS:
             # Harbor constructs its own DockerEnvironment; Malm adds no subclass.
-            return 'local', None, None
-        replacement = PROVIDER_ENVIRONMENTS.get(environment.type)
-        if replacement is None:
-            name = environment.type.value if environment.type is not None else 'unknown'
-            raise RuntimeError(f'The {name} sandbox environment is not supported by Malm yet.')
-        environment.import_path = replacement
-        environment.type = None
-    adapter = ADAPTERS.get(environment.import_path)
-    if adapter is None:
-        raise RuntimeError('Unsupported Malm environment adapter')
-    return adapter
-
-
-def load_environment_module(name, filename):
-    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+            return 'local', None
+        unknown = environment.type.value if environment.type is not None else 'unknown'
+        raise RuntimeError(f'The {unknown} sandbox environment is not supported by Malm yet.')
+    module = registry.load_provider(name)
+    environment.import_path = f'{module.__name__}:Environment'
+    environment.type = None  # Harbor defaults an unset type to docker during validation
+    return 'provider', module
 
 
 def is_plan_agent(planned_agent):
@@ -134,7 +135,7 @@ def _sanitize_compose_project(name):
     return re.sub(r'[^a-z0-9_-]', '-', name)
 
 
-def stock_docker_settings(config, kind, environment_module):
+def stock_docker_settings(config, kind):
     """A stock Docker trial reports the labels the controller recorded before Harbor started it.
 
     Harbor's own DockerEnvironment has no module of Malm's, so its settings come
@@ -142,9 +143,6 @@ def stock_docker_settings(config, kind, environment_module):
     """
     if kind not in ('docker', 'local'):
         return None
-    read_settings = getattr(environment_module, 'read_provider_settings', None)
-    if read_settings is not None:
-        return read_settings(config.environment.kwargs.get('malm_provider'))
     return {'labels': (config.environment.kwargs.get('malm_provider') or {}).get('labels', {})}
 
 
@@ -203,7 +201,7 @@ async def main():
     if version("harbor") != "0.22.0":
         raise RuntimeError("Evaluation requires Harbor 0.22.0")
     root = Path(sys.argv[1])
-    config = JobConfig.model_validate(json.loads((root / "harbor-job.json").read_text()))
+    config, provider_name = read_job_config(json.loads((root / "harbor-job.json").read_text()))
     assignment = json.loads((root / 'malm-assignment.json').read_text())
     workspace_value = assignment.get('workspace_directory') if isinstance(assignment, dict) else None
     if not isinstance(workspace_value, str):
@@ -212,19 +210,18 @@ async def main():
     if workspace != root.resolve().parent.parent:
         raise RuntimeError('Assignment workspace differs from the launcher directory')
     passed = list(sys.argv[2:])
-    kind, module_name, module_file = configure_environment(config)
-    environment_module = load_environment_module(module_name, module_file) if module_file else None
+    kind, _ = configure_environment(config, provider_name)
     provider = kind == 'provider'
     provider_settings = None
     if provider:
         # `read_assignment` still checks the controller's own binding; the sandbox
         # never reads it. The provider's proxy supplies the key at the model host.
-        provider_settings = environment_module.read_provider_settings(
+        provider_settings = settings_module.read_provider_settings(
             config.environment.kwargs.get('malm_provider')
         )
         os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
     elif kind in ('docker', 'local'):
-        provider_settings = stock_docker_settings(config, kind, environment_module)
+        provider_settings = stock_docker_settings(config, kind)
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
     if provider:
         require_provider_model_rule(provider_settings, assigned_agents(config.agents, selected))
@@ -311,7 +308,7 @@ async def main():
             )
 
     if provider:
-        environment_module.set_sandbox_reporter(report_sandbox)
+        settings_module.set_sandbox_reporter(report_sandbox)
 
     async def record_trial(event):
         message = {

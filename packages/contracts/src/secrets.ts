@@ -33,10 +33,10 @@ export const secretRedactionValues = (values: string[]) => {
   return [...secrets];
 };
 
-const planLoginTokenFields = ['access_token', 'refresh_token', 'id_token'];
+const planLoginFields = ['access_token', 'refresh_token', 'id_token', 'account_id'];
 
 /**
- * What to redact for a delivered plan login: the whole file and its credential fields only.
+ * What to redact for a delivered plan login: the whole file, its tokens and its account id.
  * The file also holds labels such as `auth_mode: "chatgpt"` that eval records legitimately
  * contain, so it must not go through `secretRedactionValues`. A Claude login is one token.
  */
@@ -45,7 +45,7 @@ export const planLoginSecrets = (login: string) => {
   try {
     const parsed = parseJson(login);
     const tokens = isJsonObject(parsed) ? parsed['tokens'] : undefined;
-    const fields = isJsonObject(tokens) ? planLoginTokenFields.map((name) => tokens[name]) : [];
+    const fields = isJsonObject(tokens) ? planLoginFields.map((name) => tokens[name]) : [];
     for (const value of fields) {
       if (typeof value === 'string' && value) {
         secrets.add(value);

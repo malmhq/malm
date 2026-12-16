@@ -28,7 +28,7 @@ const checkSecretName = (secret: string | undefined) => {
 const registerList = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('list')
-    .description('Show where this organization runs trials: docker or e2b')
+    .description('Show where this organization runs trials: docker, e2b or slashinfra')
     .action(async () => {
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
@@ -58,9 +58,9 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
 const registerUse = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('use')
-    .argument('<provider>', 'docker or e2b')
+    .argument('<provider>', 'docker, e2b or slashinfra')
     .description(
-      'Choose where this organization’s trials run. An API key stays outside e2b, which has a header proxy; a plan login is delivered into any sandbox',
+      'Choose where this organization’s trials run. An API key stays outside e2b and slashinfra, which have a header proxy; a plan login is delivered into any sandbox',
     )
     .option(
       '--secret <name>',
@@ -97,7 +97,7 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: local Docker or E2B');
+    .description('Choose where trials run: local Docker, E2B or SlashInfra');
   registerList(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
 };

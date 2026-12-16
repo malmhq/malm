@@ -24,7 +24,13 @@ export type ProviderSandboxControl = {
   /** Kill the sandbox by id and return whether the provider confirmed it. */
   kill: (
     config: ExecutionControllerConfig,
-    request: { provider: string; keyFile?: string; sandboxId: string },
+    request: {
+      provider: string;
+      keyFile?: string;
+      sandboxId: string;
+      /** The Malm labels the sandbox must still carry; the helper refuses a kill otherwise. */
+      labels: Record<string, string>;
+    },
   ) => Promise<boolean>;
 };
 
@@ -113,6 +119,7 @@ export const providerControl: ProviderSandboxControl = {
         provider: request.provider,
         key_file: request.keyFile,
         sandbox_id: request.sandboxId,
+        labels: request.labels,
       }),
     );
     if (!parsed.success) {
