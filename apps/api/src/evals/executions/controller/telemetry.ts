@@ -8,15 +8,6 @@ type Phase =
 const bounds = [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300, 900];
 const phases = new Map<string, { count: number; sum: number; buckets: number[] }>();
 const agents = new Map<string, 'task' | 'debrief'>();
-let failures = 0;
-
-const safe = (work: () => void) => {
-  try {
-    work();
-  } catch {
-    failures++;
-  }
-};
 
 export const observeControllerPhase = (
   phase: Phase,
@@ -26,36 +17,34 @@ export const observeControllerPhase = (
     outcome = 'completed',
   }: { scope?: ControllerScope | undefined; outcome?: 'completed' | 'failed' } = {},
 ) => {
-  safe(() => {
-    const key = `phase="${phase}",outcome="${outcome}"`;
-    const value = phases.get(key) ?? { count: 0, sum: 0, buckets: bounds.map(() => 0) };
-    value.count++;
-    value.sum += seconds;
-    bounds.forEach((bound, index) => {
-      if (seconds <= bound) {
-        value.buckets[index] = (value.buckets[index] ?? 0) + 1;
-      }
-    });
-    phases.set(key, value);
-    writeSync(
-      process.stderr.fd,
-      JSON.stringify({
-        event: 'controller_phase_finished',
-        timestamp: new Date().toISOString(),
-        phase,
-        outcome,
-        duration_ms: seconds * 1000,
-        ...(scope
-          ? {
-              execution_id: scope.execution_id,
-              request_id: scope.request_id,
-              trial_id: scope.trial_id,
-              attempt: scope.attempt,
-            }
-          : {}),
-      }) + '\n',
-    );
+  const key = `phase="${phase}",outcome="${outcome}"`;
+  const value = phases.get(key) ?? { count: 0, sum: 0, buckets: bounds.map(() => 0) };
+  value.count++;
+  value.sum += seconds;
+  bounds.forEach((bound, index) => {
+    if (seconds <= bound) {
+      value.buckets[index] = (value.buckets[index] ?? 0) + 1;
+    }
   });
+  phases.set(key, value);
+  writeSync(
+    process.stderr.fd,
+    JSON.stringify({
+      event: 'controller_phase_finished',
+      timestamp: new Date().toISOString(),
+      phase,
+      outcome,
+      duration_ms: seconds * 1000,
+      ...(scope
+        ? {
+            execution_id: scope.execution_id,
+            request_id: scope.request_id,
+            trial_id: scope.trial_id,
+            attempt: scope.attempt,
+          }
+        : {}),
+    }) + '\n',
+  );
 };
 
 export const measureControllerPhase = async <T>(
@@ -82,33 +71,31 @@ export const observeControllerAgent = (
   phase: 'task' | 'debrief',
   active: boolean,
 ) => {
-  safe(() => {
-    const key = `${scope.execution_id}/${scope.trial_id}/${String(scope.attempt)}`;
-    if (!active && !agents.has(key)) {
-      return;
-    }
-    if (!active) {
-      phase = agents.get(key) ?? phase;
-    }
-    if (active) {
-      agents.set(key, phase);
-    } else {
-      agents.delete(key);
-    }
-    writeSync(
-      process.stderr.fd,
-      JSON.stringify({
-        event: 'controller_agent_activity',
-        timestamp: new Date().toISOString(),
-        execution_id: scope.execution_id,
-        request_id: scope.request_id,
-        trial_id: scope.trial_id,
-        attempt: scope.attempt,
-        phase,
-        active,
-      }) + '\n',
-    );
-  });
+  const key = `${scope.execution_id}/${scope.trial_id}/${String(scope.attempt)}`;
+  if (!active && !agents.has(key)) {
+    return;
+  }
+  if (!active) {
+    phase = agents.get(key) ?? phase;
+  }
+  if (active) {
+    agents.set(key, phase);
+  } else {
+    agents.delete(key);
+  }
+  writeSync(
+    process.stderr.fd,
+    JSON.stringify({
+      event: 'controller_agent_activity',
+      timestamp: new Date().toISOString(),
+      execution_id: scope.execution_id,
+      request_id: scope.request_id,
+      trial_id: scope.trial_id,
+      attempt: scope.attempt,
+      phase,
+      active,
+    }) + '\n',
+  );
 };
 
 export const controllerMetrics = () =>
@@ -123,11 +110,5 @@ export const controllerMetrics = () =>
       `malm_controller_phase_duration_seconds_count{${labels}} ${String(value.count)}`,
       `malm_controller_phase_duration_seconds_sum{${labels}} ${String(value.sum)}`,
     ]),
-    '# TYPE malm_controller_observed_agents gauge',
-    ...(['task', 'debrief'] as const).map(
-      (phase) =>
-        `malm_controller_observed_agents{phase="${phase}"} ${String([...agents.values()].filter((value) => value === phase).length)}`,
-    ),
-    `malm_controller_telemetry_failures_total ${String(failures)}`,
     controllerTelemetry.operations.metrics(),
   ].join('\n') + '\n';

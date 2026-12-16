@@ -22,7 +22,6 @@ export const apiConfigShape = z.object({
     })
     .optional(),
   SECRET_KEYS_FILE: z.string().min(1).optional(),
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().default('us-east-1'),
   S3_ACCESS_KEY_ID: z.string().min(1),
