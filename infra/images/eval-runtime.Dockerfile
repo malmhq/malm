@@ -13,7 +13,8 @@ RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --omit=dev --ignore-s
     && rm -rf /tmp/.npm /usr/local/lib/node_modules/npm \
     && python -m venv /opt/malm/runtime/harbor-0.22.0/.venv \
     && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir harbor==0.22.0 e2b==2.67.1 dockerfile-parse==2.0.1 \
-    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[daytona,modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0'
+    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[daytona,modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,cwsandbox,wandb,langsmith,hf-sandbox,opensandbox]==0.22.0' \
+    && find /opt/malm/runtime/harbor-0.22.0/.venv -type f -name '.env*' -delete
 
 ARG MALM_EVAL_RELEASE_SHA256
 LABEL org.malm.eval.release="${MALM_EVAL_RELEASE_SHA256}"
