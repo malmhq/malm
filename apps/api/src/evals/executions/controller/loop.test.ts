@@ -170,7 +170,7 @@ test('a controller start deletes the plan logins and delivered keys a crash left
   expect(left).toStrictEqual([[], ['capture-released.json', 'outcome.json'], [], []]);
 });
 
-test('a controller start keeps the redaction keys of an attempt whose capture is pending', async () => {
-  const left = await startOver({ [attempt('uncaptured')]: [deliveredKey, 'outcome.json'] });
-  expect(left).toStrictEqual([[deliveredKey, 'outcome.json']]);
+test('a controller start deletes the keys of an attempt that ended without a capture', async () => {
+  const left = await startOver({ [attempt('ended')]: [deliveredKey, 'outcome.json'] });
+  expect(left).toStrictEqual([['outcome.json']]);
 });

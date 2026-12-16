@@ -1,4 +1,4 @@
-import { glob, readFile, readdir, rm } from 'node:fs/promises';
+import { glob, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planLoginSecrets } from '@malm/contracts';
 import type { Database } from '../../../../database/connection.ts';
@@ -86,25 +86,16 @@ export const removeDeliveredCredentials = async (root: string) => {
   }
 };
 
-/** The attempt's runtime ended but its release is not recorded, so a capture may still read its keys. */
-const mayBeCaptured = async (root: string) => {
-  const names = await readdir(root);
-  return names.includes('outcome.json') && !names.includes('capture-released.json');
-};
-
 /**
- * Delete what a crashed controller left, before any job starts. Only a running child reads a
- * staged login, so each one goes; an attempt that may still be captured keeps its recorded keys.
+ * Delete what a crashed controller left, before any job starts. Nothing reads it again: an attempt
+ * this controller still holds reruns from an empty directory, and any other has already ended.
  */
 export const removeLeftoverCredentials = async (stateDirectory: string, attempts: string) => {
-  const work = [attempts, join('saved', '*', '*'), join('analyses', '*')];
+  const work = [join('saved', '*', '*'), join('analyses', '*')];
   for await (const path of glob(work.map(planLoginDirectory), { cwd: stateDirectory })) {
     await rm(join(stateDirectory, path), { recursive: true, force: true });
   }
   for await (const path of glob(attempts, { cwd: stateDirectory })) {
-    const root = join(stateDirectory, path);
-    if (!(await mayBeCaptured(root))) {
-      await removeDeliveredCredentials(root);
-    }
+    await removeDeliveredCredentials(join(stateDirectory, path));
   }
 };
