@@ -11,7 +11,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ import { resolveSuiteKeys, type SuiteKeys } from './env-file.ts';
 import { loadSuiteEvals } from './evals.ts';
 import {
   addModelProvider,
+  addPlanLogin,
   addSandboxSecret,
   readApiKey,
   startServer,
@@ -33,11 +34,13 @@ import {
   modelKeyEnv,
   parseSuiteArguments,
   planLines,
+  planLoginKeyNote,
   providerSecretName,
   requiredKeyNames,
   selectSandbox,
   suiteChecks,
   usageText,
+  verdictLabel,
   type Sandbox,
   type SuiteCheck,
   type SuiteOptions,
@@ -82,7 +85,7 @@ const printRows = (rows: readonly Row[]): void => {
   writeOut(`${'CHECK'.padEnd(labelWidth)}  ${'ACTUAL'.padEnd(actualWidth)}  RESULT`);
   for (const row of rows) {
     writeOut(
-      `${row.check.label.padEnd(labelWidth)}  ${row.actual.padEnd(actualWidth)}  ${row.verdict === 'ok' ? 'ok' : 'FAIL'}`,
+      `${row.check.label.padEnd(labelWidth)}  ${row.actual.padEnd(actualWidth)}  ${verdictLabel(row.verdict)}`,
     );
   }
 };
@@ -91,7 +94,9 @@ type SuiteRequest = {
   readonly options: SuiteOptions;
   readonly sandbox: Sandbox;
   readonly checks: readonly SuiteCheck[];
+  /** The API key, or the plan token when `planLogin` is set; never printed. */
   readonly modelKey: string;
+  readonly planLogin: boolean;
   /** The variables the chosen sandbox's profile names, by name; empty for Docker. */
   readonly credentials: Readonly<Record<string, string>>;
 };
@@ -104,6 +109,15 @@ const readModelKey = (keys: SuiteKeys): string => {
   return key;
 };
 
+/** The plan token from a file only its owner can read; the value stays in memory. */
+const readPlanLogin = async (path: string): Promise<string | null> => {
+  const file = await stat(path).catch(() => null);
+  if (file === null || !file.isFile() || (file.mode & 0o077) !== 0) {
+    return null;
+  }
+  return (await readFile(path, 'utf8')).trim() || null;
+};
+
 const nextStep = (runDirectory: string, failed: boolean): string =>
   failed
     ? `Next: read the command logs in ${join(runDirectory, 'logs')} and the evidence in ${join(runDirectory, 'evidence')}, fix the named check, then rerun.`
@@ -112,8 +126,8 @@ const nextStep = (runDirectory: string, failed: boolean): string =>
 const runSuite = async (request: SuiteRequest): Promise<number> => {
   // A project of its own, so this run's server never shares containers with another Malm server.
   process.env['MALM_COMPOSE_PROJECT'] = `malm-suite-${randomBytes(4).toString('hex')}`;
-  const { options, sandbox, checks, modelKey, credentials } = request;
-  const loaded = await loadSuiteEvals(canaryDirectory);
+  const { options, sandbox, checks, modelKey, planLogin, credentials } = request;
+  const loaded = await loadSuiteEvals(canaryDirectory, planLogin);
   const runDirectory = await createSuiteDirectory(options.output);
   const home = await mkdtemp(join(tmpdir(), 'malm-sandbox-suite-home-'));
   await chmod(home, 0o700);
@@ -160,7 +174,7 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
     writeOut('Starting the local server with Docker Compose; the first build takes a few minutes.');
     await startServer(baseLoop);
     const loop: MalmLoop = { ...baseLoop, apiKey: await readApiKey(home) };
-    await addModelProvider(loop, modelKey);
+    await (planLogin ? addPlanLogin(loop, modelKey) : addModelProvider(loop, modelKey));
     const secret = providerSecretName(sandbox);
     if (secret !== null) {
       await addSandboxSecret(loop, { name: secret, variables: credentials });
@@ -178,6 +192,7 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
       evals,
       runDirectory,
       modelKeyDigest: keyDigest(modelKey),
+      planLogin,
       startedExecutions: new Set(),
       passingRelease: { value: null },
       signal: abort.signal,
@@ -187,6 +202,11 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
     const failed = rows.filter((row) => row.verdict === 'bad').length;
     writeOut(`Duration ${formatDuration(Date.now() - startedAt)}`);
     writeOut(`Evidence and logs ${runDirectory}`);
+    if (planLogin) {
+      writeOut(
+        `Model key ${planLoginKeyNote}; it needs an API key, so it is neither pass nor fail.`,
+      );
+    }
     if (failed === 0) {
       writeOut('SANDBOX SUITE PASSED');
       writeOut(nextStep(runDirectory, false));
@@ -203,6 +223,52 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
   } finally {
     await clean();
   }
+};
+
+type ModelCredential =
+  | { readonly ok: true; readonly modelKey: string; readonly planLogin: boolean }
+  | { readonly ok: false; readonly message: string };
+
+/** The model credential for a real run: the plan token from its file, or the API key. */
+const modelCredential = async (
+  options: SuiteOptions,
+  keys: SuiteKeys,
+): Promise<ModelCredential> => {
+  if (options.planLoginFile === null) {
+    return { ok: true, modelKey: readModelKey(keys), planLogin: false };
+  }
+  const token = await readPlanLogin(resolve(options.planLoginFile));
+  return token === null
+    ? {
+        ok: false,
+        message:
+          '--plan-login-file must name a non-empty file only its owner can read (chmod 600). Its content is never printed.',
+      }
+    : { ok: true, modelKey: token, planLogin: true };
+};
+
+const printPlan = async (
+  options: SuiteOptions,
+  sandbox: Sandbox,
+  keys: SuiteKeys,
+): Promise<void> => {
+  const planLogin = options.planLoginFile !== null;
+  await loadSuiteEvals(canaryDirectory, planLogin);
+  const present = requiredKeyNames(sandbox, planLogin).map((name) => ({
+    name,
+    present: keys[name] !== undefined,
+  }));
+  const lines = planLines(sandbox, suiteChecks(sandbox), [
+    ...(options.planLoginFile === null
+      ? []
+      : [{ name: '--plan-login-file', present: existsSync(options.planLoginFile) }]),
+    ...present,
+  ]).map((line) =>
+    planLogin && line.startsWith('Model key')
+      ? `Model key      ${planLoginKeyNote} (a plan login pays for the models)`
+      : line,
+  );
+  writeOut(lines.join('\n'));
 };
 
 const main = async (): Promise<number> => {
@@ -228,20 +294,12 @@ const main = async (): Promise<number> => {
     );
     return 2;
   }
-  const checks = suiteChecks(sandbox);
-  const required = requiredKeyNames(sandbox);
   const keys = await resolveSuiteKeys(repoRoot, process.env);
   if (options.plan) {
-    await loadSuiteEvals(canaryDirectory);
-    writeOut(
-      planLines(
-        sandbox,
-        checks,
-        required.map((name) => ({ name, present: keys[name] !== undefined })),
-      ).join('\n'),
-    );
+    await printPlan(options, sandbox, keys);
     return 0;
   }
+  const required = requiredKeyNames(sandbox, options.planLoginFile !== null);
   const missing = required.filter((name) => keys[name] === undefined);
   if (missing.length > 0) {
     writeError(
@@ -249,11 +307,17 @@ const main = async (): Promise<number> => {
     );
     return 2;
   }
+  const model = await modelCredential(options, keys);
+  if (!model.ok) {
+    writeError(model.message);
+    return 2;
+  }
   return runSuite({
     options,
     sandbox,
-    checks,
-    modelKey: readModelKey(keys),
+    checks: suiteChecks(sandbox),
+    modelKey: model.modelKey,
+    planLogin: model.planLogin,
     credentials: Object.fromEntries(
       sandbox.credentials.flatMap(({ name }) => {
         const value = keys[name];

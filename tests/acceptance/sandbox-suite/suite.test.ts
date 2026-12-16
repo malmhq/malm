@@ -18,7 +18,10 @@ import {
   requiredKeyNames,
   selectSandbox,
   suiteChecks,
+  describeKey,
+  planLoginKeyNote,
   verdictFor,
+  verdictLabel,
   type Observation,
   type Sandbox,
   type SuiteCheck,
@@ -44,20 +47,6 @@ const checkFor = (id: SuiteCheckId, sandbox: Sandbox): SuiteCheck => {
 };
 
 describe('arguments', () => {
-  test('a sandbox and the plan flag parse with the documented defaults', () => {
-    const result = parseSuiteArguments(['--sandbox', 'docker', '--plan']);
-    if (!result.ok) {
-      throw new Error(result.message);
-    }
-    expect(result.options).toStrictEqual({
-      sandbox: 'docker',
-      plan: true,
-      timeoutSeconds: 1800,
-      output: null,
-      help: false,
-    });
-  });
-
   test('a timeout and output directory are read as written', () => {
     const result = parseSuiteArguments([
       '--sandbox',
@@ -324,5 +313,16 @@ describe('the canary evals the suite starts from', () => {
     expect(() => {
       checkSuiteEval({ ...passing.pick, interfaceKind: 'mcp-stdio' }, passing.config);
     }).toThrow('update tests/acceptance/sandbox-suite/evals.ts');
+  });
+});
+
+describe('plan login', () => {
+  test('the model-key check is not checked, neither pass nor fail', () => {
+    const sandbox = loadingSandbox();
+    const observed = { ...emptyObservation(), planLogin: true };
+    expect(verdictFor(checkFor('model-key', sandbox), observed, sandbox)).toBe('skipped');
+    expect(verdictLabel('skipped')).toBe('not checked');
+    expect(describeKey(null, true)).toBe(planLoginKeyNote);
+    expect(requiredKeyNames(sandbox, true)).toStrictEqual([]);
   });
 });

@@ -18,7 +18,13 @@ import {
   statusResultSchema,
   watchResultSchema,
 } from './suite.schema.ts';
-import { localOrigin, modelProviderKeyEnv, suiteKeyNames, suitePort } from './suite.ts';
+import {
+  localOrigin,
+  modelProviderKeyEnv,
+  planLoginEnv,
+  suiteKeyNames,
+  suitePort,
+} from './suite.ts';
 
 export type MalmLoop = {
   readonly binary: string;
@@ -90,6 +96,7 @@ export const baseEnvironment = (
   const removed = new Set([
     ...suiteKeyNames,
     'ANTHROPIC_API_KEY',
+    planLoginEnv,
     'MALM_API_KEY',
     'MALM_API_ORIGIN',
   ]);
@@ -239,6 +246,20 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
   });
   if (outcome.code !== 0) {
     throw new Error(`malm secrets add anthropic --use model failed (${describeFailure(outcome)}).`);
+  }
+};
+
+/** Save the Claude plan login as the model credential; the token travels in the command's environment only. */
+export const addPlanLogin = async (loop: MalmLoop, token: string): Promise<void> => {
+  const outcome = await malmCommand(loop, {
+    label: 'plan-login-add',
+    args: [...accountArguments(), 'ai-providers', 'add', 'claude-plan', '--from-env', planLoginEnv],
+    cwd: loop.runDirectory,
+    useApiKey: true,
+    environment: { [planLoginEnv]: token },
+  });
+  if (outcome.code !== 0) {
+    throw new Error(`malm ai-providers add claude-plan failed (${describeFailure(outcome)}).`);
   }
 };
 

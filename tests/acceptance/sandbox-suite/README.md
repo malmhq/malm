@@ -60,6 +60,7 @@ second. It maps them in the command and never prints, logs or writes a value:
 | Name                    | Used for                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
+| `--plan-login-file`     | Instead of `ANTHROPIC_API_KEY_DUC`: a 0600 file holding a Claude plan token (from `claude setup-token`). Read inside the process and passed to `malm ai-providers add claude-plan --from-env` only. |
 | Each profile variable   | The names the chosen provider's profile lists under `credentials` (for example `E2B_API_KEY`, `SI_API_KEY`, `DAYTONA_API_KEY`). Stored together as the provider's sandbox secret and used by the sandbox probe. Docker has none. |
 
 A variable is read only inside the process and reaches `malm secrets add` through
@@ -107,6 +108,19 @@ pnpm suite:daytona-holdings   # reads DAYTONA_API_KEY
 Endpoints: [sandboxes and volumes](https://www.daytona.io/docs/openapi.json),
 [toolbox process execute](https://www.daytona.io/docs/toolbox-openapi.json).
 
+**Claude plan login.** Pass `--plan-login-file <path>` to pay with a Claude plan instead of an
+API key; `ANTHROPIC_API_KEY_DUC` is then not read. The suite saves the token with
+`malm ai-providers add claude-plan` and rewrites its copy of each canary so the trial agents use
+`"auth": { "kind": "claude-plan" }` with no API-key `env` entry; all three canary agents are Claude
+Code, so all can use it (the reviewer and analysis use the trial's own agent). A plan login is
+delivered into the sandbox, and the API key never exists, so the **model key** check cannot run:
+its row reads `not checked: plan login`, neither pass nor fail, and the summary says so. Every
+other check is unchanged. The file must be mode 0600 and its content is never printed or logged.
+
+```sh
+pnpm suite:sandbox --sandbox docker --plan-login-file ~/.malm-plan-token
+```
+
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
 `claude-sonnet-5-5` tokens. An E2B or SlashInfra run builds its one template (SlashInfra: snapshot) on the first run
 (a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
@@ -126,6 +140,7 @@ pnpm suite:sandbox --sandbox docker --plan
 | `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
 | `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
 | `--output`  | Put the run's evidence and logs in a new directory under this path.        |
+| `--plan-login-file` | Pay with the Claude plan token in this 0600 file instead of the API key. |
 | `--help`    | Print usage.                                                               |
 
 The suite starts its own local server with a temporary `MALM_HOME` and its own Compose project (`malm-suite-<random>`), so it never touches another local Malm server, adds the
