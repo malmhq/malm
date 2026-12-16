@@ -9,6 +9,8 @@ import {
 import type { ControllerAgentActivity } from '@malm/eval-contracts';
 import { executeAssignedEvaluation } from '../assigned/execute.ts';
 import { providerChannel } from './channel.ts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 const readStdio = () => {
   const input = process.stdin;
@@ -36,7 +38,7 @@ type ControllerStdio = ReturnType<typeof readStdio>;
 const readInvocation = async (stdio: ControllerStdio) => {
   const first = await stdio.replies.next();
   if (first.done || typeof first.value !== 'string' || Buffer.byteLength(first.value) > 1024 ** 2) {
-    throw new Error('Provider assignment exceeds its input allowance.');
+    throw new EvaluationError(executionFailures.providerAssignmentOversized);
   }
   return controllerProviderRuntimeInvocationSchema.parse(parseJson(first.value));
 };
@@ -46,10 +48,10 @@ const assertProviderAssignment = (
 ) => {
   const { assignment } = input;
   if (!assignment.provider) {
-    throw new Error('The provider runtime requires its provider assignment.');
+    throw new EvaluationError(executionFailures.providerAssignmentMissing);
   }
   if (!assignment.task_enforcement || !assignment.directory.startsWith('/')) {
-    throw new Error('Provider execution requires a bounded controller assignment.');
+    throw new EvaluationError(executionFailures.controllerAssignmentUnbounded);
   }
 };
 

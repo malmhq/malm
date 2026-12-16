@@ -2,11 +2,16 @@ import type { EvalConfig, EvalRunRecord, TrialRecord } from '@malm/eval-contract
 import { trialRecordSchema, trialForId } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
+import { InvariantError } from '@malm/contracts';
 
 export const executionConcurrency = (requested: number, effective?: number) => {
   const value = assignedConcurrencySchema.parse(effective ?? requested);
   if (value > requested) {
-    throw new Error('Effective concurrency cannot exceed the accepted execution configuration.');
+    throw new InvariantError(
+      'Effective concurrency cannot exceed the accepted execution configuration.',
+    );
   }
   return value;
 };
@@ -34,7 +39,7 @@ export const assignedAttempts = (
       );
     })
   ) {
-    throw new Error('Assigned attempts differ from the frozen execution matrix.');
+    throw new EvaluationError(executionFailures.assignedAttemptsMismatch);
   }
   return selected;
 };

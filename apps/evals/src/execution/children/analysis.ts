@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import { canonicalJson, parseJson, sha256, toJsonValue, InvariantError } from '@malm/contracts';
 import {
   analysisPreparationSchema,
   analysisTrialsSchema,
@@ -24,6 +24,8 @@ import { isCredentialFreeLocal } from './child-profile.ts';
 import { localReviewScratch } from './bounded-scope.ts';
 import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
 const inventoryAnalysisOutput = async (
   destination: string,
@@ -54,7 +56,7 @@ const inventoryAnalysisOutput = async (
       (secrets.modelKey && body.includes(Buffer.from(secrets.modelKey))) ||
       loginSecrets.some((secret) => body.includes(Buffer.from(secret)))
     ) {
-      throw new Error('Analysis output contains its forwarding nonce.');
+      throw new EvaluationError(childFailures.analysisOutputHasNonce);
     }
     inventory.push({ path, bytes: body.length, sha256: sha256(body) });
   }
@@ -63,7 +65,7 @@ const inventoryAnalysisOutput = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new Error('Analysis requires its credential-free runtime.');
+    throw new InvariantError('Analysis requires its credential-free runtime.');
   }
   const preparing = process.argv[1]?.endsWith('/controller-analysis-prepare.js') === true;
   const text = await readBoundedStdin(4 * 1024 ** 2, 'Analysis invocation exceeds its bound.');
@@ -75,11 +77,11 @@ try {
   const settings = analystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
   const identity = analysisSourceIdentity(input.source);
   if (settings.sha256 !== input.settings_sha256 || identity.sha256 !== input.source_sha256) {
-    throw new Error('Analysis source/settings differ from the pinned runtime.');
+    throw new EvaluationError(childFailures.analysisRuntimeDiffers);
   }
   const trialsText = await readFile(join(input.directory, 'trials.json'), 'utf8');
   if (sha256(Buffer.from(trialsText)) !== input.trials_sha256) {
-    throw new Error('Analysis trial metadata differs from its frozen digest.');
+    throw new EvaluationError(childFailures.analysisTrialMetadataDiffers);
   }
   const prepared = await prepareAnalysis({
     ...input,
@@ -107,7 +109,7 @@ try {
     );
   } else {
     if (input.input_sha256 !== fingerprint) {
-      throw new Error('Frozen analysis evidence changed before launch.');
+      throw new EvaluationError(childFailures.analysisEvidenceChanged);
     }
     const stop = new AbortController();
     process.once('SIGTERM', () => {
@@ -158,7 +160,7 @@ try {
             }),
     });
     if (result.recovery_required) {
-      throw new Error('Analysis transport/capture is uncertain. Preserve its original workspace.');
+      throw new EvaluationError(childFailures.analysisCaptureUncertain);
     }
     const record = savedAnalysisSchema.parse(
       parseJson(await readFile(join(destination, 'analysis.json'), 'utf8')),

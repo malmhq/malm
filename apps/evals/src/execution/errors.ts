@@ -15,9 +15,10 @@ export class EvaluationError extends Error {
       originalFailure?: RunError | undefined;
       secondaryErrors?: RunError[];
       cancelled?: boolean;
+      cause?: unknown;
     } = {},
   ) {
-    super(detail.message);
+    super(detail.message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'EvaluationError';
     this.detail = runErrorSchema.parse(detail);
     this.originalFailure = options.originalFailure;

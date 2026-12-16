@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { enoentErrorSchema } from './finalize-trials.schema.ts';
-import { parseJson, type RuntimeValue } from '@malm/contracts';
+import { parseJson, type RuntimeValue, InvariantError } from '@malm/contracts';
 import { trialRecordSchema, type TrialRecord, type RunError } from '@malm/eval-contracts';
 import { saveTrialRecord, trialAttemptDirectory } from '../storage/trial-storage.ts';
 import { describeExecutionError, evalErrors } from './errors.ts';
@@ -35,7 +35,7 @@ const readSavedTrial = async (path: string, expected: TrialRecord, harborLaunche
 
 const assertSameTrial = (trial: TrialRecord, expected: TrialRecord) => {
   if (identityFields.some((field) => trial[field] !== expected[field])) {
-    throw new Error('Trial identity mismatch');
+    throw new InvariantError('Trial identity mismatch');
   }
 };
 

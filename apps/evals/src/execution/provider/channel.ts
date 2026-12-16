@@ -15,6 +15,8 @@ import type {
 } from '@malm/eval-contracts';
 import type { JsonValue } from '@malm/contracts';
 import { trialSandboxSchema } from '../harbor/schemas/trial-lifecycle-event.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 type Transport = {
   replies: AsyncIterator<string>;
@@ -45,18 +47,18 @@ const consumeReplies = async ({ transport, pending, lifecycle, cancellation }: C
     ) {
       const line = next.value;
       if (Buffer.byteLength(line) > 65536) {
-        throw new Error('Controller reply exceeds its allowance.');
+        throw new EvaluationError(executionFailures.controllerReplyOversized);
       }
       const reply = controllerProviderRuntimeReplySchema.parse(parseJson(line));
       const waiter = pending.get(reply.request_id);
       if (!waiter) {
-        throw new Error('Controller reply has no matching runtime request.');
+        throw new EvaluationError(executionFailures.controllerReplyUnmatched);
       }
       pending.delete(reply.request_id);
       waiter.resolve(reply);
     }
     if (!lifecycle.closing) {
-      throw new Error('Controller channel closed; retain uncertain work.');
+      throw new EvaluationError(executionFailures.controllerChannelClosed);
     }
   } catch {
     for (const waiter of pending.values()) {
@@ -117,7 +119,7 @@ export const providerChannel = (
     sandbox: async (value: JsonValue): Promise<JsonValue> => {
       const event = trialSandboxSchema.parse(value);
       if (event.trial_id !== scope.trial_id || event.attempt !== scope.attempt) {
-        throw new Error('Runtime reported a sandbox outside its controller scope.');
+        throw new EvaluationError(executionFailures.sandboxOutsideControllerScope);
       }
       const request = controllerProviderTrialStartSchema.parse({
         protocol: 'controller_provider_v1',
@@ -142,7 +144,7 @@ export const providerChannel = (
       >['resources'],
     ) => {
       if (trial.trial_id !== scope.trial_id || trial.attempt !== scope.attempt) {
-        throw new Error('Runtime completed a trial outside its controller scope.');
+        throw new EvaluationError(executionFailures.trialOutsideControllerScope);
       }
       const completed = controllerProviderTrialCompletedSchema.parse({
         protocol: 'controller_provider_v1',
@@ -156,7 +158,7 @@ export const providerChannel = (
       const reply = await sendRequest(state, completed.request_id, completed);
 
       if (reply.status !== 'recorded') {
-        throw new Error('Controller did not record the completed trial.');
+        throw new EvaluationError(executionFailures.trialNotRecorded);
       }
     },
     close: async () => {

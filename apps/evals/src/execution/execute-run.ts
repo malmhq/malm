@@ -28,12 +28,13 @@ import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-
 import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
-import { dockerSandboxProvider, type JsonValue } from '@malm/contracts';
+import { dockerSandboxProvider, type JsonValue, InvariantError } from '@malm/contracts';
 import {
   finalizeExecution,
   persistExecution,
   recordFinalizationFailure,
 } from './execute-finalize.ts';
+import { executionFailures } from './errors.catalogue.ts';
 export type { ExecutionProgress } from './execute.schema.ts';
 
 type ExecutionStatus = 'completed' | 'failed' | 'cancelled';
@@ -206,7 +207,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
 /** Harbor's task handoff follows its awaited native download. */
 const captureTrialEvidence = async (execution: ExecutionState['execution'], trial: TrialRecord) => {
   if (!trial.harbor_directory) {
-    throw new Error('Native task evidence has no acknowledged trial directory.');
+    throw new EvaluationError(executionFailures.nativeTaskEvidenceUnacknowledged);
   }
   const trajectory = await readHarborTrajectory(
     execution.directory,
@@ -216,7 +217,7 @@ const captureTrialEvidence = async (execution: ExecutionState['execution'], tria
     ),
   );
   if (trajectory.status !== 'available') {
-    throw new Error('Native task history was not completely transferred.');
+    throw new EvaluationError(executionFailures.nativeTaskHistoryIncomplete);
   }
 };
 
@@ -245,7 +246,7 @@ const startHarbor = async (
 ) => {
   const prepared = run.prepared;
   if (!prepared) {
-    throw new Error('Execution job requires a prepared environment.');
+    throw new InvariantError('Execution job requires a prepared environment.');
   }
   const { execution, options } = run;
   run.stage = 'execution';

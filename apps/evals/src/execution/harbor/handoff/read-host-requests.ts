@@ -4,6 +4,7 @@ import { parseJson, type JsonValue } from '@malm/contracts';
 
 import { evalErrors, EvaluationError } from '../../errors.ts';
 import { hostEnvelopeSchema, hostBodySchema, hostReplySchema } from './host-envelope.schema.ts';
+import { harborFailures } from '../errors.ts';
 
 const genericRefusal =
   'Malm could not complete this lifecycle request. Inspect saved run evidence.';
@@ -57,7 +58,7 @@ const routeRequest = (
 ): Promise<unknown> => {
   if (event === 'trial_sandbox') {
     if (!handlers.onTrialSandbox) {
-      throw new Error('The runtime reported a provider sandbox outside a provider run.');
+      throw new EvaluationError(harborFailures.sandboxOutsideProviderRun);
     }
     return handlers.onTrialSandbox(message);
   }
@@ -73,7 +74,7 @@ const createDispatch = (channel: Duplex, handlers: HostHandlers) => {
     const envelope = hostEnvelopeSchema.parse(parseJson(line));
     const { request_id: requestId, ...body } = envelope;
     if (received.has(requestId)) {
-      throw new Error('Duplicate runtime request identity.');
+      throw new EvaluationError(harborFailures.duplicateRuntimeRequest);
     }
     received.add(requestId);
     const message = hostBodySchema.parse(body);

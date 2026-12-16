@@ -1,5 +1,7 @@
 import { sha256 } from '@malm/contracts';
 import { mtestObservationEvidencePaths } from '@malm/eval-contracts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
 type CheckpointFile = { path: string; bytes: number; sha256: string };
 type Reader = {
@@ -25,10 +27,10 @@ const readReceipts = async (source: Reader, paths: { before: string; after: stri
     return [];
   }
   if (!before || !after) {
-    throw new Error('Saved grading requires both controller observation receipts.');
+    throw new EvaluationError(childFailures.observationReceiptsMissing);
   }
   if (before.length > 1024 ** 2 || after.length > 1024 ** 2) {
-    throw new Error('Controller observation receipt is oversized.');
+    throw new EvaluationError(childFailures.observationReceiptOversized);
   }
   return [
     [paths.before, before],

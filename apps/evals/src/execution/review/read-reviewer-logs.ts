@@ -2,6 +2,8 @@ import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
+import { EvaluationError } from '../errors.ts';
+import { reviewFailures } from './errors.ts';
 
 const lstatIfPresent = (path: string) =>
   lstat(path).catch((error: NodeJS.ErrnoException) => {
@@ -13,7 +15,7 @@ const lstatIfPresent = (path: string) =>
 
 const assertLogDirectory = async (root: string, directory: string, metadata: Stats) => {
   if (!metadata.isDirectory() || (await resolveEvidencePath(root, 'logs')) !== directory) {
-    throw new Error('Reviewer logs must be a regular directory inside reviewer scratch.');
+    throw new EvaluationError(reviewFailures.reviewerLogsDirectoryInvalid);
   }
 };
 
@@ -25,7 +27,7 @@ const readLogBytes = async (directory: string, name: string, remaining: number) 
     (await resolveEvidencePath(directory, name)) !== file ||
     entry.size > remaining
   ) {
-    throw new Error('Reviewer log is unsafe or exceeds the supported capture budget.');
+    throw new EvaluationError(reviewFailures.reviewerLogUnsafe);
   }
   return readFile(file);
 };
@@ -41,7 +43,7 @@ export const readReviewerLogs = async (review: string) => {
   await assertLogDirectory(root, directory, metadata);
   const names = await readdir(directory);
   if (names.length > 128) {
-    throw new Error('Reviewer log count exceeds the supported capture budget.');
+    throw new EvaluationError(reviewFailures.reviewerLogCountExceeded);
   }
   let remaining = 16 * 1024 * 1024;
   const logs: string[] = [];
@@ -49,7 +51,7 @@ export const readReviewerLogs = async (review: string) => {
     const bytes = await readLogBytes(directory, name, remaining);
     remaining -= bytes.length;
     if (remaining < 0) {
-      throw new Error('Reviewer logs exceed the supported capture budget.');
+      throw new EvaluationError(reviewFailures.reviewerLogsExceeded);
     }
     logs.push(bytes.toString('utf8'));
   }
