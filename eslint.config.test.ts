@@ -395,6 +395,10 @@ test('CLI code throws CliError instead of a bare Error', async () => {
       lint('apps/cli/src/commands.test.ts', "throw new Error('failed');"),
       lint('apps/api/src/cli-version.ts', "throw new Error('failed');"),
       lint('apps/api/src/cli-version.test.ts', "throw new Error('failed');"),
+      lint(
+        'packages/eval-contracts/src/platform/grading/validate.ts',
+        "throw new Error('failed');",
+      ),
     ]),
-  ).toStrictEqual([[message], [], [], [apiMessage], []]);
+  ).toStrictEqual([[message], [], [], [apiMessage], [], [apiMessage]]);
 });
