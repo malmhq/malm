@@ -1,11 +1,5 @@
-import type {
-  RunError,
-  EvalConfig,
-  EvalSource,
-  PreparedInstall,
-  PluginFormat,
-} from '@malm/eval-contracts';
-import { EvaluationError } from '../../execution/errors.ts';
+import type { EvalConfig, EvalSource, PreparedInstall, PluginFormat } from '@malm/eval-contracts';
+import { EvaluationError, type FailureDetail } from '../../execution/errors.ts';
 import { preparationErrors } from '../errors.ts';
 import { InvariantError } from '@malm/contracts';
 import { createHash } from 'node:crypto';
@@ -150,7 +144,7 @@ const executableLines = (command: string, from: string) => [
 type SourceLines = { lines: string[]; command?: string };
 type RegistrySource = Extract<EvalSource, { kind: 'npm' | 'pypi' | 'go' | 'cargo' }>;
 
-const requireCommand = (command: string | undefined, error: RunError) => {
+const requireCommand = (command: string | undefined, error: FailureDetail) => {
   if (!command) {
     throw new EvaluationError(error);
   }

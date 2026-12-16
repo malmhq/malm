@@ -58,7 +58,7 @@ const routeRequest = (
 ): Promise<unknown> => {
   if (event === 'trial_sandbox') {
     if (!handlers.onTrialSandbox) {
-      throw new EvaluationError(harborFailures.sandboxOutsideProviderRun);
+      throw new EvaluationError(harborFailures.sandboxOutsideProviderExecution);
     }
     return handlers.onTrialSandbox(message);
   }

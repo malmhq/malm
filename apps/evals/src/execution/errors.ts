@@ -2,6 +2,8 @@ import { redactSecrets, type RuntimeValue } from '@malm/contracts';
 import { runErrorSchema, type RunError } from '@malm/eval-contracts';
 import { messageOnlyErrorSchema, systemCodeErrorSchema, type EvalStage } from './errors.schema.ts';
 
+export type FailureDetail = EvaluationError['detail'];
+
 export class EvaluationError extends Error {
   readonly detail: RunError;
 

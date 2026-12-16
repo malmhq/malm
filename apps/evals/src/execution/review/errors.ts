@@ -1,4 +1,4 @@
-import type { RunError } from '@malm/eval-contracts';
+import type { FailureDetail } from '../errors.ts';
 
 export const reviewFailures = {
   reviewSubmissionInvalidWatched: {
@@ -6,26 +6,26 @@ export const reviewFailures = {
     stage: 'execution',
     message: 'Review submission must be a regular file no larger than 1 MiB.',
     hint: 'Submit the review as a regular file no larger than 1 MiB.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewSubmissionChanged: {
     code: 'EVAL_REVIEW_SUBMISSION_CHANGED',
     stage: 'execution',
     message: 'Review submission changed while being read. Publish it atomically.',
     hint: 'Publish the review submission atomically, then repeat the review.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerRecipeMarkerMissing: {
     code: 'EVAL_REVIEWER_RECIPE_MARKER_MISSING',
     stage: 'execution',
     message: 'The reviewer recipe has no agent CLI layer marker.',
     hint: 'Rebuild the release so the reviewer recipe has its agent CLI layer marker.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerCatalogDiffers: {
     code: 'EVAL_REVIEWER_CATALOG_DIFFERS',
     stage: 'execution',
     message: 'The reviewer runtime catalog differs from this release’s pinned recipe.',
     hint: 'Deploy the reviewer runtime catalog pinned for this release.',
-  } satisfies RunError,
-  reviewImageBuildFailed: (reason: string): RunError => ({
+  } satisfies FailureDetail,
+  reviewImageBuildFailed: (reason: string): FailureDetail => ({
     code: 'EVAL_REVIEW_IMAGE_BUILD_FAILED',
     stage: 'execution',
     message: `The pinned review image could not be built: ${reason}`,
@@ -36,51 +36,51 @@ export const reviewFailures = {
     stage: 'execution',
     message: 'The reviewer image contains a different coding-client version.',
     hint: 'Restore the CI-built reviewer image for this release.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerRuntimeUnavailable: {
     code: 'EVAL_REVIEWER_RUNTIME_UNAVAILABLE',
     stage: 'execution',
     message:
       'The pinned reviewer runtime is unavailable. Restore the CI-built image for this release before accepting evaluations.',
     hint: 'Restore the CI-built image for this release.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewNetworkUnavailable: {
     code: 'EVAL_REVIEW_NETWORK_UNAVAILABLE',
     stage: 'execution',
     message: 'The isolated review model network could not be prepared. Check Docker networking.',
     hint: 'Check Docker networking, then repeat the review.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerLogsDirectoryInvalid: {
     code: 'EVAL_REVIEWER_LOGS_DIRECTORY_INVALID',
     stage: 'execution',
     message: 'Reviewer logs must be a regular directory inside reviewer scratch.',
     hint: 'Preserve the reviewer scratch and check it for unexpected entries.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerLogUnsafe: {
     code: 'EVAL_REVIEWER_LOG_UNSAFE',
     stage: 'execution',
     message: 'Reviewer log is unsafe or exceeds the supported capture budget.',
     hint: 'Preserve the reviewer scratch and reduce the reviewer log output.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerLogCountExceeded: {
     code: 'EVAL_REVIEWER_LOG_COUNT_EXCEEDED',
     stage: 'execution',
     message: 'Reviewer log count exceeds the supported capture budget.',
     hint: 'Preserve the reviewer scratch and reduce the number of reviewer logs.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerLogsExceeded: {
     code: 'EVAL_REVIEWER_LOGS_EXCEEDED',
     stage: 'execution',
     message: 'Reviewer logs exceed the supported capture budget.',
     hint: 'Preserve the reviewer scratch and reduce the reviewer log output.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewSubmissionInvalid: {
     code: 'EVAL_REVIEW_SUBMISSION_INVALID',
     stage: 'execution',
     message: 'A review submission must be a regular file no larger than 1 MiB.',
     hint: 'Submit the review as a regular file no larger than 1 MiB.',
-  } satisfies RunError,
-  reviewerAdapterFailed: (output: string): RunError => ({
+  } satisfies FailureDetail,
+  reviewerAdapterFailed: (output: string): FailureDetail => ({
     code: 'EVAL_REVIEWER_ADAPTER_FAILED',
     stage: 'execution',
     message: `The reviewer adapter exited unsuccessfully (${output}).`,
@@ -91,18 +91,18 @@ export const reviewFailures = {
     stage: 'execution',
     message: 'Only a Claude Code or Codex reviewer runs on a plan login.',
     hint: 'Use a Claude Code or Codex reviewer for plan logins, or configure an API key.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   reviewerApiKeyUnavailable: {
     code: 'EVAL_REVIEWER_API_KEY_UNAVAILABLE',
     stage: 'execution',
     message: 'The selected reviewer API key is unavailable.',
     hint: 'Provide the selected reviewer API key, then repeat the review.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   opencodeCredentialsUnsupported: {
     code: 'EVAL_OPENCODE_CREDENTIALS_UNSUPPORTED',
     stage: 'execution',
     message:
       'The OpenCode reviewer supports configured DeepSeek, OpenAI or Anthropic API credentials.',
     hint: 'Configure DeepSeek, OpenAI or Anthropic API credentials for the OpenCode reviewer.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
 };

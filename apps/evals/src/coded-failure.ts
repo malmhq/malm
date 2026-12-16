@@ -1,6 +1,6 @@
-import type { RunError } from '@malm/eval-contracts';
+import type { FailureDetail } from './execution/errors.ts';
 
 export const codedFailure = (
-  stage: RunError['stage'],
-  failure: Pick<RunError, 'code' | 'message' | 'hint'>,
-): RunError => ({ ...failure, stage });
+  stage: FailureDetail['stage'],
+  failure: Pick<FailureDetail, 'code' | 'message' | 'hint'>,
+): FailureDetail => ({ ...failure, stage });

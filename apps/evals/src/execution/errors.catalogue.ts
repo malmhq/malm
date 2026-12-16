@@ -1,4 +1,4 @@
-import type { RunError } from '@malm/eval-contracts';
+import type { FailureDetail } from './errors.ts';
 
 export const executionFailures = {
   credentialParentSymlink: {
@@ -6,62 +6,62 @@ export const executionFailures = {
     stage: 'execution',
     message: 'Credential parent directories cannot contain symlinks.',
     hint: 'Remove symlinks from the credential parent directories, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   credentialInputNotPrivate: {
     code: 'EVAL_CREDENTIAL_INPUT_NOT_PRIVATE',
     stage: 'execution',
     message: 'Expected private trial credential input.',
     hint: 'Make the trial credential input private, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   credentialInputInvalid: {
     code: 'EVAL_CREDENTIAL_INPUT_INVALID',
     stage: 'execution',
     message: 'Invalid private trial input.',
     hint: 'Recreate the private trial input, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   credentialFileSetupFailed: {
     code: 'EVAL_CREDENTIAL_FILE_SETUP_FAILED',
     stage: 'execution',
     message: 'Private credential file setup failed.',
     hint: 'Check permissions of the credential directory, then start a new execution.',
-  } satisfies RunError,
-  preparationPathOutsideFolder: (scenarioId: string, path: string): RunError => ({
+  } satisfies FailureDetail,
+  preparationPathOutsideFolder: (scenarioId: string, path: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_PATH_OUTSIDE_FOLDER',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation path "${path}" must be a relative path inside the evaluation folder, not the folder itself. Select a dedicated input folder or Bash script beside eval.json.`,
     hint: 'Select a dedicated input folder or Bash script beside eval.json.',
   }),
-  preparationPathSymlink: (scenarioId: string, path: string): RunError => ({
+  preparationPathSymlink: (scenarioId: string, path: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_PATH_SYMLINK',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation path "${path}" uses a symbolic link. Copy the actual input into the evaluation folder and reference that copy.`,
     hint: 'Copy the actual input into the evaluation folder and reference that copy.',
   }),
-  preparationSpecialFile: (scenarioId: string, source: string): RunError => ({
+  preparationSpecialFile: (scenarioId: string, source: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_SPECIAL_FILE',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation contains a symlink or special file at "${source}". Supply regular files and folders only.`,
     hint: 'Supply regular files and folders only.',
   }),
-  preparationDirectoryNotFolder: (scenarioId: string): RunError => ({
+  preparationDirectoryNotFolder: (scenarioId: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_DIRECTORY_NOT_FOLDER',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation.directory must name a folder whose contents will be copied into the trial working directory.`,
     hint: 'Name a folder in preparation.directory.',
   }),
-  preparationScriptReserved: (scenarioId: string): RunError => ({
+  preparationScriptReserved: (scenarioId: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_SCRIPT_RESERVED',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: setup.sh and .malm-preparation.sh are reserved at the input-folder root. Move the script outside preparation.directory and declare it with preparation.script.`,
     hint: 'Move the script outside preparation.directory and declare it with preparation.script.',
   }),
-  preparationScriptNotFile: (scenarioId: string): RunError => ({
+  preparationScriptNotFile: (scenarioId: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_SCRIPT_NOT_FILE',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation.script must name a regular Bash file, not a folder.`,
     hint: 'Name a regular Bash file in preparation.script.',
   }),
-  preparationInputsUnreadable: (scenarioId: string, code: string): RunError => ({
+  preparationInputsUnreadable: (scenarioId: string, code: string): FailureDetail => ({
     code: 'EVAL_PREPARATION_INPUTS_UNREADABLE',
     stage: 'task-preparation',
     message: `Scenario ${scenarioId}: preparation inputs could not be read (${code}). Check preparation.directory/script relative to eval.json and their read permissions. No script was executed.`,
@@ -72,83 +72,83 @@ export const executionFailures = {
     stage: 'execution',
     message: 'No MCP route configured.',
     hint: 'Configure the MCP route for this forwarder, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   providerAssignmentOversized: {
     code: 'EVAL_PROVIDER_ASSIGNMENT_OVERSIZED',
     stage: 'execution',
     message: 'Provider assignment exceeds its input allowance.',
     hint: 'Reduce the provider assignment, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   providerAssignmentMissing: {
     code: 'EVAL_PROVIDER_ASSIGNMENT_MISSING',
     stage: 'execution',
     message: 'The provider runtime requires its provider assignment.',
     hint: 'Supply the provider assignment, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   controllerAssignmentUnbounded: {
     code: 'EVAL_CONTROLLER_ASSIGNMENT_UNBOUNDED',
     stage: 'execution',
     message: 'Provider execution requires a bounded controller assignment.',
     hint: 'Supply a bounded controller assignment, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   controllerReplyOversized: {
     code: 'EVAL_CONTROLLER_REPLY_OVERSIZED',
     stage: 'execution',
     message: 'Controller reply exceeds its allowance.',
     hint: 'Preserve the execution and inspect the controller; its reply must stay within the allowance.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   controllerReplyUnmatched: {
     code: 'EVAL_CONTROLLER_REPLY_UNMATCHED',
     stage: 'execution',
     message: 'Controller reply has no matching runtime request.',
     hint: 'Preserve the execution and inspect the controller reply stream.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   controllerChannelClosed: {
     code: 'EVAL_CONTROLLER_CHANNEL_CLOSED',
     stage: 'execution',
     message: 'Controller channel closed; retain uncertain work.',
     hint: 'Keep the uncertain work and inspect the controller before starting a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   sandboxOutsideControllerScope: {
     code: 'EVAL_SANDBOX_OUTSIDE_CONTROLLER_SCOPE',
     stage: 'execution',
     message: 'Runtime reported a sandbox outside its controller scope.',
     hint: 'Preserve the runtime evidence and check the controller assignment.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   trialOutsideControllerScope: {
     code: 'EVAL_TRIAL_OUTSIDE_CONTROLLER_SCOPE',
     stage: 'execution',
     message: 'Runtime completed a trial outside its controller scope.',
     hint: 'Preserve the runtime evidence and check the controller assignment.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   trialNotRecorded: {
     code: 'EVAL_TRIAL_NOT_RECORDED',
     stage: 'execution',
     message: 'Controller did not record the completed trial.',
     hint: 'Preserve the execution and check the controller before retrying.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   nativeTaskEvidenceUnacknowledged: {
     code: 'EVAL_NATIVE_TASK_EVIDENCE_UNACKNOWLEDGED',
     stage: 'execution',
     message: 'Native task evidence has no acknowledged trial directory.',
     hint: 'Preserve the execution and inspect the native task evidence before starting a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   nativeTaskHistoryIncomplete: {
     code: 'EVAL_NATIVE_TASK_HISTORY_INCOMPLETE',
     stage: 'execution',
     message: 'Native task history was not completely transferred.',
     hint: 'Preserve the execution and inspect the native task history before starting a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   assignedAttemptsMismatch: {
     code: 'EVAL_ASSIGNED_ATTEMPTS_MISMATCH',
     stage: 'execution',
     message: 'Assigned attempts differ from the frozen execution matrix.',
     hint: 'Preserve the execution, then request a new assignment that matches the frozen execution matrix.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
   assignedCredentialUnavailable: {
     code: 'EVAL_ASSIGNED_CREDENTIAL_UNAVAILABLE',
     stage: 'execution',
     message: 'An assigned per-trial model credential is unavailable.',
     hint: 'Re-deliver the per-trial model credential through the controller, then start a new execution.',
-  } satisfies RunError,
+  } satisfies FailureDetail,
 };
