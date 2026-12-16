@@ -46,7 +46,6 @@
 - [Sandbox: docker](https://docs.malmhq.com/reference/sandbox-providers/docker.md): Select docker and run an eval on it; it needs no secret.
 - [Sandbox: e2b](https://docs.malmhq.com/reference/sandbox-providers/e2b.md): Create what e2b needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: slashinfra](https://docs.malmhq.com/reference/sandbox-providers/slashinfra.md): Create what slashinfra needs, store it as a sandbox secret and run an eval on it.
-- [Sandbox: daytona](https://docs.malmhq.com/reference/sandbox-providers/daytona.md): Create what daytona needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: modal](https://docs.malmhq.com/reference/sandbox-providers/modal.md): Create what modal needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: runloop](https://docs.malmhq.com/reference/sandbox-providers/runloop.md): Create what runloop needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: vercel](https://docs.malmhq.com/reference/sandbox-providers/vercel.md): Create what vercel needs, store it as a sandbox secret and run an eval on it.

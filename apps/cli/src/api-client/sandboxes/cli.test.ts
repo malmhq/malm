@@ -62,9 +62,9 @@ const settings = (
         capsLifetime,
         canFindAndDelete,
         runLive,
-        ready: name !== 'daytona' || blocker === null,
+        ready: name !== 'modal' || blocker === null,
         secret: null,
-        blocker: name === 'daytona' ? blocker : null,
+        blocker: name === 'modal' ? blocker : null,
       };
     }),
   });
@@ -159,21 +159,21 @@ test('list shows every provider with its readiness', async () => {
   boundary.request.mockResolvedValue(settings('e2b', 'e2b', 'secret_missing'));
   const { result } = await run('list');
   expect(result).toMatchObject({ ok: true });
-  expect(JSON.stringify(result)).toContain('daytona');
+  expect(JSON.stringify(result)).toContain('modal');
 });
 
 test('show prints the credentials, facts and the commands in order', async () => {
   boundary.request.mockResolvedValue(settings('docker', null, 'secret_missing'));
-  const { result } = await run('show', 'daytona');
+  const { result } = await run('show', 'modal');
   expect(result).toMatchObject({
     ok: true,
     data: {
-      name: 'daytona',
+      name: 'modal',
       blocker: 'secret_missing',
       runLive: null,
       commands: [
-        'malm secrets add daytona --use sandbox --from-env DAYTONA_API_KEY',
-        'malm sandboxes use daytona --secret daytona',
+        "jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin",
+        'malm sandboxes use modal --secret modal',
       ],
     },
   });
@@ -187,9 +187,9 @@ test('show of an unknown provider fails with the list command', async () => {
 
 test('use says what is missing and the command that fixes it, before any change', async () => {
   boundary.request.mockResolvedValue(settings('docker', null, 'secret_missing'));
-  await expect(run('use', 'daytona')).rejects.toMatchObject({
+  await expect(run('use', 'modal')).rejects.toMatchObject({
     code: 'SANDBOX_NOT_READY',
-    hint: 'Run, in order: malm secrets add daytona --use sandbox --from-env DAYTONA_API_KEY ; malm sandboxes use daytona --secret daytona',
+    hint: "Run, in order: jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin ; malm sandboxes use modal --secret modal",
   });
   expect(boundary.request).toHaveBeenCalledTimes(1);
 });

@@ -62,26 +62,3 @@ export const gradeFileSchema = z.looseObject({
   created_at: z.string(),
   reviews: z.array(z.looseObject({ expectation_id: z.string(), grade: z.string() })),
 });
-
-/** Daytona's sandbox list, volume list and process-execute responses, as the suite reads them. */
-export const daytonaSandboxSchema = z.looseObject({
-  id: z.string(),
-  state: z.string().optional(),
-  labels: z.record(z.string(), z.string()).nullish(),
-  createdAt: z.string().optional(),
-  toolboxProxyUrl: z.string().optional(),
-});
-export const daytonaSandboxPageSchema = z.looseObject({
-  items: z.array(daytonaSandboxSchema),
-  nextCursor: z.string().nullish(),
-});
-export const daytonaVolumeSchema = z.looseObject({
-  id: z.string(),
-  name: z.string(),
-  state: z.string(),
-});
-export const daytonaVolumesSchema = z.array(daytonaVolumeSchema);
-export const daytonaExecuteSchema = z.looseObject({
-  exitCode: z.number().optional(),
-  result: z.string(),
-});

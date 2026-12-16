@@ -33,19 +33,19 @@ class GenericEnvironmentTest(unittest.TestCase):
     def test_a_missing_sdk_is_a_typed_error_naming_the_provider_and_the_fix(self):
         generic = registry._load('malm_generic_environment', registry.GENERIC_FILE)
         with (
-            patch.object(generic.importlib, 'import_module', side_effect=ModuleNotFoundError('no sdk', name='daytona')),
+            patch.object(generic.importlib, 'import_module', side_effect=ModuleNotFoundError('no sdk', name='modal')),
             self.assertRaises(shared.ProviderSdkMissing) as caught,
         ):
-            generic.load_generic('daytona')
+            generic.load_generic('modal')
         self.assertEqual(caught.exception.code, 'SANDBOX_PROVIDER_SDK_MISSING')
-        self.assertIn('daytona', str(caught.exception))
-        self.assertIn('harbor[daytona]==0.22.0', str(caught.exception))
+        self.assertIn('modal', str(caught.exception))
+        self.assertIn('harbor[modal]==0.22.0', str(caught.exception))
 
     def test_any_other_import_error_propagates(self):
         generic = registry._load('malm_generic_environment', registry.GENERIC_FILE)
         with patch.object(generic.importlib, 'import_module', side_effect=ImportError('broken')):
             with self.assertRaises(ImportError) as caught:
-                generic.load_generic('daytona')
+                generic.load_generic('modal')
         self.assertNotIsInstance(caught.exception, shared.ProviderSdkMissing)
 
     def test_an_unknown_environment_is_a_typed_error(self):

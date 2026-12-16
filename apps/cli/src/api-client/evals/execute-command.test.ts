@@ -17,7 +17,7 @@ vi.mock('../sandboxes/client.ts', async (original) => ({
 }));
 
 const options = { profile: 'default', allowLoopbackHttp: false };
-const select = (provider: 'docker' | 'e2b' | 'daytona') =>
+const select = (provider: 'docker' | 'e2b' | 'modal') =>
   boundary.list.mockResolvedValue({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
     providers: [],
@@ -50,10 +50,10 @@ test('a plan login and an API key on local Docker both warn', async () => {
 });
 
 test('a provider with no fact true warns about the key, a leftover sandbox and its lifetime', async () => {
-  select('daytona');
+  select('modal');
   const warnings = await sandboxWarnings(options, [], true);
   expect(warnings).toHaveLength(3);
-  expect(warnings[0]).toContain('delivered into the daytona sandbox');
+  expect(warnings[0]).toContain('delivered into the modal sandbox');
   expect(warnings[1]).toContain('"released, unverified"');
-  expect(warnings[2]).toContain("cannot cap a daytona sandbox's lifetime");
+  expect(warnings[2]).toContain("cannot cap a modal sandbox's lifetime");
 });
