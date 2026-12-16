@@ -12,3 +12,6 @@ export const bodySchema = z.looseObject({
   tools: z.array(z.looseObject({ name: z.string() })).optional(),
   messages: z.array(messageSchema).default([]),
 });
+
+/** The JSON input of one scripted tool call. */
+export const toolInputSchema = z.record(z.string(), z.unknown());

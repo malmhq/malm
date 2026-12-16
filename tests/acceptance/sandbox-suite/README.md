@@ -97,7 +97,7 @@ exempt from the missing-key check.
 `fake-model.ts` is a small Anthropic `/v1/messages` server (streaming and plain)
 that scripts Claude Code from the canary prompts: `claude-cli-npm` runs
 `semver 1.2.3` once and passes, `claude-fail-call-limit` runs three commands and
-breaks its one-call limit, `claude-mcp-stdio-npm` records one thought on its MCP server and writes `answer.txt`. It is not wired into `pnpm suite:sandbox`; `pnpm test:black-box` starts it (see `tests/black-box`).
+breaks its one-call limit, `claude-mcp-stdio-npm` records one thought on its MCP server and writes `answer.txt`. The in-sandbox black-box evals script their own agent from the prompt: `fake-run: `<command>`` runs one shell command and `fake-mcp: <tool> <json>` calls one MCP tool first. It is not wired into `pnpm suite:sandbox`; `pnpm test:black-box` starts it (see `tests/black-box`).
 
 Start it, then export the model origin before `malm server up`. The controller
 accepts `CONTROLLER_LOCAL_MODEL_URL` (set from `MALM_LOCAL_MODEL_URL`) only on a

@@ -169,3 +169,6 @@ export const nextActionDetailsSchema = z.looseObject({
 
 /** Any JSON object, for a test that edits a fixture before writing it back. */
 export const jsonObjectSchema = z.record(z.string(), z.unknown());
+
+/** An `eval.json` read only to replace one field. */
+export const evalFileSchema = z.record(z.string(), z.unknown());
