@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 
 import { Sandbox } from 'e2b';
 
+import { listSuiteSandboxes, listVolumeIds, runProbeInSandbox } from './daytona.ts';
 import { runProcess } from './malm.ts';
 import { buildLabel, listExecutionVms, listVmsByLabel, runProbeInVm } from './slashinfra.ts';
 import { providerExecutionLabel, sleep, trialContainerLabel } from './suite.ts';
@@ -318,6 +319,52 @@ export const waitForNoSlashInfraVms = async (
   return count;
 };
 
+/** Same probe script, run as root inside one Daytona sandbox. */
+export const probeDaytonaKey = async (
+  apiKey: string,
+  sandboxId: string,
+  digest: string,
+): Promise<KeyProbe> => {
+  let result: { readonly code: number; readonly stdout: string };
+  try {
+    result = await runProbeInSandbox(apiKey, sandboxId, { script: keyProbeScript, digest });
+  } catch (error) {
+    return {
+      kind: 'error',
+      message: `Could not inspect sandbox ${sandboxId} (${describeFailure(error)}).`,
+    };
+  }
+  if (result.code === 0 && (result.stdout === 'found' || result.stdout === 'clear')) {
+    return { kind: 'measured', found: result.stdout === 'found' };
+  }
+  return {
+    kind: 'error',
+    message: `Could not inspect sandbox ${sandboxId} (exit ${String(result.code)}).`,
+  };
+};
+
+/**
+ * Wait until Daytona holds none of the suite's sandboxes and no volume beyond
+ * `baselineVolumes` (the volume ids held before the suite started), then report the count.
+ * Daytona sandboxes carry no execution label, so the count covers the whole suite run.
+ */
+export const waitForNoDaytonaLeftovers = async (
+  apiKey: string,
+  timeoutMs: number,
+  baselineVolumes: ReadonlySet<string>,
+): Promise<number> => {
+  const deadline = Date.now() + timeoutMs;
+  const remaining = async () =>
+    (await listSuiteSandboxes(apiKey)).length +
+    (await listVolumeIds(apiKey)).filter((id) => !baselineVolumes.has(id)).length;
+  let count = await remaining();
+  while (count > 0 && Date.now() < deadline) {
+    await sleep(5_000);
+    count = await remaining();
+  }
+  return count;
+};
+
 /** How one sandbox kind is listed, probed for the model key and waited out. */
 export type SandboxProbe = {
   /** The sandboxes of one execution: container names, or provider sandbox ids. */
@@ -342,10 +389,40 @@ const slashInfraProbe = (apiKey: string): SandboxProbe => ({
   waitForNone: (executions, timeoutMs) => waitForNoSlashInfraVms(apiKey, executions, timeoutMs),
 });
 
+/**
+ * Daytona sandboxes carry no execution label, so an execution owns the suite
+ * sandboxes that appear after the probe is first asked about it.
+ * shortcut: a sandbox created before that first ask is missed, add a Malm label to the driver.
+ */
+const daytonaProbe = (apiKey: string): SandboxProbe => {
+  const before = new Map<string, ReadonlySet<string>>();
+  const baselineVolumes = listVolumeIds(apiKey).then((ids) => new Set(ids));
+  baselineVolumes.catch(() => undefined); // a failure surfaces where the wait awaits it
+  const own = async (execution: string, running: boolean): Promise<readonly string[]> => {
+    const current = await listSuiteSandboxes(apiKey);
+    const known = before.get(execution);
+    if (known === undefined) {
+      before.set(execution, new Set(current.map((sandbox) => sandbox.id)));
+      return [];
+    }
+    return current
+      .filter((sandbox) => !known.has(sandbox.id) && (!running || sandbox.state === 'started'))
+      .map((sandbox) => sandbox.id);
+  };
+  return {
+    list: (execution) => own(execution, true),
+    attempts: (execution) => own(execution, false),
+    key: (sandboxId, digest) => probeDaytonaKey(apiKey, sandboxId, digest),
+    waitForNone: async (_executions, timeoutMs) =>
+      waitForNoDaytonaLeftovers(apiKey, timeoutMs, await baselineVolumes),
+  };
+};
+
 /** A hosted provider has a probe only where the suite has a module for its own API. */
 const providerProbes = new Map<string, (apiKey: string) => SandboxProbe>([
   ['e2b', e2bProbe],
   ['slashinfra', slashInfraProbe],
+  ['daytona', daytonaProbe],
 ]);
 
 type ProbeTarget = { readonly name: string; readonly local: boolean };
