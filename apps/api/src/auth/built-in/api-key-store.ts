@@ -8,6 +8,7 @@ import {
   type ActorPrincipal,
 } from '@malm/contracts';
 import { apikey, type AuthDatabase, organization as organizationTable } from './database/schema.ts';
+import { orgAdminRequired } from '../auth-errors.ts';
 
 /** `last_request` is rewritten at most this often per key, so a busy key never contends on its row. */
 const API_KEY_LAST_USED_INTERVAL_MS = 60_000;
@@ -135,11 +136,7 @@ export const apiKeyCreator =
       // plugin's FORBIDDEN APIError, which the error handler would otherwise
       // report as 503. Map it to the same refusal the route guard uses.
       if (error instanceof APIError && error.status === 'FORBIDDEN') {
-        throw new ApiError({
-          status: 403,
-          code: 'ORG_ADMIN_REQUIRED',
-          message: 'An organization admin must perform this action.',
-        });
+        throw orgAdminRequired();
       }
       throw error;
     }

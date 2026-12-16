@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { ApiError, redactSecrets, toJsonValue } from '@malm/contracts';
+import { redactSecrets, toJsonValue } from '@malm/contracts';
 import {
   controllerFailureCauseSchema,
   controllerTrialExecutionFailureSchema,
@@ -17,6 +17,7 @@ import { controllerAttemptDirectory } from '../runtime.ts';
 import { removeDeliveredCredentials } from '../runtime/credentials.ts';
 import { optionalControllerFact } from '../state.ts';
 import { computeCollectionFailureSchema } from './capture.schema.ts';
+import { trialScopeStale } from '../../execution-errors.ts';
 
 /**
  * A capture or recovery ends failed only after this many failures spread over this long, so a
@@ -87,11 +88,7 @@ const failTrial = (
       )
     ).rows[0];
     if (!held) {
-      throw new ApiError({
-        status: 409,
-        code: 'TRIAL_SCOPE_STALE',
-        message: 'Controller ownership changed.',
-      });
+      throw trialScopeStale();
     }
     await ensureControllerExecutionState(client, scope);
     await client.execute(

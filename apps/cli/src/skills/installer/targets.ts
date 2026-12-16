@@ -6,9 +6,9 @@ import {
   inspectInstalledSkill,
   ownsManifest,
   readManagedManifest,
-  SkillInstallerError,
   type BundledSuite,
   type ManagedManifest,
+  skillPathUnsafe,
 } from './manifest.ts';
 import type {
   agentTargetSchema,
@@ -55,8 +55,7 @@ function destinationRoot(input: {
     input.scope === 'project' ? projectLocations[input.agent] : globalLocations[input.agent];
   if (input.scope === 'project') {
     if (!input.projectDir) {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
+      throw skillPathUnsafe(
         'Project directory is required for project Skill installation',
         'Provide an explicit project directory and retry setup.',
       );

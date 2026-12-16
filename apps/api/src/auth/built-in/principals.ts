@@ -8,6 +8,7 @@ import {
   noOrganization,
   requireMembership,
 } from './membership.ts';
+import { orgAdminRequired, orgAuthRequired } from '../auth-errors.ts';
 
 type SessionLookup = (headers: Headers) => Promise<{
   user: { id: string };
@@ -44,7 +45,7 @@ export const builtInPrincipals = ({
   const resolvePrincipal = async (headers: Headers): Promise<ActorPrincipal> => {
     const session = await getSession(headers);
     if (!session) {
-      throw new ApiError({ status: 401, code: 'ORG_AUTH_REQUIRED', message: 'Sign in to Malm.' });
+      throw orgAuthRequired('Sign in to Malm.');
     }
     const organizationId = session.session.activeOrganizationId;
     if (!organizationId) {
@@ -101,11 +102,7 @@ export const builtInPrincipals = ({
   const requireCliAdmin = async (organizationId: string, userId: string) => {
     const role = await membershipRole(database, userId, organizationId);
     if (!role || !isAdminRole(role)) {
-      throw new ApiError({
-        status: 403,
-        code: 'ORG_ADMIN_REQUIRED',
-        message: 'An organization admin must perform this action.',
-      });
+      throw orgAdminRequired();
     }
   };
 

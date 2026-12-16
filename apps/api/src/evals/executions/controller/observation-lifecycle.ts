@@ -19,6 +19,8 @@ import {
   markLinearObservationUnresolved,
   readLinearObservationUnresolved,
   type LinearObservationReleaseBinding,
+  linearObservationConflict,
+  linearObservationCredentialUnavailable,
 } from './observation.ts';
 import { observeLinearIssue } from './observation-read.ts';
 import { inspectPhase, phaseFactsMatch, selectPhase, type Plan } from './observation-phase.ts';
@@ -119,8 +121,7 @@ const settlePhase = async (
       evaluation,
       scenarioId: scenario_id,
     }).catch((error) => {
-      throw new LinearObservationError(
-        'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+      throw linearObservationCredentialUnavailable(
         'The pinned Linear read secret is unavailable.',
         { cause: error },
       );
@@ -188,11 +189,7 @@ export const observeBeforeLaunch = async (
     if (signal.aborted || error instanceof LinearObservationError) {
       throw error;
     }
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The baseline observation failed closed.',
-      { cause: error },
-    );
+    throw linearObservationConflict('The baseline observation failed closed.', { cause: error });
   }
 };
 

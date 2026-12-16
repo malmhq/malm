@@ -5,6 +5,7 @@ import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import type { createTelemetry } from '../observability/telemetry.ts';
 import { orgParamsSchema, routeAccessSchema } from './request.schema.ts';
 import type { RequestContext } from './request-context.ts';
+import { orgAdminRequired, orgAuthRequired } from '../auth/auth-errors.ts';
 
 /** Run route work in the authenticated principal's organization transaction. */
 export const tenantScope =
@@ -15,11 +16,7 @@ export const tenantScope =
   ): Promise<T> => {
     const principal = context.principals.get(request);
     if (!principal) {
-      throw new ApiError({
-        status: 401,
-        code: 'ORG_AUTH_REQUIRED',
-        message: 'An organization API key is required.',
-      });
+      throw orgAuthRequired();
     }
     return telemetry.run('database.organization', context.spans.get(request)?.span, () =>
       (request.method === 'GET' ? inOrganization : inOrganizationWrite)(
@@ -35,11 +32,7 @@ export const tenantScope =
             principal.oauth_role &&
             principal.oauth_role !== 'org:admin'
           ) {
-            throw new ApiError({
-              status: 403,
-              code: 'ORG_ADMIN_REQUIRED',
-              message: 'An organization admin must perform this action.',
-            });
+            throw orgAdminRequired();
           }
           return work(client, org, principal.actor);
         },

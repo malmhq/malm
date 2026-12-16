@@ -32,6 +32,8 @@ import {
   recordObservationRequest,
   saveLinearObservationReceipt,
   type LinearObservationReleaseBinding,
+  linearObservationConflict,
+  linearObservationCredentialUnavailable,
 } from './observation.ts';
 
 const maxDiagnosticBytes = 64 * 1024;
@@ -97,8 +99,7 @@ const retainedObservationRuntime = async (
 ) => {
   const retained = await retainedControllerRuntime(config, directory);
   if (retained.CONTROLLER_RUNTIME_SHA256 !== request.artifact_sha256) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
+    throw linearObservationConflict(
       'The retained controller release differs from the pinned observation.',
     );
   }
@@ -206,10 +207,7 @@ const assertObservationReply = (
     );
   }
   if (Math.abs(Date.now() - Date.parse(reply.observed_at)) > 60_000) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The observation clock is outside its allowed skew.',
-    );
+    throw linearObservationConflict('The observation clock is outside its allowed skew.');
   }
 };
 
@@ -231,15 +229,11 @@ export const observeLinearIssue = async (
   const request = linearObservationRequestSchema.parse(input.request);
   const binding = input.binding;
   if (request.phase === 'after' && !binding) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'A final observation requires its committed release binding.',
-    );
+    throw linearObservationConflict('A final observation requires its committed release binding.');
   }
   const token = input.credential;
   if (!token) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+    throw linearObservationCredentialUnavailable(
       'The pinned Linear read secret has no credential value.',
     );
   }

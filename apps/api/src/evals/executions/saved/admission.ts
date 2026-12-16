@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import { ApiError } from '@malm/contracts';
 import { executionRowProjection, parseExecutionRow } from '../records.ts';
+import { executionRequestRetired } from '../execution-errors.ts';
 
 /**
  * Resolve a saved-action request before admitting it. The current request with
@@ -37,12 +38,9 @@ export const readSavedReplay = async (
     sql`SELECT 1 FROM malm.execution_requests WHERE org_id=${org}::uuid AND execution_id=${execution}::uuid AND id=${request}::uuid`,
   );
   if (prior.rows.length) {
-    throw new ApiError({
-      status: 409,
-      code: 'EXECUTION_REQUEST_RETIRED',
-      message:
-        'This request is historical. Read its retained evidence; do not replay it as new work.',
-    });
+    throw executionRequestRetired(
+      'This request is historical. Read its retained evidence; do not replay it as new work.',
+    );
   }
   return null;
 };

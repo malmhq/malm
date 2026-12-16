@@ -2,7 +2,6 @@ import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import { providerReviewRecordSchema } from './provider.schema.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
 import { evalAgentDelivery, providerReviewSandboxSchema } from '@malm/eval-contracts';
@@ -19,6 +18,7 @@ import {
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
+import { sandboxProviderUnreachable } from '../sandbox/provider-errors.ts';
 
 const providerReviewRecord = 'provider-review.json';
 export const providerPreparationRecord = 'provider-preparation.json';
@@ -59,8 +59,7 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
         keyFile,
       }))
     ) {
-      throw new ControllerOperationError(
-        'SANDBOX_PROVIDER_UNREACHABLE',
+      throw sandboxProviderUnreachable(
         'The sandbox provider did not confirm the kill; retry the requeue.',
       );
     }

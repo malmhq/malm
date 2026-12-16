@@ -7,11 +7,12 @@ import {
   trialMatrixSize,
 } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from './ownership.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerWorkRowSchema } from './work.schema.ts';
+import { attemptNotStartable } from '../execution-errors.ts';
 
 type SelectionRow = Pick<
   z.infer<typeof controllerWorkRowSchema>,
@@ -148,11 +149,7 @@ const controllerWork = async (client: Transaction, scope: ControllerScope) => {
 export const readControllerWork = (pool: Database, scope: ControllerScope) =>
   withControllerAttempt(pool, scope, async (client, _row, startable) => {
     if (!startable) {
-      throw new ApiError({
-        status: 409,
-        code: 'ATTEMPT_NOT_STARTABLE',
-        message: 'Trial cannot start under its current ownership or policy.',
-      });
+      throw attemptNotStartable();
     }
     return controllerWork(client, scope);
   });

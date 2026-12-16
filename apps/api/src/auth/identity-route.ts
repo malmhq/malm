@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import { accountIdentitySchema, ApiError } from '@malm/contracts';
+import { accountIdentitySchema } from '@malm/contracts';
 import type { Database } from '../database/connection.ts';
 import { inOrganization } from '../database/client.ts';
 import type { RequestContext } from '../request-handling/request-context.ts';
+import { orgAuthRequired } from './auth-errors.ts';
 
 export const identityRoute = (
   publicApi: FastifyInstance,
@@ -12,11 +13,7 @@ export const identityRoute = (
   publicApi.get('/v1/me', { config: { access: 'identity' } }, async (request) => {
     const principal = principals.get(request);
     if (!principal) {
-      throw new ApiError({
-        status: 401,
-        code: 'ORG_AUTH_REQUIRED',
-        message: 'An organization API key is required.',
-      });
+      throw orgAuthRequired();
     }
     const org = await inOrganization(options.pool, principal, (_client, org) =>
       Promise.resolve(org),

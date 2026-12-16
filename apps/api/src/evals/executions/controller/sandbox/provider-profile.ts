@@ -14,6 +14,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
+import { sandboxProviderKeyRejected } from './provider-errors.ts';
 
 /** What Malm knows about one Harbor sandbox provider, in the only place that knows it. */
 export type SandboxProviderProfile = {
@@ -89,20 +90,17 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
     .digest('hex')
     .slice(0, Math.min(40, sandboxProviderProfile(provider).secretNameMax - NAME_PREFIX.length));
 
-const modelKeyRejected = (message: string, cause?: unknown) =>
-  new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });
-
 /** The stored key without surrounding whitespace, refused unless it has its provider's shape. */
 const checkedProviderKey = (provider: string, secret: string, stored?: string) => {
   // The Python helpers strip the key they read, so check and send on that same value.
   const value = stored?.trim();
   if (!value) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The ${provider} sandbox secret ${secret} holds no key; replace it before retrying.`,
     );
   }
   if (!sandboxProviderProfile(provider).keyShape?.test(value)) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The sandbox secret ${secret} does not hold a ${provider} key, so Malm did not send it there; store a ${provider} key under that name.`,
     );
   }
@@ -129,7 +127,7 @@ export const readSandboxProviderKey = async ({
     return '';
   }
   if (!selection.secret) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The ${selection.provider} sandbox needs a sandbox secret; choose one with malm sandboxes use.`,
     );
   }
@@ -144,7 +142,7 @@ export const readSandboxProviderKey = async ({
   });
   const [row] = rows;
   if (!row) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The ${selection.provider} sandbox secret ${selection.secret} is missing, disabled or not a sandbox secret; add it with malm secrets add --use sandbox.`,
     );
   }

@@ -13,9 +13,10 @@ import {
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
-import { LinearObservationError } from './observation.ts';
+import { linearObservationCredentialUnavailable } from './observation.ts';
 import { observerTokenSchema } from './observation.schema.ts';
 import { secretChanged } from '../../../secrets/oauth-errors.ts';
+import { trialScopeStale } from '../execution-errors.ts';
 
 export type ObservationReference = NonNullable<EvalScenario['observation']>['read_secret'];
 
@@ -58,11 +59,7 @@ export const readObservationSecret = async (
       .from(attempts)
       .where(and(attemptKey(scope), eq(attempts.controller_id, scope.controller_id)));
     if (!owned) {
-      throw new ApiError({
-        status: 409,
-        code: 'TRIAL_SCOPE_STALE',
-        message: 'This controller no longer owns the attempt scope.',
-      });
+      throw trialScopeStale('This controller no longer owns the attempt scope.');
     }
     const [row] = await client
       .select()
@@ -109,8 +106,7 @@ export const resolveObservationCredential = async (
     }
     return token.data;
   } catch (error) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+    throw linearObservationCredentialUnavailable(
       'The pinned Linear read secret is missing, inactive, changed or unreadable.',
       { cause: error },
     );

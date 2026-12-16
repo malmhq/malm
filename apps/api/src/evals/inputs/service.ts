@@ -10,6 +10,7 @@ import { v4 as randomUUID } from 'uuid';
 import type { Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
+import { evaluationRevisionConflict } from '../evaluation-errors.ts';
 
 export const requireCompleteInputPlan = (plan: z.infer<typeof inputUploadPlanSchema>) => {
   if (plan.completed.length !== plan.files.length) {
@@ -66,11 +67,7 @@ export const commitInputManifest = async (
     !uploadRows[0] ||
     uploadRows[0].completed_at
   ) {
-    throw new ApiError({
-      status: 409,
-      code: 'EVALUATION_REVISION_CONFLICT',
-      message: 'Evaluation changed during verification.',
-    });
+    throw evaluationRevisionConflict('Evaluation changed during verification.');
   }
   requireCompleteInputPlan(inputUploadPlanSchema.parse(state));
   await client
@@ -209,11 +206,7 @@ export const createInputPlan = async (
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
   if (current[0]?.revision !== body.expected_revision) {
-    throw new ApiError({
-      status: 409,
-      code: 'EVALUATION_REVISION_CONFLICT',
-      message: 'Evaluation has changed.',
-    });
+    throw evaluationRevisionConflict();
   }
   const open = await client
     .select({ state: uploads.state })

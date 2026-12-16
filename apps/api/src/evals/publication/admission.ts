@@ -14,6 +14,7 @@ import type { Transaction } from '../../database/connection.ts';
 import { evaluations } from '../database/tables/evaluations.ts';
 import { publications } from '../database/tables/publications.ts';
 import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
+import { evaluationRevisionConflict } from '../evaluation-errors.ts';
 
 type Approval = z.infer<typeof publishDefinitionSchema> | z.infer<typeof publishReportSchema>;
 type PublicationRow = typeof publications.$inferSelect;
@@ -121,11 +122,7 @@ const checkDefinitionSource = async (
     current.revision !== approval.revision ||
     canonicalJson(current.config).hash !== approval.source_sha256
   ) {
-    throw new ApiError({
-      status: 409,
-      code: 'EVALUATION_REVISION_CONFLICT',
-      message: 'Evaluation revision has changed.',
-    });
+    throw evaluationRevisionConflict('Evaluation revision has changed.');
   }
 };
 
@@ -145,11 +142,7 @@ const resolveSource = async (
     executionId: p.id,
   });
   if (current.head.manifest_sha256 !== approval.source_sha256) {
-    throw new ApiError({
-      status: 409,
-      code: 'EVALUATION_REVISION_CONFLICT',
-      message: 'Execution evidence has changed.',
-    });
+    throw evaluationRevisionConflict('Execution evidence has changed.');
   }
   return current.ref;
 };

@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import { evaluations } from '../database/tables/evaluations.ts';
 import type { cursorSchema } from './definitions.schema.ts';
 import { databaseEvaluationSchema, databaseEvaluationSummarySchema } from './definitions.schema.ts';
+import { evaluationRevisionConflict } from '../evaluation-errors.ts';
 
 const summaryColumns = {
   id: evaluations.id,
@@ -128,11 +129,9 @@ export const updateEval = async (
     )
     .returning(columns);
   if (!row) {
-    throw new ApiError({
-      status: 409,
-      code: 'EVALUATION_REVISION_CONFLICT',
-      message: 'Evaluation has changed. Read its current revision before updating.',
-    });
+    throw evaluationRevisionConflict(
+      'Evaluation has changed. Read its current revision before updating.',
+    );
   }
   return databaseEvaluationSchema.parse(row);
 };

@@ -28,6 +28,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { controllerTargetCredentialsSchema } from './credentials.schema.ts';
 import { secretChanged } from '../../../secrets/oauth-errors.ts';
+import { attemptNotStartable } from '../execution-errors.ts';
 
 // A token must outlive the trial (runtime adds a 15 s margin). shortcut: no trial timeout
 // exists yet, so this reuses the 20 minute preparation default; use the real limit when one does.
@@ -83,11 +84,7 @@ const ownedTargetSecrets = (request: TargetCredentialRequest) => {
   if ('trial_id' in scope) {
     return withControllerAttempt(pool, scope, async (client, _attempt, startable) => {
       if (!startable) {
-        throw new ApiError({
-          status: 409,
-          code: 'ATTEMPT_NOT_STARTABLE',
-          message: 'Trial ownership or policy prevents credential delivery.',
-        });
+        throw attemptNotStartable('Trial ownership or policy prevents credential delivery.');
       }
       return readScopedSecrets(client, request);
     });
