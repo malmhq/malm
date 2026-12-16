@@ -6,7 +6,7 @@ import {
   publicationListSchema,
   publicationResourceSchema,
 } from '@malm/eval-contracts';
-import { inOrganization } from '../../../apps/api/src/database/client.ts';
+import { inOrganizationWrite } from '../../../apps/api/src/database/client.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
   iso,
@@ -346,7 +346,7 @@ describe.skipIf(!dbUrl)('publication flow over real PostgreSQL and object storag
     });
 
     // Row-level security, not only the service's explicit org filter, must hide the row.
-    const orgBProbe = await inOrganization(
+    const orgBProbe = await inOrganizationWrite(
       flow.api,
       { actor: { kind: 'api-key', id: keyId }, org_id: flow.orgB },
       async (client) => ({
@@ -359,7 +359,6 @@ describe.skipIf(!dbUrl)('publication flow over real PostgreSQL and object storag
           )
         ).rows.length,
       }),
-      true,
     );
     expect(orgBProbe).toStrictEqual({ selected: 0, updated: 0 });
 

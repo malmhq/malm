@@ -115,6 +115,25 @@ test('saved analysis views retain the last matching success and expose recovery,
   }
 });
 
+type ReadExecution = () => Promise<{ analysis?: { status: string } | undefined } | undefined>;
+
+const expectStatus = async (read: ReadExecution, status: string) => {
+  const execution = await read();
+  expect(execution?.analysis?.status).toStrictEqual(status);
+};
+
+const expectStaleWhileChanged = async (
+  read: ReadExecution,
+  path: string,
+  change: (original: Buffer) => Buffer,
+) => {
+  const original = await readFile(path);
+  await writeFile(path, change(original));
+  await expectStatus(read, 'stale');
+  await writeFile(path, original);
+  await expectStatus(read, 'ready');
+};
+
 test('retained document and trajectory changes make a matching analysis stale through readResults', async () => {
   const home = await mkdtemp(join(tmpdir(), 'malm-analysis-retained-'));
   vi.stubEnv('MALM_HOME', home);
@@ -133,30 +152,18 @@ test('retained document and trajectory changes make a matching analysis stale th
       fixture.directory,
       record('completed', { source_sha256: beforeAnalysis.analysis_source_sha256 }),
     );
-    expect((await read())?.analysis?.status).toStrictEqual('ready');
+    await expectStatus(read, 'ready');
 
-    const artifact = join(
-      fixture.directory,
-      'evidence/harbor/invoice-case-0/steps/task/artifacts/manifest.json',
+    await expectStaleWhileChanged(
+      read,
+      join(fixture.directory, 'evidence/harbor/invoice-case-0/steps/task/artifacts/manifest.json'),
+      () => Buffer.from(JSON.stringify([{ document: 'changed' }])),
     );
-    const originalArtifact = await readFile(artifact);
-    await writeFile(artifact, Buffer.from(JSON.stringify([{ document: 'changed' }])));
-    expect((await read())?.analysis?.status).toStrictEqual('stale');
-    await writeFile(artifact, originalArtifact);
-    expect((await read())?.analysis?.status).toStrictEqual('ready');
-
-    const trajectory = join(
-      fixture.directory,
-      'evidence/harbor/invoice-case-0/steps/task/agent/trajectory.json',
+    await expectStaleWhileChanged(
+      read,
+      join(fixture.directory, 'evidence/harbor/invoice-case-0/steps/task/agent/trajectory.json'),
+      (original) => Buffer.from(original.toString('utf8').replace('EUR 100.', 'EUR 200.')),
     );
-    const originalTrajectory = await readFile(trajectory);
-    await writeFile(
-      trajectory,
-      Buffer.from(originalTrajectory.toString('utf8').replace('EUR 100.', 'EUR 200.')),
-    );
-    expect((await read())?.analysis?.status).toStrictEqual('stale');
-    await writeFile(trajectory, originalTrajectory);
-    expect((await read())?.analysis?.status).toStrictEqual('ready');
   } finally {
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });

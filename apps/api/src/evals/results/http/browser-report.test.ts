@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../database/client.ts', () => ({
   checkRuntimeRole: mocks.checkRuntimeRole,
   inOrganization: mocks.inOrganization,
+  inOrganizationWrite: mocks.inOrganization,
 }));
 vi.mock('../../executions/records.ts', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -67,9 +68,7 @@ test('a member of the owning organization downloads the report revision as an at
   expect(member).toHaveBeenCalledWith(org, userId);
   expect(mocks.readControllerExecutionResultRow).toHaveBeenLastCalledWith(
     tenantClient(),
-    org,
-    evaluation,
-    execution,
+    { org, evaluation, execution },
     revision,
   );
   expect(readJson).toHaveBeenLastCalledWith(

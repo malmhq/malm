@@ -14,6 +14,7 @@ import {
 import { secrets } from '../evals/database/tables/secrets.ts';
 import { readCredentialsPayload } from './encryption.ts';
 import type { SecretCipher } from './encryption.ts';
+import { secretNotFound } from './oauth-errors.ts';
 
 /** The public API names check statuses with underscores; the table stores them kebab-cased. */
 const publicCheckStatus: Record<
@@ -39,8 +40,6 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     check_status: publicCheckStatus[row.check_status] ?? 'not_checked',
     checked_at: row.checked_at?.toISOString() ?? null,
   });
-const unavailable = () =>
-  new ApiError(404, 'SECRET_NOT_FOUND', 'Secret not found in this organization.');
 const conflict = () =>
   new ApiError(
     409,
@@ -53,7 +52,7 @@ export const readSecret = async (db: Transaction, orgId: string, id: string) => 
     .from(secrets)
     .where(and(eq(secrets.org_id, orgId), eq(secrets.id, id)));
   if (!row) {
-    throw unavailable();
+    throw secretNotFound();
   }
   return row;
 };

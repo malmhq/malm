@@ -13,6 +13,7 @@ import type { SecretCipher } from './encryption.ts';
 import { createSecret, changeSecret, readSecret, listSecrets, secretMetadata } from './service.ts';
 import { secretOAuth } from './oauth.ts';
 import type { OAuthActor } from './oauth-consent.ts';
+import { secretChanged } from './oauth-errors.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type SecretRouteOptions = {
@@ -45,11 +46,7 @@ const oauthRoutes = (
         const row = await tenant(request, async (db, org) => {
           const row = await readSecret(db, org.id, id);
           if (row.revision !== expected_revision) {
-            throw new ApiError(
-              409,
-              'SECRET_CHANGED',
-              'The secret revision changed. Read metadata before authorizing.',
-            );
+            throw secretChanged('The secret revision changed. Read metadata before authorizing.');
           }
           return row;
         });

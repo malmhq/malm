@@ -259,9 +259,7 @@ export const browserReportRoutes = (api: FastifyInstance, options: BrowserReport
     load: async ({ client, org, params, signal }) => {
       const row = await readControllerExecutionResultRow(
         client,
-        org.id,
-        params.evaluationId,
-        params.executionId,
+        { org: org.id, evaluation: params.evaluationId, execution: params.executionId },
         params.revision,
       ).catch(deny);
       if (!row) {

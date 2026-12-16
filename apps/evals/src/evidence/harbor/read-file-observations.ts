@@ -29,12 +29,10 @@ const absentFromCopy = async (
     return false;
   }
   const suffix = posix.relative(copy, artifact.path);
-  const skipped = await readEvidenceJson(
-    directory,
-    `${copy}.skipped.json`,
-    harborSkippedEntriesSchema,
-    false,
-  );
+  const skipped = await readEvidenceJson(directory, `${copy}.skipped.json`, {
+    schema: harborSkippedEntriesSchema,
+    active: false,
+  });
   const hidden =
     skipped.status === 'available'
       ? skipped.data.some((entry) => suffix === entry || suffix.startsWith(`${entry}/`))
@@ -149,12 +147,10 @@ export const readFileObservations = async (
   options: { requirements: EvalRequirement[]; workingDirectory: string; active: boolean },
 ): Promise<FileObservation[]> => {
   const { requirements, workingDirectory, active } = options;
-  const manifest = await readEvidenceJson(
-    directory,
-    manifestPath,
-    harborArtifactManifestSchema,
-    active,
-  );
+  const manifest = await readEvidenceJson(directory, manifestPath, {
+    schema: harborArtifactManifestSchema,
+    active: active,
+  });
   const context: ReadContext = { directory, manifestPath, workingDirectory, active };
   return Promise.all(
     requirements

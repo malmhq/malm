@@ -23,8 +23,10 @@ export const preparationOptionsFromRequest = (
 export const controllerPreparationRequest = (
   scope: z.infer<typeof controllerActionClaimSchema>,
   config: EvalConfig,
-  inputSha256: string,
-  resources: z.infer<typeof preparationOptionsSchema>['resources'],
+  {
+    inputSha256,
+    resources,
+  }: { inputSha256: string; resources: z.infer<typeof preparationOptionsSchema>['resources'] },
 ) => {
   const root = `/var/lib/malm/work/orgs/${scope.org_id}/evaluations/${scope.evaluation_id}/executions/${scope.execution_id}`;
   return workerPreparationRequestSchema.parse({

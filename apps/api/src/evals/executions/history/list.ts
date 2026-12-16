@@ -27,7 +27,11 @@ const requireEvaluation = async (client: Transaction, org: string, evaluation: s
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {
   const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
-  const execution = await readExecutionRow(client, org, evaluation_id, id);
+  const execution = await readExecutionRow(client, {
+    org_id: org,
+    evaluation_id,
+    execution_id: id,
+  });
   if (!execution) {
     throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
   }

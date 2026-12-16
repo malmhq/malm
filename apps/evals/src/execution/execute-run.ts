@@ -153,6 +153,14 @@ const prepareExecution = async (run: ExecutionState) => {
   return prepared;
 };
 
+const jobConfigOptions = (options: ExecuteOptions) => ({
+  ...(options.modelCredentials ? { modelCredentials: options.modelCredentials } : {}),
+  ...(options.taskEnforcement ? { taskEnforcement: options.taskEnforcement } : {}),
+  ...(options.provider ? { provider: options.provider } : {}),
+  ...(options.planLogins ? { planLogins: options.planLogins } : {}),
+  ...(options.mcpForwardingUrl ? { mcpForwardingUrl: options.mcpForwardingUrl } : {}),
+});
+
 /** Write the scenario tasks and the Harbor job config for the prepared environment. */
 const writeExecutionJob = async (run: ExecutionState) => {
   const { evaluationDirectory, config, execution, options } = run;
@@ -184,15 +192,11 @@ const writeExecutionJob = async (run: ExecutionState) => {
     workspaceDirectory: execution.directory,
     attempts: run.scheduled,
     concurrency: run.concurrency,
-    ...(options.modelCredentials ? { modelCredentials: options.modelCredentials } : {}),
-    ...(options.taskEnforcement ? { taskEnforcement: options.taskEnforcement } : {}),
-    ...(options.provider ? { provider: options.provider } : {}),
-    ...(options.planLogins ? { planLogins: options.planLogins } : {}),
+    ...jobConfigOptions(options),
     evidenceDirectory: execution.record.harbor_directory,
     executionId: execution.record.execution_id,
     config,
     candidate,
-    ...(options.mcpForwardingUrl ? { mcpForwardingUrl: options.mcpForwardingUrl } : {}),
     taskDirectories,
   });
   run.checkCancellation();

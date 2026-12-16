@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { canonicalJson, toJsonValue, ApiError } from '@malm/contracts';
+import { canonicalJson, toJsonValue } from '@malm/contracts';
 
 import {
   gradeSchema,
@@ -13,6 +13,10 @@ import { capturePrefix } from '../allocation.ts';
 import { verifyRetainedGrading } from '../grading.ts';
 import { readNativeFile, type NativeFiles, type NativeFilesInput } from './read.ts';
 import { verifyRecovery, type NativeRecoveryCheck } from './recovery.ts';
+import {
+  trialCheckpointIncomplete,
+  trialCheckpointScopeInvalid,
+} from '../../../trial-checkpoint-errors.ts';
 
 type Attempt = z.infer<typeof workerCheckpointSchema>['attempts'][number];
 type Trial = z.infer<typeof trialRecordSchema>;
@@ -31,11 +35,7 @@ const executionDiffers = ({ row, manifest }: NativeFiles, execution: Execution) 
 const verifyExecutionRecord = async (native: NativeFiles) => {
   const execution = await readNativeFile(native, 'execution.json', runRecordSchema);
   if (executionDiffers(native, execution)) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_SCOPE_INVALID',
-      'Execution record differs from its frozen inputs.',
-    );
+    throw trialCheckpointScopeInvalid('Execution record differs from its frozen inputs.');
   }
   return execution;
 };
@@ -83,19 +83,11 @@ const verifyGrade = async (check: AttemptCheck, attempt: Attempt, trial: Trial) 
   const { native, execution, citationBudget } = check;
   const { store, bucket, prefix, row, manifest, signal } = native;
   if (!attempt.grade.startsWith(`grades/${trial.trial_id}/`)) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_SCOPE_INVALID',
-      'Grade is outside its selected attempt.',
-    );
+    throw trialCheckpointScopeInvalid('Grade is outside its selected attempt.');
   }
   const grade = await readNativeFile(native, attempt.grade, gradeSchema);
   if (gradeDiffers(row, grade, { trial, path: attempt.grade })) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_SCOPE_INVALID',
-      'Grade differs from accepted grading requirements.',
-    );
+    throw trialCheckpointScopeInvalid('Grade differs from accepted grading requirements.');
   }
   await verifyRetainedGrading({
     store,
@@ -116,9 +108,7 @@ const verifyGrade = async (check: AttemptCheck, attempt: Attempt, trial: Trial) 
   if (
     references.some((reference) => !manifest.files.some((file) => file.path === reference.path))
   ) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_INCOMPLETE',
+    throw trialCheckpointIncomplete(
       'Required grading evidence is missing from the retained inventory.',
     );
   }
@@ -130,18 +120,10 @@ const verifyAttempt = async (check: AttemptCheck, attempt: Attempt) => {
   const { row, manifest } = native;
   const trial = await readNativeFile(native, attempt.record, trialRecordSchema);
   if (trialDiffers(row, attempt, trial)) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_SCOPE_INVALID',
-      'Trial record differs from its assigned identity.',
-    );
+    throw trialCheckpointScopeInvalid('Trial record differs from its assigned identity.');
   }
   if (manifest.status === 'completed' && trial.status === 'completed' && !attempt.grade) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_INCOMPLETE',
-      'Completed trial requires retained grading.',
-    );
+    throw trialCheckpointIncomplete('Completed trial requires retained grading.');
   }
   await verifyRecovery(check, attempt, trial);
   const verdict = await verifyGrade(check, attempt, trial);

@@ -28,7 +28,11 @@ const trialRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
     const params = trialHistoryParamsSchema.parse(request.params);
     const evaluationId = await evaluationFor(request);
     return withTenant(request, (client, org) =>
-      readExecutionTrial(client, org.id, evaluationId, params.executionId, params.trialId),
+      readExecutionTrial(
+        client,
+        { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
+        params.trialId,
+      ),
     );
   });
   api.get(`${base}/trials`, { config: { access: 'organization' } }, async (request) => {
@@ -36,7 +40,11 @@ const trialRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
     const query = executionTrialQuerySchema.parse(request.query);
     const evaluationId = await evaluationFor(request);
     return withTenant(request, (client, org) =>
-      listExecutionTrials(client, org.id, evaluationId, params.executionId, query),
+      listExecutionTrials(
+        client,
+        { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
+        query,
+      ),
     );
   });
 };

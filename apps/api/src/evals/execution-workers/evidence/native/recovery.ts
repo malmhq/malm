@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
-import { resourceIdSchema, ApiError } from '@malm/contracts';
+import { resourceIdSchema } from '@malm/contracts';
 import {
   checkpointAttemptStarted,
   checkpointRecoveryEnvelopeSchema,
@@ -22,6 +22,7 @@ import type {
   trialRecordSchema,
 } from '@malm/eval-contracts';
 import { readNativeFile, type NativeFiles } from './read.ts';
+import { trialCheckpointIncomplete } from '../../../trial-checkpoint-errors.ts';
 
 type Attempt = z.infer<typeof workerCheckpointSchema>['attempts'][number];
 type Trial = z.infer<typeof trialRecordSchema>;
@@ -35,9 +36,7 @@ export type NativeRecoveryCheck = {
 };
 
 const invalidMinimum = () =>
-  new ApiError(
-    409,
-    'TRIAL_CHECKPOINT_INCOMPLETE',
+  trialCheckpointIncomplete(
     'Started trial recovery evidence is missing or its completeness is inconsistent.',
   );
 

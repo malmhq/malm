@@ -3,15 +3,122 @@ import { posix, resolve } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import type { PreparationOptions } from '../../prepare.schema.ts';
-import { preparationSliceName, preparationContainerMemory } from '../scope.ts';
-import {
-  OwnedContainerError,
-  containerConfigSchema,
-  containerHostSchema,
-} from './containers.schema.ts';
+import { OwnedContainerError, containerConfigSchema } from './containers.schema.ts';
+import { containerHostConfig } from './host-config.ts';
 import type { ContainerExecution, imageInspectionSchema } from './containers.schema.ts';
 
 const invalid = () => new OwnedContainerError('OWNED_CONTAINER_INVALID');
+const allowedFlags = new Set([
+  '--platform',
+  '--network',
+  '--user',
+  '--env',
+  '--volume',
+  '--workdir',
+  '--entrypoint',
+]);
+const optionRules: Record<string, (value: string) => boolean> = {
+  '--platform': (value) => ['linux/amd64', 'linux/arm64'].includes(value),
+  '--user': (value) => /^[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/u.test(value),
+  '--workdir': (value) => value.startsWith('/') && posix.normalize(value) === value,
+  '--entrypoint': (value) => /^[A-Za-z0-9_./-]+$/u.test(value),
+};
+
+type ArgumentScan = {
+  values: Map<string, string>;
+  environment: Map<string, string>;
+  environmentSources: Map<string, 'argument' | 'environment'>;
+  removed: boolean;
+  image: string;
+  command: string[];
+  volume: string | null;
+  env: NodeJS.ProcessEnv;
+};
+
+const isEnvironmentName = (key: string) => /^[A-Za-z_][A-Za-z0-9_]*$/u.test(key);
+
+const recordEnvironment = (scan: ArgumentScan, value: string) => {
+  const at = value.indexOf('='),
+    key = at < 0 ? value : value.slice(0, at);
+  const content = at < 0 ? scan.env[key] : value.slice(at + 1);
+  if (
+    !isEnvironmentName(key) ||
+    content === undefined ||
+    content.includes('\0') ||
+    scan.environment.has(key)
+  ) {
+    throw invalid();
+  }
+  scan.environment.set(key, content);
+  scan.environmentSources.set(key, at < 0 ? 'environment' : 'argument');
+};
+
+const recordFlag = (scan: ArgumentScan, flag: string, value: string | undefined) => {
+  if (!allowedFlags.has(flag) || !value) {
+    throw invalid();
+  }
+  if (flag === '--env') {
+    recordEnvironment(scan, value);
+    return;
+  }
+  if (scan.values.has(flag)) {
+    throw invalid();
+  }
+  scan.values.set(flag, value);
+  if (flag === '--volume') {
+    scan.volume = value;
+  }
+};
+
+const scanArguments = (args: readonly string[], execution: ContainerExecution) => {
+  const scan: ArgumentScan = {
+    values: new Map(),
+    environment: new Map(),
+    environmentSources: new Map(),
+    removed: false,
+    image: '',
+    command: [],
+    volume: null,
+    env: execution.env ?? process.env,
+  };
+  for (let index = 1; index < args.length; index++) {
+    const flag = args[index];
+    if (!flag) {
+      throw invalid();
+    }
+    if (!flag.startsWith('-')) {
+      scan.image = flag;
+      scan.command = args.slice(index + 1);
+      break;
+    }
+    if (flag === '--rm') {
+      if (scan.removed) {
+        throw invalid();
+      }
+      scan.removed = true;
+      continue;
+    }
+    index++;
+    recordFlag(scan, flag, args[index]);
+  }
+  return scan;
+};
+
+const assertValidOptions = (values: ReadonlyMap<string, string>, image: string) => {
+  if (
+    !/^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/u.test(image) ||
+    (values.has('--network') && values.get('--network') !== 'none')
+  ) {
+    throw invalid();
+  }
+  for (const [flag, isValid] of Object.entries(optionRules)) {
+    const value = values.get(flag);
+    if (value && !isValid(value)) {
+      throw invalid();
+    }
+  }
+};
+
 export const parseContainerArguments = (
   args: readonly string[],
   execution: ContainerExecution = {},
@@ -19,147 +126,76 @@ export const parseContainerArguments = (
   if (args[0] !== 'run' || args.some((value) => value.includes('\0'))) {
     throw invalid();
   }
-  const values = new Map<string, string>(),
-    environment = new Map<string, string>(),
-    environmentSources = new Map<string, 'argument' | 'environment'>();
-  let removed = false,
-    image = '',
-    command: string[] = [],
-    volume: string | null = null;
-  const allowed = new Set([
-    '--platform',
-    '--network',
-    '--user',
-    '--env',
-    '--volume',
-    '--workdir',
-    '--entrypoint',
-  ]);
-  for (let index = 1; index < args.length; index++) {
-    const flag = args[index];
-    if (!flag) {
-      throw invalid();
-    }
-    if (flag === '--rm') {
-      if (removed) {
-        throw invalid();
-      }
-      removed = true;
-      continue;
-    }
-    if (!flag.startsWith('-')) {
-      image = flag;
-      command = args.slice(index + 1);
-      break;
-    }
-    if (!allowed.has(flag)) {
-      throw invalid();
-    }
-    const value = args[++index];
-    if (!value) {
-      throw invalid();
-    }
-    if (flag === '--env') {
-      const at = value.indexOf('='),
-        key = at < 0 ? value : value.slice(0, at);
-      const content = at < 0 ? (execution.env ?? process.env)[key] : value.slice(at + 1);
-      if (
-        !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(key) ||
-        content === undefined ||
-        content.includes('\0') ||
-        environment.has(key)
-      ) {
-        throw invalid();
-      }
-      environment.set(key, content);
-      environmentSources.set(key, at < 0 ? 'environment' : 'argument');
-    } else {
-      if (values.has(flag)) {
-        throw invalid();
-      }
-      values.set(flag, value);
-      if (flag === '--volume') {
-        volume = value;
-      }
-    }
-  }
-  if (
-    !/^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/u.test(image) ||
-    (values.has('--network') && values.get('--network') !== 'none')
-  ) {
-    throw invalid();
-  }
-  const platform = values.get('--platform');
-  if (platform && !['linux/amd64', 'linux/arm64'].includes(platform)) {
-    throw invalid();
-  }
-  const user = values.get('--user');
-  if (user && !/^[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/u.test(user)) {
-    throw invalid();
-  }
-  const workdir = values.get('--workdir');
-  if (workdir && (!workdir.startsWith('/') || posix.normalize(workdir) !== workdir)) {
-    throw invalid();
-  }
-  const entrypoint = values.get('--entrypoint');
-  if (entrypoint && !/^[A-Za-z0-9_./-]+$/u.test(entrypoint)) {
-    throw invalid();
-  }
+  const { values, image, command, environment, environmentSources, volume } = scanArguments(
+    args,
+    execution,
+  );
+  assertValidOptions(values, image);
   return {
     image,
     command,
     environment,
     environmentSources,
-    platform,
-    user,
-    workdir,
-    entrypoint,
+    platform: values.get('--platform'),
+    user: values.get('--user'),
+    workdir: values.get('--workdir'),
+    entrypoint: values.get('--entrypoint'),
     volume,
     network: values.get('--network') ?? 'bridge',
   };
 };
-export const containerSpecification = async (
-  preparation: PreparationOptions,
-  name: string,
-  operation: string,
-  parsed: ReturnType<typeof parseContainerArguments>,
-  image: z.infer<typeof imageInspectionSchema>,
-) => {
+
+type ParsedContainer = ReturnType<typeof parseContainerArguments>;
+type ImageInspection = z.infer<typeof imageInspectionSchema>;
+
+type CheckoutVolume = {
+  source: string | undefined;
+  target: string | undefined;
+  extra: string | undefined;
+};
+
+const assertCheckoutPath = async (preparation: PreparationOptions, volume: CheckoutVolume) => {
+  const { source, target, extra } = volume;
   if (
-    (parsed.platform && parsed.platform !== `linux/${image.Architecture}`) ||
-    Object.keys(image.Config.Volumes ?? {}).length
+    !source ||
+    target !== '/checkout' ||
+    extra ||
+    resolve(source) !== source ||
+    !source.startsWith(`${preparation.directory}/`) ||
+    (await realpath(source)) !== source
   ) {
     throw invalid();
   }
-  const binds: string[] = [];
-  if (parsed.volume) {
-    const [source, target, mode = 'rw', extra] = parsed.volume.split(':');
-    if (mode !== 'ro') {
-      throw new Error(
-        'Hosted preparation cannot use a writable host checkout until its bounded disk lifecycle is available. Submit a published package or native executable instead.',
-      );
-    }
-    if (
-      !source ||
-      target !== '/checkout' ||
-      !['rw', 'ro'].includes(mode) ||
-      extra ||
-      resolve(source) !== source ||
-      !source.startsWith(`${preparation.directory}/`) ||
-      (await realpath(source)) !== source
-    ) {
-      throw invalid();
-    }
-    const metadata = await lstat(source);
-    if (
-      metadata.uid !== process.getuid?.() ||
-      (!metadata.isFile() && !metadata.isDirectory()) ||
-      metadata.isSymbolicLink()
-    ) {
-      throw invalid();
-    }
-    binds.push(`${source}:${target}:${mode}`);
+  return source;
+};
+
+const assertOwnedEntry = async (path: string) => {
+  const metadata = await lstat(path);
+  if (
+    metadata.uid !== process.getuid?.() ||
+    (!metadata.isFile() && !metadata.isDirectory()) ||
+    metadata.isSymbolicLink()
+  ) {
+    throw invalid();
   }
+};
+
+const checkoutBinds = async (preparation: PreparationOptions, volume: string | null) => {
+  if (!volume) {
+    return [];
+  }
+  const [source, target, mode = 'rw', extra] = volume.split(':');
+  if (mode !== 'ro') {
+    throw new Error(
+      'Hosted preparation cannot use a writable host checkout until its bounded disk lifecycle is available. Submit a published package or native executable instead.',
+    );
+  }
+  const checked = await assertCheckoutPath(preparation, { source, target, extra });
+  await assertOwnedEntry(checked);
+  return [`${checked}:/checkout:${mode}`];
+};
+
+const mergedEnvironment = (parsed: ParsedContainer, image: ImageInspection) => {
   const environment = new Map(
     image.Config.Env.map((value) => {
       const split = value.indexOf('=');
@@ -169,12 +205,21 @@ export const containerSpecification = async (
   for (const [key, value] of parsed.environment) {
     environment.set(key, value);
   }
-  const entry = parsed.entrypoint ? [parsed.entrypoint] : image.Config.Entrypoint;
-  const command = parsed.command.length ? parsed.command : image.Config.Cmd;
-  if (!entry.length && !command.length) {
-    throw invalid();
-  }
-  const config = containerConfigSchema.parse({
+  return environment;
+};
+
+type ConfigParts = {
+  parsed: ParsedContainer;
+  operation: string;
+  image: ImageInspection;
+  environment: ReadonlyMap<string, string>;
+  entry: string[];
+  command: string[];
+};
+
+const containerConfig = (preparation: PreparationOptions, parts: ConfigParts) => {
+  const { parsed, operation, image, environment, entry, command } = parts;
+  return containerConfigSchema.parse({
     Image: image.Id,
     Env: [...environment]
       .map(([key, value]) => `${key}=${value}`)
@@ -200,38 +245,40 @@ export const containerSpecification = async (
     StopSignal: 'SIGTERM',
     Healthcheck: { Test: ['NONE'] },
   });
-  const memory = preparationContainerMemory(preparation.resources.memory_mib);
-  const HostConfig = containerHostSchema.parse({
-    AutoRemove: false,
-    Privileged: false,
-    RestartPolicy: { Name: 'no', MaximumRetryCount: 0 },
-    NetworkMode: parsed.network,
-    Memory: memory,
-    MemorySwap: memory,
-    NanoCpus: preparation.resources.cpu_millis * 1000000,
-    PidsLimit: preparation.resources.pids,
-    CapDrop: ['ALL'],
-    CapAdd: [],
-    SecurityOpt: ['no-new-privileges:true'],
-    CgroupParent: preparationSliceName(preparation.owner),
-    CgroupnsMode: 'private',
-    ReadonlyRootfs: true,
-    Tmpfs: {
-      '/tmp': 'rw,nosuid,nodev,size=67108864,nr_inodes=4096,mode=1777',
-      '/home/malm': 'rw,nosuid,nodev,size=67108864,nr_inodes=4096,mode=0700,uid=1000,gid=1000',
-      '/workspace': 'rw,nosuid,nodev,size=67108864,nr_inodes=4096,mode=0700,uid=1000,gid=1000',
-      '/logs/agent': 'rw,nosuid,nodev,size=67108864,nr_inodes=4096,mode=0700,uid=1000,gid=1000',
-    },
-    PidMode: '',
-    IpcMode: 'private',
-    UTSMode: '',
-    UsernsMode: '',
-    Binds: binds,
-    PublishAllPorts: false,
-    Devices: [],
-    DeviceRequests: [],
-    LogConfig: { Type: 'json-file', Config: { 'max-size': '1m', 'max-file': '1' } },
+};
+
+const assertImageCompatible = (parsed: ParsedContainer, image: ImageInspection) => {
+  if (
+    (parsed.platform && parsed.platform !== `linux/${image.Architecture}`) ||
+    Object.keys(image.Config.Volumes ?? {}).length
+  ) {
+    throw invalid();
+  }
+};
+
+export const containerSpecification = async (
+  preparation: PreparationOptions,
+  parsed: ParsedContainer,
+  target: { name: string; operation: string; image: ImageInspection },
+) => {
+  const { name, operation, image } = target;
+  assertImageCompatible(parsed, image);
+  const binds = await checkoutBinds(preparation, parsed.volume);
+  const environment = mergedEnvironment(parsed, image);
+  const entry = parsed.entrypoint ? [parsed.entrypoint] : image.Config.Entrypoint;
+  const command = parsed.command.length ? parsed.command : image.Config.Cmd;
+  if (!entry.length && !command.length) {
+    throw invalid();
+  }
+  const config = containerConfig(preparation, {
+    parsed,
+    operation,
+    image,
+    environment,
+    entry,
+    command,
   });
+  const HostConfig = containerHostConfig(preparation, parsed.network, binds);
   return {
     spec: toJsonValue({ ...config, HostConfig }),
     environment: Object.fromEntries(environment),

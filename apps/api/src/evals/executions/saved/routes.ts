@@ -64,7 +64,7 @@ const checkSavedActionSources = async (
   const { store, bucket } = routes;
   const transfer = requestTransferSignal(admission.request, admission.reply);
   try {
-    await readControllerExecutionCheckpoint(store, bucket, row, transfer.signal);
+    await readControllerExecutionCheckpoint({ store, bucket }, row, transfer.signal);
     if (admission.action === 'judge') {
       const sources = await readReviewSources(routes, admission);
       for (const source of sources) {
@@ -134,9 +134,7 @@ export const savedActionRoutes = (
           const row = await withTenant(request, (client, org) =>
             readControllerExecutionResultRow(
               client,
-              org.id,
-              params.evaluationId,
-              params.executionId,
+              { org: org.id, evaluation: params.evaluationId, execution: params.executionId },
               body.baseline_sha256,
             ),
           );

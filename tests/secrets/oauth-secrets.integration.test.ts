@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import { secretCreateSchema } from '@malm/contracts';
 import { secrets } from '../../apps/api/src/evals/database/tables/secrets.ts';
-import { inOrganization } from '../../apps/api/src/database/client.ts';
+import { inOrganization, inOrganizationWrite } from '../../apps/api/src/database/client.ts';
 import type { publicOAuthRequest } from '../../apps/api/src/secrets/oauth.ts';
 import { secretOAuth } from '../../apps/api/src/secrets/oauth.ts';
 import { createSecret, readSecret } from '../../apps/api/src/secrets/service.ts';
@@ -88,11 +88,8 @@ test.skipIf(!dbUrl)(
       });
       const secretId = input.id;
       expect.assert(secretId);
-      await inOrganization(
-        runtime,
-        principal,
-        (tx) => createSecret(tx, { orgId: orgA, input, cipher }),
-        true,
+      await inOrganizationWrite(runtime, principal, (tx) =>
+        createSecret(tx, { orgId: orgA, input, cipher }),
       );
       const start = await service.start(
         write,
@@ -146,27 +143,22 @@ test.skipIf(!dbUrl)(
         ).toStrictEqual({ status: 'pending', interval_seconds: 1 });
         expect(requests.length).toBe(beforePoll);
 
-        await inOrganization(
-          runtime,
-          principal,
-          async (tx) => {
-            const row = await readSecret(tx, orgA, secretId),
-              payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
-            expect.assert(payload.oauth?.session);
-            payload.oauth.session.next_poll_at = 0;
-            await tx
-              .update(secrets)
-              .set(
-                cipher.encrypt(JSON.stringify(payload), {
-                  org_id: orgA,
-                  id: secretId,
-                  revision: 1,
-                }),
-              )
-              .where(eq(secrets.id, secretId));
-          },
-          true,
-        );
+        await inOrganizationWrite(runtime, principal, async (tx) => {
+          const row = await readSecret(tx, orgA, secretId),
+            payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
+          expect.assert(payload.oauth?.session);
+          payload.oauth.session.next_poll_at = 0;
+          await tx
+            .update(secrets)
+            .set(
+              cipher.encrypt(JSON.stringify(payload), {
+                org_id: orgA,
+                id: secretId,
+                revision: 1,
+              }),
+            )
+            .where(eq(secrets.id, secretId));
+        });
         expect(
           await service.complete(
             write,
@@ -174,27 +166,22 @@ test.skipIf(!dbUrl)(
           ),
         ).toStrictEqual({ status: 'pending', interval_seconds: 6 });
         devicePending = false;
-        await inOrganization(
-          runtime,
-          principal,
-          async (tx) => {
-            const row = await readSecret(tx, orgA, secretId),
-              payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
-            expect.assert(payload.oauth?.session);
-            payload.oauth.session.next_poll_at = 0;
-            await tx
-              .update(secrets)
-              .set(
-                cipher.encrypt(JSON.stringify(payload), {
-                  org_id: orgA,
-                  id: secretId,
-                  revision: 1,
-                }),
-              )
-              .where(eq(secrets.id, secretId));
-          },
-          true,
-        );
+        await inOrganizationWrite(runtime, principal, async (tx) => {
+          const row = await readSecret(tx, orgA, secretId),
+            payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
+          expect.assert(payload.oauth?.session);
+          payload.oauth.session.next_poll_at = 0;
+          await tx
+            .update(secrets)
+            .set(
+              cipher.encrypt(JSON.stringify(payload), {
+                org_id: orgA,
+                id: secretId,
+                revision: 1,
+              }),
+            )
+            .where(eq(secrets.id, secretId));
+        });
         expect(
           await service.complete(
             write,
@@ -210,23 +197,16 @@ test.skipIf(!dbUrl)(
           await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
         ),
       ).toStrictEqual({ status: 'authorized' });
-      await inOrganization(
-        runtime,
-        principal,
-        async (tx) => {
-          const row = await readSecret(tx, orgA, secretId),
-            payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
-          expect.assert(payload.oauth);
-          payload.oauth.expires_at = 0;
-          await tx
-            .update(secrets)
-            .set(
-              cipher.encrypt(JSON.stringify(payload), { org_id: orgA, id: secretId, revision: 1 }),
-            )
-            .where(eq(secrets.id, secretId));
-        },
-        true,
-      );
+      await inOrganizationWrite(runtime, principal, async (tx) => {
+        const row = await readSecret(tx, orgA, secretId),
+          payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(row)));
+        expect.assert(payload.oauth);
+        payload.oauth.expires_at = 0;
+        await tx
+          .update(secrets)
+          .set(cipher.encrypt(JSON.stringify(payload), { org_id: orgA, id: secretId, revision: 1 }))
+          .where(eq(secrets.id, secretId));
+      });
       const refreshRow = await inOrganization(runtime, principal, (tx) =>
         readSecret(tx, orgA, secretId),
       );
@@ -330,11 +310,8 @@ test.skipIf(!dbUrl)(
     });
     const secretId = input.id;
     expect.assert(secretId);
-    await inOrganization(
-      runtime,
-      principal,
-      (tx) => createSecret(tx, { orgId: orgA, input, cipher }),
-      true,
+    await inOrganizationWrite(runtime, principal, (tx) =>
+      createSecret(tx, { orgId: orgA, input, cipher }),
     );
     const start = await service.start(
       tenantFor(runtime, principal),
@@ -357,30 +334,25 @@ test.skipIf(!dbUrl)(
     expect(grants).toBe(0);
     expect(await complete(issuer)).toStrictEqual({ status: 'authorized' });
     expect(discovery).toBe(3);
-    const row = await inOrganization(
-      runtime,
-      principal,
-      async (tx) => {
-        const current = await readSecret(tx, orgA, secretId);
-        const payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(current)));
-        expect.assert(payload.oauth);
-        payload.oauth.expires_at = 0;
-        const [updated] = await tx
-          .update(secrets)
-          .set({
-            ...cipher.encrypt(JSON.stringify(payload), {
-              org_id: orgA,
-              id: secretId,
-              revision: current.revision,
-            }),
-            updated_at: new Date(),
-          })
-          .where(eq(secrets.id, secretId))
-          .returning();
-        return updated;
-      },
-      true,
-    );
+    const row = await inOrganizationWrite(runtime, principal, async (tx) => {
+      const current = await readSecret(tx, orgA, secretId);
+      const payload = credentialsPayloadSchema.parse(JSON.parse(cipher.decrypt(current)));
+      expect.assert(payload.oauth);
+      payload.oauth.expires_at = 0;
+      const [updated] = await tx
+        .update(secrets)
+        .set({
+          ...cipher.encrypt(JSON.stringify(payload), {
+            org_id: orgA,
+            id: secretId,
+            revision: current.revision,
+          }),
+          updated_at: new Date(),
+        })
+        .where(eq(secrets.id, secretId))
+        .returning();
+      return updated;
+    });
     expect.assert(row);
     const refreshed = await service.runtime(tenantFor(runtime, principal), row, 30);
     expect(refreshed.history).toStrictEqual(['short-access-1', 'short-access-2']);

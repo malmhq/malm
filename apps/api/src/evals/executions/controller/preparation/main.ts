@@ -51,12 +51,10 @@ export const runControllerPreparation = async ({
     signal,
   };
   const claimedCredentials = await claimCredentials(grant, work);
-  const request = controllerPreparationRequest(
-    scope,
-    work.config,
-    work.input_manifest.sha256,
-    action.resources,
-  );
+  const request = controllerPreparationRequest(scope, work.config, {
+    inputSha256: work.input_manifest.sha256,
+    resources: action.resources,
+  });
   if (config.CONTROLLER_PROTECTED_ADDRESSES.length) {
     request.protected_addresses = config.CONTROLLER_PROTECTED_ADDRESSES;
   }
@@ -69,13 +67,11 @@ export const runControllerPreparation = async ({
   const lease = heartbeat(context, { work, policy: claimedCredentials?.policy, lifetime });
   try {
     if (work.controller_action.state === 'claimed' && work.eligible) {
-      await stageControllerInputs(
-        store,
-        config.S3_BUCKET,
-        scope,
-        work.input_manifest,
-        context.signal,
-      );
+      await stageControllerInputs(store, scope, {
+        bucket: config.S3_BUCKET,
+        ref: work.input_manifest,
+        signal: context.signal,
+      });
       context.signal.throwIfAborted();
       await launchLocalPreparation(context, claimedCredentials?.environment);
     }

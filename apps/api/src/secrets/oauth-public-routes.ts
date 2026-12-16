@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from '@malm/contracts';
 import type { Database } from '../database/connection.ts';
-import { inOrganization } from '../database/client.ts';
+import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import { secretOAuth } from './oauth.ts';
 import { readSecret } from './service.ts';
 import type { SecretCipher } from './encryption.ts';
@@ -66,7 +66,7 @@ export const secretOAuthPublicRoutes = (
           return row;
         });
         await service.complete(
-          (work) => inOrganization(options.pool, scope, work, true),
+          (work) => inOrganizationWrite(options.pool, scope, work),
           row,
           query,
         );

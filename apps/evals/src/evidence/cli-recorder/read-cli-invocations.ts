@@ -167,7 +167,10 @@ const readInvocation = async (
   { directory, path, commands, active }: ScanContext,
   name: string,
 ): Promise<{ calls: CliObservation[]; limitations: string[] }> => {
-  const record = await readEvidenceJson(directory, join(path, name), cliInvocationSchema, active);
+  const record = await readEvidenceJson(directory, join(path, name), {
+    schema: cliInvocationSchema,
+    active: active,
+  });
   if (
     record.status !== 'available' ||
     !commands.includes(record.data.command[0] ?? '') ||

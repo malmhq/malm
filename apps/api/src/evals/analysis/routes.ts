@@ -11,13 +11,34 @@ import { sendArtifactAttachment } from '../attachments.ts';
 import type { BrowserReportAccess } from '../../auth/built-in/browser-session.ts';
 import { browserAnalysisUrl } from '../results/http/browser-report.ts';
 
+type AnalysisStatusView = Awaited<ReturnType<typeof publicAnalysis>>;
+
+const viewUrl = async (
+  browserReport: BrowserReportAccess | undefined,
+  { orgId, analysisId, status }: { orgId: string; analysisId: string; status: AnalysisStatusView },
+) =>
+  browserReport &&
+  status.output &&
+  status.released_at !== null &&
+  (await browserReport.canLinkToOrganization(orgId))
+    ? browserAnalysisUrl(browserReport.reportsOrigin, {
+        orgId,
+        evaluationId: status.evaluation_id,
+        executionId: status.execution_id,
+        analysisId,
+      })
+    : null;
+
 export const analysisRoutes = (
   api: FastifyInstance,
-  withTenant: Parameters<typeof evaluationRoutes>[1],
-  store: ObjectStore,
-  bucket: string,
-  browserReport?: BrowserReportAccess,
+  options: {
+    withTenant: Parameters<typeof evaluationRoutes>[1];
+    store: ObjectStore;
+    bucket: string;
+    browserReport?: BrowserReportAccess | undefined;
+  },
 ) => {
+  const { withTenant, store, bucket, browserReport } = options;
   const analysisBase = '/v1/orgs/:orgId/analyses/:analysisId';
   const analysisParams = (request: Parameters<typeof withTenant>[0]) =>
     analysisResourceParamsSchema.parse(request.params);
@@ -34,18 +55,11 @@ export const analysisRoutes = (
       // The view link is opt-in: released strict parsers never receive the extra field.
       return analysisStatusViewSchema.parse({
         ...status,
-        view_url:
-          browserReport &&
-          status.output &&
-          status.released_at !== null &&
-          (await browserReport.canLinkToOrganization(org.id))
-            ? browserAnalysisUrl(browserReport.reportsOrigin, {
-                orgId: org.id,
-                evaluationId: status.evaluation_id,
-                executionId: status.execution_id,
-                analysisId: params.analysisId,
-              })
-            : null,
+        view_url: await viewUrl(browserReport, {
+          orgId: org.id,
+          analysisId: params.analysisId,
+          status,
+        }),
       });
     });
   });

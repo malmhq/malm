@@ -15,6 +15,7 @@ import {
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { LinearObservationError } from './observation.ts';
 import { observerTokenSchema } from './observation.schema.ts';
+import { secretChanged } from '../../../secrets/oauth-errors.ts';
 
 export type ObservationReference = NonNullable<EvalScenario['observation']>['read_secret'];
 
@@ -90,9 +91,7 @@ export const resolveObservationCredential = async (
       row.org_id !== scope.org_id ||
       !observationSecretMatches(row, reference, evaluation)
     ) {
-      throw new ApiError(
-        409,
-        'SECRET_CHANGED',
+      throw secretChanged(
         'The pinned observer secret is missing, changed or inactive, or shares the agent credential.',
       );
     }

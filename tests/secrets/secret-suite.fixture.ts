@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import { openDatabase, type Transaction } from '../../apps/api/src/database/connection.ts';
 import { secrets } from '../../apps/api/src/evals/database/tables/secrets.ts';
-import { inOrganization } from '../../apps/api/src/database/client.ts';
+import { inOrganizationWrite } from '../../apps/api/src/database/client.ts';
 import { enrollOrganization } from '../support/organizations.fixture.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
@@ -47,9 +47,9 @@ export const fixture = (): SecretSuite => {
 };
 /** The production shape: provider HTTP runs between two tenant transactions. */
 export const tenantFor =
-  (scope: ReturnType<typeof openDatabase>, principal: Parameters<typeof inOrganization>[1]) =>
+  (scope: ReturnType<typeof openDatabase>, principal: Parameters<typeof inOrganizationWrite>[1]) =>
   <T>(work: (tx: Transaction, org: { id: string }) => Promise<T>) =>
-    inOrganization(scope, principal, work, true);
+    inOrganizationWrite(scope, principal, work);
 export const headers = { authorization: 'Bearer malm_synthetic-a' };
 
 const startSecretSuite = async () => {

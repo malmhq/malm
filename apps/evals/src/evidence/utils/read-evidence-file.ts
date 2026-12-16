@@ -1,5 +1,6 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { tryParseJson } from '@malm/contracts';
 import type { z } from 'zod';
 import { enoentErrorSchema } from './read-evidence-file.schema.ts';
 import type { evidenceSourceSchema } from './read-evidence-file.schema.ts';
@@ -29,6 +30,18 @@ export const resolveEvidencePath = async (
 /** Evidence bodies above this size are not read into memory at all. */
 const maximumEvidenceBytes = 64 * 1024 * 1024;
 
+const unreadableSource = (error: unknown, path: string, active: boolean): EvidenceSource<never> => {
+  if (error instanceof Error && error.message === 'outside_run') {
+    return { status: 'unavailable', path, reason: 'outside_run' };
+  }
+  const missing = enoentErrorSchema.safeParse(error).success;
+  return {
+    status: active && missing ? 'pending' : 'unavailable',
+    path,
+    reason: missing ? 'missing' : 'unreadable',
+  };
+};
+
 /** Private evidence bytes: callers must not print raw artifacts as safe CLI diagnostics. */
 export const readArtifact = async (
   executionDirectory: string,
@@ -46,24 +59,16 @@ export const readArtifact = async (
     }
     return { status: 'available', path, data: await readFile(target) };
   } catch (error) {
-    if (error instanceof Error && error.message === 'outside_run') {
-      return { status: 'unavailable', path, reason: 'outside_run' };
-    }
-    const missing = enoentErrorSchema.safeParse(error).success;
-    return {
-      status: active && missing ? 'pending' : 'unavailable',
-      path,
-      reason: missing ? 'missing' : 'unreadable',
-    };
+    return unreadableSource(error, path, active);
   }
 };
 
 export const readEvidenceJson = async <T>(
   executionDirectory: string,
   path: string,
-  schema: z.ZodType<T>,
-  active: boolean,
+  options: { schema: z.ZodType<T>; active: boolean },
 ): Promise<EvidenceSource<T>> => {
+  const { schema, active } = options;
   const source = await readArtifact(executionDirectory, path, active);
   if (source.status !== 'available') {
     return source;
@@ -72,7 +77,7 @@ export const readEvidenceJson = async <T>(
     return {
       status: 'available',
       path,
-      data: schema.parse(JSON.parse(source.data.toString('utf8'))),
+      data: schema.parse(tryParseJson(source.data.toString('utf8'))),
     };
   } catch {
     return { status: active ? 'pending' : 'unavailable', path, reason: 'invalid' };

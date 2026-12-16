@@ -39,11 +39,8 @@ const readAttemptRows = async (client: Transaction, scope: StatusScope) => {
       ${trialVerdictSql} AS verdict,
       ${unmaterializedDisposition} AS unmaterialized_disposition
       ${selection(
-        org,
-        evaluation,
-        execution.id,
-        undefined,
-        latestSavedGrade(execution.work_request.action_revision),
+        { org_id: org, evaluation_id: evaluation, execution_id: execution.id },
+        { join: latestSavedGrade(execution.work_request.action_revision) },
       )}`)
   ).rows;
 };

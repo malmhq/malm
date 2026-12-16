@@ -32,8 +32,6 @@ test('offline readiness has private bounded recorder storage and a read-only roo
   });
   const { spec } = await containerSpecification(
     preparation,
-    'offline-readiness',
-    id,
     parseContainerArguments([
       'run',
       '--rm',
@@ -43,7 +41,7 @@ test('offline readiness has private bounded recorder storage and a read-only roo
       'malm-proof',
       '--version',
     ]),
-    image,
+    { name: 'offline-readiness', operation: id, image },
   );
   expect.assert(spec !== null && typeof spec === 'object' && !Array.isArray(spec));
   const host = containerHostSchema.parse(spec['HostConfig']);

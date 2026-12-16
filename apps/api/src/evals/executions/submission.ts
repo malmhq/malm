@@ -210,7 +210,11 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
       (id, execution_id, org_id, kind, request, resources, request_sha256)
       VALUES (${body.request_id}::uuid, ${id}::uuid, ${org.id}::uuid, 'submit',
         ${JSON.stringify(work)}::jsonb, ${JSON.stringify(resources)}::jsonb, ${hash})`);
-    return recordAdmittedExecution(client, org.id, evaluationId, id);
+    return recordAdmittedExecution(client, {
+      org_id: org.id,
+      evaluation_id: evaluationId,
+      execution_id: id,
+    });
   });
 };
 

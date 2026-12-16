@@ -7,15 +7,15 @@ import {
   type PluginFormat,
 } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
+import { projectLines } from './build-lines.ts';
 import { npmIsolationFlags } from './npm-isolation.ts';
+import { quote } from './shell-quote.ts';
 
 /** Where the sandbox keeps the install script and the uploaded files. */
 export const INSTALL_DIRECTORY = '/opt/malm/install';
 export const UPLOAD_DIRECTORY = `${INSTALL_DIRECTORY}/upload`;
 /** The file the sandbox executes; every trial runs it as root before the agent starts. */
 export const INSTALL_SCRIPT_NAME = 'install.sh';
-
-const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
  * The trial's own secret names a setup step may read. An agent's credential is
@@ -143,66 +143,88 @@ const executableLines = (command: string, from: string) => [
   `ln -sf /opt/malm/candidate-bin/${executableName.parse(command)} /usr/local/bin/${executableName.parse(command)}`,
 ];
 
-const projectLines = (
-  build: NonNullable<Extract<EvalSource, { kind: 'git-repository' }>['build']>,
-  command: string,
-) => {
-  const project = `${UPLOAD_DIRECTORY}/project`;
-  const executable = executableName.parse(command);
-  if (build.kind === 'node') {
-    const manager = build.package_manager;
-    const packageManager =
-      manager === 'pnpm' ? ['npm install --global --ignore-scripts pnpm@11.21.0'] : [];
-    return [
-      `cd ${project}`,
-      ...packageManager,
-      `test -f ${manager === 'npm' ? 'package-lock.json' : 'pnpm-lock.yaml'}`,
-      manager === 'npm' ? 'npm ci --no-audit --no-fund' : 'pnpm install --frozen-lockfile',
-      ...(build.script
-        ? [manager === 'npm' ? `npm run ${quote(build.script)}` : `pnpm run ${quote(build.script)}`]
-        : []),
-      'mkdir -p /opt/malm/package',
-      'npm pack --ignore-scripts --pack-destination /opt/malm/package',
-      'npm install --global --foreground-scripts --no-audit --no-fund /opt/malm/package/*.tgz',
-    ];
+type SourceLines = { lines: string[]; command?: string };
+type RegistrySource = Extract<EvalSource, { kind: 'npm' | 'pypi' | 'go' | 'cargo' }>;
+
+const requireCommand = (command: string | undefined, message: string) => {
+  if (!command) {
+    throw new Error(message);
   }
-  if (build.kind === 'python') {
-    if (build.executable !== command) {
-      throw new Error(
-        'source.build.executable must match the configured CLI or stdio MCP command.',
-      );
-    }
-    return [
-      'python3 -m venv /opt/malm/candidate-python',
-      `/opt/malm/candidate-python/bin/python -m pip --isolated install --index-url https://pypi.org/simple ${project}`,
-      'chmod -R a+rX /opt/malm/candidate-python',
-      `ln -sf /opt/malm/candidate-python/bin/${executable} /usr/local/bin/${executable}`,
-    ];
-  }
-  if (build.executable !== command) {
-    throw new Error('source.build.executable must match the configured CLI or stdio MCP command.');
-  }
-  return [
-    `cd ${project}`,
-    ...build.commands.map(
-      ({ command: executableCommand, args }) =>
-        `${quote(executableCommand)}${args.length ? ` ${args.map(quote).join(' ')}` : ''}`,
-    ),
-    `test -f ${quote(build.output)}`,
-    `install -m 0555 ${project}/${quote(build.output)} /opt/malm/candidate-bin/${executable}`,
-    `ln -sf /opt/malm/candidate-bin/${executable} /usr/local/bin/${executable}`,
-  ];
+  return command;
 };
 
-const sourceLines = (input: InstallPlanInput): { lines: string[]; command?: string } => {
+const registryLines = (source: RegistrySource, command: string | undefined): SourceLines => {
+  switch (source.kind) {
+    case 'npm':
+      return { lines: npmLines(source), command: command ?? '' };
+    case 'pypi': {
+      const required = requireCommand(
+        command,
+        'Python package installation requires a CLI or stdio MCP command.',
+      );
+      return { lines: pypiLines(source, required), command: required };
+    }
+    case 'go': {
+      const required = requireCommand(
+        command,
+        'Go package installation requires a CLI or stdio MCP command.',
+      );
+      return { lines: goLines(source), command: required };
+    }
+    case 'cargo': {
+      const required = requireCommand(
+        command,
+        'Rust crate installation requires a CLI or stdio MCP command.',
+      );
+      return { lines: cargoLines(source, required), command: required };
+    }
+  }
+};
+
+const gitSourceLines = (
+  input: InstallPlanInput,
+  source: Extract<EvalSource, { kind: 'git-repository' }>,
+  command: string | undefined,
+): SourceLines => {
+  if (!input.project) {
+    throw new Error('A Git project must be staged before installation.');
+  }
+  if (!source.build) {
+    throw new Error('A Git command source requires source.build; a plugin loads packaged files.');
+  }
+  const required = requireCommand(command, 'A Git build requires a CLI or stdio MCP command.');
+  return {
+    lines: projectLines(source.build, required, `${UPLOAD_DIRECTORY}/project`),
+    command: required,
+  };
+};
+
+const installSourceLines = (
+  input: InstallPlanInput,
+  source: EvalSource,
+  command: string | undefined,
+): SourceLines => {
+  if (source.kind === 'marketplace') {
+    throw new Error('A marketplace source only loads plugins.');
+  }
+  if (source.kind === 'local' || source.kind === 'download') {
+    if (!input.executable || !command) {
+      throw new Error('A local or downloaded source requires its staged executable and command.');
+    }
+    return { lines: executableLines(command, `${UPLOAD_DIRECTORY}/candidate.bin`), command };
+  }
+  if (source.kind === 'git-repository') {
+    return gitSourceLines(input, source, command);
+  }
+  return registryLines(source, command);
+};
+
+const interfaceCommand = (target: EvalConfig['interface']) =>
+  target.kind === 'cli' || target.kind === 'mcp-stdio' ? target.command : undefined;
+
+const sourceLines = (input: InstallPlanInput): SourceLines => {
   const { config } = input;
   const target = config.interface;
-  const command =
-    target.kind === 'cli'
-      ? target.command
-      : target.kind === 'mcp-stdio'
-        ? target.command
-        : undefined;
   if (target.kind === 'plugin' && input.project) {
     return { lines: pluginLines(config, input.project) };
   }
@@ -215,49 +237,7 @@ const sourceLines = (input: InstallPlanInput): { lines: string[]; command?: stri
   if (target.kind === 'plugin') {
     throw new Error('A plugin install requires its staged project folder.');
   }
-  const { source } = config;
-  switch (source.kind) {
-    case 'npm':
-      return { lines: npmLines(source), command: command ?? '' };
-    case 'pypi':
-      if (!command) {
-        throw new Error('Python package installation requires a CLI or stdio MCP command.');
-      }
-      return { lines: pypiLines(source, command), command };
-    case 'go':
-      if (!command) {
-        throw new Error('Go package installation requires a CLI or stdio MCP command.');
-      }
-      return { lines: goLines(source), command };
-    case 'cargo':
-      if (!command) {
-        throw new Error('Rust crate installation requires a CLI or stdio MCP command.');
-      }
-      return { lines: cargoLines(source, command), command };
-    case 'local':
-    case 'download':
-      if (!input.executable || !command) {
-        throw new Error('A local or downloaded source requires its staged executable and command.');
-      }
-      return {
-        lines: executableLines(command, `${UPLOAD_DIRECTORY}/candidate.bin`),
-        command,
-      };
-    case 'git-repository': {
-      if (!input.project) {
-        throw new Error('A Git project must be staged before installation.');
-      }
-      if (source.build) {
-        if (!command) {
-          throw new Error('A Git build requires a CLI or stdio MCP command.');
-        }
-        return { lines: projectLines(source.build, command), command };
-      }
-      throw new Error('A Git command source requires source.build; a plugin loads packaged files.');
-    }
-    case 'marketplace':
-      throw new Error('A marketplace source only loads plugins.');
-  }
+  return installSourceLines(input, config.source, interfaceCommand(target));
 };
 
 /** The recorder wrap: keep the installed executable and put the recorder at its path. */

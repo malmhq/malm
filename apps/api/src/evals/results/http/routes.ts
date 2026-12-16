@@ -57,9 +57,7 @@ const readParentRow = (
   routes.withTenant(request, (client, org) =>
     readControllerExecutionResultRow(
       client,
-      org.id,
-      pinned.evaluationId,
-      pinned.executionId,
+      { org: org.id, evaluation: pinned.evaluationId, execution: pinned.executionId },
       pinned.baseline,
     ),
   );
@@ -140,9 +138,7 @@ const loadExecutionResult = (routes: ResultRoutes, request: ResultRequest, histo
       if (!historical) {
         const parent = await readControllerExecutionResultRow(
           client,
-          org.id,
-          params.evaluationId,
-          params.executionId,
+          { org: org.id, evaluation: params.evaluationId, execution: params.executionId },
           baseline,
         );
         if (parent) {
@@ -168,7 +164,11 @@ const readExecutionResultCheckpoint = (
   signal: AbortSignal,
 ) =>
   row.kind === 'parent'
-    ? readControllerExecutionCheckpoint(routes.store, routes.bucket, row.value, signal)
+    ? readControllerExecutionCheckpoint(
+        { store: routes.store, bucket: routes.bucket },
+        row.value,
+        signal,
+      )
     : readControllerResultCheckpoint(
         { store: routes.store, bucket: routes.bucket },
         row.value,
@@ -288,13 +288,10 @@ const resultPageRoute = (routes: ResultRoutes) => {
       }
       const transfer = requestTransferSignal(request, reply);
       try {
-        const page = await readControllerResultPage(
-          store,
-          bucket,
-          row,
-          query.cursor,
-          transfer.signal,
-        );
+        const page = await readControllerResultPage({ store, bucket }, row, {
+          cursor: query.cursor,
+          signal: transfer.signal,
+        });
         return await privateJson(reply).send({ checkpoint_sha256: row.ref.sha256, page });
       } finally {
         transfer.close();

@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import { ApiError, type Actor, type Organization } from '@malm/contracts';
 import type { Database, Transaction } from '../database/connection.ts';
-import { inOrganization } from '../database/client.ts';
+import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import type { createTelemetry } from '../observability/telemetry.ts';
 import { orgParamsSchema, routeAccessSchema } from './request.schema.ts';
 import type { RequestContext } from './request-context.ts';
@@ -18,7 +18,7 @@ export const tenantScope =
       throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'An organization API key is required.');
     }
     return telemetry.run('database.organization', context.spans.get(request)?.span, () =>
-      inOrganization(
+      (request.method === 'GET' ? inOrganization : inOrganizationWrite)(
         pool,
         principal,
         async (client, org) => {
@@ -39,7 +39,6 @@ export const tenantScope =
           }
           return work(client, org, principal.actor);
         },
-        request.method !== 'GET',
       ),
     );
   };

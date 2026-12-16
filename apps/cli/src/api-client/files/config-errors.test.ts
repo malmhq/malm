@@ -202,7 +202,12 @@ test.each(cases)('$name is actionable locally and through the API', async ({ con
     fields,
   });
   expect(
-    apiErrorResponse(schemaError(config), 400, 'INVALID_REQUEST', 'request-1', false).error.details,
+    apiErrorResponse(schemaError(config), {
+      status: 400,
+      code: 'INVALID_REQUEST',
+      requestId: 'request-1',
+      safeRead: false,
+    }).error.details,
   ).toStrictEqual({ fields });
 });
 
@@ -212,7 +217,12 @@ test('a nested plain union expands to its closest branch', () => {
     throw new Error('Expected the invalid configuration to be rejected.');
   }
   expect(
-    apiErrorResponse(result.error, 400, 'INVALID_REQUEST', 'request-1', false).error.details,
+    apiErrorResponse(result.error, {
+      status: 400,
+      code: 'INVALID_REQUEST',
+      requestId: 'request-1',
+      safeRead: false,
+    }).error.details,
   ).toStrictEqual({
     fields: [{ path: ['c'], code: 'invalid_value', message: 'Invalid input: expected 1 | 2' }],
   });
@@ -224,7 +234,12 @@ test('a merged literal union keeps a shared custom message', () => {
     throw new Error('Expected the invalid configuration to be rejected.');
   }
   expect(
-    apiErrorResponse(result.error, 400, 'INVALID_REQUEST', 'request-1', false).error.details,
+    apiErrorResponse(result.error, {
+      status: 400,
+      code: 'INVALID_REQUEST',
+      requestId: 'request-1',
+      safeRead: false,
+    }).error.details,
   ).toStrictEqual({
     fields: [{ path: [], code: 'invalid_value', message: 'Choose a supported number.' }],
   });
@@ -237,13 +252,12 @@ test('a large issue set is capped below the CLI response budget', () => {
   for (let index = 0; index < 17; index += 1) {
     env[`K${String(index)}`] = 123;
   }
-  const response = apiErrorResponse(
-    schemaError(withEnv(env)),
-    400,
-    'INVALID_REQUEST',
-    'request-1',
-    false,
-  );
+  const response = apiErrorResponse(schemaError(withEnv(env)), {
+    status: 400,
+    code: 'INVALID_REQUEST',
+    requestId: 'request-1',
+    safeRead: false,
+  });
   const fields = Array.from({ length: 16 }, (_unused, index) => ({
     path: ['env', `K${String(index)}`],
     code: 'invalid_type',
@@ -260,13 +274,12 @@ test('a very large issue set still fits the CLI response budget', () => {
   for (let index = 0; index < 300; index += 1) {
     env[`K${String(index)}`] = 123;
   }
-  const response = apiErrorResponse(
-    schemaError(withEnv(env)),
-    400,
-    'INVALID_REQUEST',
-    'request-1',
-    false,
-  );
+  const response = apiErrorResponse(schemaError(withEnv(env)), {
+    status: 400,
+    code: 'INVALID_REQUEST',
+    requestId: 'request-1',
+    safeRead: false,
+  });
   expect(response.error.details).toMatchObject({ truncated: true, omitted: 284 });
   expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(64 * 1024);
 });

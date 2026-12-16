@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { CliError } from '../errors.ts';
 import { serverError } from './failures.ts';
@@ -23,7 +24,7 @@ export const readServerImages = async (packageRoot: string): Promise<ServerImage
   }
   let manifest: ServerImages;
   try {
-    manifest = serverImagesSchema.parse(JSON.parse(contents));
+    manifest = serverImagesSchema.parse(parseJson(contents));
   } catch {
     throw serverError(
       'SERVER_IMAGES_INVALID',

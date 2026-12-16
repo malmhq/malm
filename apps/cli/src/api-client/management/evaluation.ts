@@ -88,6 +88,18 @@ const pickOrigin = (named: string[], localOrigin: string | undefined, configName
   });
 };
 
+// The lock keeps resolved origins, so match the resolved spelling of a named local server.
+const namedOrigin = async (account: AccountScope) => {
+  const named = account.apiOrigin ?? process.env['MALM_API_ORIGIN'];
+  if (named === undefined) {
+    return undefined;
+  }
+  return resolveApiOrigin({
+    apiOrigin: named,
+    allowLoopbackHttp: account.allowLoopbackHttp ?? false,
+  }).catch(() => named);
+};
+
 const selectRetained = async (
   path: string,
   account: AccountScope,
@@ -95,15 +107,7 @@ const selectRetained = async (
 ) => {
   const configName = basename(path);
   const { entries, pendingOperation } = retained;
-  // The lock keeps resolved origins, so match the resolved spelling of a named local server.
-  const named = account.apiOrigin ?? process.env['MALM_API_ORIGIN'];
-  const explicitOrigin =
-    named === undefined
-      ? undefined
-      : await resolveApiOrigin({
-          apiOrigin: named,
-          allowLoopbackHttp: account.allowLoopbackHttp ?? false,
-        }).catch(() => named);
+  const explicitOrigin = await namedOrigin(account);
   const namedOrigins = pendingOperation
     ? [pendingOperation.origin]
     : [

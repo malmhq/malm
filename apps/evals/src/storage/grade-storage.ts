@@ -47,7 +47,9 @@ export const readGrades = async (
   const sources = await Promise.all(
     files
       .filter((file) => file.endsWith('.json'))
-      .map((file) => readEvidenceJson(directory, join(folder, file), gradeSchema, active)),
+      .map((file) =>
+        readEvidenceJson(directory, join(folder, file), { schema: gradeSchema, active: active }),
+      ),
   );
   const valid = sources
     .filter((source) => source.status === 'available')

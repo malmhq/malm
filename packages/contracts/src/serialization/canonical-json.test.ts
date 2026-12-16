@@ -5,6 +5,7 @@ import {
   parseJson,
   sameJson,
   toJsonValue,
+  tryParseJson,
   type JsonValue,
 } from './canonical-json.ts';
 import { jsonInputSchema } from './canonical-json.schema.ts';
@@ -276,4 +277,10 @@ test('plain objects, null-prototype objects, arrays and finite numbers still cop
 test('sameJson compares canonical JSON regardless of key order or undefined entries', () => {
   expect(sameJson({ a: 1, b: [2] }, { b: [2], a: 1, c: undefined })).toBe(true);
   expect(sameJson({ a: 1 }, { a: 2 })).toBe(false);
+});
+
+test('tryParseJson returns the value for valid JSON and undefined otherwise', () => {
+  expect(tryParseJson('{"a":[1,null]}')).toStrictEqual({ a: [1, null] });
+  expect(tryParseJson('{nope')).toBeUndefined();
+  expect(tryParseJson('')).toBeUndefined();
 });

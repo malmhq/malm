@@ -97,9 +97,9 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
         model: 'fixture-model',
         auth: { kind: 'api-key', key_env: 'TEST_KEY' },
       },
-      'fixture-secret',
-      output,
       {
+        credential: 'fixture-secret',
+        outputDirectory: output,
         prepareRuntime: () =>
           Promise.resolve({
             image_id: 'fixture',
@@ -162,8 +162,7 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
           model: 'fixture-model',
           auth: { kind: 'api-key', key_env: 'TEST_KEY' },
         },
-        'fixture-secret',
-        output,
+        { credential: 'fixture-secret', outputDirectory: output },
       ),
     ).rejects.toThrow(/EEXIST/u);
     await expect(

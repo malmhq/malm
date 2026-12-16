@@ -1,8 +1,8 @@
 import type { z } from 'zod';
-import { ApiError } from '@malm/contracts';
 import type { workerCheckpointSchema } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { workerExecutionRowSchema } from '../../worker.schema.ts';
+import { trialCheckpointIncomplete } from '../../../trial-checkpoint-errors.ts';
 
 export type NativeFilesInput = {
   store: ObjectStore;
@@ -32,11 +32,7 @@ export const readNativeFile = async <T extends z.ZodType>(
 ) => {
   const file = manifest.files.find((item) => item.path === path);
   if (!file || file.bytes > 1024 ** 2) {
-    throw new ApiError(
-      409,
-      'TRIAL_CHECKPOINT_INCOMPLETE',
-      'Required checkpoint metadata is missing or oversized.',
-    );
+    throw trialCheckpointIncomplete('Required checkpoint metadata is missing or oversized.');
   }
   return store.readJson({ bucket, key: `${prefix}/objects/${file.sha256}` }, schema, {
     maxBytes: 1024 ** 2,

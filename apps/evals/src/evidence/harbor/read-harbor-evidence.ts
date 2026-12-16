@@ -12,25 +12,22 @@ export const readHarborEvidence = async (
 ) => {
   const resultPath = join(trialPath, harborEvidenceLayout.result);
   const [result, taskTrajectory, taskArtifacts, debriefArtifacts] = await Promise.all([
-    readEvidenceJson(executionDirectory, resultPath, harborResultSchema, active),
-    readEvidenceJson(
-      executionDirectory,
-      join(trialPath, harborEvidenceLayout.taskTrajectory),
-      harborTrajectorySchema,
-      active,
-    ),
-    readEvidenceJson(
-      executionDirectory,
-      join(trialPath, harborEvidenceLayout.taskArtifacts),
-      harborArtifactManifestSchema,
-      active,
-    ),
-    readEvidenceJson(
-      executionDirectory,
-      join(trialPath, harborEvidenceLayout.debriefArtifacts),
-      harborArtifactManifestSchema,
-      active,
-    ),
+    readEvidenceJson(executionDirectory, resultPath, {
+      schema: harborResultSchema,
+      active: active,
+    }),
+    readEvidenceJson(executionDirectory, join(trialPath, harborEvidenceLayout.taskTrajectory), {
+      schema: harborTrajectorySchema,
+      active: active,
+    }),
+    readEvidenceJson(executionDirectory, join(trialPath, harborEvidenceLayout.taskArtifacts), {
+      schema: harborArtifactManifestSchema,
+      active: active,
+    }),
+    readEvidenceJson(executionDirectory, join(trialPath, harborEvidenceLayout.debriefArtifacts), {
+      schema: harborArtifactManifestSchema,
+      active: active,
+    }),
   ]);
   return {
     result,
@@ -62,7 +59,10 @@ export const readHarborTrajectory = async (
   path: string,
   active = false,
 ) => {
-  const source = await readEvidenceJson(executionDirectory, path, harborTrajectorySchema, active);
+  const source = await readEvidenceJson(executionDirectory, path, {
+    schema: harborTrajectorySchema,
+    active: active,
+  });
   if (source.status !== 'available') {
     return source;
   }
