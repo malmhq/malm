@@ -66,6 +66,13 @@ export const cliErrors = {
       hint: 'Check that the file exists and contains valid JSON.',
       details: { filename },
     }),
+  planLoginUnreadable: (path: string, cause: string | undefined): CliError =>
+    new CliError({
+      code: 'AI_PROVIDER_SECRET_FAILED',
+      message: `A saved plan login could not be read from ${path}`,
+      hint: 'Check that the path exists and that your user can read it, then retry.',
+      details: { path, cause: cause ?? 'unknown' },
+    }),
   updateFailed: (stage: 'package_update' | 'updated_cli'): CliError =>
     new CliError({
       code: 'UPDATE_FAILED',

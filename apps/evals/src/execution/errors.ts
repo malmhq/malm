@@ -2,6 +2,8 @@ import { redactSecrets, type RuntimeValue } from '@malm/contracts';
 import { runErrorSchema, type ExecutionError } from '@malm/eval-contracts';
 import { messageOnlyErrorSchema, systemCodeErrorSchema, type EvalStage } from './errors.schema.ts';
 
+export type FailureDetail = EvaluationError['detail'];
+
 export class EvaluationError extends Error {
   readonly detail: ExecutionError;
 
@@ -15,9 +17,10 @@ export class EvaluationError extends Error {
       originalFailure?: ExecutionError | undefined;
       secondaryErrors?: ExecutionError[];
       cancelled?: boolean;
+      cause?: unknown;
     } = {},
   ) {
-    super(detail.message);
+    super(detail.message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'EvaluationError';
     this.detail = runErrorSchema.parse(detail);
     this.originalFailure = options.originalFailure;
@@ -53,7 +56,13 @@ export const describeExecutionError = (
   fallback: ExecutionError,
 ): ExecutionError => {
   if (error instanceof EvaluationError) {
-    return error.detail;
+    const { detail } = error;
+    const context = { ...fallback.context, ...detail.context };
+    return {
+      ...detail,
+      message: redactSecrets(detail.message, []).slice(0, 4096),
+      ...(Object.keys(context).length > 0 ? { context } : {}),
+    };
   }
   const systemCode =
     error instanceof Error ? systemCodeErrorSchema.safeParse(error).data?.code : undefined;

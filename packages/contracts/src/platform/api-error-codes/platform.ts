@@ -48,6 +48,10 @@ export const platformErrorCodes = {
   },
   ORG_OAUTH_TOKEN_INVALID: { status: 401, meaning: 'The OAuth token is invalid or expired.' },
   ORG_SUSPENDED: { status: 403, meaning: 'The organization is suspended.' },
+  OUTBOUND_DESTINATION_NOT_PERMITTED: {
+    status: 400,
+    meaning: 'An outbound HTTPS destination is not a permitted public address.',
+  },
   PAYLOAD_TOO_LARGE: { status: 413, meaning: 'The request body exceeds the size the API accepts.' },
   PUBLICATION_APPROVAL_CONFLICT: {
     status: 409,

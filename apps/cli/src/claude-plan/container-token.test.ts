@@ -1,9 +1,13 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { readClaudeContainerToken, saveClaudeContainerToken } from './container-token.ts';
+import {
+  readClaudeContainerToken,
+  saveClaudeContainerToken,
+  tokenFileExists,
+} from './container-token.ts';
 
 const token = `sk-ant-oat01-${'a'.repeat(80)}-container-token-sentinel`;
 
@@ -113,4 +117,15 @@ test.each([
     code: 'AI_PROVIDER_TOKEN_INVALID',
   });
   await expect(stat(tokenPath())).rejects.toThrow();
+});
+
+test('a missing token file is reported as absent', async () => {
+  expect(await tokenFileExists('default')).toBe(false);
+});
+
+test('an unreadable token location surfaces instead of reading as absent', async () => {
+  await writeFile(join(home, 'agents'), 'not a directory');
+  await expect(tokenFileExists('default')).rejects.toMatchObject({
+    code: 'AI_PROVIDER_SECRET_FAILED',
+  });
 });

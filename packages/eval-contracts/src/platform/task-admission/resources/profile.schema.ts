@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { z } from 'zod';
 import type { executionResourcesSchema } from '../../execution.schema.ts';
 
@@ -37,7 +38,7 @@ export const createTaskEnforcement = (resources: z.infer<typeof executionResourc
     Math.floor((resources.pids - processLimits.pids) / mainLimits.pids),
   );
   if (concurrency < 1) {
-    throw new Error('Accepted resources cannot support the bounded task profile.');
+    throw new InvariantError('Accepted resources cannot support the bounded task profile.');
   }
   return taskEnforcementSchema.parse({
     protocol: 'split_v1',
@@ -53,7 +54,7 @@ export const validateTaskEnforcement = (
 ) => {
   const parsed = taskEnforcementSchema.parse(profile);
   if (parsed.effective_concurrency !== createTaskEnforcement(resources).effective_concurrency) {
-    throw new Error('Task enforcement differs from the accepted resource allowance.');
+    throw new InvariantError('Task enforcement differs from the accepted resource allowance.');
   }
   return parsed;
 };

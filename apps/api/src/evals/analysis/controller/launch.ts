@@ -15,6 +15,7 @@ import { removePlanLogin } from '../../executions/controller/plan-login.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
 import { deliveredModelKey } from '../../executions/controller/runtime/provider-runtime.ts';
+import { InvariantError } from '@malm/contracts';
 
 const analysisModel = async (job: AnalysisJob, { anchor }: PreparedAnalysis) =>
   controllerModelCredential({
@@ -90,7 +91,7 @@ const executeAnalyst = async (
     controllerHostProof(job.config, { mode: 'local', unit: job.unit });
     const output = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
     if (!output) {
-      throw new Error(
+      throw new InvariantError(
         `The analyst left no output (exit ${String(child.code)}). ${child.stderr.slice(-1500)}`,
       );
     }

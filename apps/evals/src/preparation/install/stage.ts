@@ -1,8 +1,11 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
+import { sourceErrors } from '../source-errors.ts';
+import { InvariantError, sha256 } from '@malm/contracts';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { extract } from 'tar';
-import { sha256 } from '@malm/contracts';
 import type { EvalConfig, EvalSource, ProviderPreparationSandbox } from '@malm/eval-contracts';
 import { sandboxPlatform } from '../runtime/build-image.ts';
 import { inspectLinuxExecutable } from '../sources/native-executable/inspect-linux-executable.ts';
@@ -55,13 +58,11 @@ const optionalCommand = (config: EvalConfig) =>
 const commandOf = (config: EvalConfig) => {
   const raw = optionalCommand(config);
   if (!raw) {
-    throw new Error('This source needs a CLI or stdio MCP command.');
+    throw new EvaluationError(preparationErrors.sourceCommandRequired());
   }
   const parsed = commandNameSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(
-      'Set the interface command to a single executable name, such as my-cli. Malm installs the interface under that name; do not use an absolute path or a shell command.',
-    );
+    throw new EvaluationError(preparationErrors.commandNameInvalid());
   }
   return parsed.data;
 };
@@ -72,9 +73,7 @@ const readExecutableBytes = async (input: StageInput, source: NativeSource) => {
   const hosted = currentPreparationDocker();
   if (source.kind === 'local') {
     return readFile(resolve(input.evaluationDirectory, source.path)).catch(() => {
-      throw new Error(
-        'The local executable cannot be read. Check source.path relative to eval.json and file permissions, then retry setup.',
-      );
+      throw new EvaluationError(sourceErrors.localExecutableUnreadable());
     });
   }
   return hosted
@@ -86,16 +85,14 @@ const readExecutableBytes = async (input: StageInput, source: NativeSource) => {
 const stageExecutable = async (input: StageInput): Promise<StagedExecutable> => {
   const source = input.config.source;
   if (source?.kind !== 'local' && source?.kind !== 'download') {
-    throw new Error('A native source is required.');
+    throw new InvariantError('A native source is required.');
   }
   const command = commandOf(input.config);
   const hosted = currentPreparationDocker();
   const bytes = await readExecutableBytes(input, source);
   const checksum = createHash('sha256').update(bytes).digest('hex');
   if (source.kind === 'download' && checksum !== source.sha256) {
-    throw new Error(
-      'Downloaded executable SHA-256 does not match source.sha256. Nothing was installed. Verify the release URL and checksum from the publisher; do not replace the checksum merely to bypass this check.',
-    );
+    throw new EvaluationError(sourceErrors.checksumMismatch());
   }
   inspectLinuxExecutable(bytes, sandboxPlatform(input.provider));
   hosted?.signal.throwIfAborted();
@@ -114,7 +111,7 @@ type GitSource = Extract<EvalSource, { kind: 'git-repository' | 'marketplace' }>
 const requireGitSource = (config: EvalConfig): GitSource => {
   const source = config.source;
   if (source?.kind !== 'git-repository' && source?.kind !== 'marketplace') {
-    throw new Error('A pinned Git source is required.');
+    throw new InvariantError('A pinned Git source is required.');
   }
   return source;
 };
@@ -146,7 +143,7 @@ const stageGitProject = async (input: StageInput) => {
     project,
   );
   if (config.interface.kind !== 'plugin' && source.kind === 'git-repository' && !source.build) {
-    throw new Error('A Git command source requires source.build.');
+    throw new EvaluationError(preparationErrors.gitCommandSourceNeedsBuildShort());
   }
   return {
     project: stagedProject(config, project),
@@ -160,7 +157,7 @@ const stageNpmPlugin = async (input: StageInput) => {
   const config = input.config;
   const source = config.source;
   if (source?.kind !== 'npm' || config.interface.kind !== 'plugin') {
-    throw new Error('An npm plugin source is required.');
+    throw new InvariantError('An npm plugin source is required.');
   }
   await packNpmPackage({ config, preparationDirectory: input.preparationDirectory });
   const archive = join(input.preparationDirectory, 'candidate.tgz');
@@ -183,12 +180,10 @@ const extractPluginArchive = async (archive: string, project: string) => {
     strict: true,
     filter: (_path, entry) => {
       if (!('type' in entry) || !['File', 'Directory'].includes(entry.type)) {
-        throw new Error(
-          'Plugin archives must contain regular files and directories; links are not supported.',
-        );
+        throw new EvaluationError(preparationErrors.pluginArchiveLink());
       }
       if (!_path.startsWith('package/') || _path.split('/').includes('..')) {
-        throw new Error('Plugin archive paths must remain inside package/.');
+        throw new EvaluationError(preparationErrors.pluginArchivePathEscape());
       }
       return true;
     },
@@ -200,7 +195,7 @@ const stageLocalPlugin = async (input: StageInput) => {
   const config = input.config;
   const source = config.source;
   if (source?.kind !== 'local') {
-    throw new Error('A local plugin source is required.');
+    throw new InvariantError('A local plugin source is required.');
   }
   const project = join(input.preparationDirectory, 'project');
   const snapshot = await snapshotProject(
@@ -219,7 +214,7 @@ const inspectedPlugin = async (
   path: string,
 ): Promise<Awaited<ReturnType<typeof inspectPlugin>>> => {
   if (config.interface.kind !== 'plugin') {
-    throw new Error('A plugin project requires a plugin interface.');
+    throw new EvaluationError(preparationErrors.pluginInterfaceRequired());
   }
   const plugin = await inspectPlugin(path, config.interface);
   requirePluginCompatibility(config.agents.trials, plugin.format);
@@ -273,9 +268,7 @@ const stageGitSource = async (input: StageInput): Promise<StagedSource> => {
 
 const unsourced = (config: EvalConfig, command: string | undefined): StagedSource => {
   if (config.interface.kind === 'plugin') {
-    throw new Error(
-      'A plugin evaluation requires a source: a pinned npm package, Git commit, marketplace plugin or local folder.',
-    );
+    throw new EvaluationError(preparationErrors.pluginSourceRequired());
   }
   return {
     identity: {

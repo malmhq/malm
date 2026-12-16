@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import type { getExecutionTrials } from '../execution/enumerate-trials.ts';
 import type { readExecutionRecord } from '../storage/execution-storage.ts';
 import type { readResultTrials } from './selection/read.ts';
@@ -13,9 +15,7 @@ const assertSavedTrialsExpected = (savedTrials: SavedTrials, expectedTrials: Exp
       (trial) => !expectedTrials.some((expected) => expected.trial_id === trial.trial_id),
     )
   ) {
-    throw new Error(
-      'The execution has duplicate or unexpected trial records. Restore the saved trial records before summarizing trials.',
-    );
+    throw new EvaluationError(resultsErrors.trialRecordsUnexpected());
   }
 };
 
@@ -40,9 +40,7 @@ const assertIdentitiesMatch = (
       trial.coding_agent_index !== expected.coding_agent_index ||
       trial.repetition !== expected.repetition
     ) {
-      throw new Error(
-        'A trial identity does not match the scheduled scenario, agent and repetition. Restore the original trial record before reading results.',
-      );
+      throw new EvaluationError(resultsErrors.trialIdentityDiffersSchedule());
     }
   }
 };

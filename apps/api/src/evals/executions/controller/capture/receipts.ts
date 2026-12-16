@@ -97,11 +97,11 @@ export const readTrialReleaseReceipt = async (pool: Database, value: ControllerS
     !evidence ||
     releasedEvidenceDiffers(evidence, state, scope)
   ) {
-    throw new ApiError(
-      409,
-      'TRIAL_RELEASE_CONFLICT',
-      'Released capture differs from its original evidence authority.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'TRIAL_RELEASE_CONFLICT',
+      message: 'Released capture differs from its original evidence authority.',
+    });
   }
   return {
     capture: state,
@@ -116,7 +116,11 @@ export const readTrialReleaseReceipt = async (pool: Database, value: ControllerS
 export const acknowledgeTrialReleaseReceipt = async (pool: Database, scope: ControllerScope) => {
   const released = await readTrialReleaseReceipt(pool, scope);
   if (!released) {
-    throw new ApiError(409, 'TRIAL_RELEASE_CONFLICT', 'Original release is not committed.');
+    throw new ApiError({
+      status: 409,
+      code: 'TRIAL_RELEASE_CONFLICT',
+      message: 'Original release is not committed.',
+    });
   }
   if (!released.capture.release_receipt_pending) {
     return;

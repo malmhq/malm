@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { evidenceErrors } from '../errors.ts';
 import { createHash } from 'node:crypto';
 import { v4 as randomUUID } from 'uuid';
 import type { Stats } from 'node:fs';
@@ -170,9 +172,7 @@ const visit = async (packaging: Packaging, path: string, role: Role): Promise<vo
   }
   packaging.visited.add(path);
   if (packaging.sources.length >= maximumSources) {
-    throw new Error(
-      'Evidence source count exceeds the supported snapshot budget; no partial snapshot was published.',
-    );
+    throw new EvaluationError(evidenceErrors.evidenceSourceCountExceeded());
   }
   const subject = { path, role };
   const inspected = await inspectSource(packaging, subject);
@@ -284,9 +284,7 @@ export const packageReviewEvidence = async (input: ReviewEvidenceInput) => {
       Buffer.from(JSON.stringify(scenario, null, 2)),
     );
     if (packaging.sources[0]?.status !== 'available') {
-      throw new Error(
-        'The original task could not be packaged within the supported evidence budget.',
-      );
+      throw new EvaluationError(evidenceErrors.originalTaskBudgetExceeded());
     }
     await visitTrialEvidence(packaging, input, { trial, handoff, scenario });
     return await publishSnapshot(packaging, input, {

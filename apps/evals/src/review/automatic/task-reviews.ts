@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { v4 as randomUUID } from 'uuid';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -42,7 +43,7 @@ const selectTaskReviews = (input: TaskReviewInput, trial: TrialRecord, scenario:
   const { run } = input;
   const task = run.record.config.agents.trials[trial.coding_agent_index];
   if (!task) {
-    throw new Error('The task handoff is incomplete.');
+    throw new InvariantError('The task handoff is incomplete.');
   }
   const config = {
     ...run.record.config,
@@ -163,7 +164,7 @@ const captureTask = async (
   const { run, signal } = input;
   const scenario = run.record.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   if (!scenario || !trial.harbor_directory) {
-    throw new Error('The task handoff is incomplete.');
+    throw new InvariantError('The task handoff is incomplete.');
   }
   const selection = selectTaskReviews(input, trial, scenario);
   const state = initialState(selection, event, trial);

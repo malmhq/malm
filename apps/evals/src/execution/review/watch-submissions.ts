@@ -3,6 +3,8 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import type { ReviewExecutionInput } from './review-runtime.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { reviewFailures } from './errors.ts';
 
 /** Read only fixed filenames directly under the host-owned mount root. */
 export const watchReviewSubmissions = async <Result>(
@@ -35,12 +37,12 @@ export const watchReviewSubmissions = async <Result>(
       try {
         const metadata = await file.stat();
         if (!metadata.isFile() || metadata.size > 1024 * 1024) {
-          throw new Error('Review submission must be a regular file no larger than 1 MiB.');
+          throw new EvaluationError(reviewFailures.reviewSubmissionInvalidWatched);
         }
         const bytes = Buffer.alloc(metadata.size + 1);
         const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
         if (bytesRead !== metadata.size) {
-          throw new Error('Review submission changed while being read. Publish it atomically.');
+          throw new EvaluationError(reviewFailures.reviewSubmissionChanged);
         }
         await submissions.onSubmission(index, bytes.subarray(0, bytesRead).toString('utf8'));
         seen.add(index);

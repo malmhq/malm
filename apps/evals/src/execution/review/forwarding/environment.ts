@@ -1,6 +1,7 @@
 import type { ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { modelRouteForAgent, type EvalAgent } from '@malm/eval-contracts';
 import { forwardedReviewModelSchema, forwardedReviewNonceSchema } from './model.schema.ts';
+import { InvariantError } from '@malm/contracts';
 
 export const forwardedReviewerEnvironment = (reviewer: EvalAgent, base: string, nonce: string) => {
   modelRouteForAgent(reviewer);
@@ -24,7 +25,7 @@ export const parseForwardedReviewer = (
     return undefined;
   }
   if (!forwardedReviewNonceSchema.safeParse(input.credential).success) {
-    throw new Error('Forwarded review requires the assigned API-key nonce.');
+    throw new InvariantError('Forwarded review requires the assigned API-key nonce.');
   }
   modelRouteForAgent(input.reviewer);
   return forwardedReviewModelSchema.parse(input.forwardedModel);

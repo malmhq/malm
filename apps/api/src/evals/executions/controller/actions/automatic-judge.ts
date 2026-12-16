@@ -29,7 +29,11 @@ export type SavedActionHold = {
   owner: SavedActionOwner;
 };
 const stale = () =>
-  new ApiError(409, 'EXECUTION_OWNERSHIP_STALE', 'Preserve the original judge allocation.');
+  new ApiError({
+    status: 409,
+    code: 'EXECUTION_OWNERSHIP_STALE',
+    message: 'Preserve the original judge allocation.',
+  });
 
 export const automaticReviewResources = executionResourcesSchema.parse({
   concurrency: 1,

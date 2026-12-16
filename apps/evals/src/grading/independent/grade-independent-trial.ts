@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { z } from 'zod';
 import type { reviewStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
 import { v4 as randomUUID } from 'uuid';
@@ -44,7 +46,7 @@ const loadFrozenEvidence = async (
   try {
     const bytes = await readFile(await resolveEvidencePath(directory, references.checks.path));
     if (evidenceDigest(bytes) !== references.checks.sha256) {
-      throw new Error('Frozen checks changed.');
+      throw new EvaluationError(gradingErrors.frozenChecksChanged());
     }
     const frozen = frozenChecksSchema.parse(parseJson(bytes.toString('utf8')));
     if (
@@ -52,14 +54,14 @@ const loadFrozenEvidence = async (
       frozen.evidence_sha256 !== references.snapshot.sha256 ||
       !isDeepStrictEqual(frozen.checks.requirements, configuredRequirements(scenario))
     ) {
-      throw new Error('Frozen checks belong to different task inputs.');
+      throw new EvaluationError(gradingErrors.frozenChecksOtherInputs());
     }
     const manifest = await verifyReviewEvidence(
       await resolveEvidencePath(directory, references.snapshot.path),
       references.snapshot.sha256,
     );
     if (manifest.execution_id !== run.execution_id || manifest.trial_id !== trial.trial_id) {
-      throw new Error('The frozen manifest belongs to another trial.');
+      throw new EvaluationError(gradingErrors.frozenManifestOtherTrial());
     }
     context.limitations.push(...frozen.limitations);
     return {
@@ -220,7 +222,7 @@ const buildGrade = async (
     limitations: [...new Set(context.limitations)],
   });
   if (revision && Buffer.byteLength(JSON.stringify(grade, null, 2)) > 1024 ** 2) {
-    throw new Error('Assigned grade exceeds the hosted metadata limit.');
+    throw new EvaluationError(gradingErrors.gradeExceedsHostedLimit());
   }
   return grade;
 };
@@ -231,7 +233,7 @@ export const gradeIndependent = async (input: IndependentGrading) => {
   const revision = pinnedRevision(input.revision);
   const scenario = run.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   if (!scenario) {
-    throw new Error('Independent grading requires the saved independent policy and scenario.');
+    throw new EvaluationError(gradingErrors.independentPolicyMissing());
   }
   const source = await readAutomaticReviewState(directory, {
     execution: run,

@@ -10,6 +10,7 @@ import {
   type executionStatusDetailSchema,
 } from '@malm/eval-contracts';
 import { controllerInterruptionSchema } from '../controller/ownership.schema.ts';
+import { ControllerOperationError } from '../controller/diagnostics.ts';
 import { releaseProves } from '../controller/sandbox/identity.ts';
 import type { z } from 'zod';
 import type { ExecutionAttemptStatusRow } from './status.schema.ts';
@@ -51,8 +52,11 @@ const noStart = (attempt: Attempt) => {
 export const proves = (check: () => boolean) => {
   try {
     return check();
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof ControllerOperationError && error.code === 'SANDBOX_RECORD_INVALID') {
+      return false;
+    }
+    throw error;
   }
 };
 

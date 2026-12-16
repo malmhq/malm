@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import { readEvidenceJson } from '../../../evidence/utils/read-evidence-file.ts';
 import { readHarborTrajectory } from '../../../evidence/harbor/read-harbor-evidence.ts';
 import { resolvePublicRedactionSecrets } from '../../../credentials.ts';
@@ -36,7 +38,7 @@ const retainedTraceArtifacts = (
       trace.attempt !== trial.attempt ||
       trace.scenario_id !== trial.scenario_id
     ) {
-      throw new Error('Retained trace differs from the pinned report selection.');
+      throw new EvaluationError(resultsErrors.retainedTraceDiffers());
     }
     seen.add(trace.trial_id);
     return traceFile(trace);

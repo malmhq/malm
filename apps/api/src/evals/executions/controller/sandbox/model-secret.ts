@@ -10,6 +10,7 @@ import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { HeldProviderSecret, ProviderSecretAnswer } from './model-secret.schema.ts';
 import { providerModelSecretName, sandboxProviderProfile } from './provider-profile.ts';
+import { sandboxProviderUnreachable, sandboxProviderKeyRejected } from './provider-errors.ts';
 
 /**
  * The provider's own SDK stores the model key; Malm only names it in the proxy rule.
@@ -24,9 +25,6 @@ export type ProviderSecretRunner = (request: object) => Promise<unknown>;
 /** What the provider store records about the pushed model secret, beyond its value. */
 export type ModelSecretRecord = Pick<ControllerModelSecret, 'id' | 'revision' | 'value'>;
 
-const rejectedKey = (message: string) =>
-  new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message);
-
 const unsupportedProvider = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
@@ -34,8 +32,7 @@ const unsupportedProvider = (provider: string) =>
   );
 
 const unreadableAnswer = () =>
-  new ControllerOperationError(
-    'SANDBOX_PROVIDER_UNREACHABLE',
+  sandboxProviderUnreachable(
     'The sandbox provider returned an unreadable answer; retry the execution.',
   );
 
@@ -47,7 +44,7 @@ const requireProvider = (provider: string) => {
 
 const requireProviderKey = (provider: string, providerKey: string) => {
   if (!providerKey) {
-    throw rejectedKey(
+    throw sandboxProviderKeyRejected(
       `The ${provider} sandbox secret holds no key; replace it with malm secrets replace <name> --from-env <VAR> before retrying.`,
     );
   }
@@ -124,7 +121,7 @@ export const ensureProviderSecret = async ({
 
 const helperFailure = (code: number | string | null, stderr: string) => {
   if (stderr.includes('SANDBOX_PROVIDER_KEY_REJECTED')) {
-    return rejectedKey(
+    return sandboxProviderKeyRejected(
       'The sandbox provider rejected the organization’s sandbox key; replace it before retrying.',
     );
   }
@@ -143,8 +140,7 @@ const helperFailure = (code: number | string | null, stderr: string) => {
       'This controller runtime cannot store the model key with the provider; reinstall the controller image before retrying.',
     );
   }
-  return new ControllerOperationError(
-    'SANDBOX_PROVIDER_UNREACHABLE',
+  return sandboxProviderUnreachable(
     'The sandbox provider did not store the model key ' +
       (code === null ? 'in time' : 'with a usable response') +
       '; retry the execution.',

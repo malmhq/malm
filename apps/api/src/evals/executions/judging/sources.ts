@@ -28,11 +28,11 @@ type Request = {
 };
 
 const reviewSourceUnavailable = () =>
-  new ApiError(
-    409,
-    'REVIEW_SOURCE_UNAVAILABLE',
-    'Select unresolved reviews from verified stopped task evidence.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'REVIEW_SOURCE_UNAVAILABLE',
+    message: 'Select unresolved reviews from verified stopped task evidence.',
+  });
 
 const readBaselineFile = async <T extends z.ZodType>(request: Request, path: string, schema: T) => {
   const { baseline, store, bucket, prefix, signal } = request;

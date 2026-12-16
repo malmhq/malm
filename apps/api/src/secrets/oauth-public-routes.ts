@@ -3,6 +3,7 @@ import { ApiError } from '@malm/contracts';
 import type { Database } from '../database/connection.ts';
 import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import { secretOAuth } from './oauth.ts';
+import { secretChanged } from './oauth-errors.ts';
 import { readSecret } from './service.ts';
 import type { SecretCipher } from './encryption.ts';
 
@@ -18,11 +19,11 @@ export const secretOAuthPublicRoutes = (
 ) => {
   publicApi.get('/v1/public/oauth-client', { config: { access: 'public' } }, (_request, reply) => {
     if (!options.secretRedirectUri) {
-      throw new ApiError(
-        503,
-        'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
-        'The operator must configure the HTTPS OAuth callback.',
-      );
+      throw new ApiError({
+        status: 503,
+        code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+        message: 'The operator must configure the HTTPS OAuth callback.',
+      });
     }
     return reply.header('Cache-Control', 'public, max-age=300').send({
       client_id: new URL('/v1/public/oauth-client', options.secretRedirectUri).href,
@@ -43,7 +44,11 @@ export const secretOAuthPublicRoutes = (
         .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
       try {
         if (!options.secrets || !options.secretRedirectUri || request.url.length > 20000) {
-          throw new Error('OAuth callback unavailable');
+          throw new ApiError({
+            status: 503,
+            code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+            message: 'OAuth callback unavailable',
+          });
         }
         const service = secretOAuth(options.secrets, options.secretRedirectUri);
         const query = new URL(request.url, 'https://callback.invalid').searchParams;
@@ -61,7 +66,7 @@ export const secretOAuthPublicRoutes = (
         const row = await inOrganization(options.pool, scope, async (db) => {
           const row = await readSecret(db, state.org_id, state.id);
           if (row.revision !== state.revision) {
-            throw new Error('OAuth revision changed');
+            throw secretChanged('OAuth revision changed');
           }
           return row;
         });

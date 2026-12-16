@@ -1,17 +1,17 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { sourceErrors } from '../source-errors.ts';
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 const fetchRelease = async (url: URL) =>
   fetch(url, { redirect: 'manual' }).catch(() => {
-    throw new Error(
-      'Could not reach the executable release host. Check the public HTTPS URL, network connection and certificate trust, then retry setup.',
-    );
+    throw new EvaluationError(sourceErrors.executableHostUnreachable());
   });
 
 const redirectTarget = async (response: Response, url: URL) => {
   await response.body?.cancel();
   const location = response.headers.get('location');
   if (!location) {
-    throw new Error('The executable download redirected without a destination.');
+    throw new EvaluationError(sourceErrors.downloadRedirectMissing());
   }
   return new URL(location, url);
 };
@@ -21,7 +21,7 @@ export const downloadBytes = async (sourceUrl: string): Promise<Buffer> => {
   let url = new URL(sourceUrl);
   for (let redirects = 0; redirects <= 5; redirects += 1) {
     if (url.protocol !== 'https:' || url.username || url.password) {
-      throw new Error('Executable downloads require HTTPS URLs without embedded credentials.');
+      throw new EvaluationError(sourceErrors.downloadUrlInsecure());
     }
     const response = await fetchRelease(url);
     if (redirectStatuses.has(response.status)) {
@@ -30,13 +30,9 @@ export const downloadBytes = async (sourceUrl: string): Promise<Buffer> => {
     }
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error(
-        `Executable download returned HTTP ${String(response.status)}. Check the public release URL and retry setup.`,
-      );
+      throw new EvaluationError(sourceErrors.downloadHttpStatus(response.status));
     }
     return Buffer.from(await response.arrayBuffer());
   }
-  throw new Error(
-    'Executable download exceeded five redirects. Use a direct HTTPS release-asset URL.',
-  );
+  throw new EvaluationError(sourceErrors.downloadTooManyRedirects());
 };

@@ -21,6 +21,8 @@ const exec = promisify(execFile);
 /** A model key the fake never checks; it only has to exist as the stored secret. */
 const placeholderModelKey = 'sk-ant-placeholder-keyless-black-box-0000';
 
+const placeholderOpenAiKey = 'sk-placeholder-keyless-black-box-0000';
+
 export const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const probe = createServer();
@@ -200,3 +202,9 @@ export const addPlaceholderModelSecret = (account: Account) =>
       env: { ANTHROPIC_API_KEY: placeholderModelKey },
     },
   );
+
+/** The same for an OpenAI model, which Codex calls. */
+export const addPlaceholderOpenAiSecret = (account: Account) =>
+  malm(account, ['secrets', 'add', 'openai', '--use', 'model', '--from-env', 'OPENAI_API_KEY'], {
+    env: { OPENAI_API_KEY: placeholderOpenAiKey },
+  });

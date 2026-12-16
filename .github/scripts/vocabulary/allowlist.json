@@ -324,6 +324,9 @@
   "apps/evals/src/grading/container-check.integration.test.ts": {
     "coding-agent": 3
   },
+  "apps/evals/src/grading/errors.ts": {
+    "coding-agent": 1
+  },
   "apps/evals/src/grading/grade-trial.observation.test.ts": {
     "coding-agent": 1
   },
@@ -361,7 +364,7 @@
     "coding-agent": 1
   },
   "apps/evals/src/grading/review/reviewer-policy.ts": {
-    "coding-agent": 4
+    "coding-agent": 3
   },
   "apps/evals/src/grading/review/select-reviews.ts": {
     "coding-agent": 1

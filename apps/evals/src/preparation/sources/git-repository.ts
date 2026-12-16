@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { sourceErrors } from '../source-errors.ts';
 import { mkdir, readFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
@@ -12,9 +14,7 @@ import type { ProviderPreparationSandbox } from '@malm/eval-contracts';
 
 const verifiedCheckout = (checkout: string, fetched: string | undefined, expected: string) => {
   if (fetched !== expected) {
-    throw new Error(
-      'Fetched Git commit does not match source.revision. No candidate was prepared. Use the exact public commit ID and retry setup.',
-    );
+    throw new EvaluationError(sourceErrors.gitFetchedRevisionMismatch());
   }
   return checkout;
 };
@@ -32,7 +32,7 @@ const restoreSkippedLinks = async (checkout: string) => {
   });
   for (const path of harborSkippedEntriesSchema.parse(parseJson(listed))) {
     if (path.split('/').includes('..')) {
-      throw new Error(`The fetched checkout lists ${path}, which is outside the repository.`);
+      throw new EvaluationError(sourceErrors.gitCheckoutOutside(path));
     }
     await symlink('/dev/null', join(checkout, path));
   }

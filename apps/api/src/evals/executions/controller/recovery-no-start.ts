@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import { controllerNoStartProofSchema, controllerLaunchAbandonedCause } from '@malm/eval-contracts';
 import type { ControllerFailureCause, ControllerScope } from '@malm/eval-contracts';
 import { releaseUnstartedTrial } from './ownership-release.ts';
@@ -21,7 +21,7 @@ const readPreviousNoStart = async (root: string, scope: ControllerScope) => {
     previous &&
     canonicalJson(toJsonValue(previous.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
   ) {
-    throw new Error('Retained no-start proof belongs to another scope.');
+    throw new InvariantError('Retained no-start proof belongs to another scope.');
   }
   return previous;
 };

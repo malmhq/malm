@@ -13,10 +13,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  files:
+    # Every flow file gets its own runner, so a new file is picked up without editing this workflow.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        working-directory: tests/black-box
+        run: echo "names=$(printf '%s\n' *.test.ts | sed 's/\.test\.ts$//' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
   flows:
     # Real server, real Docker sandboxes and a fake model: no model key is used.
+    # One file per runner: each starts its own server, and two servers on one host collide.
+    needs: files
+    name: flows (${{ matrix.file }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.files.outputs.names) }}
     env:
       MALM_BLACK_BOX_LOGS: ${{ github.workspace }}/black-box-logs
     steps:
@@ -40,11 +61,13 @@ jobs:
       - name: Run the black-box flows
         # Below the job limit, so a hang fails this step and the logs still upload.
         timeout-minutes: 45
-        run: pnpm test:black-box
+        env:
+          FLOW_FILE: ${{ matrix.file }}
+        run: pnpm test:black-box "tests/black-box/$FLOW_FILE.test.ts"
       - name: Upload server logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: black-box-logs
+          name: black-box-logs-${{ matrix.file }}
           path: black-box-logs
           if-no-files-found: warn

@@ -14,6 +14,8 @@ import {
 } from '../../credentials.ts';
 import { assignedEnvironmentConfig } from './work.ts';
 import type { TrialModelCredential } from './assignment.schema.ts';
+import { EvaluationError } from '../errors.ts';
+import { executionFailures } from '../errors.catalogue.ts';
 
 interface ExecutionEnvironmentOptions {
   attempts: TrialRecord[];
@@ -34,7 +36,7 @@ const modelCredentialSecrets = (
   modelCredentials.map((binding) => {
     const value = hostEnvironment[binding.credential_env];
     if (!value?.trim()) {
-      throw new Error('An assigned per-trial model credential is unavailable.');
+      throw new EvaluationError(executionFailures.assignedCredentialUnavailable);
     }
     return value;
   });

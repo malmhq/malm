@@ -2,7 +2,7 @@ import { mkdir, lstat, chown, chmod, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { parseJson, sha256 } from '@malm/contracts';
+import { InvariantError, parseJson, sha256 } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../../database/connection.ts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
@@ -46,7 +46,7 @@ const resetReportEvidence = async (directory: string) => {
     ![0, 2000].includes(info.uid) ||
     info.mode & 0o077
   ) {
-    throw new Error('Report output directory is not privately owned.');
+    throw new InvariantError('Report output directory is not privately owned.');
   }
   // A crashed attempt may have left the whole tree runtime-owned. Take it
   // back before replacing the evidence.
@@ -62,7 +62,7 @@ const resetReportEvidence = async (directory: string) => {
 const readRenderedReport = async (directory: string, stdout: string) => {
   const output = controllerReportReplySchema.parse(parseJson(stdout));
   if (output.path !== join(directory, 'report.html')) {
-    throw new Error('Report output escaped its private directory.');
+    throw new InvariantError('Report output escaped its private directory.');
   }
   const file = await openCaptureFile(directory, 'report.html', output.bytes);
   let bytes: Buffer;
@@ -72,7 +72,7 @@ const readRenderedReport = async (directory: string, stdout: string) => {
     await file.close();
   }
   if (sha256(bytes) !== output.sha256) {
-    throw new Error('Report bytes changed after its renderer stopped.');
+    throw new InvariantError('Report bytes changed after its renderer stopped.');
   }
   return { output, bytes };
 };
@@ -110,14 +110,14 @@ export const renderReport = async (context: ReportContext, request: ReportReques
   await saveControllerFact(join(root, `render-exit-${randomUUID()}.json`), result);
   localChildHostProof(unit);
   if (result.code !== 0) {
-    throw new Error('Offline parent report generation failed.');
+    throw new InvariantError('Offline parent report generation failed.');
   }
   // The renderer has stopped; reclaim its whole tree before the controller
   // reads the 0600 report and removes the evidence.
   await reclaimTreeFromRuntime(directory);
   const { output, bytes } = await readRenderedReport(directory, result.stdout);
   if (interactive && !output.interactive) {
-    throw new Error('The runtime did not return the interactive report.');
+    throw new InvariantError('The runtime did not return the interactive report.');
   }
   if (output.interactive) {
     await uploadCapturedFile({

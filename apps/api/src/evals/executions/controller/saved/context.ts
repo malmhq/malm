@@ -9,6 +9,7 @@ import type { readControllerSavedWork } from '../actions/saved.ts';
 import { closeControllerSavedGrade, commitControllerSavedGrade } from '../actions/saved-grade.ts';
 import type { controllerHostProof } from '../runtime/host-proof.ts';
 import type { ControllerSandboxMode } from '../sandbox/selection.ts';
+import { InvariantError } from '@malm/contracts';
 
 export type SavedHost = { config: ExecutionControllerConfig; pool: Database; store: ObjectStore };
 export type SavedAction = z.infer<typeof controllerExecutionActionSchema>;
@@ -61,7 +62,7 @@ export const assertPrivateDirectory = async (path: string, message: string) => {
     info.gid !== 2000 ||
     info.mode & 0o027
   ) {
-    throw new Error(message);
+    throw new InvariantError(message);
   }
 };
 

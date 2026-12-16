@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
 import { readdir, open, link, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gradeSchema, type Grade, trialRecordSchema } from '@malm/eval-contracts';
@@ -40,9 +42,7 @@ export const readGrades = async (
     if (errorCode(error) === 'ENOENT') {
       return [];
     }
-    throw new Error(
-      `Cannot read grades for trial ${id}. Check permissions on its grades directory; do not delete the retained evidence.`,
-    );
+    throw new EvaluationError(storageErrors.gradesUnreadable(id));
   });
   const sources = await Promise.all(
     files

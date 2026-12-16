@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import { evalAgentPlan } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
@@ -61,7 +61,9 @@ export const readControllerCaptureSecrets = async (
     durable.unshift(rehearsalKey);
   }
   if (!grant && !durable.length) {
-    throw new Error('Original model redaction material is unavailable; retain private evidence.');
+    throw new InvariantError(
+      'Original model redaction material is unavailable; retain private evidence.',
+    );
   }
   return { grant, durable };
 };
@@ -77,7 +79,7 @@ type ModelCredentialRequest = {
 
 const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
   if (!config.CONTROLLER_REHEARSAL_MODEL_URL || !config.CONTROLLER_REHEARSAL_MODEL_KEY) {
-    throw new Error('Rehearsal model configuration is unavailable.');
+    throw new InvariantError('Rehearsal model configuration is unavailable.');
   }
   return {
     base_url: config.CONTROLLER_REHEARSAL_MODEL_URL.replace(/\/$/u, ''),
@@ -110,12 +112,12 @@ const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) 
   const fact = await optionalControllerFact(path, controllerModelNonceFactSchema);
   if (fact) {
     if (fact.nonce !== nonce) {
-      throw new Error('The original model binding changed; retain its evidence.');
+      throw new InvariantError('The original model binding changed; retain its evidence.');
     }
     return;
   }
   if (request.existingOnly) {
-    throw new Error('Original model binding is unavailable; retain its evidence.');
+    throw new InvariantError('Original model binding is unavailable; retain its evidence.');
   }
   await saveControllerFact(path, { nonce });
 };

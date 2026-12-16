@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -83,7 +84,7 @@ const diagnostic = (error: unknown) => {
 const stageUploads = async (plan: InstallPlan, staging: string) => {
   for (const upload of plan.uploads) {
     if (!upload.target.startsWith(`${INSTALL_DIRECTORY}/`)) {
-      throw new Error(`A prepared upload must stay inside ${INSTALL_DIRECTORY}.`);
+      throw new InvariantError(`A prepared upload must stay inside ${INSTALL_DIRECTORY}.`);
     }
     const target = join(staging, upload.target.slice(INSTALL_DIRECTORY.length + 1));
     await cp(upload.source, target, { recursive: true });

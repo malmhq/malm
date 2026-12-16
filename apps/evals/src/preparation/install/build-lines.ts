@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
 import { executableName, type EvalSource } from '@malm/eval-contracts';
 import { quote } from './shell-quote.ts';
 
@@ -5,7 +7,7 @@ type GitBuild = NonNullable<Extract<EvalSource, { kind: 'git-repository' }>['bui
 
 const assertBuildExecutable = (build: { executable: string }, command: string) => {
   if (build.executable !== command) {
-    throw new Error('source.build.executable must match the configured CLI or stdio MCP command.');
+    throw new EvaluationError(preparationErrors.buildExecutableMismatch());
   }
 };
 

@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { resultsErrors } from './errors.ts';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { evaluationRoot, readExecutionRecord } from '../storage/execution-storage.ts';
@@ -13,12 +15,10 @@ export interface ReadResultsOptions {
 
 const assertSelectionAllowed = (selection: ResultSelection, options: ReadResultsOptions) => {
   if (options.revisions && (!options.executionDirectory || !selection.execution_id)) {
-    throw new Error('Pinned results require one explicit execution directory and ID.');
+    throw new EvaluationError(resultsErrors.pinnedResultsNeedDirectory());
   }
   if (selection.execution_id && !executionIdPattern.test(selection.execution_id)) {
-    throw new Error(
-      'Invalid execution ID. Use the exact saved execution_id from malm eval execute; it cannot contain path separators.',
-    );
+    throw new EvaluationError(resultsErrors.executionIdInvalid());
   }
 };
 
@@ -27,9 +27,7 @@ const listSavedEntries = (root: string) =>
     if (enoentErrorSchema.safeParse(error).success) {
       return [];
     }
-    throw new Error(
-      'Saved executions could not be listed. Check read permissions on the evaluation executions directory before retrying results.',
-    );
+    throw new EvaluationError(resultsErrors.executionsNotListable());
   });
 
 const executionNames = async (
@@ -75,10 +73,10 @@ export const selectSavedExecutions = async (
   const root = join(evaluationRoot(evaluationId), 'executions');
   const names = await executionNames(root, selection, options.executionDirectory);
   if (!names.length) {
-    throw new Error(
+    throw new EvaluationError(
       selection.execution_id
-        ? `Execution ${selection.execution_id} was not found for ${evaluationId}. Remove --run to inspect the latest execution.`
-        : `No executions are saved for ${evaluationId}. Run malm eval execute --evaluation ${evaluationId} after preparing and authorizing the evaluation.`,
+        ? resultsErrors.executionNotFound(selection.execution_id, evaluationId)
+        : resultsErrors.noExecutionsSaved(evaluationId),
     );
   }
   const records = await readExecutionRecords(root, names, options.executionDirectory);
@@ -88,9 +86,7 @@ export const selectSavedExecutions = async (
       )
     : records.slice(0, 1);
   if (!selected.length) {
-    throw new Error(
-      `Scenario ${selection.scenario ?? ''} was not found in the selected saved executions. Use a scenario ID from the execution's original configuration.`,
-    );
+    throw new EvaluationError(resultsErrors.scenarioNotFound(selection.scenario ?? ''));
   }
   return selected;
 };

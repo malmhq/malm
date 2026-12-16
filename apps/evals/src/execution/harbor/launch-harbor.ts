@@ -7,10 +7,11 @@ import { redactSecrets } from '@malm/contracts';
 import type { JsonValue } from '@malm/contracts';
 import type { TrialRecord } from '@malm/eval-contracts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
-import { RuntimeExitError } from '../errors.ts';
+import { RuntimeExitError, EvaluationError } from '../errors.ts';
 import { harborPython } from '../check-readiness.ts';
 import { createTrialLifecycleRecorder } from './record-trial-lifecycle.ts';
 import { readHostRequests } from './handoff/read-host-requests.ts';
+import { harborFailures } from './errors.ts';
 
 const harborStderrLimit = 8 * 1024;
 // The detail is embedded in a message the error layer cuts at 512 chars from the head.
@@ -164,9 +165,7 @@ const openLifecycle = (
   };
   const consume = async () => {
     if (!(channel instanceof Duplex)) {
-      throw new Error(
-        'The runtime lifecycle pipe could not be opened. No reliable trial status can be recorded.',
-      );
+      throw new EvaluationError(harborFailures.lifecyclePipeUnavailable);
     }
     await readHostRequests(channel, {
       recordEvent,

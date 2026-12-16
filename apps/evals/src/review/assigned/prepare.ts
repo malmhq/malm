@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { reviewErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { dirname, basename } from 'node:path';
 import { z } from 'zod';
@@ -41,7 +43,7 @@ const readAvailableSource = async (
     reference: options.assigned.source_state,
   });
   if (source.status !== 'available' || !source.data.checks || !source.data.snapshot) {
-    throw new Error('Assigned reviews require a verified sealed task snapshot and frozen checks.');
+    throw new EvaluationError(reviewErrors.assignedNeedsSealedSnapshot());
   }
   return { data: { ...source.data, checks: source.data.checks, snapshot: source.data.snapshot } };
 };
@@ -64,7 +66,7 @@ const verifyFrozenChecks = async (
     frozen.evidence_sha256 !== source.data.snapshot.sha256 ||
     !isDeepStrictEqual(frozen.checks.requirements, configuredRequirements(scenario))
   ) {
-    throw new Error('Frozen checks changed or belong to different task inputs.');
+    throw new EvaluationError(reviewErrors.assignedFrozenChecksChanged());
   }
 };
 
@@ -76,12 +78,12 @@ const verifySnapshot = async (
   const snapshotDirectory = await resolveEvidencePath(directory, source.data.snapshot.path);
   const manifest = await verifyReviewEvidence(snapshotDirectory, source.data.snapshot.sha256);
   if (manifest.execution_id !== run.execution_id || manifest.trial_id !== trial.trial_id) {
-    throw new Error('The assigned review snapshot belongs to different task inputs.');
+    throw new EvaluationError(reviewErrors.assignedSnapshotOtherInputs());
   }
   const revision = dirname(snapshotDirectory);
   const id = basename(revision);
   if (source.data.snapshot.path !== `judgments/${trial.trial_id}/${id}/evidence`) {
-    throw new Error('Assigned reviews require the saved trial snapshot namespace.');
+    throw new EvaluationError(reviewErrors.assignedNeedsSnapshotNamespace());
   }
   return { snapshotDirectory, manifest, revision, id };
 };
@@ -115,12 +117,12 @@ const prepareTrial = async (directory: string, context: TrialContext, trial: Sav
   const assigned = work.trials.find((entry) => entry.trial_id === trial.trial_id);
   const scenario = run.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   if (!assigned || !scenario) {
-    throw new Error('Assigned reviews require exact saved trials and a supported reviewer.');
+    throw new EvaluationError(reviewErrors.assignedNeedsExactTrials());
   }
   const source = await readAvailableSource(directory, { run, trial, assigned });
   const harborTrialId = trial.harbor_trial_id;
   if (!harborTrialId) {
-    throw new Error('Assigned reviews require a native task execution.');
+    throw new EvaluationError(reviewErrors.assignedNeedsNativeExecution());
   }
   await verifyFrozenChecks(directory, { source, trial, scenario, harborTrialId });
   const { snapshotDirectory, manifest, revision, id } = await verifySnapshot(directory, {
@@ -134,7 +136,7 @@ const prepareTrial = async (directory: string, context: TrialContext, trial: Sav
       'completed',
   );
   if (!pending.length) {
-    throw new Error('The selected trial has no unresolved independent reviews.');
+    throw new EvaluationError(reviewErrors.noUnresolvedReviews());
   }
   const state = {
     path: `judgments/${trial.trial_id}/executions/${harborTrialId}/revisions/${work.request_id}.json`,

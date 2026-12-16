@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import type { z } from 'zod';
 import { analysisHash } from '../settings.ts';
 import type { analysisPacketSchema } from './packet.schema.ts';
@@ -49,9 +51,7 @@ export const archiveAnalysisPacket = (packet: z.infer<typeof analysisPacketSchem
     files.reduce((total, file) => total + Buffer.byteLength(file.text), 0) +
     Buffer.byteLength(sourceFile.text);
   if (Buffer.byteLength(text) > 2 * 1024 * 1024 || bytes > 128 * 1024 * 1024) {
-    throw new Error(
-      'Analysis evidence exceeds the 2 MiB index or 128 MiB archive limit. No source was silently omitted. Select a smaller explicit set of executions.',
-    );
+    throw new EvaluationError(resultsErrors.analysisEvidenceOversized());
   }
   return {
     text,

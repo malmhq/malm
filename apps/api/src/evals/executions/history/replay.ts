@@ -26,11 +26,11 @@ export const readInitialSubmissionReplay = async (
     return null;
   }
   if (row['request_sha256'] !== requestHash) {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_CONFLICT',
-      'Request ID already belongs to different inputs.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_REQUEST_CONFLICT',
+      message: 'Request ID already belongs to different inputs.',
+    });
   }
   return parseExecutionRow(row);
 };

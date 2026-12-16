@@ -28,6 +28,8 @@ import {
   type Input,
   type Source,
 } from './saved-grading-evidence.ts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
 type ReviewInput = Extract<Input, { protocol: 'controller_saved_judge_v1' }>;
 type Attempt = NonNullable<Input['source']['attempts'][number]>;
@@ -39,7 +41,7 @@ const loadInvocation = async (reviewing: boolean) => {
   );
   const input = controllerSavedRuntimeInvocationSchema.parse(parseJson(text));
   if (reviewing !== (input.protocol === 'controller_saved_judge_v1')) {
-    throw new Error('Saved action requires its matching sealed entry and isolation profile.');
+    throw new EvaluationError(childFailures.savedActionEntryMissing);
   }
   return input;
 };
@@ -159,13 +161,11 @@ const reviewAssignedTrial = async (
     },
   );
   if (reviewerCapture.uncertain) {
-    throw new Error(
-      'Reviewer transport/capture is uncertain; preserve the original workspace without publication or replay.',
-    );
+    throw new EvaluationError(childFailures.reviewerCaptureUncertain);
   }
   const state = result.states[0];
   if (result.states.length !== 1 || !state || state.trial_id !== input.revision.trial_id) {
-    throw new Error('Reviewer state differs from its assigned trial.');
+    throw new EvaluationError(childFailures.reviewerStateDiffers);
   }
   return { state, revisions: result.revisions };
 };
@@ -174,7 +174,7 @@ const frozenRecords = (input: Input, gradePath: string) => {
   const baseline = input.baseline ?? input.source;
   const attempt = input.baseline?.attempt ?? input.source.attempts[0];
   if (!attempt || baseline.files.some((file) => file.path === gradePath)) {
-    throw new Error('Saved grading requires an unused allocated grade revision.');
+    throw new EvaluationError(childFailures.gradeRevisionUnavailable);
   }
   return { baseline, attempt };
 };
@@ -183,7 +183,7 @@ const findOriginalRecords = (baseline: { files: FileEntry[] }, attempt: Attempt)
   const execution = baseline.files.find((file) => file.path === 'execution.json');
   const trial = baseline.files.find((file) => file.path === attempt.record);
   if (!execution || !trial) {
-    throw new Error('Saved grading needs the original execution and trial records.');
+    throw new EvaluationError(childFailures.savedGradingRecordsMissing);
   }
   return { execution, trial };
 };
@@ -209,7 +209,7 @@ const reviewOrGrade = async (
     return { revisions, attempt: context.attempt };
   }
   if (!context.attempt.judge_state) {
-    throw new Error('Saved reviewing needs its frozen independent-review state.');
+    throw new EvaluationError(childFailures.savedReviewStateMissing);
   }
   const reviewed = await reviewAssignedTrial(input, {
     assigned,
@@ -266,7 +266,7 @@ const writeReply = async (
 ) => {
   const encoded = canonicalJson(toJsonValue(manifest));
   if (encoded.bytes.length > savedCheckpointLimits.metadata) {
-    throw new Error('Saved grading checkpoint exceeds its metadata allowance.');
+    throw new EvaluationError(childFailures.gradingCheckpointOversized);
   }
   const path = join(directory, 'saved-grading.json');
   await atomicFile(path, encoded.bytes);
@@ -287,7 +287,11 @@ const writeReply = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new Error('Saved grading requires its credential-free profile.');
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired(
+        'Saved grading requires its credential-free profile.',
+      ),
+    );
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
   const limits = await localRuntimeScope();

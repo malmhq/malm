@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ApiError, apiKeyCreateSchema, apiKeyParamsSchema } from '@malm/contracts';
+import { apiKeyCreateSchema, apiKeyParamsSchema } from '@malm/contracts';
 import type {
   Actor,
   ActorPrincipal,
@@ -8,6 +8,7 @@ import type {
   Organization,
 } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
+import { orgAdminRequired } from '../auth-errors.ts';
 
 /** The request principal fields the guard needs to tell a user from a key. */
 export type ApiKeyRequestPrincipal = ActorPrincipal & {
@@ -45,18 +46,10 @@ export const organizationApiKeyRoutes = (
   const requireBuiltInAdmin = (request: FastifyRequest): string => {
     const principal = principalOf(request);
     if (!principal?.oauth_role) {
-      throw new ApiError(
-        403,
-        'ORG_ADMIN_REQUIRED',
-        'Only a signed-in organization admin can manage API keys.',
-      );
+      throw orgAdminRequired('Only a signed-in organization admin can manage API keys.');
     }
     if (principal.oauth_role !== 'org:admin') {
-      throw new ApiError(
-        403,
-        'ORG_ADMIN_REQUIRED',
-        'An organization admin must perform this action.',
-      );
+      throw orgAdminRequired();
     }
     return principal.actor.id;
   };

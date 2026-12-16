@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { customType } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 
@@ -14,7 +15,7 @@ export const typedJson = <T>(schema: z.ZodType<T>, columnName: string) => {
     try {
       return schema.parse(value);
     } catch (cause) {
-      throw new Error(`Invalid JSON value in ${columnName}`, { cause });
+      throw new InvariantError(`Invalid JSON value in ${columnName}`, { cause });
     }
   };
   return customType<{ data: T; driverData: unknown }>({

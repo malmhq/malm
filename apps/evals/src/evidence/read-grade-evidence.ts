@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { evidenceErrors } from './errors.ts';
 import { join, relative } from 'node:path';
 import type {
   EvalConfig,
@@ -23,9 +25,7 @@ const trialSubjects = (
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
   const agent = execution.config.agents.trials[trial.coding_agent_index];
   if (trial.execution_id !== execution.execution_id || !scenario || !agent) {
-    throw new Error(
-      'Trial identity does not match the saved execution configuration. Preserve the records and correct their association before grading.',
-    );
+    throw new EvaluationError(evidenceErrors.trialIdentityMismatch());
   }
   return { scenario, agent };
 };
@@ -55,9 +55,7 @@ const readRecording = async (input: {
   // completed trial is a recorder or setup fault, so grade closed rather than
   // trust the candidate's trajectory.
   if (input.completed && (recorded === null || recorded.missing)) {
-    throw new Error(
-      'CLI_RECORDER_EVIDENCE_MISSING: The completed trial has no readable CLI recorder evidence. The recorder is authoritative for a completed trial; preserve the trial evidence and repair the recorder setup before grading.',
-    );
+    throw new EvaluationError(evidenceErrors.cliRecorderEvidenceMissing());
   }
   // A failed or stopped trial may legitimately have no recorder invocation, so
   // its retained shell evidence remains a fallback. The shell text output fix is

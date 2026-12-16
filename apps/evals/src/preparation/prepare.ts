@@ -1,4 +1,6 @@
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { EvaluationError } from '../execution/errors.ts';
+import { preparationErrors } from './errors.ts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type {
   EvalConfig,
   PreparedEvalCandidate,
@@ -54,7 +56,7 @@ export const prepareEvaluation = async (
   const { onProgress, options, protectedAddresses = [], provider, signal } = settings;
   const scoped = options ? preparationOptionsSchema.parse(options) : undefined;
   if (scoped && scoped.owner.config_sha256 !== canonicalJson(toJsonValue(config)).hash) {
-    throw new Error('Scoped preparation configuration changed.');
+    throw new InvariantError('Scoped preparation configuration changed.');
   }
   const loaded = await loadEvaluationEnvironment(
     evaluationDirectory,
@@ -141,7 +143,7 @@ const stdioCandidate = (
 ): PreparedEvalCandidate => {
   const { install, runtime, staged } = input;
   if (!install) {
-    throw new Error('A stdio MCP server requires a source or setup commands to install it.');
+    throw new EvaluationError(preparationErrors.stdioNeedsSource());
   }
   return {
     kind: 'mcp-stdio',
@@ -160,7 +162,9 @@ const pluginCandidate = (input: CandidateInput): PreparedEvalCandidate => {
   const { config, install, runtime, staged } = input;
   const source = config.source;
   if (!source || !staged.plugin || !staged.project || !install) {
-    throw new Error('A plugin candidate requires its staged project, source and install plan.');
+    throw new InvariantError(
+      'A plugin candidate requires its staged project, source and install plan.',
+    );
   }
   return {
     kind: 'plugin',
@@ -176,7 +180,7 @@ const pluginCandidate = (input: CandidateInput): PreparedEvalCandidate => {
 const cliCandidate = (input: CandidateInput, target: Extract<Interface, { kind: 'cli' }>) => {
   const { install, runtime, staged } = input;
   if (!install) {
-    throw new Error('A CLI evaluation requires a source or setup commands to install it.');
+    throw new EvaluationError(preparationErrors.cliNeedsSource());
   }
   return {
     kind: 'cli' as const,

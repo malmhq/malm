@@ -8,6 +8,9 @@ import {
 import { nativeSecurityProfileSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { readTrialSecurityProfile } from '../../runtime/container-security.ts';
 import type { SecurityProfile, TaskEnforcement, WriteJobInput } from './job-config.types.ts';
+import { EvaluationError } from '../errors.ts';
+import { harborFailures } from './errors.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** The mount path a plan agent reads; the sandbox gets the login uploaded there. */
 export const planMounts = (input: WriteJobInput, agent: EvalAgent) => {
@@ -30,8 +33,8 @@ export const assertPlanAgents = (input: WriteJobInput) => {
   for (const agent of input.config.agents.trials) {
     const plan = evalAgentPlan(agent);
     if (plan && !planLoginForAgent(input, agent)) {
-      throw new Error(
-        `A ${planAgentName(plan)} agent on the ${planDisplayName(plan)} plan needs its plan login delivered to the sandbox.`,
+      throw new EvaluationError(
+        harborFailures.planLoginNotDelivered(planAgentName(plan), planDisplayName(plan)),
       );
     }
   }
@@ -51,10 +54,12 @@ export const jobSecurityProfile = async (
     input.securityProfile ?? (profile ? await readTrialSecurityProfile() : 'internal-local-v1'),
   );
   if (input.securityProfile && !profile) {
-    throw new Error('Explicit trial security requires the bounded resource profile.');
+    throw new InvariantError('Explicit trial security requires the bounded resource profile.');
   }
   if (input.modelCredentials && !profile) {
-    throw new Error('Hosted model forwarding requires a bounded task enforcement profile.');
+    throw new InvariantError(
+      'Hosted model forwarding requires a bounded task enforcement profile.',
+    );
   }
   return securityProfile;
 };
@@ -65,12 +70,12 @@ export const assertBoundedJob = (input: WriteJobInput, profile: TaskEnforcement 
     profile &&
     (input.concurrency ?? input.config.settings.concurrency) !== profile.effective_concurrency
   ) {
-    throw new Error('Runtime concurrency differs from its task enforcement profile.');
+    throw new InvariantError('Runtime concurrency differs from its task enforcement profile.');
   }
   if (
     input.mcpForwardingUrl &&
     (!profile || input.candidate.kind !== 'mcp-http' || !input.candidate.auth)
   ) {
-    throw new Error('OAuth forwarding requires an assigned bounded MCP trial.');
+    throw new InvariantError('OAuth forwarding requires an assigned bounded MCP trial.');
   }
 };

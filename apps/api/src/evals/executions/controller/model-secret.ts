@@ -35,14 +35,12 @@ export const modelSecretProvider = (agent: EvalAgent): ModelProvider =>
   modelRouteForAgent(agent).provider;
 
 export const modelSecretMissing = (provider: ModelProvider) =>
-  new ApiError(
-    409,
-    'SANDBOX_MODEL_SECRET_MISSING',
-    `No active model secret named "${provider}" is available for this evaluation, so no sandbox was started.`,
-    {
-      hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
-    },
-  );
+  new ApiError({
+    status: 409,
+    code: 'SANDBOX_MODEL_SECRET_MISSING',
+    message: `No active model secret named "${provider}" is available for this evaluation, so no sandbox was started.`,
+    hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+  });
 
 export type ControllerModelSecret = {
   provider: ModelProvider;
@@ -89,22 +87,21 @@ export const controllerModelSecret = async ({
   }
   const cipher = await loadSecretCipher(keysFile);
   if (!cipher) {
-    throw new ApiError(
-      503,
-      'SECRET_KEY_UNAVAILABLE',
-      'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
-    );
+    throw new ApiError({
+      status: 503,
+      code: 'SECRET_KEY_UNAVAILABLE',
+      message:
+        'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
+    });
   }
   const { value } = readCredentialsPayload(cipher, row);
   if (!value) {
-    throw new ApiError(
-      409,
-      'SANDBOX_MODEL_SECRET_MISSING',
-      `The model secret named "${provider}" has no value, so no sandbox was started.`,
-      {
-        hint: `Replace it with malm secrets replace ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
-      },
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_MODEL_SECRET_MISSING',
+      message: `The model secret named "${provider}" has no value, so no sandbox was started.`,
+      hint: `Replace it with malm secrets replace ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+    });
   }
   return { provider, id: row.id, revision: row.revision, name: row.name, value };
 };

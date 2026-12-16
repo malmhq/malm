@@ -19,6 +19,8 @@ import {
 import type { z } from 'zod';
 import type { inventory } from '../inventory.ts';
 import { digest } from '../files.ts';
+import { EvaluationError } from '../../../execution/errors.ts';
+import { supervisionErrors } from '../../errors.ts';
 
 type Envelope = z.infer<typeof checkpointRecoveryEnvelopeSchema>;
 type Files = ReturnType<typeof inventory>;
@@ -35,7 +37,7 @@ const assertTraceMatches = (
     publicTrace.attempt !== trial.attempt ||
     publicTrace.scenario_id !== trial.scenario_id
   ) {
-    throw new Error('Recovery trace differs from its native attempt.');
+    throw new EvaluationError(supervisionErrors.recoveryTraceMismatch());
   }
 };
 

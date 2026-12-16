@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { evidenceErrors } from '../errors.ts';
 import { readExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewEvidenceInput } from './review-evidence.schema.ts';
@@ -20,11 +22,11 @@ export const loadPackagingTarget = async (input: ReviewEvidenceInput) => {
     (!handoff &&
       (execution.status === 'running' || trial.status === 'running' || trial.status === 'queued'))
   ) {
-    throw new Error('Review evidence requires a recorded trial from a finalized execution.');
+    throw new EvaluationError(evidenceErrors.reviewTargetNotFinalized());
   }
   const scenario = execution.config.scenarios.find((item) => item.id === trial.scenario_id);
   if (!scenario) {
-    throw new Error('The original saved scenario is missing.');
+    throw new EvaluationError(evidenceErrors.originalScenarioMissing());
   }
   return { execution, trial, handoff, scenario };
 };

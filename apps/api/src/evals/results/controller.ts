@@ -27,7 +27,7 @@ import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
 class ControllerResultShapeUnavailable extends ApiError {
   constructor() {
     const { status, code, message } = trialCheckpointUnavailable();
-    super(status, code, message);
+    super({ status, code, message });
   }
 }
 
@@ -124,7 +124,7 @@ export const readControllerResultRow = async (
     JOIN malm.attempts a ON a.execution_id=e.id AND a.org_id=e.org_id
     WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution} AND ${match}`);
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Trial evidence not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Trial evidence not found.' });
   }
   const parsed = controllerResultRowSchema.safeParse(result.rows[0]);
   if (!parsed.success) {

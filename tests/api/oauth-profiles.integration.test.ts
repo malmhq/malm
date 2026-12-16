@@ -62,7 +62,9 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
     ]);
     const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
     const requireAdmin = vi.fn(() =>
-      Promise.reject(new ApiError(403, 'ORG_ADMIN_REQUIRED', 'Membership changed.')),
+      Promise.reject(
+        new ApiError({ status: 403, code: 'ORG_ADMIN_REQUIRED', message: 'Membership changed.' }),
+      ),
     );
     const servers = await buildServers({
       ...unusedBuiltIn,
@@ -77,7 +79,11 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
               organization_name: 'Usage',
             })
           : Promise.reject(
-              new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid organization API key.'),
+              new ApiError({
+                status: 401,
+                code: 'ORG_API_KEY_INVALID',
+                message: 'Invalid organization API key.',
+              }),
             ),
       builtInCli: {
         requireAdmin,
@@ -86,7 +92,11 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
           const principal = access.get(token);
           if (!principal) {
             return Promise.reject(
-              new ApiError(403, 'ORG_MEMBERSHIP_REQUIRED', 'Membership removed.'),
+              new ApiError({
+                status: 403,
+                code: 'ORG_MEMBERSHIP_REQUIRED',
+                message: 'Membership removed.',
+              }),
             );
           }
           return Promise.resolve(principal);

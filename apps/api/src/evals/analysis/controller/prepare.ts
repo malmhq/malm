@@ -18,6 +18,7 @@ import {
 } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
+import { InvariantError } from '@malm/contracts';
 
 type AnalysisIntent = z.infer<typeof analysisIntentSchema>;
 
@@ -29,7 +30,7 @@ const assertOriginalInput = (job: AnalysisJob, frozen: AnalysisIntent) => {
     frozen.invocation.source_sha256 !== job.identity.sha256 ||
     frozen.invocation.settings_sha256 !== job.row.settings_sha256
   ) {
-    throw new Error('Analysis frozen input differs from its original allocation.');
+    throw new InvariantError('Analysis frozen input differs from its original allocation.');
   }
 };
 
@@ -73,7 +74,7 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
   const anchor =
     first && trialForId(job.row.execution_id, job.row.source.config, first.entry.trial_id);
   if (!prepared || !first || !anchor) {
-    throw new Error('Analysis input preparation failed; no model was launched.');
+    throw new InvariantError('Analysis input preparation failed; no model was launched.');
   }
   const outputBytes = Math.min(
     analysisArtifactLimits.bytes,
@@ -97,7 +98,7 @@ export const prepareAnalysis = async (job: AnalysisJob, observed: ObservedAnalys
   const frozen = await frozenAnalysisInput(job, observed);
   const current = observed.input_sha256 ? observed : await prepareAnalysisInput(job, frozen);
   if (!current.anchor || !current.input_sha256) {
-    throw new Error('Analysis has no frozen source anchor.');
+    throw new InvariantError('Analysis has no frozen source anchor.');
   }
   return { observed: current, anchor: current.anchor, inputSha256: current.input_sha256, frozen };
 };

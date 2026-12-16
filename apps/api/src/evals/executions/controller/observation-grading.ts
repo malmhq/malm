@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
-import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   MTEST_OBSERVATION_DIRECTORY,
   automaticReviewStateSchema,
@@ -72,7 +72,7 @@ const observationGradingPlan = (input: {
 }) => {
   const selected = trialForId(input.scope.execution_id, input.work.config, input.trial.trial_id);
   if (!selected) {
-    throw new Error('Saved trial is outside its frozen matrix.');
+    throw new InvariantError('Saved trial is outside its frozen matrix.');
   }
   const scenario = input.work.config.scenarios.find((entry) => entry.id === selected.scenario_id);
   if (!scenario?.requirements?.some((requirement) => requirement.kind === 'linear-observation')) {
@@ -80,7 +80,7 @@ const observationGradingPlan = (input: {
   }
   const planned = observationPlanFor(input.work.config, selected);
   if (!planned) {
-    throw new Error('A declaring scenario has no frozen MTEST observation allocation.');
+    throw new InvariantError('A declaring scenario has no frozen MTEST observation allocation.');
   }
   const plan: ReleasePlan = {
     issue_id: planned.issue_id,
@@ -103,11 +103,11 @@ const observationSnapshot = async (input: {
   }
   const bytes = await readNoFollow(join(input.target, reference.path));
   if (sha256(bytes) !== reference.sha256) {
-    throw new Error('Saved judge state changed before observation staging.');
+    throw new InvariantError('Saved judge state changed before observation staging.');
   }
   const state = automaticReviewStateSchema.parse(parseJson(bytes.toString('utf8')));
   if (state.execution_id !== input.scope.execution_id || state.trial_id !== input.trial.trial_id) {
-    throw new Error('Saved judge state belongs to another trial.');
+    throw new InvariantError('Saved judge state belongs to another trial.');
   }
   const path = state.snapshot?.path;
   if (!path) {
@@ -115,7 +115,7 @@ const observationSnapshot = async (input: {
   }
   const parsed = inputPathSchema.safeParse(path);
   if (!parsed.success) {
-    throw new Error('Saved observation snapshot path is unsafe.');
+    throw new InvariantError('Saved observation snapshot path is unsafe.');
   }
   return parsed.data;
 };
@@ -191,7 +191,7 @@ const assertGradable = (plan: Plan, released: ReleaseReceipt, pair: SealedPair) 
     },
   });
   if (grade.status !== 'graded') {
-    throw new Error(`Saved observation cannot be graded (${grade.reason}).`);
+    throw new InvariantError(`Saved observation cannot be graded (${grade.reason}).`);
   }
 };
 
@@ -247,7 +247,7 @@ const verifySealedCopies = (expectation: SealedCopies, files: ReadonlyArray<Chec
   for (const expected of expectation.files) {
     const file = files.find((entry) => entry.path === expected.path);
     if (!file || file.sha256 !== expected.sha256 || file.bytes !== expected.bytes) {
-      throw new Error('Saved grading observation copy differs from its sealed receipt.');
+      throw new InvariantError('Saved grading observation copy differs from its sealed receipt.');
     }
   }
 };
@@ -271,6 +271,6 @@ export const verifyControllerObservation = (
     ? files.some((entry) => expectation.paths?.includes(entry.path))
     : files.some((entry) => observationCopyPattern.test(entry.path));
   if (cited) {
-    throw new Error('Saved grading cites an unsealed controller observation copy.');
+    throw new InvariantError('Saved grading cites an unsealed controller observation copy.');
   }
 };

@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,7 +39,7 @@ export const readAnalysisRecord = async (directory: string, id: string) => {
     parseJson(await readFile(join(directory, 'analysis', key, 'record.json'), 'utf8')),
   );
   if (record.analysis_id !== key) {
-    throw new Error('Analysis record identity mismatch.');
+    throw new EvaluationError(resultsErrors.analysisIdentityMismatch());
   }
   return record;
 };
