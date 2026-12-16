@@ -123,6 +123,7 @@ const stoppedLoop = (
     activeTrials: 0,
     parentActions: new Set(),
     parentJobs: new Map(),
+    startFailures: new Map(),
     ownAttemptsRequeued: false,
     recoveryAfter: undefined,
     replacedReleasesSettled: false,
@@ -138,23 +139,38 @@ const stoppedLoop = (
   };
 };
 
-test('a controller start deletes the plan logins and delivered keys a crash left', async () => {
-  const work = [
-    join(controllerAttemptsDirectory, 'execution', 'trial', '1'),
-    join('saved', 'action', 'trial'),
-    join('analyses', 'analysis'),
-  ];
-  for (const directory of work.map((path) => join(root, path))) {
+/** Start a controller over work directories a crash left, and list what each still holds. */
+const startOver = async (work: Record<string, string[]>) => {
+  for (const [path, facts] of Object.entries(work)) {
+    const directory = join(root, path);
     await mkdir(join(directory, 'plan-login'), { recursive: true });
     await writeFile(join(directory, 'plan-login', 'claude-token'), 'login');
-    await writeFile(join(directory, 'delivered-model-key-a.json.b.pending'), '{}');
-    await writeFile(join(directory, 'outcome.json'), '{}');
+    for (const fact of facts) {
+      await writeFile(join(directory, fact), '{}');
+    }
   }
   host.query.mockResolvedValue({ rows: [{ live: true, safe: true }] });
   const pool = openDatabase('postgresql://fixture@127.0.0.1:1/malm');
   const loop = stoppedLoop({ ...config, CONTROLLER_STATE_DIRECTORY: root }, pool);
   await coordinateController(loop, pool);
-  for (const path of work) {
-    expect(await readdir(join(root, path))).toStrictEqual(['outcome.json']);
-  }
+  return Promise.all(
+    Object.keys(work).map(async (path) => (await readdir(join(root, path))).toSorted()),
+  );
+};
+const attempt = (trial: string) => join(controllerAttemptsDirectory, 'execution', trial, '1');
+const deliveredKey = `delivered-model-key-${'a'.repeat(64)}.json`;
+
+test('a controller start deletes the plan logins and delivered keys a crash left', async () => {
+  const left = await startOver({
+    [attempt('interrupted')]: [deliveredKey, deliveredKey + '.b.pending'],
+    [attempt('released')]: [deliveredKey, 'outcome.json', 'capture-released.json'],
+    [join('saved', 'action', 'trial')]: [],
+    [join('analyses', 'analysis')]: [],
+  });
+  expect(left).toStrictEqual([[], ['capture-released.json', 'outcome.json'], [], []]);
+});
+
+test('a controller start keeps the redaction keys of an attempt whose capture is pending', async () => {
+  const left = await startOver({ [attempt('uncaptured')]: [deliveredKey, 'outcome.json'] });
+  expect(left).toStrictEqual([[deliveredKey, 'outcome.json']]);
 });
