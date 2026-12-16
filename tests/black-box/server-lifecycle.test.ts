@@ -29,6 +29,7 @@ import {
   waitForPhase,
 } from './support/lifecycle.ts';
 import {
+  cancelExecution,
   executeEval,
   leftoverContainers,
   serverLeftovers,
@@ -270,10 +271,16 @@ describe('a running server', () => {
     );
   });
 
-  test('4.9 server up with a newer build ends the execution it stranded and says why', async () => {
+  test('4.9 server up with a newer build ends the execution it stranded and says why', async ({
+    onTestFailed,
+  }) => {
     const source = await newerCheckout();
     await addPlaceholderModelSecret(stack.account);
     const execution = await executeEval(stack.account, await setupLongCanary(stack.account));
+    // `server down` does not stop a trial, so a failed test must not leave this long one running.
+    onTestFailed(async () => {
+      await cancelExecution(stack.account, execution);
+    });
     // A trial container exists only while the trial runs: it is also what the upgrade must clean up.
     await waitFor('a trial container', async () =>
       (await leftoverContainers()).length > 0 ? true : undefined,

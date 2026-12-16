@@ -185,7 +185,7 @@ const replacedExecutions = async ({ config, pool }: ControllerLoop) => {
   return found;
 };
 
-/** The current request's action this controller owns, while the execution is still active. */
+/** The current request's action this controller owns. */
 const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
   loop.pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org);
@@ -193,8 +193,7 @@ const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org}::uuid AND s.execution_id=${execution}::uuid
         AND s.action->'scope'->>'request_id'=e.current_request_id::text
-        AND s.action->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}
-        AND e.status NOT IN ('completed','failed','cancelled')`);
+        AND s.action->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}`);
     return controllerExecutionActionSchema.nullable().parse(rows.rows[0]?.['action'] ?? null);
   });
 
