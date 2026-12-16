@@ -99,6 +99,21 @@ const sandboxSecretTexts = async (
     }
   });
 
+/**
+ * The stored secret a provider would use. The selected secret wins, so the answer matches what a
+ * trial would use. A provider that names no credentials takes no secret.
+ */
+export const secretHolder = (
+  profile: SandboxProfile,
+  candidates: { name: string; text: string | undefined }[],
+  selected: string | null,
+) =>
+  profile.credentials.length === 0
+    ? undefined
+    : candidates
+        .filter(({ text }) => missingVariables(profile, text).length === 0)
+        .sort((a, b) => Number(b.name === selected) - Number(a.name === selected))[0];
+
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettings = async (
   db: Transaction | Database,
@@ -110,10 +125,7 @@ export const sandboxSettings = async (
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
-    // The selected secret wins, so the answer matches what a trial would use.
-    const holder = candidates
-      .filter(({ text }) => missingVariables(profile, text).length === 0)
-      .sort((a, b) => Number(b.name === selection.secret) - Number(a.name === selection.secret))[0];
+    const holder = secretHolder(profile, candidates, selection.secret);
     const ready = credentials.length === 0 || holder !== undefined;
     return {
       name: provider,

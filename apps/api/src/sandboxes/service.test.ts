@@ -1,6 +1,6 @@
 import { sandboxProfile } from '@malm/contracts';
 import { expect, test } from 'vitest';
-import { missingVariables } from './service.ts';
+import { missingVariables, secretHolder } from './service.ts';
 
 const e2b = sandboxProfile('e2b');
 
@@ -20,4 +20,10 @@ test('a provider that needs nothing is never missing a variable', () => {
 test('a plain value that fails the credential shape holds nothing', () => {
   const slashinfra = sandboxProfile('slashinfra');
   expect(missingVariables(slashinfra, 'not-a-slashinfra-key')).toStrictEqual(['SI_API_KEY']);
+});
+
+test('a provider that takes no secret holds none, even when a stored secret would fit', () => {
+  const stored = [{ name: 'e2b', text: 'e2b_key' }];
+  expect(secretHolder(sandboxProfile('docker'), stored, null)).toBeUndefined();
+  expect(secretHolder(e2b, stored, null)).toStrictEqual(stored[0]);
 });
