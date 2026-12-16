@@ -140,6 +140,9 @@
   "apps/api/src/evals/executions/controller/sandbox/provider-docker.test.ts": {
     "coding-agent": 2
   },
+  "apps/api/src/evals/executions/controller/sandbox/provider-unconfirmed.test.ts": {
+    "coding-agent": 1
+  },
   "apps/api/src/evals/executions/controller/sandbox/provider.test.ts": {
     "coding-agent": 1
   },
