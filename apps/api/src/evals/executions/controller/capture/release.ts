@@ -10,6 +10,7 @@ import { readAcknowledgedTrialCapture, releaseCapturedTrial } from './plans-rele
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
+import { removeDeliveredCredentials } from '../runtime/credentials.ts';
 import { readControllerFact, optionalControllerFact, saveControllerFact } from '../state.ts';
 import { sandbox } from '../sandbox/adapter.ts';
 import { releaseProves } from '../sandbox/identity.ts';
@@ -91,6 +92,8 @@ export const resumeControllerRelease = async (
   await mkdir(root, { recursive: true, mode: 0o750 });
   await retainDiskRelease(root, released);
   await retainReleaseReceipt(root, scope, released);
+  // The release is committed, so no later capture needs these for redaction.
+  await removeDeliveredCredentials(root);
   const { capture } = released;
   await deleteCaptureStaging(config, store, capture);
   // The judge is enqueued only by the acknowledgement below; a declaring trial

@@ -5,6 +5,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import { controllerAgentActivitySchema, evalAgentPlans } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
+import { removePlanLogin } from './plan-login.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { runBoundedChild } from './runtime/child.ts';
 import { controllerRuntimeLocation } from './runtime/paths.ts';
@@ -19,13 +20,16 @@ import type { RuntimeSession } from './runtime/session.ts';
 import { settleRuntime } from './runtime/settlement.ts';
 import { observeControllerAgent } from './telemetry.ts';
 
+/** Every attempt's directory is `<execution>/<trial>/<attempt>` under this one in the state directory. */
+export const controllerAttemptsDirectory = 'runs';
+
 export const controllerAttemptDirectory = (
   config: ExecutionControllerConfig,
   scope: Pick<ControllerScope, 'execution_id' | 'trial_id' | 'attempt'>,
 ) =>
   join(
     config.CONTROLLER_STATE_DIRECTORY,
-    'runs',
+    controllerAttemptsDirectory,
     scope.execution_id,
     scope.trial_id,
     String(scope.attempt),
@@ -173,30 +177,35 @@ export const runControllerTrials = async ({
     config.CONTROLLER_STATE_DIRECTORY,
     scope,
   );
-  const { session } = await openOwnedRuntime({
-    config,
-    pool,
-    store,
-    claims,
-    scope,
-    unit,
-    runtime,
-    stdio,
-    shutdown,
-    launchSecretValues,
-  });
   try {
-    session.cancellation.signal.throwIfAborted();
-    void watchRuntimeCancellation(session);
-    const child = await withProviderStartDeadline(
-      session,
-      runRuntimeChild(session, { unit, runtime }),
-      config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC,
-    );
-    session.abort();
-    await Promise.allSettled(session.handlers);
-    await settleRuntime(session, child);
+    const { session } = await openOwnedRuntime({
+      config,
+      pool,
+      store,
+      claims,
+      scope,
+      unit,
+      runtime,
+      stdio,
+      shutdown,
+      launchSecretValues,
+    });
+    try {
+      session.cancellation.signal.throwIfAborted();
+      void watchRuntimeCancellation(session);
+      const child = await withProviderStartDeadline(
+        session,
+        runRuntimeChild(session, { unit, runtime }),
+        config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC,
+      );
+      session.abort();
+      await Promise.allSettled(session.handlers);
+      await settleRuntime(session, child);
+    } finally {
+      await closeRuntimeSession(session, undefined);
+    }
   } finally {
-    await closeRuntimeSession(session, undefined);
+    // Only the child reads the staged file; capture redacts with the recorded values.
+    await removePlanLogin(controllerAttemptDirectory(config, scope));
   }
 };
