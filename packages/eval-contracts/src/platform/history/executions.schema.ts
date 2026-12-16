@@ -13,14 +13,18 @@ export const executionListQuerySchema = evaluationListQuerySchema
     if (!value.cursor) {
       return;
     }
+    const rejectCursor = () => {
+      context.addIssue({ code: 'custom', path: ['cursor'], message: 'Invalid execution cursor.' });
+    };
+    const bytes = Buffer.from(value.cursor, 'base64url');
+    if (bytes.toString('base64url') !== value.cursor) {
+      rejectCursor();
+      return;
+    }
     try {
-      const bytes = Buffer.from(value.cursor, 'base64url');
-      if (bytes.toString('base64url') !== value.cursor) {
-        throw new Error('Invalid encoding');
-      }
       executionCursorSchema.parse(parseJson(bytes.toString('utf8')));
     } catch {
-      context.addIssue({ code: 'custom', path: ['cursor'], message: 'Invalid execution cursor.' });
+      rejectCursor();
     }
   });
 export const executionListItemSchema = z

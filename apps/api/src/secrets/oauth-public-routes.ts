@@ -43,7 +43,11 @@ export const secretOAuthPublicRoutes = (
         .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
       try {
         if (!options.secrets || !options.secretRedirectUri || request.url.length > 20000) {
-          throw new Error('OAuth callback unavailable');
+          throw new ApiError(
+            503,
+            'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+            'OAuth callback unavailable',
+          );
         }
         const service = secretOAuth(options.secrets, options.secretRedirectUri);
         const query = new URL(request.url, 'https://callback.invalid').searchParams;
@@ -61,7 +65,7 @@ export const secretOAuthPublicRoutes = (
         const row = await inOrganization(options.pool, scope, async (db) => {
           const row = await readSecret(db, state.org_id, state.id);
           if (row.revision !== state.revision) {
-            throw new Error('OAuth revision changed');
+            throw new ApiError(409, 'SECRET_CHANGED', 'OAuth revision changed');
           }
           return row;
         });

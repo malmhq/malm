@@ -1,4 +1,4 @@
-import { canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import { analysisArtifactLimits } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -24,7 +24,7 @@ export const publishAnalysisOutput = async ({
 }: AnalysisPublication) => {
   const encoded = canonicalJson(toJsonValue(output.manifest));
   if (encoded.bytes.length > analysisArtifactLimits.metadata) {
-    throw new Error('Analysis checkpoint metadata exceeds its publication bound.');
+    throw new InvariantError('Analysis checkpoint metadata exceeds its publication bound.');
   }
   for (const file of output.manifest.files) {
     signal.throwIfAborted();
@@ -50,7 +50,7 @@ export const publishAnalysisOutput = async ({
     { maxBytes: analysisArtifactLimits.metadata, signal },
   );
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
-    throw new Error('Analysis checkpoint bytes changed during publication.');
+    throw new InvariantError('Analysis checkpoint bytes changed during publication.');
   }
   return ref;
 };

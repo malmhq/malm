@@ -10,6 +10,7 @@ import {
   parentOf,
 } from './runtime-host-access.ts';
 import type { HostOps, HostState } from './runtime-host-state.ts';
+import { InvariantError } from '@malm/contracts';
 
 type ReadArgs = [buffer: Buffer, offset: number, length: number, position: number];
 
@@ -51,7 +52,7 @@ const handleFor = (state: HostState, ops: HostOps, path: string) => {
       return Promise.resolve({ bytesRead, buffer });
     },
     createReadStream: () => {
-      throw new Error('The runtime host fixture does not stream file bodies.');
+      throw new InvariantError('The runtime host fixture does not stream file bodies.');
     },
   };
   state.handles.set(fd, path);

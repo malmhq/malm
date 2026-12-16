@@ -3,7 +3,7 @@ import { mkdir, open, lstat, link, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
-import { sha256 } from '@malm/contracts';
+import { InvariantError, sha256 } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { checkpointFileSchema } from '@malm/eval-contracts';
 import { openCaptureFile } from './files.ts';
@@ -36,7 +36,7 @@ const ensurePrivateDirectory = async (directory: string) => {
     ![0, 2000].includes(owner.uid) ||
     owner.mode & 0o077
   ) {
-    throw new Error('Saved source staging is not privately owned.');
+    throw new InvariantError('Saved source staging is not privately owned.');
   }
 };
 
@@ -44,7 +44,7 @@ const verifyStagedFile = async (directory: string, file: CheckpointFile) => {
   const source = await openCaptureFile(directory, file.path, file.bytes);
   try {
     if (sha256(await source.readFile()) !== file.sha256) {
-      throw new Error('Previously staged source bytes changed.');
+      throw new InvariantError('Previously staged source bytes changed.');
     }
   } finally {
     await source.close();

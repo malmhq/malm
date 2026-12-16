@@ -2,7 +2,7 @@ import { constants, type Stats } from 'node:fs';
 import { chmod, chown, link, lstat, mkdir, open, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import { MTEST_OBSERVATION_DIRECTORY, type LinearObservationReceipt } from '@malm/eval-contracts';
 import { errorCode } from '@malm/os-compat';
 
@@ -15,7 +15,7 @@ export const readNoFollow = async (path: string) => {
   try {
     const info = await handle.stat();
     if (!info.isFile()) {
-      throw new Error('Controller observation copy is not a regular file.');
+      throw new InvariantError('Controller observation copy is not a regular file.');
     }
     return await handle.readFile();
   } finally {
@@ -31,7 +31,7 @@ const ensureCopyDirectory = async (directory: string) => {
   });
   const info = await lstat(directory);
   if (!info.isDirectory() || info.isSymbolicLink()) {
-    throw new Error('Controller observation directory is redirected.');
+    throw new InvariantError('Controller observation directory is redirected.');
   }
   await chmod(directory, 0o750);
   if (process.getuid?.() === 0) {
@@ -58,11 +58,11 @@ const verifyExistingCopy = async (path: string, existing: Stats, body: Uint8Arra
     existing.isSymbolicLink() ||
     (process.getuid?.() === 0 && existing.uid !== 0)
   ) {
-    throw new Error('Controller observation copy is redirected or writable.');
+    throw new InvariantError('Controller observation copy is redirected or writable.');
   }
   const bytes = await readNoFollow(path);
   if (bytes.length !== body.length || sha256(bytes) !== sha256(body)) {
-    throw new Error('Controller observation path is occupied by different bytes.');
+    throw new InvariantError('Controller observation path is occupied by different bytes.');
   }
 };
 
@@ -115,7 +115,7 @@ const placeCopy = async (path: string, body: Uint8Array) => {
   await linkNewCopy(path, body);
   const bytes = await readNoFollow(path);
   if (bytes.length !== body.length || sha256(bytes) !== expected) {
-    throw new Error('Controller observation copy changed during placement.');
+    throw new InvariantError('Controller observation copy changed during placement.');
   }
 };
 

@@ -1,7 +1,7 @@
 import { chmod, chown, lstat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { resolvePublicDestination } from '@malm/http-client/public-destination';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
@@ -53,10 +53,10 @@ const readChildFailure = (stderr: string): LinearObservationErrorCode | undefine
 const privateDirectory = async (path: string) => {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid?.()) {
-    throw new Error('Observation directory is not privately owned.');
+    throw new InvariantError('Observation directory is not privately owned.');
   }
   if (info.mode & 0o022) {
-    throw new Error('Observation directory is writable by another user.');
+    throw new InvariantError('Observation directory is writable by another user.');
   }
 };
 
@@ -104,7 +104,7 @@ const retainedObservationRuntime = async (
   }
   const { manifest } = await pinnedControllerRuntime(retained, retained.CONTROLLER_RUNTIME_SHA256);
   if (!manifest.files['dist/linear-inspector.js']) {
-    throw new Error('This controller release has no sealed Linear inspector entry.');
+    throw new InvariantError('This controller release has no sealed Linear inspector entry.');
   }
   return retained;
 };

@@ -1,5 +1,6 @@
 import type { ControllerProviderRuntimeReply } from '@malm/eval-contracts';
 import { linearObservationInvocationSchema } from '@malm/eval-contracts';
+import { InvariantError } from '@malm/contracts';
 
 export type BoundedChildInput = {
   unit: string;
@@ -24,7 +25,7 @@ export type BoundedChildInput = {
 const assertAnalysisUnit = ({ entry, unit }: BoundedChildInput) => {
   const analysis = entry === 'controller-analysis.js' || entry === 'controller-analysis-prepare.js';
   if (analysis && !/^malm-analysis-[a-f0-9]{32}$/u.test(unit)) {
-    throw new Error('Analysis requires its original scoped unit.');
+    throw new InvariantError('Analysis requires its original scoped unit.');
   }
 };
 
@@ -56,22 +57,22 @@ const scopedUnits: Partial<
 const assertScopedUnit = ({ entry, unit }: BoundedChildInput) => {
   const scoped = scopedUnits[entry];
   if (scoped && !scoped.pattern.test(unit)) {
-    throw new Error(scoped.message);
+    throw new InvariantError(scoped.message);
   }
 };
 
 const assertInspectorChannels = (input: BoundedChildInput) => {
   if (input.entry === 'linear-inspector.js' && input.dispatch) {
-    throw new Error('Linear observation requires its sealed single-shot child.');
+    throw new InvariantError('Linear observation requires its sealed single-shot child.');
   }
 };
 
 const assertLocalChannels = (input: BoundedChildInput) => {
   if (input.entry === 'provider.js' && !input.dispatch) {
-    throw new Error('The provider runtime requires its controller channel.');
+    throw new InvariantError('The provider runtime requires its controller channel.');
   }
   if (input.entry === 'trial-capture.js' && input.dispatch) {
-    throw new Error('Capture requires its sealed single-shot child.');
+    throw new InvariantError('Capture requires its sealed single-shot child.');
   }
 };
 

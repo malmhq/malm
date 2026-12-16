@@ -7,6 +7,7 @@ export * from './platform/identity.schema.ts';
 export * from './platform/api-errors.schema.ts';
 export * from './platform/api-error-codes.ts';
 export * from './platform/api-error.ts';
+export * from './platform/invariant-error.ts';
 export * from './storage/object-store.ts';
 export * from './observability/operations.schema.ts';
 export * from './observability/service-telemetry.ts';

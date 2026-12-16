@@ -291,9 +291,11 @@ test('a target credential cannot alias infrastructure environment names', async 
   host.readSecrets.mockResolvedValue([]);
   const database = pool();
   try {
-    await expect(deliver(database, scope, evaluation)).rejects.toThrow(
-      'Target credentials cannot alias model credentials or infrastructure environment names.',
-    );
+    await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
+      code: 'CONTROLLER_LAUNCH_FAILED',
+      message:
+        'Target credentials cannot alias model credentials or infrastructure environment names.',
+    });
     expect(host.saveFact).not.toHaveBeenCalled();
   } finally {
     await database.$client.end();

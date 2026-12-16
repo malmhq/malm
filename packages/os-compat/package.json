@@ -12,6 +12,7 @@
     "typecheck": "tsc --project tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@malm/contracts": "workspace:*",
     "zod": "4.6.7"
   }
 }

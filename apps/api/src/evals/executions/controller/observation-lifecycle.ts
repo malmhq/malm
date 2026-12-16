@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../../database/connection.ts';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
   MTEST_LINEAR_QUERY_VERSION,
@@ -51,7 +51,7 @@ export const observationPlanFor = (
       entry.agent_index === attempt.coding_agent_index && entry.repetition === attempt.repetition,
   );
   if (!allocation) {
-    throw new Error('This trial has no frozen MTEST observation allocation.');
+    throw new InvariantError('This trial has no frozen MTEST observation allocation.');
   }
   return { issue_id: allocation.issue_id };
 };
