@@ -250,7 +250,6 @@
               "reference/sandbox-providers/docker",
               "reference/sandbox-providers/e2b",
               "reference/sandbox-providers/slashinfra",
-              "reference/sandbox-providers/daytona",
               "reference/sandbox-providers/modal",
               "reference/sandbox-providers/runloop",
               "reference/sandbox-providers/vercel",

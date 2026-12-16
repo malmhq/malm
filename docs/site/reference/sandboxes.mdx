@@ -44,7 +44,6 @@ so it cannot differ from `show`:
 - [docker](/reference/sandbox-providers/docker)
 - [e2b](/reference/sandbox-providers/e2b)
 - [slashinfra](/reference/sandbox-providers/slashinfra)
-- [daytona](/reference/sandbox-providers/daytona)
 - [modal](/reference/sandbox-providers/modal)
 - [runloop](/reference/sandbox-providers/runloop)
 - [vercel](/reference/sandbox-providers/vercel)
@@ -128,6 +127,7 @@ today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491)
 - `gke`, `ack` and `ec2`: the driver's constructor needs required arguments (cluster, namespace, cloud credentials, instance settings) that a provider profile cannot pass.
 - `openshift`: it authenticates through an `oc login` session, and no environment variable carries that.
 - `skypilot`: its SDK is an unpinned nightly build, so it cannot be pinned in the controller image.
+- `daytona`: it does not run on Harbor 0.22.0, see [#537](https://github.com/malmhq/malm/issues/537).
 
 ## Plan logins
 

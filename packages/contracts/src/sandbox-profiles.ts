@@ -46,7 +46,6 @@ export const sandboxProviderNames = [
   'docker',
   'e2b',
   'slashinfra',
-  'daytona',
   'modal',
   'runloop',
   'vercel',
@@ -136,13 +135,6 @@ export const sandboxProfiles = {
     local: false,
     runLive: '0.4.4',
   },
-  daytona: hosted('daytona', [
-    credential(
-      'DAYTONA_API_KEY',
-      "Your Daytona API key. It needs write:sandboxes and delete:sandboxes to run trials, and read:volumes only for the acceptance suite's volume check.",
-      'https://app.daytona.io/dashboard/keys',
-    ),
-  ]),
   modal: hosted('modal', [
     credential('MODAL_TOKEN_ID', 'Your Modal token ID.', 'https://modal.com/settings/tokens'),
     credential(
