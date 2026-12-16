@@ -27,7 +27,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Cancel, interrupt and recover         | `flows/execution/actions.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
 | Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
-| Server lifecycle (up, rerun, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |
+| Server lifecycle (up, rerun, upgrade during a run, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |
 | CLI flows that need no server (`malm format`, removed `execution watch`) | `black-box/cli-offline.test.ts` | BB |
 | CLI flows on one server (`show --watch`, cancel and regrade during analysis, every command's envelope) | `black-box/cli-flows.test.ts` | BB |
 | In-sandbox flows (native executables, trial secret delivery and redaction, other interface kinds) | `black-box/in-sandbox.test.ts` | BB |

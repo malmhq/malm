@@ -23,19 +23,30 @@ import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './suppor
 import {
   emptyServer,
   fileMode,
+  newerCheckout,
   serverState,
   serviceContainer,
   waitForPhase,
 } from './support/lifecycle.ts';
-import { serverLeftovers, setupCanary, waitFor } from './support/runs.ts';
+import {
+  cancelExecution,
+  executeEval,
+  leftoverContainers,
+  serverLeftovers,
+  setupCanary,
+  setupLongCanary,
+  waitFor,
+  watchExecution,
+} from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
 import {
   evalListSchema,
   serverDownSchema,
   serverStateSchema,
   serverUpSchema,
+  statusSchema,
 } from './support/shapes.schema.ts';
-import { freePort, startStack, tearDown } from './support/stack.ts';
+import { addPlaceholderModelSecret, freePort, startStack, tearDown } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 const docker = promisify(execFile);
 
@@ -258,6 +269,52 @@ describe('a running server', () => {
       async () => ((await serverState(stack.account)).api.reachable ? true : undefined),
       120_000,
     );
+  });
+
+  test('4.9 server up with a newer build ends the execution it stranded and says why', async ({
+    onTestFailed,
+  }) => {
+    const source = await newerCheckout();
+    await addPlaceholderModelSecret(stack.account);
+    const execution = await executeEval(stack.account, await setupLongCanary(stack.account));
+    // `server down` does not stop a trial, so a failed test must not leave this long one running.
+    onTestFailed(async () => {
+      await cancelExecution(stack.account, execution);
+    });
+    // A trial container exists only while the trial runs: it is also what the upgrade must clean up.
+    await waitFor('a trial container', async () =>
+      (await leftoverContainers()).length > 0 ? true : undefined,
+    );
+    const controller = await serviceContainer(stack.account.project, 'controller');
+    const upgraded = await up('--source', source);
+    const watch = await watchExecution(stack.account, execution, { timeoutSeconds: 180 });
+    const shown = dataOf(statusSchema, await malm(stack.account, ['execution', 'show', execution]));
+    expect({
+      up: upgraded.code,
+      controllerReplaced:
+        (await serviceContainer(stack.account.project, 'controller')) !== controller,
+      watch: watch.code,
+      status: shown.status,
+      stage: shown.stage,
+      trials: shown.stages.trials,
+      failure: shown.failure,
+      containers: await leftoverContainers(),
+    }).toStrictEqual({
+      up: 0,
+      controllerReplaced: true,
+      watch: 3,
+      status: 'failed',
+      stage: 'done',
+      trials: { state: 'failed', done: 0, total: 1, failed: 1 },
+      failure: {
+        stage: 'trials',
+        code: 'CONTROLLER_RELEASE_REPLACED',
+        message:
+          'The server was upgraded while this execution ran, so the new controller stopped its work and ended it.',
+        next: 'Run the evaluation again.',
+      },
+      containers: [],
+    });
   });
 
   test('4.10 server up recovers after the compose files are deleted', async () => {

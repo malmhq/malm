@@ -49,6 +49,9 @@ mark is stale when its controller no longer holds its session advisory lock
 restarted, has its sandboxes stopped by label and its work directory deleted,
 and the row is reset in place and requeued from the start. A report that was
 already published stays published. Nothing resumes and nothing renews.
+An execution prepared by a sealed release that the controller image no longer
+holds can't finish, so after an upgrade the controller ends it as `failed` with
+`CONTROLLER_RELEASE_REPLACED`.
 `one_live_attempt` allows only one live attempt per trial.
 
 ## Sandbox records

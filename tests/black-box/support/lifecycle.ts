@@ -4,10 +4,11 @@
  * the files `server up` leaves in the home.
  */
 import { execFile } from 'node:child_process';
-import { stat } from 'node:fs/promises';
+import { appendFile, cp, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { dataOf, malm } from './cli.ts';
+import { dataOf, malm, repoRoot } from './cli.ts';
 import { waitFor } from './runs.ts';
 import { scratchDirectory } from './scratch.ts';
 import { serverStateSchema } from './shapes.schema.ts';
@@ -15,6 +16,7 @@ import { uniqueProject } from './stack.ts';
 import type { Account } from './cli.ts';
 
 const docker = promisify(execFile);
+const git = promisify(execFile);
 
 /** A temporary home and a Compose project of its own, with no server installed. */
 export const emptyServer = async (): Promise<Account> => ({
@@ -57,3 +59,25 @@ export const serviceContainer = async (project: string, service: string): Promis
 
 /** The permission bits of a file, for "owner-only" checks. */
 export const fileMode = async (path: string) => ((await stat(path)).mode & 0o777).toString(8);
+
+/**
+ * A copy of this checkout, uncommitted edits included, with one changed file that
+ * the sealed controller release holds: what a user has after pulling a newer Malm.
+ */
+export const newerCheckout = async (): Promise<string> => {
+  const directory = await scratchDirectory('malm-black-box-newer-');
+  const { stdout } = await git('git', ['-C', repoRoot, 'ls-files', '-z'], {
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  for (const path of stdout.split('\0').filter((name) => name !== '')) {
+    await cp(join(repoRoot, path), join(directory, path));
+  }
+  await appendFile(
+    join(directory, 'apps/evals/src/results/html/report.css'),
+    '\n/* A newer release. */\n',
+  );
+  // The build packs the files git lists.
+  await git('git', ['-C', directory, 'init', '--quiet']);
+  await git('git', ['-C', directory, 'add', '--all', '--force']);
+  return directory;
+};
