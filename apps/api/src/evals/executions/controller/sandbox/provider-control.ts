@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
 import {
   providerControlFoundSchema,
   providerControlKillSchema,
 } from './provider-control.schema.ts';
+import { sandboxProviderUnreachable, sandboxProviderKeyRejected } from './provider-errors.ts';
 
 /** What the controller may ask a provider about a sandbox by id or by its Malm labels. */
 export type ProviderSandboxControl = {
@@ -34,19 +34,12 @@ export type ProviderSandboxControl = {
   ) => Promise<boolean>;
 };
 
-const providerKeyRejected = () =>
-  new ControllerOperationError(
-    'SANDBOX_PROVIDER_KEY_REJECTED',
-    'The sandbox provider rejected the organization’s sandbox key.',
-  );
-
 /** A helper exit that names the provider's rejection keeps that stable code. */
 const controlFailure = (code: number | string | null, stderr: string) => {
   if (stderr.includes('SANDBOX_PROVIDER_KEY_REJECTED')) {
-    return providerKeyRejected();
+    return sandboxProviderKeyRejected();
   }
-  return new ControllerOperationError(
-    'SANDBOX_PROVIDER_UNREACHABLE',
+  return sandboxProviderUnreachable(
     'The sandbox provider did not answer ' +
       (code === null ? 'in time' : 'with a usable response') +
       '; retain the sandbox identity and retry.',
@@ -80,8 +73,7 @@ const runControl = (
           resolve(parseJson(stdout));
         } catch (cause) {
           reject(
-            new ControllerOperationError(
-              'SANDBOX_PROVIDER_UNREACHABLE',
+            sandboxProviderUnreachable(
               'The sandbox provider returned an unreadable answer; retain the sandbox identity and retry.',
               { cause },
             ),

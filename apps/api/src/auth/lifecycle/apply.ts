@@ -18,7 +18,11 @@ export const applyOrganizationAction = async (
        WHERE id=${orgId}::uuid
        RETURNING id,status`);
     if (!updated.rows.length) {
-      throw new ApiError(404, 'ORG_NOT_ENROLLED', 'Organization is not enrolled.');
+      throw new ApiError({
+        status: 404,
+        code: 'ORG_NOT_ENROLLED',
+        message: 'Organization is not enrolled.',
+      });
     }
     return organizationLifecycleSchema.parse(updated.rows[0]);
   });

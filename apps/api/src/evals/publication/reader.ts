@@ -7,7 +7,8 @@ import { publicPointerSchema } from './publication.schema.ts';
 import type { Database } from '../../database/connection.ts';
 
 export const createPublicReportReader = (pool: Database, store: ObjectStore, bucket: string) => {
-  const missing = () => new ApiError(404, 'NOT_FOUND', 'Public report not found.');
+  const missing = () =>
+    new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Public report not found.' });
   const pointer = async (kind: 'report' | 'definition', slug: string) => {
     const result = await pool.execute(sql`SELECT * FROM malm.public_publication(${kind}, ${slug})`);
     if (!result.rows.length) {

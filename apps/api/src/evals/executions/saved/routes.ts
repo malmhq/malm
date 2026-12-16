@@ -139,11 +139,12 @@ export const savedActionRoutes = (
             ),
           );
           if (!row || row.head.action_revision !== body.expected_revision) {
-            throw new ApiError(
-              409,
-              action === 'rerun' ? 'EXECUTION_RERUN_BASELINE_STALE' : 'EXECUTION_BASELINE_STALE',
-              'Use the current acknowledged parent checkpoint.',
-            );
+            throw new ApiError({
+              status: 409,
+              code:
+                action === 'rerun' ? 'EXECUTION_RERUN_BASELINE_STALE' : 'EXECUTION_BASELINE_STALE',
+              message: 'Use the current acknowledged parent checkpoint.',
+            });
           }
           const admission = { action, request, reply, params, body, hash };
           await checkSavedActionSources(routes, admission, row);

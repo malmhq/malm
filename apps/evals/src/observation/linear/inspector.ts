@@ -15,6 +15,7 @@ import {
 import { isCredentialFreeLocal } from '../../execution/children/child-profile.ts';
 import {
   LinearObservationError,
+  graphqlError,
   MTEST_SNAPSHOT_DOCUMENT,
   assertPinnedDocument,
   mapMtestSnapshot,
@@ -114,12 +115,7 @@ const readSnapshotBody = (response: LinearSnapshotResponse, settle: Settle) => {
     }
     const payload = tryParseJson(Buffer.concat(chunks).toString('utf8'));
     if (payload === undefined) {
-      settle.fail(
-        new LinearObservationError(
-          'LINEAR_OBSERVATION_GRAPHQL',
-          'Linear returned a malformed response.',
-        ),
-      );
+      settle.fail(graphqlError('Linear returned a malformed response.'));
       return;
     }
     settle.succeed(payload);

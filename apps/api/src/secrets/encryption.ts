@@ -12,11 +12,12 @@ const context = (org: string, id: string, revision: number) =>
  * A single code and message lets a controller retry treat each case identically.
  */
 export const secretKeyUnavailable = () =>
-  new ApiError(
-    503,
-    'SECRET_KEY_UNAVAILABLE',
-    'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
-  );
+  new ApiError({
+    status: 503,
+    code: 'SECRET_KEY_UNAVAILABLE',
+    message:
+      'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
+  });
 export type SecretCipher = ReturnType<typeof secretCipher>;
 type SecretRow = {
   org_id: string;

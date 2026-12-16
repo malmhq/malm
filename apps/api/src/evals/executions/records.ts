@@ -73,7 +73,7 @@ export const readExecutionEvaluationId = async (
   );
   const row = result.rows[0]?.['evaluation_id'];
   if (typeof row !== 'string') {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   return row;
 };

@@ -40,13 +40,14 @@ const assertSourceCurrent = async (pool: Database, row: Row) => {
     ).rows[0],
   );
   if (!analysisSourceCurrent(row.source, current)) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_SOURCE_STALE',
-      'kind' in row.source
-        ? 'The ready source request changed. No model work was started.'
-        : 'The selected finalized result is no longer current. No model work was started.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_SOURCE_STALE',
+      message:
+        'kind' in row.source
+          ? 'The ready source request changed. No model work was started.'
+          : 'The selected finalized result is no longer current. No model work was started.',
+    });
   }
 };
 
@@ -92,11 +93,11 @@ export const stageAnalysisInputs = async (request: {
 }) => {
   const { pool, store, bucket, row, directory, signal } = request;
   if (!row.controller_id) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_SELECTION_INVALID',
-      'Analysis requires its durable controller owner.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_SELECTION_INVALID',
+      message: 'Analysis requires its durable controller owner.',
+    });
   }
   await assertSourceCurrent(pool, row);
   const identity = analysisSourceIdentity(row.source);

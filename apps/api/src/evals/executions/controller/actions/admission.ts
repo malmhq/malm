@@ -1,10 +1,11 @@
 import type { Transaction } from '../../../../database/connection.ts';
-import { ApiError, type Actor } from '@malm/contracts';
+import { type Actor } from '@malm/contracts';
 import type { executionGradeRequestSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { recordAdmittedExecution } from '../../records.ts';
 import { acceptControllerAction } from '../../saved/accept.ts';
 import { savedAdmissionOutcomeSchema } from '../../saved/saved.schema.ts';
+import { executionRequestRetired } from '../../execution-errors.ts';
 
 /** The request a saved action admits, scoped to one execution. */
 export type SavedActionInput = {
@@ -27,11 +28,7 @@ export const admitControllerSavedAction = async (
     outcome: await acceptControllerAction(client, { action, ...input }),
   }).outcome;
   if (outcome === 'retired') {
-    throw new ApiError(
-      409,
-      'EXECUTION_REQUEST_RETIRED',
-      'Read this historical request instead of replaying it.',
-    );
+    throw executionRequestRetired('Read this historical request instead of replaying it.');
   }
   return recordAdmittedExecution(client, {
     org_id: input.org,

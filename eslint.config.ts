@@ -434,11 +434,6 @@ export default tseslint.config(
       ],
     },
   },
-  {
-    // The ApiError constructor takes (status, code, message, recovery) at about 217 call sites.
-    files: ['packages/contracts/src/platform/api-error.ts'],
-    rules: { 'max-params': 'off' },
-  },
   prettier,
   {
     files: typescriptFiles,

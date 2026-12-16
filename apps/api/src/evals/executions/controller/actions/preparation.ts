@@ -174,11 +174,11 @@ export const commitLocalControllerPreparation = (
       return 'cancelled' as const;
     }
     if (!row.organization_live) {
-      throw new ApiError(
-        409,
-        'EXECUTION_PREPARATION_DENIED',
-        'Preparation cannot commit under current policy.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'EXECUTION_PREPARATION_DENIED',
+        message: 'Preparation cannot commit under current policy.',
+      });
     }
     const next = { ...action, phase: 'trials' as const, state: 'finished' as const };
     await ensureControllerExecutionState(client, scope);

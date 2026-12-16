@@ -8,6 +8,7 @@ import {
   noOrganization,
   requireMembership,
 } from './membership.ts';
+import { orgAdminRequired, orgAuthRequired } from '../auth-errors.ts';
 
 type SessionLookup = (headers: Headers) => Promise<{
   user: { id: string };
@@ -44,14 +45,18 @@ export const builtInPrincipals = ({
   const resolvePrincipal = async (headers: Headers): Promise<ActorPrincipal> => {
     const session = await getSession(headers);
     if (!session) {
-      throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'Sign in to Malm.');
+      throw orgAuthRequired('Sign in to Malm.');
     }
     const organizationId = session.session.activeOrganizationId;
     if (!organizationId) {
       if (!(await belongsToAnyOrganization(database, session.user.id))) {
         throw noOrganization();
       }
-      throw new ApiError(403, 'ORG_NOT_SELECTED', 'Select an organization first.');
+      throw new ApiError({
+        status: 403,
+        code: 'ORG_NOT_SELECTED',
+        message: 'Select an organization first.',
+      });
     }
     await requireMembership(database, session.user.id, organizationId);
     const organizationName = await relinkProductOrganization(organizationId);
@@ -97,11 +102,7 @@ export const builtInPrincipals = ({
   const requireCliAdmin = async (organizationId: string, userId: string) => {
     const role = await membershipRole(database, userId, organizationId);
     if (!role || !isAdminRole(role)) {
-      throw new ApiError(
-        403,
-        'ORG_ADMIN_REQUIRED',
-        'An organization admin must perform this action.',
-      );
+      throw orgAdminRequired();
     }
   };
 

@@ -109,7 +109,13 @@ const build = (browserReport?: BrowserReportAccess, principalOrg = externalOrg) 
             actor: { kind: 'api-key', id: 'built-in-key' },
             org_id: principalOrg,
           })
-        : Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.')),
+        : Promise.reject(
+            new ApiError({
+              status: 401,
+              code: 'ORG_API_KEY_INVALID',
+              message: 'Invalid test credential.',
+            }),
+          ),
     storage: { store, bucket },
     ...(browserReport ? { browserReport } : {}),
   });

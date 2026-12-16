@@ -44,11 +44,11 @@ export const isPublicAddress = (address: string) => {
 };
 export const assertPublicUrl = (url: URL) => {
   if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
-    throw new ApiError(
-      400,
-      'OUTBOUND_DESTINATION_NOT_PERMITTED',
-      'Outbound HTTPS URL is not permitted.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'OUTBOUND_DESTINATION_NOT_PERMITTED',
+      message: 'Outbound HTTPS URL is not permitted.',
+    });
   }
 };
 export const resolvePublicDestination = async (
@@ -61,11 +61,11 @@ export const resolvePublicDestination = async (
   const host = url.hostname.replaceAll(/^\[|\]$/gu, ''),
     family = isIP(host);
   const denied = () =>
-    new ApiError(
-      400,
-      'OUTBOUND_DESTINATION_NOT_PERMITTED',
-      'Outbound HTTPS destination is not permitted.',
-    );
+    new ApiError({
+      status: 400,
+      code: 'OUTBOUND_DESTINATION_NOT_PERMITTED',
+      message: 'Outbound HTTPS destination is not permitted.',
+    });
   const protectedIps = new BlockList();
   for (const address of protectedAddresses) {
     protectedIps.addAddress(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');

@@ -357,7 +357,9 @@ test('the secret callback re-checks admin with the built-in verifier', async () 
   const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
   const builtInCli = builtInCliFixture();
   builtInCli.requireAdmin.mockImplementation(() =>
-    Promise.reject(new ApiError(403, 'ORG_ADMIN_REQUIRED', 'Membership changed.')),
+    Promise.reject(
+      new ApiError({ status: 403, code: 'ORG_ADMIN_REQUIRED', message: 'Membership changed.' }),
+    ),
   );
   const { publicApi } = await servers({
     builtInCli,

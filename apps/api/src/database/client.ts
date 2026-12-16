@@ -89,11 +89,19 @@ const runInOrganization = <T>(
       sql`SELECT id, status FROM malm.organizations WHERE id = ${orgId}::uuid FOR ${sql.raw(write ? 'NO KEY UPDATE' : 'SHARE')}`,
     );
     if (!result.rows.length) {
-      throw new ApiError(403, 'ORG_NOT_ENROLLED', 'Organization is not enrolled.');
+      throw new ApiError({
+        status: 403,
+        code: 'ORG_NOT_ENROLLED',
+        message: 'Organization is not enrolled.',
+      });
     }
     const organization = organizationSchema.parse(result.rows[0]);
     if (organization.status !== 'active') {
-      throw new ApiError(403, 'ORG_SUSPENDED', 'Organization is suspended.');
+      throw new ApiError({
+        status: 403,
+        code: 'ORG_SUSPENDED',
+        message: 'Organization is suspended.',
+      });
     }
     const value = await work(client, organization);
     return value;

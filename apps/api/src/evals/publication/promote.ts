@@ -45,7 +45,11 @@ export const promotePublication = async (options: PromotionOptions) => {
   }
   const approval = pending.approval;
   if (pending.phase !== 'pending' || !approval) {
-    throw new ApiError(409, 'PUBLICATION_SUPERSEDED', 'Publication was withdrawn or replaced.');
+    throw new ApiError({
+      status: 409,
+      code: 'PUBLICATION_SUPERSEDED',
+      message: 'Publication was withdrawn or replaced.',
+    });
   }
   const definition = executionId === undefined;
   const secrets = await options.secrets();
@@ -85,7 +89,11 @@ export const promotePublication = async (options: PromotionOptions) => {
     return result.length > 0;
   });
   if (!promoted) {
-    throw new ApiError(409, 'PUBLICATION_SUPERSEDED', 'Publication was withdrawn or replaced.');
+    throw new ApiError({
+      status: 409,
+      code: 'PUBLICATION_SUPERSEDED',
+      message: 'Publication was withdrawn or replaced.',
+    });
   }
   return { request_id: approval.request_id, phase: 'published' };
 };

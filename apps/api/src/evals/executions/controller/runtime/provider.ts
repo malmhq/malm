@@ -109,11 +109,11 @@ export const grantProviderTrial = async ({
   assertLive: () => void;
 }) => {
   if (report.kind !== launch.operation.provider) {
-    throw new ApiError(
-      409,
-      'ATTEMPT_RUNTIME_CONFLICT',
-      'The reported sandbox comes from a different provider than the recorded intent.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ATTEMPT_RUNTIME_CONFLICT',
+      message: 'The reported sandbox comes from a different provider than the recorded intent.',
+    });
   }
   const identity = providerSandboxRecord(report);
   await recordTrialSandbox(pool, scope, identity);

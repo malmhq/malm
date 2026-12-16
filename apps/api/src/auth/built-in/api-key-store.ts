@@ -9,6 +9,7 @@ import {
   type ActorPrincipal,
 } from '@malm/contracts';
 import { apikey, type AuthDatabase, organization as organizationTable } from './database/schema.ts';
+import { orgAdminRequired } from '../auth-errors.ts';
 
 /** `last_request` is rewritten at most this often per key, so a busy key never contends on its row. */
 const API_KEY_LAST_USED_INTERVAL_MS = 60_000;
@@ -83,7 +84,11 @@ export const apiKeyVerifier = (
       .where(eq(apikey.key, await defaultKeyHasher(secret)))
       .limit(1);
     if (!key || !key.enabled || (key.expiresAt !== null && key.expiresAt.getTime() <= Date.now())) {
-      throw new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid organization API key.');
+      throw new ApiError({
+        status: 401,
+        code: 'ORG_API_KEY_INVALID',
+        message: 'Invalid organization API key.',
+      });
     }
     const [linked] = await database
       .select({ name: organizationTable.name })
@@ -91,7 +96,11 @@ export const apiKeyVerifier = (
       .where(eq(organizationTable.id, key.referenceId))
       .limit(1);
     if (!linked) {
-      throw new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid organization API key.');
+      throw new ApiError({
+        status: 401,
+        code: 'ORG_API_KEY_INVALID',
+        message: 'Invalid organization API key.',
+      });
     }
     // The same idempotent repair `resolvePrincipal` runs for a lost product row.
     await ensureProductOrganization({ id: key.referenceId });
@@ -128,11 +137,7 @@ export const apiKeyCreator =
       // plugin's FORBIDDEN APIError, which the error handler would otherwise
       // report as 503. Map it to the same refusal the route guard uses.
       if (error instanceof APIError && error.status === 'FORBIDDEN') {
-        throw new ApiError(
-          403,
-          'ORG_ADMIN_REQUIRED',
-          'An organization admin must perform this action.',
-        );
+        throw orgAdminRequired();
       }
       throw error;
     }
@@ -197,6 +202,6 @@ export const revokeOrganizationApiKey = async (
     .where(and(eq(apikey.id, keyId), eq(apikey.reference_id, organizationId)))
     .returning({ id: apikey.id });
   if (deleted.length === 0) {
-    throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
   }
 };

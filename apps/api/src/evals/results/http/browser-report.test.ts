@@ -181,7 +181,11 @@ test('every JSON denial returns one uniform status, headers and body', async () 
   bodies.push(await denied());
 
   mocks.readControllerExecutionResultRow.mockRejectedValue(
-    new ApiError(403, 'ORG_NOT_ENROLLED', 'Organization is not enrolled.'),
+    new ApiError({
+      status: 403,
+      code: 'ORG_NOT_ENROLLED',
+      message: 'Organization is not enrolled.',
+    }),
   );
   member.mockResolvedValue('org:member');
   bodies.push(await denied());
@@ -194,7 +198,11 @@ test('every JSON denial returns one uniform status, headers and body', async () 
   bodies.push(await denied());
 
   mocks.readControllerExecutionResultRow.mockRejectedValue(
-    new ApiError(409, 'TRIAL_CHECKPOINT_UNAVAILABLE', 'Parent results are not acknowledged yet.'),
+    new ApiError({
+      status: 409,
+      code: 'TRIAL_CHECKPOINT_UNAVAILABLE',
+      message: 'Parent results are not acknowledged yet.',
+    }),
   );
   bodies.push(await denied());
 
@@ -251,13 +259,21 @@ test('malformed identifiers are denied without report I/O', async () => {
 
 test('an identity outage is unavailable and never falls open', async () => {
   authenticate.mockRejectedValue(
-    new ApiError(503, 'ORG_IDENTITY_UNAVAILABLE', 'Identity verification is unavailable.'),
+    new ApiError({
+      status: 503,
+      code: 'ORG_IDENTITY_UNAVAILABLE',
+      message: 'Identity verification is unavailable.',
+    }),
   );
   const signedOut = await servers.publicApi.inject({ method: 'GET', url: reportUrl });
 
   authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
   member.mockRejectedValue(
-    new ApiError(503, 'ORG_IDENTITY_UNAVAILABLE', 'Identity verification is unavailable.'),
+    new ApiError({
+      status: 503,
+      code: 'ORG_IDENTITY_UNAVAILABLE',
+      message: 'Identity verification is unavailable.',
+    }),
   );
   const membership = await servers.publicApi.inject({ method: 'GET', url: reportUrl });
 
@@ -275,7 +291,13 @@ test('the browser route stays off when the browser configuration is absent', asy
     ...unusedBuiltIn,
     pool,
     verifyBuiltInApiKey: () =>
-      Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.')),
+      Promise.reject(
+        new ApiError({
+          status: 401,
+          code: 'ORG_API_KEY_INVALID',
+          message: 'Invalid test credential.',
+        }),
+      ),
     storage: { store, bucket },
   });
   try {
