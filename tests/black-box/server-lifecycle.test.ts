@@ -3,7 +3,7 @@
  * `server down`, driven only through the CLI. Every server has its own
  * temporary home and Compose project, so none touches a developer's server.
  * A test may stop a container or delete a file to arrange a situation; it
- * judges only exit codes, envelopes, files and what Docker lists.
+ * checks only exit codes, envelopes, files and what Docker lists.
  *
  * Two installs run one after the other (the machine holds one server at a
  * time): a bare one for the install races, then the shared one for the rest,
