@@ -98,7 +98,8 @@ warns about it, naming the login and the sandbox.
 The controller deletes its staged login when the trial's run, review or analysis ends, whatever the
 outcome. The private record of delivered keys and logins, which redacts captured evidence, is deleted
 once the attempt is captured or ends without a capture. A controller start deletes whatever a crash
-left: an interrupted attempt reruns from the start, so its old record is never needed.
+left: an interrupted attempt reruns from the start (a cancelled run ends cancelled instead), so its
+old record is never needed.
 
 One rule decides delivery for trials, reviews and analysis: a plan login is always delivered and never
 proxied. An API key goes through the sandbox's header proxy when it has one (E2B, SlashInfra), so it never enters
