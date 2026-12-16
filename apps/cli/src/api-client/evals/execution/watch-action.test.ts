@@ -151,7 +151,7 @@ test('a finished execution released but unconfirmed by the provider says where t
   const result = await watchExecution(account, { execution: id });
   expect(result.data.observation.resource_release).toBe('released_unverified');
   expect(result.data.observation.message).toContain('may still be running');
-  expect(result.data.observation.message).toContain('malm.io/trial');
+  expect(result.data.observation.message).toContain('provider dashboard');
 });
 
 test.each([

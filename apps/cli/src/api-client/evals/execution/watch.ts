@@ -55,7 +55,7 @@ const resourceRelease = (execution: Execution) => {
 };
 
 const releasedUnverifiedNote =
-  'Harbor released the sandboxes, but the provider could not confirm the delete, so a sandbox may still be running there. Check the provider console for sandboxes labelled malm.io/trial and delete any left over.';
+  'Harbor released the sandboxes, but the provider could not confirm the delete, so a sandbox may still be running there. Check the provider dashboard for sandboxes created during the run and delete any left over.';
 
 const observationMessage = (reason: WatchReason, grading: string) =>
   reason === 'timeout'

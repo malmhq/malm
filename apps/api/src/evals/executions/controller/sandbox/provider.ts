@@ -105,7 +105,10 @@ const deleteLeftover = async (
   }
 };
 
-/** Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop. */
+/**
+ * Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop.
+ * Returns false when the provider cannot find a sandbox by label, so none was checked for.
+ */
 export const stopSandboxesByLabel = async (
   config: ExecutionControllerConfig,
   operation: ProviderControlRequest,
@@ -122,6 +125,7 @@ export const stopSandboxesByLabel = async (
     stopped: found !== null,
   });
   await removeProviderKeyFile(config, request.key_file);
+  return !cannotConfirm(request);
 };
 
 /** A provider sandbox: Harbor creates it, the start hook reports it, and its provider stops it. */

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import type { SandboxSelection } from '@malm/contracts';
 import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
-import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
+import type { ControllerScope, EvalAgent, EvalConfig } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
@@ -18,6 +18,11 @@ import {
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
+import {
+  reservedSandboxEnvironment,
+  sandboxEnvironmentHint,
+  sandboxEnvironmentMessage,
+} from '../../sandbox-environment.ts';
 import type { RuntimeMember } from './members.ts';
 import { prepareProviderLaunch } from './provider.ts';
 import type { ProviderRuntime, RuntimeSession } from './session.ts';
@@ -124,6 +129,21 @@ export const readDeliveredSecrets = async (root: string) => {
   };
 };
 
+/** The selection may have changed since admission; refuse before any credential is read. */
+export const requireUnreservedEnvironment = (
+  provider: SandboxSelection['provider'],
+  config: EvalConfig,
+) => {
+  const [reserved] = reservedSandboxEnvironment(provider, config);
+  if (reserved) {
+    throw new ControllerOperationError(
+      'SANDBOX_ENV_RESERVED',
+      sandboxEnvironmentMessage(provider, reserved),
+      { hint: sandboxEnvironmentHint(reserved) },
+    );
+  }
+};
+
 /**
  * A provider run holds exactly one attempt and records its intent before Harbor may
  * create anything. The variables are read here, written root-only for the helper, and kept in
@@ -145,6 +165,7 @@ export const prepareProviderRuntime = async ({
   launchSecretValues: string[];
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
+  requireUnreservedEnvironment(selection.provider, member.work.config);
   const profile = sandboxProviderProfile(selection.provider);
   // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
   const delivery = evalAgentDelivery(member.agent, { headerProxy: profile.keepsKeyOut });
