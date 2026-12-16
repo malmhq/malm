@@ -9,8 +9,9 @@ export type SandboxCredential = {
   /** Where the user creates it. */
   createAt: string;
   /**
-   * The shape of a valid value. No two providers' shapes may overlap: a secret does not record
-   * its provider, so this keeps one provider's key from being sent to another.
+   * The documented shape of a valid value, or null when the provider publishes none. A secret
+   * does not record its provider, so a null credential refuses only values another provider's
+   * shape claims; put a provider's documented key prefix here.
    */
   shape: RegExp | null;
 };
@@ -107,8 +108,7 @@ export const sandboxProfiles = {
         name: 'E2B_API_KEY',
         description: 'Your E2B API key.',
         createAt: 'https://e2b.dev/dashboard',
-        // E2B publishes no key format, so only a SlashInfra key is refused.
-        shape: new RegExp(`^(?!${slashinfraKeyShape.source}).`, 'su'),
+        shape: null,
       },
     ],
     options: { secretNameMax: 64 },
