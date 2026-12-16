@@ -9,8 +9,9 @@ export type SandboxCredential = {
   /** Where the user creates it. */
   createAt: string;
   /**
-   * The shape of a valid value. No two providers' shapes may overlap: a secret does not record
-   * its provider, so this keeps one provider's key from being sent to another.
+   * The documented shape of a valid value, or null when the provider publishes none. A secret
+   * does not record its provider, so a null credential refuses only values another provider's
+   * shape claims; put a provider's documented key prefix here.
    */
   shape: RegExp | null;
 };
@@ -41,8 +42,50 @@ export type SandboxProfile = {
 const slashinfraKeyShape = /^si_[^.]+\..+$/su;
 
 /** The provider names, declared once; the table below must have exactly these entries. */
-export const sandboxProviderNames = ['docker', 'e2b', 'slashinfra'] as const;
+export const sandboxProviderNames = [
+  'docker',
+  'e2b',
+  'slashinfra',
+  'daytona',
+  'modal',
+  'runloop',
+  'vercel',
+  'novita',
+  'blaxel',
+  'beam',
+  'islo',
+  'tensorlake',
+  'cwsandbox',
+  'wandb',
+  'langsmith',
+  'hf-sandbox',
+  'opensandbox',
+] as const;
 export type SandboxProvider = (typeof sandboxProviderNames)[number];
+
+/**
+ * A hosted provider on Harbor's generic driver: Malm applies neither a lifetime cap nor labels
+ * through it and has no proxy or find-and-delete, so every fact is false. Not run live.
+ */
+const hosted = (name: string, credentials: readonly SandboxCredential[]): SandboxProfile => ({
+  name,
+  environment: name,
+  credentials,
+  options: { secretNameMax: 64 },
+  keepsKeyOut: false,
+  capsLifetime: false,
+  canFindAndDelete: false,
+  local: false,
+  runLive: null,
+});
+
+/** A credential whose provider publishes no value format. */
+const credential = (name: string, description: string, createAt: string): SandboxCredential => ({
+  name,
+  description,
+  createAt,
+  shape: null,
+});
 
 /** Adding a provider is one name above and one entry here. */
 export const sandboxProfiles = {
@@ -65,8 +108,7 @@ export const sandboxProfiles = {
         name: 'E2B_API_KEY',
         description: 'Your E2B API key.',
         createAt: 'https://e2b.dev/dashboard',
-        // E2B publishes no key format, so only a SlashInfra key is refused.
-        shape: new RegExp(`^(?!${slashinfraKeyShape.source}).`, 'su'),
+        shape: null,
       },
     ],
     options: { secretNameMax: 64 },
@@ -94,6 +136,82 @@ export const sandboxProfiles = {
     local: false,
     runLive: '0.4.4',
   },
+  daytona: hosted('daytona', [
+    credential('DAYTONA_API_KEY', 'Your Daytona API key.', 'https://app.daytona.io/dashboard/keys'),
+  ]),
+  modal: hosted('modal', [
+    credential('MODAL_TOKEN_ID', 'Your Modal token ID.', 'https://modal.com/settings/tokens'),
+    credential(
+      'MODAL_TOKEN_SECRET',
+      'Your Modal token secret, shown once when the token is created.',
+      'https://modal.com/settings/tokens',
+    ),
+  ]),
+  runloop: hosted('runloop', [
+    credential('RUNLOOP_API_KEY', 'Your Runloop API key.', 'https://platform.runloop.ai/settings'),
+  ]),
+  vercel: hosted('vercel', [
+    credential(
+      'VERCEL_TOKEN',
+      'A Vercel access token; Harbor resolves the team and project from it.',
+      'https://vercel.com/account/tokens',
+    ),
+  ]),
+  novita: hosted('novita', [
+    credential(
+      'NOVITA_API_KEY',
+      'Your Novita API key.',
+      'https://novita.ai/settings/key-management',
+    ),
+  ]),
+  blaxel: hosted('blaxel', [
+    credential('BL_WORKSPACE', 'The name of your Blaxel workspace.', 'https://app.blaxel.ai'),
+    credential('BL_API_KEY', 'A Blaxel API key for that workspace.', 'https://app.blaxel.ai'),
+  ]),
+  beam: hosted('beam', [
+    credential(
+      'BEAM_TOKEN',
+      'Your Beam API token.',
+      'https://platform.beam.cloud/settings/api-keys',
+    ),
+  ]),
+  islo: hosted('islo', [
+    credential('ISLO_API_KEY', 'An ISLO access key or session JWT.', 'https://islo.dev'),
+  ]),
+  tensorlake: hosted('tensorlake', [
+    credential('TENSORLAKE_API_KEY', 'Your Tensorlake API key.', 'https://cloud.tensorlake.ai'),
+  ]),
+  cwsandbox: hosted('cwsandbox', [
+    credential(
+      'CWSANDBOX_API_KEY',
+      'Your CoreWeave Sandbox API key.',
+      'https://cloud.coreweave.com',
+    ),
+  ]),
+  wandb: hosted('wandb', [
+    credential('WANDB_API_KEY', 'Your Weights & Biases API key.', 'https://wandb.ai/authorize'),
+  ]),
+  langsmith: hosted('langsmith', [
+    credential(
+      'LANGSMITH_API_KEY',
+      'Your LangSmith API key.',
+      'https://smith.langchain.com/settings',
+    ),
+  ]),
+  'hf-sandbox': hosted('hf-sandbox', [
+    credential(
+      'HF_TOKEN',
+      'A Hugging Face access token.',
+      'https://huggingface.co/settings/tokens',
+    ),
+  ]),
+  opensandbox: hosted('opensandbox', [
+    credential(
+      'OPENSANDBOX_DOMAIN',
+      'The host of your OpenSandbox server; Harbor has no default. Malm collects no API key, so the server must accept an empty one.',
+      'Your own OpenSandbox server',
+    ),
+  ]),
 } as const satisfies Record<SandboxProvider, SandboxProfile>;
 
 export const isSandboxProvider = (value: string): value is SandboxProvider =>
