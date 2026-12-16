@@ -47,11 +47,12 @@ const requireProvider = (provider: string) => {
 
 const requireProviderCredentials = (
   provider: string,
+  secretName: string | null,
   providerCredentials: Record<string, string>,
 ) => {
   if (Object.keys(providerCredentials).length === 0) {
     throw rejectedKey(
-      `The ${provider} sandbox secret holds no credentials; replace it with malm secrets replace <name> --secret-stdin before retrying.`,
+      `The ${provider} sandbox secret holds no credentials; replace it with malm secrets replace ${secretName ?? '<name>'} --secret-stdin before retrying.`,
     );
   }
 };
@@ -93,19 +94,15 @@ export const ensureProviderSecret = async ({
   orgId,
   modelSecret,
   record,
-  providerCredentials,
   run,
 }: {
   provider: string;
   orgId: string;
   modelSecret: string;
   record: ModelSecretRecord;
-  /** The organization's active `sandbox` secret variables; the caller reads them from the selection. */
-  providerCredentials: Record<string, string>;
   run: ProviderSecretRunner;
 }): Promise<string> => {
   requireProvider(provider);
-  requireProviderCredentials(provider, providerCredentials);
   const name = providerModelSecretName(orgId, provider, modelSecret);
   const metadata = metadataFor(record);
   const current = requireRead(providerSecretAnswerSchema.parse(await run({ action: 'get', name })));
@@ -232,7 +229,7 @@ export const ensureProviderModelSecret = async ({
   signal?.throwIfAborted();
   const { provider } = sandbox;
   requireProvider(provider);
-  requireProviderCredentials(provider, providerCredentials);
+  requireProviderCredentials(provider, sandbox.secret, providerCredentials);
   // Recorded before the push, so a crash after it never leaves a key nothing remembers.
   await holdProviderSecret(config, {
     name: providerModelSecretName(orgId, provider, secret.name),
@@ -245,7 +242,6 @@ export const ensureProviderModelSecret = async ({
     orgId,
     modelSecret: secret.name,
     record: { id: secret.id, revision: secret.revision, value: secret.value },
-    providerCredentials,
     run:
       run ??
       ((request) =>

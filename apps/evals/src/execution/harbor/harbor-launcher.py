@@ -32,8 +32,8 @@ registry_spec.loader.exec_module(registry)
 settings_module = registry.load_settings()
 
 
-# The launcher accepts Harbor's own local Docker environment and the provider
-# environments registered in `harbor-providers.py`. A provider's Malm subclass
+# The launcher accepts Harbor's own local Docker environment and any other Harbor
+# environment through `harbor-providers.py`. A provider's Malm subclass
 # caps the sandbox lifetime and adds the model-key rule instead of Harbor's stock
 # class. Local Docker runs Harbor's stock environment: there is no provider
 # proxy, so the key is delivered into the sandbox.
@@ -54,7 +54,7 @@ def read_job_config(raw):
     """Validate the job; a registered provider name is not a Harbor type, so it is set aside first."""
     environment = raw['environment']
     name = environment.get('type')
-    if name in registry.PROVIDERS:
+    if name is not None and name not in {local.value for local in LOCAL_ENVIRONMENTS}:
         environment['type'] = None
         return JobConfig.model_validate(raw), name
     return JobConfig.model_validate(raw), None
@@ -210,8 +210,10 @@ async def main():
     if workspace != root.resolve().parent.parent:
         raise RuntimeError('Assignment workspace differs from the launcher directory')
     passed = list(sys.argv[2:])
-    kind, _ = configure_environment(config, provider_name)
+    kind, provider_module = configure_environment(config, provider_name)
     provider = kind == 'provider'
+    # A provider with no key proxy takes the delivered-key path local Docker takes.
+    proxied = provider and getattr(provider_module, 'keeps_key_out', True)
     provider_settings = None
     if provider:
         # `read_assignment` still checks the controller's own binding; the sandbox
@@ -219,11 +221,12 @@ async def main():
         provider_settings = settings_module.read_provider_settings(
             config.environment.kwargs.get('malm_provider')
         )
-        os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
+        if proxied:
+            os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
     elif kind in ('docker', 'local'):
         provider_settings = stock_docker_settings(config, kind)
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
-    if provider:
+    if proxied:
         require_provider_model_rule(provider_settings, assigned_agents(config.agents, selected))
     install_sigterm_handler()
 
@@ -239,7 +242,7 @@ async def main():
                 trial = selected[key].popleft()
                 planned.trial_name = f"{trial['trial_id']}__a{trial['attempt']}"
                 planned.trials_dir = workspace / 'trials' / trial['trial_id'] / 'attempts' / str(trial['attempt']) / 'evidence' / 'harbor'
-                if provider:
+                if proxied:
                     # The proxy adds an API key at the model host, so the agent holds the
                     # placeholder, with or without a binding; a plan agent keeps its login.
                     planned.agent = provider_agent_binding(planned.agent)

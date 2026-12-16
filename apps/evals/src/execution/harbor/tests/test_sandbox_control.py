@@ -210,5 +210,5 @@ class DockerFindTest(unittest.TestCase):
 
 class UnsupportedProviderTest(unittest.TestCase):
     def test_an_unwired_provider_is_refused_by_name(self):
-        with self.assertRaisesRegex(RuntimeError, 'not supported'):
+        with self.assertRaisesRegex(Exception, 'no unknown sandbox environment'):
             module.asyncio.run(module.run({'provider': 'unknown', 'action': 'find'}))
