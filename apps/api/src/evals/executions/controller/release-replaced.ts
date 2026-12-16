@@ -197,6 +197,7 @@ const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
     return controllerExecutionActionSchema.nullable().parse(rows.rows[0]?.['action'] ?? null);
   });
 
+/** Saved actions count too: a running one was already requeued unpinned, and a finished one hands its old pin to its report. */
 const pinnedToReplacedRelease = async (loop: ControllerLoop, action: Action) =>
   !replacedAction(action) && (await releaseMissing(loop.config, action.artifact_sha256));
 
