@@ -159,7 +159,7 @@ const gradeVerdict = (calls: Awaited<ReturnType<typeof readCallObservations>>) =
     ],
   });
   return gradeTrial({
-    runId: 'run',
+    executionId: 'run',
     trialId: 'trial',
     scenario,
     observations: gradingObservationsSchema.parse({

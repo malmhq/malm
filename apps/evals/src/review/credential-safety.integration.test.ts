@@ -4,30 +4,30 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { runRecordSchema } from '@malm/eval-contracts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { createReviewFixture } from './review.fixture.ts';
 import { readTrialRecords, saveTrialRecord } from '../storage/trial-storage.ts';
-import { createAutomaticJudgeCoordinator } from './automatic/coordinate-run.ts';
+import { createAutomaticReviewCoordinator } from './automatic/coordinate-run.ts';
 
 test.each(['task', 'orphaned-admission'] as const)(
   '%s credential failure stops queued work before lease release',
   async (phase) => {
     const home = await mkdtemp(join(tmpdir(), 'judge-credential-safety-'));
     vi.stubEnv('MALM_HOME', home);
-    let coordinator: ReturnType<typeof createAutomaticJudgeCoordinator> | undefined;
+    let coordinator: ReturnType<typeof createAutomaticReviewCoordinator> | undefined;
     try {
-      const fixture = await createJudgeFixture(home);
+      const fixture = await createReviewFixture(home);
       const trial = (await readTrialRecords(fixture.directory))[0];
       expect.assert(trial?.harbor_directory);
       trial.status = 'running';
       trial.harbor_trial_id = randomUUID();
       await saveTrialRecord(fixture.directory, trial);
-      coordinator = createAutomaticJudgeCoordinator({
+      coordinator = createAutomaticReviewCoordinator({
         run: {
           directory: fixture.directory,
           record: runRecordSchema.parse({ ...fixture.run, status: 'running' }),
         },
         concurrency: 1,
-        environment: { JUDGE_TEST_KEY: 'fixture-only' },
+        environment: { REVIEW_TEST_KEY: 'fixture-only' },
         capture: () => Promise.resolve(),
       });
       await coordinator.handleRequest(

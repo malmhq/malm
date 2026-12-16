@@ -9,7 +9,7 @@ import { lockFile } from '../execution/admission/lock-file.ts';
 import { errorCode } from '@malm/os-compat';
 
 /** Hold exclusive access through execution and report publication. */
-export const lockEvalRun = async (
+export const lockEvalExecution = async (
   directory: string,
   recoverStopped = false,
 ): Promise<() => Promise<void>> => {
@@ -17,12 +17,12 @@ export const lockEvalRun = async (
   if (recoverStopped) {
     const releaseRecovery = await lockFile(join(directory, 'recovery'));
     try {
-      const owner = await inspectRunOwner(directory);
+      const owner = await inspectExecutionOwner(directory);
       if (owner !== 'stopped') {
         throw new EvaluationError(storageErrors.lockRecoveryUnconfirmed());
       }
       await unlink(path);
-      return await lockEvalRun(directory);
+      return await lockEvalExecution(directory);
     } finally {
       await releaseRecovery();
     }
@@ -54,7 +54,9 @@ export const lockEvalRun = async (
 };
 
 /** Liveness is diagnostic only. Never steal a lock or assume orphaned containers have stopped. */
-export const inspectRunOwner = async (directory: string): Promise<'live' | 'stopped' | 'unknown'> =>
+export const inspectExecutionOwner = async (
+  directory: string,
+): Promise<'live' | 'stopped' | 'unknown'> =>
   inspectProcessOwner(join(directory, 'execution.lock'));
 
 export const inspectProcessOwner = async (

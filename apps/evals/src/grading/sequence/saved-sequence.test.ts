@@ -79,7 +79,7 @@ test('saved traces regrade offline, persist exact findings and explain order in 
     );
     const grade = async () => {
       const result = gradeTrial({
-        runId: run.execution_id,
+        executionId: run.execution_id,
         trialId,
         scenario,
         observations: await readGradingEvidence(root, run, trial),

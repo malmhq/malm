@@ -3,7 +3,7 @@ import type { ReviewAttempt } from '@malm/eval-contracts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import type { ReviewRuntime } from '../execution/review/review-runtime.schema.ts';
 import { saveReviewAttempt } from '../storage/review/review-storage.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 import type { prepareReviewEvidence } from './prepare-review-evidence.ts';
 import { createReviewAttempt } from './review-attempt.ts';
 import { runTrialAttempts } from './run-trial-attempts.ts';
@@ -22,8 +22,8 @@ type RecoveryError = { code: string; message: string };
 /** Shared mutable state of one executeReviews call; its workers drain `groups` through `cursor`. */
 export type ReviewLoop = {
   selection: Selection;
-  options: ReviewRunOptions;
-  executionOptions: ReviewRunOptions;
+  options: ReviewExecutionOptions;
+  executionOptions: ReviewExecutionOptions;
   effective: number;
   redact: (value: string) => string;
   runtimeFor: (reviewer: Selection['config']['agents']['trials'][number]) => Promise<ReviewRuntime>;

@@ -1,7 +1,12 @@
 import { EvaluationError } from '../execution/errors.ts';
 import { evidenceErrors } from './errors.ts';
 import { join, relative } from 'node:path';
-import type { EvalConfig, EvalInterface, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
+import type {
+  EvalConfig,
+  EvalInterface,
+  EvalExecutionRecord,
+  TrialRecord,
+} from '@malm/eval-contracts';
 import { gradingObservationsSchema, type GradingObservations } from './observations.schema.ts';
 import { harborEvidenceLayout } from './harbor/evidence-layout.ts';
 import { readCallObservations } from '../agents/read-call-observations.ts';
@@ -93,7 +98,7 @@ const gradingLimitations = (
 /** Assemble task-phase facts from retained evidence. Debrief actions never enter grading. */
 export const readGradingEvidence = async (
   directory: string,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   trial: TrialRecord,
 ): Promise<GradingObservations> => {
   const { scenario, agent } = trialSubjects(execution, trial);

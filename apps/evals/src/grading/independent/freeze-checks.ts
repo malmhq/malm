@@ -4,7 +4,7 @@ import { v4 as randomUUID } from 'uuid';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { EvalRunRecord, TrialRecord, CheckFinding } from '@malm/eval-contracts';
+import type { EvalExecutionRecord, TrialRecord, CheckFinding } from '@malm/eval-contracts';
 import { parseJson } from '@malm/contracts';
 import { taskEvidenceHandoffSchema } from '@malm/eval-contracts';
 import { verifyReviewEvidence } from '../review/validate-review.ts';
@@ -16,7 +16,7 @@ import { frozenChecksSchema } from './frozen-checks.schema.ts';
 
 type FreezeInput = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   snapshot: { directory: string; sha256: string };
   outputPath: string;
@@ -137,7 +137,7 @@ const gradeFrozen = (
     task_outcome: handoff.outcome,
     evidence_sha256: input.snapshot.sha256,
     checks: gradeTrial({
-      runId: input.run.execution_id,
+      executionId: input.run.execution_id,
       trialId: input.trial.trial_id,
       scenario,
       observations,

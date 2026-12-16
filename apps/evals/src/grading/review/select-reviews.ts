@@ -1,7 +1,7 @@
 import { EvaluationError } from '../../execution/errors.ts';
 import { gradingErrors } from '../errors.ts';
 import type { TrialRecord } from '@malm/eval-contracts';
-import { findEvalRun } from '../../storage/execution-storage.ts';
+import { findEvalExecution } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewSelectionOptions } from './review-options.schema.ts';
 import { selectReviewers } from './reviewer-policy.ts';
@@ -24,7 +24,7 @@ export const selectSavedReviews = async (
   executionId: string,
   options: ReviewSelectionOptions = {},
 ) => {
-  const execution = await findEvalRun(executionId);
+  const execution = await findEvalExecution(executionId);
   if (execution.record.status === 'running') {
     throw new EvaluationError(gradingErrors.executionNotFinalized());
   }

@@ -5,7 +5,7 @@ import { evaluationCompanySchema } from '../config/eval-config.schema.ts';
 import { pluginFormatSchema } from '../config/eval-requirements.schema.ts';
 import { evalSourceSchema } from '../config/eval-source.schema.ts';
 import { pluginInspectionSchema } from '../preparation/prepared-eval-candidate.schema.ts';
-import { independentJudgingSummarySchema } from './automatic-judgment.schema.ts';
+import { independentReviewingSummarySchema } from './automatic-judgment.schema.ts';
 import { gradingPolicySchema } from './grading-policy.schema.ts';
 import {
   evaluationAnalysisSchema,
@@ -31,7 +31,7 @@ export const evaluationSummarySchema = z
   })
   .strict();
 
-const publicRunErrorSchema = z
+const publicExecutionErrorSchema = z
   .object({
     code: text,
     stage: z.enum(['readiness', 'initialization', 'task-preparation', 'execution', 'finalization']),
@@ -136,12 +136,12 @@ const trialSchema = z
     coding_agent_version: text.optional(),
     result: z.enum(['passed', 'failed', 'ungradable', 'error', 'not_graded']),
     grade_status: z.enum(['available', 'pending', 'unavailable']),
-    interruption: publicRunErrorSchema
+    interruption: publicExecutionErrorSchema
       .optional()
       .describe(
         'A plan usage limit, revoked plan session or unavailable plan model that stopped the agent from producing target evidence. Execution errors stay separate from target failures.',
       ),
-    judging: independentJudgingSummarySchema.optional(),
+    judging: independentReviewingSummarySchema.optional(),
     grading: z
       .object({
         policy: gradingPolicySchema,
@@ -172,8 +172,8 @@ export const evaluationResultsArtifactSchema = z
         status: z.enum(['running', 'completed', 'failed', 'cancelled']),
         created_at: dateTime,
         finished_at: dateTime.nullable(),
-        failure: publicRunErrorSchema.nullable(),
-        finalization_errors: z.array(publicRunErrorSchema),
+        failure: publicExecutionErrorSchema.nullable(),
+        finalization_errors: z.array(publicExecutionErrorSchema),
         grading_errors: z.array(text),
         interface: z.enum(['cli', 'mcp', 'plugin']),
         candidate: candidateSchema,

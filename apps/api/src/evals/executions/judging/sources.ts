@@ -1,7 +1,7 @@
 import { parseJson, resourceIdSchema, ApiError } from '@malm/contracts';
 
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   trialRecordSchema,
   type EvalConfig,
   type workerSavedCheckpointSchema,
@@ -16,7 +16,7 @@ type Baseline = Pick<
 >;
 type Requested = z.infer<typeof executionGradeRequestSchema>['trials'][number];
 type Trial = z.infer<typeof trialRecordSchema>;
-type State = z.infer<typeof automaticJudgmentStateSchema>;
+type State = z.infer<typeof automaticReviewStateSchema>;
 type Request = {
   baseline: Baseline;
   trials: z.infer<typeof executionGradeRequestSchema>['trials'];
@@ -141,7 +141,7 @@ const selectOne = async (request: Request, requested: Requested) => {
   }
   const root = `judgments/${trial.trial_id}/executions/${harbor}/`;
   const { path, reference } = resolveStateFile(baseline, attempt, root);
-  const state = await readBaselineFile(request, path, automaticJudgmentStateSchema);
+  const state = await readBaselineFile(request, path, automaticReviewStateSchema);
   const expectedIds = (scenario.expectations ?? []).map((expectation) => expectation.id);
   if (!stateMatchesTrial(state, { baseline, trial, harbor, root, expectedIds })) {
     throw reviewSourceUnavailable();
@@ -154,7 +154,7 @@ const selectOne = async (request: Request, requested: Requested) => {
 };
 
 /** Pin only unresolved reviews belonging to the selected stopped task attempts. */
-export const selectJudgeSources = async (request: Request) => {
+export const selectReviewSources = async (request: Request) => {
   if (!request.baseline.redaction_checked) {
     throw reviewSourceUnavailable();
   }

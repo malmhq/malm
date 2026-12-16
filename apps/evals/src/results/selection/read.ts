@@ -2,7 +2,7 @@ import { EvaluationError } from '../../execution/errors.ts';
 import { resultsErrors } from '../errors.ts';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { gradeSchema, type EvalRunRecord, type TrialRecord } from '@malm/eval-contracts';
+import { gradeSchema, type EvalExecutionRecord, type TrialRecord } from '@malm/eval-contracts';
 import { getExecutionTrials } from '../../execution/enumerate-trials.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { readGrades } from '../../storage/grade-storage.ts';
@@ -11,7 +11,7 @@ import { resultRevisionSelectionSchema, type ResultRevisionSelection } from './r
 
 export const readResultTrials = async (
   directory: string,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   selection?: ResultRevisionSelection,
 ) => {
   if (!selection) {
@@ -35,7 +35,7 @@ export const readResultTrials = async (
 const belongsToAttempt = (
   grade: z.infer<typeof gradeSchema>,
   id: string,
-  context: { execution: EvalRunRecord; trial: TrialRecord },
+  context: { execution: EvalExecutionRecord; trial: TrialRecord },
 ) =>
   grade.grade_id === id &&
   grade.execution_id === context.execution.execution_id &&
@@ -45,7 +45,7 @@ const belongsToAttempt = (
 export const readResultGrades = async (
   directory: string,
   context: {
-    execution: EvalRunRecord;
+    execution: EvalExecutionRecord;
     trial: TrialRecord;
     selection?: ResultRevisionSelection | undefined;
   },

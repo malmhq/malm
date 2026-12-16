@@ -14,8 +14,8 @@ import {
   runRecordSchema,
   sealTrialSelection,
   trialRecordSchema,
-  judgeEvidenceManifestSchema,
-  automaticJudgmentStateSchema,
+  reviewEvidenceManifestSchema,
+  automaticReviewStateSchema,
   analystSettings,
 } from '@malm/eval-contracts';
 import { config, candidate } from '../../../apps/evals/src/execution/rerun.fixture.ts';
@@ -94,7 +94,7 @@ export const analysisFixture = async (directory: string) => {
     snapshot + '/guide.txt',
     'Use the supported list endpoint. RETAINED_GUIDE_MARKER',
   );
-  const manifest = judgeEvidenceManifestSchema.parse({
+  const manifest = reviewEvidenceManifestSchema.parse({
     version: 2,
     execution_id: execution,
     trial_id: trialId,
@@ -127,7 +127,7 @@ export const analysisFixture = async (directory: string) => {
     ],
   });
   const evidence = await save(snapshot + '/manifest.json', manifest);
-  const state = automaticJudgmentStateSchema.parse({
+  const state = automaticReviewStateSchema.parse({
     version: 1,
     execution_id: execution,
     trial_id: trialId,

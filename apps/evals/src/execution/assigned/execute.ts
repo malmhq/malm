@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
-import { createEvalRun } from '../../storage/execution-storage.ts';
-import { lockEvalRun } from '../../storage/execution-lock.ts';
+import { createEvalExecution } from '../../storage/execution-storage.ts';
+import { lockEvalExecution } from '../../storage/execution-lock.ts';
 import { executeEvaluation } from '../execute.ts';
 import { assignedExecutionSchema, type AssignedExecution } from './assignment.schema.ts';
 import { assignedAttempts, executionConcurrency } from './work.ts';
@@ -88,7 +88,7 @@ export const executeAssignedEvaluation = async (
   const expected = { execution_id: input.execution_id, config: input.config };
   const selected = assignedAttempts(expected, input.attempts);
   await requireCliRecorderRuntime(input.config, input.candidate);
-  const execution = await createEvalRun({
+  const execution = await createEvalExecution({
     config: input.config,
     candidate: input.candidate,
     trials: selected.map(({ trial_id, scenario_id, coding_agent_index, repetition }) => ({
@@ -104,7 +104,7 @@ export const executeAssignedEvaluation = async (
       ...(preallocatedDirectory ? { preallocated_directory: preallocatedDirectory } : {}),
     },
   });
-  const unlock = await lockEvalRun(execution.directory);
+  const unlock = await lockEvalExecution(execution.directory);
   try {
     return await executeEvaluation({
       evaluationDirectory: input.input_directory,

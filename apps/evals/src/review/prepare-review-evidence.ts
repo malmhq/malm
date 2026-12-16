@@ -5,8 +5,8 @@ import { v4 as randomUUID } from 'uuid';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { independentJudgmentSubmissionSchema } from '@malm/eval-contracts';
-import { packageJudgeEvidence } from '../evidence/review/package-evidence.ts';
+import { independentReviewSubmissionSchema } from '@malm/eval-contracts';
+import { packageReviewEvidence } from '../evidence/review/package-evidence.ts';
 import { renderReviewPrompt } from '../grading/review/render-prompt.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { evaluationRuntimeFile } from '../runtime-file.ts';
@@ -26,7 +26,7 @@ export const prepareTrialReviewEvidence = async ({
   const id = randomUUID();
   const directory = join(runDirectory, 'judgments', trialId, id);
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  const snapshot = await packageJudgeEvidence({
+  const snapshot = await packageReviewEvidence({
     runDirectory,
     snapshotDirectory: join(directory, 'evidence'),
     trialId,
@@ -50,12 +50,12 @@ export const prepareReviewEvidence = async ({
   signal?: AbortSignal | undefined;
   taskExecutionId?: string | undefined;
 }) => {
-  const schema = z.toJSONSchema(independentJudgmentSubmissionSchema, { target: 'draft-7' });
+  const schema = z.toJSONSchema(independentReviewSubmissionSchema, { target: 'draft-7' });
   const schemaBody = JSON.stringify(schema, null, 2);
   const skill = await readFile(evaluationRuntimeFile('grading/review/review-skill.md'), 'utf8');
   const revisions = new Map<
     string,
-    { directory: string; id: string; snapshot: Awaited<ReturnType<typeof packageJudgeEvidence>> }
+    { directory: string; id: string; snapshot: Awaited<ReturnType<typeof packageReviewEvidence>> }
   >();
   for (const { trial } of selection.reviews) {
     if (revisions.has(trial.trial_id)) {

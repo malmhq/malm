@@ -7,7 +7,7 @@ import {
   type EvalScenario,
   type TrialRecord,
 } from '@malm/eval-contracts';
-import type { EvalRunRecord } from '../../storage/execution-storage.ts';
+import type { EvalExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { selectReviewers } from '../../grading/review/reviewer-policy.ts';
 import { reviewerSecrets } from '../reviewer-access.ts';
@@ -30,7 +30,7 @@ const snapshotError = (error: unknown, redact: ((value: string) => string) | und
 type TaskEvidenceReady = Extract<HostRequest, { event: 'task_evidence_ready' }>;
 
 type TaskReviewInput = {
-  run: { directory: string; record: EvalRunRecord };
+  run: { directory: string; record: EvalExecutionRecord };
   concurrency: number;
   environment: NodeJS.ProcessEnv;
   secrets?: string[];

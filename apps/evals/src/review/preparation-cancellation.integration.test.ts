@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
 import { reviewAttemptSchema } from '@malm/eval-contracts';
 import * as storage from '../storage/review/review-storage.ts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { createReviewFixture } from './review.fixture.ts';
 import { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { executeReviews } from './review-saved-trials.ts';
 
@@ -24,12 +24,15 @@ test('cancellation after the first queued publication terminalizes prepared revi
       return path;
     });
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     let calls = 0;
     const result = await executeReviews(
-      await selectSavedReviews(fixture.runId, { codingAgent: 'claude', model: 'fixture-model' }),
+      await selectSavedReviews(fixture.executionId, {
+        codingAgent: 'claude',
+        model: 'fixture-model',
+      }),
       {
-        environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+        environment: { REVIEW_TEST_KEY: 'fixture-credential' },
         runtime: { image_id: 'controlled', client_version: 'test', rewardkit_version: '0.2.3' },
         signal: controller.signal,
         execute: () => {

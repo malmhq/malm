@@ -14,7 +14,7 @@ import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts
 import { controllerReportKey } from '../actions/report.ts';
 import {
   grantControllerReportEvidenceTransfer,
-  readControllerReportJudgeFailures,
+  readControllerReportReviewFailures,
 } from '../actions/report-commit.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import type { z } from 'zod';
@@ -176,7 +176,7 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
 };
 
 const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportCheckpoint[]) => {
-  const failedJudges = await readControllerReportJudgeFailures(read.pool, read.scope);
+  const failedReviews = await readControllerReportReviewFailures(read.pool, read.scope);
   for (const [ordinal, checkpoint] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
     await stageCapturedFiles({
@@ -192,7 +192,7 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportChe
       mode: 0o444,
     });
     const trialId = 'source' in checkpoint ? checkpoint.attempt.trial_id : checkpoint.trial_id;
-    if (failedJudges.has(trialId)) {
+    if (failedReviews.has(trialId)) {
       await writeFile(join(target, 'judge-failed'), '', { flag: 'wx', mode: 0o444 });
     }
   }

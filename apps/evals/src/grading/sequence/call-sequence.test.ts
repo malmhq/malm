@@ -156,7 +156,7 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
       limitations: [],
     });
     const result = gradeTrial({
-      runId: 'run',
+      executionId: 'run',
       trialId: 'trial',
       scenario: evalScenarioSchema.parse(scenario),
       observations,
@@ -223,7 +223,7 @@ test('mixed interfaces share the same grader and require a common ordering scope
       limitations: [],
     });
     const finding = gradeTrial({
-      runId: 'run',
+      executionId: 'run',
       trialId: 'trial',
       scenario: mixedScenario,
       observations,
@@ -239,7 +239,7 @@ test('mixed interfaces share the same grader and require a common ordering scope
   });
   const native = nativeToolObservationSchema.strip().parse(call('a', 'init', [0, 1]));
   const nativeResult = gradeTrial({
-    runId: 'run',
+    executionId: 'run',
     trialId: 'trial',
     scenario: nativeScenario,
     observations: gradingObservationsSchema.parse({

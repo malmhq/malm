@@ -5,7 +5,7 @@ import { atomicFile, durableDirectory } from '../../storage/io/atomic-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { executeReviews } from '../review-saved-trials.ts';
-import type { ReviewRunOptions } from '../review-run.schema.ts';
+import type { ReviewExecutionOptions } from '../review-run.schema.ts';
 import { prepareAssignedReviews } from './prepare.ts';
 import { assignedReviewCredentials } from './credentials.ts';
 import type { AssignedReview } from './assignment.schema.ts';
@@ -94,10 +94,10 @@ const gradingTrials = (work: Prepared['work'], references: Reference[]) =>
   });
 
 /** Review a pinned snapshot into new state and grade revisions; never replace baseline files. */
-export const judgeAssignedTrials = async (
+export const reviewAssignedTrials = async (
   directory: string,
   input: AssignedReview,
-  options: ReviewRunOptions & { environment: NodeJS.ProcessEnv },
+  options: ReviewExecutionOptions & { environment: NodeJS.ProcessEnv },
 ) => {
   directory = await realpath(directory);
   const { work, selection, prepared, states } = await prepareAssignedReviews(

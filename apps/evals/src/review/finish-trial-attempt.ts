@@ -12,20 +12,20 @@ import type {
 } from '../execution/review/review-runtime.schema.ts';
 import type { createReviewAttempt } from './review-attempt.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 
 export type Selection = Awaited<ReturnType<typeof selectSavedReviews>>;
 export type TrialWork = Awaited<ReturnType<typeof createReviewAttempt>> & {
   review: Selection['reviews'][number];
   feedback?: string;
 };
-type Admission = Awaited<ReturnType<NonNullable<ReviewRunOptions['admit']>>>;
+type Admission = Awaited<ReturnType<NonNullable<ReviewExecutionOptions['admit']>>>;
 
 /** Mutable state of one reviewer session, shared by its launch and per-expectation steps. */
 export type Session = {
   works: TrialWork[];
   first: TrialWork;
-  options: ReviewRunOptions;
+  options: ReviewExecutionOptions;
   redact: (value: string) => string;
   persist: (index: number, attempt: ReviewAttempt) => Promise<void>;
   records: ReviewAttempt[];

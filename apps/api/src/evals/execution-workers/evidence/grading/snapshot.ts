@@ -1,17 +1,17 @@
 import type { z } from 'zod';
 import type { Readable } from 'node:stream';
 import { isJsonObject, type parseJson } from '@malm/contracts';
-import { judgeEvidenceManifestSchema } from '@malm/eval-contracts';
+import { reviewEvidenceManifestSchema } from '@malm/eval-contracts';
 import type {
   Grade,
   TrialRecord,
-  JudgeEvidenceManifest,
-  judgeCitationSchema,
+  ReviewEvidenceManifest,
+  reviewCitationSchema,
 } from '@malm/eval-contracts';
 import { retainedGradingChunkSchema, retainedGradingIdSchema } from './frozen-checks.schema.ts';
 import { decodeJson, invalid, type RetainedReader } from './retained.ts';
 
-export type RetainedSnapshot = { snapshot: JudgeEvidenceManifest; directory: string };
+export type RetainedSnapshot = { snapshot: ReviewEvidenceManifest; directory: string };
 
 const isSnapshotDirectory = (directory: string, trialId: string) => {
   const [root, trial, reviewId, leaf, ...rest] = directory.split('/');
@@ -36,7 +36,7 @@ export const verifySnapshot = async (
   }
   const snapshot = await reader.read(
     `${directory}/manifest.json`,
-    judgeEvidenceManifestSchema,
+    reviewEvidenceManifestSchema,
     evidence.sha256,
   );
   if (snapshot.execution_id !== scope.execution_id || snapshot.trial_id !== scope.trial.trial_id) {
@@ -80,7 +80,10 @@ const pointerStep = (value: ReturnType<typeof parseJson>, part: string) => {
 const isPointer = (pointer: string) =>
   (pointer === '' || pointer.startsWith('/')) && !/~(?:[^01]|$)/u.test(pointer);
 
-const citedSource = (ref: z.infer<typeof judgeCitationSchema>, snapshot: JudgeEvidenceManifest) => {
+const citedSource = (
+  ref: z.infer<typeof reviewCitationSchema>,
+  snapshot: ReviewEvidenceManifest,
+) => {
   const source = snapshot.sources.find((item) => item.source_id === ref.source_id);
   if (!source || source.status !== 'available') {
     throw invalid();
@@ -97,7 +100,7 @@ const citedSource = (ref: z.infer<typeof judgeCitationSchema>, snapshot: JudgeEv
 /** A review citation must name an available source and resolve to a real line or JSON value. */
 export const verifyCitation = async (
   reader: RetainedReader,
-  ref: z.infer<typeof judgeCitationSchema>,
+  ref: z.infer<typeof reviewCitationSchema>,
   scope: RetainedSnapshot & { budget: { remaining: number } },
 ) => {
   if (scope.budget.remaining-- <= 0) {

@@ -3,7 +3,7 @@ import { parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import type { controllerSavedRuntimeInvocationSchema } from '@malm/eval-contracts';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   reviewAttemptSchema,
   runRecordSchema,
   trialRecordSchema,
@@ -41,13 +41,17 @@ const keepReviewFiles = async (source: Source, reviewPath: string, keep: Set<str
   }
 };
 
-export const keepJudgeState = async (source: Source, judgeStatePath: string, keep: Set<string>) => {
-  keep.add(judgeStatePath);
-  const bytes = await source.read(judgeStatePath);
+export const keepReviewState = async (
+  source: Source,
+  reviewStatePath: string,
+  keep: Set<string>,
+) => {
+  keep.add(reviewStatePath);
+  const bytes = await source.read(reviewStatePath);
   if (!bytes || bytes.length > oneMiB) {
     throw new EvaluationError(childFailures.savedReviewStateInvalid);
   }
-  const state = automaticJudgmentStateSchema.parse(parseJson(bytes.toString('utf8')));
+  const state = automaticReviewStateSchema.parse(parseJson(bytes.toString('utf8')));
   for (const review of state.reviews) {
     if (review.path) {
       await keepReviewFiles(source, review.path, keep);

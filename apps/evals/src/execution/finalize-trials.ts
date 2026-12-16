@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { enoentErrorSchema } from './finalize-trials.schema.ts';
 import { parseJson, type RuntimeValue } from '@malm/contracts';
-import { trialRecordSchema, type TrialRecord, type RunError } from '@malm/eval-contracts';
+import { trialRecordSchema, type TrialRecord, type ExecutionError } from '@malm/eval-contracts';
 import { saveTrialRecord, trialAttemptDirectory } from '../storage/trial-storage.ts';
 import { describeExecutionError, evalErrors, EvaluationError } from './errors.ts';
 import { executionFailures } from './errors.catalogue.ts';
@@ -83,7 +83,7 @@ export const finalizeTrials = async (
   options: FinalizeOptions,
 ) => {
   const trials: TrialRecord[] = [];
-  const errors: RunError[] = [];
+  const errors: ExecutionError[] = [];
   for (const expected of scheduled) {
     try {
       trials.push(await finalizeTrial(directory, expected, options));

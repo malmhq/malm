@@ -24,7 +24,7 @@ export type ResultRead = {
   >;
 };
 
-const judgePreview = (context: Evidence, trialId: string) => ({
+const reviewPreview = (context: Evidence, trialId: string) => ({
   message:
     'Independent reviews are incomplete. Preview recovery using this trial’s saved evidence.',
   next_action: {
@@ -189,7 +189,7 @@ export const controllerResults = async (
     verdict,
     grading,
     ...failureFields(execution),
-    ...(reviewTrial ? judgePreview(context, reviewTrial) : {}),
+    ...(reviewTrial ? reviewPreview(context, reviewTrial) : {}),
     ...resultSource(context),
     trial_index: { entries: manifest.result_entries, page_size: 100 },
   };
@@ -232,7 +232,7 @@ export const nativeResults = async (
     evidence: manifest ? 'available' : 'unavailable',
     ...resultSource(context),
     verdict,
-    ...(native.pendingReviewTrial ? judgePreview(context, native.pendingReviewTrial) : {}),
+    ...(native.pendingReviewTrial ? reviewPreview(context, native.pendingReviewTrial) : {}),
     ...failureFields(execution),
     trials: native.trials,
     ...(execution.observation ? { observation: execution.observation } : {}),

@@ -1,10 +1,10 @@
 import { EvaluationError } from '../execution/errors.ts';
 import { resultsErrors } from './errors.ts';
 import type { getExecutionTrials } from '../execution/enumerate-trials.ts';
-import type { readRunRecord } from '../storage/execution-storage.ts';
+import type { readExecutionRecord } from '../storage/execution-storage.ts';
 import type { readResultTrials } from './selection/read.ts';
 
-type Execution = Awaited<ReturnType<typeof readRunRecord>>;
+type Execution = Awaited<ReturnType<typeof readExecutionRecord>>;
 type ExpectedTrials = ReturnType<typeof getExecutionTrials>;
 type SavedTrials = Awaited<ReturnType<typeof readResultTrials>>;
 

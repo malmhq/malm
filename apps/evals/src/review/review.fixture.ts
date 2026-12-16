@@ -65,7 +65,7 @@ const writeFixtureTrial = async (
 };
 
 /** Shared saved-task fixture for runner boundary tests, not a model accuracy benchmark. */
-export const createJudgeFixture = async (home: string) => {
+export const createReviewFixture = async (home: string) => {
   const expectation =
     'The final answer identifies every overdue unpaid invoice for C17, with the correct ID and amount, based on the latest completed retrieval before the final answer.';
   const config = mtestEvalConfigSchema.parse({
@@ -88,11 +88,11 @@ export const createJudgeFixture = async (home: string) => {
         {
           kind: 'claude',
           model: 'fixture-model',
-          auth: { kind: 'api-key', key_env: 'JUDGE_TEST_KEY' },
+          auth: { kind: 'api-key', key_env: 'REVIEW_TEST_KEY' },
         },
       ],
     },
-    env: { JUDGE_TEST_KEY: { kind: 'env', from_env: 'JUDGE_TEST_KEY' } },
+    env: { REVIEW_TEST_KEY: { kind: 'env', from_env: 'REVIEW_TEST_KEY' } },
     settings: { concurrency: 2, repetitions: 1 },
     scenarios: Array.from({ length: 6 }, (_, index) => ({
       id: `invoice-case-${String(index)}`,
@@ -109,10 +109,10 @@ export const createJudgeFixture = async (home: string) => {
       expectations: [{ id: 'invoice-status', text: expectation }],
     })),
   });
-  const runId = 'eval-review-calibration';
-  const directory = join(home, 'evaluations', config.evaluation_id, 'executions', runId);
+  const executionId = 'eval-review-calibration';
+  const directory = join(home, 'evaluations', config.evaluation_id, 'executions', executionId);
   const run = runRecordSchema.parse({
-    execution_id: runId,
+    execution_id: executionId,
     grading_policy: 'independent-v1',
     evaluation_id: config.evaluation_id,
     status: 'completed',
@@ -124,7 +124,7 @@ export const createJudgeFixture = async (home: string) => {
   });
   await writeReviewFixtureJson(directory, 'execution.json', run);
   for (const [index, scenario] of config.scenarios.entries()) {
-    await writeFixtureTrial(directory, runId, { index, prompt: scenario.prompt });
+    await writeFixtureTrial(directory, executionId, { index, prompt: scenario.prompt });
   }
-  return { directory, run, runId, config };
+  return { directory, run, executionId, config };
 };

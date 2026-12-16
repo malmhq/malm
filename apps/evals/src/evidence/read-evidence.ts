@@ -6,11 +6,11 @@ import { readHarborEvidence, readHarborTrajectory } from './harbor/read-harbor-e
 import { harborEvidenceLayout } from './harbor/evidence-layout.ts';
 import { readDebrief } from './debrief/read-debrief.ts';
 import { resolveEvidencePath } from './utils/read-evidence-file.ts';
-import { readRunRecord } from '../storage/execution-storage.ts';
+import { readExecutionRecord } from '../storage/execution-storage.ts';
 
 export const readTrialEvidence = async (executionDirectory: string, trial: TrialRecord) => {
   const record = trialRecordSchema.parse(trial);
-  const execution = await readRunRecord(executionDirectory);
+  const execution = await readExecutionRecord(executionDirectory);
   if (execution.execution_id !== record.execution_id) {
     throw new EvaluationError(evidenceErrors.trialOtherExecution());
   }

@@ -4,8 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { readResultGrades } from './selection/read.ts';
 import type { readResultTrials } from './selection/read.ts';
 import type { ResultRevisionSelection } from './selection/revision.schema.ts';
-import type { readRunRecord } from '../storage/execution-storage.ts';
-import type { inspectRunOwner } from '../storage/execution-lock.ts';
+import type { readExecutionRecord } from '../storage/execution-storage.ts';
+import type { inspectExecutionOwner } from '../storage/execution-lock.ts';
 import { scenarioResult } from '../grading/shared/scenario-result.ts';
 import { configuredRequirements } from '../grading/shared/configured-requirements.ts';
 import { readTrialEvidence } from '../evidence/read-evidence.ts';
@@ -16,7 +16,7 @@ import { validateIndependentGrade } from '../grading/independent/validate-grade.
 import { readReviewProgress } from '../storage/review/read-review-progress.ts';
 import { readAnalysisDocuments } from './analysis/input/documents.ts';
 
-type Execution = Awaited<ReturnType<typeof readRunRecord>>;
+type Execution = Awaited<ReturnType<typeof readExecutionRecord>>;
 type SavedTrials = Awaited<ReturnType<typeof readResultTrials>>;
 type Scenario = Execution['config']['scenarios'][number];
 type Grades = Awaited<ReturnType<typeof readResultGrades>>;
@@ -26,7 +26,7 @@ type Availability = 'available' | 'pending' | 'unavailable';
 export interface TrialReadContext {
   directory: string;
   execution: Execution;
-  owner: Awaited<ReturnType<typeof inspectRunOwner>>;
+  owner: Awaited<ReturnType<typeof inspectExecutionOwner>>;
   savedTrials: SavedTrials;
   revisions?: ResultRevisionSelection | undefined;
   /** Filled while reading: per-trial hashes of the sources and analysis documents. */
@@ -148,7 +148,7 @@ const recordSourceHashes = (
   );
 };
 
-const judgeReference = (revisions: ResultRevisionSelection | undefined, trial: RecordedTrial) =>
+const reviewReference = (revisions: ResultRevisionSelection | undefined, trial: RecordedTrial) =>
   revisions?.find((entry) => entry.trial_id === trial.trial_id)?.judge_state;
 
 export const readTrialResult = async (trial: RecordedTrial, context: TrialReadContext) => {
@@ -161,7 +161,7 @@ export const readTrialResult = async (trial: RecordedTrial, context: TrialReadCo
       execution,
       trial,
       owner,
-      reference: judgeReference(revisions, trial),
+      reference: reviewReference(revisions, trial),
     }),
   ]);
   const grade = await acceptedGrade(grades, reviewing, { directory, trial, scenario });

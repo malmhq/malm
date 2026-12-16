@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   runRecordSchema,
   type EvalRequirement,
 } from '@malm/eval-contracts';
-import { createJudgeFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
-import { createAutomaticJudgeCoordinator } from '../../review/automatic/coordinate-run.ts';
+import { createReviewFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
+import { createAutomaticReviewCoordinator } from '../../review/automatic/coordinate-run.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
 import { readGradingEvidence } from '../../evidence/read-grade-evidence.ts';
 import { gradeTrial } from '../grade-trial.ts';
@@ -29,7 +29,7 @@ const freeze = async (
     vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
   });
-  const fixture = await createJudgeFixture(home);
+  const fixture = await createReviewFixture(home);
   const config = structuredClone(fixture.config);
   const scenario = config.scenarios[0];
   expect.assert(scenario);
@@ -48,10 +48,10 @@ const freeze = async (
   trial.status = 'completed';
   await saveTrialRecord(fixture.directory, trial);
   await writeEvidence(trial.harbor_directory);
-  const coordinator = createAutomaticJudgeCoordinator({
+  const coordinator = createAutomaticReviewCoordinator({
     run: { directory: fixture.directory, record },
     concurrency: 2,
-    environment: { JUDGE_TEST_KEY: 'fixture-only' },
+    environment: { REVIEW_TEST_KEY: 'fixture-only' },
     capture: () => Promise.resolve(),
   });
   await coordinator.handleRequest(
@@ -65,7 +65,7 @@ const freeze = async (
     randomUUID(),
   );
   expect(await coordinator.settle()).toStrictEqual([]);
-  const state = automaticJudgmentStateSchema.parse(
+  const state = automaticReviewStateSchema.parse(
     parseJson(
       await readFile(
         join(
@@ -87,7 +87,7 @@ const freeze = async (
     record,
     trial,
     raw: gradeTrial({
-      runId: record.execution_id,
+      executionId: record.execution_id,
       trialId: trial.trial_id,
       scenario,
       observations: await readGradingEvidence(fixture.directory, record, trial),
