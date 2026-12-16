@@ -37,4 +37,8 @@ export const bundleOptions = (root: string): BuildOptions => ({
 });
 
 /** The controller process entries bundled into the controller archive. */
-export const controllerEntries = ['evals/executions/controller/main', 'operations/readiness'];
+export const controllerEntries = [
+  'evals/executions/controller/main',
+  'observability/instrument',
+  'operations/readiness',
+];

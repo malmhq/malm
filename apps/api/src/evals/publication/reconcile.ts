@@ -110,8 +110,8 @@ const reconcileTraced = async (input: ReconcilerInput, row: PendingRow) => {
   });
   try {
     const work = () => reconcileRow(input, row);
-    if (telemetry) {
-      await telemetry.run('publication.reconcile', span, work);
+    if (telemetry && span) {
+      await telemetry.run(span, work);
     } else {
       await work();
     }

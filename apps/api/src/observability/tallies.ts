@@ -1,6 +1,3 @@
-import type { Span } from '@opentelemetry/api';
-import { SpanStatusCode } from '@opentelemetry/api';
-
 export type Tally = { count: number; seconds: number };
 
 type HttpRequest = { method: string; route: string; status: number };
@@ -20,18 +17,13 @@ export const addDuration = (tallies: Map<string, Tally>, key: string, seconds: n
 export const createHttpTally = () => {
   const requests = new Map<string, number>();
   const durations = new Map<string, Tally>();
-  const record = (span: Span, request: HttpRequest, observation?: RequestObservation) => {
+  const record = (request: HttpRequest, observation?: RequestObservation) => {
     const { method, route, status } = request;
     const key = `method="${method}",route="${route}",status="${String(status)}"`;
     bump(requests, key);
-    span.setAttribute('http.response.status_code', status);
     if (observation) {
       addDuration(durations, key, observation.duration_ms / 1000);
     }
-    if (status >= 500 || (observation && observation.outcome !== 'completed')) {
-      span.setStatus({ code: SpanStatusCode.ERROR });
-    }
-    span.end();
   };
   return { requests, durations, record };
 };

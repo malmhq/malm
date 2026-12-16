@@ -19,3 +19,5 @@ export const controllerWorkRowSchema = z.object({
   resources: executionResourcesSchema,
   work_request: workRequestSchema,
 });
+
+export const controllerTraceparentRowSchema = z.object({ traceparent: z.string().nullable() });

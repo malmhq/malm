@@ -1,5 +1,4 @@
 import type { FastifyRequest } from 'fastify';
-import type { Span } from '@opentelemetry/api';
 import type { ActorPrincipal } from '@malm/contracts';
 
 export type RequestPrincipal = ActorPrincipal & {
@@ -8,7 +7,8 @@ export type RequestPrincipal = ActorPrincipal & {
 
 /** Per-request state the listeners' hooks and routes share. */
 export type RequestContext = {
-  spans: WeakMap<FastifyRequest, { span: Span; started: number }>;
+  /** When each unfinished request began (performance.now()). */
+  started: WeakMap<FastifyRequest, number>;
   principals: WeakMap<FastifyRequest, RequestPrincipal>;
 };
 
