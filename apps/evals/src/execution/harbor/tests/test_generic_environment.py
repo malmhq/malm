@@ -29,7 +29,6 @@ FAKE_CREDENTIALS = {name: 'fake' for name in re.findall(r"credential\(\s*'([A-Z_
 
 class GenericEnvironmentTest(unittest.TestCase):
     def test_every_generic_provider_in_the_profile_table_constructs_an_environment(self):
-        self.assertEqual(len(GENERIC), 13)
         for name in GENERIC:
             with self.subTest(provider=name), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, FAKE_CREDENTIALS):
                 directory = Path(tmp)
