@@ -1,6 +1,6 @@
-import { writeSync } from 'node:fs';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { createTelemetry } from '../../../observability/telemetry.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 export const controllerTelemetry = createTelemetry({ serviceName: 'malm-execution-controller' });
 type Phase =
@@ -27,24 +27,21 @@ export const observeControllerPhase = (
     }
   });
   phases.set(key, value);
-  writeSync(
-    process.stderr.fd,
-    JSON.stringify({
-      event: 'controller_phase_finished',
-      timestamp: new Date().toISOString(),
-      phase,
-      outcome,
-      duration_ms: seconds * 1000,
-      ...(scope
-        ? {
-            execution_id: scope.execution_id,
-            request_id: scope.request_id,
-            trial_id: scope.trial_id,
-            attempt: scope.attempt,
-          }
-        : {}),
-    }) + '\n',
-  );
+  controllerLogger.info({
+    event: 'controller_phase_finished',
+    phase,
+    outcome,
+    duration_ms: seconds * 1000,
+    ...(scope
+      ? {
+          organization_id: scope.org_id,
+          execution_id: scope.execution_id,
+          request_id: scope.request_id,
+          trial_id: scope.trial_id,
+          attempt: scope.attempt,
+        }
+      : {}),
+  });
 };
 
 export const measureControllerPhase = async <T>(
@@ -83,19 +80,16 @@ export const observeControllerAgent = (
   } else {
     agents.delete(key);
   }
-  writeSync(
-    process.stderr.fd,
-    JSON.stringify({
-      event: 'controller_agent_activity',
-      timestamp: new Date().toISOString(),
-      execution_id: scope.execution_id,
-      request_id: scope.request_id,
-      trial_id: scope.trial_id,
-      attempt: scope.attempt,
-      phase,
-      active,
-    }) + '\n',
-  );
+  controllerLogger.info({
+    event: 'controller_agent_activity',
+    organization_id: scope.org_id,
+    execution_id: scope.execution_id,
+    request_id: scope.request_id,
+    trial_id: scope.trial_id,
+    attempt: scope.attempt,
+    phase,
+    active,
+  });
 };
 
 export const controllerMetrics = () =>
