@@ -95,6 +95,10 @@ or `"auth": { "kind": "chatgpt-plan" }`; saving one (`malm ai-providers add clau
 receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
 warns about it, naming the login and the sandbox.
 
+The controller deletes its staged login when the trial's run, review or analysis ends, whatever the
+outcome. The private record of delivered keys and logins, which redacts captured evidence, is deleted
+once the attempt is captured or ends without a capture. A controller start deletes whatever a crash left.
+
 One rule decides delivery for trials, reviews and analysis: a plan login is always delivered and never
 proxied. An API key goes through the sandbox's header proxy when it has one (E2B, SlashInfra), so it never enters
 the sandbox, and is delivered, with the same warning, to a sandbox without one (local Docker). A

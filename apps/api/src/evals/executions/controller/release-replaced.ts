@@ -13,6 +13,7 @@ import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
 import { controllerLaunchFactSchema } from './config.schema.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
+import { removeDeliveredCredentials } from './runtime/credentials.ts';
 import { optionalControllerFact } from './state.ts';
 import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
@@ -128,6 +129,8 @@ const removeExecutionResources = async (loop: ControllerLoop, action: Action) =>
     if (fact) {
       await removeProviderSandbox(config, fact.operation, held.sandbox);
     }
+    // Its release is gone, so the attempt can never be captured.
+    await removeDeliveredCredentials(root);
   }
 };
 

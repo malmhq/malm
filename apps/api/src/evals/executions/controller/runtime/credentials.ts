@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { glob, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planLoginSecrets } from '@malm/contracts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { deliveredPlanLogin } from '../plan-login.ts';
+import { deliveredPlanLogin, planLoginDirectory } from '../plan-login.ts';
 import { prepareProviderRuntime, recordDeliveredModelKey } from './provider-runtime.ts';
 import type { RuntimeMember } from './members.ts';
 
@@ -61,7 +61,7 @@ export const deliverPlanLogins = async ({
     const login = await deliveredPlanLogin({
       plan,
       executionId,
-      directory: join(root, 'plan-login'),
+      directory: planLoginDirectory(root),
     });
     // The sandbox's agent can read the login. Launch failures redact it here, and capture and
     // settlement redact it from the facts recorded beside the attempt; each credential field counts.
@@ -73,4 +73,19 @@ export const deliverPlanLogins = async ({
     planLogins.push(login);
   }
   return planLogins;
+};
+
+/**
+ * Delete every credential delivered to an ended attempt, or to every work directory the patterns
+ * match under `directory`. Capture redacts with the recorded values, so call this only once none
+ * of those attempts can be captured.
+ */
+export const removeDeliveredCredentials = async (directory: string, workDirectories = ['.']) => {
+  const patterns = workDirectories.flatMap((work) => [
+    planLoginDirectory(work),
+    join(work, 'delivered-model-key-*'),
+  ]);
+  for await (const path of glob(patterns, { cwd: directory })) {
+    await rm(join(directory, path), { recursive: true, force: true });
+  }
 };
