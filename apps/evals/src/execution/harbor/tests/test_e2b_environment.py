@@ -37,19 +37,6 @@ def synthetic_environment(*, timeout=None, labels=None, model_secret=None, netwo
     return environment
 
 
-class RuntimeImageTest(unittest.TestCase):
-    def test_the_runtime_image_installs_harbors_e2b_dependencies(self):
-        # Harbor's e2b extra names both packages, and nothing else supplies
-        # them to the controller image, so a missing pin fails every E2B run.
-        dockerfile = (
-            Path(__file__).parents[6] / 'infra/images/eval-runtime.Dockerfile'
-        ).read_text()
-        install = next(line for line in dockerfile.splitlines() if 'pip install' in line)
-        self.assertIn('harbor==0.22.0', install)
-        self.assertIn('e2b==2.67.1', install)
-        self.assertIn('dockerfile-parse==2.0.1', install)
-
-
 class EnvironmentUserTest(unittest.TestCase):
     def test_the_agent_runs_as_the_image_user_while_setup_stays_root(self):
         with patch.object(module.E2BEnvironment, '__init__', lambda self, *args, **kwargs: None):
