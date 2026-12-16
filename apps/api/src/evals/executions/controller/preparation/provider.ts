@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { providerPreparationSandboxSchema } from '@malm/eval-contracts';
-import { dockerSandboxProvider } from '@malm/contracts';
+import { isLocalSandbox } from '@malm/contracts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import {
   providerKeyPath,
@@ -26,7 +26,7 @@ export const providerPreparation = async ({
 }: PreparationContext) => {
   const scope = action.scope;
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
-  if (selection.provider === dockerSandboxProvider) {
+  if (isLocalSandbox(selection.provider)) {
     return undefined;
   }
   const providerKey = await readSandboxProviderKey({

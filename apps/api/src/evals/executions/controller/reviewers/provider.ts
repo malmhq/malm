@@ -117,7 +117,9 @@ export const prepareProviderReview = async ({
     selection,
   });
   // A plan login is delivered into the sandbox, so only an API key needs the proxy rule.
-  const proxied = evalAgentDelivery(agent, sandboxProviderProfile(provider)) === 'proxy';
+  const proxied =
+    evalAgentDelivery(agent, { headerProxy: sandboxProviderProfile(provider).keepsKeyOut }) ===
+    'proxy';
   const secret = proxied
     ? await controllerModelSecret({
         pool,

@@ -45,6 +45,6 @@ export const readControllerSandboxRoute = async (
  * container, where the key is delivered like a trial's.
  */
 export const controllerSandboxRoute = (provider: string): ControllerSandboxRoute => {
-  const { headerProxy } = sandboxProviderProfile(provider);
+  const headerProxy = sandboxProviderProfile(provider).keepsKeyOut;
   return { mode: 'local', provider: headerProxy ? provider : null, headerProxy };
 };

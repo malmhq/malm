@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { secretNameSchema } from '@malm/contracts';
+import { sandboxProviderList, sandboxProvidersWhere, secretNameSchema } from '@malm/contracts';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount } from '../account.ts';
 import type { OutputMode } from '../../presentation.ts';
@@ -28,7 +28,7 @@ const checkSecretName = (secret: string | undefined) => {
 const registerList = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('list')
-    .description('Show where this organization runs trials: docker, e2b or slashinfra')
+    .description(`Show where this organization runs trials: ${sandboxProviderList()}`)
     .action(async () => {
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
@@ -58,9 +58,9 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
 const registerUse = (command: Command, accountOptions: AccountOptions, mode: () => OutputMode) => {
   command
     .command('use')
-    .argument('<provider>', 'docker, e2b or slashinfra')
+    .argument('<provider>', sandboxProviderList())
     .description(
-      'Choose where this organization’s trials run. An API key stays outside e2b and slashinfra, which have a header proxy; a plan login is delivered into any sandbox',
+      `Choose where this organization’s trials run. An API key stays outside ${sandboxProviderList(sandboxProvidersWhere((profile) => profile.keepsKeyOut))}, which have a header proxy; a plan login is delivered into any sandbox`,
     )
     .option(
       '--secret <name>',
@@ -97,7 +97,7 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: local Docker, E2B or SlashInfra');
+    .description(`Choose where trials run: ${sandboxProviderList()}`);
   registerList(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
 };

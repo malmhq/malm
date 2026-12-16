@@ -5,8 +5,10 @@ import {
   sandboxProviderSchema,
   sandboxSettingsSchema,
   dockerSandboxProvider,
-  localSandboxProviders,
+  isLocalSandbox,
   isSandboxProvider,
+  sandboxProviderList,
+  sandboxProvidersWhere,
   type SandboxSelect,
   type SandboxSelection,
   type SandboxSettings,
@@ -15,9 +17,6 @@ import type { Database, Transaction } from '../database/connection.ts';
 import { sandboxSelections } from '../evals/database/tables/sandbox-selections.ts';
 import { secrets } from '../evals/database/tables/secrets.ts';
 import { secretNotFound } from '../secrets/oauth-errors.ts';
-
-const isLocalSandbox = (provider: string) =>
-  localSandboxProviders.some((local) => local === provider);
 
 /**
  * The organization's sandbox. It is `docker` when nothing is stored. The secret is its name and
@@ -54,9 +53,9 @@ const requireProvider = (provider: string) => {
     throw new ApiError(
       400,
       'SANDBOX_PROVIDER_UNKNOWN',
-      `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
+      `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
       {
-        hint: 'Run malm sandboxes use docker or malm sandboxes use <e2b|slashinfra> --secret <name>.',
+        hint: `Run malm sandboxes use ${dockerSandboxProvider} or malm sandboxes use <${sandboxProvidersWhere((profile) => !profile.local).join('|')}> --secret <name>.`,
       },
     );
   }

@@ -3,8 +3,13 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
-import { sandboxHeaderProxy, sandboxProviderKeyEnv } from '@malm/contracts';
-import type { SandboxSelection } from '@malm/contracts';
+import {
+  isSandboxProvider,
+  sandboxProfile,
+  sandboxProviderList,
+  type SandboxProfile,
+  type SandboxSelection,
+} from '@malm/contracts';
 import {
   loadSecretCipher,
   readCredentialsPayload,
@@ -15,64 +20,22 @@ import { ControllerOperationError } from '../diagnostics.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
 
-/** What Malm knows about one Harbor sandbox provider, in the only place that knows it. */
-export type SandboxProviderProfile = {
-  /** The Harbor environment name the job config selects. */
-  environment: string;
-  /** The environment variable the provider SDK reads its key from, if it needs one. */
-  keyEnv: string | null;
-  /**
-   * The shape of this provider's keys. No two shapes may overlap: a secret does not record its
-   * provider, so this is what keeps one provider's key from being sent to another.
-   */
-  keyShape: RegExp | null;
-  /** Whether the provider's proxy can add the model key, so an API key stays outside the sandbox. */
-  headerProxy: boolean;
-  /** The longest secret name the provider's proxy rule accepts. */
-  secretNameMax: number;
-};
-
-/** SlashInfra documents `si_key_<client id>.<secret>`; its older keys start with `si_` alone. */
-const slashinfraKeyShape = /^si_[^.]+\..+$/su;
-
-const profiles: Record<string, SandboxProviderProfile> = {
-  e2b: {
-    environment: 'e2b',
-    keyEnv: sandboxProviderKeyEnv.e2b,
-    // E2B publishes no key format, so only a SlashInfra key is refused.
-    keyShape: new RegExp(`^(?!${slashinfraKeyShape.source}).`, 'su'),
-    headerProxy: sandboxHeaderProxy.e2b,
-    secretNameMax: 64,
-  },
-  slashinfra: {
-    environment: 'slashinfra',
-    keyEnv: sandboxProviderKeyEnv.slashinfra,
-    keyShape: slashinfraKeyShape,
-    headerProxy: sandboxHeaderProxy.slashinfra,
-    secretNameMax: 32,
-  },
-  docker: {
-    environment: 'docker',
-    keyEnv: sandboxProviderKeyEnv.docker,
-    keyShape: null,
-    headerProxy: sandboxHeaderProxy.docker,
-    secretNameMax: 64,
-  },
-};
-
 const unsupported = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
+    `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
   );
 
-export const sandboxProviderProfile = (provider: string): SandboxProviderProfile => {
-  const profile = profiles[provider];
-  if (!profile) {
+export const sandboxProviderProfile = (provider: string): SandboxProfile => {
+  if (!isSandboxProvider(provider)) {
     throw unsupported(provider);
   }
-  return profile;
+  return sandboxProfile(provider);
 };
+
+/** The one variable a hosted provider's API key is stored for; none for a local sandbox. */
+export const sandboxProviderKeyEnv = (provider: string): string | null =>
+  sandboxProviderProfile(provider).credentials[0]?.name ?? null;
 
 /**
  * The provider-side name for one organization's model key. It is opaque and
@@ -87,7 +50,10 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
   createHash('sha256')
     .update(JSON.stringify([orgId, provider, modelSecret]))
     .digest('hex')
-    .slice(0, Math.min(40, sandboxProviderProfile(provider).secretNameMax - NAME_PREFIX.length));
+    .slice(
+      0,
+      Math.min(40, sandboxProviderProfile(provider).options.secretNameMax - NAME_PREFIX.length),
+    );
 
 const modelKeyRejected = (message: string, cause?: unknown) =>
   new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });
@@ -101,7 +67,7 @@ const checkedProviderKey = (provider: string, secret: string, stored?: string) =
       `The ${provider} sandbox secret ${secret} holds no key; replace it before retrying.`,
     );
   }
-  if (!sandboxProviderProfile(provider).keyShape?.test(value)) {
+  if (!sandboxProviderProfile(provider).credentials[0]?.shape?.test(value)) {
     throw modelKeyRejected(
       `The sandbox secret ${secret} does not hold a ${provider} key, so Malm did not send it there; store a ${provider} key under that name.`,
     );
@@ -124,8 +90,7 @@ export const readSandboxProviderKey = async ({
   orgId: string;
   selection: SandboxSelection;
 }): Promise<string> => {
-  const profile = sandboxProviderProfile(selection.provider);
-  if (profile.keyEnv === null) {
+  if (sandboxProviderKeyEnv(selection.provider) === null) {
     return '';
   }
   if (!selection.secret) {
