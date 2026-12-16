@@ -40,7 +40,11 @@ export type SandboxProfile = {
 /** SlashInfra documents `si_key_<client id>.<secret>`; its older keys start with `si_` alone. */
 const slashinfraKeyShape = /^si_[^.]+\..+$/su;
 
-/** Adding a provider is one entry here. */
+/** The provider names, declared once; the table below must have exactly these entries. */
+export const sandboxProviderNames = ['docker', 'e2b', 'slashinfra'] as const;
+export type SandboxProvider = (typeof sandboxProviderNames)[number];
+
+/** Adding a provider is one name above and one entry here. */
 export const sandboxProfiles = {
   docker: {
     name: 'docker',
@@ -90,10 +94,8 @@ export const sandboxProfiles = {
     local: false,
     runLive: '0.4.4',
   },
-} as const satisfies Record<string, SandboxProfile>;
+} as const satisfies Record<SandboxProvider, SandboxProfile>;
 
-export type SandboxProvider = keyof typeof sandboxProfiles;
-export const sandboxProviderNames = Object.keys(sandboxProfiles);
 export const isSandboxProvider = (value: string): value is SandboxProvider =>
   Object.hasOwn(sandboxProfiles, value);
 export const sandboxProfile = (provider: SandboxProvider): SandboxProfile =>

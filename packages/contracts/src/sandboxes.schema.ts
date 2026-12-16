@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { isSandboxProvider } from './sandbox-profiles.ts';
+import { sandboxProviderNames } from './sandbox-profiles.ts';
 import { secretNameSchema } from './secrets.schema.ts';
 
-export const sandboxProviderSchema = z.string().refine(isSandboxProvider);
+export const sandboxProviderSchema = z.enum(sandboxProviderNames);
 
 /** The organization's choice, with the name of the secret that holds a provider's API key. */
 export const sandboxSelectionSchema = z.strictObject({
