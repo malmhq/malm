@@ -3,9 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { requestScopeSchema } from '../request-handling/request.schema.ts';
 import { actorFields, type RequestContext } from '../request-handling/request-context.ts';
-import type { createTelemetry } from './telemetry.ts';
 
-type Telemetry = ReturnType<typeof createTelemetry>;
 type Outcome = 'completed' | 'aborted' | 'timeout';
 
 const requestMethod = (method: string) =>
@@ -18,7 +16,7 @@ const scopeAttributes = (scope: z.infer<typeof requestScopeSchema>) => ({
 });
 
 const requestFinisher =
-  (telemetry: Telemetry, { started, principals }: RequestContext) =>
+  ({ started, principals }: RequestContext) =>
   (request: FastifyRequest, status: number, outcome: Outcome) => {
     const begun = started.get(request);
     if (begun === undefined) {
@@ -30,7 +28,6 @@ const requestFinisher =
     const duration_ms = performance.now() - begun;
     const principal = principals.get(request);
     const scope = requestScopeSchema.safeParse(request.params);
-    telemetry.finish({ method, route, status }, { duration_ms, outcome });
     const span = trace.getActiveSpan();
     if (scope.success) {
       span?.setAttributes(scopeAttributes(scope.data));
@@ -56,12 +53,8 @@ const requestFinisher =
   };
 
 /** Log each request once, whichever way it ends. */
-export const observeRequests = (
-  app: FastifyInstance,
-  telemetry: Telemetry,
-  context: RequestContext,
-) => {
-  const finishRequest = requestFinisher(telemetry, context);
+export const observeRequests = (app: FastifyInstance, context: RequestContext) => {
+  const finishRequest = requestFinisher(context);
   app.addHook('onRequest', (request, reply, done) => {
     context.started.set(request, performance.now());
     reply.raw.once('close', () => {

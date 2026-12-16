@@ -152,7 +152,7 @@ export const buildServers = async (options: ServerOptions) => {
       assertRouteAccess(listener, route);
     });
     app.setErrorHandler(apiErrorHandler(context));
-    observeRequests(app, telemetry, context);
+    observeRequests(app, context);
     return app;
   };
   const publicApi = makeServer('public');
@@ -203,6 +203,6 @@ export const buildServers = async (options: ServerOptions) => {
     traceparent: () => telemetry.traceparent(),
     principals,
   });
-  internalRoutes(privateApi, options.pool, telemetry);
+  internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

@@ -3,7 +3,7 @@ import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
-import { apiLoggerOptions } from './observability/logger.ts';
+import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
 import { createTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
@@ -21,7 +21,7 @@ const browserReport = reportBrowserAccess({
   hasOrganization: builtInAuth.hasOrganization,
 });
 const builtInSignInOrigins = [new URL(config.BETTER_AUTH_URL).origin];
-const telemetry = createTelemetry({ serviceName: 'malm-api' });
+const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,

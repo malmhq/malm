@@ -10,7 +10,7 @@ the environment with `src/config.schema.ts` and calls `buildServers()` in
 | Listener | Default | Serves |
 | --- | --- | --- |
 | Public | `127.0.0.1:3100` (`API_HOST`, `API_PORT`) | Every product route. |
-| Private | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`, `/metrics`. |
+| Private | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
 
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,
@@ -28,8 +28,8 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 - **Evaluations** (`src/evals`): evaluations, input uploads, executions, trial
   and attempt history, saved actions, results and reports, analyses and
   publications. Sandbox selection is `src/sandboxes`.
-- **Operations** (`src/operations`): readiness and dependency metrics behind
-  the private listener.
+- **Operations** (`src/operations`): readiness behind the private
+  listener.
 
 ## Starting an execution
 

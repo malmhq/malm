@@ -215,7 +215,6 @@ services:
       MALM_HOME: ${MALM_HOME}
       LOCAL_PLAN_SECRETS: '1'
       CONTROLLER_RUNTIME_SHA256: ${MALM_RUNTIME_SHA256}
-      CONTROLLER_METRICS_PORT: '3115'
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1
       S3_BUCKET: malm-local-evidence

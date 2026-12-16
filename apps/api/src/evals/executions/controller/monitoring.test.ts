@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import {
-  controllerAnalysisWaitingMetric,
-  readControllerAnalysisWaiting,
-  readControllerCounts,
-} from './monitoring.ts';
+import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerAnalysisWaitingSchema } from './monitoring.schema.ts';
 
 const pool = (rows: unknown[]) => ({ execute: () => Promise.resolve({ rows }) });
@@ -71,22 +67,5 @@ describe('controller analysis waiting age', () => {
     expect(() =>
       controllerAnalysisWaitingSchema.parse({ oldest_waiting_seconds: 1, org_id: 'fixture' }),
     ).toThrow();
-  });
-});
-
-describe('controller analysis waiting metric', () => {
-  test('exports the observed age when fresh', () => {
-    expect(controllerAnalysisWaitingMetric(true, 0)).toStrictEqual(
-      'malm_controller_analysis_oldest_waiting_seconds 0',
-    );
-    expect(controllerAnalysisWaitingMetric(true, 901)).toStrictEqual(
-      'malm_controller_analysis_oldest_waiting_seconds 901',
-    );
-  });
-
-  test('exports NaN when the observation is stale', () => {
-    expect(controllerAnalysisWaitingMetric(false, 901)).toStrictEqual(
-      'malm_controller_analysis_oldest_waiting_seconds NaN',
-    );
   });
 });

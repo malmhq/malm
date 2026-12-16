@@ -1,4 +1,3 @@
-export { startMetricsServer } from './metrics.ts';
 import {
   ROOT_CONTEXT,
   context,
@@ -8,11 +7,10 @@ import {
   TraceFlags,
   type Span,
 } from '@opentelemetry/api';
+import { pino, type Logger } from 'pino';
 import { traceparentSchema, type OperationTelemetry } from '@malm/contracts';
 import { proxyProviderSchema, sdkProviderSchema } from './telemetry.schema.ts';
 import { createOperationTelemetry } from './operations.ts';
-import { renderMetrics } from './metrics-text.ts';
-import { createHttpTally } from './tallies.ts';
 
 /** Capabilities consumed by background services; the exporter is started by the `instrument.ts` loader. */
 export type ServiceTelemetry = {
@@ -22,7 +20,6 @@ export type ServiceTelemetry = {
   run<T>(span: Span, work: () => Promise<T>): Promise<T>;
   flush(): Promise<void>;
   shutdown(): Promise<void>;
-  metrics(): string;
 };
 
 const parentContext = (parent?: string | string[]) => {
@@ -67,16 +64,17 @@ const sdkProvider = () => {
   return sdkProviderSchema.safeParse(proxy.success ? proxy.data.getDelegate() : provider).data;
 };
 
-export const createTelemetry = ({ serviceName = 'malm-api' }: { serviceName?: string } = {}) => {
+export const createTelemetry = ({
+  serviceName = 'malm-api',
+  logger = pino({ level: 'silent' }),
+}: { serviceName?: string; logger?: Logger } = {}) => {
   const tracer = trace.getTracer(serviceName);
   const operations = createOperationTelemetry(
     (operation) => tracer.startSpan(operation, { kind: SpanKind.CLIENT }),
-    serviceName,
+    logger,
   );
-  const http = createHttpTally();
   return {
     operations,
-    finish: http.record,
     run,
     consumer: (name: string, parent?: string, startTime?: Date) =>
       tracer.startSpan(
@@ -87,11 +85,5 @@ export const createTelemetry = ({ serviceName = 'malm-api' }: { serviceName?: st
     traceparent: traceparentOf,
     flush: async () => sdkProvider()?.forceFlush(),
     shutdown: async () => sdkProvider()?.shutdown(),
-    metrics: () =>
-      renderMetrics({
-        requests: http.requests,
-        durations: http.durations,
-        collected: operations.metrics(),
-      }),
   };
 };
