@@ -104,18 +104,53 @@ const withExpectation = (pick: SuiteEvalPick, text: string): string => {
   );
 };
 
-const loadSuiteEval = async (canaryDirectory: string, pick: SuiteEvalPick): Promise<LoadedEval> => {
+/** Pay each agent with the saved Claude plan login and drop the API-key env entry it no longer needs. */
+const withPlanLogin = (pick: SuiteEvalPick, text: string): string => {
+  const raw = parseJson(text);
+  if (
+    !isJsonObject(raw) ||
+    !isJsonObject(raw['agents']) ||
+    !Array.isArray(raw['agents']['trials'])
+  ) {
+    throw new Error(`${pick.name}: expected trial agents.`);
+  }
+  const env = raw['env'];
+  const rest = {
+    ...raw,
+    ...(isJsonObject(env)
+      ? {
+          env: Object.fromEntries(
+            Object.entries(env).filter(([name]) => name !== 'ANTHROPIC_API_KEY'),
+          ),
+        }
+      : {}),
+  };
+  const trials = raw['agents']['trials'].map((trial) =>
+    isJsonObject(trial) ? { ...trial, auth: { kind: 'claude-plan' } } : trial,
+  );
+  return JSON.stringify({ ...rest, agents: { ...raw['agents'], trials } }, null, 2);
+};
+
+const loadSuiteEval = async (
+  canaryDirectory: string,
+  pick: SuiteEvalPick,
+  planLogin: boolean,
+): Promise<LoadedEval> => {
   const source = join(canaryDirectory, pick.name, 'eval.json');
-  const text = withExpectation(pick, await readFile(source, 'utf8'));
+  const withKey = withExpectation(pick, await readFile(source, 'utf8'));
+  const text = planLogin ? withPlanLogin(pick, withKey) : withKey;
   const config = evaluationSetupConfigSchema.parse(parseJson(text));
   checkSuiteEval(pick, config);
   return { pick, text, config };
 };
 
-export const loadSuiteEvals = async (canaryDirectory: string): Promise<readonly LoadedEval[]> => {
+export const loadSuiteEvals = async (
+  canaryDirectory: string,
+  planLogin = false,
+): Promise<readonly LoadedEval[]> => {
   const loaded: LoadedEval[] = [];
   for (const pick of suiteEvals) {
-    loaded.push(await loadSuiteEval(canaryDirectory, pick));
+    loaded.push(await loadSuiteEval(canaryDirectory, pick, planLogin));
   }
   return loaded;
 };

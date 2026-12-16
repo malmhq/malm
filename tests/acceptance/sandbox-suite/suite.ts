@@ -20,6 +20,10 @@ import {
 export const modelKeyEnv = 'ANTHROPIC_API_KEY_DUC';
 /** The server-wide provider reads this variable, so the suite maps the key into it once. */
 export const modelProviderKeyEnv = 'ANTHROPIC_API_KEY';
+/** The variable the plan login travels in to `malm ai-providers add claude-plan --from-env`. */
+export const planLoginEnv = 'CLAUDE_PLAN_TOKEN';
+/** What the model-key row and the closing summary say when a plan login pays for the models. */
+export const planLoginKeyNote = 'not checked: plan login';
 /** MALM_SUITE_PORT lets a second suite run beside another server on 3100. */
 export const suitePort = process.env['MALM_SUITE_PORT'] ?? '3100';
 export const localOrigin = `http://127.0.0.1:${suitePort}`;
@@ -74,8 +78,8 @@ export const selectSandbox = (name: string): SandboxSelection =>
       };
 
 /** The keys a run of this sandbox needs: the model key and every variable its profile names. */
-export const requiredKeyNames = (sandbox: Sandbox): readonly string[] => [
-  modelKeyEnv,
+export const requiredKeyNames = (sandbox: Sandbox, planLogin = false): readonly string[] => [
+  ...(planLogin ? [] : [modelKeyEnv]),
   ...sandbox.credentials.map((credential) => credential.name),
 ];
 
@@ -88,6 +92,8 @@ export type SuiteOptions = {
   readonly plan: boolean;
   readonly timeoutSeconds: number;
   readonly output: string | null;
+  /** A 0600 file holding a Claude plan token, used instead of the API key. */
+  readonly planLoginFile: string | null;
   readonly help: boolean;
 };
 
@@ -95,13 +101,15 @@ type ParsedArguments =
   | { readonly ok: true; readonly options: SuiteOptions }
   | { readonly ok: false; readonly message: string };
 
-export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
+export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>] [--plan-login-file <path>]
 
 Runs the shared sandbox checks with one command. Supported: ${sandboxProviderList()}.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})
   --output    Put evidence and logs in a new directory under this path
+  --plan-login-file  Pay with the Claude plan token in this 0600 file instead of ${modelKeyEnv};
+                     the model-key check then reports "${planLoginKeyNote}"
   --help      Print this message`;
 
 type ParsedValues = {
@@ -109,6 +117,7 @@ type ParsedValues = {
   readonly plan?: boolean;
   readonly timeout?: string;
   readonly output?: string;
+  readonly 'plan-login-file'?: string;
   readonly help?: boolean;
 };
 
@@ -120,6 +129,7 @@ const helpOptions = (values: ParsedValues): SuiteOptions => ({
   plan: false,
   timeoutSeconds: defaultTimeoutSeconds,
   output: null,
+  planLoginFile: null,
   help: true,
 });
 
@@ -154,6 +164,7 @@ const validateArguments = (values: ParsedValues): ParsedArguments => {
       plan: values.plan === true,
       timeoutSeconds,
       output: values.output ?? null,
+      planLoginFile: values['plan-login-file'] ?? null,
       help: false,
     },
   };
@@ -170,6 +181,7 @@ export const parseSuiteArguments = (argv: readonly string[]): ParsedArguments =>
         plan: { type: 'boolean' },
         timeout: { type: 'string' },
         output: { type: 'string' },
+        'plan-login-file': { type: 'string' },
         help: { type: 'boolean' },
       },
     });
@@ -263,13 +275,19 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
   },
 ];
 
-export type Verdict = 'ok' | 'bad';
+/** `skipped` is neither pass nor fail: the check could not be made. */
+export type Verdict = 'ok' | 'bad' | 'skipped';
+
+export const verdictLabel = (verdict: Verdict): string =>
+  verdict === 'ok' ? 'ok' : verdict === 'bad' ? 'FAIL' : 'not checked';
 
 /** What one check observed; `null` means the suite could not observe it. */
 export type Observation = {
   readonly resultsExit: number | null;
   readonly status: string | null;
   readonly modelKeyFound: boolean | null;
+  /** A plan login pays for the models, so there is no API key to look for. */
+  readonly planLogin: boolean;
   readonly evidenceProblems: readonly string[] | null;
   readonly leftoverSandboxes: number | null;
   /** Distinct attempts that ever had a sandbox, counted across the controller stop. */
@@ -285,6 +303,7 @@ export const emptyObservation = (): Observation => ({
   resultsExit: null,
   status: null,
   modelKeyFound: null,
+  planLogin: false,
   evidenceProblems: null,
   leftoverSandboxes: null,
   attemptsSeen: null,
@@ -298,6 +317,9 @@ const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
 const statusVerdict = (observed: Observation): Verdict =>
   observed.status === 'cancelled' ? 'ok' : 'bad';
 const keyVerdict = (observed: Observation, sandbox: Sandbox): Verdict => {
+  if (observed.planLogin) {
+    return 'skipped';
+  }
   if (observed.modelKeyFound === null) {
     return 'bad';
   }
@@ -356,9 +378,16 @@ export const describeResultsExit = (exit: number | null, failure: string | null 
 
 export const describeStatus = (status: string | null): string => status ?? 'not observed';
 
-export const describeKey = (found: boolean | null): string => {
+export const describeKey = (
+  found: boolean | null,
+  planLogin = false,
+  problem: string | null = null,
+): string => {
+  if (planLogin) {
+    return problem === null ? planLoginKeyNote : `${planLoginKeyNote}; probe problem: ${problem}`;
+  }
   if (found === null) {
-    return 'not observed';
+    return problem ?? 'not observed';
   }
   return found ? 'present in the sandbox' : 'absent from the sandbox';
 };
