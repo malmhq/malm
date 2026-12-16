@@ -107,10 +107,13 @@ export const providerObservationSchema = z.discriminatedUnion('state', [
 ]);
 export type ProviderObservation = z.infer<typeof providerObservationSchema>;
 
-/** Proof that a sandbox's workspace was deleted, or that none existed to delete. */
+/**
+ * Proof that a sandbox's workspace was deleted, or that none existed to delete. A provider that
+ * cannot find and delete a sandbox is released through Harbor only: `released_unverified`.
+ */
 export const providerProofSchema = z
   .object({
-    state: z.literal('released'),
+    state: z.enum(['released', 'released_unverified']),
     provider: providerNameSchema,
     sandbox_id: z.string().min(1).max(256).nullable(),
     acknowledgement_sha256: sha256Schema.optional(),

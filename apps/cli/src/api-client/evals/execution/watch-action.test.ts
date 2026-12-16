@@ -107,7 +107,14 @@ test('a cancelled execution with every stop and release verified reports the rel
     stage: 'cancelled',
     total: 1,
     wait: null,
-    release: { verified: 1, pending_receipt: 0, not_started: 0, unreleased: 0, unverified: 0 },
+    release: {
+      verified: 1,
+      pending_receipt: 0,
+      not_started: 0,
+      unreleased: 0,
+      unverified: 0,
+      released_unverified: 0,
+    },
   };
   boundary.execution.mockResolvedValue({
     ...execution,
@@ -126,8 +133,38 @@ test('a cancelled execution with every stop and release verified reports the rel
   ]);
 });
 
+test('a finished execution released but unconfirmed by the provider says where to check', async () => {
+  const status_detail = {
+    stage: 'cancelled',
+    total: 2,
+    wait: null,
+    release: {
+      verified: 1,
+      pending_receipt: 0,
+      not_started: 0,
+      unreleased: 0,
+      unverified: 0,
+      released_unverified: 1,
+    },
+  };
+  boundary.execution.mockResolvedValue({ ...execution, status: 'cancelled', status_detail });
+  const result = await watchExecution(account, { execution: id });
+  expect(result.data.observation.resource_release).toBe('released_unverified');
+  expect(result.data.observation.message).toContain('may still be running');
+  expect(result.data.observation.message).toContain('malm.io/trial');
+});
+
 test.each([
-  { release: { verified: 0, pending_receipt: 1, not_started: 0, unreleased: 0, unverified: 0 } },
+  {
+    release: {
+      verified: 0,
+      pending_receipt: 1,
+      not_started: 0,
+      unreleased: 0,
+      unverified: 0,
+      released_unverified: 0,
+    },
+  },
 ])('a release with a pending receipt stays unverified: %j', async ({ release }) => {
   vi.useFakeTimers();
   const status_detail = {
