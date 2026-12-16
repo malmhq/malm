@@ -4,11 +4,9 @@
  * command. The fake model answers the agent, so no model key exists anywhere.
  * Tests share one server and run in order; three executions cover all of them.
  *
- * Analysis cannot finish keyless: its reviewer container reaches the model only
- * through an HTTPS proxy to the real provider, never the fake, so every analysis
- * ends `failed` with `ANALYSIS_FAILED`. The tests assert what a user sees then:
- * the watch still ends only after analysis ends, the failure has a stable code and
- * a next step, a cancel keeps finished work, and results and download still work.
+ * The analyst reaches the fake too (the local model URL is forwarded to its
+ * reviewer), so analysis completes keyless: the watch ends only after it, a cancel
+ * keeps finished work, and a regrade labels the old report until the new one is ready.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -33,13 +31,15 @@ import {
   writeIndentedCanary,
 } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
+import { analysisReport, regrade, settledStages } from './support/regrade.ts';
 import { scratchDirectory } from './support/scratch.ts';
 import {
   cancelSchema,
+  analysisFileSchema,
+  downloadAnalysisSchema,
   downloadSchema,
   failureEnvelopeSchema,
   formatSchema,
-  gradeSchema,
   progressEventSchema,
   resultsIdSchema,
   savedPreviewSchema,
@@ -105,6 +105,7 @@ type Finished = Eval & { execution: string };
 // The first evaluation is written badly indented, then formatted by `malm format`.
 let main: Finished;
 let mainWatch: CliResult;
+let failingWatch: CliResult;
 // The second passing run is the one analysis is cancelled on and regraded.
 let cancelled: Finished;
 
@@ -223,6 +224,7 @@ describe('one execution ID, followed with show --watch', () => {
     const evaluation = await setupCanary(stack.account, 'claude-fail-call-limit');
     const failing = { ...evaluation, execution: await executeEval(stack.account, evaluation) };
     const watch = await watchExecution(stack.account, failing.execution);
+    failingWatch = watch;
     const check = await checkResults(stack.account, failing.execution);
     expect({
       watch: watch.code,
@@ -275,31 +277,54 @@ describe('one execution ID, followed with show --watch', () => {
 });
 
 describe('analysis as part of the execution', () => {
-  test('3.13 the watch ends only after analysis has ended, and a failed analysis has a code and a next step', () => {
-    const execution = dataOf(watchSchema, mainWatch).execution;
-    if (execution === null) {
-      throw new Error('The watch read no execution.');
-    }
-    const events = progressOf(mainWatch);
-    expect({
-      // The trials finished while the watch kept going: it waited for analysis.
-      watchedPastTrials: events.some(
-        (event) => event.stages.trials.state === 'completed' && event.stage === 'analysis',
-      ),
-      lastEvent: events.at(-1)?.stage,
-      stage: execution.stage,
-      trials: execution.stages.trials.state,
-      analysis: execution.stages.analysis.state,
-      failure: execution.failure?.code,
-    }).toStrictEqual({
+  test('3.13 the watch ends only after analysis has ended and its stage is completed, for a passing and a failing run', () => {
+    const outcome = (watch: CliResult) => {
+      const execution = dataOf(watchSchema, watch).execution;
+      if (execution === null) {
+        throw new Error('The watch read no execution.');
+      }
+      const events = progressOf(watch);
+      return {
+        // The trials finished while the watch kept going: it waited for analysis.
+        watchedPastTrials: events.some(
+          (event) => event.stage === 'analysis' && event.stages.trials.state === 'completed',
+        ),
+        lastEvent: events.at(-1)?.stage,
+        stage: execution.stage,
+        analysis: execution.stages.analysis.state,
+        failure: execution.failure?.code,
+      };
+    };
+    const done = {
       watchedPastTrials: true,
       lastEvent: 'done',
       stage: 'done',
-      trials: 'completed',
-      analysis: 'failed',
-      failure: 'ANALYSIS_FAILED',
+      analysis: 'completed',
+      failure: undefined,
+    };
+    expect({ passing: outcome(mainWatch), failing: outcome(failingWatch) }).toStrictEqual({
+      passing: done,
+      failing: done,
     });
-    expect(execution.failure?.next).toContain('execution render');
+  });
+
+  test('execution download holds the finished analysis and the current grades', async () => {
+    const { run, output } = await downloadEvidence(
+      stack.account,
+      { evaluation: main, execution: main.execution },
+      'analysis',
+    );
+    const analysis = analysisFileSchema.parse(
+      JSON.parse(await readFile(join(output, 'analysis', 'analysis.json'), 'utf8')),
+    );
+    expect({
+      code: run.code,
+      data: dataOf(downloadAnalysisSchema, run).analysis_current,
+      status: analysis.status,
+      // Trial results include each grade; none is missing.
+      problems: await evidenceProblems(output),
+    }).toStrictEqual({ code: 0, data: true, status: 'completed', problems: [] });
+    expect(dataOf(downloadAnalysisSchema, run).analysis_id).toBe(analysis.analysis_id);
   });
 
   test('3.14 cancel during analysis records only the analysis cancel; trials and grades stay', async () => {
@@ -368,38 +393,49 @@ describe('analysis as part of the execution', () => {
     expect(run.envelope.next).toContain('starts one analysis that calls a model');
   });
 
-  // The "earlier report" label needs a first analysis that succeeded, and none can keyless.
-  test('3.16 (keyless part) a regrade settles with the analysis failure while the grades stay', async () => {
-    const grade = await malm(stack.account, [
-      'execution',
-      'grade',
-      '--evaluation',
-      cancelled.id,
-      '--execution',
-      cancelled.execution,
-    ]);
-    const request = dataOf(gradeSchema, grade).execution.request_id;
-    const watch = await watchExecution(stack.account, cancelled.execution, { request });
-    const final = dataOf(watchSchema, watch).execution;
-    const check = await checkResults(stack.account, cancelled.execution);
+  test('3.16 a regrade labels the earlier analysis report until the new one is ready', async () => {
+    const target = { evaluation: cancelled.id, execution: cancelled.execution };
+    // The first regrade follows a cancelled analysis, so no earlier report exists yet.
+    const first = await regrade(stack.account, target);
+    const firstWatch = await watchExecution(stack.account, target.execution, {
+      request: first.request,
+    });
+    const firstReport = await analysisReport(stack.account, target.execution);
+    // The second regrade has a finished report to label while its own analysis runs.
+    const second = await regrade(stack.account, target);
+    await waitFor(
+      'the regrade analysis to be running',
+      async () => {
+        const status = await show(target.execution);
+        if (status.stage === 'done') {
+          throw new Error('The regrade analysis ended before the label could be read.');
+        }
+        return status.stages.analysis.state === 'running' ? true : undefined;
+      },
+      900_000,
+    );
+    const during = await analysisReport(stack.account, target.execution);
+    const secondWatch = await watchExecution(stack.account, target.execution, {
+      request: second.request,
+    });
+    const after = await analysisReport(stack.account, target.execution);
+    const download = await downloadEvidence(
+      stack.account,
+      { evaluation: cancelled, execution: cancelled.execution },
+      'regrade',
+    );
     expect({
-      grade: grade.code,
-      action: dataOf(gradeSchema, grade).execution.action,
-      watch: watch.code,
-      stage: final?.stage,
-      analysis: final?.stages.analysis.state,
-      failure: final?.failure?.code,
-      check: check.code,
-      verdict: resultsVerdict(check),
+      codes: [first.code, firstWatch.code, second.code, secondWatch.code],
+      first: [...settledStages(firstWatch), firstReport.report_current],
+      during: during.report_current,
+      after: [after.state, after.report_current, after.id === firstReport.id],
+      download: dataOf(downloadAnalysisSchema, download.run).analysis_current,
     }).toStrictEqual({
-      grade: 0,
-      action: 'grade',
-      watch: 0,
-      stage: 'done',
-      analysis: 'failed',
-      failure: 'ANALYSIS_FAILED',
-      check: 0,
-      verdict: 'passed',
+      codes: [0, 0, 0, 0],
+      first: ['done', 'completed', true],
+      during: false,
+      after: ['completed', true, false],
+      download: true,
     });
   });
 });

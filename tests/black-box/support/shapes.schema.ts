@@ -57,6 +57,31 @@ export const dryRunSchema = z.looseObject({
 
 export const downloadSchema = z.looseObject({ complete: z.boolean() });
 
+/** `execution download` once an analysis finished: its report and whether it is current. */
+export const downloadAnalysisSchema = z.looseObject({
+  complete: z.boolean(),
+  analysis_id: z.string().min(1),
+  analysis_current: z.boolean(),
+});
+
+/** `analysis/analysis.json` inside a download. */
+export const analysisFileSchema = z.looseObject({
+  analysis_id: z.string().min(1),
+  status: z.string(),
+});
+
+/** `execution results`: the analysis the execution holds, and whether its report is current. */
+export const resultsAnalysisSchema = z.looseObject({
+  analysis: z
+    .looseObject({
+      state: z.string(),
+      id: z.string().min(1),
+      view_url: z.string().nullable(),
+      report_current: z.boolean().nullable(),
+    })
+    .nullable(),
+});
+
 /** The `.malm-download.json` receipt beside each downloaded trial. */
 export const receiptSchema = z.looseObject({
   complete: z.boolean(),

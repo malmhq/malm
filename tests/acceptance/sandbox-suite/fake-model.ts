@@ -99,6 +99,9 @@ const firstUserText = (messages: Message[]) =>
     .map((block) => block.text ?? '')
     .join('\n');
 
+/** The analyst answers through Claude Code's structured-output tool: no findings is a valid report. */
+const analystReport = { findings: [], recommendations: [] };
+
 /** The tool calls a prompt asks for, in order. */
 const stepsFor = (body: Body): Step[] => {
   const names = body.tools?.map((tool) => tool.name) ?? [];
@@ -120,7 +123,9 @@ const stepsFor = (body: Body): Step[] => {
 
 /** The next assistant turn: a tool call per step still owed, then a closing report. */
 const nextTurn = (body: Body) => {
-  const steps = stepsFor(body);
+  const steps = body.tools?.some((tool) => tool.name === 'StructuredOutput')
+    ? [{ name: 'StructuredOutput', input: analystReport }]
+    : stepsFor(body);
   const done = toolResults(body.messages);
   const step = steps[done];
   return step === undefined

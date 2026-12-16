@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -36,14 +37,44 @@ export const freePort = () =>
     });
   });
 
+const privateIpv4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u;
+
 /**
- * Where a trial container reaches the fake on this host. Docker Desktop and
- * OrbStack resolve `host.docker.internal`; Linux has no such name, so the
- * default bridge's gateway address is the host from inside a container.
+ * Where a container reaches the fake on this host. The analyst's reviewer accepts
+ * only a private IPv4 origin, so a name such as `host.docker.internal` will not do.
+ * Linux uses the default bridge's gateway. macOS has no fixed address: the first
+ * private address of this host that a container can really reach is used.
  */
-const hostForContainers = async () => {
+const hostForContainers = async (fakePort: number) => {
   if (process.platform !== 'linux') {
-    return 'host.docker.internal';
+    const candidates = Object.values(networkInterfaces())
+      .flat()
+      .flatMap((entry) =>
+        entry?.family === 'IPv4' && !entry.internal && privateIpv4.test(entry.address)
+          ? [entry.address]
+          : [],
+      );
+    for (const address of candidates) {
+      const reached = await exec('docker', [
+        'run',
+        '--rm',
+        'alpine',
+        'wget',
+        '-q',
+        '-T',
+        '3',
+        '-O',
+        '/dev/null',
+        `http://${address}:${String(fakePort)}/`,
+      ]).then(
+        () => true,
+        () => false,
+      );
+      if (reached) {
+        return address;
+      }
+    }
+    throw new Error('No private IPv4 address of this host is reachable from a container.');
   }
   const { stdout } = await exec('docker', [
     'network',
@@ -161,8 +192,9 @@ export const startStack = async (): Promise<Stack> => {
     }
   };
   try {
-    const [port, fakePort, host] = await Promise.all([freePort(), freePort(), hostForContainers()]);
+    const [port, fakePort] = await Promise.all([freePort(), freePort()]);
     fake = await startFakeModel(fakePort);
+    const host = await hostForContainers(fakePort);
     const unauthenticated: Account = {
       home,
       project,
