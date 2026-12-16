@@ -54,11 +54,7 @@ export const sandboxProviderNames = [
   'beam',
   'islo',
   'tensorlake',
-  'cwsandbox',
-  'wandb',
   'langsmith',
-  'hf-sandbox',
-  'opensandbox',
 ] as const;
 export type SandboxProvider = (typeof sandboxProviderNames)[number];
 
@@ -177,35 +173,11 @@ export const sandboxProfiles = {
   tensorlake: hosted('tensorlake', [
     credential('TENSORLAKE_API_KEY', 'Your Tensorlake API key.', 'https://cloud.tensorlake.ai'),
   ]),
-  cwsandbox: hosted('cwsandbox', [
-    credential(
-      'CWSANDBOX_API_KEY',
-      'Your CoreWeave Sandbox API key.',
-      'https://cloud.coreweave.com',
-    ),
-  ]),
-  wandb: hosted('wandb', [
-    credential('WANDB_API_KEY', 'Your Weights & Biases API key.', 'https://wandb.ai/authorize'),
-  ]),
   langsmith: hosted('langsmith', [
     credential(
       'LANGSMITH_API_KEY',
       'Your LangSmith API key.',
       'https://smith.langchain.com/settings',
-    ),
-  ]),
-  'hf-sandbox': hosted('hf-sandbox', [
-    credential(
-      'HF_TOKEN',
-      'A Hugging Face access token.',
-      'https://huggingface.co/settings/tokens',
-    ),
-  ]),
-  opensandbox: hosted('opensandbox', [
-    credential(
-      'OPENSANDBOX_DOMAIN',
-      'The host of your OpenSandbox server; Harbor has no default. Malm collects no API key, so the server must accept an empty one.',
-      'Your own OpenSandbox server',
     ),
   ]),
 } as const satisfies Record<SandboxProvider, SandboxProfile>;

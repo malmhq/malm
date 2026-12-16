@@ -31,7 +31,7 @@ export type ComposeUpResult = {
  * whatever runs in a trial reaches the same daemon as the user's own containers.
  */
 export const dockerControlWarning =
-  'The trial controller controls the Docker daemon on this machine, so a trial can reach everything else running there. Run evaluations of code you do not trust on a hosted sandbox provider instead.';
+  'The trial controller controls the Docker daemon on this machine, so a trial can reach everything else running there. Run evaluations of code you do not trust on E2B or SlashInfra, which keep the model key out, instead.';
 
 const oneShotServices = new Set(['migrate', 'database-roles', 'controller-state']);
 

@@ -27,8 +27,10 @@ machine in front of them.
   to be replaced by Harbor's own if it ships one.
 - Malm's services run as one Docker Compose project. `malm server up` starts it,
   and Docker Compose is the only way to run Malm. There is no Helm chart.
-- One setting per organization selects where trials run. Reviews and analysis
-  run as controller-local children on the server's Docker daemon.
+- One setting per organization selects where trials run. Setup runs
+  on the selected provider. Reviews and analysis run there only when the provider
+  keeps the model key out (E2B, SlashInfra); otherwise they run as
+  controller-local children on the server's Docker daemon.
 - Harbor creates every sandbox. The controller records the name and intent
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
@@ -46,11 +48,12 @@ machine in front of them.
 - Installing Malm needs only Docker with 6 GiB of memory.
 - The Compose controller mounts the user's Docker socket, so a local Docker
   trial reaches the same daemon as the user's own containers. Untrusted
-  evaluations belong on a hosted provider, and Malm says so before a run.
+  evaluations belong on E2B or SlashInfra, which keep the model key out, and
+  Malm says so before a run.
 - Every trial starts from one published runtime image and installs its candidate
   again, because nothing builds an image per eval. A source that compiles is
   slower on every trial.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, or in the provider sandbox for provider organizations.
+  daemon, or in the provider sandbox when the provider keeps the model key out.

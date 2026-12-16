@@ -16,9 +16,7 @@ stored on the server. Every provider works the same way: store its
 variables as a `sandbox` secret, select it with `malm sandboxes use`, then run the
 eval. What differs is a few facts about each provider, below.
 
-The choice selects where trials run, and reviews and analysis run in the same
-kind of sandbox: a local container on Docker, or a sandbox of the provider you
-chose. `eval.json` has no sandbox field.
+The choice selects where trials run. Setup runs on the provider you chose. Reviews and analysis run on it only for E2B and SlashInfra, which keep the model key out; for every other provider they run in a local Docker container. `eval.json` has no sandbox field.
 
 A reviewer is the trial's own agent unless `eval.json` sets `agents.reviewer`, and the analyst is the
 chosen trial agent unless it sets `agents.analyst`. Each uses the credential its `auth` names (a plan login,
@@ -52,11 +50,7 @@ so it cannot differ from `show`:
 - [beam](/reference/sandbox-providers/beam)
 - [islo](/reference/sandbox-providers/islo)
 - [tensorlake](/reference/sandbox-providers/tensorlake)
-- [cwsandbox](/reference/sandbox-providers/cwsandbox)
-- [wandb](/reference/sandbox-providers/wandb)
 - [langsmith](/reference/sandbox-providers/langsmith)
-- [hf-sandbox](/reference/sandbox-providers/hf-sandbox)
-- [opensandbox](/reference/sandbox-providers/opensandbox)
 
 ## What differs between providers
 
@@ -128,6 +122,10 @@ today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491)
 - `openshift`: it authenticates through an `oc login` session, and no environment variable carries that.
 - `skypilot`: its SDK is an unpinned nightly build, so it cannot be pinned in the controller image.
 - `daytona`: it does not run on Harbor 0.22.0, see [#537](https://github.com/malmhq/malm/issues/537).
+- `cwsandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `wandb`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `hf-sandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
+- `opensandbox`: needs a prebuilt image, which Malm does not support yet, see [#547](https://github.com/malmhq/malm/issues/547) (#537 may change this).
 
 ## Plan logins
 
@@ -147,7 +145,7 @@ old record is never needed.
 One rule decides delivery for trials, reviews and analysis: a plan login is always delivered and never
 proxied. An API key goes through the sandbox's header proxy when it has one (E2B, SlashInfra), so it never enters
 the sandbox, and is delivered, with the same warning, to a sandbox without one (local Docker and the other providers). A
-reviewer or analyst whose `auth` names a plan uses that login on the same sandbox as the trials. To
+reviewer or analyst whose `auth` names a plan uses that login on the same sandbox as the trials on E2B and SlashInfra, and in local Docker elsewhere. To
 keep the credential away from the agent, set `auth` to `api-key` and add the key:
 `malm secrets add <anthropic|openai> --use model --from-env <VARIABLE>`.
 
@@ -157,10 +155,10 @@ keep the credential away from the agent, set `auth` to `api-key` and add the key
   apply there.
 - Evidence is still collected into the controller's disk and sealed exactly as
   in local Docker.
-- Setup, reviews and analysis run in a provider sandbox too, built the same way and
-  stopped as soon as they exit: `malm eval setup` fetches a pinned Git source and
-  runs the install check there. The controller does not touch this machine's
-  Docker daemon for any of it. An MCP server over HTTP is not listed at setup but
+- Setup runs in a provider sandbox too, built the same way and stopped as soon as
+  it exits: `malm eval setup` fetches a pinned Git source and runs the install
+  check there. Reviews and analysis do the same on E2B and SlashInfra, and use
+  local Docker on every other provider. An MCP server over HTTP is not listed at setup but
   when the first trial runs.
 - On E2B and SlashInfra, Malm stores the organization's `model` secret in the provider's own secret store before
   the first run, under a name derived from the organization and provider. The

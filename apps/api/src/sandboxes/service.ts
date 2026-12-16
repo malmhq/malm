@@ -101,18 +101,30 @@ const sandboxSecretTexts = async (
 
 /**
  * The stored secret a provider would use. The selected secret wins, so the answer matches what a
- * trial would use. A provider that names no credentials takes no secret.
+ * trial would use. A provider that names no credentials takes no secret. A stored secret does not
+ * record its provider, so a plain value without a key shape belongs only to the selected provider.
  */
 export const secretHolder = (
   profile: SandboxProfile,
   candidates: { name: string; text: string | undefined }[],
-  selected: string | null,
-) =>
-  profile.credentials.length === 0
+  selection: { provider: string; secret: string | null },
+) => {
+  const isSelected = (name: string) =>
+    selection.provider === profile.name && name === selection.secret;
+  const unclaimedPlain = (text: string | undefined) => {
+    const stored = readSandboxSecretText(text ?? '');
+    return stored !== null && !('variables' in stored) && !profile.credentials[0]?.shape;
+  };
+  return profile.credentials.length === 0
     ? undefined
     : candidates
-        .filter(({ text }) => missingVariables(profile, text).length === 0)
-        .sort((a, b) => Number(b.name === selected) - Number(a.name === selected))[0];
+        .filter(
+          ({ name, text }) =>
+            missingVariables(profile, text).length === 0 &&
+            (isSelected(name) || !unclaimedPlain(text)),
+        )
+        .sort((a, b) => Number(isSelected(b.name)) - Number(isSelected(a.name)))[0];
+};
 
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettings = async (
@@ -125,7 +137,7 @@ export const sandboxSettings = async (
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
-    const holder = secretHolder(profile, candidates, selection.secret);
+    const holder = secretHolder(profile, candidates, selection);
     const ready = credentials.length === 0 || holder !== undefined;
     return {
       name: provider,
