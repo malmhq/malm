@@ -135,7 +135,6 @@ const executionTone = (warnings: string[]) =>
 const resultFields = (
   result: Awaited<ReturnType<typeof executeEvaluation>>,
   evaluation: string,
-  warnings: string[],
 ) => [
   ['Evaluation', evaluation] as const,
   ...('execution' in result
@@ -144,7 +143,6 @@ const resultFields = (
         ['Request', result.execution.work_request.request_id] as const,
       ]
     : previewFields(result)),
-  ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
 ];
 
 export const registerEvaluationExecute = (
@@ -184,7 +182,7 @@ export const registerEvaluationExecute = (
         mode(),
         {
           title: 'execution' in result ? 'Execution accepted' : 'Execution preview',
-          fields: resultFields(result, query.evaluation, warnings),
+          fields: resultFields(result, query.evaluation),
           next: nextStep(result, warnings),
           ...executionTone(warnings),
         },

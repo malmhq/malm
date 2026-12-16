@@ -273,6 +273,12 @@ export const waitForNoProviderSandboxes = async (
 const listSlashInfraVms = async (apiKey: string, executionId: string) =>
   (await listExecutionVms(apiKey, executionId)).map((vm) => vm.id);
 
+/** Only trial VMs carry an attempt label; preparation and review VMs share the execution label. */
+const listSlashInfraAttempts = async (apiKey: string, executionId: string) =>
+  (await listExecutionVms(apiKey, executionId))
+    .filter((vm) => vm.labels?.['malm.io/attempt'] !== undefined)
+    .map((vm) => vm.id);
+
 /** Same probe script as E2B, run as root inside one SlashInfra VM. */
 export const probeSlashInfraKey = async (
   apiKey: string,
@@ -384,7 +390,7 @@ const e2bProbe = (apiKey: string): SandboxProbe => ({
 
 const slashInfraProbe = (apiKey: string): SandboxProbe => ({
   list: (execution) => listSlashInfraVms(apiKey, execution),
-  attempts: (execution) => listSlashInfraVms(apiKey, execution),
+  attempts: (execution) => listSlashInfraAttempts(apiKey, execution),
   key: (vmId, digest) => probeSlashInfraKey(apiKey, vmId, digest),
   waitForNone: (executions, timeoutMs) => waitForNoSlashInfraVms(apiKey, executions, timeoutMs),
 });

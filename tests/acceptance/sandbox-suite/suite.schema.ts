@@ -46,7 +46,11 @@ export const resultsAnalysisSchema = envelope(
 );
 
 /** SlashInfra's token, VM and VM-list responses, as the suite reads them. */
-export const vmSchema = z.looseObject({ id: z.string(), url: z.string() });
+export const vmSchema = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  labels: z.record(z.string(), z.string()).nullish(),
+});
 export const tokenSchema = z.looseObject({ access_token: z.string() });
 export const pageSchema = z.looseObject({
   svms: z.array(vmSchema),
