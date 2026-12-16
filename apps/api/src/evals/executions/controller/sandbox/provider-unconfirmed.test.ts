@@ -75,11 +75,12 @@ describe('a provider that cannot find and delete a sandbox', () => {
       acknowledgementSha256: null,
     });
     await providerSandbox.stop(config, operation, recorded);
-    await stopSandboxesByLabel(config, operation);
+    const checked = await stopSandboxesByLabel(config, operation);
     expect(await providerSandbox.observe(config, operation, recorded)).toStrictEqual({
       state: 'absent',
     });
     expect(releaseUnconfirmed(proof)).toBe(true);
+    expect(checked).toBe(false);
     expect(host.find).not.toHaveBeenCalled();
     expect(host.kill).not.toHaveBeenCalled();
   });

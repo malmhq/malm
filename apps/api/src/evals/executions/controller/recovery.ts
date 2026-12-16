@@ -16,6 +16,14 @@ const neverLaunched = ({ row, requested, placement }: RecoveryFacts) =>
   !row.task_may_have_started &&
   (!row.launch_intent || Boolean(requested?.placement_protocol && !placement));
 
+/** Stops what the start left behind; a provider that cannot look leaves the release unconfirmed. */
+const releaseAfterStop = async (facts: RecoveryFacts) => {
+  const checked = facts.fact
+    ? await stopSandboxesByLabel(facts.config, facts.fact.operation)
+    : true;
+  return releaseNoStart(facts, checked ? 'removed' : 'unconfirmed');
+};
+
 /**
  * An attempt that never launched is released. A failed start reruns from the start until its
  * cause cannot succeed on a retry or its starts run out; a started task always reruns.
@@ -28,7 +36,7 @@ export const recoverControllerAttempt = async (
   const facts = await readRecoveryFacts(config, pool, scope);
   if (neverLaunched(facts)) {
     startFailures.delete(facts.root);
-    return releaseNoStart(facts, false);
+    return releaseNoStart(facts, 'not_requested');
   }
   if (facts.row.task_may_have_started) {
     startFailures.delete(facts.root);
@@ -38,10 +46,7 @@ export const recoverControllerAttempt = async (
   const failures = (startFailures.get(facts.root) ?? 0) + 1;
   const failure = await readControllerLaunchFailure(config, scope);
   if (failures >= startAttempts || (failure && isUnrecoverableControllerCode(failure.cause.code))) {
-    if (facts.fact) {
-      await stopSandboxesByLabel(config, facts.fact.operation);
-    }
-    const released = await releaseNoStart(facts, true);
+    const released = await releaseAfterStop(facts);
     startFailures.delete(facts.root);
     return released;
   }

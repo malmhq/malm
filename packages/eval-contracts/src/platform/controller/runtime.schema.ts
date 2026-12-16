@@ -113,7 +113,8 @@ export const controllerNoStartProofSchema = z
     scope: controllerScopeSchema,
     runtime_group: controllerRuntimeGroupSchema.optional(),
     workspace_absent: z.literal(true),
-    placement: z.enum(['not_requested', 'removed']),
+    /** `unconfirmed`: the provider cannot find a sandbox by label, so none was checked for. */
+    placement: z.enum(['not_requested', 'removed', 'unconfirmed']),
     host: controllerNoStartHostSchema,
     /** The launch failure that ended this attempt; absent on an unrecorded release. */
     cause: controllerFailureCauseSchema.optional(),

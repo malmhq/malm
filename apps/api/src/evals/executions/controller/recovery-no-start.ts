@@ -9,6 +9,7 @@ import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { readControllerLaunchFailure } from './launch-failure.ts';
 import { removeProviderKeyFile } from './sandbox/provider-profile.ts';
 import { removeDeliveredCredentials } from './runtime/credentials.ts';
+import type { z } from 'zod';
 import type { RecoveryFacts } from './recovery-facts.ts';
 
 const readPreviousNoStart = async (root: string, scope: ControllerScope) => {
@@ -26,13 +27,19 @@ const readPreviousNoStart = async (root: string, scope: ControllerScope) => {
   return previous;
 };
 
-const noStartProof = (facts: RecoveryFacts, removed: boolean, cause: ControllerFailureCause) => {
+type NoStartPlacement = z.infer<typeof controllerNoStartProofSchema>['placement'];
+
+const noStartProof = (
+  facts: RecoveryFacts,
+  placement: NoStartPlacement,
+  cause: ControllerFailureCause,
+) => {
   const { scope, runtime } = facts;
   return controllerNoStartProofSchema.parse({
     protocol: 'controller_no_start_v1',
     scope,
     workspace_absent: true,
-    placement: removed ? 'removed' : 'not_requested',
+    placement,
     host: { unit: runtime.unit, observed_at: new Date().toISOString() },
     cause,
     observed_at: new Date().toISOString(),
@@ -48,7 +55,7 @@ const releaseProviderKey = async (facts: RecoveryFacts) => {
 /** Records the no-start proof with its cause and releases the trial as never started. */
 const recordNoStart = async (
   facts: RecoveryFacts,
-  removed: boolean,
+  placement: NoStartPlacement,
   cause?: ControllerFailureCause,
 ) => {
   const { config, pool, scope, root } = facts;
@@ -57,7 +64,7 @@ const recordNoStart = async (
   // (a lost controller) still names its own cause so the CLI can show it.
   const launchFailure = await readControllerLaunchFailure(config, scope);
   const recordedCause = launchFailure?.cause ?? cause ?? controllerLaunchAbandonedCause;
-  const proof = noStartProof(facts, removed, recordedCause);
+  const proof = noStartProof(facts, placement, recordedCause);
   if (!previous) {
     await saveControllerFact(join(root, 'no-start.json'), proof);
   }
@@ -77,8 +84,8 @@ const recordNoStart = async (
 /** Releases an attempt whose task never started, after its compute group settles. */
 export const releaseNoStart = async (
   facts: RecoveryFacts,
-  removed: boolean,
+  placement: NoStartPlacement,
   cause?: ControllerFailureCause,
 ) => {
-  return recordNoStart(facts, removed, cause);
+  return recordNoStart(facts, placement, cause);
 };

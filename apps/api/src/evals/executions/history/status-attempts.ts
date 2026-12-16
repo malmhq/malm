@@ -87,6 +87,11 @@ const releasedUnverified = (attempt: Attempt, pending: boolean) => {
   );
 };
 
+/** A launch that never started on a provider that cannot find a sandbox by label: one may be left. */
+const noStartUnconfirmed = (attempt: Attempt) =>
+  noStart(attempt) &&
+  controllerNoStartProofSchema.parse(attempt.safe_failure).placement === 'unconfirmed';
+
 /** The recorded cause of one terminal launch or trial failure; a lost cause still names itself. */
 export const trialFailure = (attempt: Attempt) => {
   if (!['failed', 'unknown'].includes(attempt.status)) {
@@ -133,7 +138,7 @@ const releaseState = (
     ? 'unreleased'
     : pending
       ? 'pending_receipt'
-      : releasedUnverified(attempt, pending)
+      : releasedUnverified(attempt, pending) || noStartUnconfirmed(attempt)
         ? 'released_unverified'
         : verifiedRelease(attempt, pending)
           ? 'verified'
