@@ -1,6 +1,6 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cliErrors } from '../../../errors.ts';
+import { CliError, cliErrors } from '../../../errors.ts';
 import { writeFileAtomic } from '../../../files.ts';
 import { malmHome } from '../../../home.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
@@ -140,6 +140,13 @@ const sweepLocalPlanLogin = async (
   return true;
 };
 
+const skipUnreadableRecord = (error: unknown): false => {
+  if (error instanceof CliError && error.code === 'AI_PROVIDER_SECRET_FAILED') {
+    return false;
+  }
+  throw error;
+};
+
 /** Remove the login files whose executions the API reports missing. */
 export const sweepTerminalPlanSecrets = async (
   accountOptions: AccountOptions,
@@ -149,7 +156,7 @@ export const sweepTerminalPlanSecrets = async (
   let deleted = 0;
   for (const executionId of await recordedPlanExecutionIds()) {
     // Best-effort cleanup: one unreadable record must not keep the others from being swept.
-    if (await sweepLocalPlanLogin(executionId, currentAccount).catch(() => false)) {
+    if (await sweepLocalPlanLogin(executionId, currentAccount).catch(skipUnreadableRecord)) {
       deleted += 1;
     }
   }
