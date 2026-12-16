@@ -1,4 +1,13 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
@@ -13,7 +22,7 @@ import {
 import { expect, test, vi } from 'vitest';
 import type * as Client from '../../../apps/cli/src/api-client/client.ts';
 import type * as Transfer from '../../../apps/cli/src/api-client/evals/results/transfer.ts';
-import { writeDownloadReport } from '../../../apps/cli/src/api-client/evals/results/report.ts';
+import { withAnalysis } from '../../../apps/cli/src/api-client/evals/results/analysis-report.ts';
 import { downloadEvidence } from '../../../apps/cli/src/api-client/evals/results/results.ts';
 import { analysisFixture, type AnalysisFixture } from './analysis.fixture.ts';
 
@@ -223,7 +232,7 @@ test.each(['single', 'batch', 'never started', 'interactive batch'] as const)(
   },
 );
 
-test('current controller report uses the verified grade while its exact historical revision keeps the captured grade', async () => {
+test('downloads only the current grade of a reviewed trial (#462)', async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-report-'));
   try {
     const fixture = await analysisFixture(directory);
@@ -235,6 +244,7 @@ test('current controller report uses the verified grade while its exact historic
       '<!doctype html><p data-grade="captured-failed">Captured grade: failed.</p>';
     const gradeId = '00000000-0000-4000-8000-0000000000aa';
     const gradePath = `grades/${selected.entry.trial_id}/${gradeId}.json`;
+    const capturedGradePath = `grades/${selected.entry.trial_id}/00000000-0000-4000-8000-0000000000ab.json`;
     const verifiedGrade = gradeSchema.parse({
       grade_id: gradeId,
       execution_id: fixture.execution,
@@ -251,12 +261,17 @@ test('current controller report uses the verified grade while its exact historic
       ['results/current.json', JSON.stringify({ revision: capturedRevision })],
       [capturedReportPath, capturedReport],
       [gradePath, gradeBody],
+      [capturedGradePath, '{"captured":true}'],
     ]);
     const native = {
       ...selected.source,
+      attempts: selected.source.attempts.map((attempt) => ({
+        ...attempt,
+        grade: capturedGradePath,
+      })),
       files: [
         ...selected.source.files,
-        ...['results/current.json', capturedReportPath].map((path) => {
+        ...[capturedGradePath, 'results/current.json', capturedReportPath].map((path) => {
           const content = extra.get(path);
           expect.assert(content !== undefined);
           return { path, bytes: Buffer.byteLength(content), sha256: sha256(Buffer.from(content)) };
@@ -383,45 +398,46 @@ test('current controller report uses the verified grade while its exact historic
     );
     const report = await readFile(join(output, 'report.html'), 'utf8');
     expect(report).toContain(
-      `href="grading-revisions/0/grades/${selected.entry.trial_id}/${gradeId}.json">passed</a>`,
+      `href="trial-results/0/grades/${selected.entry.trial_id}/${gradeId}.json">passed</a>`,
     );
-    expect(report).toContain(
-      `href="trial-results/0/results/revisions/${capturedRevision}/report.html">Original trial report</a>`,
+    const trialDirectory = join(output, 'trial-results', '0');
+    expect(await readdir(join(trialDirectory, 'grades', selected.entry.trial_id))).toStrictEqual([
+      `${gradeId}.json`,
+    ]);
+    const receipt: unknown = JSON.parse(
+      await readFile(join(trialDirectory, '.malm-download.json'), 'utf8'),
     );
-    expect(report).not.toContain('Captured grade: failed.');
-    expect(await readFile(join(output, 'trial-results', '0', capturedReportPath), 'utf8')).toBe(
-      capturedReport,
-    );
+    expect(receipt).toMatchObject({
+      complete: true,
+      checkpoint_sha256: revisedEncoded.hash,
+      superseded_files: [capturedGradePath, 'results/current.json', capturedReportPath],
+    });
+    expect((await readdir(output)).sort()).toStrictEqual([
+      '.malm-download.json',
+      'execution-summary.html',
+      'report.html',
+      'result-pages',
+      'trial-results',
+    ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test('shows a newer saved verdict before linking to the original single-trial HTML', async () => {
+test('copies a current analysis into the results report rendered before it (#462)', async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-report-'));
   try {
-    const savedGrade = 'grading-revisions/0/grades/updated.json';
-    const originalReport = 'trial-results/0/results/revisions/original/report.html';
-    await writeDownloadReport(directory, {
-      name: 'Unleash',
-      selection: [
-        {
-          scenario: 'Check rollout',
-          agent: 'OpenCode',
-          repetition: 1,
-          status: 'completed',
-          verdict: 'failed',
-          report: originalReport,
-          evidence: 'trial-results/0',
-          savedGrade,
-        },
-      ],
-      hasSummary: false,
+    const render = (text: string) =>
+      `<main><!--analysis-panels--><p>${text}</p><!--/analysis-panels--></main><!--analysis-sources-->${text}<!--/analysis-sources-->`;
+    await mkdir(join(directory, 'analysis'));
+    await writeFile(join(directory, 'analysis', 'report.html'), render('Costs $& more'));
+    const before = render('Analysis has not been run.');
+    const analysis = (current: boolean) => ({
+      status: { status: 'completed' as const, is_source_current: current },
     });
-    const html = await readFile(join(directory, 'report.html'), 'utf8');
-    expect(html).not.toContain('http-equiv="refresh"');
-    expect(html).toContain(`href="${savedGrade}">failed</a>`);
-    expect(html).toContain(`href="${originalReport}">Original trial report</a>`);
+    expect(await withAnalysis(before, analysis(true), directory)).toBe(render('Costs $& more'));
+    expect(await withAnalysis(before, analysis(false), directory)).toBe(before);
+    expect(await withAnalysis(before, null, directory)).toBe(before);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

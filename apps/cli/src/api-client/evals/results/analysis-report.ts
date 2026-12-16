@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toJsonValue } from '@malm/contracts';
 import {
@@ -168,6 +169,25 @@ export const writeAnalysisReport = async (
     toJsonValue(manifest),
     true,
   );
+};
+
+/** Copy a current analysis into the results report, which was rendered before the analysis ran. */
+export const withAnalysis = async (
+  html: string,
+  report: {
+    status: Pick<z.infer<typeof analysisStatusViewSchema>, 'status' | 'is_source_current'>;
+  } | null,
+  output: string,
+) => {
+  if (report?.status.status !== 'completed' || !report.status.is_source_current) {
+    return html;
+  }
+  const analysis = await readFile(join(output, analysisDirectory, 'report.html'), 'utf8');
+  return ['panels', 'sources'].reduce((merged, region) => {
+    const marked = new RegExp(`<!--analysis-${region}-->.*?<!--/analysis-${region}-->`, 'su');
+    const [rendered] = marked.exec(analysis) ?? [];
+    return rendered === undefined ? merged : merged.replace(marked, () => rendered);
+  }, html);
 };
 
 /** The analysis is advisory: an unreadable report is returned as an error, not thrown. */

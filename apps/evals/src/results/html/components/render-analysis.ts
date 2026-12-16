@@ -208,7 +208,11 @@ const renderSources = (saved: SavedAnalysis | null): string =>
         .join('')
     : '';
 
-/** Render saved synthesis and checked excerpts; no model or live service is involved. */
+/**
+ * Render saved synthesis and checked excerpts; no model or live service is involved.
+ * The results report is rendered before its analysis runs, so `execution download` copies the
+ * marked regions of the analysis report into it.
+ */
 export const renderAnalysis = (
   execution: Pick<ReportExecution, 'analysis' | 'execution_id' | 'takeaway'>,
   groups: Groups,
@@ -224,7 +228,7 @@ export const renderAnalysis = (
   return {
     tabs: renderTabs(),
     takeaway: renderTakeaway(execution.takeaway, result),
-    panels: `<section id="report-insights" class="analysis-panel" data-report-panel="insights" role="tabpanel" aria-labelledby="report-tab-insights" tabindex="0" hidden><h2 class="sr-only">Insights</h2>${notice}${renderInsights(result, groups, state)}</section>`,
-    sources: renderSources(result),
+    panels: `<!--analysis-panels--><section id="report-insights" class="analysis-panel" data-report-panel="insights" role="tabpanel" aria-labelledby="report-tab-insights" tabindex="0" hidden><h2 class="sr-only">Insights</h2>${notice}${renderInsights(result, groups, state)}</section><!--/analysis-panels-->`,
+    sources: `<!--analysis-sources-->${renderSources(result)}<!--/analysis-sources-->`,
   };
 };
