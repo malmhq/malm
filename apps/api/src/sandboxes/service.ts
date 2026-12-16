@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
   ApiError,
+  credentialAcceptsValue,
   readSandboxSecretText,
   sandboxProviderNames,
   type SandboxProfile,
@@ -44,14 +45,20 @@ export const readSandboxSelection = async (
   };
 };
 
-/** The variable names a stored sandbox secret holds; a plain value is the one variable of a single-credential provider. */
+/** The one variable a plain value holds: a single-credential provider's, if the value has its shape. */
+const plainVariable = (profile: SandboxProfile, plain: string | undefined): string[] => {
+  const [only, ...more] = profile.credentials;
+  const holds =
+    plain && only && more.length === 0 && credentialAcceptsValue(profile.name, only, plain);
+  return holds ? [only.name] : [];
+};
+
+/** The variable names a stored sandbox secret holds. */
 const heldVariables = (profile: SandboxProfile, text: string | undefined): string[] => {
   const stored = readSandboxSecretText(text ?? '');
-  if (stored && 'variables' in stored) {
-    return Object.keys(stored.variables);
-  }
-  const [only, ...more] = profile.credentials;
-  return stored?.plain && only && more.length === 0 ? [only.name] : [];
+  return stored && 'variables' in stored
+    ? Object.keys(stored.variables)
+    : plainVariable(profile, stored?.plain);
 };
 
 /** The credential variables of `profile` that the stored secret text lacks. */
@@ -60,7 +67,10 @@ export const missingVariables = (profile: SandboxProfile, text: string | undefin
   return profile.credentials.filter(({ name }) => !held.includes(name)).map(({ name }) => name);
 };
 
-/** This organization's active sandbox secrets, decrypted here for their variable names only. */
+/**
+ * This organization's active sandbox secrets, decrypted here for their variable names only. A row
+ * that cannot be decrypted holds nothing, so one bad row never fails the listing.
+ */
 const sandboxSecretTexts = async (
   db: Transaction | Database,
   orgId: string,
@@ -81,7 +91,13 @@ const sandboxSecretTexts = async (
         and(eq(secrets.org_id, orgId), eq(secrets.use, 'sandbox'), eq(secrets.status, 'active')),
       )
       .orderBy(secrets.name)
-  ).map((row) => ({ name: row.name, text: readCredentialsPayload(cipher, row).value }));
+  ).map((row) => {
+    try {
+      return { name: row.name, text: readCredentialsPayload(cipher, row).value };
+    } catch {
+      return { name: row.name, text: undefined };
+    }
+  });
 
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettings = async (
@@ -98,7 +114,7 @@ export const sandboxSettings = async (
     const holder = candidates
       .filter(({ text }) => missingVariables(profile, text).length === 0)
       .sort((a, b) => Number(b.name === selection.secret) - Number(a.name === selection.secret))[0];
-    const needsNone = credentials.length === 0;
+    const ready = credentials.length === 0 || holder !== undefined;
     return {
       name: provider,
       options: profile.options,
@@ -111,8 +127,15 @@ export const sandboxSettings = async (
         shape: credential.shape?.source ?? null,
         required: true,
       })),
-      ready: needsNone || holder !== undefined,
+      ready,
       secret: holder?.name ?? null,
+      blocker: ready
+        ? null
+        : !cipher
+          ? 'server_key_unavailable'
+          : candidates.length === 0
+            ? 'secret_missing'
+            : 'variables_missing',
     };
   });
   return sandboxSettingsSchema.parse({ selection, providers });

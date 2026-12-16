@@ -16,3 +16,8 @@ test('a JSON secret lacking the variable names it as missing', () => {
 test('a provider that needs nothing is never missing a variable', () => {
   expect(missingVariables(sandboxProfile('docker'), '')).toStrictEqual([]);
 });
+
+test('a plain value that fails the credential shape holds nothing', () => {
+  const slashinfra = sandboxProfile('slashinfra');
+  expect(missingVariables(slashinfra, 'not-a-slashinfra-key')).toStrictEqual(['SI_API_KEY']);
+});

@@ -221,6 +221,21 @@ export const sandboxProfile = (provider: SandboxProvider): SandboxProfile =>
 /** Whether a sandbox runs on the server's own machine; an unknown name is not local. */
 export const isLocalSandbox = (provider: string): boolean =>
   isSandboxProvider(provider) && sandboxProfiles[provider].local;
+/**
+ * Whether `value` may be sent to `provider` as `credential`. A credential with no documented
+ * shape still refuses a value another provider's shape claims.
+ */
+export const credentialAcceptsValue = (
+  provider: string,
+  credential: SandboxCredential,
+  value: string,
+): boolean =>
+  credential.shape
+    ? credential.shape.test(value)
+    : !Object.values(sandboxProfiles)
+        .filter((profile) => profile.name !== provider)
+        .flatMap((profile) => profile.credentials)
+        .some((other) => other.shape?.test(value));
 /** The providers whose profile satisfies a fact, in table order. */
 export const sandboxProvidersWhere = (fact: (profile: SandboxProfile) => boolean) =>
   Object.values(sandboxProfiles)
