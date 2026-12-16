@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Humans are no longer the users.</h3>
+<h3 align="center">Agents are users too.</h3>
 
 <p align="center">
   <a href="https://github.com/malmhq/malm/actions/workflows/quality.yml"><img alt="Checks run with GitHub Actions" src="https://img.shields.io/badge/checks-GitHub%20Actions-5369D8?style=flat-square&labelColor=2D2D2D&logo=githubactions&logoColor=white"></a>
