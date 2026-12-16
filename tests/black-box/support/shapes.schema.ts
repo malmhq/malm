@@ -67,3 +67,105 @@ export const receiptSchema = z.looseObject({
 
 /** `eval list`: the evaluations the organization holds. */
 export const evalListSchema = z.looseObject({ items: z.array(z.looseObject({ id: z.string() })) });
+
+/** Every success envelope names a next step; an agent decides from it. */
+export const successEnvelopeSchema = z.looseObject({
+  schema_version: z.string().min(1),
+  ok: z.literal(true),
+  data: z.unknown().refine((value) => value !== undefined && value !== null),
+  next: z.string().min(1),
+});
+
+/** Every failure envelope has a stable code, a recovery hint and a retry flag. */
+export const failureEnvelopeSchema = z.looseObject({
+  schema_version: z.string().min(1),
+  ok: z.literal(false),
+  error: z.looseObject({
+    code: z.string().min(1),
+    message: z.string().min(1),
+    hint: z.string().min(1),
+    retryable: z.boolean(),
+  }),
+});
+
+/** `malm format`: `formatted` appears only when the file was rewritten. */
+export const formatSchema = z.looseObject({
+  valid: z.literal(true),
+  formatted: z.literal(true).optional(),
+});
+
+/** The paths `malm format` lists for a file that fails the schema. */
+export const formatDetailsSchema = z.looseObject({
+  fields: z.array(z.looseObject({ path: z.array(z.union([z.string(), z.number()])) })),
+});
+
+const stageSchema = z.strictObject({
+  state: z.string(),
+  done: z.number().int(),
+  total: z.number().int(),
+  failed: z.number().int(),
+});
+const stagesSchema = z.strictObject({
+  trials: stageSchema,
+  review: stageSchema,
+  analysis: stageSchema,
+});
+
+/** `execution show`: where the run is, per stage, and how it ended. */
+export const statusSchema = z.looseObject({
+  id: z.string().min(1),
+  status: z.string(),
+  stage: z.string(),
+  stages: stagesSchema,
+  verdict: z.string().nullable(),
+  failure: z
+    .looseObject({ stage: z.string(), code: z.string(), message: z.string(), next: z.string() })
+    .nullable(),
+  updated_at: z.string(),
+});
+
+/** One `{"event":"progress",…}` line a watch prints before its envelope. */
+export const progressEventSchema = z.strictObject({
+  event: z.literal('progress'),
+  status: z.string(),
+  stage: z.string(),
+  stages: stagesSchema,
+});
+
+/** `execution show --watch`: the last status it read and why the watch ended. */
+export const watchSchema = z.looseObject({
+  execution: statusSchema.nullable(),
+  observation: z.looseObject({
+    reason: z.string(),
+    grading: z.string(),
+    message: z.string(),
+    next_action: z.looseObject({ argv: z.array(z.string()) }),
+  }),
+});
+
+export const cancelSchema = z.looseObject({
+  execution: z.looseObject({ id: z.string().min(1), status: z.string() }),
+  cancellation_recorded: z.boolean(),
+  analysis_cancel_requested: z.boolean(),
+});
+
+/** `execution grade|rerun --dry-run`: the selection a real request would submit. */
+export const savedDryRunSchema = z.looseObject({
+  dry_run: z.literal(true),
+  execution_id: z.string().min(1),
+  task_reruns: z.boolean(),
+});
+
+export const resultsIdSchema = z.looseObject({ execution_id: z.string().min(1) });
+/** The request a `grade` submission opened, which `show --watch --request` follows. */
+export const gradeSchema = z.looseObject({
+  execution: z.looseObject({ request_id: z.string().min(1), action: z.string() }),
+});
+
+/** The follow-up a failed command offers an agent: an argv to run. */
+export const nextActionDetailsSchema = z.looseObject({
+  next_action: z.looseObject({ argv: z.array(z.string()) }),
+});
+
+/** Any JSON object, for a test that edits a fixture before writing it back. */
+export const jsonObjectSchema = z.record(z.string(), z.unknown());
