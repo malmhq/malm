@@ -174,7 +174,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
       checkSecretName(options.secret);
       const account = await loadAccount(accountOptions());
       const info = providerInfo(await listSandboxes(account), provider);
-      // A named --secret is the server's to judge; without one, say what is missing first.
+      // A named --secret is the server's to decide; without one, say what is missing first.
       const lacking = options.secret === undefined ? missing(info) : null;
       if (lacking !== null) {
         throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
