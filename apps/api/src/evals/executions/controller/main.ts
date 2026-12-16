@@ -158,19 +158,11 @@ const metrics = await startMetricsServer(() => {
   return (
     controllerMetrics() +
     [
-      `malm_controller_state_source_healthy ${fresh ? '1' : '0'}`,
-      `malm_controller_state_observed_timestamp_seconds ${String(loop.observedAt / 1000)}`,
       ...states.map(
         (status) =>
           `malm_controller_attempts{status="${status}"} ${fresh ? String(loop.counts.filter((row) => row.status === status).reduce((sum, row) => sum + row.count, 0)) : 'NaN'}`,
       ),
-      ...['none', 'reserved', 'held', 'captured', 'released', 'lost'].map(
-        (state) =>
-          `malm_controller_retained_attempts{state="${state}"} ${fresh ? String(loop.counts.filter((row) => row.retention_state === state).reduce((sum, row) => sum + row.count, 0)) : 'NaN'}`,
-      ),
       `malm_controller_active_runtime_trials ${String(loop.activeTrials)}`,
-      `malm_controller_finalization_jobs ${String(loop.control.size)}`,
-      `malm_controller_agent_activity_known ${fresh && loop.counts.every((row) => row.unobserved_running === 0) ? '1' : '0'}`,
       controllerAnalysisWaitingMetric(fresh, loop.analysisOldestWaitingSeconds),
     ].join('\n') +
     '\n'
@@ -193,7 +185,7 @@ try {
   await loop.countJob;
   await health.close();
   await metrics?.close();
-  await controllerTelemetry.shutdown();
+  await controllerTelemetry.shutdown().catch(() => undefined);
   await pool.$client.end();
   store.close();
   process.removeListener('SIGINT', stop);

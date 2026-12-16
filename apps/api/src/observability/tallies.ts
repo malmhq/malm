@@ -20,7 +20,6 @@ export const addDuration = (tallies: Map<string, Tally>, key: string, seconds: n
 export const createHttpTally = () => {
   const requests = new Map<string, number>();
   const durations = new Map<string, Tally>();
-  const outcomes = new Map<string, number>();
   const record = (span: Span, request: HttpRequest, observation?: RequestObservation) => {
     const { method, route, status } = request;
     const key = `method="${method}",route="${route}",status="${String(status)}"`;
@@ -28,13 +27,11 @@ export const createHttpTally = () => {
     span.setAttribute('http.response.status_code', status);
     if (observation) {
       addDuration(durations, key, observation.duration_ms / 1000);
-      bump(outcomes, `method="${method}",route="${route}",outcome="${observation.outcome}"`);
-      span.setAttribute('malm.http.outcome', observation.outcome);
     }
     if (status >= 500 || (observation && observation.outcome !== 'completed')) {
       span.setStatus({ code: SpanStatusCode.ERROR });
     }
     span.end();
   };
-  return { requests, durations, outcomes, record };
+  return { requests, durations, record };
 };

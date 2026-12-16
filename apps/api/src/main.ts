@@ -64,7 +64,7 @@ const servers = await buildServers({
 const close = async () => {
   await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
   await builtInAuth.close();
-  await telemetry.shutdown();
+  await telemetry.shutdown().catch(() => undefined);
   store.close();
   await pool.$client.end();
 };

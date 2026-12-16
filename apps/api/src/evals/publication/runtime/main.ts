@@ -71,7 +71,7 @@ const close = () =>
     shutdown.abort();
     await active;
     store.close();
-    await telemetry.shutdown();
+    await telemetry.shutdown().catch(() => undefined);
     await Promise.all([operator.$client.end(), apiPool.$client.end()]);
   })());
 for (const signal of ['SIGINT', 'SIGTERM']) {

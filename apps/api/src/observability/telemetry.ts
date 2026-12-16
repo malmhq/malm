@@ -1,5 +1,13 @@
 export { startMetricsServer } from './metrics.ts';
-import { ROOT_CONTEXT, trace, SpanKind, TraceFlags, type Span } from '@opentelemetry/api';
+import {
+  ROOT_CONTEXT,
+  trace,
+  SpanKind,
+  SpanStatusCode,
+  TraceFlags,
+  type Span,
+  type Tracer,
+} from '@opentelemetry/api';
 import {
   BatchSpanProcessor,
   TracerProvider,
@@ -12,11 +20,8 @@ import { runtimeTelemetrySchema } from './telemetry.schema.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { traceparentSchema, type OperationTelemetry } from '@malm/contracts';
 import { createOperationTelemetry } from './operations.ts';
-import { observeSpanBuffer } from './buffer.ts';
-import { reportFailure } from './diagnostics.ts';
 import { renderMetrics } from './metrics-text.ts';
-import { createPhaseRunner, createSpanRunner, parentContext } from './phase-runner.ts';
-import { createHttpTally, type Tally } from './tallies.ts';
+import { createHttpTally } from './tallies.ts';
 
 /** Capabilities consumed by background services; exporters remain owned by the application. */
 export type ServiceTelemetry = {
@@ -29,35 +34,6 @@ export type ServiceTelemetry = {
   metrics(): string;
 };
 
-const observeExporter = (
-  exporter: SpanExporter,
-  observed: (failed: number) => void,
-): SpanExporter => {
-  let shutdown: Promise<void> | undefined;
-  return {
-    export: (spans, callback) => {
-      exporter.export(spans, (result) => {
-        observed(result.code ? spans.length : 0);
-        if (result.code) {
-          reportFailure('export');
-          callback({ code: result.code, error: new Error('Telemetry export failed') });
-        } else {
-          callback(result);
-        }
-      });
-    },
-    shutdown: () => (shutdown ??= exporter.shutdown()),
-  };
-};
-
-const settle = async (operation: 'flush' | 'shutdown', work: () => Promise<void>) => {
-  try {
-    await work();
-  } catch {
-    reportFailure(operation);
-  }
-};
-
 type TelemetryOptions = {
   exporter?: SpanExporter;
   sampleRatio?: number;
@@ -66,11 +42,7 @@ type TelemetryOptions = {
   environment?: string;
 };
 
-const createProvider = (
-  options: TelemetryOptions,
-  exporter: SpanExporter | undefined,
-  buffer: ReturnType<typeof observeSpanBuffer>,
-) =>
+const createProvider = (options: TelemetryOptions) =>
   new TracerProvider({
     spanLimits: {
       attributeValueLengthLimit: 256,
@@ -84,19 +56,47 @@ const createProvider = (
       'deployment.environment.name': options.environment ?? 'development',
     }),
     sampler: new TraceIdRatioBasedSampler(options.sampleRatio ?? 0.1),
-    spanProcessors: exporter
+    spanProcessors: options.exporter
       ? [
           new BatchSpanProcessor({
-            exporter,
+            exporter: options.exporter,
             maxQueueSize: 512,
             maxExportBatchSize: 64,
             scheduledDelayMillis: 1000,
             exportTimeoutMillis: 1000,
-            selfObsMeterProvider: buffer.provider,
           }),
         ]
       : [],
   });
+
+const parentContext = (parent?: string | string[]) => {
+  let context = ROOT_CONTEXT;
+  const parsed = traceparentSchema.safeParse(parent);
+  if (parsed.success) {
+    context = trace.setSpanContext(context, {
+      traceId: parsed.data.slice(3, 35),
+      spanId: parsed.data.slice(36, 52),
+      traceFlags: Number.parseInt(parsed.data.slice(53), 16) & TraceFlags.SAMPLED,
+      isRemote: true,
+    });
+  }
+  return context;
+};
+
+const createSpanRunner =
+  (tracer: Tracer, activeSpan: AsyncLocalStorage<Span>) =>
+  async <T>(name: string, parent: Span | undefined, work: () => Promise<T>): Promise<T> => {
+    const context = parent ? trace.setSpan(ROOT_CONTEXT, parent) : ROOT_CONTEXT;
+    const span = tracer.startSpan(name, {}, context);
+    try {
+      return await activeSpan.run(span, work);
+    } catch (error) {
+      span.setStatus({ code: SpanStatusCode.ERROR });
+      throw error;
+    } finally {
+      span.end();
+    }
+  };
 
 const traceparentOf = (span?: Span) => {
   if (!span) {
@@ -111,38 +111,20 @@ const traceparentOf = (span?: Span) => {
 
 export const createTelemetry = (options: TelemetryOptions = {}) => {
   const serviceName = options.serviceName ?? 'malm-api';
-  const exportFailure = { failedSpans: 0, healthy: true };
-  const buffer = observeSpanBuffer();
-  const exporter = options.exporter
-    ? observeExporter(options.exporter, (count) => {
-        exportFailure.failedSpans += count;
-        exportFailure.healthy = count === 0;
-      })
-    : undefined;
-  const provider = createProvider(options, exporter, buffer);
+  const provider = createProvider(options);
   const tracer = provider.getTracer(serviceName, '0.1.0');
   const activeSpan = new AsyncLocalStorage<Span>();
   const operations = createOperationTelemetry((operation) => {
     const parent = activeSpan.getStore();
     return tracer.startSpan(
       operation,
-      { kind: operation === 'model.issue' ? SpanKind.INTERNAL : SpanKind.CLIENT },
+      { kind: SpanKind.CLIENT },
       parent ? trace.setSpan(ROOT_CONTEXT, parent) : ROOT_CONTEXT,
     );
   }, serviceName);
   const http = createHttpTally();
-  const phases = new Map<string, Tally>();
   const run = createSpanRunner(tracer, activeSpan);
   return {
-    phase: createPhaseRunner({
-      tracer,
-      activeSpan,
-      phases,
-      identity: {
-        service_name: serviceName,
-        service_version: options.serviceVersion ?? 'development',
-      },
-    }),
     operations,
     start: (method: string, route: string, parent?: string | string[]) =>
       tracer.startSpan(
@@ -162,22 +144,13 @@ export const createTelemetry = (options: TelemetryOptions = {}) => {
         parentContext(parent),
       ),
     traceparent: traceparentOf,
-    flush: () => settle('flush', () => provider.forceFlush()),
-    shutdown: async () => {
-      await settle('shutdown', () => provider.shutdown());
-      // A rejected batch flush skips the SDK's exporter shutdown.
-      if (exporter) {
-        await settle('shutdown', () => exporter.shutdown());
-      }
-    },
+    flush: () => provider.forceFlush(),
+    shutdown: () => provider.shutdown(),
     metrics: () =>
       renderMetrics({
         requests: http.requests,
         durations: http.durations,
-        outcomes: http.outcomes,
-        phases,
-        collected: operations.metrics() + buffer.metrics(),
-        exportFailure,
+        collected: operations.metrics(),
       }),
   };
 };

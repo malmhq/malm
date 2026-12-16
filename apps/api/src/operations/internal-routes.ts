@@ -1,9 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { sql } from 'drizzle-orm';
 import type { Database } from '../database/connection.ts';
 import { checkRuntimeRole } from '../database/client.ts';
 import type { createTelemetry } from '../observability/telemetry.ts';
-import { postgresUpMetric } from './dependency-metrics.ts';
 
 /** Health and metrics routes, served only on the private listener. */
 export const internalRoutes = (
@@ -16,9 +14,7 @@ export const internalRoutes = (
     await checkRuntimeRole(pool);
     return { status: 'ready' };
   });
-  privateApi.get('/metrics', { config: { access: 'internal' } }, async (_request, reply) =>
-    reply
-      .type('text/plain')
-      .send(`${telemetry.metrics()}${await postgresUpMetric(() => pool.execute(sql`SELECT 1`))}`),
+  privateApi.get('/metrics', { config: { access: 'internal' } }, (_request, reply) =>
+    reply.type('text/plain').send(telemetry.metrics()),
   );
 };
