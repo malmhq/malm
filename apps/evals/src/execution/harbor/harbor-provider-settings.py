@@ -11,6 +11,8 @@ A provider module (see ``harbor-providers.py``) exposes:
 * ``kill_by_id(sandbox_id)``: True; a sandbox already gone counts as done.
 * ``secret_store``: None, or an object with ``get``, ``create``, ``update`` and ``delete``.
 * ``key_env``: the environment variable names the module reads for the provider's own key.
+* ``keeps_key_out`` and ``can_find_and_delete`` (optional, true when absent): False for a
+  generic Harbor driver, which has no key proxy and no find or delete.
 
 Key rejection and quota raise the typed errors below, never matched on message text.
 """
@@ -126,6 +128,10 @@ class ProviderKeyRejected(ProviderError):
 
 class ProviderQuotaExceeded(ProviderError):
     code = 'SANDBOX_PROVIDER_QUOTA_EXCEEDED'
+
+
+class ProviderSdkMissing(ProviderError):
+    code = 'SANDBOX_PROVIDER_SDK_MISSING'
 
 
 class SandboxLabelMismatch(ProviderError):

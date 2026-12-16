@@ -28,7 +28,7 @@ import { createAutomaticReviewCoordinator } from '../review/automatic/coordinate
 import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
-import { dockerSandboxProvider, type JsonValue, InvariantError } from '@malm/contracts';
+import { isLocalSandbox, type JsonValue, InvariantError } from '@malm/contracts';
 import {
   finalizeExecution,
   persistExecution,
@@ -170,7 +170,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
   run.progress('writing-job');
   const executionDirectory = join(execution.directory, 'execution', randomUUID());
   const providerSandbox =
-    options.provider !== undefined && options.provider.provider !== dockerSandboxProvider;
+    options.provider !== undefined && !isLocalSandbox(options.provider.provider);
   const taskDirectories = await writeScenarioTasks({
     directory: executionDirectory,
     evaluationDirectory,

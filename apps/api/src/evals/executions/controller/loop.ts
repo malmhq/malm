@@ -27,16 +27,16 @@ import { controllerAttemptsDirectory } from './runtime.ts';
 import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
-import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
+import { readSandboxCredentials } from './sandbox/provider-profile.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
 import { InvariantError } from '@malm/contracts';
 
-/** The key of the sandbox a model key was pushed to, for taking it back from that provider. */
-export const providerKeyReader =
+/** The variables of the sandbox a model key was pushed to, for taking it back from that provider. */
+export const providerCredentialsReader =
   (config: ExecutionControllerConfig, pool: Database) =>
   ({ orgId, sandbox }: HeldProviderSecret) =>
-    readSandboxProviderKey({ config, pool, orgId, selection: sandbox });
+    readSandboxCredentials({ config, pool, orgId, selection: sandbox });
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
   for (const [key, time] of retryAfter) {
@@ -105,7 +105,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     retryAfter.set('provider-secrets', Date.now() + 60_000);
     await deleteHeldProviderSecrets({
       config,
-      providerKeyOf: providerKeyReader(config, pool),
+      providerCredentialsOf: providerCredentialsReader(config, pool),
       report,
       stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
     });
@@ -151,7 +151,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
       .then(() =>
         deleteHeldProviderSecrets({
           config,
-          providerKeyOf: providerKeyReader(config, pool),
+          providerCredentialsOf: providerCredentialsReader(config, pool),
           report,
           orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
         }),
@@ -172,7 +172,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     // A stopped controller leaves no key in the provider project; the next run pushes it again.
     await deleteHeldProviderSecrets({
       config,
-      providerKeyOf: providerKeyReader(config, pool),
+      providerCredentialsOf: providerCredentialsReader(config, pool),
       report,
       orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
     }).catch(report);

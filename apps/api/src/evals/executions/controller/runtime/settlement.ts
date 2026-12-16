@@ -158,7 +158,7 @@ export const settleRuntime = async (session: RuntimeSession, child: ChildExit) =
   );
   const secrets = [
     ...members.flatMap((member) => [member.model.nonce, ...member.targets.secrets]),
-    ...(session.provider.key ? [session.provider.key] : []),
+    ...Object.values(session.provider.credentials),
     ...(session.provider.deliveredModelKey ? [session.provider.deliveredModelKey] : []),
     ...delivered.flat(),
   ];

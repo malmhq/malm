@@ -42,6 +42,10 @@ export const names = (intent: SandboxIntent, sandbox: Sandbox) =>
   intent.labels[intentLabel] !== undefined &&
   intent.labels[intentLabel] === sandbox.labels[intentLabel];
 
+/** The proof records a release through Harbor that the provider could not confirm. */
+export const releaseUnconfirmed = (proof: SandboxProof) =>
+  proofOf(proof, proof.kind).state === 'released_unverified';
+
 /**
  * The proof shows this sandbox's workspace deleted, after the given acknowledgement or, with
  * `null`, without one. A `null` sandbox is a release of whatever carried the operation's labels.

@@ -88,13 +88,17 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
   },
+  SANDBOX_ENV_RESERVED: {
+    status: 409,
+    meaning: "The evaluation sets a variable the selected sandbox provider's credentials use.",
+  },
   SANDBOX_MODEL_SECRET_MISSING: {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',
   },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
-    meaning: 'Malm offers only the docker, e2b and slashinfra sandboxes.',
+    meaning: 'The named sandbox provider is not one Malm offers.',
   },
   SANDBOX_SECRET_DISABLED: {
     status: 409,
@@ -111,6 +115,10 @@ export const platformErrorCodes = {
   SANDBOX_SECRET_USE_INVALID: {
     status: 409,
     meaning: 'The selected secret is not a sandbox secret.',
+  },
+  SANDBOX_SECRET_VARIABLE_MISSING: {
+    status: 409,
+    meaning: 'The sandbox secret does not hold every variable the provider needs.',
   },
   SECRET_AUTHORIZATION_FAILED: { status: 409, meaning: 'Secret authorization failed.' },
   SECRET_CHANGED: {

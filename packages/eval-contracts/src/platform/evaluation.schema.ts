@@ -24,7 +24,6 @@ import {
   jsonObjectSchema,
   jsonValueSchema,
   resourceIdSchema,
-  sandboxProviderKeyEnv,
 } from '@malm/contracts';
 import { inputPathSchema } from './inputs.schema.ts';
 
@@ -40,7 +39,8 @@ const hostedGitIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
     });
   }
 };
-const providerKeyEnvironment = new Set(Object.values(sandboxProviderKeyEnv));
+// Other providers' names are refused at admission, only when that provider is selected.
+const providerKeyEnvironment = new Set(['E2B_API_KEY', 'SI_API_KEY']);
 const hostedConfigIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
   for (const [name] of Object.entries(config.env ?? {})) {
     if (operationalEnvironment.test(name) || providerKeyEnvironment.has(name)) {

@@ -17,10 +17,10 @@ vi.mock('../sandboxes/client.ts', async (original) => ({
 }));
 
 const options = { profile: 'default', allowLoopbackHttp: false };
-const select = (provider: 'docker' | 'e2b') =>
+const select = (provider: 'docker' | 'e2b' | 'modal') =>
   boundary.list.mockResolvedValue({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
-    providers: ['docker', 'e2b'],
+    providers: [],
   });
 
 beforeEach(() => {
@@ -43,6 +43,17 @@ test('a plan login and an API key on local Docker both warn', async () => {
   select('docker');
   const warnings = await sandboxWarnings(options, ['chatgpt-plan'], true);
   expect(warnings).toHaveLength(2);
-  expect(warnings[0]).toContain('the trial can read the model key delivered to it');
+  expect(warnings[0]).toContain(
+    'The trial can read the model key delivered into the docker sandbox',
+  );
   expect(warnings[1]).toContain('ChatGPT plan login delivered to the docker sandbox');
+});
+
+test('a provider with no fact true warns about the key, a leftover sandbox and its lifetime', async () => {
+  select('modal');
+  const warnings = await sandboxWarnings(options, [], true);
+  expect(warnings).toHaveLength(3);
+  expect(warnings[0]).toContain('delivered into the modal sandbox');
+  expect(warnings[1]).toContain('"released, unverified"');
+  expect(warnings[2]).toContain("cannot cap a modal sandbox's lifetime");
 });

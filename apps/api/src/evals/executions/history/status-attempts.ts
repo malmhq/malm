@@ -11,7 +11,7 @@ import {
 } from '@malm/eval-contracts';
 import { controllerInterruptionSchema } from '../controller/ownership.schema.ts';
 import { ControllerOperationError } from '../controller/diagnostics.ts';
-import { releaseProves } from '../controller/sandbox/identity.ts';
+import { releaseProves, releaseUnconfirmed } from '../controller/sandbox/identity.ts';
 import type { z } from 'zod';
 import type { ExecutionAttemptStatusRow } from './status.schema.ts';
 import type { classifyUnmaterialized } from './trials.ts';
@@ -75,6 +75,23 @@ const verifiedRelease = (attempt: Attempt, pending: boolean) => {
   );
 };
 
+/** Harbor released the sandbox, but its provider cannot confirm the delete. */
+const releasedUnverified = (attempt: Attempt, pending: boolean) => {
+  const proof = sandboxProofSchema.safeParse(attempt.release_proof);
+  return (
+    attempt.released_at !== null &&
+    attempt.capture_state === 'applied' &&
+    !pending &&
+    proof.success &&
+    proves(() => releaseUnconfirmed(proof.data))
+  );
+};
+
+/** A launch that never started on a provider that cannot find a sandbox by label: one may be left. */
+const noStartUnconfirmed = (attempt: Attempt) =>
+  noStart(attempt) &&
+  controllerNoStartProofSchema.parse(attempt.safe_failure).placement === 'unconfirmed';
+
 /** The recorded cause of one terminal launch or trial failure; a lost cause still names itself. */
 export const trialFailure = (attempt: Attempt) => {
   if (!['failed', 'unknown'].includes(attempt.status)) {
@@ -121,11 +138,13 @@ const releaseState = (
     ? 'unreleased'
     : pending
       ? 'pending_receipt'
-      : verifiedRelease(attempt, pending)
-        ? 'verified'
-        : notStarted
-          ? 'not_started'
-          : 'unverified';
+      : releasedUnverified(attempt, pending) || noStartUnconfirmed(attempt)
+        ? 'released_unverified'
+        : verifiedRelease(attempt, pending)
+          ? 'verified'
+          : notStarted
+            ? 'not_started'
+            : 'unverified';
 
 const waitState = (attempt: Attempt, applied: boolean): Classification['wait'] =>
   attempt.controller_id === null || attempt.released_at !== null
@@ -173,6 +192,7 @@ export const countAttempts = (
     not_started: 0,
     unreleased: 0,
     unverified: 0,
+    released_unverified: 0,
   };
   const wait = { capture: 0, release: 0 };
   const unmaterializedTotal =

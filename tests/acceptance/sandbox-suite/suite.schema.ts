@@ -24,6 +24,11 @@ export const executeResultSchema = envelope(
 
 export const statusResultSchema = envelope(z.looseObject({ status: z.string() }));
 
+/** The last line of `execution show --watch`: the observation the watch ended with. */
+export const watchResultSchema = envelope(
+  z.looseObject({ observation: z.looseObject({ resource_release: z.string() }) }),
+);
+
 export const downloadResultSchema = envelope(
   z.looseObject({ output: z.string(), files: z.number().int().nonnegative() }),
 );
@@ -41,7 +46,11 @@ export const resultsAnalysisSchema = envelope(
 );
 
 /** SlashInfra's token, VM and VM-list responses, as the suite reads them. */
-export const vmSchema = z.looseObject({ id: z.string(), url: z.string() });
+export const vmSchema = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  labels: z.record(z.string(), z.string()).nullish(),
+});
 export const tokenSchema = z.looseObject({ access_token: z.string() });
 export const pageSchema = z.looseObject({
   svms: z.array(vmSchema),

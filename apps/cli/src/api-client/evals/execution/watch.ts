@@ -43,13 +43,19 @@ const resourceRelease = (execution: Execution) => {
   if (!status) {
     return execution.observation?.release ?? 'unverified';
   }
-  const { verified, not_started, pending_receipt, unreleased, unverified } = status.release;
+  const { verified, not_started, pending_receipt, unreleased, unverified, released_unverified } =
+    status.release;
   return !status.wait &&
-    verified + not_started === status.total &&
+    verified + not_started + released_unverified === status.total &&
     pending_receipt + unreleased + unverified === 0
-    ? 'acknowledged'
+    ? released_unverified > 0
+      ? 'released_unverified'
+      : 'acknowledged'
     : 'unverified';
 };
+
+const releasedUnverifiedNote =
+  'Harbor released the sandboxes, but the provider could not confirm the delete, so a sandbox may still be running there. Check the provider dashboard for sandboxes created during the run and delete any left over.';
 
 const observationMessage = (reason: WatchReason, grading: string) =>
   reason === 'timeout'
@@ -86,14 +92,19 @@ const watchedExecution = (state: WatchState) =>
 const watchResult = (state: WatchState, end: WatchEnd) => {
   const { last } = state;
   const grading = end.grading ?? 'not_checked';
+  const resource_release = last ? resourceRelease(last) : 'unverified';
+  const message = end.next?.message ?? observationMessage(end.reason, grading);
   return {
     data: {
       execution: watchedExecution(state),
       observation: {
         reason: end.reason,
         grading,
-        resource_release: last ? resourceRelease(last) : 'unverified',
-        message: end.next?.message ?? observationMessage(end.reason, grading),
+        resource_release,
+        message:
+          resource_release === 'released_unverified'
+            ? `${message} ${releasedUnverifiedNote}`
+            : message,
         next_action: end.next?.next_action ?? continuationAction(state, end.reason),
       },
     },

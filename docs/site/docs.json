@@ -245,6 +245,24 @@
             ]
           },
           {
+            "group": "Sandbox providers",
+            "expanded": false,
+            "pages": [
+              "reference/sandbox-providers/docker",
+              "reference/sandbox-providers/e2b",
+              "reference/sandbox-providers/slashinfra",
+              "reference/sandbox-providers/modal",
+              "reference/sandbox-providers/runloop",
+              "reference/sandbox-providers/vercel",
+              "reference/sandbox-providers/novita",
+              "reference/sandbox-providers/blaxel",
+              "reference/sandbox-providers/beam",
+              "reference/sandbox-providers/islo",
+              "reference/sandbox-providers/tensorlake",
+              "reference/sandbox-providers/langsmith"
+            ]
+          },
+          {
             "group": "Help",
             "expanded": true,
             "pages": ["reference/secrets", "reference/troubleshooting"]

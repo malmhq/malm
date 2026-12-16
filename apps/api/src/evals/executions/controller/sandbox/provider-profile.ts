@@ -3,8 +3,15 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../../database/connection.ts';
-import { sandboxHeaderProxy, sandboxProviderKeyEnv } from '@malm/contracts';
-import type { SandboxSelection } from '@malm/contracts';
+import {
+  isSandboxProvider,
+  readSandboxSecretText,
+  sandboxProfile,
+  credentialAcceptsValue,
+  sandboxProviderList,
+  type SandboxProfile,
+  type SandboxSelection,
+} from '@malm/contracts';
 import {
   loadSecretCipher,
   readCredentialsPayload,
@@ -16,63 +23,17 @@ import { scopeControllerSecrets } from '../credential-gates.ts';
 import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
 import { sandboxProviderKeyRejected } from './provider-errors.ts';
 
-/** What Malm knows about one Harbor sandbox provider, in the only place that knows it. */
-export type SandboxProviderProfile = {
-  /** The Harbor environment name the job config selects. */
-  environment: string;
-  /** The environment variable the provider SDK reads its key from, if it needs one. */
-  keyEnv: string | null;
-  /**
-   * The shape of this provider's keys. No two shapes may overlap: a secret does not record its
-   * provider, so this is what keeps one provider's key from being sent to another.
-   */
-  keyShape: RegExp | null;
-  /** Whether the provider's proxy can add the model key, so an API key stays outside the sandbox. */
-  headerProxy: boolean;
-  /** The longest secret name the provider's proxy rule accepts. */
-  secretNameMax: number;
-};
-
-/** SlashInfra documents `si_key_<client id>.<secret>`; its older keys start with `si_` alone. */
-const slashinfraKeyShape = /^si_[^.]+\..+$/su;
-
-const profiles: Record<string, SandboxProviderProfile> = {
-  e2b: {
-    environment: 'e2b',
-    keyEnv: sandboxProviderKeyEnv.e2b,
-    // E2B publishes no key format, so only a SlashInfra key is refused.
-    keyShape: new RegExp(`^(?!${slashinfraKeyShape.source}).`, 'su'),
-    headerProxy: sandboxHeaderProxy.e2b,
-    secretNameMax: 64,
-  },
-  slashinfra: {
-    environment: 'slashinfra',
-    keyEnv: sandboxProviderKeyEnv.slashinfra,
-    keyShape: slashinfraKeyShape,
-    headerProxy: sandboxHeaderProxy.slashinfra,
-    secretNameMax: 32,
-  },
-  docker: {
-    environment: 'docker',
-    keyEnv: sandboxProviderKeyEnv.docker,
-    keyShape: null,
-    headerProxy: sandboxHeaderProxy.docker,
-    secretNameMax: 64,
-  },
-};
-
 const unsupported = (provider: string) =>
   new ControllerOperationError(
     'SANDBOX_FEATURE_UNSUPPORTED',
-    `Malm offers only the docker, e2b and slashinfra sandboxes, not ${provider}.`,
+    `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
   );
 
-export const sandboxProviderProfile = (provider: string): SandboxProviderProfile => {
-  const profile = profiles[provider];
-  if (!profile) {
+export const sandboxProviderProfile = (provider: string): SandboxProfile => {
+  if (!isSandboxProvider(provider)) {
     throw unsupported(provider);
   }
-  return profile;
+  return sandboxProfile(provider);
 };
 
 /**
@@ -88,30 +49,58 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
   createHash('sha256')
     .update(JSON.stringify([orgId, provider, modelSecret]))
     .digest('hex')
-    .slice(0, Math.min(40, sandboxProviderProfile(provider).secretNameMax - NAME_PREFIX.length));
+    .slice(
+      0,
+      Math.min(40, sandboxProviderProfile(provider).options.secretNameMax - NAME_PREFIX.length),
+    );
 
-/** The stored key without surrounding whitespace, refused unless it has its provider's shape. */
-const checkedProviderKey = (provider: string, secret: string, stored?: string) => {
-  // The Python helpers strip the key they read, so check and send on that same value.
-  const value = stored?.trim();
-  if (!value) {
-    throw sandboxProviderKeyRejected(
-      `The ${provider} sandbox secret ${secret} holds no key; replace it before retrying.`,
-    );
+/** The stored text as variables by name; a plain value is the sole variable of a one-credential provider. */
+const storedVariables = (provider: string, text: string | undefined): Record<string, string> => {
+  const [only, ...more] = sandboxProviderProfile(provider).credentials;
+  const stored = readSandboxSecretText(text ?? '');
+  if (stored && 'variables' in stored) {
+    return stored.variables;
   }
-  if (!sandboxProviderProfile(provider).keyShape?.test(value)) {
-    throw sandboxProviderKeyRejected(
-      `The sandbox secret ${secret} does not hold a ${provider} key, so Malm did not send it there; store a ${provider} key under that name.`,
-    );
-  }
-  return value;
+  return stored?.plain && only && more.length === 0 ? { [only.name]: stored.plain } : {};
 };
 
 /**
- * The provider key the controller passes to Harbor's environment: the active `sandbox`
- * secret the organization chose. It is decrypted here and never written to evidence.
+ * The variables a provider's profile names, taken from the stored text and checked one by one.
+ * A plain value is how 0.4.4 stored the one key of a single-credential provider.
  */
-export const readSandboxProviderKey = async ({
+const checkedCredentials = (provider: string, secret: string, text: string | undefined) => {
+  const { credentials } = sandboxProviderProfile(provider);
+  const variables = storedVariables(provider, text);
+  const sent =
+    credentials.length === 1
+      ? 'the value'
+      : `{${credentials.map((credential) => `"${credential.name}":"…"`).join(',')}}`;
+  const fix = `malm secrets replace ${secret} --secret-stdin, sending ${sent}`;
+  return Object.fromEntries(
+    credentials.map((credential) => {
+      // The Python helpers send each value as stored, so check and send on the trimmed one.
+      const value = variables[credential.name]?.trim();
+      if (!value) {
+        throw sandboxProviderKeyRejected(
+          `The ${provider} sandbox secret ${secret} holds no ${credential.name}; replace it with ${fix} before retrying.`,
+        );
+      }
+      if (!credentialAcceptsValue(provider, credential, value)) {
+        throw sandboxProviderKeyRejected(
+          `The sandbox secret ${secret} does not hold a ${provider} ${credential.name}, so Malm did not send it there; store a ${provider} ${credential.name} under that name with ${fix}.`,
+        );
+      }
+      return [credential.name, value];
+    }),
+  );
+};
+
+/**
+ * The provider variables the controller passes to Harbor's environment: the active `sandbox`
+ * secret the organization chose, one entry per variable its profile names. They are decrypted
+ * here and never written to evidence.
+ */
+export const readSandboxCredentials = async ({
   config,
   pool,
   orgId,
@@ -121,10 +110,9 @@ export const readSandboxProviderKey = async ({
   pool: Database;
   orgId: string;
   selection: SandboxSelection;
-}): Promise<string> => {
-  const profile = sandboxProviderProfile(selection.provider);
-  if (profile.keyEnv === null) {
-    return '';
+}): Promise<Record<string, string>> => {
+  if (sandboxProviderProfile(selection.provider).credentials.length === 0) {
+    return {};
   }
   if (!selection.secret) {
     throw sandboxProviderKeyRejected(
@@ -151,7 +139,7 @@ export const readSandboxProviderKey = async ({
     throw secretKeyUnavailable();
   }
   const stored = readCredentialsPayload(cipher, row).value;
-  return checkedProviderKey(selection.provider, selection.secret, stored);
+  return checkedCredentials(selection.provider, selection.secret, stored);
 };
 
 /**
@@ -177,12 +165,12 @@ export const controllerProviderKeyFile = (
 /** The root-only key file's path, recorded before the value exists so no orphan key remains. */
 export const providerKeyPath = (root: string) => join(root, 'control', 'provider-key');
 
-/** The root-only key file the sealed helper reads; never a value in a stored record. */
-export const writeProviderKeyFile = async (root: string, value: string) => {
+/** The root-only key file the sealed helper reads, a JSON object of variables; never a value in a stored record. */
+export const writeProviderKeyFile = async (root: string, credentials: Record<string, string>) => {
   const directory = join(root, 'control');
   await mkdir(directory, { mode: 0o700, recursive: true });
   const path = providerKeyPath(root);
-  await writeFile(path, value, { mode: 0o600 });
+  await writeFile(path, JSON.stringify(credentials), { mode: 0o600 });
   await chmod(path, 0o600);
   return path;
 };

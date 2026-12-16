@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -24,6 +24,9 @@ import { optionalControllerFact } from './state.ts';
 import { pendingControllerRecoveries } from './work.ts';
 import { stopProviderReviews } from './reviewers/provider.ts';
 
+/** A start that could not be checked leaves this mark beside the attempt directory, which requeue deletes. */
+export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
+
 /**
  * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
  * directory and put the attempt back in the queue from the start. Its controller mark is cleared,
@@ -39,10 +42,11 @@ export const requeueAttempt = async (
     root + '/launch-intent.json',
     controllerLaunchFactSchema,
   );
-  if (fact) {
-    await stopSandboxesByLabel(config, fact.operation);
-  }
+  const checked = fact ? await stopSandboxesByLabel(config, fact.operation) : true;
   await rm(root, { recursive: true, force: true });
+  if (!checked) {
+    await writeFile(uncheckedStartMark(root), '');
+  }
   await pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
     const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`;

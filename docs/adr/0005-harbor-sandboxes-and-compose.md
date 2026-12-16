@@ -12,21 +12,36 @@ machine in front of them.
 
 ## Decision
 
-- Every sandbox runs through Harbor's environment interface: a hosted provider
-  (E2B, SlashInfra), or Harbor's own local `docker` environment, which is the
-  default. Kubernetes and k3d are removed.
-- Malm runs every hosted provider through Harbor's environment interface,
-  loaded by name from a provider registry. Where Harbor has no environment for
+- Every sandbox runs through Harbor's environment interface: a hosted provider,
+  or Harbor's own local `docker` environment, which is the default. Kubernetes
+  and k3d are removed.
+- A provider is one entry in the provider profile table in `packages/contracts`:
+  its Harbor environment, the variables it needs, its options and its facts
+  (keeps the key out, caps a lifetime, can be found and deleted, runs live).
+  The API, the CLI and the generated docs pages read that table, and the core
+  reads its facts, never a provider's name. Adding a provider is one entry.
+- One generic Harbor module loads any provider's environment class by name.
+  Where Harbor has no environment for
   a provider (SlashInfra, amended 15 Dec 2026), Malm may write one driver file
   on Harbor's `BaseEnvironment` with nothing Malm-specific in its generic part,
   to be replaced by Harbor's own if it ships one.
 - Malm's services run as one Docker Compose project. `malm server up` starts it,
   and Docker Compose is the only way to run Malm. There is no Helm chart.
-- One setting per organization selects where trials run. Reviews and analysis
-  run as controller-local children on the server's Docker daemon.
+- One setting per organization selects where trials run. Setup runs
+  on the selected provider. Reviews and analysis run there only when the provider
+  keeps the model key out (E2B, SlashInfra); otherwise they run as
+  controller-local children on the server's Docker daemon.
 - Harbor creates every sandbox. The controller records the name and intent
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
+- A sandbox secret holds every variable its provider's profile names, as one
+  JSON object when there are several. Each is passed to Harbor and never written
+  to evidence. A name is reserved in an eval's `env` only while that provider is
+  selected, checked at admission and again at launch, except `E2B_API_KEY` and
+  `SI_API_KEY`, which are always reserved.
+- When a provider's facts say Malm cannot find and delete a leftover sandbox,
+  the controller releases it through Harbor and records "released, unverified".
+  Trials, reviews and analysis still finish and say so.
 - There is no model gateway. A provider's proxy holds the model key and adds it
   to model calls; local Docker delivers the key into the sandbox after a warning.
 
@@ -35,11 +50,12 @@ machine in front of them.
 - Installing Malm needs only Docker with 6 GiB of memory.
 - The Compose controller mounts the user's Docker socket, so a local Docker
   trial reaches the same daemon as the user's own containers. Untrusted
-  evaluations belong on a hosted provider, and Malm says so before a run.
+  evaluations belong on E2B or SlashInfra, which keep the model key out, and
+  Malm says so before a run.
 - Every trial starts from one published runtime image and installs its candidate
   again, because nothing builds an image per eval. A source that compiles is
   slower on every trial.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, or in the provider sandbox for provider organizations.
+  daemon, or in the provider sandbox when the provider keeps the model key out.

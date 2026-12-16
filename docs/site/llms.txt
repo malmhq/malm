@@ -40,7 +40,22 @@
 - [CLI reference](https://docs.malmhq.com/reference/cli.md): Every malm command, argument and option, generated from the CLI program.
 - [eval.json reference](https://docs.malmhq.com/reference/eval-json.md): Every authoring field accepted in an eval.json file.
 - [Error codes](https://docs.malmhq.com/reference/error-codes.md): Every stable public API and CLI error code, with its meaning and recovery guidance.
-- [Sandboxes](https://docs.malmhq.com/reference/sandboxes.md): Choose where Malm runs trials: local Docker (the default), E2B or SlashInfra.
+- [Sandboxes](https://docs.malmhq.com/reference/sandboxes.md): Choose where Malm runs trials: local Docker (the default) or one of the hosted providers.
+
+### Sandbox providers
+
+- [Sandbox: docker](https://docs.malmhq.com/reference/sandbox-providers/docker.md): Select docker and run an eval on it; it needs no secret.
+- [Sandbox: e2b](https://docs.malmhq.com/reference/sandbox-providers/e2b.md): Create what e2b needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: slashinfra](https://docs.malmhq.com/reference/sandbox-providers/slashinfra.md): Create what slashinfra needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: modal](https://docs.malmhq.com/reference/sandbox-providers/modal.md): Create what modal needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: runloop](https://docs.malmhq.com/reference/sandbox-providers/runloop.md): Create what runloop needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: vercel](https://docs.malmhq.com/reference/sandbox-providers/vercel.md): Create what vercel needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: novita](https://docs.malmhq.com/reference/sandbox-providers/novita.md): Create what novita needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: blaxel](https://docs.malmhq.com/reference/sandbox-providers/blaxel.md): Create what blaxel needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: beam](https://docs.malmhq.com/reference/sandbox-providers/beam.md): Create what beam needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: islo](https://docs.malmhq.com/reference/sandbox-providers/islo.md): Create what islo needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: tensorlake](https://docs.malmhq.com/reference/sandbox-providers/tensorlake.md): Create what tensorlake needs, store it as a sandbox secret and run an eval on it.
+- [Sandbox: langsmith](https://docs.malmhq.com/reference/sandbox-providers/langsmith.md): Create what langsmith needs, store it as a sandbox secret and run an eval on it.
 
 ### Help
 

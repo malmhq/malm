@@ -188,7 +188,7 @@ export const executionObservationSchema = z
     capture_issue: z
       .enum(['TRIAL_CHECKPOINT_INCOMPLETE', 'TRIAL_CHECKPOINT_SCOPE_INVALID'])
       .nullable(),
-    release: z.enum(['acknowledged', 'unverified']),
+    release: z.enum(['acknowledged', 'released_unverified', 'unverified']),
   })
   .strict();
 export const executionSchema = z

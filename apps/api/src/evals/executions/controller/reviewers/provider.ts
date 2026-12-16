@@ -13,7 +13,7 @@ import { providerControl } from '../sandbox/provider-control.ts';
 import {
   controllerProviderKeyFile,
   providerKeyPath,
-  readSandboxProviderKey,
+  readSandboxCredentials,
   removeProviderKeyFile,
   sandboxProviderProfile,
   writeProviderKeyFile,
@@ -46,11 +46,22 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
     ) {
       continue;
     }
-    const found = await providerControl.find(config, {
-      provider: record.provider,
-      labels: record.labels,
-      keyFile,
-    });
+    // A provider that cannot find and delete leaves its sandbox to Harbor's own cleanup, unverified.
+    const canFind = sandboxProviderProfile(record.provider).canFindAndDelete;
+    if (!canFind) {
+      controllerLogger.warn({
+        event: 'controller_sandbox_leftover_unverified',
+        provider: record.provider,
+        labels: record.labels,
+      });
+    }
+    const found = canFind
+      ? await providerControl.find(config, {
+          provider: record.provider,
+          labels: record.labels,
+          keyFile,
+        })
+      : null;
     if (
       found &&
       !(await providerControl.kill(config, {
@@ -108,14 +119,16 @@ export const prepareProviderReview = async ({
       'The organization sandbox changed during the review; retain its original intent.',
     );
   }
-  const providerKey = await readSandboxProviderKey({
+  const providerCredentials = await readSandboxCredentials({
     config,
     pool,
     orgId: scope.org_id,
     selection,
   });
   // A plan login is delivered into the sandbox, so only an API key needs the proxy rule.
-  const proxied = evalAgentDelivery(agent, sandboxProviderProfile(provider)) === 'proxy';
+  const proxied =
+    evalAgentDelivery(agent, { headerProxy: sandboxProviderProfile(provider).keepsKeyOut }) ===
+    'proxy';
   const secret = proxied
     ? await controllerModelSecret({
         pool,
@@ -130,7 +143,7 @@ export const prepareProviderReview = async ({
         orgId: scope.org_id,
         sandbox: selection,
         secret,
-        providerKey,
+        providerCredentials,
         signal,
       })
     : undefined;
@@ -151,7 +164,7 @@ export const prepareProviderReview = async ({
     session_id: sessionId,
   });
   // The record names the path before the value exists, so a crash never leaves an unreferenced key.
-  await writeProviderKeyFile(directory, providerKey);
+  await writeProviderKeyFile(directory, providerCredentials);
   return {
     sandbox,
     cleanup: () => removeProviderKeyFile(config, keyFile),

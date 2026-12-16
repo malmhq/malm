@@ -1,36 +1,9 @@
 import { z } from 'zod';
-import { secretNameSchema } from './secrets.schema.ts';
+import { parseJson } from './serialization/canonical-json.ts';
+import { sandboxProviderNames } from './sandbox-profiles.ts';
+import { secretNameSchema, secretValueSchema } from './secrets.schema.ts';
 
-/** Harbor's own local Docker environment: the default sandbox. */
-export const dockerSandboxProvider = 'docker';
-/** Sandboxes that run on the server's own machine and take no provider secret. */
-export const localSandboxProviders: readonly SandboxProvider[] = [dockerSandboxProvider];
-
-/**
- * The only sandboxes Malm offers: Harbor's local `docker` environment, E2B and SlashInfra.
- */
-export const sandboxProviderNames = ['docker', 'e2b', 'slashinfra'] as const;
 export const sandboxProviderSchema = z.enum(sandboxProviderNames);
-export type SandboxProvider = z.infer<typeof sandboxProviderSchema>;
-export const isSandboxProvider = (value: string): value is SandboxProvider =>
-  sandboxProviderSchema.safeParse(value).success;
-
-/**
- * The one fact each sandbox declares about credentials: whether its proxy can add a
- * model-key header for a host, so an API key never has to enter the sandbox.
- */
-export const sandboxHeaderProxy: Record<SandboxProvider, boolean> = {
-  docker: false,
-  e2b: true,
-  slashinfra: true,
-};
-
-/** The environment variable each provider's SDK reads its API key from; none for local sandboxes. */
-export const sandboxProviderKeyEnv: Record<SandboxProvider, string | null> = {
-  docker: null,
-  e2b: 'E2B_API_KEY',
-  slashinfra: 'SI_API_KEY',
-};
 
 /** The organization's choice, with the name of the secret that holds a provider's API key. */
 export const sandboxSelectionSchema = z.strictObject({
@@ -39,10 +12,38 @@ export const sandboxSelectionSchema = z.strictObject({
 });
 export type SandboxSelection = z.infer<typeof sandboxSelectionSchema>;
 
+/** One credential variable, enough to render its field in a setup form. */
+const sandboxCredentialInfoSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+  createAt: z.string(),
+  /** The source of the regular expression a valid value matches; `null` when any value is accepted. */
+  shape: z.string().nullable(),
+  required: z.boolean(),
+});
+
+/** One provider's public profile and whether this organization can use it now. */
+export const sandboxProviderInfoSchema = z.strictObject({
+  name: sandboxProviderSchema,
+  credentials: z.array(sandboxCredentialInfoSchema),
+  options: z.strictObject({ secretNameMax: z.number().int().positive() }),
+  keepsKeyOut: z.boolean(),
+  capsLifetime: z.boolean(),
+  canFindAndDelete: z.boolean(),
+  runLive: z.string().nullable(),
+  /** The selected secret, an active secret that names the variables, or an unselected plain key matching the provider's own key shape, holds them all; or the provider needs none. */
+  ready: z.boolean(),
+  /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
+  secret: secretNameSchema.nullable(),
+  /** Why it is not ready; `variables_missing` also covers a plain key stored but not selected for this provider. `null` when ready. */
+  blocker: z.enum(['secret_missing', 'variables_missing', 'server_key_unavailable']).nullable(),
+});
+export type SandboxProviderInfo = z.infer<typeof sandboxProviderInfoSchema>;
+
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettingsSchema = z.strictObject({
   selection: sandboxSelectionSchema,
-  providers: z.array(sandboxProviderSchema),
+  providers: z.array(sandboxProviderInfoSchema),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 
@@ -55,3 +56,24 @@ export const sandboxSelectSchema = z.strictObject({
   secret: secretNameSchema.optional(),
 });
 export type SandboxSelect = z.infer<typeof sandboxSelectSchema>;
+
+/**
+ * A sandbox secret's stored text is one plain value (what 0.4.4 stored; the sole variable of a
+ * single-credential provider) or a JSON object of variable name to value.
+ */
+const sandboxSecretVariablesSchema = z
+  .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u), secretValueSchema)
+  .refine((variables) => Object.keys(variables).length > 0);
+/** The text as `{ plain }` or `{ variables }`; `null` when it starts like JSON but is not a non-empty object of values. */
+export const readSandboxSecretText = (text: string) => {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith('{')) {
+    return { plain: trimmed };
+  }
+  try {
+    const parsed = sandboxSecretVariablesSchema.safeParse(parseJson(trimmed));
+    return parsed.success ? { variables: parsed.data } : null;
+  } catch {
+    return null;
+  }
+};

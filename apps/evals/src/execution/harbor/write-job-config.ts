@@ -8,7 +8,7 @@ import {
 import { chmod, cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { dockerSandboxProvider, isJsonObject, InvariantError } from '@malm/contracts';
+import { isJsonObject, isLocalSandbox, InvariantError } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
 import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
@@ -218,7 +218,7 @@ const dockerJobEnvironment = (
 
 /** A hosted provider builds its own image; local Docker runs Harbor's Docker environment. */
 const providerJob = (input: WriteJobInput): boolean =>
-  input.provider !== undefined && input.provider.provider !== dockerSandboxProvider;
+  input.provider !== undefined && !isLocalSandbox(input.provider.provider);
 
 /** The job environment: a Harbor provider or a direct docker trial. */
 const jobEnvironment = (

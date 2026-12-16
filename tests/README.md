@@ -26,6 +26,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Auth and tenant isolation             | `api/built-in-auth-*.integration.test.ts`, `api/cli-login.integration.test.ts`, `secrets/*.integration.test.ts`                          | CA    |
 | Cancel, interrupt and recover         | `flows/execution/actions-*.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
+| Sandbox provider profiles             | `sandboxes/provider-profiles.test.ts` (one case per profile: complete, API, `show`, docs page and nav) | Q |
 | Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
 | Server lifecycle (up, rerun, upgrade during a run, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |
 | CLI flows that need no server (`malm format`, removed `execution watch`) | `black-box/cli-offline.test.ts` | BB |

@@ -16,8 +16,15 @@ import {
   failureEnvelopeSchema,
   setupResultSchema,
   statusResultSchema,
+  watchResultSchema,
 } from './suite.schema.ts';
-import { localOrigin, modelProviderKeyEnv, suitePort } from './suite.ts';
+import {
+  localOrigin,
+  modelProviderKeyEnv,
+  planLoginEnv,
+  suiteKeyNames,
+  suitePort,
+} from './suite.ts';
 
 export type MalmLoop = {
   readonly binary: string;
@@ -84,15 +91,19 @@ export const baseEnvironment = (
   extra: NodeJS.ProcessEnv = {},
   source: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv => {
-  const environment: NodeJS.ProcessEnv = { ...source };
-  // The suite's two names, the alias it maps for the provider, and the
+  // The suite's key names, the alias it maps for the provider, and the
   // ambient account settings that would point the CLI at another server.
-  delete environment['ANTHROPIC_API_KEY_DUC'];
-  delete environment['ANTHROPIC_API_KEY'];
-  delete environment['E2B_API_KEY'];
-  delete environment['SLASH_INFRA_API_KEY'];
-  delete environment['MALM_API_KEY'];
-  delete environment['MALM_API_ORIGIN'];
+  const removed = new Set([
+    ...suiteKeyNames,
+    'ANTHROPIC_API_KEY',
+    planLoginEnv,
+    'CLAUDE_CODE_OAUTH_TOKEN',
+    'MALM_API_KEY',
+    'MALM_API_ORIGIN',
+  ]);
+  const environment = Object.fromEntries(
+    Object.entries(source).filter(([name]) => !removed.has(name)),
+  );
   return { ...environment, MALM_HOME: home, ...extra };
 };
 
@@ -239,6 +250,20 @@ export const addModelProvider = async (loop: MalmLoop, key: string): Promise<voi
   }
 };
 
+/** Save the Claude plan login as the model credential; the token travels in the command's environment only. */
+export const addPlanLogin = async (loop: MalmLoop, token: string): Promise<void> => {
+  const outcome = await malmCommand(loop, {
+    label: 'plan-login-add',
+    args: [...accountArguments(), 'ai-providers', 'add', 'claude-plan', '--from-env', planLoginEnv],
+    cwd: loop.runDirectory,
+    useApiKey: true,
+    environment: { [planLoginEnv]: token },
+  });
+  if (outcome.code !== 0) {
+    throw new Error(`malm ai-providers add claude-plan failed (${describeFailure(outcome)}).`);
+  }
+};
+
 /** Choose the sandbox the checks observe, so a run never relies on the server default. */
 export const useSandbox = async (
   loop: MalmLoop,
@@ -262,14 +287,24 @@ export const useSandbox = async (
   }
 };
 
+/** The one variable that carries a multi-variable secret's JSON into the command; never an argument. */
+const sandboxSecretEnv = 'MALM_SUITE_SANDBOX_SECRET';
+
 /**
- * Store the provider's key as a sandbox secret. The value reaches the command
- * only through its environment and is never an argument or a log line.
+ * Store the provider's variables as a sandbox secret: the plain value for one
+ * variable, a JSON object of variable to value for several. The value reaches
+ * the command only through its environment and is never an argument or a log line.
  */
 export const addSandboxSecret = async (
   loop: MalmLoop,
-  secret: { readonly name: string; readonly keyEnv: string; readonly key: string },
+  secret: { readonly name: string; readonly variables: Readonly<Record<string, string>> },
 ): Promise<void> => {
+  const entries = Object.entries(secret.variables);
+  const [single] = entries;
+  const input =
+    entries.length === 1 && single !== undefined
+      ? { keyEnv: single[0], value: single[1] }
+      : { keyEnv: sandboxSecretEnv, value: JSON.stringify(secret.variables) };
   const outcome = await malmCommand(loop, {
     label: `sandbox-secret-${secret.name}`,
     args: [
@@ -280,11 +315,11 @@ export const addSandboxSecret = async (
       '--use',
       'sandbox',
       '--from-env',
-      secret.keyEnv,
+      input.keyEnv,
     ],
     cwd: loop.runDirectory,
     useApiKey: true,
-    environment: { [secret.keyEnv]: secret.key },
+    environment: { [input.keyEnv]: input.value },
   });
   if (outcome.code !== 0) {
     throw new Error(
@@ -354,9 +389,13 @@ export const cancelExecution = async (loop: MalmLoop, trial: TrialIds): Promise<
   requireSuccess('execution cancel', outcome);
 };
 
-/** The blocking watch waits for cleanup receipts, so results are readable when it returns. */
-export const waitForSettled = async (loop: MalmLoop, trial: TrialIds): Promise<void> => {
-  await malmCommand(loop, {
+/**
+ * The blocking watch waits for cleanup receipts, so results are readable when it
+ * returns. It returns the `resource_release` the watch ended with, or null when
+ * the watch printed no envelope.
+ */
+export const waitForSettled = async (loop: MalmLoop, trial: TrialIds): Promise<string | null> => {
+  const outcome = await malmCommand(loop, {
     label: 'execution-settle',
     args: [
       ...accountArguments(),
@@ -373,6 +412,12 @@ export const waitForSettled = async (loop: MalmLoop, trial: TrialIds): Promise<v
     useApiKey: true,
     timeoutMs: loop.timeoutMs + 60_000,
   });
+  try {
+    const last = outcome.stdout.trim().split('\n').at(-1) ?? '';
+    return watchResultSchema.parse(parseJson(last)).data.observation.resource_release;
+  } catch {
+    return null;
+  }
 };
 
 export type ResultsOutcome = {

@@ -1,0 +1,35 @@
+import { sandboxProfile } from '@malm/contracts';
+import { expect, test } from 'vitest';
+import { missingVariables, secretHolder } from './service.ts';
+
+const e2b = sandboxProfile('e2b');
+const selectedE2b = { provider: 'e2b', secret: 'e2b' };
+
+test('a plain value holds the one variable of a single-credential provider', () => {
+  expect(missingVariables(e2b, 'e2b_key')).toStrictEqual([]);
+});
+
+test('a JSON secret lacking the variable names it as missing', () => {
+  expect(missingVariables(e2b, '{"OTHER":"x"}')).toStrictEqual(['E2B_API_KEY']);
+  expect(missingVariables(e2b, '{"E2B_API_KEY":"x"}')).toStrictEqual([]);
+});
+
+test('a provider that needs nothing is never missing a variable', () => {
+  expect(missingVariables(sandboxProfile('docker'), '')).toStrictEqual([]);
+});
+
+test('a plain value that fails the credential shape holds nothing', () => {
+  const slashinfra = sandboxProfile('slashinfra');
+  expect(missingVariables(slashinfra, 'not-a-slashinfra-key')).toStrictEqual(['SI_API_KEY']);
+});
+
+test('a provider that takes no secret holds none, even when a stored secret would fit', () => {
+  const stored = [{ name: 'e2b', text: 'e2b_key' }];
+  expect(secretHolder(sandboxProfile('docker'), stored, selectedE2b)).toBeUndefined();
+  expect(secretHolder(e2b, stored, selectedE2b)).toStrictEqual(stored[0]);
+});
+
+test('a plain secret selected for e2b is not the holder of another single-credential provider', () => {
+  const stored = [{ name: 'e2b', text: 'e2b_key' }];
+  expect(secretHolder(sandboxProfile('runloop'), stored, selectedE2b)).toBeUndefined();
+});

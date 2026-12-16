@@ -2,7 +2,6 @@
 
 import io
 import json
-import os
 import sys
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
@@ -28,22 +27,6 @@ class ComposeProjectTest(unittest.TestCase):
 
 
 class ProviderKeyTest(unittest.IsolatedAsyncioTestCase):
-    async def test_the_key_is_read_from_the_root_only_file(self):
-        import tempfile
-
-        with tempfile.NamedTemporaryFile('w', delete=False) as file:
-            file.write('provider-key-value')
-            path = Path(file.name)
-        try:
-            self.assertEqual(module.read_key({'key_file': str(path)}), 'provider-key-value')
-        finally:
-            path.unlink()
-
-    async def test_the_provider_sdk_reads_the_key_from_its_environment(self):
-        with patch.dict(os.environ, {}, clear=True):
-            module.configure_key(SimpleNamespace(key_env=('E2B_API_KEY',)), 'provider-key-value')
-            self.assertEqual(os.environ['E2B_API_KEY'], 'provider-key-value')
-
     async def test_a_rejected_key_keeps_its_stable_marker(self):
         def rejected(_request):
             raise module.load_registry().load_settings().ProviderKeyRejected('rejected')
@@ -227,5 +210,5 @@ class DockerFindTest(unittest.TestCase):
 
 class UnsupportedProviderTest(unittest.TestCase):
     def test_an_unwired_provider_is_refused_by_name(self):
-        with self.assertRaisesRegex(RuntimeError, 'not supported'):
+        with self.assertRaisesRegex(Exception, 'no unknown sandbox environment'):
             module.asyncio.run(module.run({'provider': 'unknown', 'action': 'find'}))

@@ -4,7 +4,7 @@ import { CliError } from '../../errors.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { loadAccount } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
-import { modelKeyInSandboxWarning } from '../sandboxes/model-key-warning.ts';
+import { sandboxFactWarnings } from '../sandboxes/fact-warnings.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { planDisplayName } from '@malm/eval-contracts';
@@ -16,8 +16,8 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warnings this run needs when a credential is delivered into its sandbox: a plan
- * login always, the model key where the sandbox has no header proxy. They are printed before the submit and repeated in the result's
+ * The warnings this run needs: each sandbox fact that applies (key delivered, leftover sandbox,
+ * provider default lifetime) and a plan login, which is always delivered. They are printed before the submit and repeated in the result's
  * next step, so an agent reading `--json` sees them too. A settings read that
  * fails stops the submit: a quiet fallback to local Docker would run the trials
  * somewhere the user did not choose.
@@ -30,7 +30,7 @@ export const sandboxWarnings = async (
   try {
     const settings = await listSandboxes(await loadAccount(accountOptions));
     return [
-      modelKey ? modelKeyInSandboxWarning(settings.selection.provider) : null,
+      ...sandboxFactWarnings(settings.selection.provider, modelKey),
       planLoginInSandboxWarning(settings.selection.provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {
@@ -135,7 +135,6 @@ const executionTone = (warnings: string[]) =>
 const resultFields = (
   result: Awaited<ReturnType<typeof executeEvaluation>>,
   evaluation: string,
-  warnings: string[],
 ) => [
   ['Evaluation', evaluation] as const,
   ...('execution' in result
@@ -144,7 +143,6 @@ const resultFields = (
         ['Request', result.execution.work_request.request_id] as const,
       ]
     : previewFields(result)),
-  ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
 ];
 
 export const registerEvaluationExecute = (
@@ -184,7 +182,7 @@ export const registerEvaluationExecute = (
         mode(),
         {
           title: 'execution' in result ? 'Execution accepted' : 'Execution preview',
-          fields: resultFields(result, query.evaluation, warnings),
+          fields: resultFields(result, query.evaluation),
           next: nextStep(result, warnings),
           ...executionTone(warnings),
         },

@@ -64,7 +64,8 @@ The CLI doesn't sign in to this server. `up` saves a URL-scoped organization API
 The trial controller mounts the Docker socket, so a trial it starts runs on the same daemon as your own containers.
 
 <Warning>
-  Run evaluations of code you do not trust on a hosted sandbox provider, not on your own Docker.
+  Run evaluations of code you do not trust on E2B or SlashInfra, which keep the model key out, not
+  on your own Docker.
 </Warning>
 
 `up` takes the socket from `DOCKER_HOST` when it is set, and otherwise from the runtime it finds: OrbStack's or Colima's socket under your home directory, or Docker's own `/var/run/docker.sock` for Docker Desktop and Docker Engine. A `DOCKER_HOST` that names a TCP address is refused, because the controller can only mount a Unix socket.
@@ -90,14 +91,7 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 
 Trials run in local Docker on this machine by default: the controller mounts the Docker socket, and Harbor starts one container per trial on that daemon. That is the whole setup for a machine with no provider account.
 
-To run trials in a hosted sandbox instead, store its key as a `sandbox` secret and select it:
-
-```bash
-malm secrets add e2b --use sandbox --from-env E2B_API_KEY
-malm sandboxes use e2b --secret e2b
-```
-
-For SlashInfra, run `malm secrets add slashinfra --use sandbox --from-env SI_API_KEY`, then `malm sandboxes use slashinfra --secret slashinfra` ([steps](/reference/sandboxes#run-trials-on-slashinfra)). `malm sandboxes use docker` goes back to local Docker. See [Sandboxes](/reference/sandboxes).
+To run trials in a hosted sandbox instead, run `malm sandboxes list` to see the providers, then `malm sandboxes show <name>` for the variables to store as a `sandbox` secret and the commands to run, in order. Each provider also has a page, for example [E2B](/reference/sandbox-providers/e2b). `malm sandboxes use docker` goes back to local Docker. See [Sandboxes](/reference/sandboxes).
 
 ## Plan logins
 

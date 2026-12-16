@@ -41,15 +41,6 @@ class DefinitionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.write_definition(directory, 'FROM base\n', {'../escape.py': 'x'})
 
-    def test_the_provider_key_is_read_and_refuses_an_empty_value(self):
-        with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / 'key'
-            path.write_text('provider-key\n')
-            self.assertEqual(review.read_provider_key(path), 'provider-key')
-            path.write_text('\n')
-            with self.assertRaises(ValueError):
-                review.read_provider_key(path)
-
 
 class EvidenceTest(unittest.TestCase):
     def test_the_inventory_matches_the_sealed_manifest(self):

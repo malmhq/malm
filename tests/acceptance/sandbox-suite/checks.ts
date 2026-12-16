@@ -27,6 +27,7 @@ import {
   describeEvidence,
   describeKey,
   describeLeftovers,
+  describeRelease,
   describeResultsExit,
   describeStatus,
   emptyObservation,
@@ -56,8 +57,12 @@ export type SuiteContext = {
   readonly evals: readonly PreparedEval[];
   readonly runDirectory: string;
   readonly modelKeyDigest: string;
+  /** A plan login pays for the models, so the model-key row is not checked. */
+  readonly planLogin: boolean;
   /** Executions this run started, so leftovers and probes never read another run. */
   readonly startedExecutions: Set<string>;
+  /** The `resource_release` the passing trial settled with; read by the leftovers check. */
+  readonly passingRelease: { value: string | null };
   readonly signal: AbortSignal;
   readonly notify: (message: string) => void;
 };
@@ -266,7 +271,7 @@ const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<
       execution: trial.execution,
       digest: run.modelKeyDigest,
     });
-    await waitForSettled(run.loop, trial);
+    run.passingRelease.value = await waitForSettled(run.loop, trial);
     const results = await resultsCheck(run.loop, trial);
     return {
       trial,
@@ -329,11 +334,12 @@ const rowsForPassing = async (
     }),
     toRow(run, {
       check: checkOf(run, 'model-key'),
-      observed: { ...emptyObservation(), modelKeyFound: outcome.keyFound },
-      actual:
-        outcome.keyFound === null
-          ? (outcome.keyProblem ?? describeKey(null))
-          : describeKey(outcome.keyFound),
+      observed: {
+        ...emptyObservation(),
+        modelKeyFound: outcome.keyFound,
+        planLogin: run.planLogin,
+      },
+      actual: describeKey(outcome.keyFound, run.planLogin, outcome.keyProblem),
     }),
     toRow(run, {
       check: checkOf(run, 'evidence'),
@@ -468,6 +474,16 @@ const rowsForRerun = async (run: SuiteContext, prepared: PreparedEval): Promise<
 };
 
 const rowsForLeftovers = async (run: SuiteContext): Promise<readonly Row[]> => {
+  if (!run.sandbox.canFindAndDelete) {
+    const resourceRelease = run.passingRelease.value;
+    return [
+      toRow(run, {
+        check: checkOf(run, 'leftovers'),
+        observed: { ...emptyObservation(), resourceRelease },
+        actual: describeRelease(resourceRelease),
+      }),
+    ];
+  }
   const count = await run.probe.waitForNone([...run.startedExecutions], cleanupTimeoutMs);
   return [
     toRow(run, {

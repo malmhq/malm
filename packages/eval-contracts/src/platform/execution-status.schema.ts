@@ -137,6 +137,7 @@ const statusDetailCountsSchema = z
         not_started: executionCount,
         unreleased: executionCount,
         unverified: executionCount,
+        released_unverified: executionCount,
       })
       .strict(),
     report: z

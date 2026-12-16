@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { randomUUID as uuid } from 'node:crypto';
-import { jsonObjectSchema, sandboxSettingsSchema } from '@malm/contracts';
+import {
+  jsonObjectSchema,
+  sandboxProfile,
+  sandboxProviderNames,
+  sandboxSettingsSchema,
+} from '@malm/contracts';
 import { createCli } from '../../cli.ts';
 import type * as accountModule from '../account.ts';
 import type * as apiClientModule from '../client.ts';
@@ -35,10 +40,33 @@ const account = {
     organization: { id: org, name: 'Fixture', status: 'active' as const },
   },
 };
-const settings = (provider: string, secret: string | null) =>
+const settings = (
+  provider: string,
+  secret: string | null,
+  blocker: 'secret_missing' | null = null,
+) =>
   sandboxSettingsSchema.parse({
     selection: { provider, secret },
-    providers: ['docker', 'e2b'],
+    providers: sandboxProviderNames.map((name) => {
+      const { credentials, options, keepsKeyOut, capsLifetime, canFindAndDelete, runLive } =
+        sandboxProfile(name);
+      return {
+        name,
+        credentials: credentials.map((credential) => ({
+          ...credential,
+          shape: credential.shape?.source ?? null,
+          required: true,
+        })),
+        options,
+        keepsKeyOut,
+        capsLifetime,
+        canFindAndDelete,
+        runLive,
+        ready: name !== 'modal' || blocker === null,
+        secret: null,
+        blocker: name === 'modal' ? blocker : null,
+      };
+    }),
   });
 
 const collect = (target: string[]) => (chunk: string | Uint8Array) => {
@@ -78,15 +106,17 @@ test('list reads the organization sandbox and names the next step', async () => 
     ok: true,
     data: { selection: { provider: 'e2b', secret: 'e2b' } },
   });
-  expect(result['next']).toContain('malm sandboxes use <provider>');
+  expect(result['next']).toContain('malm sandboxes show <provider>');
   expect(result['next']).not.toContain('Warning');
 });
 
 test('list warns that local Docker shows the model key to the trial', async () => {
   boundary.request.mockResolvedValue(settings('docker', null));
   const { result } = await run('list');
-  expect(result['next']).toContain('Warning: Local Docker runs trials in Docker on this machine');
-  expect(result['next']).toContain('hosted sandbox provider');
+  expect(result['next']).toContain(
+    'Warning: The trial can read the model key delivered into the docker sandbox',
+  );
+  expect(result['next']).toContain('provider that keeps the key out');
 });
 
 test('use sends the provider and its secret', async () => {
@@ -113,7 +143,9 @@ test('use sends local Docker without a secret and warns before the run', async (
     { method: 'PUT', json: { provider: 'docker' } },
   );
   expect(result).toMatchObject({ ok: true, data: { selection: { provider: 'docker' } } });
-  expect(result['next']).toContain('Warning: Local Docker runs trials in Docker on this machine');
+  expect(result['next']).toContain(
+    'Warning: The trial can read the model key delivered into the docker sandbox',
+  );
 });
 
 test('a --secret value that is not a secret name fails before the request', async () => {
@@ -121,4 +153,43 @@ test('a --secret value that is not a secret name fails before the request', asyn
     code: 'SANDBOX_INPUT_INVALID',
   });
   expect(boundary.request).not.toHaveBeenCalled();
+});
+
+test('list shows every provider with its readiness', async () => {
+  boundary.request.mockResolvedValue(settings('e2b', 'e2b', 'secret_missing'));
+  const { result } = await run('list');
+  expect(result).toMatchObject({ ok: true });
+  expect(JSON.stringify(result)).toContain('modal');
+});
+
+test('show prints the credentials, facts and the commands in order', async () => {
+  boundary.request.mockResolvedValue(settings('docker', null, 'secret_missing'));
+  const { result } = await run('show', 'modal');
+  expect(result).toMatchObject({
+    ok: true,
+    data: {
+      name: 'modal',
+      blocker: 'secret_missing',
+      runLive: null,
+      commands: [
+        "jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin",
+        'malm sandboxes use modal --secret modal',
+      ],
+    },
+  });
+  expect(result['next']).toContain('released, unverified');
+});
+
+test('show of an unknown provider fails with the list command', async () => {
+  boundary.request.mockResolvedValue(settings('docker', null));
+  await expect(run('show', 'nope')).rejects.toMatchObject({ code: 'SANDBOX_PROVIDER_UNKNOWN' });
+});
+
+test('use says what is missing and the command that fixes it, before any change', async () => {
+  boundary.request.mockResolvedValue(settings('docker', null, 'secret_missing'));
+  await expect(run('use', 'modal')).rejects.toMatchObject({
+    code: 'SANDBOX_NOT_READY',
+    hint: "Run, in order: jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin ; malm sandboxes use modal --secret modal",
+  });
+  expect(boundary.request).toHaveBeenCalledTimes(1);
 });

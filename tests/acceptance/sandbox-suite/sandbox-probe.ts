@@ -272,6 +272,12 @@ export const waitForNoProviderSandboxes = async (
 const listSlashInfraVms = async (apiKey: string, executionId: string) =>
   (await listExecutionVms(apiKey, executionId)).map((vm) => vm.id);
 
+/** Only trial VMs carry an attempt label; preparation and review VMs share the execution label. */
+const listSlashInfraAttempts = async (apiKey: string, executionId: string) =>
+  (await listExecutionVms(apiKey, executionId))
+    .filter((vm) => vm.labels?.['malm.io/attempt'] !== undefined)
+    .map((vm) => vm.id);
+
 /** Same probe script as E2B, run as root inside one SlashInfra VM. */
 export const probeSlashInfraKey = async (
   apiKey: string,
@@ -328,17 +334,42 @@ export type SandboxProbe = {
   readonly waitForNone: (executions: readonly string[], timeoutMs: number) => Promise<number>;
 };
 
+const e2bProbe = (apiKey: string): SandboxProbe => ({
+  list: (execution) => listProviderSandboxes(apiKey, execution),
+  attempts: (execution) => listProviderSandboxes(apiKey, execution),
+  key: (sandboxId, digest) => probeProviderKey(apiKey, sandboxId, digest),
+  waitForNone: (executions, timeoutMs) => waitForNoProviderSandboxes(apiKey, executions, timeoutMs),
+});
+
+const slashInfraProbe = (apiKey: string): SandboxProbe => ({
+  list: (execution) => listSlashInfraVms(apiKey, execution),
+  attempts: (execution) => listSlashInfraAttempts(apiKey, execution),
+  key: (vmId, digest) => probeSlashInfraKey(apiKey, vmId, digest),
+  waitForNone: (executions, timeoutMs) => waitForNoSlashInfraVms(apiKey, executions, timeoutMs),
+});
+
+/** A hosted provider has a probe only where the suite has a module for its own API. */
+const providerProbes = new Map<string, (apiKey: string) => SandboxProbe>([
+  ['e2b', e2bProbe],
+  ['slashinfra', slashInfraProbe],
+]);
+
+type ProbeTarget = { readonly name: string; readonly local: boolean };
+
+export const hasProbe = (sandbox: ProbeTarget): boolean =>
+  sandbox.local || providerProbes.has(sandbox.name);
+
 /**
- * The probe for a sandbox kind. Docker reads this machine's daemon; a provider
- * reads its own API with the sandbox key, which stays in memory and never
+ * The probe for a sandbox. A local sandbox reads this machine's daemon; a
+ * provider reads its own API with its key, which stays in memory and never
  * reaches an argument or a log.
  */
 export const sandboxProbe = (
-  sandbox: { readonly name: string },
+  sandbox: ProbeTarget,
   options: { readonly cwd: string; readonly providerKey: string | null },
 ): SandboxProbe => {
   const { cwd, providerKey } = options;
-  if (sandbox.name === 'docker') {
+  if (sandbox.local) {
     return {
       list: (execution) => listSandboxes(cwd, execution),
       attempts: (execution) => listAttemptProjects(cwd, execution),
@@ -346,23 +377,12 @@ export const sandboxProbe = (
       waitForNone: (executions, timeoutMs) => waitForNoSandboxes(cwd, executions, timeoutMs),
     };
   }
+  const build = providerProbes.get(sandbox.name);
+  if (build === undefined) {
+    throw new Error(`The suite has no probe module for the ${sandbox.name} sandbox.`);
+  }
   if (providerKey === null) {
     throw new Error(`The ${sandbox.name} sandbox needs its provider key to be probed.`);
   }
-  if (sandbox.name === 'slashinfra') {
-    return {
-      list: (execution) => listSlashInfraVms(providerKey, execution),
-      attempts: (execution) => listSlashInfraVms(providerKey, execution),
-      key: (vmId, digest) => probeSlashInfraKey(providerKey, vmId, digest),
-      waitForNone: (executions, timeoutMs) =>
-        waitForNoSlashInfraVms(providerKey, executions, timeoutMs),
-    };
-  }
-  return {
-    list: (execution) => listProviderSandboxes(providerKey, execution),
-    attempts: (execution) => listProviderSandboxes(providerKey, execution),
-    key: (sandboxId, digest) => probeProviderKey(providerKey, sandboxId, digest),
-    waitForNone: (executions, timeoutMs) =>
-      waitForNoProviderSandboxes(providerKey, executions, timeoutMs),
-  };
+  return build(providerKey);
 };

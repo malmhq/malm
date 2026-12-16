@@ -184,7 +184,7 @@ export const buildServers = async (options: ServerOptions) => {
       };
     },
   });
-  sandboxRoutes(publicApi, withTenant);
+  sandboxRoutes(publicApi, withTenant, options.secrets);
   organizationApiKeyRoutes(publicApi, {
     withTenant,
     manage: options.builtInApiKeys,

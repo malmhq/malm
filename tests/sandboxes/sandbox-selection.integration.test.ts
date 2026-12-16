@@ -82,8 +82,11 @@ test.skipIf(!dbUrl)('a fresh organization lists the local Docker selection', asy
     data: { selection: { provider: 'docker', secret: null } },
   });
   const providers = sandboxSettingsSchema.parse(cli['data']).providers;
-  expect(providers).toContain('docker');
-  expect(providers).toContain('e2b');
+  expect(providers.find(({ name }) => name === 'docker')).toMatchObject({ ready: true });
+  expect(providers.find(({ name }) => name === 'e2b')).toMatchObject({
+    ready: false,
+    secret: null,
+  });
   expect(cli['next']).toContain('malm sandboxes use');
   expect(exitCode).toBeUndefined();
 });
@@ -104,7 +107,9 @@ test.skipIf(!dbUrl)(
       ok: true,
       data: { selection: { provider: 'docker', secret: null } },
     });
-    expect(back.cli['next']).toContain('Warning: Local Docker runs trials');
+    expect(back.cli['next']).toContain(
+      'Warning: The trial can read the model key delivered into the docker sandbox',
+    );
   },
 );
 
