@@ -33,11 +33,11 @@ docker compose --project-name malm-server \
 
 Each process answers two URLs. `/health/live` says the process is up. `/health/ready` says it can do work.
 
-| Process          | Where                             | Ready when                             |
-| ---------------- | --------------------------------- | -------------------------------------- |
-| API              | port 3101 in the container        | It can reach its dependencies.         |
-| Controller       | `127.0.0.1:3116` in the container | A pass finished without error in 60 s. |
-| Report publisher | `127.0.0.1:3117` in the container | A tick finished in the last 120 s.     |
+| Process          | Where                             | Ready when                                  |
+| ---------------- | --------------------------------- | ------------------------------------------- |
+| API              | port 3101 in the container        | The database answers with the runtime role. |
+| Controller       | `127.0.0.1:3116` in the container | A pass finished without error in 60 s.      |
+| Report publisher | `127.0.0.1:3117` in the container | A tick finished in the last 120 s.          |
 
 Compose runs `node dist/operations/readiness.js api|controller|publisher` as each service's health check. `docker compose ps` shows a health state for all three services; add the `--project-name malm-server` and `--project-directory` options from the command above.
 
