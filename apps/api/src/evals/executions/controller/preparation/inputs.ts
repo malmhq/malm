@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { Stats } from 'node:fs';
 import { lstat, mkdir, open, link, unlink } from 'node:fs/promises';
-import { objectChunkSchema, parseJson } from '@malm/contracts';
+import { InvariantError, objectChunkSchema, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import {
   controllerActionClaimSchema,
@@ -24,7 +24,7 @@ export const controllerExecutionRoot = (
 export const privatePreparationDirectory = async (directory: string) => {
   const root = '/var/lib/malm/work';
   if (!directory.startsWith(root + '/')) {
-    throw new Error('Preparation directory escapes its installed root.');
+    throw new InvariantError('Preparation directory escapes its installed root.');
   }
   let current = root;
   for (const part of ['', ...directory.slice(root.length + 1).split('/')]) {
@@ -48,7 +48,7 @@ export const privatePreparationDirectory = async (directory: string) => {
     }
     const info = await lstat(current);
     if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== 0 || info.mode & 0o077) {
-      throw new Error('Preparation directory is not privately installed.');
+      throw new InvariantError('Preparation directory is not privately installed.');
     }
   }
 };
@@ -63,7 +63,7 @@ const assertSealedAndBounded = (info: Stats, expected: Sealed) => {
     info.size !== expected.bytes ||
     info.size > 8 * 1024 ** 2
   ) {
-    throw new Error('Frozen input is not sealed and bounded.');
+    throw new InvariantError('Frozen input is not sealed and bounded.');
   }
 };
 
@@ -79,7 +79,7 @@ const assertUnchanged = (
     before.ctimeMs !== after.ctimeMs ||
     createHash('sha256').update(body).digest('hex') !== expected.sha256
   ) {
-    throw new Error('Frozen input bytes changed.');
+    throw new InvariantError('Frozen input bytes changed.');
   }
 };
 
@@ -105,7 +105,7 @@ type FrozenManifestSource = {
 const readManifestText = async (store: ObjectStore, source: FrozenManifestSource) => {
   const { bucket, ref, signal } = source;
   if (ref.bytes > 262144) {
-    throw new Error('Frozen input manifest exceeds its metadata allowance.');
+    throw new InvariantError('Frozen input manifest exceeds its metadata allowance.');
   }
   const body = await store.readVerified({ bucket, ...ref }, signal);
   const chunks: Buffer[] = [];
@@ -115,7 +115,7 @@ const readManifestText = async (store: ObjectStore, source: FrozenManifestSource
       const bytes = Buffer.from(objectChunkSchema.parse(part));
       size += bytes.length;
       if (size > 262144) {
-        throw new Error('Input manifest is oversized.');
+        throw new InvariantError('Input manifest is oversized.');
       }
       chunks.push(bytes);
     }
@@ -150,7 +150,7 @@ const readFrozenInputs = async (
   const json = await readManifestText(store, source);
   const manifest = inputManifestSchema.parse(parseJson(json));
   if (!ownsManifest(manifest, scope, source.ref)) {
-    throw new Error('Frozen input ownership differs from the execution.');
+    throw new InvariantError('Frozen input ownership differs from the execution.');
   }
   inputPlanRequestSchema.parse({
     expected_revision: manifest.revision,

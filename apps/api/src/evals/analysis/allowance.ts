@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { ApiError } from '@malm/contracts';
 import type { checkpointReferenceSchema } from '@malm/eval-contracts';
 import type { analysisRowSchema } from './analysis.schema.ts';
 import { analysisPrefix } from './artifacts.ts';
@@ -57,7 +58,9 @@ const assertCompletable = (row: AnalysisRow, result: FinishResult) => {
     result.status === 'completed' &&
     (!result.output || !row.input_sha256 || row.cancel_requested_at)
   ) {
-    throw new Error(
+    throw new ApiError(
+      409,
+      'ANALYSIS_OUTPUT_UNAVAILABLE',
       'Completed analysis requires its exact acknowledged output and no pending cancellation.',
     );
   }
@@ -69,8 +72,10 @@ const assertOutputBelongs = (
 ) => {
   const prefix = analysisPrefix(row, row.reused_analysis_id ?? row.id);
   if (!row.input_sha256 || output.key !== `${prefix}/manifests/${output.sha256}`) {
-    throw new Error(
-      'ANALYSIS_OUTPUT_INVALID: Analysis output must belong to its analysis prefix and frozen input.',
+    throw new ApiError(
+      409,
+      'ANALYSIS_OUTPUT_INVALID',
+      'Analysis output must belong to its analysis prefix and frozen input.',
     );
   }
 };

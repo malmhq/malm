@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../database/connection.ts';
-import { ApiError } from '@malm/contracts';
+import { ApiError, InvariantError } from '@malm/contracts';
 import type { ControllerScope, EvalConfig, EvalScenario } from '@malm/eval-contracts';
 import { observationSecretMatches } from '../../secrets.ts';
 import { secrets } from '../../database/tables/secrets.ts';
@@ -24,7 +24,7 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
   const reference =
     scenario && 'observation' in scenario ? scenario.observation?.read_secret : undefined;
   if (!reference) {
-    throw new Error('The frozen scenario declares no observer secret.');
+    throw new InvariantError('The frozen scenario declares no observer secret.');
   }
   return reference;
 };

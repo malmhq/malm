@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { link, open, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { controllerFactSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
@@ -71,7 +71,7 @@ export const readControllerFact = async <S extends z.ZodType>(
   try {
     const info = await file.stat();
     if (!info.isFile() || info.uid !== 0 || info.mode & 0o022) {
-      throw new Error('Controller fact is unowned or writable.');
+      throw new InvariantError('Controller fact is unowned or writable.');
     }
     return schema.parse(parseJson(await file.readFile('utf8')));
   } finally {

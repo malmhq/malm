@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import { controllerAgentActivitySchema, evalAgentPlans } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
@@ -50,10 +50,10 @@ const observeAgentActivity = (session: RuntimeSession, line: string) => {
 const resolveRuntimeShape = async (pool: Database, scopes: ControllerScope[]) => {
   const [scope] = scopes;
   if (!scope) {
-    throw new Error('An owned runtime requires at least one trial.');
+    throw new InvariantError('An owned runtime requires at least one trial.');
   }
   if (scopes.length > 1) {
-    throw new Error('A sandbox run holds exactly one attempt.');
+    throw new InvariantError('A sandbox run holds exactly one attempt.');
   }
   // Read the organization's choice once so a missing selection fails before any launch.
   await readControllerSandboxSelection(pool, scope.org_id);

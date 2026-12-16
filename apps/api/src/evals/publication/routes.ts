@@ -1,4 +1,4 @@
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
   publicationCreateSchema,
   publicationListQuerySchema,
@@ -147,7 +147,7 @@ export const publicationRoutes = (
   options: PublicationRouteOptions,
 ) => {
   if (options.privateBucket === options.publicationBucket) {
-    throw new Error('Publication storage must use a separate private bucket.');
+    throw new InvariantError('Publication storage must use a separate private bucket.');
   }
   api.get(root, { config: { access: 'organization' } }, (request) => {
     const query = publicationListQuerySchema.parse(request.query);

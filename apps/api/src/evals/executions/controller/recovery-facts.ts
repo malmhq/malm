@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { z } from 'zod';
 import type { Database } from '../../../database/connection.ts';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
@@ -39,7 +39,7 @@ const readRecoveryRuntime = async (
       requested.runtime_directory !== runtime.directory ||
       !sameHash(requested.scope, scope))
   ) {
-    throw new Error('Recovery runtime belongs to another original scope.');
+    throw new InvariantError('Recovery runtime belongs to another original scope.');
   }
   return { requested, runtime };
 };
@@ -54,7 +54,7 @@ const verifyLaunchFact = (
     (!sameHash(fact.scope, scope) ||
       (row.launch_intent && !sameHash(fact.intent, row.launch_intent)))
   ) {
-    throw new Error('Recovery launch differs from its original SQL intent.');
+    throw new InvariantError('Recovery launch differs from its original SQL intent.');
   }
 };
 
@@ -87,7 +87,7 @@ const readPlacementJournal = async (
     controllerPlacementRequestedSchema,
   );
   if (placement && (!fact || !sameHash(placement, { scope, intent: fact.intent }))) {
-    throw new Error('Placement journal differs from its original launch.');
+    throw new InvariantError('Placement journal differs from its original launch.');
   }
   return placement;
 };
