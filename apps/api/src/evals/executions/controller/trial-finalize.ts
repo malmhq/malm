@@ -23,7 +23,7 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
     Promise.resolve(row.task_may_have_started),
   );
   if (!started) {
-    await boundRecoveryFailures(loop, scope, () => recoverControllerAttempt(config, pool, scope));
+    await boundRecoveryFailures(loop, scope, () => recoverControllerAttempt(loop, scope));
     return;
   }
   const directory = controllerAttemptDirectory(config, scope);
@@ -90,7 +90,7 @@ export const resumePendingRecoveries = async (loop: ControllerLoop) => {
           { pool, store, scope },
           shutdown.signal,
         );
-        const recover = () => recoverControllerAttempt(config, pool, scope);
+        const recover = () => recoverControllerAttempt(loop, scope);
         // A started task ends only through capture, after its pod is proven stopped.
         const outcome = released
           ? 'release-acknowledged'

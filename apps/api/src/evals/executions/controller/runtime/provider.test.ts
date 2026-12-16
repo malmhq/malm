@@ -201,6 +201,7 @@ test('a crash with an unstarted sandbox removes it and proves the release', asyn
   expect(host.kill).toHaveBeenCalledWith(config, {
     provider: 'e2b',
     sandboxId: 'e2b-sandbox-9',
+    labels: operation.labels,
     keyFile,
   });
   expect(releaseProves(proof, identity, null)).toBe(true);
@@ -229,6 +230,7 @@ test('a cancel mid-trial stops the sandbox the provider holds', async () => {
   expect(host.kill).toHaveBeenCalledWith(config, {
     provider: 'e2b',
     sandboxId: 'e2b-sandbox-9',
+    labels: operation.labels,
     keyFile,
   });
   expect(providerControlRequestSchema.parse(operation).provider).toStrictEqual('e2b');

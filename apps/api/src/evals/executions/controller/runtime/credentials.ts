@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { glob, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planLoginSecrets } from '@malm/contracts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { deliveredPlanLogin } from '../plan-login.ts';
+import { deliveredPlanLogin, planLoginDirectory, removePlanLogin } from '../plan-login.ts';
 import { prepareProviderRuntime, recordDeliveredModelKey } from './provider-runtime.ts';
 import type { RuntimeMember } from './members.ts';
 
@@ -61,7 +61,7 @@ export const deliverPlanLogins = async ({
     const login = await deliveredPlanLogin({
       plan,
       executionId,
-      directory: join(root, 'plan-login'),
+      directory: planLoginDirectory(root),
     });
     // The sandbox's agent can read the login. Launch failures redact it here, and capture and
     // settlement redact it from the facts recorded beside the attempt; each credential field counts.
@@ -73,4 +73,29 @@ export const deliverPlanLogins = async ({
     planLogins.push(login);
   }
   return planLogins;
+};
+
+/**
+ * Delete every credential an ended attempt was delivered. Capture redacts with the recorded
+ * values, so call this only once the attempt can no longer be captured.
+ */
+export const removeDeliveredCredentials = async (root: string) => {
+  await removePlanLogin(root);
+  for await (const name of glob('delivered-model-key-*', { cwd: root })) {
+    await rm(join(root, name), { force: true });
+  }
+};
+
+/**
+ * Delete what a crashed controller left, before any job starts. Nothing reads it again: an attempt
+ * this controller still holds reruns from an empty directory, and any other has already ended.
+ */
+export const removeLeftoverCredentials = async (stateDirectory: string, attempts: string) => {
+  const work = [join('saved', '*', '*'), join('analyses', '*')];
+  for await (const path of glob(work.map(planLoginDirectory), { cwd: stateDirectory })) {
+    await rm(join(stateDirectory, path), { recursive: true, force: true });
+  }
+  for await (const path of glob(attempts, { cwd: stateDirectory })) {
+    await removeDeliveredCredentials(join(stateDirectory, path));
+  }
 };

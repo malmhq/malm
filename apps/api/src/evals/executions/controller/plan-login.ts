@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, chmod, mkdir, open, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, open, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { setTimeout } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
@@ -12,6 +12,13 @@ const maximumLoginBytes = 64 * 1024;
 
 /** The file name the CLI writes for one plan kind under `MALM_HOME/server/plan-secrets`. */
 export const planLoginFileName = (plan: PlanAuth): string => planCredentials[plan].stagedFile;
+
+/** Where one attempt, review or analysis keeps its staged login, under its own work directory. */
+export const planLoginDirectory = (root: string): string => join(root, 'plan-login');
+
+/** Delete the staged login once the child that read it has ended; a rerun stages it again. */
+export const removePlanLogin = (root: string) =>
+  rm(planLoginDirectory(root), { recursive: true, force: true });
 
 /** The same MALM_HOME the CLI wrote to; Compose mounts it at this absolute path. */
 export const controllerMalmHome = (): string =>
@@ -87,8 +94,8 @@ export const deliveredPlanLogin = async ({
 
 /**
  * Copy the execution's CLI-owned plan login into a controller directory so the
- * sandbox or reviewer reads a private file this run owns. The copy is removed
- * with the run directory.
+ * sandbox or reviewer reads a private file this run owns. Its owner calls
+ * `removePlanLogin` when the run ends.
  */
 export const stagePlanLogin = async ({
   plan,

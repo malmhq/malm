@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { copyFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { v4 as randomUUID } from 'uuid';
 import { join } from 'node:path';
 import { Duplex } from 'node:stream';
@@ -29,7 +29,8 @@ const runtimeFiles: [string, string][] = [
   ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
   ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],
   ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],
-  ['execution/harbor/harbor-e2b-environment.py', 'harbor-e2b-environment.py'],
+  ['execution/harbor/harbor-providers.py', 'harbor-providers.py'],
+  ['execution/harbor/harbor-provider-settings.py', 'harbor-provider-settings.py'],
   ['execution/harbor/handoff/harbor-task-handoff.py', 'harbor-task-handoff.py'],
   ['execution/harbor/harbor-agents.py', 'harbor-agents.py'],
   ['agents/codex/mcp-readiness.mjs', 'codex-mcp-readiness.mjs'],
@@ -67,8 +68,19 @@ export const harborExitDetail = (
   return 'runtime job exited ' + String(code ?? 'unknown') + (tail ? ': ' + tail : '');
 };
 
+/** The provider modules the registry names; the registry is their one list. */
+const providerFiles = async (): Promise<[string, string][]> => {
+  const registry = await readFile(
+    evaluationRuntimeFile('execution/harbor/harbor-providers.py'),
+    'utf8',
+  );
+  return [...registry.matchAll(/'[a-z0-9-]+': '(harbor-[a-z0-9-]+\.py)'/gu)].map(
+    ([, name = '']) => [`execution/harbor/${name}`, name],
+  );
+};
+
 const copyRuntimeFiles = async (directory: string) => {
-  for (const [source, name] of runtimeFiles) {
+  for (const [source, name] of [...runtimeFiles, ...(await providerFiles())]) {
     await copyFile(evaluationRuntimeFile(source), join(directory, name));
   }
 };

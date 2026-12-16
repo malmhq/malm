@@ -8,6 +8,7 @@ import { ControllerOperationError, reportControllerError } from './diagnostics.t
 import { optionalControllerFact, saveControllerFact } from './state.ts';
 import { readControllerLaunchFailure } from './launch-failure.ts';
 import { removeProviderKeyFile } from './sandbox/provider-profile.ts';
+import { removeDeliveredCredentials } from './runtime/credentials.ts';
 import type { RecoveryFacts } from './recovery-facts.ts';
 
 const readPreviousNoStart = async (root: string, scope: ControllerScope) => {
@@ -69,6 +70,7 @@ const recordNoStart = async (
   }
   await releaseUnstartedTrial(pool, scope, proof);
   await releaseProviderKey(facts);
+  await removeDeliveredCredentials(root);
   return 'released-unstarted';
 };
 

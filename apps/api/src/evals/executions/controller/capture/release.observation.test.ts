@@ -1,8 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { controllerConfig } from '../config.fixture.ts';
 import { afterAll, afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest';
 import { openDatabase, type Database } from '../../../../database/connection.ts';
 import type { ObjectStore } from '@malm/object-storage';
+import { controllerAttemptDirectory } from '../runtime.ts';
 import { resumeControllerRelease } from './release.ts';
 
 const host = vi.hoisted(
@@ -193,4 +195,20 @@ test('an incomplete release is not read, observed or acknowledged', async () => 
   expect(host.order).toStrictEqual([]);
   expect(host.observeAfterRelease).not.toHaveBeenCalled();
   expect(host.acknowledgeTrialReleaseReceipt).not.toHaveBeenCalled();
+});
+
+test('a released attempt leaves no plan login or delivered key on disk', async () => {
+  const root = controllerAttemptDirectory(config, scope);
+  await mkdir(join(root, 'plan-login'), { recursive: true });
+  await writeFile(join(root, 'plan-login', 'claude-token'), 'login');
+  await writeFile(join(root, `delivered-model-key-${'a'.repeat(64)}.json`), '{}');
+  await writeFile(join(root, 'outcome.json'), '{}');
+
+  // Until the release is committed a capture may still need the values for redaction.
+  host.readTrialReleaseReceipt.mockResolvedValueOnce(null);
+  await resume();
+  expect(await readdir(root)).toHaveLength(3);
+
+  await resume();
+  expect(await readdir(root)).toStrictEqual(['outcome.json']);
 });

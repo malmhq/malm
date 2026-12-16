@@ -1,6 +1,5 @@
-import { join } from 'node:path';
 import type { PlanAuth } from '@malm/eval-contracts';
-import { stagePlanLogin } from '../../executions/controller/plan-login.ts';
+import { planLoginDirectory, stagePlanLogin } from '../../executions/controller/plan-login.ts';
 import type { AnalysisJob } from './job.ts';
 
 /** The sealed child one analyst run takes: a controller-local analyst. */
@@ -21,6 +20,6 @@ export const localAnalystPlanLogin = (job: AnalysisJob, plan: PlanAuth | null) =
     ? stagePlanLogin({
         plan,
         executionId: job.row.execution_id,
-        directory: join(job.root, 'plan-login'),
+        directory: planLoginDirectory(job.root),
       })
     : undefined;

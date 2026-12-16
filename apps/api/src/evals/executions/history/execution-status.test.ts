@@ -253,3 +253,24 @@ test('a stage whose items were all cancelled is cancelled, and an unreviewable r
     ),
   ).toMatchObject({ stages: { review: { state: 'completed', done: 1, total: 2 } } });
 });
+
+test.each(['failed', 'cancelled'])(
+  'a %s run keeps the analysis stage while its analysis runs, then is done',
+  (status) => {
+    const mixed = detail({
+      total: 2,
+      trials: { completed: 1, failed: 1 },
+      reviews: { verified: 1 },
+      verdicts: { passed: 1, failed: 0, incomplete: 1 },
+    });
+    const withAnalysis = (analysis: 'preparing' | 'completed') =>
+      buildExecutionStatus(execution(status), mixed, [
+        { reviewer_index: 0, status: analysis, message: null },
+      ]);
+    expect(withAnalysis('preparing')).toMatchObject({
+      stage: 'analysis',
+      stages: { analysis: { state: 'running' } },
+    });
+    expect(withAnalysis('completed')).toMatchObject({ stage: 'done' });
+  },
+);

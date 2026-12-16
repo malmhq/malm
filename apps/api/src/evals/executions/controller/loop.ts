@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { assertRestrictedRole } from '../../../database/connection.ts';
@@ -22,20 +23,18 @@ import {
   requeueStaleAttempts,
   requeueStaleJobs,
 } from './requeue.ts';
+import { controllerAttemptsDirectory } from './runtime.ts';
+import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
+import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
 import { readSandboxProviderKey } from './sandbox/provider-profile.ts';
-import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
 
-/** The organization's current provider key, for taking its model keys back from the provider. */
-const providerKeyReader =
-  (config: ExecutionControllerConfig, pool: Database) => async (orgId: string) =>
-    readSandboxProviderKey({
-      config,
-      pool,
-      orgId,
-      selection: await readControllerSandboxSelection(pool, orgId),
-    });
+/** The key of the sandbox a model key was pushed to, for taking it back from that provider. */
+export const providerKeyReader =
+  (config: ExecutionControllerConfig, pool: Database) =>
+  ({ orgId, sandbox }: HeldProviderSecret) =>
+    readSandboxProviderKey({ config, pool, orgId, selection: sandbox });
 
 const clearExpiredRetries = (retryAfter: Map<string, number>) => {
   for (const [key, time] of retryAfter) {
@@ -77,7 +76,7 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
 const runControllerIteration = async (loop: ControllerLoop) => {
-  const { config, pool, shutdown, retryAfter } = loop;
+  const { config, pool, shutdown, retryAfter, report } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
   if (!loop.ownAttemptsRequeued) {
@@ -105,6 +104,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     await deleteHeldProviderSecrets({
       config,
       providerKeyOf: providerKeyReader(config, pool),
+      report,
       stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
     });
   }
@@ -142,12 +142,17 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
         controller_id: config.CONTROLLER_ID,
       }),
     );
+    await removeLeftoverCredentials(
+      config.CONTROLLER_STATE_DIRECTORY,
+      join(controllerAttemptsDirectory, '*', '*', '*'),
+    ).catch(report);
     // A restarted controller owns no running job, so every model key an earlier process pushed goes back.
     await loadHeldProviderSecrets(config)
       .then(() =>
         deleteHeldProviderSecrets({
           config,
           providerKeyOf: providerKeyReader(config, pool),
+          report,
           orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
         }),
       )
@@ -167,6 +172,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     await deleteHeldProviderSecrets({
       config,
       providerKeyOf: providerKeyReader(config, pool),
+      report,
       orgModelSecretNames: (orgId) => activeModelSecretNames(pool, orgId),
     }).catch(report);
     await connectionWatch;

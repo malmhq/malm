@@ -168,9 +168,8 @@ class CancellationTest(unittest.TestCase):
             async def stop(self, delete=True):
                 stopped.append(delete)
 
-        provider = types.SimpleNamespace(
-            read_provider_settings=lambda value: value, MalmE2BEnvironment=FakeEnvironment
-        )
+        provider = types.SimpleNamespace(Environment=FakeEnvironment, key_env=())
+        settings = types.SimpleNamespace(read_provider_settings=lambda value: value)
         harbor = {
             'harbor.models.task.config': types.SimpleNamespace(
                 EnvironmentConfig=lambda **kwargs: kwargs
@@ -193,13 +192,14 @@ class CancellationTest(unittest.TestCase):
                     'dockerfile': 'FROM base\n',
                     'files': {},
                     'provider': {},
+                    'sandbox_provider': 'e2b',
                     'session_id': 'session-1',
                     'model_environment': {'ANTHROPIC_API_KEY': 'placeholder'},
                     'request': {'agent': 'claude-code', 'model': 'm'},
                 }
                 (directory / 'scratch').mkdir()
                 with mock.patch.object(
-                    review, 'load_environment_module', return_value=provider
+                    review, 'load_environment_module', return_value=(provider, settings)
                 ), mock.patch.dict(sys.modules, harbor):
                     task = asyncio.ensure_future(review.run(request))
                     await asyncio.sleep(0)

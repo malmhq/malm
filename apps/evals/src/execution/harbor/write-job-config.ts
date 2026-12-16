@@ -268,6 +268,9 @@ const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
     // able to remove the task copy on retry, and a read-only directory denies it.
     await chmod(readiness, 0o700);
     await writeFile(join(environment, 'cli-recorder.mjs'), definition.recorder, { mode: 0o600 });
+    for (const [name, script] of Object.entries(definition.scripts)) {
+      await writeFile(join(environment, name), script, { mode: 0o600 });
+    }
   }
 };
 

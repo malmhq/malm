@@ -21,14 +21,14 @@ INSTALL_DIRECTORY = '/opt/malm/install'
 LOG_LIMIT = 4000
 
 
-def load_environment_module():
+def load_environment_module(name):
     spec = importlib.util.spec_from_file_location(
-        'malm_e2b', Path(__file__).parents[2] / 'execution' / 'harbor' / 'harbor-e2b-environment.py'
+        'malm_providers', Path(__file__).parents[2] / 'execution' / 'harbor' / 'harbor-providers.py'
     )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    registry = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = registry
+    spec.loader.exec_module(registry)
+    return registry.load_provider(name), registry.load_settings()
 
 
 def write_definition(directory, request):
@@ -38,6 +38,8 @@ def write_definition(directory, request):
     (definition / 'Dockerfile').write_text(request['dockerfile'])
     shutil.copytree(request['readiness'], definition / 'mcp-readiness-check')
     (definition / 'cli-recorder.mjs').write_text(request['recorder'])
+    for name, script in request['scripts'].items():
+        (definition / name).write_text(script)
     return definition
 
 
@@ -45,11 +47,11 @@ async def start_environment(request, directory):
     # One working directory per operation: a git preparation runs the fetch and then the install check.
     directory = directory / request['operation']
     directory.mkdir(mode=0o700, exist_ok=True)
-    module = load_environment_module()
+    module, shared = load_environment_module(request['sandbox_provider'])
     from harbor.models.task.config import EnvironmentConfig
     from harbor.models.trial.paths import TrialPaths
 
-    settings = module.read_provider_settings(
+    settings = shared.read_provider_settings(
         {
             'sandbox_timeout_sec': request['provider']['sandbox_timeout_sec'],
             'labels': request['provider']['labels'],
@@ -57,7 +59,7 @@ async def start_environment(request, directory):
     )
     paths = TrialPaths(directory / 'harbor')
     paths.mkdir()
-    environment = module.MalmE2BEnvironment(
+    environment = module.Environment(
         environment_dir=write_definition(directory, request),
         # The trials' own template name, so the template one trial built serves this too.
         environment_name='eval',
@@ -150,7 +152,8 @@ if __name__ == '__main__':
         key = Path(request['key_file']).read_text().strip()
         if not key:
             raise ValueError('The provider key file holds no value.')
-        os.environ['E2B_API_KEY'] = key
+        for variable in load_environment_module(request['sandbox_provider'])[0].key_env:
+            os.environ[variable] = key
         asyncio.run(main_async(request))
     except asyncio.CancelledError:
         print(json.dumps({'error': 'Preparation was cancelled; its sandbox was deleted.'}), file=sys.stderr)

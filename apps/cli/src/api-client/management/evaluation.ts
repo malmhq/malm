@@ -8,7 +8,7 @@ import { setupOperationSchema, evalLockSchema } from '../evals/setup/setup.schem
 import { evalLockPath, evalPendingPath, applySecretPins } from '../evals/setup/lock.ts';
 import { accountOptionsSchema } from '../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../account.ts';
-import { chosenLocalServerOrigin, readyLocalServerOrigin } from '../origin.ts';
+import { chosenLocalServerOrigin, readyLocalServerOrigin, resolveApiOrigin } from '../origin.ts';
 import { blockedStep, readyStep, type SetupStepState } from './evaluation-step.ts';
 
 type Config = z.infer<typeof evaluationSetupConfigSchema>;
@@ -88,6 +88,18 @@ const pickOrigin = (named: string[], localOrigin: string | undefined, configName
   });
 };
 
+// The lock keeps resolved origins, so match the resolved spelling of a named local server.
+const namedOrigin = async (account: AccountScope) => {
+  const named = account.apiOrigin ?? process.env['MALM_API_ORIGIN'];
+  if (named === undefined) {
+    return undefined;
+  }
+  return resolveApiOrigin({
+    apiOrigin: named,
+    allowLoopbackHttp: account.allowLoopbackHttp ?? false,
+  }).catch(() => named);
+};
+
 const selectRetained = async (
   path: string,
   account: AccountScope,
@@ -95,7 +107,7 @@ const selectRetained = async (
 ) => {
   const configName = basename(path);
   const { entries, pendingOperation } = retained;
-  const explicitOrigin = account.apiOrigin ?? process.env['MALM_API_ORIGIN'];
+  const explicitOrigin = await namedOrigin(account);
   const namedOrigins = pendingOperation
     ? [pendingOperation.origin]
     : [

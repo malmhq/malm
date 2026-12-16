@@ -9,6 +9,45 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.4.4](https://github.com/malmhq/malm/compare/v0.4.3...v0.4.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **api:** delete every leftover credential when a controller starts ([#462](https://github.com/malmhq/malm/issues/462)) ([#488](https://github.com/malmhq/malm/issues/488)) ([ee6fc79](https://github.com/malmhq/malm/commit/ee6fc79ee9a07822ed7d3aa5308953937b3de525))
+* **api:** delete staged plan logins and delivered keys when an attempt ends ([#462](https://github.com/malmhq/malm/issues/462)) ([#483](https://github.com/malmhq/malm/issues/483)) ([97e2050](https://github.com/malmhq/malm/commit/97e2050c7a32eaf6141621bb54cba1820871ea8a))
+
+## [0.4.3](https://github.com/malmhq/malm/compare/v0.4.2...v0.4.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **api:** end a trial whose start cannot succeed instead of requeueing forever ([#462](https://github.com/malmhq/malm/issues/462)) ([#481](https://github.com/malmhq/malm/issues/481)) ([f654405](https://github.com/malmhq/malm/commit/f6544056996cbb3efc184c62f300f5fc4a8ac31e))
+* **cli:** accept the local server's loopback origin without a flag, match loopback spellings ([#462](https://github.com/malmhq/malm/issues/462)) ([#480](https://github.com/malmhq/malm/issues/480)) ([ca8ed7f](https://github.com/malmhq/malm/commit/ca8ed7f6d2eb3dd1c5e1c826b7a4581774dd6f84))
+* **cli:** download current grades and the finished analysis ([#462](https://github.com/malmhq/malm/issues/462)) ([#484](https://github.com/malmhq/malm/issues/484)) ([b970feb](https://github.com/malmhq/malm/commit/b970febcf165ac6769e4e67df0ebc624284c4676))
+* **cli:** keep a failed or cancelled run on the analysis stage until its analysis ends ([#462](https://github.com/malmhq/malm/issues/462)) ([#479](https://github.com/malmhq/malm/issues/479)) ([8039f90](https://github.com/malmhq/malm/commit/8039f9000136a2cecda7e05bd02f7573c999dd61))
+* **evals:** make Malm-on-Malm README and docs scenario match the eval ([#462](https://github.com/malmhq/malm/issues/462)) ([#482](https://github.com/malmhq/malm/issues/482)) ([8a391dd](https://github.com/malmhq/malm/commit/8a391dd46ddf520fbd5e4f1819027afa38f07651))
+* **evals:** refuse only SlashInfra keys for E2B instead of guessing E2B's key format ([#422](https://github.com/malmhq/malm/issues/422)) ([#474](https://github.com/malmhq/malm/issues/474)) ([67e89ec](https://github.com/malmhq/malm/commit/67e89ec38d3c7dea37f206987e78998f8b014103))
+
+## [0.4.2](https://github.com/malmhq/malm/compare/v0.4.1...v0.4.2) (2026-12-16)
+
+
+### Features
+
+* **api:** accept trial secrets as env values for CLI evals ([#459](https://github.com/malmhq/malm/issues/459)) ([438e6e4](https://github.com/malmhq/malm/commit/438e6e4c5ed49f09f5e2d3d5f191e4b6c87480ac))
+* **evals:** SlashInfra sandbox provider and one provider contract ([#422](https://github.com/malmhq/malm/issues/422)) ([#457](https://github.com/malmhq/malm/issues/457)) ([aea9813](https://github.com/malmhq/malm/commit/aea981305351e72bbafa7601147354062fb88418))
+
+
+### Bug Fixes
+
+* **api:** keep per-trial analysis metadata out of the bounded input record ([#456](https://github.com/malmhq/malm/issues/456)) ([6ea5d39](https://github.com/malmhq/malm/commit/6ea5d39b842692952c23146d1ba1b38f28cc6f16))
+* **cli:** suggest the closest command for an unknown subcommand ([#447](https://github.com/malmhq/malm/issues/447)) ([1aca884](https://github.com/malmhq/malm/commit/1aca88499fab05ce4c4af5029c1637004f15057f))
+* **evals:** check native executable against the sandbox platform ([#454](https://github.com/malmhq/malm/issues/454)) ([2728180](https://github.com/malmhq/malm/commit/272818016a17cf29320301fda9ea44deda38a283))
+* **evals:** hand the Codex config to the agent user on Docker ([#455](https://github.com/malmhq/malm/issues/455)) ([ab5a290](https://github.com/malmhq/malm/commit/ab5a290659c3695db80915cd727e187057781fe0))
+* **evals:** name the cause of a scenario setup failure and keep its stderr ([#458](https://github.com/malmhq/malm/issues/458)) ([2c0b77a](https://github.com/malmhq/malm/commit/2c0b77aa671bbd24eec3f4a9f1454784b45b2ffe)), closes [#437](https://github.com/malmhq/malm/issues/437)
+* **evals:** write generated setup script as executable ([#445](https://github.com/malmhq/malm/issues/445)) ([3649643](https://github.com/malmhq/malm/commit/3649643902ac480f73be2f8b9c935d5df142714a))
+* exclude Node 25 from the supported engines range ([#446](https://github.com/malmhq/malm/issues/446)) ([58a68f2](https://github.com/malmhq/malm/commit/58a68f235e2eed2b2cc2cc703dc184bb913a0884))
+
 ## [0.4.1](https://github.com/malmhq/malm/compare/v0.4.0...v0.4.1) (2026-12-15)
 
 

@@ -1,4 +1,4 @@
-"""The model-key helper stores one value per model secret revision through E2B's SDK."""
+"""The model-key helper stores one value per model secret revision through the provider's secret store."""
 
 import io
 import json
@@ -15,6 +15,7 @@ spec = spec_from_file_location(
 )
 module = module_from_spec(spec)
 spec.loader.exec_module(module)
+provider = module.load_provider('e2b')
 
 METADATA = {'malm_secret_id': 'secret-1', 'malm_secret_revision': '2'}
 
@@ -53,22 +54,28 @@ class FakeSecret:
         return SimpleNamespace(secret_id='sec_1', name=name, version=3, metadata=metadata)
 
 
-def namespace(**overrides):
-    return SimpleNamespace(
-        Secret=overrides.get('Secret', FakeSecret),
-        SecretException=overrides.get('SecretException', SecretException),
-        SecretNotFoundException=overrides.get('SecretNotFoundException', SecretNotFoundException),
-    )
+def fake_sdk(test, **overrides):
+    """Run E2B's secret store against the fake SDK below."""
+    for name, value in {
+        'Secret': FakeSecret,
+        'SecretException': SecretException,
+        'SecretNotFoundException': SecretNotFoundException,
+        'AuthenticationException': AuthenticationException,
+        **overrides,
+    }.items():
+        test.enterContext(patch.object(provider, name, value))
+    return provider.secret_store
 
 
 class HandleTest(unittest.TestCase):
     def setUp(self):
+        self.store = fake_sdk(self)
         FakeSecret.info = None
         FakeSecret.calls = []
 
     def test_a_missing_secret_is_reported_without_creating_one(self):
         self.assertEqual(
-            module.handle({'action': 'get', 'name': 'malm-model-key'}, namespace()),
+            module.handle({'action': 'get', 'name': 'malm-model-key'}, self.store),
             {'action': 'get', 'found': False},
         )
         self.assertEqual(FakeSecret.calls, [('get_info', 'malm-model-key')])
@@ -76,7 +83,7 @@ class HandleTest(unittest.TestCase):
     def test_a_stored_secret_reports_the_metadata_malm_recorded(self):
         FakeSecret.info = METADATA
         self.assertEqual(
-            module.handle({'action': 'get', 'name': 'malm-model-key'}, namespace()),
+            module.handle({'action': 'get', 'name': 'malm-model-key'}, self.store),
             {
                 'action': 'get',
                 'found': True,
@@ -93,7 +100,7 @@ class HandleTest(unittest.TestCase):
                 'value': 'sk-model',
                 'metadata': METADATA,
             },
-            namespace(),
+            self.store,
         )
         self.assertEqual(answer, {'action': 'write', 'secret_id': 'sec_1', 'version': 1})
         self.assertEqual(FakeSecret.calls, [('create', 'malm-model-key', 'sk-model', METADATA)])
@@ -106,7 +113,7 @@ class HandleTest(unittest.TestCase):
                 'value': 'sk-replaced',
                 'metadata': {**METADATA, 'malm_secret_revision': '3'},
             },
-            namespace(),
+            self.store,
         )
         self.assertEqual(answer['version'], 3)
         self.assertEqual(
@@ -142,7 +149,7 @@ class HandleTest(unittest.TestCase):
                 'value': 'sk-model',
                 'metadata': METADATA,
             },
-            namespace(Secret=RacingSecret),
+            fake_sdk(self, Secret=RacingSecret),
         )
         self.assertEqual(calls, ['create', 'update'])
         self.assertEqual(answer, {'action': 'write', 'secret_id': 'sec_1', 'version': 2})
@@ -155,22 +162,17 @@ class HandleTest(unittest.TestCase):
             {'action': 'create', 'name': 'malm-model-key', 'value': 'sk-model', 'metadata': []},
         ):
             with self.subTest(request=request), self.assertRaises(ValueError):
-                module.handle(request, namespace())
+                module.handle(request, self.store)
         self.assertEqual(FakeSecret.calls, [])
 
 
 class MainTest(unittest.TestCase):
     def run_main(self, request):
+        request = {'provider': 'e2b', **request}
         stdout = io.StringIO()
         stderr = io.StringIO()
-        fake = SimpleNamespace(
-            Secret=FakeSecret,
-            SecretException=SecretException,
-            SecretNotFoundException=SecretNotFoundException,
-            AuthenticationException=AuthenticationException,
-        )
+        fake_sdk(self)
         with (
-            patch.dict(sys.modules, {'e2b': fake}),
             patch.object(sys, 'stdin', io.StringIO(json.dumps(request))),
             patch.object(sys, 'stdout', stdout),
             patch.object(sys, 'stderr', stderr),
@@ -213,8 +215,8 @@ class MainTest(unittest.TestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with (
-            patch.dict(sys.modules, {'e2b': None}),
-            patch.object(sys, 'stdin', io.StringIO('{}')),
+            patch.object(module, 'load_provider', side_effect=ImportError),
+            patch.object(sys, 'stdin', io.StringIO('{"provider": "e2b"}')),
             patch.object(sys, 'stdout', stdout),
             patch.object(sys, 'stderr', stderr),
             self.assertRaises(SystemExit) as exit_code,

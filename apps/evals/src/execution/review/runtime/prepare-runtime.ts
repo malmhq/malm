@@ -3,6 +3,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EvalAgent } from '@malm/eval-contracts';
+import { installLines, runtimeScripts } from '../../../preparation/runtime/build-image.ts';
 import { codexInstallation, codexVersion } from '../../../agents/codex/installation.ts';
 import { claudeInstallation, claudeVersion } from '../../../agents/claude/installation.ts';
 import { opencodeInstallation, opencodeVersion } from '../../../agents/opencode/installation.ts';
@@ -54,7 +55,12 @@ const reviewerClients = {
 export const reviewRuntimeRecipe = async (reviewer: EvalAgent) => {
   const { installation, version: clientVersion, npm } = reviewerClients[reviewer.kind];
   const clientPackage = `${npm}@${clientVersion}`;
-  const files = ['review-adapter.py', 'runtime/model-proxy.py', 'backends/opencode_backend.py'];
+  const files = [
+    'provider/review-install.sh',
+    'review-adapter.py',
+    'runtime/model-proxy.py',
+    'backends/opencode_backend.py',
+  ];
   const [base, review, ...contents] = await Promise.all(
     [
       'preparation/runtime/runtime-base.Dockerfile',
@@ -66,16 +72,16 @@ export const reviewRuntimeRecipe = async (reviewer: EvalAgent) => {
   if (review?.split(marker).length !== 2) {
     throw new Error('The reviewer recipe has no agent CLI layer marker.');
   }
-  // The CLI stage and layer match the agent image's, so both share the CLI layer.
-  const dockerfile = [
-    base,
-    installation.stage,
-    review.replace(marker, `${installation.layer}\n`),
-  ].join('\n');
-  const hash = createHash('sha256').update(process.arch).update(clientPackage).update(dockerfile);
+  const scripts = await runtimeScripts([installation]);
+  const dockerfile = [base, review.replace(marker, `${installLines(installation)}\n`)].join('\n');
+  const hash = createHash('sha256')
+    .update(process.arch)
+    .update(clientPackage)
+    .update(dockerfile)
+    .update(JSON.stringify(scripts));
   contents.forEach((content) => hash.update(content));
   const image = `malm-judge:${hash.digest('hex')}`;
-  return { clientVersion, clientPackage, files, dockerfile, image };
+  return { clientVersion, clientPackage, files, dockerfile, scripts, image };
 };
 
 type ReviewRecipe = Awaited<ReturnType<typeof reviewRuntimeRecipe>>;
@@ -99,6 +105,9 @@ const buildImage = async (recipe: ReviewRecipe, signal: AbortSignal | undefined)
   try {
     await Promise.all([
       writeFile(join(directory, 'review.Dockerfile'), recipe.dockerfile),
+      ...Object.entries(recipe.scripts).map(([name, script]) =>
+        writeFile(join(directory, name), script),
+      ),
       ...recipe.files.map((file) =>
         copyFile(
           evaluationRuntimeFile(`execution/review/${file}`),

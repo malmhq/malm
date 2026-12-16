@@ -7,7 +7,6 @@ import { buildToolchains } from './build-source-image.ts';
 // these bases from the same mirror as the deployment images. The digests stay pinned.
 const dockerfiles = [
   join(import.meta.dirname, 'runtime-base.Dockerfile'),
-  join(import.meta.dirname, 'agents.Dockerfile'),
   join(import.meta.dirname, '../interfaces/mcp-readiness/Dockerfile'),
   join(import.meta.dirname, '../../execution/review/runtime/review.Dockerfile'),
 ];

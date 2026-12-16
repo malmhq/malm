@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sandboxSelectionSchema } from '@malm/contracts';
 
 /** The helper answers a read with the stored metadata, and a write with the new version. */
 export const providerSecretAnswerSchema = z.union([
@@ -21,7 +22,15 @@ export const providerSecretAnswerSchema = z.union([
 ]);
 export type ProviderSecretAnswer = z.infer<typeof providerSecretAnswerSchema>;
 
-/** The names and organizations of the model keys a controller pushed, kept across restarts. */
+/** The model keys a controller pushed, each with the sandbox choice it was pushed under; kept across restarts. */
 export const heldProviderSecretsSchema = z.array(
-  z.object({ name: z.string().min(1), orgId: z.string().min(1), secretId: z.string() }).strict(),
+  z
+    .object({
+      name: z.string().min(1),
+      sandbox: sandboxSelectionSchema,
+      orgId: z.string().min(1),
+      secretId: z.string(),
+    })
+    .strict(),
 );
+export type HeldProviderSecret = z.infer<typeof heldProviderSecretsSchema>[number];

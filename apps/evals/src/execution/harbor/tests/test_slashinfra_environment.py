@@ -1,0 +1,478 @@
+"""The SlashInfra driver against a fake SlashInfra HTTP server.
+
+The fake runs posted job scripts for real, with a `sudo` shim, so the driver's
+shell wrapper is exercised, not only its HTTP calls.
+"""
+
+import asyncio
+import base64
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+from threading import Thread
+from unittest.mock import patch
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
+from harbor.models.trial.paths import TrialPaths
+
+registry_spec = spec_from_file_location('malm_providers', Path(__file__).parent.parent / 'harbor-providers.py')
+registry = module_from_spec(registry_spec)
+registry_spec.loader.exec_module(registry)
+settings = registry.load_settings()
+# The wiring PR adds the registry line; until then load the module the way the registry does.
+spec = spec_from_file_location(
+    'malm_provider_slashinfra',
+    Path(__file__).parent.parent / 'harbor-slashinfra-environment.py',
+)
+module = module_from_spec(spec)
+spec.loader.exec_module(module)
+
+WAIT_CAP_SEC = 0.5
+SHIMS = {
+    'sudo': 'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\nexec "$@"\n',
+    'chown': 'exit 0\n',
+}
+
+
+class Fake(ThreadingHTTPServer):
+    def __init__(self, shims):
+        super().__init__(('127.0.0.1', 0), Handler)
+        self.shims = shims
+        self.vms = {}
+        self.secrets = {}
+        self.created = []
+        self.requests = []
+        self.token_requests = []
+        self.waits = []
+        self.transfers = []
+        self.jobs = []
+        self.full = False
+        self.snapshots = {}  # name -> the states successive reads report; the last one stays
+        self.capture_code = None
+        self.failures = []  # (method, path part, status); status None drops the connection
+        self.origin = f'http://127.0.0.1:{self.server_address[1]}'
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status=200, body=b'', headers=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode()
+        self.send_response(status)
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_any(self):
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        length = int(self.headers.get('Content-Length') or 0)
+        body = self.rfile.read(length)
+        server = self.server
+        if url.path == '/oauth2/token':
+            basic = self.headers.get('Authorization', '')
+            expected = 'Basic ' + base64.b64encode(b'id:pw').decode()
+            server.token_requests.append((basic, self.headers.get('Content-Type')))
+            if basic != expected:
+                return self.reply(401, {'error': 'invalid_client'})
+            return self.reply(200, {'access_token': 'token', 'expires_in': 300})
+        if self.headers.get('Authorization') != 'Bearer token':
+            return self.reply(401, {'error': 'unauthorized'})
+        server.requests.append((self.command, self.path, body))
+        for failure in server.failures:
+            method, part, status = failure
+            if method == self.command and part in self.path:
+                server.failures.remove(failure)
+                if status is None:
+                    self.close_connection = True
+                    return None
+                return self.reply(status, {'code': 'svm_unreachable'}, {'Retry-After': '0'})
+        parts = url.path.strip('/').split('/')
+        if parts[0] == 'snapshots':
+            states = server.snapshots.get(parts[1])
+            if states is None:
+                return self.reply(404, {'code': 'snapshot_not_found'})
+            return self.reply(200, {'state': states.pop(0) if len(states) > 1 else states[0]})
+        if parts[0] == 'svms':
+            return self.svms(parts, query, body)
+        if parts[0] == 'secrets':
+            return self.secrets(parts, body)
+        if url.path == '/usr/bin/job':
+            return self.job(query, body)
+        return self.file(url.path, body)
+
+    def secrets(self, parts, body):
+        # The documented API: list, create, replace value, describe, delete; no read by name.
+        secrets = self.server.secrets
+        if len(parts) == 1:
+            if self.command == 'GET':
+                return self.reply(200, list(secrets.values()))
+            request = json.loads(body)
+            if request['name'] in secrets:
+                return self.reply(409, {'code': 'name_taken'})
+            secrets[request['name']] = {
+                'id': f'sec_{len(secrets) + 1}',
+                'name': request['name'],
+                'description': request.get('description', ''),
+                'version': 1,
+            }
+            return self.reply(200, secrets[request['name']])
+        secret = secrets.get(parts[1])
+        if secret is None or self.command == 'GET':
+            return self.reply(404, {'code': 'secret_not_found'})
+        request = json.loads(body or b'{}')
+        if self.command == 'DELETE':
+            del secrets[parts[1]]
+            return self.reply(204)
+        if self.command == 'PUT':
+            secret['version'] += 1
+        else:
+            secret['description'] = request['description']
+        return self.reply(200, secret)
+
+    def svms(self, parts, query, body):
+        server = self.server
+        if len(parts) == 1 and self.command == 'POST':
+            if server.full:
+                return self.reply(409, {'code': 'svm_limit', 'limit': 5})
+            request = json.loads(body)
+            server.created.append(request)
+            vm_id = f'vm{len(server.created)}'
+            server.vms[vm_id] = {'id': vm_id, 'labels': request.get('labels', {})}
+            return self.reply(200, {'id': vm_id, 'url': f'{server.origin}/bin/bash'})
+        if len(parts) == 1:
+            wanted = {key[6:]: values[0] for key, values in query.items() if key.startswith('label.')}
+            vms = [vm for vm in server.vms.values() if all(vm['labels'].get(k) == v for k, v in wanted.items())]
+            return self.reply(200, {'svms': vms, 'next_cursor': None})
+        if parts[2:] == ['snapshots']:
+            if server.capture_code:
+                return self.reply(409, {'code': server.capture_code})
+            server.snapshots[json.loads(body)['name']] = ['ready']
+            return self.reply(200, {})
+        vm = server.vms.get(parts[1])
+        if vm is None:
+            return self.reply(404, {'code': 'svm_not_found'})
+        if self.command == 'DELETE':
+            del server.vms[parts[1]]
+            return self.reply(204)
+        return self.reply(200, vm)
+
+    def job(self, query, body):
+        server = self.server
+        args = query['arg']
+        if args[0] == '-q':
+            # COPYFILE_DISABLE keeps macOS tar from adding `._*` files.
+            env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}', 'COPYFILE_DISABLE': '1'}
+            env.update(item.split('=', 1) for item in query.get('env', []))
+            process = subprocess.Popen(
+                ['bash', '-c', body.decode()], env=env, cwd=(query.get('cwd') or [None])[0]
+            )
+            server.jobs.append(process)
+            return self.reply(200, str(len(server.jobs)).encode())
+        process = server.jobs[int(args[1]) - 1]
+        if args[0] == 'kill':
+            process.kill()
+            return self.reply(200)
+        server.waits.append(query['timeout'][0])
+        try:
+            code = process.wait(timeout=min(float(query['timeout'][0]), WAIT_CAP_SEC))
+        except subprocess.TimeoutExpired:
+            return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
+        return self.reply(200, headers={'X-Exit-Code': str(code)})
+
+    def file(self, path, body):
+        server = self.server
+        if self.command == 'PUT':
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_bytes(body)
+            server.transfers.append(('PUT', len(body)))
+            return self.reply(200)
+        if not Path(path).is_file():
+            return self.reply(404, {'code': 'not_found'})
+        data = Path(path).read_bytes()
+        if not path.startswith(('/tmp/harbor-job-',)):
+            server.transfers.append(('GET', len(data)))
+        return self.reply(200, data)
+
+    do_GET = do_PUT = do_PATCH = do_POST = do_DELETE = handle_any
+
+
+class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        shims = self.tmp / 'shims'
+        shims.mkdir()
+        for name, text in SHIMS.items():
+            (shims / name).write_text('#!/bin/bash\n' + text)
+            (shims / name).chmod(0o755)
+        self.fake = Fake(shims)
+        Thread(target=self.fake.serve_forever, daemon=True).start()
+        patcher = patch.dict(
+            os.environ,
+            {'SI_API_KEY': 'si_id.pw', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self.fake.server_close)
+        self.addCleanup(self.fake.shutdown)
+        staging = patch.object(module, 'STAGING', str(self.tmp / 'staging'))
+        staging.start()
+        self.addCleanup(staging.stop)
+
+    def environment(self, cls=module.SlashInfraEnvironment, network=None, **kwargs):
+        directory = self.tmp / 'environment'
+        directory.mkdir(exist_ok=True)
+        (directory / 'Dockerfile').write_text('FROM debian\nENV A=1\nWORKDIR /w\n')
+        environment = cls(
+            environment_dir=directory,
+            environment_name='task',
+            session_id='task__abc__env',
+            trial_paths=TrialPaths(trial_dir=self.tmp / 'trial'),
+            task_env_config=EnvironmentConfig(),
+            network_policy=network,
+            **kwargs,
+        )
+        environment._api = module._Api()
+        self.addAsyncCleanup(environment._api.aclose)
+        environment._vm = {'id': 'vm1', 'origin': self.fake.origin}
+        return environment
+
+    async def test_exec_polls_past_one_wait_and_returns_the_real_exit_code(self):
+        environment = self.environment()
+        result = await environment.exec(
+            'echo out $TOKEN $A; echo err >&2; sleep 1.3; exit 7',
+            user='malm',
+            cwd=str(self.tmp),
+            env={'TOKEN': 's3cr3t value'},
+        )
+        self.assertEqual((result.stdout, result.stderr, result.return_code), ('out s3cr3t value 1\n', 'err\n', 7))
+        # Env values can be credentials: none may appear in a URL the provider logs.
+        self.assertFalse([path for _, path, _ in self.fake.requests if 's3cr3t' in path or 's3cr3t' in unquote(path)])
+        self.assertGreaterEqual(len(self.fake.waits), 2)
+        self.assertEqual(set(self.fake.waits), {'30'})
+
+    async def test_files_over_the_limit_move_in_parts(self):
+        environment = self.environment()
+        payload = bytes(range(35))
+        source = self.tmp / 'source.bin'
+        source.write_bytes(payload)
+        target = self.tmp / 'deep' / 'target.bin'
+        with patch.object(module, 'TRANSFER_LIMIT', 10):
+            await environment.upload_file(source, str(target))
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertEqual([size for kind, size in self.fake.transfers if kind == 'PUT'], [10, 10, 10, 5])
+            self.fake.transfers.clear()
+            fetched = self.tmp / 'fetched.bin'
+            await environment.download_file(str(target), fetched)
+            self.assertEqual(fetched.read_bytes(), payload)
+            self.assertEqual([size for kind, size in self.fake.transfers if kind == 'GET'], [10, 10, 10, 5])
+
+    async def test_find_and_kill_by_label_and_id(self):
+        self.fake.vms['a1'] = {'id': 'a1', 'labels': {'x': '1', 'y': '2'}}
+        self.fake.vms['b2'] = {'id': 'b2', 'labels': {'x': '1'}}
+        self.assertEqual(
+            await module.find_by_labels({'x': '1', 'y': '2'}),
+            [{'sandbox_id': 'a1', 'labels': {'x': '1', 'y': '2'}}],
+        )
+        self.assertEqual([vm['sandbox_id'] for vm in await module.find_by_labels({'x': '1'})], ['a1', 'b2'])
+        self.assertEqual(await module.find_by_labels({'x': '9'}), [])
+        self.assertEqual(await module.find_by_id('b2'), {'sandbox_id': 'b2', 'labels': {'x': '1'}})
+        self.assertIsNone(await module.find_by_id('gone'))
+        self.assertTrue(await module.kill_by_id('a1'))
+        self.assertNotIn('a1', self.fake.vms)
+        self.assertTrue(await module.kill_by_id('a1'))  # 404 means already gone
+
+    async def test_create_carries_labels_ttl_egress_and_the_model_host_rule_only(self):
+        self.fake.secrets['model-key'] = {'id': 'sec_7', 'name': 'model-key'}
+        environment = self.environment(
+            module.Environment,
+            network=NetworkPolicy(network_mode=NetworkMode.ALLOWLIST, allowed_hosts=['github.com']),
+            malm_provider={
+                'sandbox_timeout_sec': 600,
+                'labels': {'malm.attempt': 'a1'},
+                'model_secret': {'name': 'model-key', 'host': 'api.example.com', 'header': 'Authorization', 'prefix': 'Bearer '},
+            },
+        )
+        environment._injections = await environment._model_key_rules()
+        await environment._create_vm(
+            snapshot='harbor-snap',
+            labels=environment._vm_labels(),
+            ttl_sec=environment._vm_ttl_sec(),
+            egress=environment._egress(),
+            injections=environment._injections,
+        )
+        self.assertEqual(
+            self.fake.created,
+            [
+                {
+                    'labels': {
+                        'malm.attempt': 'a1',
+                        'environment_name': 'task',
+                        'session_id': 'task__abc__env',
+                        'malm_managed': 'true',
+                        'malm_sandbox_provider': 'slashinfra',
+                    },
+                    'ttl_s': 600,
+                    'memory_mib': 2048,
+                    'snapshot': 'harbor-snap',
+                    'egress': {'filtering': True, 'allowed_domains': ['github.com', 'api.example.com']},
+                    'secret_injections': [
+                        {
+                            'domain': 'api.example.com',
+                            'secret_id': 'sec_7',
+                            'header': 'authorization',
+                            'value_prefix': 'Bearer ',
+                            'value_format': 'raw',
+                        }
+                    ],
+                }
+            ],
+        )
+        self.assertNotIn('sk-live', json.dumps([self.fake.created, [r[1] for r in self.fake.requests]]))
+
+    async def test_secret_store_finds_by_list_and_create_twice_updates(self):
+        store = module.secret_store
+        self.assertIsNone(await asyncio.to_thread(store.get, 'k1'))
+        first = await asyncio.to_thread(store.create, 'k1', 'v1', {'a': 1})
+        second = await asyncio.to_thread(store.create, 'k1', 'v2', {'a': 2})
+        self.assertEqual((second['secret_id'], second['version']), (first['secret_id'], 2))
+        self.assertEqual(
+            await asyncio.to_thread(store.get, 'k1'),
+            {'name': 'k1', 'secret_id': first['secret_id'], 'metadata': {'a': 2}},
+        )
+
+    async def test_no_network_blocks_everything_and_injects_nothing(self):
+        environment = self.environment(
+            module.Environment,
+            network=NetworkPolicy(network_mode=NetworkMode.NO_NETWORK),
+            malm_provider={'model_secret': {'name': 'k', 'host': 'api.example.com', 'header': 'x-api-key'}},
+        )
+        self.assertEqual(await environment._model_key_rules(), [])
+        self.assertEqual(environment._egress(), {'filtering': True, 'allowed_domains': []})
+
+    async def test_token_requests_carry_basic_client_id_and_secret(self):
+        await module.kill_by_id('vm1')
+        expected = 'Basic ' + base64.b64encode(b'id:pw').decode()
+        self.assertEqual(
+            self.fake.token_requests[0], (expected, 'application/x-www-form-urlencoded')
+        )
+
+    async def test_key_without_a_dot_is_rejected_before_any_request(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'nodotsecret'}):
+            with self.assertRaises(settings.ProviderKeyRejected) as raised:
+                await module.kill_by_id('vm1')
+        self.assertNotIn('nodotsecret', str(raised.exception))
+        self.assertEqual(self.fake.token_requests, [])
+
+    async def test_rejected_key_and_full_account_raise_typed_errors(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'si_other.wrong'}):
+            with self.assertRaises(settings.ProviderKeyRejected) as raised:
+                await module.kill_by_id('vm1')
+        self.assertNotIn('wrong', str(raised.exception))
+        self.fake.full = True
+        environment = self.environment()
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
+            await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+
+    async def test_directory_download_skips_links_and_special_files_and_lists_them(self):
+        environment = self.environment()
+        source = self.tmp / 'workspace'
+        (source / 'bin').mkdir(parents=True)
+        (source / 'report.md').write_text('output')
+        os.link(source / 'report.md', source / 'same.md')
+        os.symlink('/usr/bin/python3', source / 'bin' / 'python')
+        os.link(source / 'bin' / 'python', source / 'bin' / 'python3', follow_symlinks=False)
+        os.symlink('../../outside', source / 'escape')
+        os.mkfifo(source / 'pipe')
+        target = self.tmp / 'copy'
+        await environment.download_dir(str(source), target)
+        self.assertEqual(
+            sorted(path.relative_to(target).as_posix() for path in target.rglob('*')),
+            ['bin', 'report.md', 'same.md'],
+        )
+        self.assertEqual((target / 'same.md').read_text(), 'output')
+        self.assertEqual(
+            json.loads((self.tmp / 'copy.skipped.json').read_text()),
+            ['bin/python', 'bin/python3', 'escape', 'pipe'],
+        )
+        self.assertEqual(list((self.tmp / 'staging').iterdir()), [])
+
+    async def test_failed_directory_download_removes_the_remote_tar(self):
+        environment = self.environment()
+        source = self.tmp / 'workspace'
+        source.mkdir()
+        with patch.object(module.tarfile, 'open', side_effect=module.tarfile.ReadError('broken')):
+            with self.assertRaises(module.tarfile.ReadError):
+                await environment.download_dir(str(source), self.tmp / 'copy')
+        self.assertEqual(list((self.tmp / 'staging').iterdir()), [])
+
+    async def test_repeatable_requests_survive_transient_errors_and_creates_are_sent_once(self):
+        environment = self.environment()
+        self.fake.failures = [('POST', 'arg=wait', 503), ('GET', '/code', 429), ('GET', '/stdout', None)]
+        with patch.object(module, 'RETRY_MAX_SEC', 0):
+            result = await environment.exec('echo out', cwd=str(self.tmp))
+            self.assertEqual((result.stdout, result.return_code, self.fake.failures), ('out\n', 0, []))
+            self.fake.vms['a1'] = {'id': 'a1', 'labels': {}}
+            self.fake.failures = [('DELETE', '/svms/a1', 503)]
+            self.assertTrue(await module.kill_by_id('a1'))
+            self.assertNotIn('a1', self.fake.vms)
+            self.fake.failures = [('GET', '/svms/b2', 503)] * 9
+            with self.assertRaisesRegex(settings.ProviderError, '503'):
+                await module.find_by_id('b2')
+            self.assertEqual(len(self.fake.failures), 9 - module.REQUEST_TRIES)
+            self.fake.failures = [('POST', '/svms', 503)]
+            with self.assertRaisesRegex(settings.ProviderError, '503'):
+                await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+        self.assertEqual(self.fake.created, [])
+
+    async def test_build_vm_carries_the_attempt_labels(self):
+        environment = self.environment(module.Environment, malm_provider={'labels': {'malm.attempt': 'a1'}})
+        environment._steps = []
+        name = await environment._ensure_snapshot(False)
+        self.assertEqual(self.fake.snapshots, {name: ['ready']})
+        self.assertEqual(
+            self.fake.created[0]['labels'],
+            {
+                'malm.attempt': 'a1',
+                'harbor_build': 'true',
+                'malm_managed': 'true',
+                'malm_sandbox_provider': 'slashinfra',
+            },
+        )
+        self.assertEqual(self.fake.vms, {})
+
+    async def test_snapshot_limit_is_a_quota_error_and_a_taken_name_is_reused(self):
+        environment = self.environment()
+        environment._steps = []
+        self.fake.capture_code = 'snapshot_limit'
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'no snapshot left'):
+            await environment._ensure_snapshot(False)
+        self.assertEqual(self.fake.vms, {})
+        self.fake.capture_code = 'name_taken'
+        name = environment._snapshot_name
+
+        async def captured_meanwhile():
+            self.fake.snapshots[name] = ['ready']
+
+        with patch.object(environment, '_replay_dockerfile', captured_meanwhile):
+            self.assertEqual(await environment._ensure_snapshot(False), name)
+
+    async def test_a_snapshot_still_being_captured_is_awaited(self):
+        environment = self.environment()
+        states = self.fake.snapshots[environment._snapshot_name] = ['creating', 'creating', 'ready']
+        await environment._ensure_snapshot(False)
+        self.assertEqual((states, self.fake.created), (['ready'], []))
+
+
+if __name__ == '__main__':
+    unittest.main()

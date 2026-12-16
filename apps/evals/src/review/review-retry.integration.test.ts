@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -277,5 +277,40 @@ test('a multi-expectation reviewer that quotes the plan login has it redacted fr
       leaked: JSON.stringify(result).includes(accessToken),
       redacted: JSON.stringify(result).includes('[REDACTED]'),
     }).toStrictEqual({ status: 'completed', leaked: false, redacted: true });
+  });
+});
+
+test('a reviewer log that names the plan login has its token and account id redacted', async () => {
+  await withFixture(async (fixture) => {
+    const accessToken = 'access-token-sentinel-' + 'a'.repeat(40);
+    const accountId = '00000000-0000-4000-8000-00000000acc7';
+    const planLogin = join(fixture.directory, 'auth.json');
+    await writeFile(
+      planLogin,
+      JSON.stringify({
+        auth_mode: 'chatgpt',
+        tokens: { access_token: accessToken, account_id: accountId },
+      }),
+    );
+    await executeReviews(await selectTrial(fixture), {
+      environment,
+      runtime,
+      planLogin,
+      execute: () =>
+        Promise.resolve({
+          status: 'completed' as const,
+          output: JSON.stringify(submitted(1)),
+          usage: {},
+          logs: [`request account ${accountId} bearer ${accessToken} sent`],
+          error: null,
+        }),
+    });
+    const files = await readdir(fixture.directory, { recursive: true });
+    const logs = await Promise.all(
+      files
+        .filter((path) => path.endsWith('reviewer.log'))
+        .map((path) => readFile(join(fixture.directory, path), 'utf8')),
+    );
+    expect(logs).toStrictEqual(['request account [REDACTED] bearer [REDACTED] sent']);
   });
 });

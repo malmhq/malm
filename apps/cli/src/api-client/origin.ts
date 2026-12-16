@@ -11,6 +11,30 @@ export const originRequired = () =>
     exitCode: 2,
   });
 
+/**
+ * localhost, 127.0.0.1 and [::1] with the same scheme and port name one server.
+ * Only a match against the record may rewrite an origin: resolveOriginSource then
+ * returns the recorded spelling, so the local key is sent where `server up` published.
+ */
+const sameOrigin = (a: string, b: string) => {
+  const canonical = (origin: string) => {
+    const url = new URL(origin);
+    if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+      url.hostname = '127.0.0.1';
+    }
+    return url.origin;
+  };
+  return canonical(a) === canonical(b);
+};
+
+const parsedLoopback = (value: string) => {
+  try {
+    return apiOrigin(value, true);
+  } catch {
+    return undefined;
+  }
+};
+
 export type OriginSelection = {
   apiOrigin?: string | undefined;
   allowLoopbackHttp: boolean;
@@ -106,6 +130,12 @@ const readableLocalServer = async () => {
   }
 };
 
+/** The recorded origin for callers holding an explicit origin: a broken record just means no match. */
+const readableLocalOrigin = async (): Promise<string | undefined> => {
+  const state = await readableLocalServer();
+  return state === undefined ? undefined : parsedLoopback(state.origin);
+};
+
 /**
  * The recorded local server's origin when Malm may use it without being told:
  * undefined with no record, an error when the record is not ready or unreadable.
@@ -134,6 +164,12 @@ export const resolveOriginSource = async (
 ): Promise<{ origin: string; fromLocalRecord: boolean }> => {
   const requested = selection.apiOrigin ?? process.env['MALM_API_ORIGIN'];
   if (requested !== undefined) {
+    // The recorded local server's own origin, in any loopback spelling, resolves to the record's spelling.
+    const recorded = await readableLocalOrigin();
+    const named = parsedLoopback(requested);
+    if (recorded !== undefined && named !== undefined && sameOrigin(named, recorded)) {
+      return { origin: recorded, fromLocalRecord: false };
+    }
     // Setting MALM_API_ORIGIN is an explicit choice, so it may name a literal loopback http origin.
     const fromEnvironment = selection.apiOrigin === undefined;
     return {

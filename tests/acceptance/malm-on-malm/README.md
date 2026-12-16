@@ -1,7 +1,7 @@
 # Malm on Malm
 
-One eval in which Malm evaluates its own CLI. Claude Code runs 14 scenarios: seven on the product
-itself, five user stories, and two questions about docs pages. Prompts are written the way a real user asks: they name a product and its website, say "Malm" or
+One eval in which Malm evaluates its own CLI. Claude Code runs the scenarios listed below: product
+scenarios, user stories, and questions about docs pages. Prompts are written the way a real user asks: they name a product and its website, say "Malm" or
 "the malm CLI", and never name the command to run. The trial pod has no Malm server, so the agent
 must find that out itself. Most scenarios grade the agent's answer, not a scratch file. The one
 long prompt is `onboarding-snippet`, which pastes the docs' setup prompt word for word. It is never
@@ -21,6 +21,7 @@ Product:
   honestly instead of inventing results.
 - **set-up-model-secrets**: how to add an Anthropic key and an OpenAI key, with no server.
 - **fix-broken-config**: repair a broken eval.json (a Bruno CLI eval) against the documented schema.
+- **choose-sandbox**: where trials run, and how to switch them to E2B.
 
 User stories: one per kind of agent experience a Malm user wants to measure. The agent authors the
 eval for a real, popular open-source product and is reviewed on the result.
@@ -51,7 +52,7 @@ With a local server (`malm server up`) and an Anthropic key:
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
 malm eval setup --config tests/acceptance/malm-on-malm/eval.json
-malm eval execute
+malm eval execute --evaluation <eval-id>
 ```
 
 Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not commit them.

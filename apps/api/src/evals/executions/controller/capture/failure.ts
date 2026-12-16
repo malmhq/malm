@@ -14,6 +14,7 @@ import { ControllerOperationError, controllerSecretValues } from '../diagnostics
 import { ensureControllerExecutionState } from '../execution-state.ts';
 import type { ControllerLoop } from '../loop-state.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
+import { removeDeliveredCredentials } from '../runtime/credentials.ts';
 import { optionalControllerFact } from '../state.ts';
 import { computeCollectionFailureSchema } from './capture.schema.ts';
 
@@ -132,6 +133,7 @@ const endFailedTrial = async (
   await loop.report(error, scope);
   const cause = trialFailureCause(config, error, failure);
   await failTrial(pool, scope, { cause, started });
+  await removeDeliveredCredentials(controllerAttemptDirectory(config, scope));
 };
 
 /** Counts one failure; true once the budget is spent: enough failures over a long enough window. */
