@@ -162,8 +162,9 @@ async def run(request):
     registry = load_registry()
     module = registry.load_provider(provider)
     if not getattr(module, 'can_find_and_delete', True):
-        # Harbor's driver can release a sandbox but Malm cannot look for or confirm one.
-        return {'unverified': True}
+        raise registry.load_settings().ProviderError(
+            f'The {provider} sandbox provider is not supported by this runtime for find or stop.'
+        )
     configure_key(module, read_key(request))
     if action == 'find':
         return await provider_find(request, module)

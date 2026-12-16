@@ -29,13 +29,17 @@ def _entry(name):
 def _load_class(name):
     entry = _entry(name)
     try:
-        return getattr(importlib.import_module(entry.module), entry.class_name)
+        loaded = importlib.import_module(entry.module)
     except ImportError as error:
+        # Only the provider's own SDK being absent is a missing SDK; a broken Harbor import must surface.
+        if not isinstance(error, ModuleNotFoundError) or (error.name or 'harbor').split('.')[0] == 'harbor':
+            raise
         extra = f'harbor[{entry.pip_extra}]' if entry.pip_extra else 'harbor'
         raise shared.ProviderSdkMissing(
             f"The {name} sandbox provider's SDK is not installed in this runtime. "
             f"Add '{extra}==0.22.0' to the controller image's pip install and rebuild it."
         ) from error
+    return getattr(loaded, entry.class_name)
 
 
 def load_generic(name):
