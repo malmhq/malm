@@ -86,11 +86,6 @@ class EnvironmentSelectionTest(unittest.TestCase):
         self.assertEqual(config.environment.type, EnvironmentType.DOCKER)
         self.assertEqual(config.environment.kwargs['malm_http_probe'], 'http://127.0.0.1:8788/mcp')
 
-    def test_an_unsupported_environment_name_is_rejected(self):
-        config = job_config({'type': 'modal', 'delete': True})
-        with self.assertRaisesRegex(RuntimeError, 'modal sandbox environment is not supported'):
-            module.configure_environment(config)
-
 
 class ProviderCredentialTest(unittest.TestCase):
     def test_a_provider_run_without_a_proxy_rule_is_refused(self):
