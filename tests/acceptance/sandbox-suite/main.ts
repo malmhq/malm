@@ -28,7 +28,7 @@ import {
   useSandbox,
   type MalmLoop,
 } from './malm.ts';
-import { keyDigest, sandboxProbe } from './sandbox-probe.ts';
+import { hasProbe, keyDigest, sandboxProbe } from './sandbox-probe.ts';
 import {
   modelKeyEnv,
   parseSuiteArguments,
@@ -92,8 +92,8 @@ type SuiteRequest = {
   readonly sandbox: Sandbox;
   readonly checks: readonly SuiteCheck[];
   readonly modelKey: string;
-  /** The provider API key, when the chosen sandbox needs one; null for Docker. */
-  readonly providerKey: string | null;
+  /** The variables the chosen sandbox's profile names, by name; empty for Docker. */
+  readonly credentials: Readonly<Record<string, string>>;
 };
 
 const readModelKey = (keys: SuiteKeys): string => {
@@ -112,7 +112,7 @@ const nextStep = (runDirectory: string, failed: boolean): string =>
 const runSuite = async (request: SuiteRequest): Promise<number> => {
   // A project of its own, so this run's server never shares containers with another Malm server.
   process.env['MALM_COMPOSE_PROJECT'] = `malm-suite-${randomBytes(4).toString('hex')}`;
-  const { options, sandbox, checks, modelKey, providerKey } = request;
+  const { options, sandbox, checks, modelKey, credentials } = request;
   const loaded = await loadSuiteEvals(canaryDirectory);
   const runDirectory = await createSuiteDirectory(options.output);
   const home = await mkdtemp(join(tmpdir(), 'malm-sandbox-suite-home-'));
@@ -162,24 +162,24 @@ const runSuite = async (request: SuiteRequest): Promise<number> => {
     const loop: MalmLoop = { ...baseLoop, apiKey: await readApiKey(home) };
     await addModelProvider(loop, modelKey);
     const secret = providerSecretName(sandbox);
-    if (secret !== null && sandbox.providerKeyEnv !== null && providerKey !== null) {
-      await addSandboxSecret(loop, {
-        name: secret,
-        keyEnv: sandbox.providerKeyEnv,
-        key: providerKey,
-      });
+    if (secret !== null) {
+      await addSandboxSecret(loop, { name: secret, variables: credentials });
     }
     await useSandbox(loop, sandbox.name, secret);
     const evals = await prepareEvals(loaded, runDirectory);
     const rows = await executeChecks({
       loop,
       sandbox,
-      probe: sandboxProbe(sandbox, { cwd: repoRoot, providerKey }),
+      probe: sandboxProbe(sandbox, {
+        cwd: repoRoot,
+        providerKey: Object.values(credentials)[0] ?? null,
+      }),
       checks,
       evals,
       runDirectory,
       modelKeyDigest: keyDigest(modelKey),
       startedExecutions: new Set(),
+      passingRelease: { value: null },
       signal: abort.signal,
       notify: writeOut,
     });
@@ -222,6 +222,12 @@ const main = async (): Promise<number> => {
     return 2;
   }
   const sandbox = selected.sandbox;
+  if (!hasProbe(sandbox)) {
+    writeError(
+      `The suite has no probe module for ${sandbox.name}, so it cannot list or inspect that provider's sandboxes.`,
+    );
+    return 2;
+  }
   const checks = suiteChecks(sandbox);
   const required = requiredKeyNames(sandbox);
   const keys = await resolveSuiteKeys(repoRoot, process.env);
@@ -248,7 +254,12 @@ const main = async (): Promise<number> => {
     sandbox,
     checks,
     modelKey: readModelKey(keys),
-    providerKey: sandbox.providerKeyEnv === null ? null : (keys[sandbox.providerKeyEnv] ?? null),
+    credentials: Object.fromEntries(
+      sandbox.credentials.flatMap(({ name }) => {
+        const value = keys[name];
+        return value === undefined ? [] : [[name, value]];
+      }),
+    ),
   });
 };
 

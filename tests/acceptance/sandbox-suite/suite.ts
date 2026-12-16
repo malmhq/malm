@@ -3,11 +3,18 @@
  * a check result reads. Everything here is pure, so the plan mode and the unit
  * tests exercise the same selection and result logic the real suite uses.
  *
- * Issue #144 step 3. Docker, E2B and SlashInfra are the sandboxes this suite
- * drives: Docker's are containers on this machine, and a hosted provider's are
- * listed and inspected through its own API. Malm offers no other sandbox.
+ * Issue #144 step 3. The suite takes any provider in the sandbox profile table
+ * and reads each expected answer from that profile's facts, never from its name.
  */
 import { parseArgs } from 'node:util';
+
+import {
+  isSandboxProvider,
+  sandboxProfile,
+  sandboxProfiles,
+  sandboxProviderList,
+  type SandboxProfile,
+} from '@malm/contracts';
 
 /** The one model key the suite reads from the repo `.env`; it never reaches a trial. */
 export const modelKeyEnv = 'ANTHROPIC_API_KEY_DUC';
@@ -27,9 +34,15 @@ export const trialContainerLabel = 'com.malm.evaluation-run';
  */
 export const providerExecutionLabel = 'malm.io/execution';
 
-/** The only names the suite may read from the repo `.env` or the environment. */
-export const suiteKeyNames = [modelKeyEnv, 'E2B_API_KEY', 'SLASH_INFRA_API_KEY'] as const;
-export type SuiteKeyName = (typeof suiteKeyNames)[number];
+/** The only names the suite may read from the repo `.env` or the environment: the model key and every profile's variables. */
+export const suiteKeyNames: readonly string[] = [
+  ...new Set([
+    modelKeyEnv,
+    ...Object.values(sandboxProfiles).flatMap((profile) =>
+      profile.credentials.map((credential) => credential.name),
+    ),
+  ]),
+];
 
 /**
  * Where the model key is expected while a trial runs. `absent` is the provider
@@ -38,57 +51,37 @@ export type SuiteKeyName = (typeof suiteKeyNames)[number];
  */
 export type ModelKeyExpectation = 'absent' | 'present';
 
-export type Sandbox = {
-  readonly name: string;
-  /** The provider API key this sandbox needs. */
-  readonly providerKeyEnv: SuiteKeyName | null;
-  readonly modelKey: ModelKeyExpectation;
-  readonly modelKeyReason: string;
-};
+export type Sandbox = SandboxProfile;
 
-export const sandboxes: readonly Sandbox[] = [
-  {
-    name: 'docker',
-    providerKeyEnv: null,
-    modelKey: 'present',
-    modelKeyReason:
-      'Local Docker has no model proxy, so Malm delivers the key into the trial container and the check proves delivery.',
-  },
-  {
-    name: 'e2b',
-    providerKeyEnv: 'E2B_API_KEY',
-    modelKey: 'absent',
-    modelKeyReason: 'The provider proxy adds the key to model calls, so the sandbox holds nothing.',
-  },
-  {
-    name: 'slashinfra',
-    providerKeyEnv: 'SLASH_INFRA_API_KEY',
-    modelKey: 'absent',
-    modelKeyReason: 'The header proxy adds the key to model calls, so the sandbox holds nothing.',
-  },
-];
+export const modelKeyExpectation = (sandbox: Sandbox): ModelKeyExpectation =>
+  sandbox.keepsKeyOut ? 'absent' : 'present';
 
-const sandboxNames = () => sandboxes.map((sandbox) => sandbox.name).join(', ');
+export const modelKeyReason = (sandbox: Sandbox): string =>
+  sandbox.keepsKeyOut
+    ? 'The provider proxy adds the key to model calls, so the sandbox holds nothing.'
+    : 'The provider cannot keep the key out, so Malm delivers it into the sandbox and the check proves delivery.';
 
 type SandboxSelection =
   | { readonly ok: true; readonly sandbox: Sandbox }
   | { readonly ok: false; readonly message: string };
 
-export const selectSandbox = (name: string): SandboxSelection => {
-  const sandbox = sandboxes.find((entry) => entry.name === name);
-  if (sandbox === undefined) {
-    return { ok: false, message: `Unknown sandbox "${name}". Supported: ${sandboxNames()}.` };
-  }
-  return { ok: true, sandbox };
-};
+export const selectSandbox = (name: string): SandboxSelection =>
+  isSandboxProvider(name)
+    ? { ok: true, sandbox: sandboxProfile(name) }
+    : {
+        ok: false,
+        message: `Unknown sandbox "${name}". Supported: ${sandboxProviderList()}.`,
+      };
 
-/** The keys a run of this sandbox needs, in the only names the suite maps. */
-export const requiredKeyNames = (sandbox: Sandbox): readonly SuiteKeyName[] =>
-  sandbox.providerKeyEnv === null ? [modelKeyEnv] : [modelKeyEnv, sandbox.providerKeyEnv];
+/** The keys a run of this sandbox needs: the model key and every variable its profile names. */
+export const requiredKeyNames = (sandbox: Sandbox): readonly string[] => [
+  modelKeyEnv,
+  ...sandbox.credentials.map((credential) => credential.name),
+];
 
-/** The sandbox secret name the suite stores a provider's key under; never the key itself. */
+/** The sandbox secret name the suite stores a provider's variables under; never a value. */
 export const providerSecretName = (sandbox: Sandbox): string | null =>
-  sandbox.providerKeyEnv === null ? null : sandbox.name;
+  sandbox.credentials.length === 0 ? null : sandbox.name;
 
 export type SuiteOptions = {
   readonly sandbox: string;
@@ -104,7 +97,7 @@ type ParsedArguments =
 
 export const usageText = `Usage: pnpm suite:sandbox --sandbox <name> [--plan] [--timeout <seconds>] [--output <directory>]
 
-Runs the shared sandbox checks with one command. Supported: docker, e2b, slashinfra.
+Runs the shared sandbox checks with one command. Supported: ${sandboxProviderList()}.
 
   --plan      Print the sandbox, keys and checks without starting a server
   --timeout   Bound each execution watch in seconds (default ${String(defaultTimeoutSeconds)})
@@ -252,7 +245,7 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     id: 'model-key',
     label: 'model key',
     evalName: null,
-    expected: `${sandbox.modelKey} in the sandbox`,
+    expected: `${modelKeyExpectation(sandbox)} in the sandbox`,
   },
   {
     id: 'evidence',
@@ -264,7 +257,9 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
     id: 'leftovers',
     label: 'nothing left running',
     evalName: null,
-    expected: 'no trial, reviewer or child sandboxes',
+    expected: sandbox.canFindAndDelete
+      ? 'no trial, reviewer or child sandboxes'
+      : 'unverified: Malm cannot search this provider, so the status reports "released, unverified"',
   },
 ];
 
@@ -282,6 +277,8 @@ export type Observation = {
   readonly analysisState: string | null;
   /** Grade of each review in the passing trial's downloaded grade files. */
   readonly reviewGrades: readonly string[] | null;
+  /** The `resource_release` the passing trial's status output ended with. */
+  readonly resourceRelease: string | null;
 };
 
 export const emptyObservation = (): Observation => ({
@@ -293,6 +290,7 @@ export const emptyObservation = (): Observation => ({
   attemptsSeen: null,
   analysisState: null,
   reviewGrades: null,
+  resourceRelease: null,
 });
 
 const resultsVerdict = (observed: Observation, expectedExit: number): Verdict =>
@@ -303,7 +301,7 @@ const keyVerdict = (observed: Observation, sandbox: Sandbox): Verdict => {
   if (observed.modelKeyFound === null) {
     return 'bad';
   }
-  return observed.modelKeyFound === (sandbox.modelKey === 'present') ? 'ok' : 'bad';
+  return observed.modelKeyFound === (modelKeyExpectation(sandbox) === 'present') ? 'ok' : 'bad';
 };
 /** Two attempts: the one the stop interrupted, and the single rerun that finished. */
 const rerunVerdict = (observed: Observation): Verdict =>
@@ -314,8 +312,15 @@ const reviewVerdict = (observed: Observation): Verdict =>
   observed.reviewGrades?.length === 1 && observed.reviewGrades[0] === 'passed' ? 'ok' : 'bad';
 const analysisVerdict = (observed: Observation): Verdict =>
   observed.analysisState === 'completed' ? 'ok' : 'bad';
-const leftoverVerdict = (observed: Observation): Verdict =>
-  observed.leftoverSandboxes === 0 ? 'ok' : 'bad';
+/** A provider Malm cannot search is never reported clean: the status must say "released, unverified". */
+const leftoverVerdict = (observed: Observation, sandbox: Sandbox): Verdict =>
+  (
+    sandbox.canFindAndDelete
+      ? observed.leftoverSandboxes === 0
+      : observed.resourceRelease === 'released_unverified'
+  )
+    ? 'ok'
+    : 'bad';
 
 const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) => Verdict> = {
   passing: (observed) => resultsVerdict(observed, 0),
@@ -327,7 +332,7 @@ const verdicts: Record<SuiteCheckId, (observed: Observation, sandbox: Sandbox) =
   rerun: (observed) => rerunVerdict(observed),
   'model-key': (observed, sandbox) => keyVerdict(observed, sandbox),
   evidence: (observed) => evidenceVerdict(observed),
-  leftovers: (observed) => leftoverVerdict(observed),
+  leftovers: (observed, sandbox) => leftoverVerdict(observed, sandbox),
 };
 
 export const verdictFor = (check: SuiteCheck, observed: Observation, sandbox: Sandbox): Verdict =>
@@ -365,6 +370,11 @@ export const describeEvidence = (problems: readonly string[] | null): string => 
   return problems.length === 0 ? 'every file present' : problems.join('; ');
 };
 
+export const describeRelease = (release: string | null): string =>
+  release === 'released_unverified'
+    ? 'released, unverified (the provider cannot be searched)'
+    : `${release ?? 'not observed'}, expected released_unverified`;
+
 export const describeLeftovers = (count: number | null): string => {
   if (count === null) {
     return 'not checked';
@@ -387,7 +397,7 @@ export const planLines = (
 ): readonly string[] => [
   'Shared sandbox suite (issue #144 step 3)',
   `Sandbox        ${sandbox.name}`,
-  `Model key      ${sandbox.modelKey} in the sandbox: ${sandbox.modelKeyReason}`,
+  `Model key      ${modelKeyExpectation(sandbox)} in the sandbox: ${modelKeyReason(sandbox)}`,
   `Keys           ${keys.map((key) => `${key.name} (${key.present ? 'found' : 'missing'})`).join(', ')}`,
   'Checks',
   ...checks.map(

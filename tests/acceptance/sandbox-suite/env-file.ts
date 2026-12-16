@@ -1,5 +1,5 @@
 /**
- * The suite reads only its own three key names, from the environment first and
+ * The suite reads only its own key names, from the environment first and
  * the repo `.env` second. Values stay in memory: they are passed to the one
  * command that needs them and never printed.
  */
@@ -7,9 +7,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { suiteKeyNames, type SuiteKeyName } from './suite.ts';
+import { suiteKeyNames } from './suite.ts';
 
-export type SuiteKeys = Partial<Record<SuiteKeyName, string>>;
+export type SuiteKeys = Partial<Record<string, string>>;
 
 const unquote = (value: string): string => {
   if (value.length < 2) {
