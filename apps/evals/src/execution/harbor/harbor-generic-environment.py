@@ -46,6 +46,10 @@ def load_generic(name):
     base = _load_class(name)
 
     class Environment(base):
+        # Drivers that build the Dockerfile get Malm's runtime definition, which already carries the agent;
+        # Malm's version check replaces Harbor's network install. Prebuilt-image-only drivers cannot take it.
+        prepared_agent_image = True
+
         def __init__(self, *args, malm_provider=None, **kwargs):
             self._malm_settings = shared.read_provider_settings(malm_provider)
             super().__init__(*args, **kwargs)
