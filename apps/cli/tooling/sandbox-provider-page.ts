@@ -67,8 +67,9 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
   ];
 };
 
-const keptOutWarning = [
-  'This provider keeps the model key out of the sandbox, Malm caps a sandbox lifetime on it and can find and delete a leftover one.',
+/** The no-warning case, stated from the same facts `sandboxFactWarnings` reads. */
+const keptOutWarning = (profile: SandboxProfile): string[] => [
+  `Malm has no warning for this provider: it keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
   '',
   'Malm copies your model key into the provider’s own secret store before the first run. A provider caps a project’s secrets, and a full project fails the run with `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.',
 ];
@@ -81,7 +82,9 @@ const dockerWarning = [
 const warningsSection = (profile: SandboxProfile, warnings: readonly string[]): string[] => [
   '## What Malm warns about',
   '',
-  ...(warnings.length === 0 ? keptOutWarning : warnings.map((warning) => `- ${mdxText(warning)}`)),
+  ...(warnings.length === 0
+    ? keptOutWarning(profile)
+    : warnings.map((warning) => `- ${mdxText(warning)}`)),
   ...(profile.local ? dockerWarning : []),
   '',
 ];
@@ -127,14 +130,16 @@ export const renderSandboxProviderPage = (provider: SandboxProvider): string => 
     lines.push(
       '## Create at the provider',
       '',
-      'Export each variable in your own terminal; Malm never needs you to paste a value into a command.',
+      'Export each variable in your own terminal.',
       '',
       ...table(
         ['Variable', 'What it is', 'Create it at', 'Format'],
         profile.credentials.map((credential) => [
           code(credential.name),
           mdxText(credential.description),
-          `[Create the key](${credential.createAt})`,
+          credential.createAt.startsWith('https://')
+            ? `[Create the key](${credential.createAt})`
+            : mdxText(credential.createAt),
           credential.shape === null ? 'No documented format.' : shapeWords(credential.name),
         ]),
       ),
