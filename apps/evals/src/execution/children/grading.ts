@@ -13,7 +13,7 @@ import { atomicFile } from '../../storage/io/atomic-file.ts';
 import { reader } from '../../supervision/capture/files.ts';
 import { localReviewScratch, localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
-import { judgeAssignedTrials } from '../../review/assigned/execute.ts';
+import { reviewAssignedTrials } from '../../review/assigned/execute.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { executeProviderReview } from '../review/provider/execute.ts';
 import { prepareReviewRuntime, reviewRuntimeRecipe } from '../review/runtime/prepare-runtime.ts';
@@ -21,15 +21,17 @@ import {
   addKeptFiles,
   assertFilesUnchanged,
   copyObservation,
-  keepJudgeState,
+  keepReviewState,
   sealedGrade,
   singleRevision,
   type FileEntry,
   type Input,
   type Source,
 } from './saved-grading-evidence.ts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
-type JudgeInput = Extract<Input, { protocol: 'controller_saved_judge_v1' }>;
+type ReviewInput = Extract<Input, { protocol: 'controller_saved_judge_v1' }>;
 type Attempt = NonNullable<Input['source']['attempts'][number]>;
 
 const loadInvocation = async (reviewing: boolean) => {
@@ -39,7 +41,7 @@ const loadInvocation = async (reviewing: boolean) => {
   );
   const input = controllerSavedRuntimeInvocationSchema.parse(parseJson(text));
   if (reviewing !== (input.protocol === 'controller_saved_judge_v1')) {
-    throw new Error('Saved action requires its matching sealed entry and isolation profile.');
+    throw new EvaluationError(childFailures.savedActionEntryMissing);
   }
   return input;
 };
@@ -57,7 +59,7 @@ const abortOnSignals = () => {
 
 // A local container reads its API key from the agent's own variable; a plan reviewer has
 // none and reads its mounted login. No forwarder binds either.
-const reviewerRoute = (input: JudgeInput) => {
+const reviewerRoute = (input: ReviewInput) => {
   const keyEnv = evalAgentCredentialEnv(input.reviewer);
   const local = input.model_key !== undefined || input.plan_login_file !== undefined;
   const environment = !local
@@ -84,7 +86,7 @@ const reviewerRoute = (input: JudgeInput) => {
 };
 
 const executeReviewJob = async (
-  input: JudgeInput,
+  input: ReviewInput,
   job: Parameters<typeof executeReview>[0],
   reviewerCapture: { uncertain: boolean },
 ) => {
@@ -109,7 +111,7 @@ const executeReviewJob = async (
 };
 
 const prepareReviewerRuntime = async (
-  input: JudgeInput,
+  input: ReviewInput,
   reviewer: Parameters<typeof reviewRuntimeRecipe>[0],
   signal: AbortSignal,
 ) => {
@@ -127,16 +129,16 @@ const prepareReviewerRuntime = async (
 };
 
 const reviewAssignedTrial = async (
-  input: JudgeInput,
+  input: ReviewInput,
   context: {
     assigned: { execution_id: string; execution_sha256: string };
     trialSha256: string;
-    judgeState: NonNullable<Attempt['judge_state']>;
+    reviewState: NonNullable<Attempt['judge_state']>;
     signal: AbortSignal;
   },
 ) => {
   const reviewerCapture = { uncertain: false };
-  const result = await judgeAssignedTrials(
+  const result = await reviewAssignedTrials(
     input.directory,
     {
       execution_id: context.assigned.execution_id,
@@ -147,7 +149,7 @@ const reviewAssignedTrial = async (
         {
           ...input.revision,
           trial_sha256: context.trialSha256,
-          source_state: context.judgeState,
+          source_state: context.reviewState,
         },
       ],
     },
@@ -159,13 +161,11 @@ const reviewAssignedTrial = async (
     },
   );
   if (reviewerCapture.uncertain) {
-    throw new Error(
-      'Reviewer transport/capture is uncertain; preserve the original workspace without publication or replay.',
-    );
+    throw new EvaluationError(childFailures.reviewerCaptureUncertain);
   }
   const state = result.states[0];
   if (result.states.length !== 1 || !state || state.trial_id !== input.revision.trial_id) {
-    throw new Error('Reviewer state differs from its assigned trial.');
+    throw new EvaluationError(childFailures.reviewerStateDiffers);
   }
   return { state, revisions: result.revisions };
 };
@@ -174,7 +174,7 @@ const frozenRecords = (input: Input, gradePath: string) => {
   const baseline = input.baseline ?? input.source;
   const attempt = input.baseline?.attempt ?? input.source.attempts[0];
   if (!attempt || baseline.files.some((file) => file.path === gradePath)) {
-    throw new Error('Saved grading requires an unused allocated grade revision.');
+    throw new EvaluationError(childFailures.gradeRevisionUnavailable);
   }
   return { baseline, attempt };
 };
@@ -183,7 +183,7 @@ const findOriginalRecords = (baseline: { files: FileEntry[] }, attempt: Attempt)
   const execution = baseline.files.find((file) => file.path === 'execution.json');
   const trial = baseline.files.find((file) => file.path === attempt.record);
   if (!execution || !trial) {
-    throw new Error('Saved grading needs the original execution and trial records.');
+    throw new EvaluationError(childFailures.savedGradingRecordsMissing);
   }
   return { execution, trial };
 };
@@ -209,12 +209,12 @@ const reviewOrGrade = async (
     return { revisions, attempt: context.attempt };
   }
   if (!context.attempt.judge_state) {
-    throw new Error('Saved reviewing needs its frozen independent-review state.');
+    throw new EvaluationError(childFailures.savedReviewStateMissing);
   }
   const reviewed = await reviewAssignedTrial(input, {
     assigned,
     trialSha256: context.trial.sha256,
-    judgeState: context.attempt.judge_state,
+    reviewState: context.attempt.judge_state,
     signal: stop.signal,
   });
   return {
@@ -240,7 +240,7 @@ const runGrading = async (input: Input, source: Source, reviewing: boolean) => {
   await assertFilesUnchanged(source, baseline.files);
   const keep = new Set<string>();
   const observationSnapshot = attempt.judge_state
-    ? await keepJudgeState(source, attempt.judge_state.path, keep)
+    ? await keepReviewState(source, attempt.judge_state.path, keep)
     : undefined;
   const files = new Map<string, FileEntry>(input.source.files.map((file) => [file.path, file]));
   if (observationSnapshot) {
@@ -266,7 +266,7 @@ const writeReply = async (
 ) => {
   const encoded = canonicalJson(toJsonValue(manifest));
   if (encoded.bytes.length > savedCheckpointLimits.metadata) {
-    throw new Error('Saved grading checkpoint exceeds its metadata allowance.');
+    throw new EvaluationError(childFailures.gradingCheckpointOversized);
   }
   const path = join(directory, 'saved-grading.json');
   await atomicFile(path, encoded.bytes);
@@ -287,7 +287,11 @@ const writeReply = async (
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new Error('Saved grading requires its credential-free profile.');
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired(
+        'Saved grading requires its credential-free profile.',
+      ),
+    );
   }
   const reviewing = process.argv[1]?.endsWith('/controller-judge.js') === true;
   const limits = await localRuntimeScope();

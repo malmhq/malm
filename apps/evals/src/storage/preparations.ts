@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
 import { v4 as randomUUID } from 'uuid';
 import { constants, type Stats } from 'node:fs';
 import { mkdir, rename, writeFile, lstat, realpath, open } from 'node:fs/promises';
@@ -23,7 +25,7 @@ const privateDirectory = async (directory: string) => {
     stat.uid !== process.getuid?.() ||
     stat.mode & 0o077
   ) {
-    throw new Error('Scoped preparation requires a canonical private owned directory.');
+    throw new EvaluationError(storageErrors.preparationDirectoryNotPrivate());
   }
 };
 const scopedOptions = (evaluationId: string, options: PreparationOptions) => {
@@ -32,7 +34,7 @@ const scopedOptions = (evaluationId: string, options: PreparationOptions) => {
     parsed.owner.evaluation_id !== evaluationId ||
     resolve(parsed.directory) !== parsed.directory
   ) {
-    throw new Error('Scoped preparation owner does not match this evaluation.');
+    throw new EvaluationError(storageErrors.preparationOwnerMismatch());
   }
   return parsed;
 };
@@ -61,7 +63,7 @@ const assertSealed = (stat: OwnerStat) => {
     (stat.mode & 0o777) !== 0o400 ||
     stat.size > 16384
   ) {
-    throw new Error('Scoped preparation ownership is not sealed.');
+    throw new EvaluationError(storageErrors.preparationOwnershipNotSealed());
   }
 };
 const readOwnerBytes = async (file: OwnerFile) => {
@@ -100,7 +102,7 @@ const verifyOwner = async (options: PreparationOptions) => {
       canonicalJson(toJsonValue(owner)).hash !==
         canonicalJson(toJsonValue({ ...options, schema_version: 1 })).hash
     ) {
-      throw new Error('Scoped preparation ownership changed.');
+      throw new EvaluationError(storageErrors.preparationOwnershipChanged());
     }
   } finally {
     await file.close();

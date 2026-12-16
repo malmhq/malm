@@ -8,7 +8,7 @@ import {
 import { chmod, cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isJsonObject, isLocalSandbox } from '@malm/contracts';
+import { isJsonObject, isLocalSandbox, InvariantError } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
 import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
@@ -162,7 +162,7 @@ const annotateAgents = (
 
 const providerJobEnvironment = (input: WriteJobInput) => {
   if (!input.provider) {
-    throw new Error('A provider job environment requires its provider settings.');
+    throw new InvariantError('A provider job environment requires its provider settings.');
   }
   // The environment type names the provider; its settings carry only what the class reads.
   return {
@@ -280,7 +280,7 @@ const modelCredentialFor = (input: WriteJobInput, trial: TrialRecord) => {
     (candidate) => candidate.trial_id === trial.trial_id && candidate.attempt === trial.attempt,
   );
   if (input.modelCredentials && !binding) {
-    throw new Error('Selected trial has no per-trial model credential binding.');
+    throw new InvariantError('Selected trial has no per-trial model credential binding.');
   }
   if (!binding) {
     return {};

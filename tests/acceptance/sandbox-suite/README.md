@@ -150,3 +150,26 @@ temporary home. It prints the run directory holding the evidence, the command
 logs and the table, plus the next step. Exit codes: `0` every check passed, `1` a
 check failed, `2` usage, an unknown provider, one with no probe module or a missing key. Plan mode is
 exempt from the missing-key check.
+
+## Fake model (no key)
+
+`fake-model.ts` is a small Anthropic `/v1/messages` server (streaming and plain)
+that scripts Claude Code from the canary prompts: `claude-cli-npm` runs
+`semver 1.2.3` once and passes, `claude-fail-call-limit` runs three commands and
+breaks its one-call limit, `claude-mcp-stdio-npm` records one thought on its MCP server and writes `answer.txt`. The in-sandbox black-box evals script their own agent from the prompt: `fake-run: `<command>`` runs one shell command and `fake-mcp: <tool> <json>` calls one MCP tool first. It is not wired into `pnpm suite:sandbox`; `pnpm test:black-box` starts it (see `tests/black-box`).
+
+Start it, then export the model origin before `malm server up`. The controller
+accepts `CONTROLLER_LOCAL_MODEL_URL` (set from `MALM_LOCAL_MODEL_URL`) only on a
+local install; a plain `http` origin without a path. It sends the stored model key to that address, so use it only for the fake.
+
+```sh
+node tests/acceptance/sandbox-suite/fake-model.ts 8787 &
+export MALM_LOCAL_MODEL_URL=http://<private-ipv4-of-this-host>:8787
+malm server up
+```
+
+Add any placeholder as the model key (the fake never checks it), then run the
+evals as usual. Use a private IPv4 address that containers can reach, not a name:
+the analyst's reviewer rejects `host.docker.internal`. On Linux that is the default bridge
+gateway (`docker network inspect bridge`); on macOS, an address of this host a container can reach.
+`tests/black-box` picks it as `support/stack.ts` does.

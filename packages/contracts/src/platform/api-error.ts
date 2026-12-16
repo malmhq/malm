@@ -11,17 +11,22 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly hint: string;
   readonly details: z.infer<typeof apiErrorResponseSchema>['error']['details'];
-  constructor(
-    status: number,
-    code: ApiErrorCode,
-    message: string,
-    recovery?: Partial<Pick<z.infer<typeof apiErrorResponseSchema>['error'], 'details' | 'hint'>>,
-  ) {
+  constructor({
+    status,
+    code,
+    message,
+    hint,
+    details,
+  }: {
+    status: number;
+    code: ApiErrorCode;
+    message: string;
+  } & Partial<Pick<z.infer<typeof apiErrorResponseSchema>['error'], 'details' | 'hint'>>) {
     super(message);
     this.status = status;
     this.code = code;
-    this.hint = recovery?.hint ?? apiRecoveryHint(status, code);
-    this.details = recovery?.details;
+    this.hint = hint ?? apiRecoveryHint(status, code);
+    this.details = details;
   }
 }
 

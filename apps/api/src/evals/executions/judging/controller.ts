@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import type { ObjectStore } from '@malm/object-storage';
 import { ApiError } from '@malm/contracts';
-import { judgeCheckpointFits } from '@malm/eval-contracts';
+import { reviewCheckpointFits } from '@malm/eval-contracts';
 import {
   readControllerResultRow,
   readControllerResultCheckpoint,
@@ -13,9 +13,9 @@ import {
   readControllerSavedCheckpoint,
 } from '../../results/controller-saved.ts';
 import { controllerSavedRequestRowSchema } from '../../results/controller-saved.schema.ts';
-import { selectJudgeSources } from './sources.ts';
+import { selectReviewSources } from './sources.ts';
 
-export const readControllerJudgeSource = async (
+export const readControllerReviewSource = async (
   client: Transaction,
   scope: ExecutionScope,
   trial: { trial_id: string; attempt: number },
@@ -45,8 +45,8 @@ export const readControllerJudgeSource = async (
 };
 
 /** Storage validation runs outside tenant transactions; admission later rechecks the parent hash. */
-export const checkControllerJudgeSource = async (
-  row: Awaited<ReturnType<typeof readControllerJudgeSource>>,
+export const checkControllerReviewSource = async (
+  row: Awaited<ReturnType<typeof readControllerReviewSource>>,
   { store, bucket }: { store: ObjectStore; bucket: string },
   signal: AbortSignal,
 ) => {
@@ -59,7 +59,7 @@ export const checkControllerJudgeSource = async (
     files: saved?.files ?? native.files,
     attempts: saved ? [saved.attempt] : native.attempts,
   };
-  const result = await selectJudgeSources({
+  const result = await selectReviewSources({
     baseline,
     trials: [row.trial],
     config: row.native.config_snapshot,
@@ -68,12 +68,12 @@ export const checkControllerJudgeSource = async (
     prefix: row.native.prefix,
     signal,
   });
-  if (!judgeCheckpointFits(baseline, 1, result.reviews)) {
-    throw new ApiError(
-      409,
-      'REVIEW_BASELINE_LIMIT',
-      'Saved evidence has insufficient judging capture capacity.',
-    );
+  if (!reviewCheckpointFits(baseline, 1, result.reviews)) {
+    throw new ApiError({
+      status: 409,
+      code: 'REVIEW_BASELINE_LIMIT',
+      message: 'Saved evidence has insufficient judging capture capacity.',
+    });
   }
   return result;
 };

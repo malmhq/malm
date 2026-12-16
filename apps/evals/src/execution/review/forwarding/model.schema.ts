@@ -25,6 +25,6 @@ export const forwardedReviewModelSchema = z
     }, 'A reviewer forwarder must use its private host gateway origin.'),
   })
   .strict();
-export const forwardedJudgeNonceSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
+export const forwardedReviewNonceSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 // A provider review binds its provider's origin; a local forwarder is checked again at use.
 export const reviewModelBindingsSchema = z.array(trialModelCredentialSchema).min(1).max(64);

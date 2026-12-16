@@ -3,7 +3,12 @@ import type { FileHandle } from 'node:fs/promises';
 import { lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
 import type { RuntimeValue } from '@malm/contracts';
-import { containedPath, SkillInstallerError, manifestFilename } from '../manifest.ts';
+import {
+  containedPath,
+  SkillInstallerError,
+  manifestFilename,
+  skillPathUnsafe,
+} from '../manifest.ts';
 import { lockRecordSchema } from './lock.schema.ts';
 import type { mutationLockSchema } from './lock.schema.ts';
 import type { z } from 'zod';
@@ -101,8 +106,7 @@ export async function acquireMutationLock(root: string, binary: string): Promise
   await mkdir(root, { recursive: true });
   const rootInfo = await lstat(root);
   if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
-    throw new SkillInstallerError(
-      'SKILL_PATH_UNSAFE',
+    throw skillPathUnsafe(
       'Skill destination must be a regular directory',
       'Choose a destination that is not a symbolic link.',
     );

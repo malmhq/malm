@@ -1,7 +1,7 @@
 import { lstat, mkdir, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ApiError, redactSecrets, sha256 } from '@malm/contracts';
+import { ApiError, InvariantError, redactSecrets, sha256 } from '@malm/contracts';
 import { controllerFailureCauseSchema } from '@malm/eval-contracts';
 import type { ControllerScope, controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -187,14 +187,21 @@ const nextStep = (code: string) =>
   nextStepFallbacks.find(([prefix]) => code.startsWith(prefix))?.[1] ??
   'Inspect the controller diagnostic receipt for this trial, fix the named cause, then retry the execution.';
 
+/** An InvariantError's own code is not a controller cause; it keeps the generic launch failure. */
+const failureCode = (error: unknown) =>
+  error instanceof ApiError
+    ? error.code
+    : ((error instanceof InvariantError
+        ? undefined
+        : controllerErrorCodeSchema.safeParse(error).data?.code) ?? 'CONTROLLER_LAUNCH_FAILED');
+
 /** Keep only a stable code and one bounded, control-stripped explanation. */
 export const describeControllerFailure = (
   config: ExecutionControllerConfig,
   error: unknown,
   secretValues: readonly string[] = [],
 ): z.infer<typeof controllerFailureCauseSchema> => {
-  const candidate = controllerErrorCodeSchema.safeParse(error).data?.code;
-  const code = error instanceof ApiError ? error.code : (candidate ?? 'CONTROLLER_LAUNCH_FAILED');
+  const code = failureCode(error);
   const raw =
     error instanceof Error
       ? error.message

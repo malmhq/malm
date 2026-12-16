@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { runtimeErrors } from './errors.ts';
 import { readFile } from 'node:fs/promises';
 import { errorCode } from '@malm/os-compat';
 
@@ -34,7 +36,7 @@ export const readBuilderSecurityProfile = async () => {
   if (!profiles && process.env['MALM_LOCAL_INTERNAL_BUILDER'] === '1') {
     return 'internal-local-v1' as const;
   }
-  throw new Error('Owned builds require the enforcing malm-build-v1 AppArmor profile.');
+  throw new EvaluationError(runtimeErrors.buildProfileRequired());
 };
 
 export const readTrialSecurityProfile = async () => {
@@ -45,5 +47,5 @@ export const readTrialSecurityProfile = async () => {
   if (profiles.includes('malm-trial-v1 (enforce)')) {
     return 'apparmor-v1' as const;
   }
-  throw new Error('Trial execution requires the enforcing malm-trial-v1 AppArmor profile.');
+  throw new EvaluationError(runtimeErrors.trialProfileRequired());
 };

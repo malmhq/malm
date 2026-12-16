@@ -27,7 +27,7 @@ export const readTrialAttempt = async (client: Transaction, scope: TrialAttemptS
     WHERE e.org_id=${org} AND e.evaluation_id=${evaluation} AND e.id=${execution}
       AND a.trial_id=${trial} AND a.attempt=${attempt}`);
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Trial attempt not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Trial attempt not found.' });
   }
   return trialAttemptRowSchema.parse(result.rows[0]);
 };
@@ -44,7 +44,7 @@ export const listTrialAttempts = async (
            WHERE e.org_id=${scope[0]} AND e.evaluation_id=${scope[1]} AND e.id=${scope[2]}
              AND EXISTS(SELECT 1 FROM malm.attempts t WHERE t.org_id=${scope[0]} AND t.execution_id=e.id AND t.trial_id=${scope[3]})`);
   if (!found.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Trial not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Trial not found.' });
   }
   const result = await client
     .select({

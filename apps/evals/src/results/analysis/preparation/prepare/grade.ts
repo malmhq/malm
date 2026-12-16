@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { resultsErrors } from '../../../errors.ts';
 import { basename } from 'node:path';
 import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import { gradeSchema, trialGradeVerdict } from '@malm/eval-contracts';
@@ -26,7 +28,7 @@ const readGrade = async (
     requirementsHash(grade.checks.requirements) !==
       requirementsHash(configuredRequirements(scenario))
   ) {
-    throw new Error('Analysis grade differs from its original scenario.');
+    throw new EvaluationError(resultsErrors.gradeDiffersFromScenario());
   }
   return grade;
 };
@@ -39,7 +41,7 @@ const acknowledgedHead = (source: TrialSource) => {
     ? inventory.find((file) => file.path === attempt.grade)?.sha256
     : null;
   if (head && head.grade_sha256 !== gradeHash) {
-    throw new Error('Analysis did not select the acknowledged grading revision.');
+    throw new EvaluationError(resultsErrors.gradingRevisionNotSelected());
   }
   return head;
 };
@@ -92,7 +94,7 @@ export const verifiedGrade = async (
     await collectObservationDocuments(source, trial, { ...scope, grade });
   }
   if (head && head.verdict !== trialGradeVerdict(source.attempt, grade)) {
-    throw new Error('Analysis grade does not reproduce the acknowledged grading verdict.');
+    throw new EvaluationError(resultsErrors.gradeVerdictNotReproduced());
   }
   const result = gradedResult(trial, grade, Boolean(head && head.verdict !== 'incomplete'));
   return { grade, result };

@@ -9,6 +9,8 @@ import {
 
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
 import { writeScenarioPreparation } from '../scenarios/scenario-preparation.ts';
+import { EvaluationError } from '../errors.ts';
+import { harborFailures } from './errors.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
@@ -95,9 +97,7 @@ export const writeScenarioTasks = async (input: {
       (match, name: string) => debriefContext[name] ?? match,
     );
     if (scenario.id === '.' || scenario.id === '..' || /[/\\\0]/u.test(scenario.id)) {
-      throw new Error(
-        'Scenario IDs must be single folder names without path separators. Correct the scenario ID in eval.json before execution.',
-      );
+      throw new EvaluationError(harborFailures.scenarioIdInvalid);
     }
     const task = join(input.directory, 'tasks', scenario.id);
     await mkdir(join(task, 'steps', 'task'), { recursive: true, mode: 0o700 });

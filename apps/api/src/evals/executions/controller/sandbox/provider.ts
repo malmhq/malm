@@ -5,7 +5,6 @@ import {
   type Sandbox,
 } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { ControllerOperationError } from '../diagnostics.ts';
 import type { SandboxAdapter } from './adapter.ts';
 import { providerControl } from './provider-control.ts';
 import {
@@ -20,6 +19,7 @@ import {
   providerIntentRecord,
   providerSandboxOf,
 } from './provider-record.ts';
+import { sandboxProviderUnreachable } from './provider-errors.ts';
 
 /** Only the controller's own private state may be read as the provider key. */
 const keyFileOf = (
@@ -43,8 +43,7 @@ const kill = async (
     ...(keyFile ? { keyFile } : {}),
   });
   if (!confirmed) {
-    throw new ControllerOperationError(
-      'SANDBOX_PROVIDER_UNREACHABLE',
+    throw sandboxProviderUnreachable(
       'The sandbox provider did not confirm the kill; retain the sandbox identity and retry.',
     );
   }

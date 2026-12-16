@@ -7,6 +7,8 @@ import { canonicalJson, toJsonValue, parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import { durableDirectory } from '../journal.ts';
 import { anchored } from '../capture/files.ts';
+import { EvaluationError } from '../../execution/errors.ts';
+import { supervisionErrors } from '../errors.ts';
 
 // An invocation includes both the frozen assignment and its saved checkpoint.
 const limit = 4 * 1024 ** 2;
@@ -26,7 +28,7 @@ const assertSealed = (before: Stats, uid: number | undefined) => {
     (before.mode & 0o777) !== 0o400 ||
     before.size > limit
   ) {
-    throw new Error('Controller evidence is not sealed and bounded.');
+    throw new EvaluationError(supervisionErrors.controllerEvidenceNotSealed());
   }
 };
 
@@ -39,7 +41,7 @@ const assertUnchanged = (before: Stats, after: Stats, length: number) => {
     before.mode !== after.mode ||
     before.uid !== after.uid
   ) {
-    throw new Error('Controller evidence changed while reading.');
+    throw new EvaluationError(supervisionErrors.controllerEvidenceChanged());
   }
 };
 
@@ -65,7 +67,7 @@ const assertPrivateDirectory = async (directory: FileHandle) => {
   const uid = process.getuid?.();
   if (metadata.uid !== uid || metadata.mode & 0o077) {
     await directory.close();
-    throw new Error('Controller evidence directory is not private.');
+    throw new EvaluationError(supervisionErrors.controllerDirectoryNotPrivate());
   }
   return uid;
 };
@@ -90,7 +92,7 @@ export const sealControllerFile = async <T extends z.ZodType<object>>(
   const value: z.infer<T> = schema.parse(input),
     body = canonicalJson(toJsonValue(value));
   if (body.bytes.length > limit) {
-    throw new Error('Controller evidence is oversized.');
+    throw new EvaluationError(supervisionErrors.controllerEvidenceOversized());
   }
   await durableDirectory(dirname(path));
   const directory = await anchored(dirname(path));

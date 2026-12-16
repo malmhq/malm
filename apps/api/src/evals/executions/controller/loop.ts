@@ -29,6 +29,7 @@ import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/mo
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
 import { readSandboxCredentials } from './sandbox/provider-profile.ts';
 import { resumePendingRecoveries } from './trial-finalize.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** The variables of the sandbox a model key was pushed to, for taking it back from that provider. */
 export const providerCredentialsReader =
@@ -121,7 +122,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     ).rows[0],
   );
   if (!locked.live) {
-    throw new Error('Another host already owns this execution controller.');
+    throw new InvariantError('Another host already owns this execution controller.');
   }
   const connectionWatch = (async () => {
     while (running()) {

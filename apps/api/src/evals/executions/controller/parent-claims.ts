@@ -1,5 +1,8 @@
 import { controllerPreparationResources } from '@malm/eval-contracts';
-import { claimAutomaticJudge, pendingAutomaticJudges } from './actions/automatic-judge.ts';
+import {
+  claimAutomaticReviewCandidate,
+  pendingAutomaticReviews,
+} from './actions/automatic-judge.ts';
 import { pendingControllerPreparations } from './actions/ownership.ts';
 import { claimControllerPreparation } from './actions/preparation.ts';
 import {
@@ -18,7 +21,7 @@ const automaticReviewCandidates = async (loop: ControllerLoop) => {
     ...parentJobs.keys(),
     ...retryAfter.keys(),
   ]);
-  return pendingAutomaticJudges(pool, config.CONTROLLER_ID, {
+  return pendingAutomaticReviews(pool, config.CONTROLLER_ID, {
     executions: excludedExecutions,
     reviews: excludedReviews,
   });
@@ -31,7 +34,7 @@ const claimAutomaticReview = async (loop: ControllerLoop) => {
     const { trial_id: trial, ...scope } = candidate;
     try {
       parent =
-        (await claimAutomaticJudge(
+        (await claimAutomaticReviewCandidate(
           pool,
           { scope, trial },
           { artifact: config.CONTROLLER_RUNTIME_SHA256 },

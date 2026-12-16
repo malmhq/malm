@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { Database } from '../../../database/connection.ts';
 import { readTrialReleaseReceipt } from './capture/receipts.ts';
 import type { controllerReleaseReceiptSchema } from './capture/capture.schema.ts';
@@ -24,21 +24,21 @@ export const assertReleasedTrial = (
     released.scope.trial_id !== input.trial.trial_id ||
     released.scope.attempt !== input.trial.attempt
   ) {
-    throw new Error('Saved observation release belongs to another trial.');
+    throw new InvariantError('Saved observation release belongs to another trial.');
   }
 };
 
 export const committedReleaseArtifact = async (pool: Database, released: ReleaseReceipt) => {
   const committed = await readTrialReleaseReceipt(pool, released.scope);
   if (!committed) {
-    throw new Error('Saved observation has no committed release.');
+    throw new InvariantError('Saved observation has no committed release.');
   }
   // FOUND-71 sealed every receipt with the trial-time runtime, which the committed
   // capture records as `manifest.release_hash`. A controller deploy between the trial and
   // this grade changes the current runtime, never the sealed artifact.
   const artifact_sha256 = committed.capture.manifest?.release_hash;
   if (!artifact_sha256) {
-    throw new Error('Saved observation has no committed release artifact.');
+    throw new InvariantError('Saved observation has no committed release artifact.');
   }
   return { committed, artifact_sha256 };
 };
@@ -54,6 +54,6 @@ export const assertBoundToRelease = (after: SealedPair['after'], committed: Comm
     !capturedByRelease(after, committed) ||
     after.sandbox_sha256 !== canonicalJson(toJsonValue(committed.sandbox)).hash
   ) {
-    throw new Error('Saved observation is not bound to the committed release.');
+    throw new InvariantError('Saved observation is not bound to the committed release.');
   }
 };

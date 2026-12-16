@@ -280,7 +280,7 @@ test(
       });
 
       const graded = gradeTrial({
-        runId: run.execution_id,
+        executionId: run.execution_id,
         trialId: trial.trial_id,
         scenario,
         observations: await readGradingEvidence(root, run, trial),

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
-import { createJudgeFixture } from '../../../review/review.fixture.ts';
+import { createReviewFixture } from '../../../review/review.fixture.ts';
 import { readResults } from '../../read-results.ts';
 import { toEvaluationResultsArtifact } from '../../artifacts/evaluation/evaluation-results.ts';
 import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-artifacts.ts';
@@ -14,9 +14,9 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
   const root = await mkdtemp(join(tmpdir(), 'malm-analysis-bundles-'));
   vi.stubEnv('MALM_HOME', join(root, 'home'));
   try {
-    const fixture = await createJudgeFixture(join(root, 'home'));
+    const fixture = await createReviewFixture(join(root, 'home'));
     const results = await readResults(fixture.config.evaluation_id, {
-      execution_id: fixture.runId,
+      execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
     const paths = new Map(traces.map((item) => [item.trace.trial_id, item.path]));
@@ -178,9 +178,9 @@ test('historical exports preserve unknown attempt numbers and original source ve
   const root = await mkdtemp(join(tmpdir(), 'malm-historical-analysis-'));
   vi.stubEnv('MALM_HOME', join(root, 'home'));
   try {
-    const fixture = await createJudgeFixture(join(root, 'home'));
+    const fixture = await createReviewFixture(join(root, 'home'));
     const results = await readResults(fixture.config.evaluation_id, {
-      execution_id: fixture.runId,
+      execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z');
     const artifact = toEvaluationResultsArtifact(

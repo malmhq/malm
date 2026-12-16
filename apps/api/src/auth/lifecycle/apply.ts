@@ -1,3 +1,4 @@
+import { ApiError } from '@malm/contracts';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../database/connection.ts';
 import { organizationLifecycleSchema } from './lifecycle.schema.ts';
@@ -17,7 +18,11 @@ export const applyOrganizationAction = async (
        WHERE id=${orgId}::uuid
        RETURNING id,status`);
     if (!updated.rows.length) {
-      throw new Error('Organization is not enrolled.');
+      throw new ApiError({
+        status: 404,
+        code: 'ORG_NOT_ENROLLED',
+        message: 'Organization is not enrolled.',
+      });
     }
     return organizationLifecycleSchema.parse(updated.rows[0]);
   });

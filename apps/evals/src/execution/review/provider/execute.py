@@ -171,7 +171,7 @@ async def run(request):
         await environment.upload_dir(snapshot, '/evidence')
         for name, value in [
             ('request.json', request['request']),
-            ('judgment-schema.json', (request.get('submissions') or {}).get('schema')),
+            ('review-schema.json', (request.get('submissions') or {}).get('schema')),
         ]:
             if value is None:
                 continue

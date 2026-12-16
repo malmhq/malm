@@ -1,4 +1,5 @@
 import type { WaitingPhase } from './phase-admission-queue.schema.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** In-process task/review capacity for one execution; the API owns durable job dispatch. */
 export class PhaseAdmissionQueue {
@@ -8,7 +9,7 @@ export class PhaseAdmissionQueue {
 
   constructor(private readonly limit: number) {
     if (!Number.isInteger(limit) || limit < 1) {
-      throw new Error('The phase concurrency must be a positive integer.');
+      throw new InvariantError('The phase concurrency must be a positive integer.');
     }
   }
 

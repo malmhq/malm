@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { evidenceErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parseJson } from '@malm/contracts';
@@ -15,7 +17,7 @@ export const readScenarioHandoff = async (
     return undefined;
   }
   if (!trial?.harbor_directory) {
-    throw new Error('The task evidence handoff has no native directory.');
+    throw new EvaluationError(evidenceErrors.handoffNoNativeDirectory());
   }
   const path = join(
     relative(input.runDirectory, trial.harbor_directory),
@@ -30,7 +32,7 @@ export const readScenarioHandoff = async (
     handoff.task_execution_id !== input.taskExecutionId ||
     trial.harbor_trial_id !== input.taskExecutionId
   ) {
-    throw new Error('The task evidence handoff does not match the current execution.');
+    throw new EvaluationError(evidenceErrors.handoffExecutionMismatch());
   }
   return { path, gaps: handoff.capture_gaps };
 };

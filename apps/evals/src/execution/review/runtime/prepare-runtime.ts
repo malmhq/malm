@@ -20,6 +20,8 @@ import {
   requireRuntimeImage,
   selectRuntimeImage,
 } from '../../../preparation/runtime/runtime-images.ts';
+import { EvaluationError } from '../../errors.ts';
+import { reviewFailures } from '../errors.ts';
 
 type PrepareOptions = {
   signal?: AbortSignal | undefined;
@@ -70,7 +72,7 @@ export const reviewRuntimeRecipe = async (reviewer: EvalAgent) => {
   );
   const marker = "# The reviewer's agent CLI layer.\n";
   if (review?.split(marker).length !== 2) {
-    throw new Error('The reviewer recipe has no agent CLI layer marker.');
+    throw new EvaluationError(reviewFailures.reviewerRecipeMarkerMissing);
   }
   const scripts = await runtimeScripts([installation]);
   const dockerfile = [base, review.replace(marker, `${installLines(installation)}\n`)].join('\n');
@@ -93,7 +95,7 @@ const catalogImage = async (reviewer: EvalAgent, recipe: ReviewRecipe) => {
     `${reviewer.kind}@${recipe.clientVersion}`,
   ]);
   if (selected.reference !== recipe.image) {
-    throw new Error('The reviewer runtime catalog differs from this release’s pinned recipe.');
+    throw new EvaluationError(reviewFailures.reviewerCatalogDiffers);
   }
   await requireRuntimeImage(selected);
   return selected.image_id;
@@ -132,8 +134,10 @@ const buildImage = async (recipe: ReviewRecipe, signal: AbortSignal | undefined)
       },
     );
   } catch (error) {
-    throw new Error(
-      `The pinned review image could not be built: ${error instanceof Error ? error.message : 'Docker build failed'}`,
+    throw new EvaluationError(
+      reviewFailures.reviewImageBuildFailed(
+        error instanceof Error ? error.message : 'Docker build failed',
+      ),
       { cause: error },
     );
   } finally {
@@ -157,7 +161,7 @@ const requireClientVersion = async (reviewer: EvalAgent, image: string, clientVe
     '--version',
   ]);
   if (!version.stdout.includes(clientVersion)) {
-    throw new Error('The reviewer image contains a different coding-client version.');
+    throw new EvaluationError(reviewFailures.reviewerClientVersionDiffers);
   }
 };
 
@@ -174,9 +178,7 @@ const requireLoaded = async (
     return;
   }
   if (options.pinned) {
-    throw new Error(
-      'The pinned reviewer runtime is unavailable. Restore the CI-built image for this release before accepting evaluations.',
-    );
+    throw new EvaluationError(reviewFailures.reviewerRuntimeUnavailable);
   }
   await buildImage(recipe, options.signal);
 };

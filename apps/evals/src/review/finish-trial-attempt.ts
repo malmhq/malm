@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReviewAttempt } from '@malm/eval-contracts';
@@ -11,20 +12,20 @@ import type {
 } from '../execution/review/review-runtime.schema.ts';
 import type { createReviewAttempt } from './review-attempt.ts';
 import type { selectSavedReviews } from '../grading/review/select-reviews.ts';
-import type { ReviewRunOptions } from './review-run.schema.ts';
+import type { ReviewExecutionOptions } from './review-run.schema.ts';
 
 export type Selection = Awaited<ReturnType<typeof selectSavedReviews>>;
 export type TrialWork = Awaited<ReturnType<typeof createReviewAttempt>> & {
   review: Selection['reviews'][number];
   feedback?: string;
 };
-type Admission = Awaited<ReturnType<NonNullable<ReviewRunOptions['admit']>>>;
+type Admission = Awaited<ReturnType<NonNullable<ReviewExecutionOptions['admit']>>>;
 
 /** Mutable state of one reviewer session, shared by its launch and per-expectation steps. */
 export type Session = {
   works: TrialWork[];
   first: TrialWork;
-  options: ReviewRunOptions;
+  options: ReviewExecutionOptions;
   redact: (value: string) => string;
   persist: (index: number, attempt: ReviewAttempt) => Promise<void>;
   records: ReviewAttempt[];
@@ -93,7 +94,7 @@ const reviewedRecord = async (
   const { work, record, base } = item;
   const { runtime, redact } = session;
   if (!runtime) {
-    throw new Error('The reviewer runtime was not started.');
+    throw new InvariantError('The reviewer runtime was not started.');
   }
   // Snapshot integrity failures are not the reviewer's fault and are never retried.
   let manifest: Awaited<ReturnType<typeof verifyReviewEvidence>> | undefined;
@@ -130,7 +131,7 @@ const assignedItem = (session: Session, index: number, response?: ReviewBackendR
   const work = session.works[index];
   const record = session.records[index];
   if (!work || !record) {
-    throw new Error('The submitted expectation is not assigned.');
+    throw new InvariantError('The submitted expectation is not assigned.');
   }
   return { work, record, base: attemptBase(record, attemptUsage(session, index, response)) };
 };

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../database/connection.ts';
-import { ApiError } from '@malm/contracts';
+import { ApiError, InvariantError } from '@malm/contracts';
 import type { ControllerScope, EvalConfig, EvalScenario } from '@malm/eval-contracts';
 import { observationSecretMatches } from '../../secrets.ts';
 import { secrets } from '../../database/tables/secrets.ts';
@@ -13,9 +13,10 @@ import {
   readCredentialsPayload,
 } from '../../../secrets/encryption.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
-import { LinearObservationError } from './observation.ts';
+import { linearObservationCredentialUnavailable } from './observation.ts';
 import { observerTokenSchema } from './observation.schema.ts';
 import { secretChanged } from '../../../secrets/oauth-errors.ts';
+import { trialScopeStale } from '../execution-errors.ts';
 
 export type ObservationReference = NonNullable<EvalScenario['observation']>['read_secret'];
 
@@ -24,7 +25,7 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
   const reference =
     scenario && 'observation' in scenario ? scenario.observation?.read_secret : undefined;
   if (!reference) {
-    throw new Error('The frozen scenario declares no observer secret.');
+    throw new InvariantError('The frozen scenario declares no observer secret.');
   }
   return reference;
 };
@@ -42,11 +43,11 @@ export const readObservationSecret = async (
 ) => {
   const reference = referenceFor(evaluation, scenarioId);
   if (!reference.id || !reference.revision) {
-    throw new ApiError(
-      409,
-      'SECRET_REQUIRED',
-      'Select and synchronize the observer secret with malm eval setup before execution.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_REQUIRED',
+      message: 'Select and synchronize the observer secret with malm eval setup before execution.',
+    });
   }
   const id = reference.id;
   const revision = reference.revision;
@@ -58,11 +59,7 @@ export const readObservationSecret = async (
       .from(attempts)
       .where(and(attemptKey(scope), eq(attempts.controller_id, scope.controller_id)));
     if (!owned) {
-      throw new ApiError(
-        409,
-        'TRIAL_SCOPE_STALE',
-        'This controller no longer owns the attempt scope.',
-      );
+      throw trialScopeStale('This controller no longer owns the attempt scope.');
     }
     const [row] = await client
       .select()
@@ -101,16 +98,15 @@ export const resolveObservationCredential = async (
     }
     const token = observerTokenSchema.safeParse(readCredentialsPayload(cipher, row).value);
     if (!token.success) {
-      throw new ApiError(
-        409,
-        'SECRET_VALUE_UNAVAILABLE',
-        'The pinned observer secret has no valid value.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'SECRET_VALUE_UNAVAILABLE',
+        message: 'The pinned observer secret has no valid value.',
+      });
     }
     return token.data;
   } catch (error) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+    throw linearObservationCredentialUnavailable(
       'The pinned Linear read secret is missing, inactive, changed or unreadable.',
       { cause: error },
     );

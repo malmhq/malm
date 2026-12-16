@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import type { HTTPMethods, RouteOptions } from 'fastify';
 import { routeAccessSchema, type accessClassSchema } from './request.schema.ts';
 import type { z } from 'zod';
@@ -31,6 +32,8 @@ export const assertRouteAccess = (listener: 'public' | 'private', route: RouteOp
   const listenerAccepts = listener === 'private' ? access === 'internal' : access !== 'internal';
   const pinned = pinnedRoutes[access];
   if (!listenerAccepts || (pinned && !pinned(route))) {
-    throw new Error('Route access does not match its listener and public projection boundary.');
+    throw new InvariantError(
+      'Route access does not match its listener and public projection boundary.',
+    );
   }
 };

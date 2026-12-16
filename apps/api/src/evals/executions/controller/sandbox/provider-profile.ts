@@ -21,6 +21,7 @@ import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 import { sandboxSecretRowsSchema } from './provider-profile.schema.ts';
+import { sandboxProviderKeyRejected } from './provider-errors.ts';
 
 const unsupported = (provider: string) =>
   new ControllerOperationError(
@@ -53,9 +54,6 @@ export const providerModelSecretName = (orgId: string, provider: string, modelSe
       Math.min(40, sandboxProviderProfile(provider).options.secretNameMax - NAME_PREFIX.length),
     );
 
-const modelKeyRejected = (message: string, cause?: unknown) =>
-  new ControllerOperationError('SANDBOX_PROVIDER_KEY_REJECTED', message, { cause });
-
 /** The stored text as variables by name; a plain value is the sole variable of a one-credential provider. */
 const storedVariables = (provider: string, text: string | undefined): Record<string, string> => {
   const [only, ...more] = sandboxProviderProfile(provider).credentials;
@@ -83,12 +81,12 @@ const checkedCredentials = (provider: string, secret: string, text: string | und
       // The Python helpers send each value as stored, so check and send on the trimmed one.
       const value = variables[credential.name]?.trim();
       if (!value) {
-        throw modelKeyRejected(
+        throw sandboxProviderKeyRejected(
           `The ${provider} sandbox secret ${secret} holds no ${credential.name}; replace it with ${fix} before retrying.`,
         );
       }
       if (!credentialAcceptsValue(provider, credential, value)) {
-        throw modelKeyRejected(
+        throw sandboxProviderKeyRejected(
           `The sandbox secret ${secret} does not hold a ${provider} ${credential.name}, so Malm did not send it there; store a ${provider} ${credential.name} under that name with ${fix}.`,
         );
       }
@@ -117,7 +115,7 @@ export const readSandboxCredentials = async ({
     return {};
   }
   if (!selection.secret) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The ${selection.provider} sandbox needs a sandbox secret; choose one with malm sandboxes use.`,
     );
   }
@@ -132,7 +130,7 @@ export const readSandboxCredentials = async ({
   });
   const [row] = rows;
   if (!row) {
-    throw modelKeyRejected(
+    throw sandboxProviderKeyRejected(
       `The ${selection.provider} sandbox secret ${selection.secret} is missing, disabled or not a sandbox secret; add it with malm secrets add --use sandbox.`,
     );
   }

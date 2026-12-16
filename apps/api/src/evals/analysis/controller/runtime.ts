@@ -1,7 +1,7 @@
 import { chmod, chown, lstat, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import type { Database } from '../../../database/connection.ts';
 import {
   withAnalysisController,
@@ -51,7 +51,9 @@ export const resolveAnalysisRuntime = async ({
       !manifest.files['dist/controller-analysis.js'] ||
       !manifest.files['dist/controller-analysis-prepare.js']
     ) {
-      throw new Error('Analysis requires its original sealed preparation/reviewer runtime.');
+      throw new InvariantError(
+        'Analysis requires its original sealed preparation/reviewer runtime.',
+      );
     }
     return runtime;
   } catch (error) {
@@ -75,7 +77,7 @@ export const analysisStateRoot = async (config: ExecutionControllerConfig, hash:
       info.gid !== 2000 ||
       info.mode & 0o027
     ) {
-      throw new Error('Analysis requires private original controller directories.');
+      throw new InvariantError('Analysis requires private original controller directories.');
     }
   }
   return root;
@@ -100,7 +102,7 @@ export const runtimeRecord = async <S extends z.ZodType>(
     return null;
   }
   if (!info.isFile() || info.isSymbolicLink() || info.size > 1024 ** 2) {
-    throw new Error('Analysis runtime metadata is invalid or oversized.');
+    throw new InvariantError('Analysis runtime metadata is invalid or oversized.');
   }
   const file = await openCaptureFile(directory, path, info.size);
   try {

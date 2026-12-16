@@ -1,5 +1,7 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
+import { InvariantError, isJsonObject, parseJson } from '@malm/contracts';
 import { readFile } from 'node:fs/promises';
-import { isJsonObject, parseJson } from '@malm/contracts';
 import { type AnalysisEvidence, type AnalysisFact, type SavedAnalysis } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../../../evidence/utils/read-evidence-file.ts';
 import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
@@ -123,7 +125,7 @@ const readTrace = async (scope: Scope, trial: Trial, trialId: string) => {
     state.omissions.push(`${trialId}: declared trace is missing, unsafe or invalid.`);
   }
   if (trace && !traceMatches(scope, trial, trace)) {
-    throw new Error('A trace identity does not match its bundle manifest.');
+    throw new EvaluationError(resultsErrors.traceIdentityMismatch());
   }
   return trace;
 };
@@ -183,7 +185,7 @@ const readBundle = async (directory: string, redact: Redact) => {
     typeof raw['schema_version'] !== 'string' ||
     !supportedVersions.has(raw['schema_version'])
   ) {
-    throw new Error('Unsupported exported result schema. Preserve the source bundle.');
+    throw new EvaluationError(resultsErrors.resultSchemaUnsupported());
   }
   const artifact = analysisBundleSchema.parse(raw);
   return {
@@ -226,7 +228,7 @@ const prepareDirectory = async (state: State, directory: string, index: number) 
   const bundle = await readBundle(directory, state.redact);
   const { source, artifact } = bundle;
   if (state.sources.some((entry) => entry.execution_id === source.execution_id)) {
-    throw new Error('The same source execution was selected twice.');
+    throw new EvaluationError(resultsErrors.sourceSelectedTwice());
   }
   state.artifacts.push(source);
   state.omissions.push(
@@ -250,7 +252,7 @@ const prepareDirectory = async (state: State, directory: string, index: number) 
 /** Read immutable exports, retaining their original scores and grading provenance. */
 export const prepareBundleAnalysis = async (directories: string[], secrets: string[] = []) => {
   if (!directories.length) {
-    throw new Error('Select at least one exported evaluation bundle.');
+    throw new EvaluationError(resultsErrors.bundleRequired());
   }
   const redact = createDiagnosticRedactor(secrets, 'structured');
   const state: State = {
@@ -268,7 +270,7 @@ export const prepareBundleAnalysis = async (directories: string[], secrets: stri
   }
   const first = state.artifacts[0];
   if (!first) {
-    throw new Error('No bundle source was prepared.');
+    throw new InvariantError('No bundle source was prepared.');
   }
   const { sources, observations } = state;
   const packet = analysisPacketSchema.parse({
@@ -288,14 +290,14 @@ export const prepareBundleAnalysis = async (directories: string[], secrets: stri
   const archive = archiveAnalysisPacket(packet);
   const sourceFile = archive.files.find((file) => file.path === 'sources/results.json');
   if (!sourceFile) {
-    throw new Error('Missing source archive.');
+    throw new EvaluationError(resultsErrors.sourceArchiveMissing());
   }
   sourceFile.text = JSON.stringify(state.artifacts);
   archive.bytes =
     Buffer.byteLength(archive.text) +
     archive.files.reduce((total, file) => total + Buffer.byteLength(file.text), 0);
   if (archive.bytes > 128 * 1024 * 1024) {
-    throw new Error('Frozen archive exceeds 128 MiB. Select fewer explicit source executions.');
+    throw new EvaluationError(resultsErrors.frozenArchiveOversized());
   }
   return { packet, ...archive, redact };
 };

@@ -1,10 +1,11 @@
+import { InvariantError } from '@malm/contracts';
 import { readFile, realpath } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { atomicFile, durableDirectory } from '../../storage/io/atomic-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { gradeAssignedTrials } from '../../grading/assigned/grade.ts';
 import { executeReviews } from '../review-saved-trials.ts';
-import type { ReviewRunOptions } from '../review-run.schema.ts';
+import type { ReviewExecutionOptions } from '../review-run.schema.ts';
 import { prepareAssignedReviews } from './prepare.ts';
 import { assignedReviewCredentials } from './credentials.ts';
 import type { AssignedReview } from './assignment.schema.ts';
@@ -18,7 +19,7 @@ const stateSaver =
   async (trialId: string, exclusive = false) => {
     const state = states.get(trialId);
     if (!state) {
-      throw new Error('Assigned review state is missing.');
+      throw new InvariantError('Assigned review state is missing.');
     }
     await durableDirectory(dirname(join(directory, state.path)));
     await atomicFile(
@@ -36,7 +37,7 @@ const assignedReview = (
   const state = states.get(attempt.trial_id)?.data;
   const review = state?.reviews.find((entry) => entry.expectation_id === attempt.expectation_id);
   if (!state || !review || review.status === 'completed') {
-    throw new Error(message);
+    throw new InvariantError(message);
   }
   return { state, review };
 };
@@ -80,7 +81,7 @@ const gradingTrials = (work: Prepared['work'], references: Reference[]) =>
   work.trials.map((trial) => {
     const reference = references.find((entry) => entry.trial_id === trial.trial_id);
     if (!reference) {
-      throw new Error('Assigned review revision was not saved.');
+      throw new InvariantError('Assigned review revision was not saved.');
     }
     return {
       trial_id: trial.trial_id,
@@ -93,10 +94,10 @@ const gradingTrials = (work: Prepared['work'], references: Reference[]) =>
   });
 
 /** Review a pinned snapshot into new state and grade revisions; never replace baseline files. */
-export const judgeAssignedTrials = async (
+export const reviewAssignedTrials = async (
   directory: string,
   input: AssignedReview,
-  options: ReviewRunOptions & { environment: NodeJS.ProcessEnv },
+  options: ReviewExecutionOptions & { environment: NodeJS.ProcessEnv },
 ) => {
   directory = await realpath(directory);
   const { work, selection, prepared, states } = await prepareAssignedReviews(

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   ApiError,
+  InvariantError,
   canonicalJson,
   objectChunkSchema,
   parseJson,
@@ -29,11 +30,11 @@ const releasedOutput = (row: Row, prefix: string) => {
     output.bytes > 1024 ** 2 ||
     output.key !== `${prefix}/manifests/${output.sha256}`
   ) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_OUTPUT_UNAVAILABLE',
-      'Analysis output is not completely acknowledged and released. Preserve its request.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_OUTPUT_UNAVAILABLE',
+      message: 'Analysis output is not completely acknowledged and released. Preserve its request.',
+    });
   }
   return output;
 };
@@ -49,7 +50,7 @@ const readManifestText = async (
       const chunk = Buffer.from(objectChunkSchema.parse(part));
       bytes += chunk.length;
       if (bytes > limit) {
-        throw new Error('Analysis metadata exceeds its inventory.');
+        throw new InvariantError('Analysis metadata exceeds its inventory.');
       }
       chunks.push(chunk);
     }
@@ -99,11 +100,11 @@ export const readAnalysisCheckpoint = async (request: {
     canonicalJson(toJsonValue(manifest)).hash !== output.sha256 ||
     !manifestMatchesRow(manifest, row, id)
   ) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_OUTPUT_INVALID',
-      'Analysis output differs from its accepted source. Preserve the retained files.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_OUTPUT_INVALID',
+      message: 'Analysis output differs from its accepted source. Preserve the retained files.',
+    });
   }
   return { manifest, prefix };
 };

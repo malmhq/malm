@@ -70,15 +70,19 @@ export const readControllerSavedResultRow = async (
     WHERE g.org_id=${org} AND e.evaluation_id=${evaluation} AND g.execution_id=${execution} AND g.trial_id=${trial} AND g.attempt=${attempt} AND g.grade_id=${gradeId}
       AND g.kind IN ('grade','review') AND g.state='verified' AND g.native_checkpoint=t.checkpoint`);
   if (!result.rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Saved grading revision not found.');
+    throw new ApiError({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Saved grading revision not found.',
+    });
   }
   const row = controllerSavedResultRowSchema.parse(result.rows[0]);
   if (savedRevisionDiffers(row, scope)) {
-    throw new ApiError(
-      409,
-      'GRADE_SCOPE_INVALID',
-      'Retain the original acknowledged grading revision.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'GRADE_SCOPE_INVALID',
+      message: 'Retain the original acknowledged grading revision.',
+    });
   }
   return {
     ...row,
@@ -95,7 +99,11 @@ export const readControllerSavedMetadata = async <S extends z.ZodType<object>>(r
 }): Promise<z.infer<S>> => {
   const { store, bucket, ref, schema, signal } = request;
   if (ref.bytes > savedCheckpointLimits.metadata) {
-    throw new ApiError(409, 'GRADE_TOO_LARGE', 'Saved metadata exceeds its bound.');
+    throw new ApiError({
+      status: 409,
+      code: 'GRADE_TOO_LARGE',
+      message: 'Saved metadata exceeds its bound.',
+    });
   }
   const source = await store.readVerified({ bucket, ...ref }, signal);
   const chunks: Buffer[] = [];
@@ -105,13 +113,21 @@ export const readControllerSavedMetadata = async <S extends z.ZodType<object>>(r
       const bytes = Buffer.from(objectChunkSchema.parse(part));
       size += bytes.length;
       if (size > ref.bytes) {
-        throw new ApiError(409, 'GRADE_SCOPE_INVALID', 'Saved metadata changed.');
+        throw new ApiError({
+          status: 409,
+          code: 'GRADE_SCOPE_INVALID',
+          message: 'Saved metadata changed.',
+        });
       }
       chunks.push(bytes);
     }
     const value = schema.parse(parseJson(Buffer.concat(chunks).toString('utf8')));
     if (size !== ref.bytes || canonicalJson(toJsonValue(value)).hash !== ref.sha256) {
-      throw new ApiError(409, 'GRADE_SCOPE_INVALID', 'Saved metadata changed.');
+      throw new ApiError({
+        status: 409,
+        code: 'GRADE_SCOPE_INVALID',
+        message: 'Saved metadata changed.',
+      });
     }
     return value;
   } finally {
@@ -171,11 +187,11 @@ export const readControllerSavedCheckpoint = async (request: {
     manifestSourceDiffers(manifest, row) ||
     manifestGradeDiffers(manifest, row)
   ) {
-    throw new ApiError(
-      409,
-      'GRADE_SCOPE_INVALID',
-      'Saved grading differs from its original frozen evidence.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'GRADE_SCOPE_INVALID',
+      message: 'Saved grading differs from its original frozen evidence.',
+    });
   }
   return manifest;
 };

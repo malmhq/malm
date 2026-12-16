@@ -14,6 +14,8 @@ import {
   readManagedManifest,
   SkillInstallerError,
   type BundledSuite,
+  skillConflict,
+  skillInstallationFailed,
 } from '../manifest.ts';
 import { pathExists } from '../../../files.ts';
 import type { CompatibilityDestination, SkillDestination } from '../targets.ts';
@@ -35,9 +37,6 @@ type Roots = { source: string; target: string };
 type SkillPaths = { name: string; source: string; target: string };
 type PreviousManifest = Awaited<ReturnType<typeof readManagedManifest>>;
 
-const conflict = (message: string, hint: string): SkillInstallerError =>
-  new SkillInstallerError('SKILL_CONFLICT', message, hint);
-
 const skillPaths = (roots: Roots, name: string): SkillPaths => ({
   name,
   source: containedPath(roots.source, name),
@@ -49,7 +48,7 @@ async function planExistingLink(paths: SkillPaths): Promise<CompatibilityLinkAct
   if (linked === paths.source) {
     return { action: 'reuse', ...paths };
   }
-  throw conflict(
+  throw skillConflict(
     'A compatibility Skill links to another location',
     'Remove the conflicting link and retry setup.',
   );
@@ -60,7 +59,7 @@ async function planExistingDirectory(
   recordedHash: string | undefined,
 ): Promise<CompatibilityLinkAction> {
   if (!recordedHash) {
-    throw conflict(
+    throw skillConflict(
       'A same-named compatibility Skill already exists',
       'Remove the conflicting Skill and retry setup.',
     );
@@ -68,7 +67,7 @@ async function planExistingDirectory(
   if ((await hashSkillDirectory(paths.target)) === recordedHash) {
     return { action: 'replace', ...paths };
   }
-  throw conflict(
+  throw skillConflict(
     'A managed compatibility Skill was modified',
     'Review the modified Skill before retrying setup.',
   );
@@ -96,7 +95,7 @@ async function assertObsoleteUntouched(
 ): Promise<void> {
   if (!(await lstat(paths.target)).isSymbolicLink()) {
     if ((await hashSkillDirectory(paths.target)) !== recordedHash) {
-      throw conflict(
+      throw skillConflict(
         'An obsolete managed compatibility Skill was modified',
         'Review the modified Skill before retrying setup.',
       );
@@ -104,7 +103,7 @@ async function assertObsoleteUntouched(
     return;
   }
   if (resolve(dirname(paths.target), await readlink(paths.target)) !== paths.source) {
-    throw conflict(
+    throw skillConflict(
       'An obsolete compatibility Skill links to another location',
       'Review the conflicting link before retrying setup.',
     );
@@ -152,7 +151,7 @@ async function inspectCompatibilityRoot(
   try {
     const previous = await readManagedManifest(compatibility.root, suite.binary);
     if (previous && !ownsManifest(suite, previous)) {
-      throw conflict(
+      throw skillConflict(
         'A compatibility destination is managed by another CLI package',
         'Remove the conflicting installation and retry setup.',
       );
@@ -173,8 +172,7 @@ async function inspectCompatibilityRoot(
     const failure =
       error instanceof SkillInstallerError
         ? error
-        : new SkillInstallerError(
-            'SKILL_INSTALLATION_FAILED',
+        : skillInstallationFailed(
             'A compatibility destination could not be inspected',
             'Check the destination permissions and retry setup.',
           );

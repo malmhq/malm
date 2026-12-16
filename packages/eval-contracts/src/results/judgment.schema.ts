@@ -20,7 +20,7 @@ const sourceFields = {
   ]),
 };
 
-const availableJudgeSourceSchema = z
+const availableReviewSourceSchema = z
   .object({
     ...sourceFields,
     status: z.literal('available'),
@@ -32,21 +32,21 @@ const availableJudgeSourceSchema = z
     redacted: z.boolean(),
   })
   .strict();
-const unavailableJudgeSourceSchema = z
+const unavailableReviewSourceSchema = z
   .object({ ...sourceFields, status: z.literal('unavailable'), reason: text })
   .strict();
-export const judgeEvidenceSourceSchema = z.discriminatedUnion('status', [
-  availableJudgeSourceSchema,
-  unavailableJudgeSourceSchema,
+export const reviewEvidenceSourceSchema = z.discriminatedUnion('status', [
+  availableReviewSourceSchema,
+  unavailableReviewSourceSchema,
 ]);
 
-export const judgeEvidenceManifestSchema = z
+export const reviewEvidenceManifestSchema = z
   .object({
     version: z.literal(2),
     execution_id: text,
     trial_id: text,
     limitations: z.array(text),
-    sources: z.array(judgeEvidenceSourceSchema).min(1),
+    sources: z.array(reviewEvidenceSourceSchema).min(1),
   })
   .strict()
   .superRefine((value, context) => {
@@ -63,7 +63,7 @@ export const judgeEvidenceManifestSchema = z
 const citationSourceId = text.describe(
   'Exact source_id from manifest.json, such as source-1.json. Copy it exactly, including any extension.',
 );
-const jsonJudgeCitationSchema = z
+const jsonReviewCitationSchema = z
   .object({
     source_id: citationSourceId,
     pointer: z
@@ -74,7 +74,7 @@ const jsonJudgeCitationSchema = z
     line: z.null(),
   })
   .strict();
-const lineJudgeCitationSchema = z
+const lineReviewCitationSchema = z
   .object({
     source_id: citationSourceId,
     pointer: z.null(),
@@ -87,18 +87,18 @@ const lineJudgeCitationSchema = z
       ),
   })
   .strict();
-export const judgeCitationSchema = z.union([jsonJudgeCitationSchema, lineJudgeCitationSchema]);
+export const reviewCitationSchema = z.union([jsonReviewCitationSchema, lineReviewCitationSchema]);
 
-const judgmentFields = {
+const reviewFields = {
   expectation_id: text,
   grade: z.enum(['passed', 'failed', 'ungradable']),
   explanation: text,
-  evidence: z.array(judgeCitationSchema).max(100),
+  evidence: z.array(reviewCitationSchema).max(100),
   limitations: z.array(text),
 };
 
-export const independentJudgmentSchema = z
-  .object(judgmentFields)
+export const independentReviewSchema = z
+  .object(reviewFields)
   .strict()
   .superRefine((value, context) => {
     if (value.grade === 'ungradable' && value.limitations.length === 0) {
@@ -111,8 +111,8 @@ export const independentJudgmentSchema = z
   });
 
 /** New submissions cite file lines. Retained judgments can still use JSON pointers. */
-export const independentJudgmentSubmissionSchema = independentJudgmentSchema.safeExtend({
-  evidence: z.array(lineJudgeCitationSchema).min(1).max(100),
+export const independentReviewSubmissionSchema = independentReviewSchema.safeExtend({
+  evidence: z.array(lineReviewCitationSchema).min(1).max(100),
 });
 
 const attemptFields = {
@@ -165,7 +165,7 @@ const completed = z
   .extend({
     status: z.literal('completed'),
     runtime: z.object({ image_id: text, client_version: text, rewardkit_version: text }).strict(),
-    judgment: independentJudgmentSchema,
+    judgment: independentReviewSchema,
   })
   .strict();
 const failed = z
@@ -177,6 +177,6 @@ const failed = z
   .strict();
 export const reviewAttemptSchema = z.discriminatedUnion('status', [active, completed, failed]);
 
-export type JudgeEvidenceSource = z.infer<typeof judgeEvidenceSourceSchema>;
-export type JudgeEvidenceManifest = z.infer<typeof judgeEvidenceManifestSchema>;
+export type ReviewEvidenceSource = z.infer<typeof reviewEvidenceSourceSchema>;
+export type ReviewEvidenceManifest = z.infer<typeof reviewEvidenceManifestSchema>;
 export type ReviewAttempt = z.infer<typeof reviewAttemptSchema>;

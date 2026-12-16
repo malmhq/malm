@@ -38,13 +38,13 @@ const scenario = (declared: boolean): MtestScenario =>
 test('freezing an observation requirement emits one honest placeholder', () => {
   const trialId = 'scenario-0-coding-agent-0-repeat-1';
   const withoutObservation = gradeTrial({
-    runId: 'execution',
+    executionId: 'execution',
     trialId,
     scenario: scenario(false),
     observations,
   });
   const withObservation = gradeTrial({
-    runId: 'execution',
+    executionId: 'execution',
     trialId,
     scenario: scenario(true),
     observations,

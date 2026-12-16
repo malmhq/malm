@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { judgeStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
+import { reviewStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
 import {
   gradeSchema,
   runRecordSchema,
@@ -20,7 +20,7 @@ export const assignedGradingSchema = z
             trial_sha256: sha256Schema,
             grade_id: gradeSchema.shape.grade_id,
             created_at: gradeSchema.shape.created_at,
-            judge_state: judgeStateReferenceSchema.optional(),
+            judge_state: reviewStateReferenceSchema.optional(),
           })
           .strict(),
       )

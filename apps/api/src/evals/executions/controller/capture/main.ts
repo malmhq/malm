@@ -2,7 +2,7 @@ import { measureControllerPhase } from '../telemetry.ts';
 import { join } from 'node:path';
 import type { Database } from '../../../../database/connection.ts';
 import type { ObjectStore } from '@malm/object-storage';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import {
   planTrialCapture,
@@ -43,7 +43,7 @@ const readOutcomeUnknown = async ({ config, pool, scope, root }: CaptureAttempt)
     canonicalJson(toJsonValue(launch.scope)).hash !== canonicalJson(toJsonValue(scope)).hash ||
     canonicalJson(toJsonValue(outcome.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
   ) {
-    throw new Error('Capture outcome belongs to another attempt.');
+    throw new InvariantError('Capture outcome belongs to another attempt.');
   }
   return outcome.result.status === 'unknown';
 };
@@ -155,7 +155,7 @@ const settleCaptureVerification = async (attempt: CaptureAttempt) => {
     saved.sha256 !== hash ||
     canonicalJson(toJsonValue(saved.scope)).hash !== canonicalJson(toJsonValue(scope)).hash
   ) {
-    throw new Error('Retained capture verification belongs to another scope.');
+    throw new InvariantError('Retained capture verification belongs to another scope.');
   }
   await finishTrialCaptureVerification(pool, scope, {
     hash,
@@ -179,7 +179,7 @@ const acknowledgeCapture = async (root: string) => {
   } else if (
     canonicalJson(toJsonValue(previous)).hash !== canonicalJson(toJsonValue(verified)).hash
   ) {
-    throw new Error('Capture acknowledgement changed after publication.');
+    throw new InvariantError('Capture acknowledgement changed after publication.');
   }
 };
 

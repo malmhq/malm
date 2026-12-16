@@ -194,6 +194,46 @@ export default tseslint.config(
     },
   },
   {
+    // API and converted package code throws an ApiError or InvariantError, never a bare Error.
+    files: [
+      'apps/api/src/**/*.ts',
+      'packages/{http-client,os-compat}/src/**/*.ts',
+      'packages/eval-contracts/src/platform/{rerun/compose,grading/validate,history/executions.schema,task-admission/resources/profile.schema}.ts',
+    ],
+    ignores: [...testFiles, '**/*.fixture.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        restrictedTypePredicate,
+        systemErrorGuardRule,
+        reflectRule,
+        {
+          selector: "ThrowStatement > NewExpression[callee.name='Error']",
+          message:
+            'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.',
+        },
+      ],
+    },
+  },
+  {
+    // Evaluation failures carry a stable code and a recovery hint; a bug in Malm is an InvariantError.
+    files: ['apps/evals/src/**/*.ts'],
+    ignores: [...testFiles, '**/*.fixture.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        restrictedTypePredicate,
+        systemErrorGuardRule,
+        reflectRule,
+        {
+          selector: "ThrowStatement > NewExpression[callee.name='Error']",
+          message:
+            'Throw an EvaluationError (from a catalogue entry) for a failure the user can fix, or an InvariantError for a bug in Malm, not a bare Error.',
+        },
+      ],
+    },
+  },
+  {
     files: typescriptFiles,
     ignores: toolingTypeScriptFiles,
     plugins: {
@@ -411,11 +451,6 @@ export default tseslint.config(
         },
       ],
     },
-  },
-  {
-    // The ApiError constructor takes (status, code, message, recovery) at about 217 call sites.
-    files: ['packages/contracts/src/platform/api-error.ts'],
-    rules: { 'max-params': 'off' },
   },
   prettier,
   {

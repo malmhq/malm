@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { preparationErrors } from '../../errors.ts';
 import { lstat, realpath } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
@@ -186,9 +188,7 @@ const checkoutBinds = async (preparation: PreparationOptions, volume: string | n
   }
   const [source, target, mode = 'rw', extra] = volume.split(':');
   if (mode !== 'ro') {
-    throw new Error(
-      'Hosted preparation cannot use a writable host checkout until its bounded disk lifecycle is available. Submit a published package or native executable instead.',
-    );
+    throw new EvaluationError(preparationErrors.hostedWritableCheckout());
   }
   const checked = await assertCheckoutPath(preparation, { source, target, extra });
   await assertOwnedEntry(checked);

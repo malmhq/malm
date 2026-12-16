@@ -1,4 +1,4 @@
-import type { EvalConfig, RunError, TrialRecord } from '@malm/eval-contracts';
+import type { EvalConfig, ExecutionError, TrialRecord } from '@malm/eval-contracts';
 import { readTrialInterruption } from '../results/interruption/index.ts';
 
 /**
@@ -15,10 +15,10 @@ export const selectPlanInterruptionFailure = async ({
 }: {
   directory: string;
   config: EvalConfig;
-  failure: RunError | undefined;
+  failure: ExecutionError | undefined;
   trials: ReadonlyArray<TrialRecord>;
   reviewFailed: boolean;
-}): Promise<{ failure: RunError | undefined; replaced: RunError | null }> => {
+}): Promise<{ failure: ExecutionError | undefined; replaced: ExecutionError | null }> => {
   if (reviewFailed || failure?.code !== 'EVAL_TRIAL_OUTCOME_INCOMPLETE') {
     return { failure, replaced: null };
   }

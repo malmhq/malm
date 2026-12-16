@@ -9,7 +9,7 @@ import {
   trialRecordSchema,
 } from '@malm/eval-contracts';
 import type {
-  AutomaticJudgmentState,
+  AutomaticReviewState,
   EvaluationTraceArtifact,
   Grade,
   checkpointRecoveryEnvelopeSchema,
@@ -107,7 +107,7 @@ export const publicTraceOf = (): EvaluationTraceArtifact => ({
   ],
   truncated: false,
 });
-const stateOf = (): Omit<AutomaticJudgmentState, 'snapshot'> => ({
+const stateOf = (): Omit<AutomaticReviewState, 'snapshot'> => ({
   version: 1,
   execution_id: id(3),
   trial_id: trialId,

@@ -1,7 +1,7 @@
 import { chmod, chown, lstat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { resolvePublicDestination } from '@malm/http-client/public-destination';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
@@ -32,6 +32,9 @@ import {
   recordObservationRequest,
   saveLinearObservationReceipt,
   type LinearObservationReleaseBinding,
+  linearObservationConflict,
+  linearObservationCredentialUnavailable,
+  linearObservationGraphql,
 } from './observation.ts';
 
 const maxDiagnosticBytes = 64 * 1024;
@@ -53,10 +56,10 @@ const readChildFailure = (stderr: string): LinearObservationErrorCode | undefine
 const privateDirectory = async (path: string) => {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid?.()) {
-    throw new Error('Observation directory is not privately owned.');
+    throw new InvariantError('Observation directory is not privately owned.');
   }
   if (info.mode & 0o022) {
-    throw new Error('Observation directory is writable by another user.');
+    throw new InvariantError('Observation directory is writable by another user.');
   }
 };
 
@@ -97,14 +100,13 @@ const retainedObservationRuntime = async (
 ) => {
   const retained = await retainedControllerRuntime(config, directory);
   if (retained.CONTROLLER_RUNTIME_SHA256 !== request.artifact_sha256) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
+    throw linearObservationConflict(
       'The retained controller release differs from the pinned observation.',
     );
   }
   const { manifest } = await pinnedControllerRuntime(retained, retained.CONTROLLER_RUNTIME_SHA256);
   if (!manifest.files['dist/linear-inspector.js']) {
-    throw new Error('This controller release has no sealed Linear inspector entry.');
+    throw new InvariantError('This controller release has no sealed Linear inspector entry.');
   }
   return retained;
 };
@@ -200,16 +202,10 @@ const assertObservationReply = (
   request: LinearObservationRequest,
 ) => {
   if (replyDiffersFromFixture(reply, request)) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_GRAPHQL',
-      'The observation does not match the pinned fixture.',
-    );
+    throw linearObservationGraphql('The observation does not match the pinned fixture.');
   }
   if (Math.abs(Date.now() - Date.parse(reply.observed_at)) > 60_000) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The observation clock is outside its allowed skew.',
-    );
+    throw linearObservationConflict('The observation clock is outside its allowed skew.');
   }
 };
 
@@ -231,15 +227,11 @@ export const observeLinearIssue = async (
   const request = linearObservationRequestSchema.parse(input.request);
   const binding = input.binding;
   if (request.phase === 'after' && !binding) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'A final observation requires its committed release binding.',
-    );
+    throw linearObservationConflict('A final observation requires its committed release binding.');
   }
   const token = input.credential;
   if (!token) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+    throw linearObservationCredentialUnavailable(
       'The pinned Linear read secret has no credential value.',
     );
   }

@@ -2,6 +2,7 @@ import { evalAgentPlan, evalReviewerAgent, trialForId } from '@malm/eval-contrac
 import { controllerModelCredential } from '../model.ts';
 import { planLoginDirectory, stagePlanLogin } from '../plan-login.ts';
 import type { SavedTrialSite } from './context.ts';
+import { InvariantError } from '@malm/contracts';
 
 type SavedAgent = SavedTrialSite['work']['config']['agents']['trials'][number];
 
@@ -31,7 +32,7 @@ const reviewerAgent = (site: SavedTrialSite) => {
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
   const agent = selected && work.config.agents.trials[selected.coding_agent_index];
   if (run.reviewing && !agent) {
-    throw new Error('Saved reviewer does not match the frozen trial.');
+    throw new InvariantError('Saved reviewer does not match the frozen trial.');
   }
   return agent && evalReviewerAgent(work.config, agent);
 };

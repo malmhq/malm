@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import { initialTrialCapture } from './capture/reservation.ts';
 import { controllerCredentialsLive, scopeControllerSecrets } from './credential-gates.ts';
 import { names, refines } from './sandbox/identity.ts';
+import { trialScopeStale, attemptNotStartable } from '../execution-errors.ts';
 
 /**
  * Lock organization, execution and attempt in that order; no external I/O runs here. The
@@ -35,7 +36,7 @@ export const lockAttempt = async (client: Transaction, scope: ControllerScope) =
     sql`SELECT controller_id,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
   );
   if (!organization.length || !execution.rows.length || !attempts.rows.length) {
-    throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller attempt identity is unavailable.');
+    throw trialScopeStale('Controller attempt identity is unavailable.');
   }
   return {
     row: controllerAttemptRowSchema.parse(attempts.rows[0]),
@@ -116,7 +117,7 @@ export const withControllerAttempt = async <T>(
   return pool.transaction(async (client) => {
     const { row, eligible } = await lockAttempt(client, scope);
     if (row.controller_id !== scope.controller_id || row.released_at) {
-      throw new ApiError(409, 'TRIAL_SCOPE_STALE', 'Controller ownership changed.');
+      throw trialScopeStale();
     }
     return work(
       client,
@@ -135,22 +136,18 @@ export const pinTrialLaunch = async (
   const intent = sandboxIntentSchema.parse(value);
   return withControllerAttempt(pool, scope, async (client, row, startable) => {
     if (!startable || !(await controllerCredentialsLive(client, scope))) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_NOT_STARTABLE',
-        'Cancellation or policy prevents this launch.',
-      );
+      throw attemptNotStartable('Cancellation or policy prevents this launch.');
     }
     if (row.launch_intent) {
       if (
         canonicalJson(toJsonValue(row.launch_intent)).hash !==
         canonicalJson(toJsonValue(intent)).hash
       ) {
-        throw new ApiError(
-          409,
-          'ATTEMPT_LAUNCH_CONFLICT',
-          'Attempt already has a different launch intent.',
-        );
+        throw new ApiError({
+          status: 409,
+          code: 'ATTEMPT_LAUNCH_CONFLICT',
+          message: 'Attempt already has a different launch intent.',
+        });
       }
       return row.launch_intent;
     }
@@ -175,11 +172,11 @@ export const recordTrialSandbox = async (
       !names(row.launch_intent, identity) ||
       (row.sandbox && !refines(row.sandbox, identity))
     ) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_RUNTIME_CONFLICT',
-        'Observed runtime differs from the recorded attempt.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'ATTEMPT_RUNTIME_CONFLICT',
+        message: 'Observed runtime differs from the recorded attempt.',
+      });
     }
     await client
       .update(attempts)
@@ -209,16 +206,10 @@ export const grantTrialStart = async (
   const assertLive = grant.assertLive;
   return withControllerAttempt(pool, scope, async (client, row, startable) => {
     if (!startable || launchGrantRefused(row, identity)) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_NOT_STARTABLE',
-        'This attempt cannot receive another launch grant.',
-      );
+      throw attemptNotStartable('This attempt cannot receive another launch grant.');
     }
     if (!(await controllerCredentialsLive(client, scope))) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_NOT_STARTABLE',
+      throw attemptNotStartable(
         'An original target credential is unavailable or overlaps an observer secret. Restore approved access before starting a new attempt.',
       );
     }

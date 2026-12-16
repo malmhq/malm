@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { agentsErrors } from '../errors.ts';
 import type { EvalAgent } from '@malm/eval-contracts';
 import { requireCredentialEnv } from '../shared/credential-env.ts';
 import { harborAgentConfigurationSchema } from '../../execution/harbor/schemas/harbor-evaluation-job.schema.ts';
@@ -9,9 +11,7 @@ export const configureOpenCodeAgent = (
 ) => {
   const provider = agent.model.slice(0, agent.model.indexOf('/'));
   if (provider !== 'openai' && provider !== 'anthropic' && provider !== 'deepseek') {
-    throw new Error(
-      `OpenCode provider “${provider}” is not supported. Use openai/model, anthropic/model or deepseek/model.`,
-    );
+    throw new EvaluationError(agentsErrors.openCodeProviderUnsupported(provider));
   }
   const target = {
     openai: 'OPENAI_API_KEY',

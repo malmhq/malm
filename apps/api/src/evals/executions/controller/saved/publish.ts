@@ -1,6 +1,13 @@
 import { chmod, chown } from 'node:fs/promises';
 import type { z } from 'zod';
-import { canonicalJson, parseJson, sameJson, sha256, toJsonValue } from '@malm/contracts';
+import {
+  InvariantError,
+  canonicalJson,
+  parseJson,
+  sameJson,
+  sha256,
+  toJsonValue,
+} from '@malm/contracts';
 import {
   controllerSavedTrialCheckpointSchema,
   controllerSavedTrialHeadSchema,
@@ -41,7 +48,7 @@ const collectOutput = async (site: SavedTrialSite) => {
 
 const readManifest = async (target: string, size: number): Promise<SavedManifest> => {
   if (size > savedCheckpointLimits.metadata) {
-    throw new Error('Saved checkpoint exceeds its bound.');
+    throw new InvariantError('Saved checkpoint exceeds its bound.');
   }
   // Remove child write access before the trusted verifier reads any output.
   await chown(target, 0, 0);
@@ -63,7 +70,7 @@ const checkManifest = (site: SavedTrialSite, inputs: SavedInputs, manifest: Save
     !sameJson(manifest.source_checkpoint, trial.native_checkpoint) ||
     manifest.attempt.grade !== `grades/${trial.trial_id}/${trial.grade_id}.json`
   ) {
-    throw new Error('Saved output differs from its original accepted inputs.');
+    throw new InvariantError('Saved output differs from its original accepted inputs.');
   }
 };
 
@@ -95,7 +102,7 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
   if (!selected) {
-    throw new Error('Saved trial is outside its frozen matrix.');
+    throw new InvariantError('Saved trial is outside its frozen matrix.');
   }
   const { outcomes } = await verifyNativeFiles({
     store: controllerSavedStore(run, { files: manifest.files, trial: trial.trial_id }),
@@ -112,7 +119,7 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
   });
   const outcome = outcomes[0];
   if (!outcome?.grade_sha256) {
-    throw new Error('Saved grading lacks a verified grade.');
+    throw new InvariantError('Saved grading lacks a verified grade.');
   }
   return { grade_sha256: outcome.grade_sha256, verdict: outcome.verdict };
 };
@@ -132,7 +139,7 @@ const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) 
     { maxBytes: savedCheckpointLimits.metadata, signal: run.signal },
   );
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
-    throw new Error('Saved checkpoint changed during publication.');
+    throw new InvariantError('Saved checkpoint changed during publication.');
   }
   return ref;
 };

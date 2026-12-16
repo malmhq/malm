@@ -87,15 +87,5 @@ export const loadEvaluationEnvironment = async (
   directory: string,
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
-  try {
-    return await readWorkflowEnvironment(directory, environment);
-  } catch {
-    throw new EvaluationError({
-      code: 'EVAL_ENVIRONMENT_FILE_UNREADABLE',
-      stage: 'readiness',
-      message: 'The evaluation .env file could not be read.',
-      hint: 'Use a regular readable .env file beside eval.json, smaller than 1 MiB. Symlinks are not supported. Correct permissions or the file and retry setup.',
-      context: { path: directory },
-    });
-  }
+  return await readWorkflowEnvironment(directory, environment);
 };

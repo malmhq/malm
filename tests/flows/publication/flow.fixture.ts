@@ -134,7 +134,13 @@ export const usePublicationFlow = () => {
       if (secret === 'malm_test-b') {
         return Promise.resolve({ actor: { kind: 'api-key' as const, id: keyId }, org_id: orgB });
       }
-      return Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.'));
+      return Promise.reject(
+        new ApiError({
+          status: 401,
+          code: 'ORG_API_KEY_INVALID',
+          message: 'Invalid test credential.',
+        }),
+      );
     };
     servers = await buildServers({
       ...unusedBuiltIn,

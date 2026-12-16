@@ -17,18 +17,18 @@ export const trialAt = (executionId: string, config: EvalConfig, ordinal: number
   const agentCount = config.agents.trials.length;
   const repetitions = config.settings.repetitions;
   const scenarioIndex = Math.floor(ordinal / repetitions / agentCount);
-  const codingAgentIndex = Math.floor(ordinal / repetitions) % agentCount;
+  const agentIndex = Math.floor(ordinal / repetitions) % agentCount;
   const repetition = (ordinal % repetitions) + 1;
   const scenario = config.scenarios[scenarioIndex];
   if (!scenario) {
     throw new RangeError('Trial scenario is outside the frozen matrix.');
   }
   return {
-    trial_id: `scenario-${String(scenarioIndex)}-coding-agent-${String(codingAgentIndex)}-repeat-${String(repetition)}`,
+    trial_id: `scenario-${String(scenarioIndex)}-coding-agent-${String(agentIndex)}-repeat-${String(repetition)}`,
     execution_id: executionId,
     attempt: 1,
     scenario_id: scenario.id,
-    coding_agent_index: codingAgentIndex,
+    coding_agent_index: agentIndex,
     repetition,
     status: 'queued',
   };

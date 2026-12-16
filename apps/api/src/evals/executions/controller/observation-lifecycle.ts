@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../../database/connection.ts';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
   MTEST_LINEAR_QUERY_VERSION,
@@ -19,6 +19,8 @@ import {
   markLinearObservationUnresolved,
   readLinearObservationUnresolved,
   type LinearObservationReleaseBinding,
+  linearObservationConflict,
+  linearObservationCredentialUnavailable,
 } from './observation.ts';
 import { observeLinearIssue } from './observation-read.ts';
 import { inspectPhase, phaseFactsMatch, selectPhase, type Plan } from './observation-phase.ts';
@@ -51,7 +53,7 @@ export const observationPlanFor = (
       entry.agent_index === attempt.coding_agent_index && entry.repetition === attempt.repetition,
   );
   if (!allocation) {
-    throw new Error('This trial has no frozen MTEST observation allocation.');
+    throw new InvariantError('This trial has no frozen MTEST observation allocation.');
   }
   return { issue_id: allocation.issue_id };
 };
@@ -119,8 +121,7 @@ const settlePhase = async (
       evaluation,
       scenarioId: scenario_id,
     }).catch((error) => {
-      throw new LinearObservationError(
-        'LINEAR_OBSERVATION_CREDENTIAL_UNAVAILABLE',
+      throw linearObservationCredentialUnavailable(
         'The pinned Linear read secret is unavailable.',
         { cause: error },
       );
@@ -188,11 +189,7 @@ export const observeBeforeLaunch = async (
     if (signal.aborted || error instanceof LinearObservationError) {
       throw error;
     }
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
-      'The baseline observation failed closed.',
-      { cause: error },
-    );
+    throw linearObservationConflict('The baseline observation failed closed.', { cause: error });
   }
 };
 

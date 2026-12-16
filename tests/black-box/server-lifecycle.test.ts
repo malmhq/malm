@@ -1,0 +1,422 @@
+/**
+ * Group 4 of #464: the lifecycle of a local Malm server, from `server up` to
+ * `server down`, driven only through the CLI. Every server has its own
+ * temporary home and Compose project, so none touches a developer's server.
+ * A test may stop a container or delete a file to arrange a situation; it
+ * checks only exit codes, envelopes, files and what Docker lists.
+ *
+ * Two installs run one after the other (the machine holds one server at a
+ * time): a bare one for the install races, then the shared one for the rest,
+ * whose tests run in order.
+ */
+import { execFile } from 'node:child_process';
+import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
+
+import type { CliResult } from './support/cli.ts';
+import { removeScratch } from './support/scratch.ts';
+import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './support/cli.ts';
+import {
+  emptyServer,
+  fileMode,
+  newerCheckout,
+  serverState,
+  serviceContainer,
+  waitForPhase,
+} from './support/lifecycle.ts';
+import {
+  cancelExecution,
+  executeEval,
+  leftoverContainers,
+  serverLeftovers,
+  setupCanary,
+  setupLongCanary,
+  waitFor,
+  watchExecution,
+} from './support/runs.ts';
+import type { Eval } from './support/runs.ts';
+import {
+  evalListSchema,
+  serverDownSchema,
+  serverStateSchema,
+  serverUpSchema,
+  statusSchema,
+} from './support/shapes.schema.ts';
+import { addPlaceholderModelSecret, freePort, startStack, tearDown } from './support/stack.ts';
+import type { Stack } from './support/stack.ts';
+const docker = promisify(execFile);
+
+const installTimeoutMs = 1_500_000;
+
+afterAll(async () => {
+  await removeScratch();
+});
+
+const failure = (run: CliResult) => ({
+  code: run.code,
+  ok: run.envelope.ok,
+  error: run.envelope.error?.code,
+});
+
+describe('no server is installed yet', () => {
+  const server = emptyServer();
+
+  afterAll(async () => {
+    await tearDown(await server);
+  });
+
+  test('4.15 server up with Docker stopped says DOCKER_UNAVAILABLE and how to fix it', async () => {
+    const machine = await server;
+    // A socket nobody listens on is what a stopped Docker looks like to the CLI.
+    const up = await malm(machine, ['server', 'up', '--port', String(await freePort())], {
+      cwd: repoRoot,
+      env: { DOCKER_HOST: 'unix:///nonexistent/malm-black-box/docker.sock' },
+    });
+    expect(failure(up)).toStrictEqual({ code: 1, ok: false, error: 'DOCKER_UNAVAILABLE' });
+    expect(up.envelope.error?.hint).toContain('start it');
+    expect((await serverState(machine)).state).toStrictEqual({ exists: false });
+  });
+
+  test('4.5 server up on a port that is taken says PORT_IN_USE and names --port', async () => {
+    const holder = createServer();
+    await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = holder.address();
+      const taken = typeof address === 'object' && address !== null ? address.port : 0;
+      const machine = await server;
+      const up = await malm(machine, ['server', 'up', '--port', String(taken)], {
+        cwd: repoRoot,
+      });
+      expect(failure(up)).toStrictEqual({ code: 1, ok: false, error: 'PORT_IN_USE' });
+      expect(up.envelope.error?.hint).toContain('--port');
+      expect(await serverLeftovers(machine.project)).toStrictEqual([]);
+    } finally {
+      await new Promise((resolve) => holder.close(resolve));
+    }
+  });
+});
+
+describe('an install that is interrupted', () => {
+  const server = emptyServer();
+  let port = 0;
+  let first: ReturnType<typeof startMalm> | undefined;
+
+  afterAll(async () => {
+    // A test that failed before 4.3 must not leave the install running.
+    first?.kill();
+    await tearDown(await server);
+  });
+
+  test('4.4 a second server up while the first runs gets SERVER_MUTATION_BUSY', async () => {
+    const machine = await server;
+    port = await freePort();
+    first = startMalm(machine, ['server', 'up', '--port', String(port)], { cwd: repoRoot });
+    await waitForPhase(machine, 'in_progress');
+    const second = await malm(machine, ['server', 'up', '--port', String(port)], {
+      cwd: repoRoot,
+    });
+    expect(failure(second)).toStrictEqual({
+      code: 1,
+      ok: false,
+      error: 'SERVER_MUTATION_BUSY',
+    });
+    expect(second.envelope.error?.hint).toContain('retry');
+  });
+
+  test('4.3 a killed server up can be run again and finishes', async () => {
+    const machine = await server;
+    expect(first).toBeDefined();
+    first?.kill();
+    expect(await first?.finished()).toBeNull();
+    // Premise: the kill left the install half done.
+    expect((await serverState(machine)).state).toMatchObject({
+      exists: true,
+      phase: 'in_progress',
+    });
+    const again = await malm(machine, ['server', 'up', '--port', String(port)], {
+      cwd: repoRoot,
+      timeoutMs: installTimeoutMs,
+    });
+    const status = await serverState(machine);
+    expect({
+      code: again.code,
+      state: status.state,
+      reachable: status.api.reachable,
+    }).toMatchObject({
+      code: 0,
+      state: { exists: true, phase: 'complete', port },
+      reachable: true,
+    });
+  });
+});
+
+describe('a running server', () => {
+  let stack: Stack;
+  let started = false;
+  let evaluation: Eval;
+  let keyBefore = '';
+
+  const home = () => stack.account.home;
+  const up = (...args: string[]) =>
+    malm(stack.account, ['server', 'up', ...args], {
+      cwd: repoRoot,
+      env: stack.modelEnv,
+      timeoutMs: installTimeoutMs,
+    });
+
+  afterEach(async ({ task }) => {
+    if (started && task.result?.state === 'fail') {
+      await stack.saveLogs();
+    }
+  });
+
+  afterAll(async () => {
+    if (started) {
+      await stack.dispose();
+    }
+  });
+
+  test('4.1 server up on a clean machine installs, creates the admin and keeps its keys owner-only', async () => {
+    stack = await startStack();
+    started = true;
+    const status = await serverState(stack.account);
+    const password = (await readFile(join(home(), 'server', 'admin-password'), 'utf8')).trim();
+    keyBefore = await readFile(join(home(), 'server', 'api-key'), 'utf8');
+    expect({
+      up: stack.up.code,
+      state: status.state,
+      reachable: status.api.reachable,
+      keyMode: await fileMode(join(home(), 'server', 'api-key')),
+      passwordMode: await fileMode(join(home(), 'server', 'admin-password')),
+      passwordInOutput: stack.up.stdout.includes(password) || stack.up.stderr.includes(password),
+    }).toMatchObject({
+      up: 0,
+      state: { exists: true, phase: 'complete', port: stack.port },
+      reachable: true,
+      keyMode: '600',
+      passwordMode: '600',
+      passwordInOutput: false,
+    });
+    expect(dataOf(serverUpSchema, stack.up).admin?.email).toMatch(/@/u);
+    // Saved now, on the fresh install, for the reset tests to look for later.
+    evaluation = await setupCanary(stack.account, 'claude-cli-npm');
+  });
+
+  test('4.2 server up again keeps the port, the admin and the data', async () => {
+    const database = await serviceContainer(stack.account.project, 'postgresql');
+    const objects = await serviceContainer(stack.account.project, 'object-store');
+    const again = await up();
+    expect({
+      code: again.code,
+      port: dataOf(serverUpSchema, again).port,
+      admin: dataOf(serverUpSchema, again).admin,
+      keyUnchanged: (await readFile(join(home(), 'server', 'api-key'), 'utf8')) === keyBefore,
+      // Same key, still accepted: the stored admin and organization survived.
+      keyAccepted: (await malm(stack.account, ['eval', 'list'])).envelope.ok,
+      database: await serviceContainer(stack.account.project, 'postgresql'),
+      objects: await serviceContainer(stack.account.project, 'object-store'),
+    }).toStrictEqual({
+      code: 0,
+      port: stack.port,
+      admin: null,
+      keyUnchanged: true,
+      keyAccepted: true,
+      database,
+      objects,
+    });
+  });
+
+  test('4.6 server up --port on a different port than the running server says PORT_MISMATCH', async () => {
+    const other = await freePort();
+    const mismatch = await up('--port', String(other));
+    expect(failure(mismatch)).toStrictEqual({ code: 1, ok: false, error: 'PORT_MISMATCH' });
+    expect(mismatch.envelope.error?.hint).toContain('server down');
+    // No second server: the first still answers on its own port.
+    expect((await serverState(stack.account)).api.reachable).toBe(true);
+  });
+
+  test('4.8 server logs api --tail 20 prints at most 20 lines of the service log', async () => {
+    const logs = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '20']);
+    const lines = logs.stdout.split('\n').filter((line) => line.trim() !== '');
+    expect({ code: logs.code, printed: lines.length > 0 && lines.length <= 20 }).toStrictEqual({
+      code: 0,
+      printed: true,
+    });
+    expect(lines.every((line) => line.includes('api-1'))).toBe(true);
+    // Positive control: --tail is what limits the output.
+    const one = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '1']);
+    expect(one.stdout.split('\n').filter((line) => line.trim() !== '')).toHaveLength(1);
+  });
+
+  test('4.7 with the api container stopped, server status exits 1 and the API is unreachable', async () => {
+    const api = await serviceContainer(stack.account.project, 'api');
+    await docker('docker', ['stop', api]);
+    try {
+      const status = await malm(stack.account, ['server', 'status']);
+      expect({
+        code: status.code,
+        reachable: dataOf(serverStateSchema, status).api.reachable,
+      }).toStrictEqual({ code: 1, reachable: false });
+    } finally {
+      await docker('docker', ['start', api]);
+    }
+    await waitFor(
+      'the API to answer again',
+      async () => ((await serverState(stack.account)).api.reachable ? true : undefined),
+      120_000,
+    );
+  });
+
+  test('4.9 server up with a newer build ends the execution it stranded and says why', async ({
+    onTestFailed,
+  }) => {
+    const source = await newerCheckout();
+    await addPlaceholderModelSecret(stack.account);
+    const execution = await executeEval(stack.account, await setupLongCanary(stack.account));
+    // `server down` does not stop a trial, so a failed test must not leave this long one running.
+    onTestFailed(async () => {
+      await cancelExecution(stack.account, execution);
+    });
+    // A trial container exists only while the trial runs: it is also what the upgrade must clean up.
+    await waitFor('a trial container', async () =>
+      (await leftoverContainers()).length > 0 ? true : undefined,
+    );
+    const controller = await serviceContainer(stack.account.project, 'controller');
+    const upgraded = await up('--source', source);
+    const watch = await watchExecution(stack.account, execution, { timeoutSeconds: 180 });
+    const shown = dataOf(statusSchema, await malm(stack.account, ['execution', 'show', execution]));
+    expect({
+      up: upgraded.code,
+      controllerReplaced:
+        (await serviceContainer(stack.account.project, 'controller')) !== controller,
+      watch: watch.code,
+      status: shown.status,
+      stage: shown.stage,
+      trials: shown.stages.trials,
+      failure: shown.failure,
+      containers: await leftoverContainers(),
+    }).toStrictEqual({
+      up: 0,
+      controllerReplaced: true,
+      watch: 3,
+      status: 'failed',
+      stage: 'done',
+      trials: { state: 'failed', done: 0, total: 1, failed: 1 },
+      failure: {
+        stage: 'trials',
+        code: 'CONTROLLER_RELEASE_REPLACED',
+        message:
+          'The server was upgraded while this execution ran, so the new controller stopped its work and ended it.',
+        next: 'Run the evaluation again.',
+      },
+      containers: [],
+    });
+  });
+
+  test('4.10 server up recovers after the compose files are deleted', async () => {
+    const compose = join(home(), 'server', 'compose');
+    for (const name of ['compose.yaml', 'database-roles.sql', 'postgres-init']) {
+      await rm(join(compose, name), { recursive: true, force: true });
+    }
+    const repaired = await up();
+    const status = await serverState(stack.account);
+    expect({
+      code: repaired.code,
+      phase: status.state.exists ? status.state.phase : null,
+      reachable: status.api.reachable,
+      composeFile: (await stat(join(compose, 'compose.yaml'))).isFile(),
+    }).toStrictEqual({ code: 0, phase: 'complete', reachable: true, composeFile: true });
+  });
+
+  test('4.13 server reset without a terminal and without --yes is refused and deletes nothing', async () => {
+    const key = await readFile(join(home(), 'server', 'api-key'), 'utf8');
+    const refused = await malm(stack.account, ['server', 'reset'], { cwd: repoRoot });
+    expect(failure(refused)).toStrictEqual({
+      code: 1,
+      ok: false,
+      error: 'RESET_CONFIRMATION_REQUIRED',
+    });
+    expect(refused.envelope.error?.hint).toContain('--yes');
+    expect({
+      keyUnchanged: (await readFile(join(home(), 'server', 'api-key'), 'utf8')) === key,
+      evaluation: (await malm(stack.account, ['eval', 'show', '--evaluation', evaluation.id]))
+        .envelope.ok,
+      reachable: (await serverState(stack.account)).api.reachable,
+    }).toStrictEqual({ keyUnchanged: true, evaluation: true, reachable: true });
+  });
+
+  test('4.14 server reset --yes keeps the port, drops the old evaluations and comes back ready', async () => {
+    const key = await readFile(join(home(), 'server', 'api-key'), 'utf8');
+    const database = await serviceContainer(stack.account.project, 'postgresql');
+    const reset = await malm(stack.account, ['server', 'reset', '--yes'], {
+      cwd: repoRoot,
+      env: stack.modelEnv,
+      timeoutMs: installTimeoutMs,
+    });
+    const fresh = { ...stack.account, apiKey: await readApiKey(home()) };
+    const status = await serverState(fresh);
+    const old = await malm(fresh, ['eval', 'show', '--evaluation', evaluation.id]);
+    const password = (await readFile(join(home(), 'server', 'admin-password'), 'utf8')).trim();
+    expect({
+      code: reset.code,
+      port: dataOf(serverUpSchema, reset).port,
+      newOrganization: fresh.apiKey !== key.trim(),
+      // The data is gone because the database was rebuilt, not only because the key changed.
+      databaseRecreated: (await serviceContainer(stack.account.project, 'postgresql')) !== database,
+      passwordInOutput: reset.stdout.includes(password) || reset.stderr.includes(password),
+      evaluations: dataOf(evalListSchema, await malm(fresh, ['eval', 'list'])).items,
+      old: failure(old).error,
+      reachable: status.api.reachable,
+      phase: status.state.exists ? status.state.phase : null,
+    }).toStrictEqual({
+      code: 0,
+      port: stack.port,
+      newOrganization: true,
+      databaseRecreated: true,
+      passwordInOutput: false,
+      evaluations: [],
+      old: 'NOT_FOUND',
+      reachable: true,
+      phase: 'complete',
+    });
+  });
+
+  test('4.11 server down removes containers, volumes and the local profile but keeps the rest of the home', async () => {
+    const marker = join(home(), 'keep-me.txt');
+    await writeFile(marker, 'kept');
+    // Positive control: the filter finds the server's containers before they are removed.
+    expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
+    const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    expect({
+      code: down.code,
+      removed: dataOf(serverDownSchema, down).removed,
+      profileRemoved: dataOf(serverDownSchema, down).profile_removed,
+      leftovers: await serverLeftovers(stack.account.project),
+      marker: await readFile(marker, 'utf8'),
+      keyFile: await stat(join(home(), 'server', 'api-key')).catch(() => null),
+      state: (await serverState({ ...stack.account, apiKey: null })).state,
+    }).toStrictEqual({
+      code: 0,
+      removed: true,
+      profileRemoved: true,
+      leftovers: [],
+      marker: 'kept',
+      keyFile: null,
+      state: { exists: false },
+    });
+  });
+
+  test('4.12 server down again is a clean no-op', async () => {
+    const again = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    expect({
+      code: again.code,
+      removed: dataOf(serverDownSchema, again).removed,
+      profileRemoved: dataOf(serverDownSchema, again).profile_removed,
+      leftovers: await serverLeftovers(stack.account.project),
+    }).toStrictEqual({ code: 0, removed: false, profileRemoved: false, leftovers: [] });
+  });
+});

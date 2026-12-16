@@ -13,6 +13,7 @@ import {
   readLinearObservationAborted,
   readLinearObservationReceipt,
   readLinearObservationUnresolved,
+  linearObservationConflict,
 } from './observation.ts';
 
 const generations = [1, 2] as const;
@@ -251,8 +252,7 @@ const readSealedPhase = async (input: SealedPairInput, phase: LinearObservationP
   }
   const inspection = await inspectPhase(input.directory, phase);
   if (!phaseFactsMatch(inspection, { phase, scope: input.scope, plan: input.plan })) {
-    throw new LinearObservationError(
-      'LINEAR_OBSERVATION_CONFLICT',
+    throw linearObservationConflict(
       `The ${phase} MTEST observation facts conflict with the frozen trial.`,
     );
   }
@@ -268,10 +268,7 @@ const readSealedPhase = async (input: SealedPairInput, phase: LinearObservationP
   ) {
     return null;
   }
-  throw new LinearObservationError(
-    'LINEAR_OBSERVATION_CONFLICT',
-    `The ${phase} MTEST observation is not sealed.`,
-  );
+  throw linearObservationConflict(`The ${phase} MTEST observation is not sealed.`);
 };
 
 /**

@@ -12,6 +12,9 @@ import {
   SkillInstallerError,
   type BundledSuite,
   type ManagedManifest,
+  skillPathUnsafe,
+  skillConflict,
+  skillInstallationFailed,
 } from '../../manifest.ts';
 import { pathExists } from '../../../../files.ts';
 import type { SkillDestination } from '../../targets.ts';
@@ -137,8 +140,7 @@ async function recoverBackup(root: string, binary: string, backup: string): Prom
     await rm(backup, { recursive: true, force: true });
     return;
   }
-  throw new SkillInstallerError(
-    'SKILL_INSTALLATION_FAILED',
+  throw skillInstallationFailed(
     'A previous Skill installation cannot be recovered safely',
     'Inspect the CLI-owned staging files before retrying setup.',
   );
@@ -155,8 +157,7 @@ async function assertManagedPathsSafe(
     }
     const info = await lstat(path);
     if (!info.isDirectory() || info.isSymbolicLink()) {
-      throw new SkillInstallerError(
-        'SKILL_PATH_UNSAFE',
+      throw skillPathUnsafe(
         'A managed Skill destination is not a regular directory',
         'Remove the unsafe destination and retry setup.',
       );
@@ -170,8 +171,7 @@ async function assertOwnedOrAbsent(
   previous: ManagedManifest | undefined,
 ): Promise<void> {
   if (previous && !ownsManifest(suite, previous)) {
-    throw new SkillInstallerError(
-      'SKILL_CONFLICT',
+    throw skillConflict(
       'The destination is managed by another CLI package',
       'Choose another destination or remove the conflicting installation.',
     );
@@ -180,8 +180,7 @@ async function assertOwnedOrAbsent(
   for (const name of Object.keys(suite.skills)) {
     const path = containedPath(root, name);
     if ((await pathExists(path)) && !previous?.skills[name]) {
-      throw new SkillInstallerError(
-        'SKILL_CONFLICT',
+      throw skillConflict(
         'A same-named unmanaged Skill already exists',
         'Choose another destination or remove the conflicting Skill.',
       );
@@ -198,8 +197,7 @@ async function stageSuite(suite: BundledSuite, stage: string): Promise<void> {
       errorOnExist: true,
     });
     if ((await hashSkillDirectory(target)) !== expectedHash) {
-      throw new SkillInstallerError(
-        'SKILL_INSTALLATION_FAILED',
+      throw skillInstallationFailed(
         'A staged Skill did not match the bundled package',
         'Reinstall the CLI package and retry setup.',
       );

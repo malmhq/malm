@@ -1,0 +1,78 @@
+{
+  "name": "trial-secret",
+  "company": {
+    "id": "malm",
+    "name": "Malm",
+    "logo_url": "https://example.com/logo.png",
+    "product": {
+      "id": "malm",
+      "name": "Malm"
+    }
+  },
+  "source": {
+    "kind": "npm",
+    "package": "semver",
+    "version": "7.8.6"
+  },
+  "interface": {
+    "kind": "cli",
+    "command": "semver",
+    "readiness_args": ["1.2.3"]
+  },
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "kind": "api-key",
+          "key_env": "ANTHROPIC_API_KEY"
+        }
+      }
+    ]
+  },
+  "env": {
+    "ANTHROPIC_API_KEY": {
+      "kind": "env",
+      "from_env": "ANTHROPIC_API_KEY"
+    },
+    "BLACK_BOX_TOKEN": {
+      "secret": "black-box-token"
+    }
+  },
+  "settings": {
+    "concurrency": 1,
+    "repetitions": 1
+  },
+  "scenarios": [
+    {
+      "id": "use-secret",
+      "prompt": "Save the token digest. fake-run: `printf %s \"$BLACK_BOX_TOKEN\" | sha256sum | cut -d\" \" -f1 > digest.txt` fake-run: `echo \"token is $BLACK_BOX_TOKEN\"` fake-run: `semver 1.2.3`",
+      "requirements": [
+        {
+          "id": "semver-output",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["semver", "1.2.3"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0,
+            "output_contains": ["1.2.3"]
+          }
+        },
+        {
+          "id": "digest",
+          "kind": "file",
+          "path": "digest.txt",
+          "expect": {
+            "sha256": "bc496711e27e06b047f13f456dfc9faaab9b7bfb1f8aa97a000b4ced7eae6758"
+          }
+        }
+      ]
+    }
+  ]
+}

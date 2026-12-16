@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { ScenarioResult } from './scenario-result.ts';
 
 /** Each scheduled scenario × agent × repetition has equal weight. */
@@ -16,9 +18,7 @@ export const summarizeScenarioResults = (
   for (const trial of trials) {
     const identity = JSON.stringify([trial.execution_id, trial.trial_id]);
     if (identities.has(identity)) {
-      throw new Error(
-        `Trial ${trial.trial_id} appears twice. Select one grade per trial before summarizing results.`,
-      );
+      throw new EvaluationError(gradingErrors.trialAppearsTwice(trial.trial_id));
     }
     identities.add(identity);
     if (trial.result === 'error') {

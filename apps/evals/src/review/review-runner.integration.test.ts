@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { executeReviews } from './review-saved-trials.ts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { createReviewFixture } from './review.fixture.ts';
 
 const runtime = {
   image_id: 'controlled-backend',
@@ -16,8 +16,8 @@ test('cancellation preserves the first completed judgment and never launches pen
   const home = await mkdtemp(join(tmpdir(), 'review-cancel-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
-    const selected = await selectSavedReviews(fixture.runId, {
+    const fixture = await createReviewFixture(home);
+    const selected = await selectSavedReviews(fixture.executionId, {
       codingAgent: 'claude',
       model: 'fixture-model',
       config: { ...fixture.config, settings: { repetitions: 1, concurrency: 1 } },
@@ -25,7 +25,7 @@ test('cancellation preserves the first completed judgment and never launches pen
     const controller = new AbortController();
     let calls = 0;
     const result = await executeReviews(selected, {
-      environment: { JUDGE_TEST_KEY: 'fixture-credential' },
+      environment: { REVIEW_TEST_KEY: 'fixture-credential' },
       runtime,
       signal: controller.signal,
       onAttempt: (attempt) => {

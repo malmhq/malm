@@ -297,7 +297,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 |
-| pnpm workspace | @oxc-project/types | 0.152.0 | MIT |
+| pnpm workspace | @oxc-project/types | 0.156.0 | MIT |
 | pnpm workspace | @pinojs/redact | 0.4.0 | MIT |
 | pnpm workspace | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
 | pnpm workspace | @rolldown/pluginutils | 1.0.1 | MIT |
@@ -415,7 +415,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | mitt | 3.0.1 | MIT |
 | pnpm workspace | modern-tar | 0.8.6 | MIT |
 | pnpm workspace | ms | 2.1.3 | MIT |
-| pnpm workspace | nanoid | 3.3.19 | MIT |
+| pnpm workspace | nanoid | 3.3.20 | MIT |
 | pnpm workspace | nanostores | 1.5.5 | MIT |
 | pnpm workspace | node-addon-api | 8.9.2 | MIT |
 | pnpm workspace | node-gyp-build | 4.8.4 | MIT |
@@ -435,7 +435,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | pino | 10.4.0 | MIT |
 | pnpm workspace | pino-abstract-transport | 3.0.0 | MIT |
 | pnpm workspace | pino-std-serializers | 7.1.0 | MIT |
-| pnpm workspace | postcss | 8.5.28 | MIT |
+| pnpm workspace | postcss | 8.5.35 | MIT |
 | pnpm workspace | postgres-array | 2.0.0 | MIT |
 | pnpm workspace | postgres-bytea | 1.0.1 | MIT |
 | pnpm workspace | postgres-date | 1.0.7 | MIT |
@@ -452,7 +452,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | ret | 0.5.1 | MIT |
 | pnpm workspace | reusify | 1.1.0 | MIT |
 | pnpm workspace | rfdc | 1.4.1 | MIT |
-| pnpm workspace | rolldown | 1.2.12 | MIT |
+| pnpm workspace | rolldown | 1.2.19 | MIT |
 | pnpm workspace | rou3 | 0.9.2 | MIT |
 | pnpm workspace | safe-buffer | 5.2.1 | MIT |
 | pnpm workspace | safe-regex2 | 5.1.2 | MIT |
@@ -463,6 +463,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | sonic-boom | 4.2.1 | MIT |
 | pnpm workspace | source-map | 0.6.1 | BSD-3-Clause |
 | pnpm workspace | source-map-js | 1.2.2 | BSD-3-Clause |
+| pnpm workspace | source-map-js | 1.3.0 | BSD-3-Clause |
 | pnpm workspace | source-map-support | 0.5.21 | MIT |
 | pnpm workspace | split2 | 4.2.0 | ISC |
 | pnpm workspace | std-env | 4.3.0 | MIT |
@@ -487,7 +488,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | undici-types | 6.21.0 | MIT |
 | pnpm workspace | util-deprecate | 1.0.2 | MIT |
 | pnpm workspace | uuid | 14.0.3 | MIT |
-| pnpm workspace | vite | 8.3.3 | MIT |
+| pnpm workspace | vite | 8.3.7 | MIT |
 | pnpm workspace | vitest | 5.1.2 | MIT |
 | pnpm workspace | web-tree-sitter | 0.27.2 | MIT |
 | pnpm workspace | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |

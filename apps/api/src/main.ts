@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { openDatabase } from './database/client.ts';
 import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
@@ -79,7 +80,7 @@ try {
 } catch (error) {
   await close();
   const code = errorCode(error);
-  throw new Error(
+  throw new InvariantError(
     `API startup failed${code ? ` (${code})` : ''}. Check private database and listener configuration.`,
     { cause: error },
   );

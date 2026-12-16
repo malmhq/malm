@@ -11,7 +11,8 @@ import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import { publications } from '../database/tables/publications.ts';
 
-const notFound = () => new ApiError(404, 'NOT_FOUND', 'Publication resource not found.');
+const notFound = () =>
+  new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Publication resource not found.' });
 
 export const finishWithdrawal = async (
   client: Transaction,
