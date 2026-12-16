@@ -15,6 +15,7 @@ import { assertControllerDatabaseCa } from './control-access.ts';
 import { errorCode } from '@malm/os-compat';
 import type { ControllerLoop } from './loop-state.ts';
 import { coordinateController } from './loop.ts';
+import { startHealthServer } from '../../../operations/health-server.ts';
 
 const config = executionControllerConfigSchema.parse(process.env);
 const root = config.CONTROLLER_STATE_DIRECTORY;
@@ -132,6 +133,14 @@ const loop: ControllerLoop = {
   running,
   report,
 };
+// Ready while passes keep finishing: the loop pauses 1 s between passes, so 60 s is many missed passes.
+const health = await startHealthServer(
+  config.CONTROLLER_HEALTH_PORT,
+  () => running() && loop.lastPassAt !== undefined && Date.now() - loop.lastPassAt < 60_000,
+).catch(async (error: unknown) => {
+  await reportControllerError(config, error, { event: 'controller_health_listener_failed' });
+  throw error;
+});
 const metrics = await startMetricsServer(() => {
   const fresh = loop.countsHealthy && Date.now() - loop.observedAt < 30000;
   const states = [
@@ -181,6 +190,7 @@ try {
 } finally {
   shutdown.abort();
   await loop.countJob;
+  await health.close();
   await metrics?.close();
   await controllerTelemetry.shutdown();
   await pool.$client.end();

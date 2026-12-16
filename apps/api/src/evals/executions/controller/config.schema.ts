@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { apiConfigShape } from '../../../config.schema.ts';
 import { jsonEnv } from '../../../env.schema.ts';
 import { executionControllerConfigChecks } from './config.checks.ts';
+import { readinessPorts } from '../../../operations/operations.schema.ts';
 import {
   sha256Schema,
   controllerScopeSchema,
@@ -24,6 +25,12 @@ export const executionControllerConfigSchema = z
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     CONTROLLER_ID: z.uuid(),
     CONTROLLER_METRICS_PORT: z.coerce.number().int().min(1024).max(65535).default(3115),
+    CONTROLLER_HEALTH_PORT: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(65535)
+      .default(readinessPorts.controller),
     CONTROLLER_TRIALS_PER_RUNTIME: z.coerce.number().int().min(1).default(1),
     CONTROLLER_TRIAL_STAGING_CLEANUP: z.enum(['0', '1']).default('0'),
     CONTROLLER_STATE_DIRECTORY: absolute,

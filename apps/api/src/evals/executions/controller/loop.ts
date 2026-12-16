@@ -160,6 +160,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     while (running()) {
       try {
         await runControllerIteration(loop);
+        loop.lastPassAt = Date.now();
       } catch (error) {
         await report(error);
       }
