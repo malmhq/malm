@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toJsonValue } from '@malm/contracts';
-import { controllerExecutionActionSchema, type ControllerScope } from '@malm/eval-contracts';
+import { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { withControllerAction } from './actions/ownership.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
@@ -21,7 +21,6 @@ import {
   heldAttemptRowSchema,
   releasedAttemptRowSchema,
 } from './release-replaced.schema.ts';
-import { pendingControllerRecoveries } from './work.ts';
 
 type Action = z.infer<typeof controllerExecutionActionSchema>;
 
@@ -100,6 +99,10 @@ const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =
     const status = row.cancelled ? 'cancelled' : 'failed';
     await releaseQueuedAttempts(client, scope, status);
     await releaseHeldAttempts(client, scope, status);
+    // A review still waiting would be offered to the controller forever.
+    await client.execute(
+      sql`UPDATE malm.trial_actions SET state=${status},automatic_action=NULL WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND state IN ('queued','requested','unknown')`,
+    );
     // A terminal execution with an `unknown` report action is settled; nothing reclaims it.
     const next = controllerExecutionActionSchema.parse({
       ...current,
@@ -169,19 +172,23 @@ const releaseMissing = async (config: ExecutionControllerConfig, artifact: strin
   }
 };
 
-/** Every execution with a held attempt owned by this controller. */
-const ownedExecutions = async ({ config, pool }: ControllerLoop) => {
-  const owned = new Map<string, string>();
-  for (let after: ControllerScope | undefined, more = true; more;) {
-    const page = await pendingControllerRecoveries(pool, config.CONTROLLER_ID, after);
-    page.forEach((scope) => owned.set(scope.execution_id, scope.org_id));
-    after = page.at(-1);
-    more = page.length === 32;
+/** Every unfinished execution of this controller pinned to another release, held attempts or not. */
+const replacedExecutions = async ({ config, pool }: ControllerLoop) => {
+  const found = new Map<string, string>();
+  for (let after: string | null = null, more = true; more;) {
+    const { rows }: { rows: Record<string, unknown>[] } =
+      await pool.execute(sql`SELECT * FROM malm.pending_controller_replaced_executions(
+      ${config.CONTROLLER_ID}::uuid, ${config.CONTROLLER_RUNTIME_SHA256}, ${after}::uuid, 32)`);
+    for (const row of rows) {
+      after = String(row['execution_id']);
+      found.set(after, String(row['org_id']));
+    }
+    more = rows.length === 32;
   }
-  return owned;
+  return found;
 };
 
-/** The current request's action this controller owns, while the execution is still active. */
+/** The current request's action this controller owns. */
 const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
   loop.pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org);
@@ -189,16 +196,13 @@ const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org}::uuid AND s.execution_id=${execution}::uuid
         AND s.action->'scope'->>'request_id'=e.current_request_id::text
-        AND s.action->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}
-        AND e.status NOT IN ('completed','failed','cancelled')`);
+        AND s.action->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}`);
     return controllerExecutionActionSchema.nullable().parse(rows.rows[0]?.['action'] ?? null);
   });
 
-/** Saved actions already settle without their runtime, so only the other phases are adopted. */
+/** Saved actions count too: a running one was already requeued unpinned, and a finished one hands its old pin to its report. */
 const pinnedToReplacedRelease = async (loop: ControllerLoop, action: Action) =>
-  action.phase !== 'saved' &&
-  !replacedAction(action) &&
-  (await releaseMissing(loop.config, action.artifact_sha256));
+  !replacedAction(action) && (await releaseMissing(loop.config, action.artifact_sha256));
 
 const executionBusy = (loop: ControllerLoop, execution: string) =>
   [...loop.scopes.values()].some(({ scope }) => scope.execution_id === execution) ||
@@ -231,7 +235,7 @@ export const endReplacedReleaseExecutions = async (loop: ControllerLoop) => {
     return;
   }
   let pending = false;
-  for (const [execution, org] of await ownedExecutions(loop)) {
+  for (const [execution, org] of await replacedExecutions(loop)) {
     // One execution's failure must never stop the controller's pass for every other one.
     try {
       pending = (await adoptExecution(loop, org, execution)) || pending;
