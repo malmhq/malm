@@ -12,7 +12,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 />
 
 A sandbox is where one trial runs. The choice is one setting per organization,
-stored on the server. Every provider takes the same three steps: store its
+stored on the server. Every provider works the same way: store its
 variables as a `sandbox` secret, select it with `malm sandboxes use`, then run the
 eval. What differs is a few facts about each provider, below.
 
@@ -88,7 +88,7 @@ so it cannot differ from `show`:
 - `--secret` must name an active secret whose use is `sandbox`. A `trial` or `model`
   secret is rejected with `SANDBOX_SECRET_USE_INVALID`.
 - A provider that needs several variables takes them as one JSON object on
-  `--secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`; the provider page
+  `malm secrets add --secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`; the provider page
   has the command. A single-variable provider takes the plain value. A missing or
   malformed variable fails the run with `SANDBOX_PROVIDER_KEY_REJECTED`, naming the
   variable and the `malm secrets replace` command that fixes it.
