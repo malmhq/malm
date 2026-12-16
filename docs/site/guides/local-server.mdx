@@ -64,7 +64,8 @@ The CLI doesn't sign in to this server. `up` saves a URL-scoped organization API
 The trial controller mounts the Docker socket, so a trial it starts runs on the same daemon as your own containers.
 
 <Warning>
-  Run evaluations of code you do not trust on a hosted sandbox provider, not on your own Docker.
+  Run evaluations of code you do not trust on E2B or SlashInfra, which keep the model key out, not
+  on your own Docker.
 </Warning>
 
 `up` takes the socket from `DOCKER_HOST` when it is set, and otherwise from the runtime it finds: OrbStack's or Colima's socket under your home directory, or Docker's own `/var/run/docker.sock` for Docker Desktop and Docker Engine. A `DOCKER_HOST` that names a TCP address is refused, because the controller can only mount a Unix socket.

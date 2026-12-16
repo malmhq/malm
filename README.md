@@ -57,7 +57,7 @@ malm secrets add e2b --use sandbox --from-env E2B_API_KEY
 malm sandboxes use e2b --secret e2b
 ```
 
-For SlashInfra, run the same two commands with `slashinfra` and `SI_API_KEY` ([steps](docs/site/reference/sandboxes.mdx#run-trials-on-slashinfra)).
+For SlashInfra, run the same two commands with `slashinfra` and `SI_API_KEY` ([steps](docs/site/reference/sandbox-providers/slashinfra.mdx)). Every other hosted provider has its own page in [`docs/site/reference/sandbox-providers/`](docs/site/reference/sandbox-providers).
 
 **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org)
 or nvm, and run `sudo apt install libatomic1 docker.io`. Then run
