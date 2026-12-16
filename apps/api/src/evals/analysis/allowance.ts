@@ -68,22 +68,23 @@ const assertCompletable = (row: FinishRow, result: FinishResult) => {
     result.status === 'completed' &&
     (!result.output || !row.input_sha256 || row.cancel_requested_at)
   ) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_OUTPUT_UNAVAILABLE',
-      'Completed analysis requires its exact acknowledged output and no pending cancellation.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_OUTPUT_UNAVAILABLE',
+      message:
+        'Completed analysis requires its exact acknowledged output and no pending cancellation.',
+    });
   }
 };
 
 const assertOutputBelongs = (row: FinishRow, output: z.infer<typeof checkpointReferenceSchema>) => {
   const prefix = analysisPrefix(row, row.reused_analysis_id ?? row.id);
   if (!row.input_sha256 || output.key !== `${prefix}/manifests/${output.sha256}`) {
-    throw new ApiError(
-      409,
-      'ANALYSIS_OUTPUT_INVALID',
-      'Analysis output must belong to its analysis prefix and frozen input.',
-    );
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_OUTPUT_INVALID',
+      message: 'Analysis output must belong to its analysis prefix and frozen input.',
+    });
   }
 };
 

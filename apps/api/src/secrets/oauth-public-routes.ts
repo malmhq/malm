@@ -3,6 +3,7 @@ import { ApiError } from '@malm/contracts';
 import type { Database } from '../database/connection.ts';
 import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import { secretOAuth } from './oauth.ts';
+import { secretChanged } from './oauth-errors.ts';
 import { readSecret } from './service.ts';
 import type { SecretCipher } from './encryption.ts';
 
@@ -43,11 +44,11 @@ export const secretOAuthPublicRoutes = (
         .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
       try {
         if (!options.secrets || !options.secretRedirectUri || request.url.length > 20000) {
-          throw new ApiError(
-            503,
-            'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
-            'OAuth callback unavailable',
-          );
+          throw new ApiError({
+            status: 503,
+            code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+            message: 'OAuth callback unavailable',
+          });
         }
         const service = secretOAuth(options.secrets, options.secretRedirectUri);
         const query = new URL(request.url, 'https://callback.invalid').searchParams;
@@ -65,7 +66,7 @@ export const secretOAuthPublicRoutes = (
         const row = await inOrganization(options.pool, scope, async (db) => {
           const row = await readSecret(db, state.org_id, state.id);
           if (row.revision !== state.revision) {
-            throw new ApiError(409, 'SECRET_CHANGED', 'OAuth revision changed');
+            throw secretChanged('OAuth revision changed');
           }
           return row;
         });
