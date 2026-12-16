@@ -50,7 +50,12 @@ const providerInfo = (settings: SandboxSettings, name: string): SandboxProviderI
 };
 
 /** The commands that make a provider usable, in order. The key never appears in them. */
-const setupCommands = (info: SandboxProviderInfo): string[] => {
+export const setupCommands = (
+  info: Pick<SandboxProviderInfo, 'blocker' | 'secret'> & {
+    name: string;
+    credentials: readonly { name: string }[];
+  },
+): string[] => {
   if (info.blocker === 'server_key_unavailable') {
     return [];
   }

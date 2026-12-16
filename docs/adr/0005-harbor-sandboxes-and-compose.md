@@ -12,11 +12,16 @@ machine in front of them.
 
 ## Decision
 
-- Every sandbox runs through Harbor's environment interface: a hosted provider
-  (E2B, SlashInfra), or Harbor's own local `docker` environment, which is the
-  default. Kubernetes and k3d are removed.
-- Malm runs every hosted provider through Harbor's environment interface,
-  loaded by name from a provider registry. Where Harbor has no environment for
+- Every sandbox runs through Harbor's environment interface: a hosted provider,
+  or Harbor's own local `docker` environment, which is the default. Kubernetes
+  and k3d are removed.
+- A provider is one entry in the provider profile table in `packages/contracts`:
+  its Harbor environment, the variables it needs, its options and its facts
+  (keeps the key out, caps a lifetime, can be found and deleted, runs live).
+  The API, the CLI and the generated docs pages read that table, and the core
+  reads its facts, never a provider's name. Adding a provider is one entry.
+- One generic Harbor module loads any provider's environment class by name.
+  Where Harbor has no environment for
   a provider (SlashInfra, amended 15 Dec 2026), Malm may write one driver file
   on Harbor's `BaseEnvironment` with nothing Malm-specific in its generic part,
   to be replaced by Harbor's own if it ships one.
@@ -27,6 +32,12 @@ machine in front of them.
 - Harbor creates every sandbox. The controller records the name and intent
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
+- A sandbox secret holds every variable its provider's profile names, as one
+  JSON object when there are several. Each is a reserved name in an eval's
+  `env`, passed to Harbor and never written to evidence.
+- When a provider's facts say Malm cannot find and delete a leftover sandbox,
+  the controller releases it through Harbor and records "released, unverified".
+  Trials, reviews and analysis still finish and say so.
 - There is no model gateway. A provider's proxy holds the model key and adds it
   to model calls; local Docker delivers the key into the sandbox after a warning.
 
