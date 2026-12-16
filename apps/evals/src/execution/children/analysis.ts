@@ -188,7 +188,12 @@ try {
     );
   }
   process.stdout.write(JSON.stringify({ ok: true }) + '\n');
-} catch {
-  process.stderr.write(JSON.stringify({ error: 'CONTROLLER_ANALYSIS_FAILED' }) + '\n');
+} catch (error) {
+  process.stderr.write(
+    JSON.stringify({
+      error: 'CONTROLLER_ANALYSIS_FAILED',
+      debug: String(error instanceof Error ? error.stack : error).slice(0, 1200),
+    }) + '\n',
+  );
   process.exitCode = 1;
 }
