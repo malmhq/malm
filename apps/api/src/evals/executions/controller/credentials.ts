@@ -18,6 +18,7 @@ import type {
 import { observationSecretReference, readExecutionSecrets } from '../../secrets.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { secretOAuth } from '../../../secrets/oauth.ts';
+import { ControllerOperationError } from './diagnostics.ts';
 import { withControllerAttempt } from './ownership.ts';
 import { controllerActionEligible, withControllerAction } from './actions/ownership.ts';
 import {
@@ -180,10 +181,14 @@ const approvedSecretReference = (
   observerIds: Set<string | undefined>,
 ): SecretReference => {
   if (!('secret' in value)) {
-    throw new InvariantError('Hosted target credentials must use approved secret references.');
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
+      'Hosted target credentials must use approved secret references.',
+    );
   }
   if (isReservedEnvironmentName(name)) {
-    throw new InvariantError(
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
       'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
   }
@@ -251,7 +256,10 @@ const requireHttpsTarget = (config: ControllerCredentialConfig, evaluation: Eval
   }
   const url = new URL(evaluation.interface.url);
   if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new InvariantError('Cloud MCP targets require their public HTTPS endpoint.');
+    throw new ControllerOperationError(
+      'CONTROLLER_LAUNCH_FAILED',
+      'Cloud MCP targets require their public HTTPS endpoint.',
+    );
   }
 };
 
