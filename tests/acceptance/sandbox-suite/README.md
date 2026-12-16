@@ -1,10 +1,14 @@
 # Shared sandbox suite
 
-One command runs the same checks against a chosen sandbox. Local Docker, E2B and
-SlashInfra are the sandboxes it drives: Harbor starts Docker's trial containers in the
-daemon on this machine, and the hosted sandboxes are listed, probed and waited out
-through the provider's own API. Malm offers no other sandbox. It is a manual, local suite: it spends
-model tokens, starts the Compose server and must never run in CI.
+One command runs the same checks against a chosen sandbox. It takes any provider
+name in the sandbox profile table (`packages/contracts/src/sandbox-profiles.ts`) and
+reads each expected answer from that profile's facts, never from its name. Docker's
+trial containers are listed in the daemon on this machine; a hosted provider is
+listed, probed and waited out through its own API, in a module the suite has for it
+(today `e2b` and `slashinfra`). A provider in the table without such a module is
+refused with exit `2` until one is added. It is a manual, local suite: it spends
+model tokens, starts the Compose server and never runs in CI. CI typechecks it and
+runs its unit tests only.
 
 ## What it checks
 
@@ -29,23 +33,24 @@ model tokens, starts the Compose server and must never run in CI.
   completes after exactly two attempts. Real-trial only, on this machine.
 - **Model key.** Every process environment in the trial sandbox is hashed in
   place. Only a SHA-256 digest of the key enters the sandbox, and the check
-  reads back one word. Local Docker has no model proxy, so the expected answer
-  is `present`: the key Malm holds for the trial is delivered into the container
-  and the check proves the delivery. The E2B and SlashInfra proxies add the key to model calls, so
-  the expected answer there is `absent`.
+  reads back one word. When the profile says `keepsKeyOut`, the provider's proxy
+  adds the key to model calls and the expected answer is `absent`. Otherwise
+  (local Docker) the key Malm holds for the trial is delivered into the sandbox
+  and the check proves the delivery: `present`. The evidence check still finds the
+  key nowhere outside the sandbox.
 - **Evidence complete.** `execution download` must write a complete controller
   receipt for the trial, its inventory must include the trial record, the
   grade, the recovery envelope and the public trace, and every listed file
   must be on disk at its recorded size.
-- **Nothing left running.** No trial, reviewer or child container carrying
-  Malm's `com.malm.evaluation-run` label may remain, and no E2B sandbox or
-  SlashInfra VM carrying the execution's `malm.io/execution` label may still
-  exist. On SlashInfra no VM labelled `harbor_build` may remain either.
+- **Nothing left running.** When the profile says `canFindAndDelete`, no trial,
+  reviewer or child container carrying Malm's `com.malm.evaluation-run` label may
+  remain, and no provider sandbox or VM carrying the execution's `malm.io/execution`
+  label may still exist. On SlashInfra no VM labelled `harbor_build` may remain
+  either. Otherwise Malm cannot search the provider: the suite reports the leftovers
+  as unverified and expects the passing trial's status output to end with
+  `resource_release: released_unverified`.
 
-The model-key expectation is per sandbox, never a constant in the check. A
-sandbox that cannot hide the key is checked for delivery instead; a hosted
-provider is checked for absence by hashing every process environment inside its
-own sandbox.
+Both expectations come from the profile's facts, never a constant in the check.
 
 ## Keys
 
@@ -55,8 +60,10 @@ second. It maps them in the command and never prints, logs or writes a value:
 | Name                    | Used for                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY_DUC` | The model. Mapped to `ANTHROPIC_API_KEY` for `malm secrets add anthropic --use model --from-env` only. |
-| `E2B_API_KEY`           | The `e2b` provider: stored as the `e2b` sandbox secret, and used by the sandbox probe.             |
-| `SLASH_INFRA_API_KEY`   | The `slashinfra` provider: stored as the `slashinfra` sandbox secret (the module reads it as `SI_API_KEY`), and used to list and probe VMs. |
+| Each profile variable   | The names the chosen provider's profile lists under `credentials` (for example `E2B_API_KEY`, `SI_API_KEY`). Stored together as the provider's sandbox secret and used by the sandbox probe. Docker has none. |
+
+A variable is read only inside the process and reaches `malm secrets add` through
+its environment; a provider with several variables is stored as one JSON object.
 
 The evals declare their model key under `env`; the controller delivers it to the
 trial on local Docker.
@@ -74,6 +81,15 @@ pnpm suite:sandbox --sandbox e2b
 pnpm suite:sandbox --sandbox slashinfra
 ```
 
+For a provider: look up its profile, export every variable the profile names
+(or put them in the repo `.env`), then pass its name:
+
+```sh
+export E2B_API_KEY=...   # the variables in the provider's profile
+pnpm suite:sandbox --sandbox e2b --plan   # lists each variable as found or missing
+pnpm suite:sandbox --sandbox e2b
+```
+
 A Docker run takes an estimated 15–30 minutes and roughly $0.25–$0.50 of
 `claude-sonnet-5-5` tokens. An E2B or SlashInfra run builds its one template (SlashInfra: snapshot) on the first run
 (a few minutes) and reuses it afterwards, then adds the sandboxes' own start and
@@ -89,7 +105,7 @@ pnpm suite:sandbox --sandbox docker --plan
 
 | Flag        | Meaning                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
-| `--sandbox` | Required. `docker`, `e2b` or `slashinfra`; any other name is refused.                      |
+| `--sandbox` | Required. A provider name from the profile table; any other name is refused.               |
 | `--plan`    | Show the sandbox, the keys it will read and every check, then exit.        |
 | `--timeout` | Bound each execution watch in seconds. Default `1800`.                     |
 | `--output`  | Put the run's evidence and logs in a new directory under this path.        |
@@ -100,5 +116,5 @@ Anthropic provider, chooses the sandbox with `malm sandboxes use`, runs the
 checks with a progress line each, then runs `malm server down` and removes the
 temporary home. It prints the run directory holding the evidence, the command
 logs and the table, plus the next step. Exit codes: `0` every check passed, `1` a
-check failed, `2` usage, an unsupported sandbox or a missing key. Plan mode is
+check failed, `2` usage, an unknown provider, one with no probe module or a missing key. Plan mode is
 exempt from the missing-key check.

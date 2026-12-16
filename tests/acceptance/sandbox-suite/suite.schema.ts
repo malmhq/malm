@@ -24,6 +24,11 @@ export const executeResultSchema = envelope(
 
 export const statusResultSchema = envelope(z.looseObject({ status: z.string() }));
 
+/** The last line of `execution show --watch`: the observation the watch ended with. */
+export const watchResultSchema = envelope(
+  z.looseObject({ observation: z.looseObject({ resource_release: z.string() }) }),
+);
+
 export const downloadResultSchema = envelope(
   z.looseObject({ output: z.string(), files: z.number().int().nonnegative() }),
 );

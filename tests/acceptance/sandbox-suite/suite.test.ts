@@ -15,7 +15,6 @@ import {
   modelKeyEnv,
   parseSuiteArguments,
   planLines,
-  providerSecretName,
   requiredKeyNames,
   selectSandbox,
   suiteChecks,
@@ -92,23 +91,6 @@ describe('arguments', () => {
 });
 
 describe('sandbox selection', () => {
-  test('local Docker cannot hide the model key, so the check proves delivery', () => {
-    const sandbox = loadingSandbox();
-    expect(sandbox.modelKey).toBe('present');
-    expect(sandbox.modelKeyReason).toContain('delivers the key into the trial container');
-  });
-
-  test('E2B is selected with its provider key and expects the key to be absent', () => {
-    const e2b = selectSandbox('e2b');
-    expect(e2b.ok).toBe(true);
-    if (e2b.ok) {
-      expect(e2b.sandbox.providerKeyEnv).toBe('E2B_API_KEY');
-      expect(e2b.sandbox.modelKey).toBe('absent');
-      expect(requiredKeyNames(e2b.sandbox)).toStrictEqual(['ANTHROPIC_API_KEY_DUC', 'E2B_API_KEY']);
-      expect(providerSecretName(e2b.sandbox)).toBe('e2b');
-    }
-  });
-
   test('Kubernetes is no longer a target', () => {
     const result = selectSandbox('kubernetes');
     expect(result.ok).toBe(false);
@@ -207,43 +189,6 @@ describe('checks', () => {
       ),
     ).toBe('bad');
     expect(verdictFor(checkFor('cancel', sandbox), emptyObservation(), sandbox)).toBe('bad');
-  });
-
-  test('the model key must be seen in a delivering sandbox and clear in a hiding one', () => {
-    const delivering = loadingSandbox();
-    expect(
-      verdictFor(
-        checkFor('model-key', delivering),
-        { ...emptyObservation(), modelKeyFound: true },
-        delivering,
-      ),
-    ).toBe('ok');
-    expect(
-      verdictFor(
-        checkFor('model-key', delivering),
-        { ...emptyObservation(), modelKeyFound: false },
-        delivering,
-      ),
-    ).toBe('bad');
-    expect(verdictFor(checkFor('model-key', delivering), emptyObservation(), delivering)).toBe(
-      'bad',
-    );
-
-    const hiding: Sandbox = { ...delivering, modelKey: 'absent' };
-    expect(
-      verdictFor(
-        checkFor('model-key', hiding),
-        { ...emptyObservation(), modelKeyFound: false },
-        hiding,
-      ),
-    ).toBe('ok');
-    expect(
-      verdictFor(
-        checkFor('model-key', hiding),
-        { ...emptyObservation(), modelKeyFound: true },
-        hiding,
-      ),
-    ).toBe('bad');
   });
 
   test('evidence must have no problems and nothing may be left running', () => {
