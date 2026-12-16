@@ -16,6 +16,7 @@ import { errorCode } from '@malm/os-compat';
 import type { ControllerLoop } from './loop-state.ts';
 import { coordinateController } from './loop.ts';
 import { startHealthServer } from '../../../operations/health-server.ts';
+import { readinessPorts } from '../../../operations/operations.schema.ts';
 
 const config = executionControllerConfigSchema.parse(process.env);
 const root = config.CONTROLLER_STATE_DIRECTORY;
@@ -135,7 +136,7 @@ const loop: ControllerLoop = {
 };
 // Ready while passes keep finishing: the loop pauses 1 s between passes, so 60 s is many missed passes.
 const health = await startHealthServer(
-  config.CONTROLLER_HEALTH_PORT,
+  readinessPorts.controller,
   () => running() && loop.lastPassAt !== undefined && Date.now() - loop.lastPassAt < 60_000,
 ).catch(async (error: unknown) => {
   await reportControllerError(config, error, { event: 'controller_health_listener_failed' });

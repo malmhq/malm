@@ -4,6 +4,7 @@ import { createObjectStore } from '@malm/object-storage';
 import { createPublicationReconciler } from '../reconcile.ts';
 import { publicationSecretResolver, requirePublicationVault } from './secrets.ts';
 import { startHealthServer } from '../../../operations/health-server.ts';
+import { readinessPorts } from '../../../operations/operations.schema.ts';
 import { publisherConfigSchema } from './runtime.schema.ts';
 
 import { loadSecretCipher } from '../../../secrets/encryption.ts';
@@ -87,7 +88,7 @@ try {
   } else if (process.argv.length === 2) {
     // Ready while ticks keep finishing: the tick interval is 30 s, so 120 s is several missed ticks.
     health = await startHealthServer(
-      config.PUBLISHER_HEALTH_PORT,
+      readinessPorts.publisher,
       () => !closing && lastTickAt !== undefined && Date.now() - lastTickAt < 120_000,
     ).catch((error: unknown) => {
       console.error(JSON.stringify({ event: 'publisher_health_listener_failed' }));

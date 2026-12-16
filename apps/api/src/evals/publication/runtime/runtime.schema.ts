@@ -1,17 +1,10 @@
 import { z } from 'zod';
-import { readinessPorts } from '../../../operations/operations.schema.ts';
 
 export const publisherConfigSchema = z
   .object({
     DATABASE_URL: z.url(),
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     DISPATCH_DATABASE_URL: z.url(),
-    PUBLISHER_HEALTH_PORT: z.coerce
-      .number()
-      .int()
-      .min(1024)
-      .max(65535)
-      .default(readinessPorts.publisher),
     S3_ENDPOINT: z.url(),
     S3_REGION: z.string().default('us-east-1'),
     S3_ACCESS_KEY_ID: z.string().min(1),
