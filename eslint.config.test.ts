@@ -399,6 +399,7 @@ test('CLI code throws CliError instead of a bare Error', async () => {
         'packages/eval-contracts/src/platform/grading/validate.ts',
         "throw new Error('failed');",
       ),
+      lint('packages/http-client/src/client.ts', "throw new Error('failed');"),
     ]),
-  ).toStrictEqual([[message], [], [], [apiMessage], [], [apiMessage]]);
+  ).toStrictEqual([[message], [], [], [apiMessage], [], [apiMessage], [apiMessage]]);
 });

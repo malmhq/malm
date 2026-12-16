@@ -197,6 +197,7 @@ export default tseslint.config(
     // API and converted package code throws an ApiError or InvariantError, never a bare Error.
     files: [
       'apps/api/src/**/*.ts',
+      'packages/{http-client,os-compat}/src/**/*.ts',
       'packages/eval-contracts/src/platform/{rerun/compose,grading/validate,history/executions.schema,task-admission/resources/profile.schema}.ts',
     ],
     ignores: [...testFiles, '**/*.fixture.ts'],

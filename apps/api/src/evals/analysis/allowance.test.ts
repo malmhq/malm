@@ -27,13 +27,15 @@ test('a completed analysis without its acknowledged output is refused', () => {
 
 test('an output outside the analysis prefix or frozen input is refused', () => {
   const output = { key: 'other/manifests/x', bytes: 1, sha256: 'a'.repeat(64) };
-  expect(() => {
-    assertFinishable(row, { status: 'error', output });
-  }).toThrow(
-    expect.objectContaining({
-      status: 409,
-      code: 'ANALYSIS_OUTPUT_INVALID',
-      message: 'Analysis output must belong to its analysis prefix and frozen input.',
-    }),
-  );
+  for (const finishing of [row, { ...row, input_sha256: 'b'.repeat(64) }]) {
+    expect(() => {
+      assertFinishable(finishing, { status: 'error', output });
+    }).toThrow(
+      expect.objectContaining({
+        status: 409,
+        code: 'ANALYSIS_OUTPUT_INVALID',
+        message: 'Analysis output must belong to its analysis prefix and frozen input.',
+      }),
+    );
+  }
 });
