@@ -2,9 +2,9 @@ import { dirname, posix } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { sha256 } from '@malm/contracts';
 import {
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
   reviewAttemptSchema,
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   inputPathSchema,
   type Grade,
   type TrialRecord,
@@ -18,7 +18,7 @@ import {
 } from './capture.schema.ts';
 
 type Files = ReturnType<typeof inventory>;
-type State = z.infer<typeof automaticJudgmentStateSchema>;
+type State = z.infer<typeof automaticReviewStateSchema>;
 type Closure = {
   files: Files;
   executionId: string;
@@ -54,7 +54,7 @@ const assertGradeBasis = ({ grade, taskId, state }: Closure) => {
 const retainManifestSources = async (
   files: Files,
   snapshot: string,
-  manifest: z.infer<typeof judgeEvidenceManifestSchema>,
+  manifest: z.infer<typeof reviewEvidenceManifestSchema>,
 ) => {
   for (const source of manifest.sources) {
     if (source.status !== 'available') {
@@ -85,7 +85,7 @@ const retainSnapshot = async ({ files, executionId, trial, prefix, state }: Clos
   }
   const manifest = await files.json(
     `${snapshot}/manifest.json`,
-    judgeEvidenceManifestSchema,
+    reviewEvidenceManifestSchema,
     state.snapshot.sha256,
   );
   if (manifest.execution_id !== executionId || manifest.trial_id !== trial.trial_id) {
@@ -234,7 +234,7 @@ export const retainGrade = async (
     assertNoGradeBasis(grade);
     return;
   }
-  const state = await files.json(statePath, automaticJudgmentStateSchema);
+  const state = await files.json(statePath, automaticReviewStateSchema);
   const closure: Closure = { files, executionId, trial, taskId, grade, prefix, state };
   assertStateScope(closure);
   assertGradeBasis(closure);

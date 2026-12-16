@@ -9,12 +9,12 @@ import {
   checkpointRecoveryTrajectorySchema,
   checkpointPublicTraceUsable,
   checkpointFrozenTraceUsable,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
   checkpointRecoveryJsonLimit,
   checkpointStartupFailureSchema,
   checkpointStartupFailureMatches,
   type TrialRecord,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { inventory } from '../inventory.ts';
@@ -25,7 +25,7 @@ type Files = ReturnType<typeof inventory>;
 
 const assertTraceMatches = (
   publicTrace: z.infer<typeof evaluationTraceArtifactSchema>,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   trial: TrialRecord,
 ) => {
   if (
@@ -39,7 +39,7 @@ const assertTraceMatches = (
   }
 };
 
-const findPublicTrace = (files: Files, execution: EvalRunRecord, trial: TrialRecord) => {
+const findPublicTrace = (files: Files, execution: EvalExecutionRecord, trial: TrialRecord) => {
   let trace: Envelope['trace'] = null;
   let usable = false;
   for (const [path, body] of files.files) {
@@ -64,7 +64,7 @@ const findFrozenTrajectory = async (
   files: Files,
   manifest: { path: string; body: Buffer },
 ): Promise<Envelope['trace']> => {
-  const snapshot = judgeEvidenceManifestSchema.parse(parseJson(manifest.body.toString('utf8')));
+  const snapshot = reviewEvidenceManifestSchema.parse(parseJson(manifest.body.toString('utf8')));
   for (const source of snapshot.sources) {
     if (source.status !== 'available' || source.role !== 'trajectory') {
       continue;
@@ -133,7 +133,7 @@ const nativeAttemptFields = (trial: TrialRecord) => ({
   finished_at: trial.finished_at ?? null,
 });
 
-const resolveTrace = async (files: Files, execution: EvalRunRecord, trial: TrialRecord) => {
+const resolveTrace = async (files: Files, execution: EvalExecutionRecord, trial: TrialRecord) => {
   const publicTrace = findPublicTrace(files, execution, trial);
   if (publicTrace.usable) {
     return publicTrace;
@@ -144,7 +144,7 @@ const resolveTrace = async (files: Files, execution: EvalRunRecord, trial: Trial
 
 export const retainRecoveryMinimum = async (
   files: Files,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   trial: TrialRecord,
 ) => {
   if (!checkpointAttemptStarted(trial)) {

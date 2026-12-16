@@ -12,7 +12,7 @@ import {
   mtestObservationIssueId,
   mtestObservationSourcesCollide,
   type Grade,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import {
@@ -138,7 +138,11 @@ const unavailableFindings = (scenario: Scenario): Grade['checks']['findings'] =>
     },
   }));
 
-const isTerminal = (run: EvalRunRecord, trial: TrialRecord, state: ReviewState | null): boolean =>
+const isTerminal = (
+  run: EvalExecutionRecord,
+  trial: TrialRecord,
+  state: ReviewState | null,
+): boolean =>
   run.status !== 'running' ||
   (state
     ? ['error', 'cancelled', 'completed'].includes(state.status)
@@ -161,7 +165,7 @@ const initialLimitations = (state: ReviewState | null, source: { status: string 
 
 type IndependentGrading = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   revision?: Pick<Grade, 'grade_id' | 'created_at'> | undefined;
   reviewState?: z.infer<typeof reviewStateReferenceSchema> | undefined;
@@ -254,5 +258,8 @@ export const gradeIndependent = async (input: IndependentGrading) => {
   };
 };
 
-export const gradeIndependentTrial = (directory: string, run: EvalRunRecord, trial: TrialRecord) =>
-  gradeIndependent({ directory, run, trial });
+export const gradeIndependentTrial = (
+  directory: string,
+  run: EvalExecutionRecord,
+  trial: TrialRecord,
+) => gradeIndependent({ directory, run, trial });

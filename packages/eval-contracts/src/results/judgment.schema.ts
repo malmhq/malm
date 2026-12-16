@@ -40,7 +40,7 @@ export const reviewEvidenceSourceSchema = z.discriminatedUnion('status', [
   unavailableReviewSourceSchema,
 ]);
 
-export const judgeEvidenceManifestSchema = z
+export const reviewEvidenceManifestSchema = z
   .object({
     version: z.literal(2),
     execution_id: text,
@@ -87,17 +87,17 @@ const lineReviewCitationSchema = z
       ),
   })
   .strict();
-export const judgeCitationSchema = z.union([jsonReviewCitationSchema, lineReviewCitationSchema]);
+export const reviewCitationSchema = z.union([jsonReviewCitationSchema, lineReviewCitationSchema]);
 
 const reviewFields = {
   expectation_id: text,
   grade: z.enum(['passed', 'failed', 'ungradable']),
   explanation: text,
-  evidence: z.array(judgeCitationSchema).max(100),
+  evidence: z.array(reviewCitationSchema).max(100),
   limitations: z.array(text),
 };
 
-export const independentJudgmentSchema = z
+export const independentReviewSchema = z
   .object(reviewFields)
   .strict()
   .superRefine((value, context) => {
@@ -111,7 +111,7 @@ export const independentJudgmentSchema = z
   });
 
 /** New submissions cite file lines. Retained judgments can still use JSON pointers. */
-export const independentJudgmentSubmissionSchema = independentJudgmentSchema.safeExtend({
+export const independentReviewSubmissionSchema = independentReviewSchema.safeExtend({
   evidence: z.array(lineReviewCitationSchema).min(1).max(100),
 });
 
@@ -165,7 +165,7 @@ const completed = z
   .extend({
     status: z.literal('completed'),
     runtime: z.object({ image_id: text, client_version: text, rewardkit_version: text }).strict(),
-    judgment: independentJudgmentSchema,
+    judgment: independentReviewSchema,
   })
   .strict();
 const failed = z
@@ -177,6 +177,6 @@ const failed = z
   .strict();
 export const reviewAttemptSchema = z.discriminatedUnion('status', [active, completed, failed]);
 
-export type JudgeEvidenceSource = z.infer<typeof reviewEvidenceSourceSchema>;
-export type JudgeEvidenceManifest = z.infer<typeof judgeEvidenceManifestSchema>;
+export type ReviewEvidenceSource = z.infer<typeof reviewEvidenceSourceSchema>;
+export type ReviewEvidenceManifest = z.infer<typeof reviewEvidenceManifestSchema>;
 export type ReviewAttempt = z.infer<typeof reviewAttemptSchema>;

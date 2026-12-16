@@ -5,7 +5,7 @@ import { renderHtmlReport, reportRedactionSecrets } from './html/render-html-rep
 import { reportHash, reportSourceSignature } from './html/state/report-state.ts';
 import { toEvaluationResultsArtifact } from './artifacts/evaluation/evaluation-results.ts';
 import { prepareTraceArtifacts } from './artifacts/evaluation/prepare-trace-artifacts.ts';
-import { evaluationRoot, readRunRecord } from '../storage/execution-storage.ts';
+import { evaluationRoot, readExecutionRecord } from '../storage/execution-storage.ts';
 import { resolvePublicRedactionSecrets } from '../credentials.ts';
 import { redactionValuesAvailable } from '../storage/io/redaction.ts';
 import type { ResultArtifacts } from './write-result-artifacts.schema.ts';
@@ -223,7 +223,7 @@ export const writeResultArtifacts = async (
     if (!selected) {
       throw new Error('Execution is not available.');
     }
-    const record = await readRunRecord(selected.directory);
+    const record = await readExecutionRecord(selected.directory);
     const secrets = options.secrets ?? (await resolvePublicRedactionSecrets(record.config));
     if (!redactionValuesAvailable(record, secrets)) {
       redactionBlocked = true;

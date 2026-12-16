@@ -1,7 +1,7 @@
 import { evaluationResultsArtifactSchema } from '@malm/eval-contracts';
 import { summarizeScenarioResults } from '../../../../grading/shared/summarize-scenario-results.ts';
 import { agentColumns } from './trial-row.ts';
-import type { AnalysisInput, ResultsTrial, RunRecord, SourceIdentity } from './types.ts';
+import type { AnalysisInput, ResultsTrial, ExecutionRecord, SourceIdentity } from './types.ts';
 
 const summarize = (trials: ResultsTrial[], identity: SourceIdentity) =>
   summarizeScenarioResults(
@@ -31,7 +31,7 @@ export const buildResultsArtifact = (
   scope: {
     identity: SourceIdentity;
     status: string;
-    first: RunRecord;
+    first: ExecutionRecord;
     trials: ResultsTrial[];
   },
 ) => {

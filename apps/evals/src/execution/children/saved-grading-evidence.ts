@@ -3,7 +3,7 @@ import { parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import type { controllerSavedRuntimeInvocationSchema } from '@malm/eval-contracts';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   reviewAttemptSchema,
   runRecordSchema,
   trialRecordSchema,
@@ -49,7 +49,7 @@ export const keepReviewState = async (
   if (!bytes || bytes.length > oneMiB) {
     throw new Error('Saved independent review state is missing or oversized.');
   }
-  const state = automaticJudgmentStateSchema.parse(parseJson(bytes.toString('utf8')));
+  const state = automaticReviewStateSchema.parse(parseJson(bytes.toString('utf8')));
   for (const review of state.reviews) {
     if (review.path) {
       await keepReviewFiles(source, review.path, keep);

@@ -1,4 +1,4 @@
-import type { EvalConfig, EvalRunRecord, TrialRecord } from '@malm/eval-contracts';
+import type { EvalConfig, EvalExecutionRecord, TrialRecord } from '@malm/eval-contracts';
 import { trialRecordSchema, trialForId } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { assignedConcurrencySchema } from './assignment.schema.ts';
@@ -12,7 +12,7 @@ export const executionConcurrency = (requested: number, effective?: number) => {
 };
 
 export const assignedAttempts = (
-  record: Pick<EvalRunRecord, 'execution_id' | 'config' | 'trials'>,
+  record: Pick<EvalExecutionRecord, 'execution_id' | 'config' | 'trials'>,
   attempts: TrialRecord[],
 ) => {
   const selected = attempts.map((trial) => trialRecordSchema.parse(trial));

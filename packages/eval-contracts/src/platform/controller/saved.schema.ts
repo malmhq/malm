@@ -165,7 +165,7 @@ export const controllerSavedGradeInvocationSchema = controllerSavedInvocationSch
   protocol: z.literal('controller_saved_grade_v1'),
 });
 
-export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSchema.safeExtend({
+export const controllerSavedReviewInvocationSchema = controllerSavedInvocationSchema.safeExtend({
   protocol: z.literal('controller_saved_judge_v1'),
   /** The reviewing agent resolved at submission; may differ from the trial's agent. */
   reviewer: evalAgentSchema,
@@ -182,5 +182,5 @@ export const controllerSavedJudgeInvocationSchema = controllerSavedInvocationSch
 
 export const controllerSavedRuntimeInvocationSchema = z.discriminatedUnion('protocol', [
   controllerSavedGradeInvocationSchema,
-  controllerSavedJudgeInvocationSchema,
+  controllerSavedReviewInvocationSchema,
 ]);

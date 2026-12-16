@@ -7,7 +7,7 @@ import { candidate, config } from './rerun.fixture.ts';
 import {
   createEvalExecution,
   finishEvalExecution,
-  readRunRecord,
+  readExecutionRecord,
 } from '../storage/execution-storage.ts';
 import { readTrialRecords, saveTrialRecord } from '../storage/trial-storage.ts';
 import { enumerateTrials } from './enumerate-trials.ts';
@@ -28,7 +28,7 @@ const savedExecution = async () => {
   await finishEvalExecution(run.directory, run.record, { status: 'completed' });
   return {
     ...run,
-    record: await readRunRecord(run.directory),
+    record: await readExecutionRecord(run.directory),
     trials: await readTrialRecords(run.directory),
   };
 };
@@ -47,7 +47,7 @@ test('an outcome without a start event is rejected without changing saved execut
     message:
       'The runtime reported a trial outcome before its start event. Preserve the evidence; this trial cannot be associated with a scheduled trial reliably.',
   });
-  expect(await readRunRecord(run.directory)).toStrictEqual(run.record);
+  expect(await readExecutionRecord(run.directory)).toStrictEqual(run.record);
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
 
@@ -68,7 +68,7 @@ test('task instructions preserve authored text and debrief quotes it without int
   expect.assert(instruction.includes(`Original task (quoted context): ${JSON.stringify(prompt)}`));
   expect(instruction).not.toMatch(/expectation_id|"expectation_review"|self-review/u);
   expect(await readFile(join(task, 'steps/task/instruction.md'), 'utf8')).toStrictEqual(prompt);
-  expect(await readRunRecord(run.directory)).toStrictEqual(run.record);
+  expect(await readExecutionRecord(run.directory)).toStrictEqual(run.record);
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
 

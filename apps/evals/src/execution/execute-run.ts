@@ -5,12 +5,12 @@ import type {
   EvalConfig,
   PlanAuth,
   ProviderSandboxSettings,
-  RunError,
+  ExecutionError,
   TrialRecord,
   taskEnforcementSchema,
 } from '@malm/eval-contracts';
 import { prepareExecutionEnvironment } from './assigned/environment.ts';
-import type { createEvalExecution, EvalRunRecord } from '../storage/execution-storage.ts';
+import type { createEvalExecution, EvalExecutionRecord } from '../storage/execution-storage.ts';
 import { pinRedactionValues } from '../storage/io/redaction.ts';
 import { saveTrialRecord } from '../storage/trial-storage.ts';
 import { getExecutionTrials } from './enumerate-trials.ts';
@@ -68,13 +68,13 @@ export type ExecutionState = {
   scheduled: TrialRecord[];
   status: ExecutionStatus;
   stage: ExecutionStage;
-  failure: RunError | undefined;
+  failure: ExecutionError | undefined;
   harborLaunched: boolean;
   runtimeExited: boolean;
   graded: Set<string>;
   gradeQueue: Promise<void>;
   secrets: string[];
-  secondaryErrors: RunError[];
+  secondaryErrors: ExecutionError[];
   review: ReturnType<typeof createAutomaticReviewCoordinator> | undefined;
   prepared: Awaited<ReturnType<typeof prepareExecutionEnvironment>> | undefined;
   progress: (stage: Parameters<ExecutionProgress>[0]) => void;
@@ -238,7 +238,7 @@ const queueTrialCompletion = (run: ExecutionState, trial: TrialRecord) => {
   return run.gradeQueue;
 };
 
-/** Open the automatic judge coordinator and run Harbor to its exit. */
+/** Open the automatic review coordinator and run Harbor to its exit. */
 const startHarbor = async (
   run: ExecutionState,
   { executionDirectory }: { executionDirectory: string },
@@ -309,7 +309,7 @@ export const executeEvaluation = async (input: {
   config: EvalConfig;
   execution: Awaited<ReturnType<typeof createEvalExecution>>;
   options: ExecuteOptions;
-}): Promise<EvalRunRecord & ResultArtifacts> => {
+}): Promise<EvalExecutionRecord & ResultArtifacts> => {
   const run = createExecutionState(input);
   run.progress('starting');
   try {

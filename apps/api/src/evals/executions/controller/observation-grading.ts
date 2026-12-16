@@ -3,7 +3,7 @@ import type { Database } from '../../../database/connection.ts';
 import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   MTEST_OBSERVATION_DIRECTORY,
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   gradeMtestObservation,
   inputPathSchema,
   mtestObservationEvidencePaths,
@@ -105,7 +105,7 @@ const observationSnapshot = async (input: {
   if (sha256(bytes) !== reference.sha256) {
     throw new Error('Saved judge state changed before observation staging.');
   }
-  const state = automaticJudgmentStateSchema.parse(parseJson(bytes.toString('utf8')));
+  const state = automaticReviewStateSchema.parse(parseJson(bytes.toString('utf8')));
   if (state.execution_id !== input.scope.execution_id || state.trial_id !== input.trial.trial_id) {
     throw new Error('Saved judge state belongs to another trial.');
   }

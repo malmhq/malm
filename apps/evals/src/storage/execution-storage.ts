@@ -3,7 +3,7 @@ import {
   type EvalConfig,
   type PreparedEvalCandidate,
   runRecordSchema,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type ReviewerConfiguration,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -19,7 +19,7 @@ import { describeExecutionError, evalErrors, EvaluationError } from '../executio
 import type { z } from 'zod';
 import { preallocatedDirectorySchema, type DirectoryCreation } from './execution-storage.schema.ts';
 import { atomicFile, durableDirectory, syncDirectory } from './io/atomic-file.ts';
-export type { EvalRunRecord } from '@malm/eval-contracts';
+export type { EvalExecutionRecord } from '@malm/eval-contracts';
 
 export const evaluationRoot = (evaluationId: string): string => {
   if (
@@ -35,7 +35,10 @@ export const evaluationRoot = (evaluationId: string): string => {
   return join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations', evaluationId);
 };
 
-export const saveExecutionRecord = async (path: string, value: EvalRunRecord): Promise<void> => {
+export const saveExecutionRecord = async (
+  path: string,
+  value: EvalExecutionRecord,
+): Promise<void> => {
   const parsed = runRecordSchema.parse(value);
   const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
@@ -72,7 +75,7 @@ type CreateEvalExecutionInput = {
   config: EvalConfig;
   candidate: PreparedEvalCandidate;
   authMethod?: EvalAuthMethod;
-  trials?: EvalRunRecord['trials'];
+  trials?: EvalExecutionRecord['trials'];
   reviewerConfig?: ReviewerConfiguration;
   assignment?: {
     execution_id: string;
@@ -193,7 +196,7 @@ const prepareExecutionDirectory = async (directory: string, input: CreateEvalExe
 
 export const createEvalExecution = async (
   input: CreateEvalExecutionInput,
-): Promise<{ directory: string; record: EvalRunRecord }> => {
+): Promise<{ directory: string; record: EvalExecutionRecord }> => {
   const executionId = newExecutionId(input);
   const directory =
     input.assignment?.directory ??
@@ -214,7 +217,7 @@ export const createEvalExecution = async (
   return { directory, record };
 };
 
-export const readRunRecord = async (directory: string): Promise<EvalRunRecord> => {
+export const readExecutionRecord = async (directory: string): Promise<EvalExecutionRecord> => {
   const path = join(directory, 'execution.json');
   const source = await readFile(path, 'utf8');
   try {
@@ -228,10 +231,10 @@ export const readRunRecord = async (directory: string): Promise<EvalRunRecord> =
 
 export const finishEvalExecution = async (
   directory: string,
-  record: EvalRunRecord,
-  result: Pick<EvalRunRecord, 'status' | 'failure'>,
-): Promise<EvalRunRecord> => {
-  const completed: EvalRunRecord = {
+  record: EvalExecutionRecord,
+  result: Pick<EvalExecutionRecord, 'status' | 'failure'>,
+): Promise<EvalExecutionRecord> => {
+  const completed: EvalExecutionRecord = {
     ...record,
     ...result,
     finished_at: new Date().toISOString(),
@@ -241,7 +244,7 @@ export const finishEvalExecution = async (
 };
 
 const readStoredExecution = async (directory: string, evaluationId: string) => {
-  const record = await readRunRecord(directory).catch((error: NodeJS.ErrnoException) => {
+  const record = await readExecutionRecord(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
       return null;
     }

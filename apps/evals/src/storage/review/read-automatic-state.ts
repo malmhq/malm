@@ -2,8 +2,8 @@ import { join } from 'node:path';
 import { parseJson, resourceIdSchema } from '@malm/contracts';
 
 import {
-  automaticJudgmentStateSchema,
-  type EvalRunRecord,
+  automaticReviewStateSchema,
+  type EvalExecutionRecord,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -35,18 +35,18 @@ const readSelectedRevision = async (
     return {
       status: 'available' as const,
       path,
-      data: automaticJudgmentStateSchema.parse(parseJson(bytes.data.toString('utf8'))),
+      data: automaticReviewStateSchema.parse(parseJson(bytes.data.toString('utf8'))),
     };
   } catch {
     return { status: 'unavailable' as const, path, reason: 'Invalid review revision.' };
   }
 };
 
-type AutomaticReviewState = z.infer<typeof automaticJudgmentStateSchema>;
+type AutomaticReviewState = z.infer<typeof automaticReviewStateSchema>;
 
 const expectationsMatch = (
   data: AutomaticReviewState,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   trial: TrialRecord,
 ) => {
   const scenario = execution.config.scenarios.find((entry) => entry.id === trial.scenario_id);
@@ -61,7 +61,7 @@ const expectationsMatch = (
 
 const stateMatchesExecution = (
   data: AutomaticReviewState,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
   trial: TrialRecord,
 ) =>
   data.execution_id === execution.execution_id &&
@@ -85,12 +85,12 @@ const locateState = (trial: TrialRecord, reference: ReviewStateReference | undef
 const readState = (
   directory: string,
   located: ReturnType<typeof locateState>,
-  execution: EvalRunRecord,
+  execution: EvalExecutionRecord,
 ) =>
   located.selected
     ? readSelectedRevision(directory, located.path, located.selected)
     : readEvidenceJson(directory, located.path, {
-        schema: automaticJudgmentStateSchema,
+        schema: automaticReviewStateSchema,
         active: execution.status === 'running',
       });
 
@@ -98,7 +98,7 @@ const readState = (
 export const readAutomaticReviewState = async (
   directory: string,
   subject: {
-    execution: EvalRunRecord;
+    execution: EvalExecutionRecord;
     trial: TrialRecord;
     reference?: ReviewStateReference | undefined;
   },

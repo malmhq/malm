@@ -4,9 +4,9 @@ import { parseJson } from '@malm/contracts';
 import {
   reviewAttemptSchema,
   type Grade,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type TrialRecord,
-  type JudgeEvidenceManifest,
+  type ReviewEvidenceManifest,
 } from '@malm/eval-contracts';
 import type { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
@@ -17,13 +17,13 @@ export type ReviewState = Extract<
   Awaited<ReturnType<typeof readAutomaticReviewState>>,
   { status: 'available' }
 >['data'];
-export type Scenario = EvalRunRecord['config']['scenarios'][number];
+export type Scenario = EvalExecutionRecord['config']['scenarios'][number];
 export type Expectation = NonNullable<Scenario['expectations']>[number];
 export type GradeBasis = NonNullable<Grade['basis']>;
 
 export type GradingContext = {
   directory: string;
-  run: EvalRunRecord;
+  run: EvalExecutionRecord;
   trial: TrialRecord;
   scenario: Scenario;
   state: ReviewState | null;
@@ -37,7 +37,7 @@ export type FrozenEvidence = {
   reference: NonNullable<GradeBasis['checks']>;
   snapshot: NonNullable<GradeBasis['evidence']>;
   taskOutcome: GradeBasis['task_outcome'];
-  manifest: JudgeEvidenceManifest;
+  manifest: ReviewEvidenceManifest;
 };
 
 type Review = Grade['reviews'][number];

@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { evaluationRoot, readRunRecord } from '../storage/execution-storage.ts';
+import { evaluationRoot, readExecutionRecord } from '../storage/execution-storage.ts';
 import type { ResultRevisionSelection } from './selection/revision.schema.ts';
 import { enoentErrorSchema, type ResultSelection } from './read-results.schema.ts';
 
@@ -55,7 +55,7 @@ const readExecutionRecords = async (root: string, names: string[], executionDire
   const records = await Promise.all(
     names.map(async (name) => {
       const directory = executionDirectory ?? join(root, name);
-      return { directory, execution: await readRunRecord(directory) };
+      return { directory, execution: await readExecutionRecord(directory) };
     }),
   );
   return records.sort(

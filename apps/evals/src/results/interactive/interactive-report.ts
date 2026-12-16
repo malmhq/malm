@@ -6,7 +6,7 @@ import {
   gradeSchema,
   type controllerReportInvocationSchema,
   evaluationTraceArtifactSchema,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
   type EvaluationTraceArtifact,
 } from '@malm/eval-contracts';
 import { readResults, type EvaluationResults } from '../read-results.ts';
@@ -126,7 +126,7 @@ const verifiedTrajectoryPath = async (retained: Retained) => {
   ) {
     return null;
   }
-  const manifest = judgeEvidenceManifestSchema.parse(
+  const manifest = reviewEvidenceManifestSchema.parse(
     await read(join(directory, evidence.path, 'manifest.json')),
   );
   const source = manifest.sources.find(

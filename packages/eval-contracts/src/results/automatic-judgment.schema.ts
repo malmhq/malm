@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { gradingRevisionSchema } from './grading-policy.schema.ts';
 
 /** Current-execution association; individual immutable revisions remain in judgment directories. */
-export const automaticJudgmentStateSchema = z
+export const automaticReviewStateSchema = z
   .object({
     version: z.literal(1),
     execution_id: z.string().min(1),
@@ -43,9 +43,9 @@ export const automaticJudgmentStateSchema = z
   })
   .strict();
 
-export type AutomaticJudgmentState = z.infer<typeof automaticJudgmentStateSchema>;
+export type AutomaticReviewState = z.infer<typeof automaticReviewStateSchema>;
 
-export const independentJudgingSummarySchema = z
+export const independentReviewingSummarySchema = z
   .object({
     status: z.enum([
       'not_required',
@@ -71,4 +71,4 @@ export const independentJudgingSummarySchema = z
     message: z.string().nullable(),
   })
   .strict();
-export type IndependentJudgingSummary = z.infer<typeof independentJudgingSummarySchema>;
+export type IndependentReviewingSummary = z.infer<typeof independentReviewingSummarySchema>;

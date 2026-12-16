@@ -2,10 +2,10 @@ import { basename, join } from 'node:path';
 import { parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   checkpointRecoveryEnvelopeSchema,
   evaluationTraceArtifactSchema,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
 } from '@malm/eval-contracts';
 import { harborTrajectorySchema } from '../../../../evidence/harbor/schemas/trajectory.schema.ts';
 import { credentialFile } from '../../../../evidence/review/package-evidence.ts';
@@ -14,7 +14,7 @@ import { readParsed } from './source-files.ts';
 import type { Collected, NativeRecords, TrialSource } from './types.ts';
 
 type Trace = z.infer<typeof evaluationTraceArtifactSchema>;
-type Manifest = z.infer<typeof judgeEvidenceManifestSchema>;
+type Manifest = z.infer<typeof reviewEvidenceManifestSchema>;
 
 const readRecoveryTrace = async (
   source: TrialSource,
@@ -98,7 +98,7 @@ const readManifest = async (
   if (sha256(manifestBody) !== snapshot.sha256) {
     throw new Error('Frozen evidence manifest changed.');
   }
-  const manifest = judgeEvidenceManifestSchema.parse(parseJson(manifestBody.toString('utf8')));
+  const manifest = reviewEvidenceManifestSchema.parse(parseJson(manifestBody.toString('utf8')));
   if (manifest.execution_id !== trial.execution_id || manifest.trial_id !== trial.trial_id) {
     throw new Error('Analysis document inventory belongs to another source.');
   }
@@ -135,7 +135,7 @@ const readFrozenEvidence = async (
   const state = await readParsed(
     source.read,
     source.attempt.judge_state.path,
-    automaticJudgmentStateSchema,
+    automaticReviewStateSchema,
   );
   if (
     state.execution_id !== trial.execution_id ||

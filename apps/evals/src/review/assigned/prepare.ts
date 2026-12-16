@@ -7,8 +7,8 @@ import { configuredRequirements } from '../../grading/shared/configured-requirem
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
 import { parseJson } from '@malm/contracts';
 import {
-  type automaticJudgmentStateSchema,
-  independentJudgmentSubmissionSchema,
+  type automaticReviewStateSchema,
+  independentReviewSubmissionSchema,
 } from '@malm/eval-contracts';
 import { loadAssignedTrials } from '../../grading/assigned/selection.ts';
 import { readAutomaticReviewState } from '../../storage/review/read-automatic-state.ts';
@@ -23,7 +23,7 @@ import { assignedReviewSchema, type AssignedReview } from './assignment.schema.t
 type SavedExecution = Awaited<ReturnType<typeof loadAssignedTrials>>['run'];
 type SavedTrial = Awaited<ReturnType<typeof loadAssignedTrials>>['selected'][number]['trial'];
 type AssignedTrial = AssignedReview['trials'][number];
-type AutomaticReviewState = z.infer<typeof automaticJudgmentStateSchema>;
+type AutomaticReviewState = z.infer<typeof automaticReviewStateSchema>;
 type AvailableSource = {
   data: AutomaticReviewState & {
     checks: NonNullable<AutomaticReviewState['checks']>;
@@ -188,12 +188,12 @@ export const prepareAssignedReviews = async (
   const prepared: Awaited<ReturnType<typeof prepareReviewEvidence>> = [];
   const states = new Map<
     string,
-    { path: string; data: z.infer<typeof automaticJudgmentStateSchema> }
+    { path: string; data: z.infer<typeof automaticReviewStateSchema> }
   >();
   const context = {
     work,
     run,
-    schema: z.toJSONSchema(independentJudgmentSubmissionSchema, { target: 'draft-7' }),
+    schema: z.toJSONSchema(independentReviewSubmissionSchema, { target: 'draft-7' }),
     skill: await readFile(evaluationRuntimeFile('grading/review/review-skill.md'), 'utf8'),
   };
   for (const { trial } of selected) {

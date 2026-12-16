@@ -1,6 +1,6 @@
 import type { JsonValue } from '@malm/contracts';
 import type { ControllerAgentActivity, TrialRecord } from '@malm/eval-contracts';
-import type { EvalRunRecord } from '../../storage/execution-storage.ts';
+import type { EvalExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { createPhaseAdmission } from './phase-admission.ts';
 import { hostRequestSchema, type HostRequest, type ModelAdmission } from './host-request.schema.ts';
@@ -17,7 +17,7 @@ const currentTrial = async (directory: string, execution: string) => {
 };
 
 type AdmissionState = {
-  run: { directory: string; record: EvalRunRecord };
+  run: { directory: string; record: EvalExecutionRecord };
   signal: AbortSignal;
   admission: ReturnType<typeof createPhaseAdmission>;
   requests: Map<string, ModelAdmission>;

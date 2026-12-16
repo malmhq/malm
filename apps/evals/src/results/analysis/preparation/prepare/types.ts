@@ -19,7 +19,7 @@ export type SourceIdentity = ReturnType<typeof analysisSourceIdentity>;
 export type ResultsTrial = z.infer<
   typeof evaluationResultsArtifactSchema
 >['execution']['trials'][number];
-export type RunRecord = z.infer<typeof runRecordSchema>;
+export type ExecutionRecord = z.infer<typeof runRecordSchema>;
 export type TrialRecord = z.infer<typeof trialRecordSchema>;
 export type Grade = z.infer<typeof gradeSchema>;
 export type Scenario = AnalysisInput['config']['scenarios'][number];
@@ -58,6 +58,6 @@ export interface TrialExecution {
 }
 
 export interface NativeRecords {
-  execution: RunRecord;
+  execution: ExecutionRecord;
   trial: TrialRecord;
 }

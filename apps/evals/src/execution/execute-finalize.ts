@@ -1,4 +1,4 @@
-import type { EvalRunRecord } from '../storage/execution-storage.ts';
+import type { EvalExecutionRecord } from '../storage/execution-storage.ts';
 import { finishEvalExecution } from '../storage/execution-storage.ts';
 import { gradeSavedTrial } from '../grading/grade-saved-trial.ts';
 import { writeResultArtifacts, type ResultArtifacts } from '../results/write-result-artifacts.ts';
@@ -120,13 +120,13 @@ export const recordFinalizationFailure = (run: ExecutionState, error: unknown) =
 /** Save the terminal status and publish result artifacts. */
 export const persistExecution = async (
   run: ExecutionState,
-): Promise<EvalRunRecord & ResultArtifacts> => {
+): Promise<EvalExecutionRecord & ResultArtifacts> => {
   const { execution } = run;
   execution.record.finalization_errors = [
     ...(execution.record.finalization_errors ?? []),
     ...run.secondaryErrors,
   ];
-  let saved: EvalRunRecord;
+  let saved: EvalExecutionRecord;
   try {
     saved = await finishEvalExecution(execution.directory, execution.record, {
       status: run.status,

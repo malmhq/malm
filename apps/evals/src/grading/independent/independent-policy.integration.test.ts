@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 import {
   gradeSchema,
   reviewAttemptSchema,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
 } from '@malm/eval-contracts';
 import { createReviewFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
@@ -42,7 +42,7 @@ test('local report projection accepts resolved retained version-5 pointers and r
     const source = { steps: [{ message: 'I1: EUR 100.' }] };
     const sourceText = JSON.stringify(source, null, 2);
     const sourceSha = evidenceDigest(sourceText);
-    const manifest = judgeEvidenceManifestSchema.parse({
+    const manifest = reviewEvidenceManifestSchema.parse({
       version: 2,
       execution_id: fixture.executionId,
       trial_id: trial.trial_id,

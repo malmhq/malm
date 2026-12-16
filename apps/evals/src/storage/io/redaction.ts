@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import type { EvalRunRecord } from '@malm/eval-contracts';
+import type { EvalExecutionRecord } from '@malm/eval-contracts';
 import { saveExecutionRecord } from '../execution-storage.ts';
 
 const fingerprints = (secrets: string[]) =>
@@ -8,7 +8,7 @@ const fingerprints = (secrets: string[]) =>
 
 export const pinRedactionValues = async (
   directory: string,
-  record: EvalRunRecord,
+  record: EvalExecutionRecord,
   secrets: string[],
 ) => {
   record.redaction_sha256 = [
@@ -17,7 +17,7 @@ export const pinRedactionValues = async (
   await saveExecutionRecord(join(directory, 'execution.json'), record);
 };
 
-export const redactionValuesAvailable = (record: EvalRunRecord, secrets: string[]) => {
+export const redactionValuesAvailable = (record: EvalExecutionRecord, secrets: string[]) => {
   const available = new Set(fingerprints(secrets));
   return (
     record.redaction_sha256 !== undefined &&

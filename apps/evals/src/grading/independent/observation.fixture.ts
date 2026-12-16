@@ -10,7 +10,7 @@ import {
   MTEST_OBSERVATION_PLACEHOLDER_EXPLANATION,
   MTEST_PROJECT,
   MTEST_TEAM,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
   runRecordSchema,
   trialRecordSchema,
   type MtestObservedIssue,
@@ -67,7 +67,7 @@ const writeObservationEvidence = async ({
         phase: 'before',
       })
     : undefined;
-  const manifest = judgeEvidenceManifestSchema.parse({
+  const manifest = reviewEvidenceManifestSchema.parse({
     version: 2,
     execution_id: executionId,
     trial_id: trialId,

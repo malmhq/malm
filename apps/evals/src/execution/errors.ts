@@ -1,19 +1,19 @@
 import { redactSecrets, type RuntimeValue } from '@malm/contracts';
-import { runErrorSchema, type RunError } from '@malm/eval-contracts';
+import { runErrorSchema, type ExecutionError } from '@malm/eval-contracts';
 import { messageOnlyErrorSchema, systemCodeErrorSchema, type EvalStage } from './errors.schema.ts';
 
 export class EvaluationError extends Error {
-  readonly detail: RunError;
+  readonly detail: ExecutionError;
 
-  readonly originalFailure?: RunError | undefined;
-  readonly secondaryErrors: RunError[];
+  readonly originalFailure?: ExecutionError | undefined;
+  readonly secondaryErrors: ExecutionError[];
   readonly cancelled: boolean;
 
   constructor(
-    detail: RunError,
+    detail: ExecutionError,
     options: {
-      originalFailure?: RunError | undefined;
-      secondaryErrors?: RunError[];
+      originalFailure?: ExecutionError | undefined;
+      secondaryErrors?: ExecutionError[];
       cancelled?: boolean;
     } = {},
   ) {
@@ -32,10 +32,10 @@ export class RuntimeExitError extends Error {
 }
 
 const errorContext = (
-  fallback: RunError,
+  fallback: ExecutionError,
   systemCode: string | undefined,
   detail: string | undefined,
-): Pick<RunError, 'context'> | Record<string, never> => {
+): Pick<ExecutionError, 'context'> | Record<string, never> => {
   if (!systemCode && !detail) {
     return {};
   }
@@ -50,8 +50,8 @@ const errorContext = (
 
 export const describeExecutionError = (
   error: RuntimeValue | Error,
-  fallback: RunError,
-): RunError => {
+  fallback: ExecutionError,
+): ExecutionError => {
   if (error instanceof EvaluationError) {
     return error.detail;
   }
@@ -69,7 +69,7 @@ export const evalErrors = {
     stage: 'initialization' | 'task-preparation' | 'execution',
     executionId: string,
     directory: string,
-  ): RunError => {
+  ): ExecutionError => {
     const context = { execution_id: executionId, path: directory };
     const preparationHint =
       'Check input readability, available disk space and write permissions in the reported execution directory. Preserve this partial execution before starting a new execution.';
@@ -103,14 +103,14 @@ export const evalErrors = {
         };
     }
   },
-  missingEnvironmentValues: (environmentVariables: string[]): RunError => ({
+  missingEnvironmentValues: (environmentVariables: string[]): ExecutionError => ({
     code: 'EVAL_ENVIRONMENT_VALUE_MISSING',
     stage: 'readiness',
     message: `Missing required evaluation environment variable${environmentVariables.length === 1 ? '' : 's'}: ${environmentVariables.join(', ')}. No evaluation execution was started.`,
     hint: `Supply ${environmentVariables.join(', ')} through approved organization bindings and operator-managed runtime configuration, then repeat the readiness check. Do not put secret values in eval.json or diagnostic messages.`,
     context: { environment_variables: environmentVariables },
   }),
-  runDirectoryCreationFailed: (executionId: string, directory: string): RunError => ({
+  runDirectoryCreationFailed: (executionId: string, directory: string): ExecutionError => ({
     code: 'EVAL_RUN_CREATE_FAILED',
     stage: 'initialization',
     message:
@@ -118,7 +118,7 @@ export const evalErrors = {
     hint: 'Check disk space and write permissions at the reported path. Partial directories may remain; preserve them for diagnosis before retrying.',
     context: { execution_id: executionId, path: directory },
   }),
-  runRecordCreationFailed: (executionId: string, directory: string): RunError => ({
+  runRecordCreationFailed: (executionId: string, directory: string): ExecutionError => ({
     code: 'EVAL_RUN_CREATE_FAILED',
     stage: 'initialization',
     message:
@@ -126,7 +126,7 @@ export const evalErrors = {
     hint: 'Check disk space and write permissions for the execution directory. Preserve any partial files before retrying.',
     context: { execution_id: executionId, path: directory },
   }),
-  readinessFailed: (error: RuntimeValue, evaluationDirectory: string): RunError => {
+  readinessFailed: (error: RuntimeValue, evaluationDirectory: string): ExecutionError => {
     const messageOnly = messageOnlyErrorSchema.safeParse(error);
     return {
       code: 'EVAL_READINESS_FAILED',
@@ -138,21 +138,21 @@ export const evalErrors = {
       context: { path: evaluationDirectory },
     };
   },
-  cancelled: (stage: EvalStage, executionId: string): RunError => ({
+  cancelled: (stage: EvalStage, executionId: string): ExecutionError => ({
     code: 'EVAL_RUN_CANCELLED',
     stage,
     message: 'Evaluation was cancelled. No further execution stages will be started.',
     hint: 'Inspect retained results and evidence. Start a new execution only when you want to repeat the evaluation.',
     context: { execution_id: executionId },
   }),
-  planUsageLimit: (executionId: string): RunError => ({
+  planUsageLimit: (executionId: string): ExecutionError => ({
     code: 'EVAL_PLAN_USAGE_LIMIT',
     stage: 'execution',
     message: 'The ChatGPT plan usage limit stopped the agent before this trial could finish.',
     hint: 'Wait for the plan usage limit to reset, then start a new execution. No separately billed API key was used.',
     context: { execution_id: executionId },
   }),
-  planSessionInvalid: (executionId: string): RunError => ({
+  planSessionInvalid: (executionId: string): ExecutionError => ({
     code: 'EVAL_PLAN_SESSION_INVALID',
     stage: 'execution',
     message:
@@ -160,7 +160,7 @@ export const evalErrors = {
     hint: 'Reconnect the ChatGPT plan for this profile outside Malm, then start a new execution. Do not switch this execution to a billed API key.',
     context: { execution_id: executionId },
   }),
-  planModelUnavailable: (executionId: string): RunError => ({
+  planModelUnavailable: (executionId: string): ExecutionError => ({
     code: 'EVAL_PLAN_MODEL_UNAVAILABLE',
     stage: 'execution',
     message:
@@ -168,7 +168,7 @@ export const evalErrors = {
     hint: 'Choose a model the connected ChatGPT plan offers in eval.json, then start a new execution. A newer Codex release may be needed before it can use a newer plan model.',
     context: { execution_id: executionId },
   }),
-  trialOutcomeIncomplete: (executionId: string, directory: string): RunError => ({
+  trialOutcomeIncomplete: (executionId: string, directory: string): ExecutionError => ({
     code: 'EVAL_TRIAL_OUTCOME_INCOMPLETE',
     stage: 'finalization',
     message:
@@ -176,7 +176,7 @@ export const evalErrors = {
     hint: 'Inspect individual trial failures and finalization errors. Missing records are not proof that a task succeeded.',
     context: { execution_id: executionId, path: directory },
   }),
-  finalizationFailed: (executionId: string, directory: string): RunError => ({
+  finalizationFailed: (executionId: string, directory: string): ExecutionError => ({
     code: 'EVAL_FINALIZATION_FAILED',
     stage: 'finalization',
     message:
@@ -184,7 +184,7 @@ export const evalErrors = {
     hint: 'Preserve the execution and inspect record integrity, disk space and permissions before recovery.',
     context: { execution_id: executionId, path: directory },
   }),
-  executionStatusWriteFailed: (executionId: string, directory: string): RunError => ({
+  executionStatusWriteFailed: (executionId: string, directory: string): ExecutionError => ({
     code: 'EVAL_RUN_STATUS_WRITE_FAILED',
     stage: 'finalization',
     message:
@@ -192,7 +192,11 @@ export const evalErrors = {
     hint: 'Preserve the execution directory and the reported original failure. Restore disk space or write permissions before recovering records. A saved running status does not prove execution is still active.',
     context: { execution_id: executionId, path: directory },
   }),
-  trialFinalizationFailed: (executionId: string, trialId: string, path: string): RunError => ({
+  trialFinalizationFailed: (
+    executionId: string,
+    trialId: string,
+    path: string,
+  ): ExecutionError => ({
     code: 'EVAL_TRIAL_FINALIZATION_FAILED',
     stage: 'finalization',
     message:
@@ -200,7 +204,7 @@ export const evalErrors = {
     hint: 'Preserve the record and evidence. Check disk space, permissions and record integrity. Do not treat an unavailable trial as successful or overwrite a corrupt record.',
     context: { execution_id: executionId, trial_id: trialId, path },
   }),
-  harborRuntimeMissing: (path: string): RunError => ({
+  harborRuntimeMissing: (path: string): ExecutionError => ({
     code: 'EVAL_HARBOR_RUNTIME_MISSING',
     stage: 'readiness',
     message:
@@ -208,7 +212,7 @@ export const evalErrors = {
     hint: 'Restore the local evaluation runtime and check its executable permissions before retrying.',
     context: { path },
   }),
-  modelAdmissionRefused: (reason: string): RunError => ({
+  modelAdmissionRefused: (reason: string): ExecutionError => ({
     code: 'EVAL_MODEL_ADMISSION_REFUSED',
     stage: 'execution',
     message: reason,

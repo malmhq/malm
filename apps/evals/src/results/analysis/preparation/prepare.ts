@@ -19,14 +19,14 @@ import type {
   AnalysisInput,
   Collected,
   ResultsTrial,
-  RunRecord,
+  ExecutionRecord,
   SourceIdentity,
   TrialExecution,
 } from './prepare/types.ts';
 
 const projectRetainedTrials = async (input: AnalysisInput, run: TrialExecution) => {
   const trials: ResultsTrial[] = [];
-  let first: RunRecord | undefined;
+  let first: ExecutionRecord | undefined;
   for (const capture of input.trials) {
     const projected = await projectTrial(capture, run);
     first ??= projected.execution;

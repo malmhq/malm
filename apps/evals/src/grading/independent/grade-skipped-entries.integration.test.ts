@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
-import { automaticJudgmentStateSchema, runRecordSchema } from '@malm/eval-contracts';
+import { automaticReviewStateSchema, runRecordSchema } from '@malm/eval-contracts';
 import { createReviewFixture, writeReviewFixtureJson } from '../../review/review.fixture.ts';
 import { createAutomaticReviewCoordinator } from '../../review/automatic/coordinate-run.ts';
 import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.ts';
@@ -78,7 +78,7 @@ const freezeFileChecks = async (skipRecord: string) => {
     randomUUID(),
   );
   expect(await coordinator.settle()).toStrictEqual([]);
-  const state = automaticJudgmentStateSchema.parse(
+  const state = automaticReviewStateSchema.parse(
     parseJson(
       await readFile(
         join(

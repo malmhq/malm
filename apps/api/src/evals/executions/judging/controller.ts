@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import type { ObjectStore } from '@malm/object-storage';
 import { ApiError } from '@malm/contracts';
-import { judgeCheckpointFits } from '@malm/eval-contracts';
+import { reviewCheckpointFits } from '@malm/eval-contracts';
 import {
   readControllerResultRow,
   readControllerResultCheckpoint,
@@ -68,7 +68,7 @@ export const checkControllerReviewSource = async (
     prefix: row.native.prefix,
     signal,
   });
-  if (!judgeCheckpointFits(baseline, 1, result.reviews)) {
+  if (!reviewCheckpointFits(baseline, 1, result.reviews)) {
     throw new ApiError(
       409,
       'REVIEW_BASELINE_LIMIT',

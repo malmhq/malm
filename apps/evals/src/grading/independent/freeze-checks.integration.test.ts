@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseJson } from '@malm/contracts';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   runRecordSchema,
   type EvalRequirement,
 } from '@malm/eval-contracts';
@@ -65,7 +65,7 @@ const freeze = async (
     randomUUID(),
   );
   expect(await coordinator.settle()).toStrictEqual([]);
-  const state = automaticJudgmentStateSchema.parse(
+  const state = automaticReviewStateSchema.parse(
     parseJson(
       await readFile(
         join(

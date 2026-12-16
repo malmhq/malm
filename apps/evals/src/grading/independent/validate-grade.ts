@@ -8,7 +8,7 @@ import {
   mtestObservationSourcesCollide,
   type Grade,
   type EvalScenario,
-  type JudgeEvidenceManifest,
+  type ReviewEvidenceManifest,
   type ReviewAttempt,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -47,7 +47,7 @@ const observationFindingsMatch = async (
   {
     observationIds,
     manifest,
-  }: { observationIds: Set<string>; manifest: JudgeEvidenceManifest | undefined },
+  }: { observationIds: Set<string>; manifest: ReviewEvidenceManifest | undefined },
 ) => {
   const evidence = grade.basis?.evidence;
   if (!evidence || !manifest) {
@@ -94,7 +94,7 @@ const observationFindingsMatch = async (
 const checksMatch = async (
   context: GradeContext,
   frozen: Grade['checks'],
-  manifest: JudgeEvidenceManifest | undefined,
+  manifest: ReviewEvidenceManifest | undefined,
 ) => {
   if (!sameRequirements(frozen, context.grade.checks)) {
     return false;

@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import type { z } from 'zod';
 import { isJsonObject, parseJson, type JsonValue } from '@malm/contracts';
 import {
-  independentJudgmentSchema,
-  independentJudgmentSubmissionSchema,
-  judgeEvidenceManifestSchema,
-  type JudgeEvidenceManifest,
+  independentReviewSchema,
+  independentReviewSubmissionSchema,
+  reviewEvidenceManifestSchema,
+  type ReviewEvidenceManifest,
 } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
@@ -17,7 +17,7 @@ export const verifyReviewEvidence = async (directory: string, snapshotHash: stri
   if (evidenceDigest(manifestBytes) !== snapshotHash) {
     throw new Error('The evidence manifest changed after snapshot publication.');
   }
-  const manifest = judgeEvidenceManifestSchema.parse(parseJson(manifestBytes.toString('utf8')));
+  const manifest = reviewEvidenceManifestSchema.parse(parseJson(manifestBytes.toString('utf8')));
   for (const source of manifest.sources) {
     if (source.status !== 'available') {
       continue;
@@ -30,12 +30,12 @@ export const verifyReviewEvidence = async (directory: string, snapshotHash: stri
   return manifest;
 };
 
-type SubmittedReview = z.infer<typeof independentJudgmentSchema>;
-type ManifestSource = Extract<JudgeEvidenceManifest['sources'][number], { status: 'available' }>;
+type SubmittedReview = z.infer<typeof independentReviewSchema>;
+type ManifestSource = Extract<ReviewEvidenceManifest['sources'][number], { status: 'available' }>;
 type Citation = SubmittedReview['evidence'][number];
 
 /** The verified evidence directory and its manifest that a review cites. */
-export type ReviewSnapshot = { directory: string; manifest: JudgeEvidenceManifest };
+export type ReviewSnapshot = { directory: string; manifest: ReviewEvidenceManifest };
 
 const checkLineCitation = (source: ManifestSource, bytes: Buffer, line: number) => {
   if (source.format === 'binary') {
@@ -86,7 +86,7 @@ const checkCitation = (source: ManifestSource, bytes: Buffer, citation: Citation
   }
 };
 
-const checkCitedSourcesAvailable = (review: SubmittedReview, manifest: JudgeEvidenceManifest) => {
+const checkCitedSourcesAvailable = (review: SubmittedReview, manifest: ReviewEvidenceManifest) => {
   for (const citation of review.evidence) {
     const source = manifest.sources.find((item) => item.source_id === citation.source_id);
     if (!source || source.status !== 'available') {
@@ -124,7 +124,7 @@ export const validateIndependentSubmission = (
   snapshot: ReviewSnapshot,
 ) =>
   validateAgainstManifest(
-    independentJudgmentSubmissionSchema.parse(parseJson(raw)),
+    independentReviewSubmissionSchema.parse(parseJson(raw)),
     expectationId,
     snapshot,
   );
@@ -135,4 +135,4 @@ export const validateReviewAgainstManifest = async (
   expectationId: string,
   snapshot: ReviewSnapshot,
 ) =>
-  validateAgainstManifest(independentJudgmentSchema.parse(parseJson(raw)), expectationId, snapshot);
+  validateAgainstManifest(independentReviewSchema.parse(parseJson(raw)), expectationId, snapshot);

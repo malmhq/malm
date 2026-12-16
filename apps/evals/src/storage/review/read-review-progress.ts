@@ -1,7 +1,7 @@
 import {
-  type automaticJudgmentStateSchema,
-  independentJudgingSummarySchema,
-  type EvalRunRecord,
+  type automaticReviewStateSchema,
+  independentReviewingSummarySchema,
+  type EvalExecutionRecord,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -9,9 +9,13 @@ import type { reviewStateReferenceSchema } from './state-reference.schema.ts';
 import { readAutomaticReviewState } from './read-automatic-state.ts';
 
 type Owner = 'live' | 'stopped' | 'unknown';
-type Summary = z.infer<typeof independentJudgingSummarySchema>;
+type Summary = z.infer<typeof independentReviewingSummarySchema>;
 
-const unavailableStatus = (reason: string | undefined, execution: EvalRunRecord, owner: Owner) => {
+const unavailableStatus = (
+  reason: string | undefined,
+  execution: EvalExecutionRecord,
+  owner: Owner,
+) => {
   if (reason === 'invalid') {
     return 'error';
   }
@@ -23,7 +27,7 @@ const unavailableStatus = (reason: string | undefined, execution: EvalRunRecord,
 
 const applyState = (
   summary: Summary,
-  state: z.infer<typeof automaticJudgmentStateSchema>,
+  state: z.infer<typeof automaticReviewStateSchema>,
   stopped: boolean,
 ) => {
   summary.status = state.status === 'superseded' ? 'unavailable' : state.status;
@@ -44,7 +48,7 @@ const applyState = (
   }
 };
 
-const requiredReviews = (execution: EvalRunRecord, trial: TrialRecord) =>
+const requiredReviews = (execution: EvalExecutionRecord, trial: TrialRecord) =>
   execution.config.scenarios.find((scenario) => scenario.id === trial.scenario_id)?.expectations
     ?.length ?? 0;
 
@@ -52,7 +56,7 @@ const requiredReviews = (execution: EvalRunRecord, trial: TrialRecord) =>
 export const readReviewProgress = async (
   directory: string,
   subject: {
-    execution: EvalRunRecord;
+    execution: EvalExecutionRecord;
     trial: TrialRecord;
     owner: Owner;
     reference?: z.infer<typeof reviewStateReferenceSchema> | undefined;
@@ -60,7 +64,7 @@ export const readReviewProgress = async (
 ) => {
   const { execution, trial, owner, reference } = subject;
   const required = requiredReviews(execution, trial);
-  const summary = independentJudgingSummarySchema.parse({
+  const summary = independentReviewingSummarySchema.parse({
     status: required ? 'pending' : 'not_required',
     advisory: false,
     required,

@@ -1,16 +1,16 @@
-import { readRunRecord } from '../../storage/execution-storage.ts';
+import { readExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewEvidenceInput } from './review-evidence.schema.ts';
 import { readScenarioHandoff } from './read-scenario-handoff.ts';
 
-export type RunRecord = Awaited<ReturnType<typeof readRunRecord>>;
-export type Scenario = RunRecord['config']['scenarios'][number];
+export type ExecutionRecord = Awaited<ReturnType<typeof readExecutionRecord>>;
+export type Scenario = ExecutionRecord['config']['scenarios'][number];
 export type Handoff = Awaited<ReturnType<typeof readScenarioHandoff>>;
 export type Trial = Awaited<ReturnType<typeof readTrialRecords>>[number];
 
 /** The recorded trial and its scenario, refusing a trial that is still running. */
 export const loadPackagingTarget = async (input: ReviewEvidenceInput) => {
-  const execution = await readRunRecord(input.runDirectory);
+  const execution = await readExecutionRecord(input.runDirectory);
   const trial = (await readTrialRecords(input.runDirectory)).find(
     (item) => item.trial_id === input.trialId,
   );

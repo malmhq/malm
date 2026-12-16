@@ -6,7 +6,7 @@ import {
   controllerSavedTrialCheckpointSchema,
   controllerSavedGradeInvocationSchema,
   evalAgentDelivery,
-  controllerSavedJudgeInvocationSchema,
+  controllerSavedReviewInvocationSchema,
 } from '@malm/eval-contracts';
 import { grantControllerSavedTransfer, grantControllerSavedGrade } from '../actions/saved-grade.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
@@ -204,7 +204,7 @@ const reviewInvocationFor = async (
   const cleanup = prepared?.cleanup ?? noCleanup;
   try {
     const modelKey = await localModelKey(site.run, launch.agent);
-    const review = controllerSavedJudgeInvocationSchema.parse({
+    const review = controllerSavedReviewInvocationSchema.parse({
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',
       reviewer: launch.agent,

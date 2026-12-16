@@ -2,14 +2,14 @@ import {
   type EvaluationResultsArtifact,
   evaluationResultsArtifactSchemaVersion,
   evaluationResultsArtifactSchema,
-  type RunError,
+  type ExecutionError,
 } from '@malm/eval-contracts';
 import type { EvaluationResults } from '../../read-results.ts';
 
 type Execution = EvaluationResults['executions'][number];
 type TrialEntry = Execution['trials'][number];
 
-const publicError = (error: RunError) => ({
+const publicError = (error: ExecutionError) => ({
   code: error.code,
   stage: error.stage,
   message: error.message,
