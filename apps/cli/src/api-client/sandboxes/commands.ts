@@ -80,8 +80,11 @@ export const setupCommands = (
   ];
 };
 
-const alreadyStored = (provider: string) =>
-  `If you already stored this key, run malm sandboxes use ${provider} --secret <its name>.`;
+// Only a one-credential provider without a key shape can have a stored plain key that is not selected.
+const alreadyStored = (info: SandboxProviderInfo) =>
+  info.credentials.length === 1 && info.credentials[0]?.shape === null
+    ? ` If you already stored this key, run malm sandboxes use ${info.name} --secret <its name>.`
+    : '';
 
 /** What a provider still lacks and the command that fixes it, or `null` when it is ready. */
 const missing = (info: SandboxProviderInfo): { message: string; hint: string } | null => {
@@ -94,7 +97,7 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
     case 'variables_missing':
       return {
         message: `No active sandbox secret holds all of: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
-        hint: `${fix}. If a secret with that name already exists, choose another name. ${alreadyStored(info.name)}`,
+        hint: `${fix}. If a secret with that name already exists, choose another name.${alreadyStored(info)}`,
       };
     case 'server_key_unavailable':
       return {
@@ -109,7 +112,9 @@ const showNext = (info: SandboxProviderInfo, commands: readonly string[]): strin
     return 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.';
   }
   const run = `Run, in order: ${commands.join(' ; ')}`;
-  return info.blocker === 'variables_missing' ? `${run}\n${alreadyStored(info.name)}` : run;
+  return info.blocker === 'variables_missing'
+    ? `${run}${alreadyStored(info).replace(/^ /, '\n')}`
+    : run;
 };
 
 const readiness = (info: SandboxProviderInfo) =>

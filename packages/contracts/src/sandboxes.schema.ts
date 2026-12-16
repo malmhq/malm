@@ -31,7 +31,7 @@ export const sandboxProviderInfoSchema = z.strictObject({
   capsLifetime: z.boolean(),
   canFindAndDelete: z.boolean(),
   runLive: z.string().nullable(),
-  /** The selected secret, or an active secret that names the variables, holds them all; or the provider needs none. */
+  /** The selected secret, an active secret that names the variables, or an unselected plain key matching the provider's own key shape, holds them all; or the provider needs none. */
   ready: z.boolean(),
   /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
   secret: secretNameSchema.nullable(),

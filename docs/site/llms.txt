@@ -55,11 +55,7 @@
 - [Sandbox: beam](https://docs.malmhq.com/reference/sandbox-providers/beam.md): Create what beam needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: islo](https://docs.malmhq.com/reference/sandbox-providers/islo.md): Create what islo needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: tensorlake](https://docs.malmhq.com/reference/sandbox-providers/tensorlake.md): Create what tensorlake needs, store it as a sandbox secret and run an eval on it.
-- [Sandbox: cwsandbox](https://docs.malmhq.com/reference/sandbox-providers/cwsandbox.md): Create what cwsandbox needs, store it as a sandbox secret and run an eval on it.
-- [Sandbox: wandb](https://docs.malmhq.com/reference/sandbox-providers/wandb.md): Create what wandb needs, store it as a sandbox secret and run an eval on it.
 - [Sandbox: langsmith](https://docs.malmhq.com/reference/sandbox-providers/langsmith.md): Create what langsmith needs, store it as a sandbox secret and run an eval on it.
-- [Sandbox: hf-sandbox](https://docs.malmhq.com/reference/sandbox-providers/hf-sandbox.md): Create what hf-sandbox needs, store it as a sandbox secret and run an eval on it.
-- [Sandbox: opensandbox](https://docs.malmhq.com/reference/sandbox-providers/opensandbox.md): Create what opensandbox needs, store it as a sandbox secret and run an eval on it.
 
 ### Help
 

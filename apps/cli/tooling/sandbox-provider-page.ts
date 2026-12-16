@@ -64,13 +64,13 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
   ];
 };
 
-/** The no-warning case, stated from the same facts `sandboxFactWarnings` reads. */
 /** Where reviews and analysis run, from the same fact `controllerSandboxRoute` reads. */
 const reviewPlacement = (profile: SandboxProfile): string =>
   profile.keepsKeyOut
     ? 'Setup, reviews and analysis run on this provider too.'
     : 'Setup runs on this provider. Reviews and analysis run in local Docker, because this provider cannot keep the model key out of a sandbox.';
 
+/** The no-warning case, stated from the same facts `sandboxFactWarnings` reads. */
 const keptOutWarning = (profile: SandboxProfile): string[] => [
   `The provider itself adds no warning, so the plan login (Claude or ChatGPT) warning is the only one a dry run can print. Malm keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
   '',
