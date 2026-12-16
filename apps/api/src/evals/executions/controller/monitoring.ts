@@ -38,6 +38,3 @@ export const readControllerAnalysisWaiting = async (pool: AggregateReader) =>
     (await pool.execute(sql`SELECT malm.controller_analysis_waiting() AS oldest_waiting_seconds`))
       .rows[0],
   ).oldest_waiting_seconds;
-
-export const controllerAnalysisWaitingMetric = (fresh: boolean, seconds: number) =>
-  `malm_controller_analysis_oldest_waiting_seconds ${fresh ? String(seconds) : 'NaN'}`;

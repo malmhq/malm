@@ -40,8 +40,6 @@ export const promotionResponseSchema = publicationStateSchema
 export const privateBucket = 'private-bucket';
 export const publicationBucket = 'malm-publication';
 export const keyId = 'fixture-key';
-export const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
-export const traceparent = /^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/u;
 export const durable = 'durable-company-credential-fixture';
 
 /** Fastify's inject body is untyped; parse it through the owning contract. */

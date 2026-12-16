@@ -186,9 +186,6 @@
   "apps/api/src/evals/results/controller-saved.ts": {
     "judge": 2
   },
-  "apps/api/src/observability/phase-runner.ts": {
-    "judge": 1
-  },
   "apps/cli/src/api-client/evals/results/context.ts": {
     "judge": 2
   },

@@ -8,4 +8,4 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=http
 COPY --chown=node:node dist ./dist
 COPY --chown=node:node migrations-next ./migrations-next
 USER node
-CMD ["node", "dist/main.js"]
+CMD ["node", "--import", "./dist/observability/instrument.js", "dist/main.js"]

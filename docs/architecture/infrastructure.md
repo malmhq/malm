@@ -15,7 +15,7 @@ a private repo.
 | `object-store` | SeaweedFS, S3-compatible storage for inputs, evidence and reports |
 | `migrate` | One-shot: applies the migrations, then exits |
 | `database-roles` | One-shot: gives every role its login once migrations created it |
-| `api` | The API and its `/health` and `/metrics` listeners |
+| `api` | The API and its `/health` listener |
 | `report-publisher` | Renders and publishes reports |
 | `controller-state` | One-shot: creates the controller's state root and coordinator id |
 | `controller` | The execution controller, with Harbor beside it |

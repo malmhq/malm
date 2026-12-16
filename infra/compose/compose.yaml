@@ -99,7 +99,7 @@ services:
 
   api:
     image: ${MALM_API_IMAGE}
-    command: ['node', 'dist/main.js']
+    command: ['node', '--import', './dist/observability/instrument.js', 'dist/main.js']
     # Run as the person who installed the server, so the 0600 key file it mounts
     # is readable on a host where container users are not remapped.
     user: '${MALM_UID}:${MALM_GID}'
@@ -124,6 +124,14 @@ services:
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
     healthcheck:
@@ -140,7 +148,13 @@ services:
 
   report-publisher:
     image: ${MALM_API_IMAGE}
-    command: ['node', 'dist/evals/publication/runtime/main.js']
+    command:
+      [
+        'node',
+        '--import',
+        './dist/observability/instrument.js',
+        'dist/evals/publication/runtime/main.js',
+      ]
     user: '${MALM_UID}:${MALM_GID}'
     environment:
       DATABASE_URL: postgresql://malm_api:${MALM_API_DATABASE_PASSWORD}@postgresql:5432/malm
@@ -152,8 +166,22 @@ services:
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
+    healthcheck:
+      test: ['CMD', 'node', 'dist/operations/readiness.js', 'publisher']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       database-roles:
         condition: service_completed_successfully
@@ -205,13 +233,20 @@ services:
       MALM_HOME: ${MALM_HOME}
       LOCAL_PLAN_SECRETS: '1'
       CONTROLLER_RUNTIME_SHA256: ${MALM_RUNTIME_SHA256}
-      CONTROLLER_METRICS_PORT: '3115'
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1
       S3_BUCKET: malm-local-evidence
       S3_ACCESS_KEY_ID: ${MALM_OBJECT_STORE_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${MALM_OBJECT_STORE_SECRET_ACCESS_KEY}
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
+      # Telemetry stays off until the operator sets these when running `malm server up`.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-}
     volumes:
       # The daemon resolves these sources, so each path is the host's own. The
       # controller starts trial containers on that daemon.
@@ -221,6 +256,12 @@ services:
       # work root; the one-shot controller-state service created it 0700.
       - ${MALM_HOME}/server/controller/work:/var/lib/malm/work
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
+    healthcheck:
+      test: ['CMD', 'node', 'dist/operations/readiness.js', 'controller']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       controller-state:
         condition: service_completed_successfully

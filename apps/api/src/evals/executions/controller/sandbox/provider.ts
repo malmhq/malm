@@ -15,6 +15,7 @@ import {
   providerIntentRecord,
   providerSandboxOf,
 } from './provider-record.ts';
+import { controllerLogger } from '../../../../observability/logger.ts';
 import { sandboxProviderUnreachable } from './provider-errors.ts';
 
 /** Only the controller's own private state may be read as the provider key. */
@@ -93,14 +94,12 @@ export const stopSandboxesByLabel = async (
   if (found) {
     await kill(config, request, found.sandbox_id);
   }
-  console.log(
-    JSON.stringify({
-      event: 'controller_sandboxes_stopped_by_label',
-      provider: request.provider,
-      labels: request.labels,
-      stopped: found !== null,
-    }),
-  );
+  controllerLogger.info({
+    event: 'controller_sandboxes_stopped_by_label',
+    provider: request.provider,
+    labels: request.labels,
+    stopped: found !== null,
+  });
   await removeProviderKeyFile(config, request.key_file);
 };
 

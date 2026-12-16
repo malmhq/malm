@@ -1,10 +1,10 @@
+import { trace } from '@opentelemetry/api';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { requestScopeSchema } from '../request-handling/request.schema.ts';
 import { actorFields, type RequestContext } from '../request-handling/request-context.ts';
-import type { createTelemetry } from './telemetry.ts';
+import { traceFields } from './logger.ts';
 
-type Telemetry = ReturnType<typeof createTelemetry>;
 type Outcome = 'completed' | 'aborted' | 'timeout';
 
 const requestMethod = (method: string) =>
@@ -17,27 +17,23 @@ const scopeAttributes = (scope: z.infer<typeof requestScopeSchema>) => ({
 });
 
 const requestFinisher =
-  (telemetry: Telemetry, { spans, principals }: RequestContext) =>
+  ({ started, principals }: RequestContext) =>
   (request: FastifyRequest, status: number, outcome: Outcome) => {
-    const observation = spans.get(request);
-    if (!observation) {
+    const begun = started.get(request);
+    if (begun === undefined) {
       return;
     }
-    spans.delete(request);
+    started.delete(request);
     const method = requestMethod(request.method);
     const route = request.routeOptions.url ?? 'unmatched';
-    const duration_ms = performance.now() - observation.started;
+    const duration_ms = performance.now() - begun;
     const principal = principals.get(request);
     const scope = requestScopeSchema.safeParse(request.params);
+    const span = trace.getActiveSpan();
     if (scope.success) {
-      observation.span.setAttributes(scopeAttributes(scope.data));
+      span?.setAttributes(scopeAttributes(scope.data));
     }
-    telemetry.finish(observation.span, { method, route, status }, { duration_ms, outcome });
     request.log.info({
-      timestamp: new Date().toISOString(),
-      severity: 'INFO',
-      service_name: 'malm-api',
-      service_version: process.env['OTEL_SERVICE_VERSION'] ?? 'development',
       ...(scope.success
         ? {
             organization_id: scope.data.orgId,
@@ -47,33 +43,20 @@ const requestFinisher =
         : {}),
       ...actorFields(principal),
       event: 'http_request',
-      trace_id: observation.span.spanContext().traceId,
-      span_id: observation.span.spanContext().spanId,
+      ...traceFields(span),
       method,
       route,
       status,
       outcome,
       duration_ms,
-      request_id: request.id,
     });
   };
 
-/** Open a span per request and close it once, whichever way the request ends. */
-export const observeRequests = (
-  app: FastifyInstance,
-  telemetry: Telemetry,
-  context: RequestContext,
-) => {
-  const finishRequest = requestFinisher(telemetry, context);
+/** Log each request once, whichever way it ends. */
+export const observeRequests = (app: FastifyInstance, context: RequestContext) => {
+  const finishRequest = requestFinisher(context);
   app.addHook('onRequest', (request, reply, done) => {
-    context.spans.set(request, {
-      started: performance.now(),
-      span: telemetry.start(
-        requestMethod(request.method),
-        request.routeOptions.url ?? 'unmatched',
-        request.headers['traceparent'],
-      ),
-    });
+    context.started.set(request, performance.now());
     reply.raw.once('close', () => {
       if (!reply.raw.writableFinished) {
         finishRequest(request, 499, 'aborted');

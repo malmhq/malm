@@ -23,7 +23,6 @@ export const executionControllerConfigSchema = z
     CONTROLLER_DATABASE_CA_PATH: absolute.default('/var/lib/malm-controller/postgres-ca.crt'),
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     CONTROLLER_ID: z.uuid(),
-    CONTROLLER_METRICS_PORT: z.coerce.number().int().min(1024).max(65535).default(3115),
     CONTROLLER_TRIALS_PER_RUNTIME: z.coerce.number().int().min(1).default(1),
     CONTROLLER_TRIAL_STAGING_CLEANUP: z.enum(['0', '1']).default('0'),
     CONTROLLER_STATE_DIRECTORY: absolute,
