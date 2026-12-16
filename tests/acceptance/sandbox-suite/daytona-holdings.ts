@@ -1,6 +1,6 @@
 /**
  * Lists everything the Daytona account holds, so a person can confirm nothing
- * is left after a suite run: `node tests/acceptance/sandbox-suite/daytona-holdings.ts`.
+ * is left after a suite run: `pnpm suite:daytona-holdings`.
  * Reads DAYTONA_API_KEY inside the process; prints sandbox and volume ids and
  * states only, never the key. Deletes nothing.
  */

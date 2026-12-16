@@ -101,7 +101,7 @@ be searched per execution, so after a run list everything the account holds (san
 volumes, ids and states only, deletes nothing):
 
 ```sh
-node tests/acceptance/sandbox-suite/daytona-holdings.ts   # reads DAYTONA_API_KEY
+pnpm suite:daytona-holdings   # reads DAYTONA_API_KEY
 ```
 
 Endpoints: [sandboxes and volumes](https://www.daytona.io/docs/openapi.json),
