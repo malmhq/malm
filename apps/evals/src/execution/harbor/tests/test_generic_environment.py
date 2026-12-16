@@ -1,10 +1,15 @@
 """Any Harbor environment loads by name behind Malm's provider contract."""
 
+import os
 import re
+import tempfile
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from unittest.mock import patch
+
+from harbor.models.task.config import EnvironmentConfig
+from harbor.models.trial.paths import TrialPaths
 
 spec = spec_from_file_location('malm_providers', Path(__file__).parent.parent / 'harbor-providers.py')
 registry = module_from_spec(spec)
@@ -18,12 +23,30 @@ OFFERED = re.search(r'sandboxProviderNames = \[(.*?)\]', PROFILES.read_text(), r
 GENERIC = [n for n in re.findall(r"'([a-z-]+)'", OFFERED) if n != 'docker' and n not in registry.PROVIDERS]
 
 
+# Every credential variable in the table, filled with a fake value so no driver reaches for the network.
+FAKE_CREDENTIALS = {name: 'fake' for name in re.findall(r"credential\(\s*'([A-Z_]+)'", PROFILES.read_text())}
+
+
 class GenericEnvironmentTest(unittest.TestCase):
-    def test_every_generic_provider_in_the_profile_table_loads_with_its_installed_sdk(self):
+    def test_every_generic_provider_in_the_profile_table_constructs_an_environment(self):
         self.assertEqual(len(GENERIC), 13)
         for name in GENERIC:
-            with self.subTest(provider=name):
-                self.assertEqual(registry.load_provider(name).KIND, name)
+            with self.subTest(provider=name), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, FAKE_CREDENTIALS):
+                directory = Path(tmp)
+                (directory / 'Dockerfile').write_text('FROM scratch\n')
+                paths = TrialPaths(directory / 'harbor')
+                paths.mkdir()
+                # The arguments preparation's sandbox.py passes: a Dockerfile and no prebuilt image.
+                environment = registry.load_provider(name).Environment(
+                    environment_dir=directory,
+                    environment_name='eval',
+                    session_id='session-1',
+                    trial_paths=paths,
+                    task_env_config=EnvironmentConfig(docker_image=None, cpus=2, memory_mb=2048, workdir='/workspace'),
+                    malm_provider=None,
+                )
+                self.assertEqual(environment.default_user, 'malm')
+                self.assertIs(environment.prepared_agent_image, True)
 
     def test_an_environment_without_a_module_loads_by_name_as_malm_user_with_no_proxy_or_find(self):
         module = registry.load_provider('openshift')
