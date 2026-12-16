@@ -3,6 +3,7 @@ import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
+import { apiLoggerOptions } from './observability/logger.ts';
 import { createRuntimeTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
@@ -55,7 +56,7 @@ const servers = await buildServers({
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
   localPlanSecrets: config.LOCAL_PLAN_SECRETS === '1',
-  logger: true,
+  logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
   publication: { bucket: config.S3_PUBLICATION_BUCKET },
   browserReport,

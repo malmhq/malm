@@ -13,6 +13,7 @@ import { retainedControllerRuntime } from './release.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
 import { measureControllerPhase, observeControllerPhase } from './telemetry.ts';
 import { pendingControllerRecoveries } from './work.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 const finalizeControllerAttempt = async (loop: ControllerLoop, scope: ControllerScope) => {
   const { config, pool, store, shutdown } = loop;
@@ -99,14 +100,13 @@ export const resumePendingRecoveries = async (loop: ControllerLoop) => {
               ))
             ? await recover()
             : await boundRecoveryFailures(loop, scope, recover);
-        console.log(
-          JSON.stringify({
-            event: 'controller_capture_pending',
-            outcome,
-            execution_id: scope.execution_id,
-            trial_id: scope.trial_id,
-          }),
-        );
+        controllerLogger.info({
+          event: 'controller_capture_pending',
+          outcome,
+          organization_id: scope.org_id,
+          execution_id: scope.execution_id,
+          trial_id: scope.trial_id,
+        });
       },
     });
     next = scope;

@@ -14,6 +14,7 @@ import type { PreparationContext } from './context.ts';
 import { providerPreparation } from './provider.ts';
 import { localPreparationReplySchema } from './local.schema.ts';
 import { preparationUserCause, reportPreparationFailure } from './refusals.ts';
+import { controllerLogger } from '../../../../observability/logger.ts';
 
 /** A controller-local preparation's exit and, when it succeeded, the candidate it recorded. */
 export type LocalPreparation = {
@@ -115,13 +116,12 @@ const commitLocal = async (
   if (committed === 'cancelled') {
     return;
   }
-  console.log(
-    JSON.stringify({
-      event: 'controller_preparation_finished',
-      execution_id: scope.execution_id,
-      image: candidate.runtime.image,
-    }),
-  );
+  controllerLogger.info({
+    event: 'controller_preparation_finished',
+    organization_id: scope.org_id,
+    execution_id: scope.execution_id,
+    image: candidate.runtime.image,
+  });
 };
 
 const failLocal = async (

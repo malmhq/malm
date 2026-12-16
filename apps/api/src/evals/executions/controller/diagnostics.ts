@@ -11,6 +11,7 @@ import {
   controllerErrorMessageSchema,
 } from './launch-failure.schema.ts';
 import { saveControllerFact } from './state.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 // Operational diagnostics only: 32 receipts / 4 MiB. Native evidence is never rotated.
 const recent = new Map<string, { id: string; first: string; last: string; count: number }>();
@@ -319,25 +320,25 @@ export const reportControllerError = async (
     scope: report.scope,
     causes,
   });
-  console.error(
-    JSON.stringify({
-      event,
-      code: stableReportCode(error, event),
-      message: reportMessage(error, event),
-      hint: saved
-        ? 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.'
-        : 'The private diagnostic could not be saved. Check controller state storage and permissions; preserve existing work.',
-      diagnostic_id: diagnosticId,
-      diagnostic_saved: saved,
-      ...(repeated
-        ? {
-            first_observed_at: repeated.first,
-            observed_at: repeated.last,
-            occurrences: repeated.count,
-          }
-        : {}),
-      controller_id: config.CONTROLLER_ID,
-      ...report.scope,
-    }),
-  );
+  controllerLogger.error({
+    event,
+    code: stableReportCode(error, event),
+    message: reportMessage(error, event),
+    hint: saved
+      ? 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.'
+      : 'The private diagnostic could not be saved. Check controller state storage and permissions; preserve existing work.',
+    diagnostic_id: diagnosticId,
+    diagnostic_saved: saved,
+    ...(repeated
+      ? {
+          first_observed_at: repeated.first,
+          observed_at: repeated.last,
+          occurrences: repeated.count,
+        }
+      : {}),
+    controller_id: config.CONTROLLER_ID,
+    ...(report.scope
+      ? { ...report.scope, org_id: undefined, organization_id: report.scope.org_id }
+      : {}),
+  });
 };

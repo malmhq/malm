@@ -24,6 +24,7 @@ import {
   controllerReportRequestedSchema as requestSchema,
   controllerReportRenderedSchema as renderedSchema,
 } from './report.schema.ts';
+import { controllerLogger } from '../../../../observability/logger.ts';
 
 type ReportRendered = z.infer<typeof renderedSchema>;
 
@@ -157,13 +158,12 @@ const publishReport = async (
   }
   localChildHostProof(unit);
   await commitControllerReport(pool, scope, { manifest, reference: ref });
-  console.log(
-    JSON.stringify({
-      event: 'controller_report_finished',
-      execution_id: scope.execution_id,
-      checkpoint_sha256: ref.sha256,
-    }),
-  );
+  controllerLogger.info({
+    event: 'controller_report_finished',
+    organization_id: scope.org_id,
+    execution_id: scope.execution_id,
+    checkpoint_sha256: ref.sha256,
+  });
 };
 
 /** Metadata retries are safe; no report operation can invoke trial code or a model client. */
