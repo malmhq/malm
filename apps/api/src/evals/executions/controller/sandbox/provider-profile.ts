@@ -7,7 +7,7 @@ import {
   isSandboxProvider,
   readSandboxSecretText,
   sandboxProfile,
-  sandboxProfiles,
+  credentialAcceptsValue,
   sandboxProviderList,
   type SandboxProfile,
   type SandboxSelection,
@@ -87,12 +87,7 @@ const checkedCredentials = (provider: string, secret: string, text: string | und
           `The ${provider} sandbox secret ${secret} holds no ${credential.name}; replace it with ${fix} before retrying.`,
         );
       }
-      // A credential with no documented shape still refuses a value another provider's shape claims.
-      const foreign = Object.values(sandboxProfiles)
-        .filter((profile) => profile.name !== provider)
-        .flatMap((profile) => profile.credentials)
-        .some((other) => other.shape?.test(value));
-      if (credential.shape ? !credential.shape.test(value) : foreign) {
+      if (!credentialAcceptsValue(provider, credential, value)) {
         throw modelKeyRejected(
           `The sandbox secret ${secret} does not hold a ${provider} ${credential.name}, so Malm did not send it there; store a ${provider} ${credential.name} under that name with ${fix}.`,
         );

@@ -108,6 +108,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'The selected secret is not a sandbox secret.',
   },
+  SANDBOX_SECRET_VARIABLE_MISSING: {
+    status: 409,
+    meaning: 'The sandbox secret does not hold every variable the provider needs.',
+  },
   SECRET_AUTHORIZATION_FAILED: { status: 409, meaning: 'Secret authorization failed.' },
   SECRET_CHANGED: {
     status: 409,

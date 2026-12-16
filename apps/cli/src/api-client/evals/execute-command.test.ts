@@ -20,7 +20,7 @@ const options = { profile: 'default', allowLoopbackHttp: false };
 const select = (provider: 'docker' | 'e2b') =>
   boundary.list.mockResolvedValue({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
-    providers: ['docker', 'e2b'],
+    providers: [],
   });
 
 beforeEach(() => {
