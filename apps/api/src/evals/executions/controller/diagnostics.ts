@@ -228,22 +228,18 @@ const defaultEvent = (scope: ReportScope | undefined) =>
       : 'controller_action_failed'
     : 'controller_iteration_failed';
 
-const stableReportCode = (error: unknown, event: string) => {
+const stableReportCode = (error: unknown) => {
   if (error instanceof ApiError || error instanceof ControllerOperationError) {
     return error.code;
   }
-  return event === 'controller_metrics_start_failed'
-    ? 'CONTROLLER_METRICS_UNAVAILABLE'
-    : 'CONTROLLER_OPERATION_FAILED';
+  return 'CONTROLLER_OPERATION_FAILED';
 };
 
-const reportMessage = (error: unknown, event: string) => {
+const reportMessage = (error: unknown) => {
   if (error instanceof ApiError) {
     return error.message;
   }
-  return event === 'controller_metrics_start_failed'
-    ? 'Controller metrics could not start; execution coordination continues.'
-    : 'Controller operation failed; preserve its scoped state for inspection.';
+  return 'Controller operation failed; preserve its scoped state for inspection.';
 };
 
 const diagnosticCauses = (
@@ -322,8 +318,8 @@ export const reportControllerError = async (
   });
   controllerLogger.error({
     event,
-    code: stableReportCode(error, event),
-    message: reportMessage(error, event),
+    code: stableReportCode(error),
+    message: reportMessage(error),
     hint: saved
       ? 'Ask the operator to inspect the private diagnostic receipt before changing or replaying work.'
       : 'The private diagnostic could not be saved. Check controller state storage and permissions; preserve existing work.',

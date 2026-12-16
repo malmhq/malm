@@ -1,4 +1,3 @@
-export { startMetricsServer } from './metrics.ts';
 import {
   ROOT_CONTEXT,
   trace,
@@ -18,10 +17,9 @@ import { resourceFromAttributes } from '@opentelemetry/resources';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { runtimeTelemetrySchema } from './telemetry.schema.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { pino, type Logger } from 'pino';
 import { traceparentSchema, type OperationTelemetry } from '@malm/contracts';
 import { createOperationTelemetry } from './operations.ts';
-import { renderMetrics } from './metrics-text.ts';
-import { createHttpTally } from './tallies.ts';
 
 /** Capabilities consumed by background services; exporters remain owned by the application. */
 export type ServiceTelemetry = {
@@ -31,13 +29,13 @@ export type ServiceTelemetry = {
   run<T>(name: string, parent: Span | undefined, work: () => Promise<T>): Promise<T>;
   flush(): Promise<void>;
   shutdown(): Promise<void>;
-  metrics(): string;
 };
 
 type TelemetryOptions = {
   exporter?: SpanExporter;
   sampleRatio?: number;
   serviceName?: string;
+  logger?: Logger;
   serviceVersion?: string;
   environment?: string;
 };
@@ -114,15 +112,17 @@ export const createTelemetry = (options: TelemetryOptions = {}) => {
   const provider = createProvider(options);
   const tracer = provider.getTracer(serviceName, '0.1.0');
   const activeSpan = new AsyncLocalStorage<Span>();
-  const operations = createOperationTelemetry((operation) => {
-    const parent = activeSpan.getStore();
-    return tracer.startSpan(
-      operation,
-      { kind: SpanKind.CLIENT },
-      parent ? trace.setSpan(ROOT_CONTEXT, parent) : ROOT_CONTEXT,
-    );
-  }, serviceName);
-  const http = createHttpTally();
+  const operations = createOperationTelemetry(
+    (operation) => {
+      const parent = activeSpan.getStore();
+      return tracer.startSpan(
+        operation,
+        { kind: SpanKind.CLIENT },
+        parent ? trace.setSpan(ROOT_CONTEXT, parent) : ROOT_CONTEXT,
+      );
+    },
+    options.logger ?? pino({ level: 'silent' }),
+  );
   const run = createSpanRunner(tracer, activeSpan);
   return {
     operations,
@@ -135,7 +135,13 @@ export const createTelemetry = (options: TelemetryOptions = {}) => {
         },
         parentContext(parent),
       ),
-    finish: http.record,
+    finish: (span: Span, status: number, outcome: 'completed' | 'aborted' | 'timeout') => {
+      span.setAttribute('http.response.status_code', status);
+      if (status >= 500 || outcome !== 'completed') {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+      }
+      span.end();
+    },
     run,
     consumer: (name: string, parent?: string, startTime?: Date) =>
       tracer.startSpan(
@@ -146,19 +152,14 @@ export const createTelemetry = (options: TelemetryOptions = {}) => {
     traceparent: traceparentOf,
     flush: () => provider.forceFlush(),
     shutdown: () => provider.shutdown(),
-    metrics: () =>
-      renderMetrics({
-        requests: http.requests,
-        durations: http.durations,
-        collected: operations.metrics(),
-      }),
   };
 };
 
-export const createRuntimeTelemetry = (serviceName: string) => {
+export const createRuntimeTelemetry = (serviceName: string, logger: Logger) => {
   const config = runtimeTelemetrySchema.parse(process.env);
   return createTelemetry({
     serviceName,
+    logger,
     serviceVersion: config.OTEL_SERVICE_VERSION,
     environment: config.OTEL_DEPLOYMENT_ENVIRONMENT,
     sampleRatio: config.OTEL_TRACES_SAMPLER_ARG,

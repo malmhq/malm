@@ -14,7 +14,7 @@ const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
 const operator = openDatabase(config.DISPATCH_DATABASE_URL);
 const apiPool = openDatabase(config.DATABASE_URL);
-const telemetry = createRuntimeTelemetry('malm-report-publisher');
+const telemetry = createRuntimeTelemetry('malm-report-publisher', publisherLogger);
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,

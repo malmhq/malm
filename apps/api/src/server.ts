@@ -203,6 +203,6 @@ export const buildServers = async (options: ServerOptions) => {
     traceparent: (request) => telemetry.traceparent(spans.get(request)?.span),
     principals,
   });
-  internalRoutes(privateApi, options.pool, telemetry);
+  internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

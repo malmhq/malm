@@ -25,5 +25,6 @@ export const createLogger = (serviceName: string) => pino(loggerOptions(serviceN
 
 /** One logger per server process. */
 export const apiLoggerOptions = loggerOptions('malm-api');
+export const apiLogger = pino(apiLoggerOptions);
 export const controllerLogger = createLogger('malm-execution-controller');
 export const publisherLogger = createLogger('malm-report-publisher');

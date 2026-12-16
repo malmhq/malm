@@ -32,7 +32,7 @@ const requestFinisher =
     if (scope.success) {
       observation.span.setAttributes(scopeAttributes(scope.data));
     }
-    telemetry.finish(observation.span, { method, route, status }, { duration_ms, outcome });
+    telemetry.finish(observation.span, status, outcome);
     request.log.info({
       ...(scope.success
         ? {

@@ -1,9 +1,7 @@
 import { lstat, readFile, readdir, readlink, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openDatabase, withDatabaseSession } from '../../../database/connection.ts';
-import { startMetricsServer } from '../../../observability/telemetry.ts';
-import { controllerAnalysisWaitingMetric } from './monitoring.ts';
-import { controllerTelemetry, controllerMetrics } from './telemetry.ts';
+import { controllerTelemetry, observeControllerLoop } from './telemetry.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { executionControllerConfigSchema, controllerStateOwnerSchema } from './config.schema.ts';
 import { readControllerFact } from './state.ts';
@@ -142,35 +140,7 @@ const health = await startHealthServer(
   await reportControllerError(config, error, { event: 'controller_health_listener_failed' });
   throw error;
 });
-const metrics = await startMetricsServer(() => {
-  const fresh = loop.countsHealthy && Date.now() - loop.observedAt < 30000;
-  const states = [
-    'queued',
-    'preparing',
-    'running',
-    'finalizing',
-    'completed',
-    'failed',
-    'stopping',
-    'cancelled',
-    'unknown',
-  ];
-  return (
-    controllerMetrics() +
-    [
-      ...states.map(
-        (status) =>
-          `malm_controller_attempts{status="${status}"} ${fresh ? String(loop.counts.filter((row) => row.status === status).reduce((sum, row) => sum + row.count, 0)) : 'NaN'}`,
-      ),
-      `malm_controller_active_runtime_trials ${String(loop.activeTrials)}`,
-      controllerAnalysisWaitingMetric(fresh, loop.analysisOldestWaitingSeconds),
-    ].join('\n') +
-    '\n'
-  );
-}, config.CONTROLLER_METRICS_PORT).catch(async (error: unknown) => {
-  await reportControllerError(config, error, { event: 'controller_metrics_start_failed' });
-  return undefined;
-});
+observeControllerLoop(loop);
 try {
   await withDatabaseSession(
     pool,
@@ -184,7 +154,6 @@ try {
   shutdown.abort();
   await loop.countJob;
   await health.close();
-  await metrics?.close();
   await controllerTelemetry.shutdown().catch(() => undefined);
   await pool.$client.end();
   store.close();

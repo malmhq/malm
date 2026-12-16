@@ -6,16 +6,17 @@
   `service_name`, `service_version`, `event`, `outcome`, `trace_id` and `span_id`.
 - **Traces**: OpenTelemetry over OTLP/HTTP, ratio-sampled (10% by default).
   Spans are capped at 32 attributes of 256 characters, with no events or links.
-- **Metrics**: Prometheus text from `startMetricsServer`, bound to `127.0.0.1`
-  unless configured otherwise.
+- **Metrics**: recorded through the OpenTelemetry metrics API, so they cost
+  nothing unless the SDK is started with `OTEL_METRICS_EXPORTER` set to
+  `prometheus` (scrape endpoint) or `otlp` (push). There is no `/metrics` route.
 
 ## What each process emits
 
 | Process | Service name | Signals |
 | --- | --- | --- |
-| API | `malm-api` | An `http_request` log per request (route template, status, duration, actor, organization and execution IDs). `/metrics` on the private listener: request counts, durations and storage operations. |
-| Controller | `malm-execution-controller` | Metrics on `CONTROLLER_METRICS_PORT` (3115): attempts by status, active trials, phase durations (runtime, stop, capture, upload, release), memory and disk headroom. |
-| Report publisher | `malm-report-publisher` | Logs and traces. |
+| API | `malm-api` | An `http_request` log per request (route template, status, duration, actor, organization and execution IDs). Metrics: HTTP request durations by method, route template and status, and storage operation durations. |
+| Controller | `malm-execution-controller` | Metrics: attempts by status, active trials, oldest waiting analysis, phase durations, storage operation durations. |
+| Report publisher | `malm-report-publisher` | Logs, traces and storage operation durations. |
 
 Storage calls add spans and `dependency_operation_finished` logs
 (`operations.ts`). The CLI sends `MALM_TRACEPARENT` as W3C trace context, so a
