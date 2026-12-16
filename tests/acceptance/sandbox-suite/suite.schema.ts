@@ -75,7 +75,9 @@ export const daytonaVolumeSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
   state: z.string(),
-  createdAt: z.string().optional(),
 });
 export const daytonaVolumesSchema = z.array(daytonaVolumeSchema);
-export const daytonaExecuteSchema = z.looseObject({ exitCode: z.number(), result: z.string() });
+export const daytonaExecuteSchema = z.looseObject({
+  exitCode: z.number().optional(),
+  result: z.string(),
+});

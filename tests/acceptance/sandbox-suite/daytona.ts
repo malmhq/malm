@@ -10,7 +10,11 @@
  * `<trial>__a<attempt>__env`, a name that repeats across executions, and Malm
  * applies no labels of its own through the generic driver. So a sandbox belongs
  * to the suite when its session label has that shape and it was created after
- * this process started; the suite runs its executions one at a time.
+ * this process started (Daytona filters on `createdAtAfter`, so the local clock
+ * is never compared with a sandbox timestamp); the suite runs its executions
+ * one at a time.
+ * shortcut: another Harbor run on the same Daytona account could match the
+ * label, the live run uses a dedicated account window.
  */
 import {
   daytonaExecuteSchema,
@@ -19,19 +23,34 @@ import {
 } from './suite.schema.ts';
 
 const apiUrl = (process.env['DAYTONA_API_URL'] ?? 'https://app.daytona.io/api').replace(/\/$/u, '');
+const apiHost = new URL(apiUrl).hostname;
+if (!apiUrl.startsWith('https://')) {
+  throw new Error(`DAYTONA_API_URL must use https, got host ${apiHost}.`);
+}
+
+// shortcut: the registrable domain is the last two labels, wrong for suffixes like co.uk, add a public-suffix list if Daytona moves there.
+const registrableDomain = (host: string) => host.split('.').slice(-2).join('.');
 
 export const sessionLabel = 'harbor.session_id';
 const trialSession = /^scenario-.+__a\d+__env$/u;
-const suiteStart = Date.now();
+const suiteStart = new Date();
 
 export type DaytonaSandbox = {
   readonly id: string;
   readonly state: string;
   readonly labels: Readonly<Record<string, string>>;
-  readonly createdAt: number;
   readonly toolboxProxyUrl: string | null;
 };
 export type DaytonaVolume = { readonly id: string; readonly name: string; readonly state: string };
+
+/** The key goes only to the API host or a toolbox proxy under the same registrable domain, over https. */
+const checkedProxy = (proxyUrl: string): string => {
+  const { protocol, hostname } = new URL(proxyUrl);
+  if (protocol !== 'https:' || registrableDomain(hostname) !== registrableDomain(apiHost)) {
+    throw new Error(`Refusing to send the Daytona key to toolbox proxy host ${hostname}.`);
+  }
+  return proxyUrl.replace(/\/$/u, '');
+};
 
 const get = async (apiKey: string, path: string): Promise<unknown> => {
   const response = await fetch(`${apiUrl}${path}`, {
@@ -45,8 +64,11 @@ const get = async (apiKey: string, path: string): Promise<unknown> => {
   return response.json();
 };
 
-/** Every sandbox the account holds, in any state, across all pages. */
-export const listAllSandboxes = async (apiKey: string): Promise<readonly DaytonaSandbox[]> => {
+/** Every sandbox the account holds, in any state, across all pages; `createdAfter` is filtered by Daytona. */
+export const listAllSandboxes = async (
+  apiKey: string,
+  createdAfter?: Date,
+): Promise<readonly DaytonaSandbox[]> => {
   const sandboxes: DaytonaSandbox[] = [];
   let cursor: string | null = null;
   do {
@@ -54,13 +76,15 @@ export const listAllSandboxes = async (apiKey: string): Promise<readonly Daytona
     if (cursor !== null) {
       query.set('cursor', cursor);
     }
+    if (createdAfter !== undefined) {
+      query.set('createdAtAfter', createdAfter.toISOString());
+    }
     const page = daytonaSandboxPageSchema.parse(await get(apiKey, `/sandbox?${query.toString()}`));
     sandboxes.push(
       ...page.items.map((item) => ({
         id: item.id,
         state: item.state ?? 'unknown',
         labels: item.labels ?? {},
-        createdAt: Date.parse(item.createdAt ?? ''),
         toolboxProxyUrl: item.toolboxProxyUrl ?? null,
       })),
     );
@@ -75,13 +99,11 @@ export const listAllVolumes = async (apiKey: string): Promise<readonly DaytonaVo
     .parse(await get(apiKey, '/volumes'))
     .filter((volume) => volume.state !== 'deleted');
 
-const isSuiteSandbox = (sandbox: DaytonaSandbox): boolean =>
-  trialSession.test(sandbox.labels[sessionLabel] ?? '') && sandbox.createdAt >= suiteStart;
-
 /** The suite's sandboxes in any state short of destroyed. */
 export const listSuiteSandboxes = async (apiKey: string): Promise<readonly DaytonaSandbox[]> =>
-  (await listAllSandboxes(apiKey)).filter(
-    (sandbox) => isSuiteSandbox(sandbox) && sandbox.state !== 'destroyed',
+  (await listAllSandboxes(apiKey, suiteStart)).filter(
+    (sandbox) =>
+      trialSession.test(sandbox.labels[sessionLabel] ?? '') && sandbox.state !== 'destroyed',
   );
 
 /** Ids of the volumes still held, prefixed so they never read as sandbox ids. */
@@ -96,12 +118,11 @@ export const runProbeInSandbox = async (
   sandboxId: string,
   probe: { readonly script: string; readonly digest: string },
 ): Promise<{ readonly code: number; readonly stdout: string }> => {
-  const proxy =
-    (await listAllSandboxes(apiKey)).find((entry) => entry.id === sandboxId)?.toolboxProxyUrl ??
-    null;
-  if (proxy === null) {
+  const found = (await listAllSandboxes(apiKey)).find((entry) => entry.id === sandboxId);
+  if (found?.toolboxProxyUrl == null) {
     throw new Error(`Daytona has no reachable sandbox ${sandboxId}.`);
   }
+  const proxy = checkedProxy(found.toolboxProxyUrl);
   const command =
     `S=; [ "$(id -u)" = 0 ] || S="sudo -n"; ` +
     `$S sh -c ${shellQuote(probe.script)} malm-probe ${shellQuote(probe.digest)}`;
@@ -114,5 +135,6 @@ export const runProbeInSandbox = async (
     throw new Error(`Daytona refused the probe (HTTP ${String(response.status)}).`);
   }
   const outcome = daytonaExecuteSchema.parse(await response.json());
-  return { code: outcome.exitCode, stdout: outcome.result.trim() };
+  // The toolbox spec marks exitCode optional; an omitted zero is how a Go server encodes success.
+  return { code: outcome.exitCode ?? 0, stdout: outcome.result.trim() };
 };

@@ -9,7 +9,7 @@ const sandbox = (id: string, state: string, session: string) => ({
   state,
   labels: { 'harbor.session_id': session },
   createdAt: later,
-  toolboxProxyUrl: 'https://proxy.example/toolbox',
+  toolboxProxyUrl: 'https://proxy.app.daytona.io/toolbox',
 });
 
 const respond = (body: unknown) => Response.json(body);
@@ -20,9 +20,11 @@ afterEach(() => {
 
 test('only this run’s trial sandboxes count, across pages, and destroyed ones do not', async () => {
   const calls: string[] = [];
+  const urls: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init: RequestInit) => {
+      urls.push(url);
       calls.push(`${url} ${JSON.stringify(init.headers)}`);
       return Promise.resolve(
         url.includes('cursor=next')
@@ -31,10 +33,6 @@ test('only this run’s trial sandboxes count, across pages, and destroyed ones 
               items: [
                 sandbox('a', 'started', 'scenario-0-x-repeat-1__a1__env'),
                 sandbox('b', 'destroyed', 'scenario-0-x-repeat-1__a2__env'),
-                {
-                  ...sandbox('old', 'started', 'scenario-0-x-repeat-1__a1__env'),
-                  createdAt: '2020-01-01T00:00:00Z',
-                },
                 sandbox('other', 'started', 'my-own-sandbox'),
               ],
               nextCursor: 'next',
@@ -45,8 +43,9 @@ test('only this run’s trial sandboxes count, across pages, and destroyed ones 
   const found = await listSuiteSandboxes('k-secret');
   expect(found.map((entry) => entry.id)).toStrictEqual(['a', 'c']);
   expect(calls[0]).toContain('/sandbox?limit=200');
+  expect(calls[0]).toContain('createdAtAfter=');
   expect(calls[0]).toContain('Bearer k-secret');
-  expect(calls[0]).not.toContain('k-secret?');
+  expect(urls.some((url) => url.includes('k-secret'))).toBe(false);
 });
 
 test('volumes still held are listed, deleted ones are not', async () => {
@@ -83,9 +82,10 @@ test('the key probe runs through the sandbox toolbox and sends only the digest',
     found: true,
   });
   expect(posted).toHaveLength(1);
-  expect(posted[0]?.url).toBe('https://proxy.example/toolbox/a/process/execute');
+  expect(posted[0]?.url).toBe('https://proxy.app.daytona.io/toolbox/a/process/execute');
   expect(posted[0]?.body).toContain("malm-probe 'digest123'");
   expect(posted[0]?.body).not.toContain('k-secret');
+  expect(posted[0]?.url).not.toContain('k-secret');
 });
 
 test('a refused or failed probe is an error, never a clear', async () => {
@@ -106,4 +106,24 @@ test('a refused or failed probe is an error, never a clear', async () => {
   await expect(runProbeInSandbox('k', 'missing', { script: 's', digest: 'd' })).rejects.toThrow(
     'no reachable sandbox missing',
   );
+});
+
+test('the key is never sent to a proxy that is not https under the API domain', async () => {
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve(
+      respond({
+        items: [
+          {
+            ...sandbox('a', 'started', 'scenario-0-x-repeat-1__a1__env'),
+            toolboxProxyUrl: url.includes('sandbox') ? 'https://evil.example/toolbox' : '',
+          },
+        ],
+      }),
+    ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  await expect(runProbeInSandbox('k-secret', 'a', { script: 's', digest: 'd' })).rejects.toThrow(
+    'evil.example',
+  );
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

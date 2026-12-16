@@ -344,16 +344,19 @@ export const probeDaytonaKey = async (
 };
 
 /**
- * Wait until Daytona holds none of the suite's sandboxes or volumes, then report the count.
+ * Wait until Daytona holds none of the suite's sandboxes and no volume beyond
+ * `baselineVolumes` (the volume ids held before the suite started), then report the count.
  * Daytona sandboxes carry no execution label, so the count covers the whole suite run.
  */
 export const waitForNoDaytonaLeftovers = async (
   apiKey: string,
   timeoutMs: number,
+  baselineVolumes: ReadonlySet<string>,
 ): Promise<number> => {
   const deadline = Date.now() + timeoutMs;
   const remaining = async () =>
-    (await listSuiteSandboxes(apiKey)).length + (await listVolumeIds(apiKey)).length;
+    (await listSuiteSandboxes(apiKey)).length +
+    (await listVolumeIds(apiKey)).filter((id) => !baselineVolumes.has(id)).length;
   let count = await remaining();
   while (count > 0 && Date.now() < deadline) {
     await sleep(5_000);
@@ -393,6 +396,8 @@ const slashInfraProbe = (apiKey: string): SandboxProbe => ({
  */
 const daytonaProbe = (apiKey: string): SandboxProbe => {
   const before = new Map<string, ReadonlySet<string>>();
+  const baselineVolumes = listVolumeIds(apiKey).then((ids) => new Set(ids));
+  baselineVolumes.catch(() => undefined); // a failure surfaces where the wait awaits it
   const own = async (execution: string, running: boolean): Promise<readonly string[]> => {
     const current = await listSuiteSandboxes(apiKey);
     const known = before.get(execution);
@@ -408,7 +413,8 @@ const daytonaProbe = (apiKey: string): SandboxProbe => {
     list: (execution) => own(execution, true),
     attempts: (execution) => own(execution, false),
     key: (sandboxId, digest) => probeDaytonaKey(apiKey, sandboxId, digest),
-    waitForNone: (_executions, timeoutMs) => waitForNoDaytonaLeftovers(apiKey, timeoutMs),
+    waitForNone: async (_executions, timeoutMs) =>
+      waitForNoDaytonaLeftovers(apiKey, timeoutMs, await baselineVolumes),
   };
 };
 
