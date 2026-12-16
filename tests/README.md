@@ -25,6 +25,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Auth and tenant isolation             | `api/built-in-auth-*.integration.test.ts`, `api/cli-login.integration.test.ts`, `secrets/*.integration.test.ts`                          | CA    |
 | Cancel, interrupt and recover         | `flows/execution/actions-*.integration.test.ts`                                                                                                   | CA    |
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
+| Sandbox provider profiles             | `sandboxes/provider-profiles.test.ts` (one case per profile: complete, API, `show`, docs page and nav) | Q |
 | Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B or SlashInfra key, and model tokens)                                                                              | —     |
 
 Known gaps: submitting an evaluation has no boundary test, the trial downloads suite needs a live input and runs in no workflow, and delivery of a
