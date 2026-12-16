@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { dependencyErrorSchema } from '@malm/contracts';
 import { dependencyOperationDuration } from './instruments.ts';
 import type { dependencyOperationSchema, dependencyOutcomeSchema } from '@malm/contracts';
+import { traceFields } from './logger.ts';
 
 type Operation = z.infer<typeof dependencyOperationSchema>;
 type Outcome = z.infer<typeof dependencyOutcomeSchema>;
@@ -49,15 +50,13 @@ const logFinished = (
   { logger }: Dependencies,
   { operation, outcome, duration, span }: Finished,
 ) => {
-  const context = span.spanContext();
   try {
     logger[outcome === 'completed' ? 'info' : 'error']({
       event: 'dependency_operation_finished',
       operation,
       outcome,
       duration_ms: duration,
-      trace_id: context.traceId,
-      span_id: context.spanId,
+      ...traceFields(span),
     });
   } catch {
     // A failed log write must not fail the storage operation it describes.
