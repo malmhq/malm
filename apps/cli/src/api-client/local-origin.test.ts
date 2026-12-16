@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CliError } from '../errors.ts';
+import { writeServerApiKey } from '../server/api-key-file.ts';
 import { loadAccount, saveAccount } from './account.ts';
 import { inspectEvaluation } from './management/evaluation.ts';
 import { createCli } from '../cli.ts';
@@ -266,16 +268,74 @@ test('an unreadable record keeps the original error exit code and details', asyn
   expect(fields(caught)).toStrictEqual(fields(original));
 });
 
-test('the recorded local server is accepted by --api-origin without --allow-loopback-http, spelled as localhost too', async () => {
-  await writeRecord('ready');
-  const selection = { apiOrigin: localOrigin, allowLoopbackHttp: false };
-  expect(await resolveApiOrigin(selection)).toBe(localOrigin);
-  const spelled = { apiOrigin: 'http://localhost:3100', allowLoopbackHttp: false };
-  expect(await resolveApiOrigin(spelled)).toBe('http://localhost:3100');
-  expect(await selectedLocalServer(spelled)).toBe(true);
+test('the recorded local server is accepted without --allow-loopback-http and the request goes to its recorded origin', async () => {
+  const hosts: (string | undefined)[] = [];
+  const server = createServer((request, response) => {
+    hosts.push(request.headers.host);
+    response.statusCode = 401;
+    response.end('{}');
+  });
+  await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('expected a TCP address');
+  }
+  const { port } = address;
+  const origin = `http://127.0.0.1:${String(port)}`;
+  vi.stubEnv('MALM_API_KEY', undefined);
+  await writeServerState({
+    schema_version: 2,
+    runtime: 'compose',
+    status: 'ready',
+    port,
+    origin,
+    profile: 'local',
+  });
+  await writeServerApiKey('malm_0123456789012345678901234567890123456789');
+  for (const host of ['localhost', '[::1]', '127.0.0.1']) {
+    const selection = { apiOrigin: `http://${host}:${String(port)}`, allowLoopbackHttp: false };
+    expect(await resolveApiOrigin(selection)).toBe(origin);
+    expect(await resolveApiOrigin({ ...selection, allowLoopbackHttp: true })).toBe(origin);
+    vi.stubEnv('MALM_API_ORIGIN', selection.apiOrigin);
+    expect(await resolveApiOrigin({ allowLoopbackHttp: false })).toBe(origin);
+    vi.stubEnv('MALM_API_ORIGIN', undefined);
+    expect(await selectedLocalServer(selection)).toBe(true);
+    await loadAccount({ ...selection, profile: 'default' }).catch(() => undefined);
+  }
+  server.close();
+  expect(hosts).toStrictEqual(Array(3).fill(`127.0.0.1:${String(port)}`));
   expect(
     await rejection(
       resolveApiOrigin({ apiOrigin: 'http://127.0.0.1:3999', allowLoopbackHttp: false }),
     ),
   ).toMatchObject({ code: 'ORIGIN_INVALID' });
+});
+
+test('a recorded origin that is not loopback does not break an explicit remote origin', async () => {
+  await mkdir(dirname(serverStatePath()), { recursive: true });
+  await writeFile(
+    serverStatePath(),
+    JSON.stringify({
+      schema_version: 2,
+      runtime: 'compose',
+      status: 'ready',
+      port: 3100,
+      origin: 'http://10.0.0.5:3100',
+      profile: 'local',
+    }),
+  );
+  expect(await resolveApiOrigin({ apiOrigin: otherOrigin, allowLoopbackHttp: false })).toBe(
+    otherOrigin,
+  );
+});
+
+test('inspect finds a setup retained under the recorded origin when --api-origin spells it localhost', async () => {
+  await writeRecord('ready');
+  await writeLock(lockEntry(localOrigin, localId));
+  const spelled = {
+    profile: 'default',
+    apiOrigin: 'http://localhost:3100',
+    allowLoopbackHttp: false,
+  };
+  expect(await inspect(spelled)).toStrictEqual(inspected(localOrigin, localId, true));
 });
