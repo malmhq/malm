@@ -11,6 +11,18 @@ export const originRequired = () =>
     exitCode: 2,
   });
 
+/** localhost, 127.0.0.1 and [::1] with the same scheme and port are one server. */
+const sameOrigin = (a: string, b: string) => {
+  const canonical = (origin: string) => {
+    const url = new URL(origin);
+    if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+      url.hostname = '127.0.0.1';
+    }
+    return url.origin;
+  };
+  return canonical(a) === canonical(b);
+};
+
 export type OriginSelection = {
   apiOrigin?: string | undefined;
   allowLoopbackHttp: boolean;
@@ -75,7 +87,8 @@ export const readyLocalServerOrigin = async (): Promise<string | undefined> => {
  */
 export const selectedLocalServer = async (selection: OriginSelection): Promise<boolean> => {
   const selected = await resolveApiOrigin(selection);
-  return selected === (await readyLocalServerOrigin());
+  const local = await readyLocalServerOrigin();
+  return local !== undefined && sameOrigin(selected, local);
 };
 
 /**
@@ -88,7 +101,7 @@ export const localServerProfile = async (origin: string): Promise<string | undef
     return undefined;
   }
   try {
-    return apiOrigin(state.origin, true) === origin ? state.profile : undefined;
+    return sameOrigin(apiOrigin(state.origin, true), origin) ? state.profile : undefined;
   } catch {
     return undefined;
   }
@@ -135,9 +148,15 @@ export const resolveOriginSource = async (
   const requested = selection.apiOrigin ?? process.env['MALM_API_ORIGIN'];
   if (requested !== undefined) {
     // Setting MALM_API_ORIGIN is an explicit choice, so it may name a literal loopback http origin.
-    const fromEnvironment = selection.apiOrigin === undefined;
+    // Naming the recorded local server's own origin is just as explicit, so it needs no extra flag.
+    const recorded = await readableLocalServer();
+    const allowLoopback =
+      selection.allowLoopbackHttp ||
+      selection.apiOrigin === undefined ||
+      (recorded !== undefined &&
+        sameOrigin(apiOrigin(requested, true), apiOrigin(recorded.origin, true)));
     return {
-      origin: apiOrigin(requested, selection.allowLoopbackHttp || fromEnvironment),
+      origin: apiOrigin(requested, allowLoopback),
       fromLocalRecord: false,
     };
   }

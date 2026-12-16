@@ -265,3 +265,17 @@ test('an unreadable record keeps the original error exit code and details', asyn
   };
   expect(fields(caught)).toStrictEqual(fields(original));
 });
+
+test('the recorded local server is accepted by --api-origin without --allow-loopback-http, spelled as localhost too', async () => {
+  await writeRecord('ready');
+  const selection = { apiOrigin: localOrigin, allowLoopbackHttp: false };
+  expect(await resolveApiOrigin(selection)).toBe(localOrigin);
+  const spelled = { apiOrigin: 'http://localhost:3100', allowLoopbackHttp: false };
+  expect(await resolveApiOrigin(spelled)).toBe('http://localhost:3100');
+  expect(await selectedLocalServer(spelled)).toBe(true);
+  expect(
+    await rejection(
+      resolveApiOrigin({ apiOrigin: 'http://127.0.0.1:3999', allowLoopbackHttp: false }),
+    ),
+  ).toMatchObject({ code: 'ORIGIN_INVALID' });
+});

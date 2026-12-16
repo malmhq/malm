@@ -31,7 +31,10 @@ const createProgram = () =>
       defaultProfile,
     )
     .option('--org <id>', 'Require this organization ID')
-    .option('--allow-loopback-http', 'Allow synthetic HTTP on a literal loopback origin only')
+    .option(
+      '--allow-loopback-http',
+      'Allow synthetic HTTP on a literal loopback origin only; the recorded local server needs no flag',
+    )
     .exitOverride()
     .configureOutput({
       writeErr: () => {},
