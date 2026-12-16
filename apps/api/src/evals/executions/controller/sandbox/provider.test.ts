@@ -174,6 +174,7 @@ describe('stopping and releasing a provider sandbox', () => {
     expect(host.kill).toHaveBeenCalledWith(config, {
       provider: 'e2b',
       sandboxId: 'e2b-sandbox-1',
+      labels: operation().labels,
       keyFile,
     });
     // Release still needs the key.
@@ -284,6 +285,7 @@ describe('stopping by label', () => {
     expect(host.kill).toHaveBeenCalledWith(config, {
       provider: 'e2b',
       sandboxId: 'e2b-sandbox-9',
+      labels: operation().labels,
       keyFile,
     });
     expect(host.removeKey).toHaveBeenCalledWith(config, keyFile);

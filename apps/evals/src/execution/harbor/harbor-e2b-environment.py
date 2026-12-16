@@ -8,102 +8,36 @@ E2B's secret rule so the provider's proxy adds the model key for the model
 provider's host.
 """
 
-import re
+import sys
 
-from e2b import AsyncTemplate, TemplateBuildStatus, TemplateNotFoundException
-from tenacity import retry, stop_after_attempt, wait_exponential
+from e2b import (
+    AsyncTemplate,
+    AuthenticationException,
+    RateLimitException,
+    Secret,
+    SecretException,
+    SecretNotFoundException,
+    TemplateBuildStatus,
+    TemplateNotFoundException,
+)
+from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_exponential
 from harbor.environments.e2b import E2BEnvironment
 from harbor.models.task.config import NetworkMode
 
-# A sandbox outliving its attempt is an orphan; one hour covers a trial and
-# still frees a leaked sandbox the same day. The controller may pass its own.
-DEFAULT_SANDBOX_TIMEOUT_SEC = 3600
-MAX_SANDBOX_TIMEOUT_SEC = 86_400
-# Fixed metadata identifies Malm's own sandboxes; per-attempt labels are extra.
-MALM_METADATA = {'malm_managed': 'true', 'malm_sandbox_provider': 'e2b'}
-SETTINGS_KEYS = {'sandbox_timeout_sec', 'labels', 'model_secret'}
-SECRET_KEYS = {'name', 'host', 'header'}
-# E2B sandbox metadata keys are free text; Malm's intent label carries dots and a slash.
-LABEL_KEY = re.compile(r'[a-z0-9][a-z0-9._/-]{0,63}')
-MAX_LABEL_VALUE = 253
-# The launcher installs this to report a created sandbox and await the controller.
-# Harbor emits its trial start before it creates any sandbox, so the identity can
-# only reach the controller from here.
-SANDBOX_REPORTER = None
-HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?')
-HEADER = re.compile(r'[A-Za-z0-9-]{1,64}')
-PREFIX = re.compile(r'[A-Za-z]{0,16} ?')
-SECRET_NAME = re.compile(r'[A-Za-z0-9_.-]{1,64}')
+# The registry loads the shared module before any provider module.
+shared = sys.modules['malm_provider_settings']
+
+KIND = 'e2b'
+key_env = ('E2B_API_KEY',)
 
 
-def _read_labels(value):
-    if value is None:
-        return {}
-    if not isinstance(value, dict):
-        raise ValueError('Sandbox labels must be a mapping of names to values.')
-    labels = {}
-    for key, text in value.items():
-        if not isinstance(key, str) or not LABEL_KEY.fullmatch(key):
-            raise ValueError(
-                f'Sandbox label name {key!r} must match [a-z0-9][a-z0-9._/-]{{0,63}}.'
-            )
-        if (
-            not isinstance(text, str)
-            or not text
-            or len(text) > MAX_LABEL_VALUE
-            or any(ord(character) < 32 for character in text)
-        ):
-            raise ValueError(
-                f'Sandbox label {key!r} must be a printable value of 1 to {MAX_LABEL_VALUE} characters.'
-            )
-        labels[key] = text
-    return labels
-
-
-def _read_model_secret(value):
-    if value is None:
-        return None
-    if (
-        not isinstance(value, dict)
-        or not SECRET_KEYS <= set(value) <= SECRET_KEYS | {'prefix'}
-        or not isinstance(value['name'], str)
-        or not SECRET_NAME.fullmatch(value['name'])
-        or not isinstance(value['host'], str)
-        or not HOST.fullmatch(value['host'].lower())
-        or not isinstance(value['header'], str)
-        or not HEADER.fullmatch(value['header'])
-        or not PREFIX.fullmatch(value.get('prefix', ''))
-    ):
-        raise ValueError(
-            'The model secret rule needs a secret name, the model provider host and its auth header.'
-        )
-    return {'name': value['name'], 'host': value['host'].lower(), 'header': value['header'], 'prefix': value.get('prefix', '')}
-
-
-def read_provider_settings(value):
-    """Validate the provider settings the controller passes through Harbor's kwargs."""
-    if value is None:
-        value = {}
-    if not isinstance(value, dict):
-        raise ValueError('Sandbox provider settings must be a mapping.')
-    unknown = set(value) - SETTINGS_KEYS
-    if unknown:
-        raise ValueError(
-            'Sandbox provider settings name unknown fields: ' + ', '.join(sorted(unknown)) + '.'
-        )
-    timeout = value.get('sandbox_timeout_sec', DEFAULT_SANDBOX_TIMEOUT_SEC)
-    if (
-        type(timeout) is not int
-        or not 60 <= timeout <= MAX_SANDBOX_TIMEOUT_SEC
-    ):
-        raise ValueError(
-            f'The sandbox lifetime {timeout!r} must be a whole number of seconds from 60 to {MAX_SANDBOX_TIMEOUT_SEC}.'
-        )
-    return {
-        'sandbox_timeout_sec': timeout,
-        'labels': _read_labels(value.get('labels')),
-        'model_secret': _read_model_secret(value.get('model_secret')),
-    }
+def typed_errors(error):
+    """E2B's exceptions as the typed errors the controller maps to stable codes."""
+    if isinstance(error, AuthenticationException):
+        return shared.ProviderKeyRejected('E2B rejected the sandbox key.')
+    if isinstance(error, RateLimitException):
+        return shared.ProviderQuotaExceeded(f'E2B refused the request: {error}')
+    return error
 
 
 def secret_rule(model_secret, fill):
@@ -114,28 +48,26 @@ def secret_rule(model_secret, fill):
     return {model_secret['host']: [{'transform': {'headers': {model_secret['header']: value}}}]}
 
 
-def set_sandbox_reporter(reporter):
-    """Install the launcher's acknowledgement of a sandbox this process created."""
-    global SANDBOX_REPORTER
-    SANDBOX_REPORTER = reporter
-
-
-class MalmE2BEnvironment(E2BEnvironment):
+class Environment(E2BEnvironment):
     # Provider sandboxes run Malm's one runtime template, which already carries the agent.
     prepared_agent_image = True
 
     @classmethod
     async def find_by_labels(cls, labels):
-        """The running sandbox carrying every Malm label, as E2B reports it."""
+        """Every running sandbox carrying all the Malm labels, as E2B reports them."""
         from e2b import AsyncSandbox, SandboxQuery
 
-        paginator = AsyncSandbox.list(query=SandboxQuery(metadata=labels), limit=100)
-        while paginator.has_next:
-            for sandbox in await paginator.next_items():
-                metadata = sandbox.metadata or {}
-                if all(metadata.get(key) == value for key, value in labels.items()):
-                    return {'sandbox_id': sandbox.sandbox_id, 'labels': metadata}
-        return None
+        matches = []
+        try:
+            paginator = AsyncSandbox.list(query=SandboxQuery(metadata=labels), limit=100)
+            while paginator.has_next:
+                for sandbox in await paginator.next_items():
+                    metadata = sandbox.metadata or {}
+                    if all(metadata.get(key) == value for key, value in labels.items()):
+                        matches.append({'sandbox_id': sandbox.sandbox_id, 'labels': metadata})
+        except Exception as error:
+            raise typed_errors(error) from error
+        return matches
 
     @classmethod
     async def find_by_id(cls, sandbox_id):
@@ -147,6 +79,8 @@ class MalmE2BEnvironment(E2BEnvironment):
             sandbox = await AsyncSandbox.get_info(sandbox_id)
         except SandboxNotFoundException:
             return None
+        except Exception as error:
+            raise typed_errors(error) from error
         return {'sandbox_id': sandbox.sandbox_id, 'labels': sandbox.metadata or {}}
 
     @classmethod
@@ -154,11 +88,14 @@ class MalmE2BEnvironment(E2BEnvironment):
         """Kill a sandbox by id; a sandbox E2B no longer knows (404, False) is already stopped."""
         from e2b import AsyncSandbox
 
-        await AsyncSandbox.kill(sandbox_id)
+        try:
+            await AsyncSandbox.kill(sandbox_id)
+        except Exception as error:
+            raise typed_errors(error) from error
         return True
 
     def __init__(self, *args, malm_provider=None, **kwargs):
-        settings = read_provider_settings(malm_provider)
+        settings = shared.read_provider_settings(malm_provider)
         self._sandbox_timeout_sec = settings['sandbox_timeout_sec']
         self._labels = settings['labels']
         self._model_secret = settings['model_secret']
@@ -192,6 +129,7 @@ class MalmE2BEnvironment(E2BEnvironment):
         return {**(options or {}), 'rules': rules}
 
     @retry(
+        retry=retry_if_not_exception_type(shared.ProviderError),
         stop=stop_after_attempt(2),
         wait=wait_exponential(multiplier=1, min=1, max=10),
         reraise=True,
@@ -205,18 +143,22 @@ class MalmE2BEnvironment(E2BEnvironment):
             **self._labels,
             'environment_name': self.environment_name,
             'session_id': self.session_id,
-            **MALM_METADATA,
+            **shared.MALM_METADATA,
+            'malm_sandbox_provider': KIND,
         }
-        self._sandbox = await AsyncSandbox.create(
-            template=self._template_name,
-            metadata=metadata,
-            envs=self._startup_env(),
-            timeout=self._sandbox_timeout_sec,
-            allow_internet_access=(
-                self.network_policy.network_mode != NetworkMode.NO_NETWORK
-            ),
-            network=self._sandbox_create_network_options(),
-        )
+        try:
+            self._sandbox = await AsyncSandbox.create(
+                template=self._template_name,
+                metadata=metadata,
+                envs=self._startup_env(),
+                timeout=self._sandbox_timeout_sec,
+                allow_internet_access=(
+                    self.network_policy.network_mode != NetworkMode.NO_NETWORK
+                ),
+                network=self._sandbox_create_network_options(),
+            )
+        except Exception as error:
+            raise typed_errors(error) from error
 
     async def _does_template_exist(self):
         """An alias whose build errored is no template: remove it so this run rebuilds it."""
@@ -235,15 +177,56 @@ class MalmE2BEnvironment(E2BEnvironment):
     async def start(self, force_build):
         """Create the sandbox, then report its identity before the agent may run."""
         await super().start(force_build)
-        if SANDBOX_REPORTER is None:
-            return
-        # A denial raises here: Harbor records the trial failure and its
-        # finalization stops (deletes) the sandbox this call created.
-        await SANDBOX_REPORTER(
-            {
-                'kind': 'e2b',
-                'id': self._sandbox.sandbox_id,
-                'labels': dict(self._labels),
-            },
+        await shared.report_sandbox(
+            {'kind': KIND, 'id': self._sandbox.sandbox_id, 'labels': dict(self._labels)},
             self.session_id,
         )
+
+
+class SecretStore:
+    """E2B's secret store: a stored value is never read back, only its metadata."""
+
+    @staticmethod
+    def _call(action):
+        try:
+            return action()
+        except Exception as error:
+            raise typed_errors(error) from error
+
+    def get(self, name):
+        try:
+            info = self._call(lambda: Secret.get_info(name))
+        except SecretNotFoundException:
+            return None
+        return {'name': name, 'secret_id': info.secret_id, 'metadata': dict(info.metadata)}
+
+    def create(self, name, value, metadata):
+        """Create the value; a concurrent create means it is already there, so replace it."""
+        try:
+            info = self._call(lambda: Secret.create(name, value, metadata=metadata))
+        except SecretException as error:
+            if not str(error).startswith('409'):
+                raise
+            try:
+                info = self._call(lambda: Secret.update(name, value, metadata=metadata))
+            except SecretNotFoundException:
+                # Nobody else created it, so the 409 is the project's live-secret limit.
+                raise shared.ProviderQuotaExceeded(
+                    'E2B holds its maximum number of secrets for the project.'
+                ) from error
+        return {'secret_id': info.secret_id, 'version': info.version}
+
+    def update(self, name, value, metadata):
+        info = self._call(lambda: Secret.update(name, value, metadata=metadata))
+        return {'secret_id': info.secret_id, 'version': info.version}
+
+    def delete(self, name):
+        self._call(lambda: Secret.destroy(name))
+
+
+secret_store = SecretStore()
+
+
+find_by_labels = Environment.find_by_labels
+find_by_id = Environment.find_by_id
+kill_by_id = Environment.kill_by_id

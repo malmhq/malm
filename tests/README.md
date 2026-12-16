@@ -31,7 +31,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | CLI flows that need no server (`malm format`, removed `execution watch`) | `black-box/cli-offline.test.ts` | BB |
 | CLI flows on one server (`show --watch`, cancel and regrade during analysis, every command's envelope) | `black-box/cli-flows.test.ts` | BB |
 | In-sandbox flows (native executables, trial secret delivery and redaction, other interface kinds) | `black-box/in-sandbox.test.ts` | BB |
-| Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B key, and model tokens)                                                                              | —     |
+| Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B or SlashInfra key, and model tokens)                                                                              | —     |
 
 Known gaps: analysis cannot finish keyless (its reviewer reaches the model only through an HTTPS proxy to the real provider), the trial downloads suite needs a live input and runs in no workflow, and delivery of a
 resolved secret into a real trial sandbox is not tested in CI. The black-box suite imports nothing from `apps/` or `packages/`; `lint:architecture` enforces it. The shared sandbox suite runs

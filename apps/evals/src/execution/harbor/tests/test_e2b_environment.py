@@ -9,12 +9,11 @@ from unittest.mock import AsyncMock, patch
 
 from harbor.models.task.config import NetworkMode
 
-spec = spec_from_file_location(
-    'e2b_environment',
-    Path(__file__).parent.parent / 'harbor-e2b-environment.py',
-)
-module = module_from_spec(spec)
-spec.loader.exec_module(module)
+registry_spec = spec_from_file_location('malm_providers', Path(__file__).parent.parent / 'harbor-providers.py')
+registry = module_from_spec(registry_spec)
+registry_spec.loader.exec_module(registry)
+module = registry.load_provider('e2b')
+shared = registry.load_settings()
 
 
 class FakeSecret:
@@ -24,8 +23,8 @@ class FakeSecret:
 
 
 def synthetic_environment(*, timeout=None, labels=None, model_secret=None, network=None):
-    environment = object.__new__(module.MalmE2BEnvironment)
-    environment._sandbox_timeout_sec = timeout or module.DEFAULT_SANDBOX_TIMEOUT_SEC
+    environment = object.__new__(module.Environment)
+    environment._sandbox_timeout_sec = timeout or shared.DEFAULT_SANDBOX_TIMEOUT_SEC
     environment._labels = labels or {}
     environment._model_secret = model_secret
     environment._template_name = 'malm-task__abc'
@@ -54,7 +53,7 @@ class RuntimeImageTest(unittest.TestCase):
 class EnvironmentUserTest(unittest.TestCase):
     def test_the_agent_runs_as_the_image_user_while_setup_stays_root(self):
         with patch.object(module.E2BEnvironment, '__init__', lambda self, *args, **kwargs: None):
-            environment = module.MalmE2BEnvironment(malm_provider=None)
+            environment = module.Environment(malm_provider=None)
         # The candidate install asks for root explicitly; everything else is malm.
         self.assertEqual(environment.default_user, 'malm')
 
@@ -62,14 +61,14 @@ class EnvironmentUserTest(unittest.TestCase):
 class ProviderSettingsTest(unittest.TestCase):
     def test_defaults_cap_the_lifetime(self):
         self.assertEqual(
-            module.read_provider_settings(None),
+            shared.read_provider_settings(None),
             {
-                'sandbox_timeout_sec': module.DEFAULT_SANDBOX_TIMEOUT_SEC,
+                'sandbox_timeout_sec': shared.DEFAULT_SANDBOX_TIMEOUT_SEC,
                 'labels': {},
                 'model_secret': None,
             },
         )
-        self.assertEqual(module.DEFAULT_SANDBOX_TIMEOUT_SEC, 3600)
+        self.assertEqual(shared.DEFAULT_SANDBOX_TIMEOUT_SEC, 3600)
 
     def test_unknown_fields_and_bad_lifetimes_are_rejected(self):
         for value in (
@@ -80,7 +79,7 @@ class ProviderSettingsTest(unittest.TestCase):
             {'sandbox_timeout_sec': 86_401},
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                module.read_provider_settings(value)
+                shared.read_provider_settings(value)
 
     def test_labels_and_the_model_secret_are_validated(self):
         for value in (
@@ -93,15 +92,15 @@ class ProviderSettingsTest(unittest.TestCase):
             {'model_secret': {'name': 'malm-model', 'host': 'api.anthropic.com'}},
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                module.read_provider_settings(value)
+                shared.read_provider_settings(value)
 
     def test_a_rejected_setting_names_what_to_change(self):
         with self.assertRaisesRegex(ValueError, 'unknown fields: unexpected'):
-            module.read_provider_settings({'unexpected': True})
+            shared.read_provider_settings({'unexpected': True})
         with self.assertRaisesRegex(ValueError, '59'):
-            module.read_provider_settings({'sandbox_timeout_sec': 59})
+            shared.read_provider_settings({'sandbox_timeout_sec': 59})
         with self.assertRaisesRegex(ValueError, "'bad key'"):
-            module.read_provider_settings({'labels': {'bad key': 'value'}})
+            shared.read_provider_settings({'labels': {'bad key': 'value'}})
 
 
 class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
@@ -152,7 +151,7 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
         metadata = create.await_args.kwargs['metadata']
         self.assertEqual(metadata['malm_managed'], 'true')
         self.assertEqual(metadata['session_id'], 'session-1')
-        self.assertEqual(create.await_args.kwargs['timeout'], module.DEFAULT_SANDBOX_TIMEOUT_SEC)
+        self.assertEqual(create.await_args.kwargs['timeout'], shared.DEFAULT_SANDBOX_TIMEOUT_SEC)
         self.assertEqual(create.await_args.kwargs['network'], None)
 
     async def test_a_restricted_network_keeps_its_allowlist_and_gains_the_rule(self):
@@ -212,12 +211,12 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
         async def reporter(report, session_id):
             reports.append((report, session_id))
 
-        module.set_sandbox_reporter(reporter)
+        shared.set_sandbox_reporter(reporter)
         try:
             with patch.object(module.E2BEnvironment, 'start', AsyncMock()):
                 await environment.start(False)
         finally:
-            module.set_sandbox_reporter(None)
+            shared.set_sandbox_reporter(None)
         # Harbor's start hook runs before any sandbox exists, so the identity
         # reaches the controller only after creation, before the agent runs.
         self.assertEqual(
@@ -241,7 +240,7 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
         async def denied(_report, _session_id):
             raise RuntimeError('The controller denied the provider sandbox.')
 
-        module.set_sandbox_reporter(denied)
+        shared.set_sandbox_reporter(denied)
         try:
             with (
                 patch.object(module.E2BEnvironment, 'start', AsyncMock()),
@@ -249,7 +248,7 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
             ):
                 await environment.start(False)
         finally:
-            module.set_sandbox_reporter(None)
+            shared.set_sandbox_reporter(None)
         self.assertEqual(environment._sandbox.sandbox_id, 'e2b-denied')
 
     async def test_a_sandbox_is_found_by_every_malm_label(self):
@@ -284,13 +283,15 @@ class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
             SandboxQuery=lambda metadata: SimpleNamespace(metadata=metadata),
         )
         with patch.dict(sys.modules, {'e2b': fake}):
-            found = await module.MalmE2BEnvironment.find_by_labels(
+            found = await module.Environment.find_by_labels(
                 {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'}
             )
         self.assertEqual(
             found,
-            {
-                'sandbox_id': 'matching',
-                'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
-            },
+            [
+                {
+                    'sandbox_id': 'matching',
+                    'labels': {'malm.io/trial': 'scenario-1', 'malm.io/intent': 'intent-1'},
+                }
+            ],
         )

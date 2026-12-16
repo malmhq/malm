@@ -373,25 +373,25 @@ No arguments or options.
 
 ## `malm sandboxes`
 
-Choose where trials run: local Docker or E2B
+Choose where trials run: local Docker, E2B or SlashInfra
 
 Subcommands: `malm sandboxes list`, `malm sandboxes use`.
 
 ### `malm sandboxes list`
 
-Show where this organization runs trials: docker or e2b
+Show where this organization runs trials: docker, e2b or slashinfra
 
 No arguments or options.
 
 ### `malm sandboxes use`
 
-Choose where this organization’s trials run. An API key stays outside e2b, which has a header proxy; a plan login is delivered into any sandbox
+Choose where this organization’s trials run. An API key stays outside e2b and slashinfra, which have a header proxy; a plan login is delivered into any sandbox
 
 Arguments:
 
-| Argument     | Required | Description   |
-| ------------ | -------- | ------------- |
-| `<provider>` | Yes      | docker or e2b |
+| Argument     | Required | Description               |
+| ------------ | -------- | ------------------------- |
+| `<provider>` | Yes      | docker, e2b or slashinfra |
 
 Options:
 

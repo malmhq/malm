@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { Sandbox } from 'e2b';
 
 import { runProcess } from './malm.ts';
+import { buildLabel, listExecutionVms, listVmsByLabel, runProbeInVm } from './slashinfra.ts';
 import { providerExecutionLabel, sleep, trialContainerLabel } from './suite.ts';
 
 const describeFailure = (error: unknown): string =>
@@ -268,6 +269,55 @@ export const waitForNoProviderSandboxes = async (
   return count;
 };
 
+const listSlashInfraVms = async (apiKey: string, executionId: string) =>
+  (await listExecutionVms(apiKey, executionId)).map((vm) => vm.id);
+
+/** Same probe script as E2B, run as root inside one SlashInfra VM. */
+export const probeSlashInfraKey = async (
+  apiKey: string,
+  vmId: string,
+  digest: string,
+): Promise<KeyProbe> => {
+  let result: { readonly code: number; readonly stdout: string };
+  try {
+    result = await runProbeInVm(apiKey, vmId, { script: keyProbeScript, digest });
+  } catch (error) {
+    return {
+      kind: 'error',
+      message: `Could not inspect sandbox ${vmId} (${describeFailure(error)}).`,
+    };
+  }
+  if (result.code === 0 && (result.stdout === 'found' || result.stdout === 'clear')) {
+    return { kind: 'measured', found: result.stdout === 'found' };
+  }
+  return {
+    kind: 'error',
+    message: `Could not inspect sandbox ${vmId} (exit ${String(result.code)}).`,
+  };
+};
+
+/** Wait until SlashInfra holds none of the suite's VMs and no Harbor build VM, then report the count. */
+export const waitForNoSlashInfraVms = async (
+  apiKey: string,
+  executionIds: readonly string[],
+  timeoutMs: number,
+): Promise<number> => {
+  const deadline = Date.now() + timeoutMs;
+  const remaining = async () => {
+    const counts = await Promise.all([
+      ...executionIds.map(async (id) => (await listSlashInfraVms(apiKey, id)).length),
+      listVmsByLabel(apiKey, buildLabel).then((vms) => vms.length),
+    ]);
+    return counts.reduce((total, count) => total + count, 0);
+  };
+  let count = await remaining();
+  while (count > 0 && Date.now() < deadline) {
+    await sleep(5_000);
+    count = await remaining();
+  }
+  return count;
+};
+
 /** How one sandbox kind is listed, probed for the model key and waited out. */
 export type SandboxProbe = {
   /** The sandboxes of one execution: container names, or provider sandbox ids. */
@@ -298,6 +348,15 @@ export const sandboxProbe = (
   }
   if (providerKey === null) {
     throw new Error(`The ${sandbox.name} sandbox needs its provider key to be probed.`);
+  }
+  if (sandbox.name === 'slashinfra') {
+    return {
+      list: (execution) => listSlashInfraVms(providerKey, execution),
+      attempts: (execution) => listSlashInfraVms(providerKey, execution),
+      key: (vmId, digest) => probeSlashInfraKey(providerKey, vmId, digest),
+      waitForNone: (executions, timeoutMs) =>
+        waitForNoSlashInfraVms(providerKey, executions, timeoutMs),
+    };
   }
   return {
     list: (execution) => listProviderSandboxes(providerKey, execution),

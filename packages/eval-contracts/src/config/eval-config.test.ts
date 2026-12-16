@@ -385,3 +385,13 @@ test('settings.network accepts public or sealed and rejects anything else', () =
       .success,
   ).toBe(false);
 });
+
+test('a hosted eval cannot set the sandbox provider key through env', () => {
+  expect(hostedEvalConfigSchema.safeParse(config).success).toBe(true);
+  const result = hostedEvalConfigSchema.safeParse({
+    ...config,
+    env: { ...config.env, E2B_API_KEY: { kind: 'env' as const, from_env: 'HOST_KEY' } },
+  });
+  expect(result.success).toBe(false);
+  expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([['env', 'E2B_API_KEY']]);
+});

@@ -90,7 +90,7 @@ export const platformErrorCodes = {
   },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
-    meaning: 'Malm offers only the docker and e2b sandboxes.',
+    meaning: 'Malm offers only the docker, e2b and slashinfra sandboxes.',
   },
   SANDBOX_SECRET_DISABLED: {
     status: 409,

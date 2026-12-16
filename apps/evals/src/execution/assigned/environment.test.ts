@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { config } from '../rerun.fixture.ts';
 import { prepareExecutionEnvironment } from './environment.ts';
 
-test('the runtime child redacts each token of a delivered plan login by value', async () => {
+test('the runtime child redacts each token and the account id of a delivered plan login by value', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'malm-assigned-environment-'));
   const login = join(directory, 'chatgpt-auth.json');
   const whole = JSON.stringify({
@@ -19,10 +19,9 @@ test('the runtime child redacts each token of a delivered plan login by value', 
       assigned: {},
       planLogins: [{ file: login }],
     });
-    expect(secrets).toStrictEqual(expect.arrayContaining([whole, 'access-sentinel']));
+    expect(secrets).toStrictEqual(expect.arrayContaining([whole, 'access-sentinel', 'acct-1234']));
     // Labels are not secrets: records legitimately say `chatgpt-plan`.
     expect(secrets).not.toContain('chatgpt');
-    expect(secrets).not.toContain('acct-1234');
   } finally {
     await rm(directory, { recursive: true });
   }

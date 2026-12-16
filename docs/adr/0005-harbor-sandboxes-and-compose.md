@@ -12,9 +12,14 @@ machine in front of them.
 
 ## Decision
 
-- Every sandbox is a Harbor environment that Malm does not implement: a hosted
-  provider (E2B first), or Harbor's own local `docker` environment, which is the
+- Every sandbox runs through Harbor's environment interface: a hosted provider
+  (E2B, SlashInfra), or Harbor's own local `docker` environment, which is the
   default. Kubernetes and k3d are removed.
+- Malm runs every hosted provider through Harbor's environment interface,
+  loaded by name from a provider registry. Where Harbor has no environment for
+  a provider (SlashInfra, amended 15 Dec 2026), Malm may write one driver file
+  on Harbor's `BaseEnvironment` with nothing Malm-specific in its generic part,
+  to be replaced by Harbor's own if it ships one.
 - Malm's services run as one Docker Compose project. `malm server up` starts it,
   and Docker Compose is the only way to run Malm. There is no Helm chart.
 - One setting per organization selects where trials run. Reviews and analysis
@@ -37,4 +42,4 @@ machine in front of them.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, including for provider organizations.
+  daemon, or in the provider sandbox for provider organizations.

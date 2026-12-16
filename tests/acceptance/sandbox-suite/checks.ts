@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { inspectDownloadedEvidence } from './evidence.ts';
+import { downloadedReviewGrades, inspectDownloadedEvidence } from './evidence.ts';
 import type { LoadedEval } from './evals.ts';
 import {
   cancelExecution,
@@ -14,6 +14,7 @@ import {
   executeEvaluation,
   executionStatus,
   resultsCheck,
+  waitForAnalysis,
   setupEvaluation,
   waitForSettled,
   type MalmLoop,
@@ -279,22 +280,31 @@ const passingTrial = async (run: SuiteContext, prepared: PreparedEval): Promise<
 const describeError = (error: unknown) =>
   error instanceof Error ? error.message : 'the download failed';
 
+type Downloaded = {
+  readonly problems: readonly string[] | null;
+  /** The grade of each review in the downloaded grade files; null when nothing was read. */
+  readonly reviewGrades: readonly string[] | null;
+};
+
 /** A download or inventory failure belongs to the evidence row, not to the trial that passed. */
-const evidenceProblems = async (
+const downloadPassing = async (
   run: SuiteContext,
   outcome: PassingOutcome,
   name: string,
-): Promise<readonly string[] | null> => {
+): Promise<Downloaded> => {
   if (outcome.resultsExit !== 0) {
-    return null;
+    return { problems: null, reviewGrades: null };
   }
   try {
     const output = join(run.runDirectory, 'evidence', name);
     await mkdir(join(run.runDirectory, 'evidence'), { recursive: true, mode: 0o700 });
     await downloadEvidence(run.loop, outcome.trial, output);
-    return await inspectDownloadedEvidence(output);
+    return {
+      problems: await inspectDownloadedEvidence(output),
+      reviewGrades: await downloadedReviewGrades(output),
+    };
   } catch (error) {
-    return [describeError(error)];
+    return { problems: [describeError(error)], reviewGrades: null };
   }
 };
 
@@ -303,12 +313,19 @@ const rowsForPassing = async (
   prepared: PreparedEval,
 ): Promise<readonly Row[]> => {
   const outcome = await passingTrial(run, prepared);
-  const problems = await evidenceProblems(run, outcome, prepared.pick.name);
+  const { problems, reviewGrades } = await downloadPassing(run, outcome, prepared.pick.name);
   return [
     toRow(run, {
       check: checkOf(run, 'passing'),
       observed: { ...emptyObservation(), status: outcome.status, resultsExit: outcome.resultsExit },
       actual: describeResultsExit(outcome.resultsExit, outcome.resultsFailure),
+    }),
+    await rowForAnalysis(run, outcome),
+    toRow(run, {
+      check: checkOf(run, 'review'),
+      observed: { ...emptyObservation(), reviewGrades },
+      actual:
+        reviewGrades === null ? 'no grade read' : `reviews: ${reviewGrades.join(', ') || 'none'}`,
     }),
     toRow(run, {
       check: checkOf(run, 'model-key'),
@@ -324,6 +341,31 @@ const rowsForPassing = async (
       actual: problems === null ? 'passing trial did not pass' : describeEvidence(problems),
     }),
   ];
+};
+
+/** The analysis Malm ran on the passing execution; the canary has nothing for `execution review`. */
+const rowForAnalysis = async (run: SuiteContext, outcome: PassingOutcome): Promise<Row> => {
+  if (outcome.resultsExit !== 0) {
+    return toRow(run, {
+      check: checkOf(run, 'analysis'),
+      observed: emptyObservation(),
+      actual: 'passing trial did not pass',
+    });
+  }
+  try {
+    const analysisState = await waitForAnalysis(run.loop, outcome.trial);
+    return toRow(run, {
+      check: checkOf(run, 'analysis'),
+      observed: { ...emptyObservation(), analysisState },
+      actual: `analysis ${analysisState}`,
+    });
+  } catch (error) {
+    return toRow(run, {
+      check: checkOf(run, 'analysis'),
+      observed: emptyObservation(),
+      actual: describeError(error),
+    });
+  }
 };
 
 const rowsForResults = async (
@@ -462,7 +504,7 @@ export const executeChecks = async (run: SuiteContext): Promise<readonly Row[]> 
   const rows: Row[] = [];
   run.notify(`Passing trial ${passing.pick.name}`);
   rows.push(
-    ...(await attempt(run, ['passing', 'model-key', 'evidence'], () =>
+    ...(await attempt(run, ['passing', 'analysis', 'review', 'model-key', 'evidence'], () =>
       rowsForPassing(run, passing),
     )),
   );
