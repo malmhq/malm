@@ -386,6 +386,15 @@ test('settings.network accepts public or sealed and rejects anything else', () =
   ).toBe(false);
 });
 
+test('a stored hosted config naming another provider credential still parses', () => {
+  expect(
+    hostedEvalConfigSchema.safeParse({
+      ...config,
+      env: { ...config.env, VERCEL_TOKEN: { kind: 'env' as const, from_env: 'HOST_KEY' } },
+    }).success,
+  ).toBe(true);
+});
+
 test('a hosted eval cannot set the sandbox provider key through env', () => {
   expect(hostedEvalConfigSchema.safeParse(config).success).toBe(true);
   const result = hostedEvalConfigSchema.safeParse({

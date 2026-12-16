@@ -33,8 +33,10 @@ machine in front of them.
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
 - A sandbox secret holds every variable its provider's profile names, as one
-  JSON object when there are several. Each is a reserved name in an eval's
-  `env`, passed to Harbor and never written to evidence.
+  JSON object when there are several. Each is passed to Harbor and never written
+  to evidence. A name is reserved in an eval's `env` only while that provider is
+  selected, checked at admission and again at launch, except `E2B_API_KEY` and
+  `SI_API_KEY`, which are always reserved.
 - When a provider's facts say Malm cannot find and delete a leftover sandbox,
   the controller releases it through Harbor and records "released, unverified".
   Trials, reviews and analysis still finish and say so.
