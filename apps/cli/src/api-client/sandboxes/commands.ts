@@ -80,6 +80,9 @@ export const setupCommands = (
   ];
 };
 
+const alreadyStored = (provider: string) =>
+  `If you already stored this key, run malm sandboxes use ${provider} --secret <its name>.`;
+
 /** What a provider still lacks and the command that fixes it, or `null` when it is ready. */
 const missing = (info: SandboxProviderInfo): { message: string; hint: string } | null => {
   const fix = `Run, in order: ${setupCommands(info).join(' ; ')}`;
@@ -91,7 +94,7 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
     case 'variables_missing':
       return {
         message: `No active sandbox secret holds all of: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
-        hint: `${fix}. If a secret with that name already exists, choose another name.`,
+        hint: `${fix}. If a secret with that name already exists, choose another name. ${alreadyStored(info.name)}`,
       };
     case 'server_key_unavailable':
       return {
@@ -99,6 +102,14 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
         hint: 'Ask whoever runs the Malm server to configure it, then run malm sandboxes show for the details.',
       };
   }
+};
+
+const showNext = (info: SandboxProviderInfo, commands: readonly string[]): string => {
+  if (info.blocker === 'server_key_unavailable') {
+    return 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.';
+  }
+  const run = `Run, in order: ${commands.join(' ; ')}`;
+  return info.blocker === 'variables_missing' ? `${run}\n${alreadyStored(info.name)}` : run;
 };
 
 const readiness = (info: SandboxProviderInfo) =>
@@ -163,12 +174,7 @@ const registerShow = (command: Command, accountOptions: AccountOptions, mode: ()
           ['Commands', commands.join(' ; ')],
           ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
         ],
-        next: [
-          info.blocker === 'server_key_unavailable'
-            ? 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.'
-            : `Run, in order: ${commands.join(' ; ')}`,
-          ...warnings.map((w) => `Warning: ${w}`),
-        ].join('\n'),
+        next: [showNext(info, commands), ...warnings.map((w) => `Warning: ${w}`)].join('\n'),
         ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
       });
     });

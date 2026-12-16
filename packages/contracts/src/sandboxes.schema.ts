@@ -31,11 +31,11 @@ export const sandboxProviderInfoSchema = z.strictObject({
   capsLifetime: z.boolean(),
   canFindAndDelete: z.boolean(),
   runLive: z.string().nullable(),
-  /** An active sandbox secret in this organization holds every variable, or the provider needs none. */
+  /** The selected secret, or an active secret that names the variables, holds them all; or the provider needs none. */
   ready: z.boolean(),
   /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
   secret: secretNameSchema.nullable(),
-  /** Why it is not ready, so the caller can pick the fix; `null` when ready. */
+  /** Why it is not ready; `variables_missing` also covers a plain key stored but not selected for this provider. `null` when ready. */
   blocker: z.enum(['secret_missing', 'variables_missing', 'server_key_unavailable']).nullable(),
 });
 export type SandboxProviderInfo = z.infer<typeof sandboxProviderInfoSchema>;

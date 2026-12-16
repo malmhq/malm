@@ -40,9 +40,11 @@ malm eval execute --evaluation EVAL_ID --dry-run
 malm eval execute --evaluation EVAL_ID --receipt receipt.json
 ```
 
-`malm sandboxes list` must show `hf-sandbox` as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); `--receipt` is explained in [Run an eval](/guides/run-an-eval). If the run uses a Claude plan login, `--dry-run` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.
+`malm sandboxes list` must show `hf-sandbox` as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); `--receipt` is explained in [Run an eval](/guides/run-an-eval). If the run uses a plan login (Claude or ChatGPT), `--dry-run` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.
 
 ## What Malm warns about
+
+Setup runs on this provider. Reviews and analysis run in local Docker, because this provider cannot keep the model key out of a sandbox.
 
 - The trial can read the model key delivered into the hf-sandbox sandbox. Run evaluations of code you do not trust on a provider that keeps the key out.
 - Malm cannot find a leftover hf-sandbox sandbox after a crash. It releases each sandbox through Harbor and records the result as "released, unverified", so one may keep running and billing. Check the hf-sandbox dashboard and stop any leftover sandbox.
@@ -51,6 +53,6 @@ malm eval execute --evaluation EVAL_ID --receipt receipt.json
 ## Limits
 
 - The secret name is at most 64 characters.
-- Not run live: this provider has not been tested with a real account on Malm 0.4.5, so it may fail. If the provider rejects your key, run `malm secrets replace <name>` with a working key. Report any other failure at https://github.com/malmhq/malm/issues.
+- Not run live: this provider has not been tested with a real account, so it may fail. If the provider rejects your key, run `malm secrets replace <name>` with a working key. Report any other failure at https://github.com/malmhq/malm/issues.
 
 See [Sandboxes](/reference/sandboxes) for every provider and what the warnings mean.

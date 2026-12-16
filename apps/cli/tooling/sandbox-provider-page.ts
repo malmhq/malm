@@ -1,10 +1,7 @@
 import { sandboxProfile, type SandboxProfile, type SandboxProvider } from '@malm/contracts';
 import { setupCommands } from '../src/api-client/sandboxes/commands.ts';
 import { sandboxFactWarnings } from '../src/api-client/sandboxes/fact-warnings.ts';
-import cliPackage from '../package.json' with { type: 'json' };
 import { code, mdxText } from './reference-text.ts';
-
-const cliVersion = cliPackage.version;
 
 const table = (header: readonly string[], rows: readonly (readonly string[])[]): string[] => [
   `| ${header.join(' | ')} |`,
@@ -56,7 +53,7 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
     'malm eval execute --evaluation EVAL_ID --receipt receipt.json',
     '```',
     '',
-    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval). If the run uses a Claude plan login, \`--dry-run\` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.`,
+    `\`malm sandboxes list\` must show ${code(profile.name)} as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); \`--receipt\` is explained in [Run an eval](/guides/run-an-eval). If the run uses a plan login (Claude or ChatGPT), \`--dry-run\` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.`,
     '',
     ...(profile.credentials.length > 1
       ? [
@@ -68,8 +65,14 @@ const commandsSection = (profile: SandboxProfile, commands: readonly string[]): 
 };
 
 /** The no-warning case, stated from the same facts `sandboxFactWarnings` reads. */
+/** Where reviews and analysis run, from the same fact `controllerSandboxRoute` reads. */
+const reviewPlacement = (profile: SandboxProfile): string =>
+  profile.keepsKeyOut
+    ? 'Setup, reviews and analysis run on this provider too.'
+    : 'Setup runs on this provider. Reviews and analysis run in local Docker, because this provider cannot keep the model key out of a sandbox.';
+
 const keptOutWarning = (profile: SandboxProfile): string[] => [
-  `The provider itself adds no warning, so the Claude plan login warning is the only one a dry run can print. Malm keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
+  `The provider itself adds no warning, so the plan login (Claude or ChatGPT) warning is the only one a dry run can print. Malm keeps the model key out of the sandbox${profile.capsLifetime ? ', caps a sandbox lifetime' : ''}${profile.canFindAndDelete ? ' and can find and delete a leftover sandbox' : ''}.`,
   '',
   'Malm copies your model key into the provider’s own secret store before the first run. A provider caps a project’s secrets, and a full project fails the run with `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.',
 ];
@@ -82,6 +85,7 @@ const dockerWarning = [
 const warningsSection = (profile: SandboxProfile, warnings: readonly string[]): string[] => [
   '## What Malm warns about',
   '',
+  ...(profile.local ? [] : [reviewPlacement(profile), '']),
   ...(warnings.length === 0
     ? keptOutWarning(profile)
     : warnings.map((warning) => `- ${mdxText(warning)}`)),
@@ -89,7 +93,7 @@ const warningsSection = (profile: SandboxProfile, warnings: readonly string[]): 
   '',
 ];
 
-const notTestedLive = `Not run live: this provider has not been tested with a real account on Malm ${cliVersion}, so it may fail. If the provider rejects your key, run \`malm secrets replace <name>\` with a working key. Report any other failure at https://github.com/malmhq/malm/issues.`;
+const notTestedLive = `Not run live: this provider has not been tested with a real account, so it may fail. If the provider rejects your key, run \`malm secrets replace <name>\` with a working key. Report any other failure at https://github.com/malmhq/malm/issues.`;
 
 const limitsSection = (profile: SandboxProfile): string[] => [
   '## Limits',
