@@ -4,7 +4,7 @@
  * evidence. Each helper returns the CLI run so a test reads what a user sees.
  */
 import { execFile } from 'node:child_process';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -26,18 +26,10 @@ const canaryEvals = join(repoRoot, 'tests/acceptance/canary/evals');
 
 export type Eval = { readonly id: string; readonly directory: string; readonly setup: CliResult };
 
-/**
- * Copy a canary eval into its own directory (setup writes a lock file beside it)
- * and set it up. `edit` rewrites the file's text first, for a variant of the canary.
- */
-export const setupCanary = async (
-  account: Account,
-  name: string,
-  edit?: (text: string) => string,
-): Promise<Eval> => {
+/** Copy a canary eval into its own directory (setup writes a lock file beside it) and set it up. */
+export const setupCanary = async (account: Account, name: string): Promise<Eval> => {
   const directory = await scratchDirectory(`malm-black-box-${name}-`);
-  const text = await readFile(join(canaryEvals, name, 'eval.json'), 'utf8');
-  await writeFile(join(directory, 'eval.json'), edit === undefined ? text : edit(text));
+  await copyFile(join(canaryEvals, name, 'eval.json'), join(directory, 'eval.json'));
   const setup = await malm(account, ['eval', 'setup', '--config', './eval.json'], {
     cwd: directory,
   });

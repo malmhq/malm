@@ -18,6 +18,7 @@ import { promisify } from 'node:util';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import type { CliResult } from './support/cli.ts';
+import { removeScratch } from './support/scratch.ts';
 import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './support/cli.ts';
 import {
   emptyServer,
@@ -34,11 +35,15 @@ import {
   serverStateSchema,
   serverUpSchema,
 } from './support/shapes.schema.ts';
-import { addPlaceholderModelSecret, freePort, startStack, tearDown } from './support/stack.ts';
+import { freePort, startStack, tearDown } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 const docker = promisify(execFile);
 
 const installTimeoutMs = 1_500_000;
+
+afterAll(async () => {
+  await removeScratch();
+});
 
 const failure = (run: CliResult) => ({
   code: run.code,
@@ -87,9 +92,11 @@ describe('no server is installed yet', () => {
 describe('an install that is interrupted', () => {
   const server = emptyServer();
   let port = 0;
-  let first: ReturnType<typeof startMalm>;
+  let first: ReturnType<typeof startMalm> | undefined;
 
   afterAll(async () => {
+    // A test that failed before 4.3 must not leave the install running.
+    first?.kill();
     await tearDown(await server);
   });
 
@@ -111,8 +118,9 @@ describe('an install that is interrupted', () => {
 
   test('4.3 a killed server up can be run again and finishes', async () => {
     const machine = await server;
-    first.kill();
-    expect(await first.finished()).toBeNull();
+    expect(first).toBeDefined();
+    first?.kill();
+    expect(await first?.finished()).toBeNull();
     // Premise: the kill left the install half done.
     expect((await serverState(machine)).state).toMatchObject({
       exists: true,
@@ -173,7 +181,7 @@ describe('a running server', () => {
       reachable: status.api.reachable,
       keyMode: await fileMode(join(home(), 'server', 'api-key')),
       passwordMode: await fileMode(join(home(), 'server', 'admin-password')),
-      passwordInOutput: stack.up.stdout.includes(password),
+      passwordInOutput: stack.up.stdout.includes(password) || stack.up.stderr.includes(password),
     }).toMatchObject({
       up: 0,
       state: { exists: true, phase: 'complete', port: stack.port },
@@ -183,7 +191,8 @@ describe('a running server', () => {
       passwordInOutput: false,
     });
     expect(dataOf(serverUpSchema, stack.up).admin?.email).toMatch(/@/u);
-    expect((await addPlaceholderModelSecret(stack.account)).code).toBe(0);
+    // Saved now, on the fresh install, for the reset tests to look for later.
+    evaluation = await setupCanary(stack.account, 'claude-cli-npm');
   });
 
   test('4.2 server up again keeps the port, the admin and the data', async () => {
@@ -194,7 +203,7 @@ describe('a running server', () => {
       code: again.code,
       port: dataOf(serverUpSchema, again).port,
       admin: dataOf(serverUpSchema, again).admin,
-      key: await readFile(join(home(), 'server', 'api-key'), 'utf8'),
+      keyUnchanged: (await readFile(join(home(), 'server', 'api-key'), 'utf8')) === keyBefore,
       // Same key, still accepted: the stored admin and organization survived.
       keyAccepted: (await malm(stack.account, ['eval', 'list'])).envelope.ok,
       database: await serviceContainer(stack.account.project, 'postgresql'),
@@ -203,7 +212,7 @@ describe('a running server', () => {
       code: 0,
       port: stack.port,
       admin: null,
-      key: keyBefore,
+      keyUnchanged: true,
       keyAccepted: true,
       database,
       objects,
@@ -227,6 +236,9 @@ describe('a running server', () => {
       printed: true,
     });
     expect(lines.every((line) => line.includes('api-1'))).toBe(true);
+    // Positive control: --tail is what limits the output.
+    const one = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '1']);
+    expect(one.stdout.split('\n').filter((line) => line.trim() !== '')).toHaveLength(1);
   });
 
   test('4.7 with the api container stopped, server status exits 1 and the API is unreachable', async () => {
@@ -265,7 +277,6 @@ describe('a running server', () => {
 
   test('4.13 server reset without a terminal and without --yes is refused and deletes nothing', async () => {
     const key = await readFile(join(home(), 'server', 'api-key'), 'utf8');
-    evaluation = await setupCanary(stack.account, 'claude-cli-npm');
     const refused = await malm(stack.account, ['server', 'reset'], { cwd: repoRoot });
     expect(failure(refused)).toStrictEqual({
       code: 1,
@@ -274,15 +285,16 @@ describe('a running server', () => {
     });
     expect(refused.envelope.error?.hint).toContain('--yes');
     expect({
-      key: await readFile(join(home(), 'server', 'api-key'), 'utf8'),
+      keyUnchanged: (await readFile(join(home(), 'server', 'api-key'), 'utf8')) === key,
       evaluation: (await malm(stack.account, ['eval', 'show', '--evaluation', evaluation.id]))
         .envelope.ok,
       reachable: (await serverState(stack.account)).api.reachable,
-    }).toStrictEqual({ key, evaluation: true, reachable: true });
+    }).toStrictEqual({ keyUnchanged: true, evaluation: true, reachable: true });
   });
 
   test('4.14 server reset --yes keeps the port, drops the old evaluations and comes back ready', async () => {
     const key = await readFile(join(home(), 'server', 'api-key'), 'utf8');
+    const database = await serviceContainer(stack.account.project, 'postgresql');
     const reset = await malm(stack.account, ['server', 'reset', '--yes'], {
       cwd: repoRoot,
       env: stack.modelEnv,
@@ -291,10 +303,14 @@ describe('a running server', () => {
     const fresh = { ...stack.account, apiKey: await readApiKey(home()) };
     const status = await serverState(fresh);
     const old = await malm(fresh, ['eval', 'show', '--evaluation', evaluation.id]);
+    const password = (await readFile(join(home(), 'server', 'admin-password'), 'utf8')).trim();
     expect({
       code: reset.code,
       port: dataOf(serverUpSchema, reset).port,
       newOrganization: fresh.apiKey !== key.trim(),
+      // The data is gone because the database was rebuilt, not only because the key changed.
+      databaseRecreated: (await serviceContainer(stack.account.project, 'postgresql')) !== database,
+      passwordInOutput: reset.stdout.includes(password) || reset.stderr.includes(password),
       evaluations: dataOf(evalListSchema, await malm(fresh, ['eval', 'list'])).items,
       old: failure(old).error,
       reachable: status.api.reachable,
@@ -303,6 +319,8 @@ describe('a running server', () => {
       code: 0,
       port: stack.port,
       newOrganization: true,
+      databaseRecreated: true,
+      passwordInOutput: false,
       evaluations: [],
       old: 'NOT_FOUND',
       reachable: true,

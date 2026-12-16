@@ -159,7 +159,8 @@ export const startMalm = (account: Account, args: readonly string[], options: Cl
   let stderr = '';
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
-  const ended = new Promise<number | null>((resolve) => {
+  const ended = new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
     child.once('close', (code) => {
       resolve(code);
     });
@@ -167,8 +168,12 @@ export const startMalm = (account: Account, args: readonly string[], options: Cl
   return {
     /** SIGKILL the CLI and everything it started, such as `docker compose`. */
     kill: () => {
-      if (child.pid !== undefined) {
-        process.kill(-child.pid, 'SIGKILL');
+      try {
+        if (child.pid !== undefined) {
+          process.kill(-child.pid, 'SIGKILL');
+        }
+      } catch {
+        // The group already ended; there is nothing left to stop.
       }
     },
     finished: async () => {

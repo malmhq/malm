@@ -118,11 +118,15 @@ export const uniqueProject = () => `malm-bb-${randomBytes(4).toString('hex')}`;
 export const tearDown = async (account: Account) => {
   await saveContainerLogs(account.project);
   // A test may already have run `server down`; a second one has nothing to remove.
-  await malm({ ...account, origin: '', apiKey: null }, ['server', 'down'], {
+  const down = await malm({ ...account, origin: '', apiKey: null }, ['server', 'down'], {
     timeoutMs: 300_000,
   }).catch((error: unknown) => {
     console.warn(`malm server down failed: ${String(error)}`);
+    return undefined;
   });
+  if (down !== undefined && down.code !== 0) {
+    console.warn(`malm server down exited ${String(down.code)}: ${down.stdout}`);
+  }
   const remaining = await serverLeftovers(account.project);
   if (remaining.length > 0) {
     console.warn(`Malm containers or volumes remain: ${remaining.join(', ')}`);
