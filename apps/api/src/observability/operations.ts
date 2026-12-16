@@ -3,7 +3,7 @@ import type { Readable } from 'node:stream';
 import { SpanStatusCode } from '@opentelemetry/api';
 import type { Span } from '@opentelemetry/api';
 import type { z } from 'zod';
-import { dependencyErrorSchema } from '@malm/contracts';
+import { InvariantError, dependencyErrorSchema } from '@malm/contracts';
 import type { dependencyOperationSchema, dependencyOutcomeSchema } from '@malm/contracts';
 
 type Operation = z.infer<typeof dependencyOperationSchema>;
@@ -175,7 +175,7 @@ export const createOperationTelemetry = (
   serviceName: string,
   log: (line: string) => void = (line) => {
     if (writeSync(process.stderr.fd, line) !== Buffer.byteLength(line)) {
-      throw new Error('Dependency log write was incomplete.');
+      throw new InvariantError('Dependency log write was incomplete.');
     }
   },
 ) => {

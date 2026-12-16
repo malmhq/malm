@@ -27,7 +27,7 @@ export const saveControllerFact = async (path: string, value: object) => {
       }
       const existing = await readControllerFact(path, controllerFactSchema);
       if (canonicalJson(toJsonValue(existing)).hash !== canonicalJson(toJsonValue(value)).hash) {
-        throw new Error('Controller fact conflicts with its original durable value.', {
+        throw new InvariantError('Controller fact conflicts with its original durable value.', {
           cause: error,
         });
       }

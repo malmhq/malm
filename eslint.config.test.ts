@@ -386,12 +386,15 @@ test('CLI code throws CliError instead of a bare Error', async () => {
   };
   const message =
     'Throw a CliError (or a cliErrors helper) with a declared code and a hint, not a bare Error.';
+  const apiMessage =
+    'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.';
   expect(
     await Promise.all([
       lint('apps/cli/src/presentation.ts', "throw new Error('failed');"),
       lint('apps/cli/src/presentation.ts', "throw new TypeError('failed');"),
       lint('apps/cli/src/commands.test.ts', "throw new Error('failed');"),
       lint('apps/api/src/cli-version.ts', "throw new Error('failed');"),
+      lint('apps/api/src/cli-version.test.ts', "throw new Error('failed');"),
     ]),
-  ).toStrictEqual([[message], [], [], []]);
+  ).toStrictEqual([[message], [], [], [apiMessage], []]);
 });

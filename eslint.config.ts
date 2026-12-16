@@ -194,6 +194,27 @@ export default tseslint.config(
     },
   },
   {
+    // API and converted package code throws an ApiError or InvariantError, never a bare Error.
+    files: [
+      'apps/api/src/**/*.ts',
+      'packages/eval-contracts/src/platform/{rerun/compose,grading/validate,history/executions.schema,task-admission/resources/profile.schema}.ts',
+    ],
+    ignores: [...testFiles, '**/*.fixture.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        restrictedTypePredicate,
+        systemErrorGuardRule,
+        reflectRule,
+        {
+          selector: "ThrowStatement > NewExpression[callee.name='Error']",
+          message:
+            'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.',
+        },
+      ],
+    },
+  },
+  {
     files: typescriptFiles,
     ignores: toolingTypeScriptFiles,
     plugins: {
