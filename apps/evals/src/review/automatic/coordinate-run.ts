@@ -1,6 +1,9 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { reviewErrors } from '../errors.ts';
+import { InvariantError } from '@malm/contracts';
 import type { JsonValue } from '@malm/contracts';
 import type { ControllerAgentActivity, TrialRecord } from '@malm/eval-contracts';
-import type { EvalRunRecord } from '../../storage/execution-storage.ts';
+import type { EvalExecutionRecord } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import { createPhaseAdmission } from './phase-admission.ts';
 import { hostRequestSchema, type HostRequest, type ModelAdmission } from './host-request.schema.ts';
@@ -11,13 +14,13 @@ const currentTrial = async (directory: string, execution: string) => {
     (entry) => entry.harbor_trial_id === execution,
   );
   if (!trial) {
-    throw new Error('The handoff has no current trial execution.');
+    throw new InvariantError('The handoff has no current trial execution.');
   }
   return trial;
 };
 
 type AdmissionState = {
-  run: { directory: string; record: EvalRunRecord };
+  run: { directory: string; record: EvalExecutionRecord };
   signal: AbortSignal;
   admission: ReturnType<typeof createPhaseAdmission>;
   requests: Map<string, ModelAdmission>;
@@ -42,7 +45,7 @@ const admitModel = async (
     const trial = await currentTrial(state.run.directory, event.harbor_trial_id);
     const agent = state.run.record.config.agents.trials[trial.coding_agent_index];
     if (!agent) {
-      throw new Error('The task agent is missing.');
+      throw new InvariantError('The task agent is missing.');
     }
     const lease = await state.admission.admit(
       agent,
@@ -50,7 +53,7 @@ const admitModel = async (
     );
     if (request.controller.signal.aborted || signal.aborted) {
       await lease.release();
-      throw new Error('The model admission was cancelled.');
+      throw new EvaluationError(reviewErrors.admissionCancelled());
     }
     request.release = lease.release;
     state.phases.set(requestId, event.phase);
@@ -77,7 +80,7 @@ const releaseModel = async (
     return {};
   }
   if (!request || request.trial !== event.harbor_trial_id) {
-    throw new Error('The admission does not belong to this execution.');
+    throw new InvariantError('The admission does not belong to this execution.');
   }
   request.controller.abort();
   await request.release?.();
@@ -92,7 +95,7 @@ const releaseModel = async (
 };
 
 /** One coordinator under the caller's run lock; handoffs wait for capture, never for model work. */
-export const createAutomaticJudgeCoordinator = (input: {
+export const createAutomaticReviewCoordinator = (input: {
   run: AdmissionState['run'];
   concurrency: number;
   environment: NodeJS.ProcessEnv;

@@ -13,6 +13,8 @@ import { reviewBackendResultSchema } from '../review-runtime.schema.ts';
 import type { ReviewBackendResult, ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { readReviewerLogs } from '../read-reviewer-logs.ts';
 import { providerReviewDefinition } from './definition.ts';
+import { EvaluationError } from '../../errors.ts';
+import { reviewFailures } from '../errors.ts';
 
 type ProviderSandbox = z.infer<typeof providerReviewSandboxSchema>;
 
@@ -89,7 +91,7 @@ const publishSubmissions = async (
       continue;
     }
     if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > SUBMISSION_LIMIT) {
-      throw new Error('A review submission must be a regular file no larger than 1 MiB.');
+      throw new EvaluationError(reviewFailures.reviewSubmissionInvalid);
     }
     await submissions.onSubmission(index, await readFile(path, 'utf8'));
   }

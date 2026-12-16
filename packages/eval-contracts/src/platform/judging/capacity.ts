@@ -7,7 +7,7 @@ import type { trialSelectionSchema } from '../execution.schema.ts';
 import { gradeCheckpointFits } from '../grading/capacity.ts';
 
 /** Reserve new state/grade files and the full bounded reviewer file set before admission. */
-export const judgeCheckpointFits = (
+export const reviewCheckpointFits = (
   baseline: Pick<
     z.infer<typeof workerSavedCheckpointSchema>,
     'redaction_checked' | 'files' | 'attempts'

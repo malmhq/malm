@@ -1,13 +1,13 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { sha256 } from '@malm/contracts';
+import { InvariantError, sha256 } from '@malm/contracts';
 import { controllerSavedIdentity } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { readControllerSavedWork, finishControllerSavedAction } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
 import { checkControllerAction } from '../actions/ownership.ts';
-import { checkAutomaticJudge } from '../actions/automatic-judge.ts';
+import { checkAutomaticReview } from '../actions/automatic-judge.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { isUnrecoverableControllerError } from '../diagnostics.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
@@ -65,7 +65,7 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
     while (!run.workSignal.aborted) {
       await delay(15000, undefined, { signal: run.workSignal });
       const renewed = action.automatic_trial_id
-        ? await checkAutomaticJudge(pool, scope, action.automatic_trial_id)
+        ? await checkAutomaticReview(pool, scope, action.automatic_trial_id)
         : await checkControllerAction(pool, scope);
       if (!renewed) {
         lifetime.abort();
@@ -107,7 +107,7 @@ export const runControllerSaved = async (
 ) => {
   const { runtime, manifest: release } = await pinSavedRuntime(host, action);
   if (!release.files['dist/controller-grade.js']) {
-    throw new Error('This saved action requires its original sealed grading runtime.');
+    throw new InvariantError('This saved action requires its original sealed grading runtime.');
   }
   const root = join(
     host.config.CONTROLLER_STATE_DIRECTORY,
@@ -144,7 +144,7 @@ export const runControllerSaved = async (
   try {
     const work = await readControllerSavedWork(host.pool, action.scope, action.automatic_trial_id);
     if (work.judging && !release.files['dist/controller-judge.js']) {
-      throw new Error('Saved judging requires its original sealed reviewer runtime.');
+      throw new InvariantError('Saved judging requires its original sealed reviewer runtime.');
     }
     if (work.controller_action.state === 'finished') {
       return;

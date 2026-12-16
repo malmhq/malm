@@ -7,11 +7,12 @@ import {
   trialMatrixSize,
 } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from './ownership.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerTraceparentRowSchema, controllerWorkRowSchema } from './work.schema.ts';
+import { attemptNotStartable } from '../execution-errors.ts';
 
 type SelectionRow = Pick<
   z.infer<typeof controllerWorkRowSchema>,
@@ -52,7 +53,7 @@ const selectedFromFrozenList = (row: SelectionRow, scope: AttemptScope) => {
     (trial) => trial.trial_id === scope.trial_id && trial.attempt === scope.attempt,
   );
   if (!selected) {
-    throw new Error('Owned attempt differs from the frozen selection.');
+    throw new InvariantError('Owned attempt differs from the frozen selection.');
   }
   return selected;
 };
@@ -68,11 +69,11 @@ export const selectedControllerTrial = (row: SelectionRow, scope: AttemptScope) 
     !requestMatchesAttempt(row, scope, allocated) ||
     !manifestCoversTrial(sealed, trialOrdinal(row.config, scope.trial_id))
   ) {
-    throw new Error('Owned attempt differs from the sealed selection.');
+    throw new InvariantError('Owned attempt differs from the sealed selection.');
   }
   const trial = trialForId(scope.execution_id, row.config, scope.trial_id);
   if (!trial) {
-    throw new Error('Owned trial is outside the frozen matrix.');
+    throw new InvariantError('Owned trial is outside the frozen matrix.');
   }
   const { trial_id, scenario_id, coding_agent_index, repetition } = trial;
   const selected = {
@@ -86,7 +87,7 @@ export const selectedControllerTrial = (row: SelectionRow, scope: AttemptScope) 
     allocated &&
     canonicalJson(toJsonValue(allocated)).hash !== canonicalJson(toJsonValue(selected)).hash
   ) {
-    throw new Error('Allocated rerun differs from its frozen trial identity.');
+    throw new InvariantError('Allocated rerun differs from its frozen trial identity.');
   }
   return selected;
 };
@@ -158,11 +159,7 @@ const controllerWork = async (client: Transaction, scope: ControllerScope) => {
 export const readControllerWork = (pool: Database, scope: ControllerScope) =>
   withControllerAttempt(pool, scope, async (client, _row, startable) => {
     if (!startable) {
-      throw new ApiError(
-        409,
-        'ATTEMPT_NOT_STARTABLE',
-        'Trial cannot start under its current ownership or policy.',
-      );
+      throw attemptNotStartable();
     }
     return controllerWork(client, scope);
   });

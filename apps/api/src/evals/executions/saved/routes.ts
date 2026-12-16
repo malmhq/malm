@@ -18,7 +18,7 @@ import {
 } from '../../results/controller-execution.ts';
 import { admitControllerRerun } from '../controller/actions/rerun.ts';
 import { admitControllerSavedAction } from '../controller/actions/admission.ts';
-import { readControllerJudgeSource, checkControllerJudgeSource } from '../judging/controller.ts';
+import { readControllerReviewSource, checkControllerReviewSource } from '../judging/controller.ts';
 
 type SavedActionRoutes = {
   withTenant: Parameters<typeof evaluationRoutes>[1];
@@ -45,7 +45,7 @@ const readReviewSources = (
     const sources = [];
     for (const trial of body.trials) {
       sources.push(
-        await readControllerJudgeSource(
+        await readControllerReviewSource(
           client,
           { org_id: org.id, evaluation_id: params.evaluationId, execution_id: params.executionId },
           trial,
@@ -68,7 +68,7 @@ const checkSavedActionSources = async (
     if (admission.action === 'judge') {
       const sources = await readReviewSources(routes, admission);
       for (const source of sources) {
-        await checkControllerJudgeSource(source, { store, bucket }, transfer.signal);
+        await checkControllerReviewSource(source, { store, bucket }, transfer.signal);
       }
     }
   } finally {
@@ -139,11 +139,12 @@ export const savedActionRoutes = (
             ),
           );
           if (!row || row.head.action_revision !== body.expected_revision) {
-            throw new ApiError(
-              409,
-              action === 'rerun' ? 'EXECUTION_RERUN_BASELINE_STALE' : 'EXECUTION_BASELINE_STALE',
-              'Use the current acknowledged parent checkpoint.',
-            );
+            throw new ApiError({
+              status: 409,
+              code:
+                action === 'rerun' ? 'EXECUTION_RERUN_BASELINE_STALE' : 'EXECUTION_BASELINE_STALE',
+              message: 'Use the current acknowledged parent checkpoint.',
+            });
           }
           const admission = { action, request, reply, params, body, hash };
           await checkSavedActionSources(routes, admission, row);

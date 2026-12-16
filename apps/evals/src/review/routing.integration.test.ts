@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { selectSavedReviews } from '../grading/review/select-reviews.ts';
 import { executeReviews } from './review-saved-trials.ts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { createReviewFixture } from './review.fixture.ts';
 
 const runtime = {
   image_id: 'sha256:test',
@@ -17,10 +17,10 @@ test('pinned overrides and cancellation stop the chain', async () => {
   const home = await mkdtemp(join(tmpdir(), 'review-stop-routing-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     for (const mode of ['explicit', 'cancelled'] as const) {
       const controller = new AbortController();
-      const selected = await selectSavedReviews(fixture.runId, {
+      const selected = await selectSavedReviews(fixture.executionId, {
         trials: [trial],
         ...(mode === 'explicit' ? { codingAgent: 'claude', model: 'custom-review-model' } : {}),
       });
@@ -28,7 +28,7 @@ test('pinned overrides and cancellation stop the chain', async () => {
       const result = await executeReviews(selected, {
         runtime,
         signal: controller.signal,
-        environment: { JUDGE_TEST_KEY: 'private-key' },
+        environment: { REVIEW_TEST_KEY: 'private-key' },
         execute: () =>
           Promise.resolve().then(() => {
             calls++;

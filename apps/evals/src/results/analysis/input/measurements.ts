@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import {
   analysisMeasurementSchema,
   type analysisPatternSchema,
@@ -176,7 +178,7 @@ const assertKnownPatternScopes = (patterns: Pattern[], observations: AnalysisObs
       pattern.execution_ids?.some((id) => !executions.has(id)) ||
       pattern.scenario_ids?.some((id) => !scenarios.has(id))
     ) {
-      throw new Error('A measurement pattern references an unknown execution or scenario.');
+      throw new EvaluationError(resultsErrors.patternUnknownScope());
     }
   }
 };
@@ -191,7 +193,7 @@ const assertKnownFindingReferences = (
       (finding.pattern_ids ?? []).some((id) => !patterns.some((pattern) => pattern.id === id)) ||
       (finding.measurement_ids ?? []).some((id) => !measurements.some((item) => item.id === id))
     ) {
-      throw new Error('A finding references an unknown measurement or pattern.');
+      throw new EvaluationError(resultsErrors.findingUnknownMeasurement());
     }
   }
 };
@@ -202,13 +204,13 @@ export const validateMeasurementReferences = (
 ) => {
   const patterns = output.patterns ?? [];
   if (new Set(patterns.map((item) => item.id)).size !== patterns.length) {
-    throw new Error('Duplicate measurement pattern ID.');
+    throw new EvaluationError(resultsErrors.patternIdDuplicate());
   }
   assertKnownPatternScopes(patterns, observations);
   const measurements = measureAnalysis(observations, patterns);
   for (const pattern of patterns) {
     if (!measurements.some((item) => item.pattern_id === pattern.id && (item.value ?? 0) > 0)) {
-      throw new Error(`Pattern ${pattern.id} does not match recorded interactions.`);
+      throw new EvaluationError(resultsErrors.patternNotMatched(pattern.id));
     }
   }
   assertKnownFindingReferences(output, patterns, measurements);

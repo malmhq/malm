@@ -116,7 +116,13 @@ export const useBrowserReportServers = (mocks: BrowserReportMocks) => {
               actor: { kind: 'api-key', id: 'fixture-key' },
               org_id: externalOrg,
             })
-          : Promise.reject(new ApiError(401, 'ORG_API_KEY_INVALID', 'Invalid test credential.')),
+          : Promise.reject(
+              new ApiError({
+                status: 401,
+                code: 'ORG_API_KEY_INVALID',
+                message: 'Invalid test credential.',
+              }),
+            ),
       storage: { store, bucket },
       browserReport: {
         authenticate: async (request) => ({ session, state: await authenticate(request) }),

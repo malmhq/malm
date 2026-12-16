@@ -60,7 +60,7 @@ const isStale = (record: z.infer<typeof refreshLockSchema>): boolean =>
   !(Date.now() - Date.parse(record.created_at) < STALE_AFTER_MILLISECONDS);
 
 /**
- * Removes the lock only if it is still the stale record that was judged: the rename
+ * Removes the lock only if it is still the stale record that was reviewed: the rename
  * lets one reclaimer win, and a live lock taken by mistake is put back.
  */
 const reclaim = async (path: string, stale: string, token: string) => {

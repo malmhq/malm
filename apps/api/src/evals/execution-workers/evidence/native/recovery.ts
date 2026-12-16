@@ -10,8 +10,8 @@ import {
   checkpointPublicTraceUsable,
   checkpointFrozenTraceUsable,
   evaluationTraceArtifactSchema,
-  judgeEvidenceManifestSchema,
-  automaticJudgmentStateSchema,
+  reviewEvidenceManifestSchema,
+  automaticReviewStateSchema,
   checkpointRecoveryJsonLimit,
   checkpointStartupFailureSchema,
   checkpointStartupFailureMatches,
@@ -97,7 +97,7 @@ const verifyReviewState = async (
   path: string,
   snapshot: { path: string; sha256: string },
 ) => {
-  const state = await readNativeFile(native, path, automaticJudgmentStateSchema);
+  const state = await readNativeFile(native, path, automaticReviewStateSchema);
   if (
     state.execution_id !== native.row.id ||
     state.trial_id !== trial.trial_id ||
@@ -119,7 +119,7 @@ const verifyFrozenTrace = async (
   if (reviewManifestPathDiffers(trace.manifest.path, trial)) {
     throw invalidMinimum();
   }
-  const snapshot = await readNativeFile(native, trace.manifest.path, judgeEvidenceManifestSchema);
+  const snapshot = await readNativeFile(native, trace.manifest.path, reviewEvidenceManifestSchema);
   const directory = trace.manifest.path.slice(0, -'/manifest.json'.length);
   await verifyReviewState(
     recovery,

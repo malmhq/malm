@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import { controllerRuntimeGroupId } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 
@@ -10,7 +10,7 @@ export const controllerRuntimeLocation = (
 ) => {
   const hash = canonicalJson(toJsonValue(scope)).hash;
   if (group && !group.some((member) => canonicalJson(toJsonValue(member)).hash === hash)) {
-    throw new Error('Runtime group does not own this attempt.');
+    throw new InvariantError('Runtime group does not own this attempt.');
   }
   const id = group ? controllerRuntimeGroupId(group) : hash.slice(0, 32);
   return {

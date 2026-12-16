@@ -4,7 +4,7 @@ import {
   sensitiveKeyPattern,
   type createDiagnosticRedactor,
 } from '../utils/diagnostic-redactor.ts';
-import type { JudgeEvidenceSource } from '@malm/eval-contracts';
+import type { ReviewEvidenceSource } from '@malm/eval-contracts';
 
 export const maximumBodyBytes = 64 * 1024 * 1024;
 export const maximumTotalBytes = 512 * 1024 * 1024;
@@ -17,7 +17,7 @@ export type Packaging = {
   secrets: string[];
   root: string;
   temporary: string;
-  sources: JudgeEvidenceSource[];
+  sources: ReviewEvidenceSource[];
   limitations: string[];
   visited: Set<string>;
   totalBytes: number;
@@ -25,7 +25,7 @@ export type Packaging = {
   redactValue: Redactor;
 };
 
-type EvidenceFormat = Extract<JudgeEvidenceSource, { status: 'available' }>['format'];
+type EvidenceFormat = Extract<ReviewEvidenceSource, { status: 'available' }>['format'];
 
 export type Sanitized = {
   body: Buffer;

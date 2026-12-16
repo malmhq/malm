@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { controllerCaptureInvocationSchema, ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { readControllerCaptureWork } from './work.ts';
@@ -89,7 +89,7 @@ export const recordCaptureIntent = async (
     existing &&
     canonicalJson(toJsonValue(existing)).hash !== canonicalJson(toJsonValue(intent)).hash
   ) {
-    throw new Error('Capture request changed after its durable intent.');
+    throw new InvariantError('Capture request changed after its durable intent.');
   }
   if (!existing) {
     await saveControllerFact(join(root, 'capture-requested.json'), intent);

@@ -1,7 +1,7 @@
 import { mkdir, lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
-import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import { controllerExecutionCheckpointSchema, nativeCheckpointLimits } from '@malm/eval-contracts';
 import { handleControllerReportFailure, controllerReportKey } from '../actions/report.ts';
 import {
@@ -39,7 +39,9 @@ const assertCoordinatorDirectories = async (root: string) => {
       info.gid !== 2000 ||
       info.mode & 0o027
     ) {
-      throw new Error('Parent reporting requires its installed private coordinator directories.');
+      throw new InvariantError(
+        'Parent reporting requires its installed private coordinator directories.',
+      );
     }
   }
 };
@@ -60,7 +62,7 @@ const publishResultPages = async ({ config, pool, store, action, signal }: Repor
     };
     const first = page.entries[0];
     if (!first) {
-      throw new Error('A result page must contain its selected ordinal.');
+      throw new InvariantError('A result page must contain its selected ordinal.');
     }
     await grantControllerReportTransfer(pool, scope, {
       reference: ref,
@@ -74,7 +76,7 @@ const publishResultPages = async ({ config, pool, store, action, signal }: Repor
       { maxBytes: nativeCheckpointLimits.metadata, signal },
     );
     if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
-      throw new Error('Result index bytes changed.');
+      throw new InvariantError('Result index bytes changed.');
     }
     await acknowledgeControllerReportPage(pool, scope, ref);
   }
@@ -95,7 +97,7 @@ const frozenReportRequest = async ({ pool, action, root }: ReportContext) => {
     canonicalJson(toJsonValue(request.scope)).hash !== canonicalJson(toJsonValue(scope)).hash ||
     request.artifact_sha256 !== action.artifact_sha256
   ) {
-    throw new Error('Report snapshot differs from its original action.');
+    throw new InvariantError('Report snapshot differs from its original action.');
   }
   return request;
 };
@@ -116,7 +118,7 @@ const publishReport = async (
       }),
     ).hash !== canonicalJson(toJsonValue(request)).hash
   ) {
-    throw new Error('Rendered summary differs from its frozen snapshot.');
+    throw new InvariantError('Rendered summary differs from its frozen snapshot.');
   }
   const html = Buffer.from(rendered.html);
   const manifest = controllerExecutionCheckpointSchema.parse({
@@ -154,7 +156,7 @@ const publishReport = async (
     { maxBytes: nativeCheckpointLimits.metadata, signal },
   );
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
-    throw new Error('Parent checkpoint bytes changed.');
+    throw new InvariantError('Parent checkpoint bytes changed.');
   }
   localChildHostProof(unit);
   await commitControllerReport(pool, scope, { manifest, reference: ref });

@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { candidate, config } from './rerun.fixture.ts';
-import { createEvalRun, finishEvalRun, readRunRecord } from '../storage/execution-storage.ts';
+import {
+  createEvalExecution,
+  finishEvalExecution,
+  readExecutionRecord,
+} from '../storage/execution-storage.ts';
 import { readTrialRecords, saveTrialRecord } from '../storage/trial-storage.ts';
 import { enumerateTrials } from './enumerate-trials.ts';
 import { createTrialLifecycleRecorder } from './harbor/record-trial-lifecycle.ts';
@@ -17,14 +21,14 @@ const savedExecution = async () => {
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
   });
-  const run = await createEvalRun({ config, candidate });
+  const run = await createEvalExecution({ config, candidate });
   for (const trial of enumerateTrials(run.record.execution_id, config)) {
     await saveTrialRecord(run.directory, trial);
   }
-  await finishEvalRun(run.directory, run.record, { status: 'completed' });
+  await finishEvalExecution(run.directory, run.record, { status: 'completed' });
   return {
     ...run,
-    record: await readRunRecord(run.directory),
+    record: await readExecutionRecord(run.directory),
     trials: await readTrialRecords(run.directory),
   };
 };
@@ -43,7 +47,7 @@ test('an outcome without a start event is rejected without changing saved execut
     message:
       'The runtime reported a trial outcome before its start event. Preserve the evidence; this trial cannot be associated with a scheduled trial reliably.',
   });
-  expect(await readRunRecord(run.directory)).toStrictEqual(run.record);
+  expect(await readExecutionRecord(run.directory)).toStrictEqual(run.record);
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
 
@@ -64,7 +68,7 @@ test('task instructions preserve authored text and debrief quotes it without int
   expect.assert(instruction.includes(`Original task (quoted context): ${JSON.stringify(prompt)}`));
   expect(instruction).not.toMatch(/expectation_id|"expectation_review"|self-review/u);
   expect(await readFile(join(task, 'steps/task/instruction.md'), 'utf8')).toStrictEqual(prompt);
-  expect(await readRunRecord(run.directory)).toStrictEqual(run.record);
+  expect(await readExecutionRecord(run.directory)).toStrictEqual(run.record);
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
 

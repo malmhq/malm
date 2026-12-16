@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { parseJson } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { withDatabaseSession } from './connection.ts';
@@ -27,7 +27,7 @@ const readJournalFiles = async (directory: string) => {
     stored.length !== files.length ||
     files.some((file) => !stored.includes(file))
   ) {
-    throw new Error('Migration SQL inventory differs from the generation journal.');
+    throw new InvariantError('Migration SQL inventory differs from the generation journal.');
   }
   return files;
 };
@@ -38,7 +38,7 @@ const readAppliedMigrations = async (session: Session, files: string[]) => {
     .parse(await session.select().from(migrations).orderBy(migrations.version));
   for (const row of applied) {
     if (!files.includes(row.version)) {
-      throw new Error('Database migration is newer than this artifact.');
+      throw new InvariantError('Database migration is newer than this artifact.');
     }
   }
   return applied;
@@ -63,7 +63,7 @@ const applyPending = async (session: Session, directory: string, files: string[]
     const hash = createHash('sha256').update(contents).digest('hex');
     const previous = applied.find((row) => row.version === file);
     if (previous && previous.sha256 !== hash) {
-      throw new Error('Applied migration checksum changed.');
+      throw new InvariantError('Applied migration checksum changed.');
     }
     if (!previous) {
       await applyMigration(session, { file, contents, hash });
@@ -98,7 +98,7 @@ export const migrate = async (
 if (import.meta.main) {
   const url = process.env['MIGRATION_DATABASE_URL'];
   if (!url) {
-    throw new Error('MIGRATION_DATABASE_URL is required.');
+    throw new InvariantError('MIGRATION_DATABASE_URL is required.');
   }
   await migrate(url);
 }

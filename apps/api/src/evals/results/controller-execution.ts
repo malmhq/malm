@@ -36,7 +36,7 @@ type ExecutionIds = { org: string; evaluation: string; execution: string };
 
 const parseResultRow = (rows: unknown[]) => {
   if (!rows.length) {
-    throw new ApiError(404, 'NOT_FOUND', 'Execution not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
   const parsed = controllerExecutionResultRowSchema.safeParse(rows[0]);
   if (!parsed.success) {
@@ -51,7 +51,11 @@ const pinnedSnapshot = (row: ExecutionRow, baseline: string | undefined) => {
     throw unavailable();
   }
   if (baseline && snapshot.result_head?.manifest_sha256 !== baseline) {
-    throw new ApiError(404, 'NOT_FOUND', 'Saved parent evidence not found.');
+    throw new ApiError({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Saved parent evidence not found.',
+    });
   }
   return snapshot;
 };
@@ -138,7 +142,11 @@ export const readControllerExecutionResultRow = async (
   }
   const { action, ref, selection } = acknowledgedReport(ids, { row, snapshot, head });
   if (baseline && baseline !== ref.sha256) {
-    throw new ApiError(404, 'NOT_FOUND', 'Saved parent evidence not found.');
+    throw new ApiError({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Saved parent evidence not found.',
+    });
   }
   return {
     scope: action.scope,
@@ -221,11 +229,11 @@ const decodeResultCursor = (cursor: string) => {
     }
     return checkpointReferenceSchema.parse(parseJson(bytes.toString('utf8')));
   } catch {
-    throw new ApiError(
-      400,
-      'EXECUTION_RESULT_CURSOR_INVALID',
-      'Use a cursor from this parent result index.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_RESULT_CURSOR_INVALID',
+      message: 'Use a cursor from this parent result index.',
+    });
   }
 };
 
@@ -241,7 +249,7 @@ export const readControllerResultPage = async (
     return null;
   }
   if (ref.key !== controllerReportKey(row.scope, ref.sha256, 'page')) {
-    throw new ApiError(404, 'NOT_FOUND', 'Result page not found.');
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Result page not found.' });
   }
   const page = await readMetadata(
     { ...access, signal: read.signal },

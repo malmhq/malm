@@ -1,0 +1,185 @@
+/**
+ * Group 2a of #464: what runs inside the sandbox. The fake model drives each
+ * agent, so no model key exists anywhere. Each test asserts only what a user
+ * sees: the graded verdict, the exit codes and the downloaded evidence.
+ * The tests share one server and run in order, one execution at a time: two
+ * executions at once name their trial containers alike and collide.
+ */
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
+
+import { dataOf, malm } from './support/cli.ts';
+import {
+  checkResults,
+  downloadEvidence,
+  evidenceProblems,
+  executeEval,
+  leftoverContainers,
+  resultsVerdict,
+  serverLeftovers,
+  waitFor,
+  watchExecution,
+} from './support/runs.ts';
+import type { Eval } from './support/runs.ts';
+import {
+  addTrialSecret,
+  filesContaining,
+  recordedSecrets,
+  setupSandboxEval,
+  trialSecretName,
+  trialSecretValue,
+  useDownloadedJq,
+  useLocalJq,
+  usePluginFolder,
+} from './support/sandbox.ts';
+import { serverDownSchema } from './support/shapes.schema.ts';
+import {
+  addPlaceholderModelSecret,
+  addPlaceholderOpenAiSecret,
+  startStack,
+} from './support/stack.ts';
+import type { Stack } from './support/stack.ts';
+
+let stack: Stack;
+// startStack cleans up after itself when the server never comes up.
+let started = false;
+let secretExecution: { evaluation: Eval; execution: string };
+
+afterEach(async ({ task }) => {
+  if (!started) {
+    return;
+  }
+  if (task.result?.state === 'fail') {
+    await stack.saveLogs();
+  }
+  // No trial, reviewer or child container may outlive its test.
+  await waitFor(
+    'Malm containers to be gone',
+    async () => ((await leftoverContainers()).length === 0 ? true : undefined),
+    60_000,
+  ).catch(() => undefined);
+  expect(await leftoverContainers()).toStrictEqual([]);
+});
+
+afterAll(async () => {
+  if (started) {
+    await stack.dispose();
+  }
+});
+
+/** Set up and execute `evals/<name>`, wait for the end, and read how it was graded. */
+const runEval = async (name: string, prepare?: Parameters<typeof setupSandboxEval>[2]) => {
+  const evaluation = await setupSandboxEval(stack.account, name, prepare);
+  const execution = await executeEval(stack.account, evaluation);
+  const watch = await watchExecution(stack.account, execution);
+  const check = await checkResults(stack.account, execution);
+  return {
+    evaluation,
+    execution,
+    outcome: { watch: watch.code, check: check.code, verdict: resultsVerdict(check) },
+  };
+};
+
+const passed = { watch: 0, check: 0, verdict: 'passed' };
+
+describe('inside the sandbox', () => {
+  test('server up, with the model secret and a trial secret stored', async () => {
+    stack = await startStack();
+    started = true;
+    const model = await addPlaceholderModelSecret(stack.account);
+    const openai = await addPlaceholderOpenAiSecret(stack.account);
+    const secret = await addTrialSecret(stack.account);
+    expect({
+      up: stack.up.code,
+      model: model.code,
+      openai: openai.code,
+      secret: secret.code,
+    }).toStrictEqual({ up: 0, model: 0, openai: 0, secret: 0 });
+  });
+
+  test('2a.1 a scenario setup script that writes a file the requirement checks passes', async () => {
+    const run = await runEval('setup-script', () => Promise.resolve(['prepare.sh']));
+    expect(run.outcome).toStrictEqual(passed);
+  });
+
+  test('2a.2 a scenario setup script that exits 127 fails the trial and names the cause', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'setup-script-fails', () =>
+      Promise.resolve(['prepare.sh']),
+    );
+    const execution = await executeEval(stack.account, evaluation);
+    const watch = await watchExecution(stack.account, execution);
+    expect(watch.code).not.toBe(0);
+    expect(watch.stdout).toContain('Scenario setup failed');
+    expect(watch.stdout).toContain('was not found in the sandbox');
+  });
+
+  test('2a.3 a CLI eval from a downloaded native executable passes on local Docker', async () => {
+    const run = await runEval('download-native', useDownloadedJq);
+    expect(run.outcome).toStrictEqual(passed);
+  });
+
+  test('2a.4 a trial secret delivered as an env value is accepted at setup and the trial sees it', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'trial-secret');
+    expect(evaluation.setup.code).toBe(0);
+    const execution = await executeEval(stack.account, evaluation);
+    const watch = await watchExecution(stack.account, execution);
+    const check = await checkResults(stack.account, execution);
+    secretExecution = { evaluation, execution };
+    // The eval's file requirement holds the sha-256 of the value's digest: only the true value passes.
+    expect({ watch: watch.code, check: check.code, verdict: resultsVerdict(check) }).toStrictEqual(
+      passed,
+    );
+  });
+
+  test('2a.5 the secret value is absent from the download; its name, the env entry and the redaction stay', async () => {
+    const { run, output } = await downloadEvidence(stack.account, secretExecution, 'secret');
+    expect({ code: run.code, problems: await evidenceProblems(output) }).toStrictEqual({
+      code: 0,
+      problems: [],
+    });
+    expect({
+      value: [
+        ...(await filesContaining(output, trialSecretValue)),
+        ...(await filesContaining(output, Buffer.from(trialSecretValue).toString('base64'))),
+      ],
+      // The trial echoed the value; the trace keeps the line with the value taken out.
+      redacted: (await filesContaining(output, 'token is [REDACTED]')).length > 0,
+      // The record of the run still names the env entry and the secret behind it.
+      recordedSecrets: await recordedSecrets(output),
+    }).toStrictEqual({
+      value: [],
+      redacted: true,
+      recordedSecrets: { BLACK_BOX_TOKEN: trialSecretName },
+    });
+  });
+
+  test('2a.6 a Codex trial runs its commands against the fake OpenAI model and passes', async () => {
+    expect((await runEval('codex-cli-pypi')).outcome).toStrictEqual(passed);
+  });
+
+  test('2a.7 a CLI eval from PyPI passes', async () => {
+    expect((await runEval('cli-pypi')).outcome).toStrictEqual(passed);
+  });
+
+  test('2a.7 a CLI eval from a local executable passes', async () => {
+    expect((await runEval('cli-local', useLocalJq)).outcome).toStrictEqual(passed);
+  });
+
+  test('2a.7 an MCP over HTTP eval passes', async () => {
+    expect((await runEval('mcp-http')).outcome).toStrictEqual(passed);
+  });
+
+  test('2a.7 a plugin eval from an uploaded folder passes', async () => {
+    expect((await runEval('plugin', usePluginFolder)).outcome).toStrictEqual(passed);
+  });
+
+  test('server down removes the server and leaves no Malm containers or volumes', async () => {
+    // Positive control: the filter finds the server's containers before they are removed.
+    expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
+    const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    expect({
+      code: down.code,
+      removed: dataOf(serverDownSchema, down).removed,
+      leftovers: await serverLeftovers(stack.account.project),
+    }).toStrictEqual({ code: 0, removed: true, leftovers: [] });
+  });
+});

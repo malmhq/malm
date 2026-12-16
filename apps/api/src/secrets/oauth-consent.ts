@@ -82,11 +82,12 @@ const startBrowserAuthorization = async (
 ) => {
   const { cipher, redirectUri } = dependencies;
   if (!redirectUri || !grant.metadata.authorization_endpoint) {
-    throw new ApiError(
-      503,
-      'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
-      'The operator must configure the registered HTTPS OAuth callback URL before browser authorization.',
-    );
+    throw new ApiError({
+      status: 503,
+      code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+      message:
+        'The operator must configure the registered HTTPS OAuth callback URL before browser authorization.',
+    });
   }
   const expires = Date.now() + 600000,
     verifier = oauth.generateRandomCodeVerifier();

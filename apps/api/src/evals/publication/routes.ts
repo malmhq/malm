@@ -1,4 +1,4 @@
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import {
   publicationCreateSchema,
   publicationListQuerySchema,
@@ -56,11 +56,11 @@ const createPublicationRoute = (
       canonicalJson(toJsonValue({ projection: approval.projection, files })).hash !==
       approval.approved_content_sha256
     ) {
-      throw new ApiError(
-        409,
-        'PUBLICATION_APPROVAL_MISMATCH',
-        'Approve the exact projection and file inventory.',
-      );
+      throw new ApiError({
+        status: 409,
+        code: 'PUBLICATION_APPROVAL_MISMATCH',
+        message: 'Approve the exact projection and file inventory.',
+      });
     }
     const traceparent = options.traceparent?.(request);
     const orgId = orgParamsSchema.parse(request.params).orgId;
@@ -135,6 +135,7 @@ const withdrawPublicationRoute = (
         );
         return { request_id: state.request_id, phase: 'withdrawn' };
       } catch {
+        // Withdrawal is already recorded; the caller retries the purge from this phase.
         return { request_id: state.request_id, phase: 'purge_pending' };
       }
     },
@@ -147,7 +148,7 @@ export const publicationRoutes = (
   options: PublicationRouteOptions,
 ) => {
   if (options.privateBucket === options.publicationBucket) {
-    throw new Error('Publication storage must use a separate private bucket.');
+    throw new InvariantError('Publication storage must use a separate private bucket.');
   }
   api.get(root, { config: { access: 'organization' } }, (request) => {
     const query = publicationListQuerySchema.parse(request.query);

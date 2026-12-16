@@ -6,7 +6,7 @@ import {
   trialRecordSchema,
   type CheckFinding,
   type Grade,
-  type JudgeEvidenceManifest,
+  type ReviewEvidenceManifest,
 } from '@malm/eval-contracts';
 import { sha, storeOf } from './grading-store.fixture.ts';
 import { verifyRetainedGrading } from './grading.ts';
@@ -157,7 +157,7 @@ export type Sealed = {
   listing: { path: string; bytes: number; sha256: string }[];
 };
 
-const snapshotManifest = (w: World, body: Buffer): JudgeEvidenceManifest => ({
+const snapshotManifest = (w: World, body: Buffer): ReviewEvidenceManifest => ({
   version: 2,
   ...w.snapshot,
   limitations: [],

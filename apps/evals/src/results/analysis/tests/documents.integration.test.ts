@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
-import { createJudgeFixture } from '../../../review/review.fixture.ts';
+import { createReviewFixture } from '../../../review/review.fixture.ts';
 import { readAnalysisDocuments } from '../input/documents.ts';
 
 const artifactDirectory = (directory: string) =>
@@ -18,7 +18,7 @@ test.skipIf(process.platform === 'win32')(
     const home = await mkdtemp(join(tmpdir(), 'malm-analysis-document-boundary-'));
     vi.stubEnv('MALM_HOME', home);
     try {
-      const fixture = await createJudgeFixture(home);
+      const fixture = await createReviewFixture(home);
       const directory = artifactDirectory(fixture.directory);
       await writeFile(join(directory, '.env'), 'EXCLUDED_ENV_FILE_CANARY');
       await writeFile(join(directory, 'image.bin'), Buffer.from('BINARY_FILE_CANARY\0'));
@@ -73,7 +73,7 @@ test('an oversized retained document is reported without throwing', async () => 
   const home = await mkdtemp(join(tmpdir(), 'malm-analysis-document-limit-'));
   vi.stubEnv('MALM_HOME', home);
   try {
-    const fixture = await createJudgeFixture(home);
+    const fixture = await createReviewFixture(home);
     const path = join(artifactDirectory(fixture.directory), 'huge.txt');
     await writeFile(path, '');
     await truncate(path, 64 * 1024 * 1024 + 1);

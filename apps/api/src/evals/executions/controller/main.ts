@@ -15,6 +15,7 @@ import type { ControllerLoop } from './loop-state.ts';
 import { coordinateController } from './loop.ts';
 import { startHealthServer } from '../../../operations/health-server.ts';
 import { readinessPorts } from '../../../operations/operations.schema.ts';
+import { InvariantError } from '@malm/contracts';
 
 const config = executionControllerConfigSchema.parse(process.env);
 const root = config.CONTROLLER_STATE_DIRECTORY;
@@ -26,11 +27,11 @@ if (
   info.gid !== 2000 ||
   info.mode & 0o027
 ) {
-  throw new Error('Controller state requires its private installed directory.');
+  throw new InvariantError('Controller state requires its private installed directory.');
 }
 const owner = await readControllerFact(join(root, 'owner.json'), controllerStateOwnerSchema);
 if (owner.controller_id !== config.CONTROLLER_ID) {
-  throw new Error('Controller state belongs to another coordinator.');
+  throw new InvariantError('Controller state belongs to another coordinator.');
 }
 let locked = false;
 for (const fd of await readdir('/proc/self/fd')) {
@@ -57,7 +58,7 @@ for (const fd of await readdir('/proc/self/fd')) {
   }
 }
 if (!locked) {
-  throw new Error('Start the controller through its exclusive flock service.');
+  throw new InvariantError('Start the controller through its exclusive flock service.');
 }
 await assertControllerDatabaseCa(config);
 await mkdir(join(root, 'sockets'), { mode: 0o750, recursive: true });
@@ -73,7 +74,7 @@ if (
     'dist/controller-judge.js',
   ].some((name) => !runtimeManifest.files[name])
 ) {
-  throw new Error(
+  throw new InvariantError(
     'New admissions require the complete preparation, grading and parent-report runtime.',
   );
 }

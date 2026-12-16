@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../database/connection.ts';
 import { analysisSourceIdentity } from '@malm/eval-contracts';
@@ -25,7 +25,7 @@ export type AnalysisRequest = {
 export const openAnalysisJob = async (request: AnalysisRequest) => {
   const { config, pool, row, signal, shutdown } = request;
   if (!row.controller_id || !row.artifact_sha256) {
-    throw new Error('Analysis needs its durable owner and pinned runtime.');
+    throw new InvariantError('Analysis needs its durable owner and pinned runtime.');
   }
   const identity = analysisSourceIdentity(row.source);
   const scope = analysisControllerScope(row, row.controller_id);

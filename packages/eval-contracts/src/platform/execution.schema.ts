@@ -114,7 +114,7 @@ export const renderWorkRequestSchema = gradeWorkRequestSchema
     grading_revisions: z.array(gradeWorkRequestSchema.shape.grading_revisions.element).max(0),
   })
   .strict();
-export const judgeWorkRequestSchema = gradeWorkRequestSchema
+export const reviewWorkRequestSchema = gradeWorkRequestSchema
   .extend({
     action: z.literal('judge'),
     grading_revisions: z
@@ -154,7 +154,7 @@ export const workRequestSchema = z.discriminatedUnion('action', [
   executeWorkRequestSchema,
   gradeWorkRequestSchema,
   renderWorkRequestSchema,
-  judgeWorkRequestSchema,
+  reviewWorkRequestSchema,
   rerunWorkRequestSchema,
 ]);
 export const executionResourcesSchema = z

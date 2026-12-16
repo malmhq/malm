@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { judgeStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
+import { reviewStateReferenceSchema } from '../../storage/review/state-reference.schema.ts';
 import { gradeSchema, trialRecordSchema } from '@malm/eval-contracts';
 
 export const resultRevisionSelectionSchema = z
@@ -11,7 +11,7 @@ export const resultRevisionSelectionSchema = z
       })
       .extend({
         grade_id: gradeSchema.shape.grade_id.nullable(),
-        judge_state: judgeStateReferenceSchema.optional(),
+        judge_state: reviewStateReferenceSchema.optional(),
       })
       .strict(),
   )

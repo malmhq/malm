@@ -1,11 +1,13 @@
+import { EvaluationError } from '../../../../execution/errors.ts';
+import { resultsErrors } from '../../../errors.ts';
 import { basename, join } from 'node:path';
 import { parseJson, sha256 } from '@malm/contracts';
 import type { z } from 'zod';
 import {
-  automaticJudgmentStateSchema,
+  automaticReviewStateSchema,
   checkpointRecoveryEnvelopeSchema,
   evaluationTraceArtifactSchema,
-  judgeEvidenceManifestSchema,
+  reviewEvidenceManifestSchema,
 } from '@malm/eval-contracts';
 import { harborTrajectorySchema } from '../../../../evidence/harbor/schemas/trajectory.schema.ts';
 import { credentialFile } from '../../../../evidence/review/package-evidence.ts';
@@ -14,7 +16,7 @@ import { readParsed } from './source-files.ts';
 import type { Collected, NativeRecords, TrialSource } from './types.ts';
 
 type Trace = z.infer<typeof evaluationTraceArtifactSchema>;
-type Manifest = z.infer<typeof judgeEvidenceManifestSchema>;
+type Manifest = z.infer<typeof reviewEvidenceManifestSchema>;
 
 const readRecoveryTrace = async (
   source: TrialSource,
@@ -33,7 +35,7 @@ const readRecoveryTrace = async (
     envelope.trial_id !== trial.trial_id ||
     envelope.attempt !== trial.attempt
   ) {
-    throw new Error('Analysis recovery trace belongs to a different attempt.');
+    throw new EvaluationError(resultsErrors.recoveryTraceOtherAttempt());
   }
   if (envelope.trace?.kind !== 'public_trace') {
     return undefined;
@@ -69,7 +71,7 @@ const readSnapshotSource = async (
   }
   const body = await source.read(join(scope.snapshotPath, entry.path));
   if (sha256(body) !== entry.sha256 || body.length !== entry.bytes) {
-    throw new Error('Frozen evidence source changed.');
+    throw new EvaluationError(resultsErrors.frozenSourceChanged());
   }
   if (entry.role === 'trajectory') {
     return traceFromTrajectory(body, scope.records);
@@ -96,11 +98,11 @@ const readManifest = async (
 ): Promise<Manifest> => {
   const manifestBody = await source.read(join(snapshot.path, 'manifest.json'));
   if (sha256(manifestBody) !== snapshot.sha256) {
-    throw new Error('Frozen evidence manifest changed.');
+    throw new EvaluationError(resultsErrors.frozenManifestChanged());
   }
-  const manifest = judgeEvidenceManifestSchema.parse(parseJson(manifestBody.toString('utf8')));
+  const manifest = reviewEvidenceManifestSchema.parse(parseJson(manifestBody.toString('utf8')));
   if (manifest.execution_id !== trial.execution_id || manifest.trial_id !== trial.trial_id) {
-    throw new Error('Analysis document inventory belongs to another source.');
+    throw new EvaluationError(resultsErrors.inventoryOtherSource());
   }
   return manifest;
 };
@@ -135,14 +137,14 @@ const readFrozenEvidence = async (
   const state = await readParsed(
     source.read,
     source.attempt.judge_state.path,
-    automaticJudgmentStateSchema,
+    automaticReviewStateSchema,
   );
   if (
     state.execution_id !== trial.execution_id ||
     state.trial_id !== trial.trial_id ||
     state.task_execution_id !== trial.harbor_trial_id
   ) {
-    throw new Error('Analysis frozen review evidence belongs to another task execution.');
+    throw new EvaluationError(resultsErrors.frozenEvidenceOtherExecution());
   }
   return state.snapshot ? readFrozenSnapshot(source, state.snapshot, scope) : undefined;
 };
@@ -162,7 +164,7 @@ export const readAttemptTrace = async (
       trace.attempt !== trial.attempt ||
       trace.scenario_id !== trial.scenario_id)
   ) {
-    throw new Error('Analysis trace differs from its exact source attempt.');
+    throw new EvaluationError(resultsErrors.traceDiffersFromSource());
   }
   return trace;
 };

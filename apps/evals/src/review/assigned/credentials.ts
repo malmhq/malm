@@ -1,8 +1,9 @@
+import { InvariantError } from '@malm/contracts';
 import type { AssignedReview } from './assignment.schema.ts';
-import type { ReviewRunOptions } from '../review-run.schema.ts';
+import type { ReviewExecutionOptions } from '../review-run.schema.ts';
 import {
   reviewModelBindingsSchema,
-  forwardedJudgeNonceSchema,
+  forwardedReviewNonceSchema,
 } from '../../execution/review/forwarding/model.schema.ts';
 
 type Binding = ReturnType<typeof reviewModelBindingsSchema.parse>[number];
@@ -17,7 +18,7 @@ const isDistinctAssignedAttempt = (
   const assigned = work.trials.some(
     (trial) => trial.trial_id === binding.trial_id && trial.attempt === binding.attempt,
   );
-  if (!assigned || !forwardedJudgeNonceSchema.safeParse(nonce).success) {
+  if (!assigned || !forwardedReviewNonceSchema.safeParse(nonce).success) {
     return false;
   }
   return (
@@ -28,7 +29,7 @@ const isDistinctAssignedAttempt = (
 /** Forwarded reviewer credentials are unique nonces for the exact assigned trial attempts. */
 export const assignedReviewCredentials = (
   work: AssignedReview,
-  options: ReviewRunOptions & { environment: NodeJS.ProcessEnv },
+  options: ReviewExecutionOptions & { environment: NodeJS.ProcessEnv },
 ) => {
   if (!options.modelCredentials) {
     return undefined;
@@ -36,12 +37,14 @@ export const assignedReviewCredentials = (
   const bindings = reviewModelBindingsSchema.parse(options.modelCredentials);
   const seen: Seen = { names: new Set(), values: new Set(), pairs: new Set() };
   if (bindings.length !== work.trials.length) {
-    throw new Error('Each assigned review trial requires one forwarding binding.');
+    throw new InvariantError('Each assigned review trial requires one forwarding binding.');
   }
   for (const binding of bindings) {
     const nonce = options.environment[binding.credential_env];
     if (!nonce || !isDistinctAssignedAttempt(work, seen, { binding, nonce })) {
-      throw new Error('Reviewer forwarding bindings must belong to distinct assigned attempts.');
+      throw new InvariantError(
+        'Reviewer forwarding bindings must belong to distinct assigned attempts.',
+      );
     }
     seen.names.add(binding.credential_env);
     seen.values.add(nonce);

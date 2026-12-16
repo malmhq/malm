@@ -5,12 +5,12 @@ import type {
   EvalConfig,
   PlanAuth,
   ProviderSandboxSettings,
-  RunError,
+  ExecutionError,
   TrialRecord,
   taskEnforcementSchema,
 } from '@malm/eval-contracts';
 import { prepareExecutionEnvironment } from './assigned/environment.ts';
-import type { createEvalRun, EvalRunRecord } from '../storage/execution-storage.ts';
+import type { createEvalExecution, EvalExecutionRecord } from '../storage/execution-storage.ts';
 import { pinRedactionValues } from '../storage/io/redaction.ts';
 import { saveTrialRecord } from '../storage/trial-storage.ts';
 import { getExecutionTrials } from './enumerate-trials.ts';
@@ -24,16 +24,17 @@ import type { ResultArtifacts } from '../results/write-result-artifacts.ts';
 import { describeExecutionError, evalErrors, EvaluationError, RuntimeExitError } from './errors.ts';
 import type { ExecutionProgress } from './execute.schema.ts';
 import { assignedAttempts, executionConcurrency } from './assigned/work.ts';
-import { createAutomaticJudgeCoordinator } from '../review/automatic/coordinate-run.ts';
+import { createAutomaticReviewCoordinator } from '../review/automatic/coordinate-run.ts';
 import { setupEnvironmentNames } from '../preparation/install/install-plan.ts';
 import type { TrialModelCredential } from './assigned/assignment.schema.ts';
 import type { z } from 'zod';
-import { dockerSandboxProvider, type JsonValue } from '@malm/contracts';
+import { dockerSandboxProvider, type JsonValue, InvariantError } from '@malm/contracts';
 import {
   finalizeExecution,
   persistExecution,
   recordFinalizationFailure,
 } from './execute-finalize.ts';
+import { executionFailures } from './errors.catalogue.ts';
 export type { ExecutionProgress } from './execute.schema.ts';
 
 type ExecutionStatus = 'completed' | 'failed' | 'cancelled';
@@ -62,20 +63,20 @@ export type ExecuteOptions = {
 export type ExecutionState = {
   evaluationDirectory: string;
   config: EvalConfig;
-  execution: Awaited<ReturnType<typeof createEvalRun>>;
+  execution: Awaited<ReturnType<typeof createEvalExecution>>;
   options: ExecuteOptions;
   concurrency: number;
   scheduled: TrialRecord[];
   status: ExecutionStatus;
   stage: ExecutionStage;
-  failure: RunError | undefined;
+  failure: ExecutionError | undefined;
   harborLaunched: boolean;
   runtimeExited: boolean;
   graded: Set<string>;
   gradeQueue: Promise<void>;
   secrets: string[];
-  secondaryErrors: RunError[];
-  review: ReturnType<typeof createAutomaticJudgeCoordinator> | undefined;
+  secondaryErrors: ExecutionError[];
+  review: ReturnType<typeof createAutomaticReviewCoordinator> | undefined;
   prepared: Awaited<ReturnType<typeof prepareExecutionEnvironment>> | undefined;
   progress: (stage: Parameters<ExecutionProgress>[0]) => void;
   checkCancellation: () => void;
@@ -206,7 +207,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
 /** Harbor's task handoff follows its awaited native download. */
 const captureTrialEvidence = async (execution: ExecutionState['execution'], trial: TrialRecord) => {
   if (!trial.harbor_directory) {
-    throw new Error('Native task evidence has no acknowledged trial directory.');
+    throw new EvaluationError(executionFailures.nativeTaskEvidenceUnacknowledged);
   }
   const trajectory = await readHarborTrajectory(
     execution.directory,
@@ -216,7 +217,7 @@ const captureTrialEvidence = async (execution: ExecutionState['execution'], tria
     ),
   );
   if (trajectory.status !== 'available') {
-    throw new Error('Native task history was not completely transferred.');
+    throw new EvaluationError(executionFailures.nativeTaskHistoryIncomplete);
   }
 };
 
@@ -238,14 +239,14 @@ const queueTrialCompletion = (run: ExecutionState, trial: TrialRecord) => {
   return run.gradeQueue;
 };
 
-/** Open the automatic judge coordinator and run Harbor to its exit. */
+/** Open the automatic review coordinator and run Harbor to its exit. */
 const startHarbor = async (
   run: ExecutionState,
   { executionDirectory }: { executionDirectory: string },
 ) => {
   const prepared = run.prepared;
   if (!prepared) {
-    throw new Error('Execution job requires a prepared environment.');
+    throw new InvariantError('Execution job requires a prepared environment.');
   }
   const { execution, options } = run;
   run.stage = 'execution';
@@ -255,7 +256,7 @@ const startHarbor = async (
     ...prepared.configuredEnvironment,
     ...prepared.environment,
   };
-  run.review = createAutomaticJudgeCoordinator({
+  run.review = createAutomaticReviewCoordinator({
     run: execution,
     concurrency: run.concurrency,
     secrets: run.secrets,
@@ -307,9 +308,9 @@ const handleLaunchFailure = (run: ExecutionState, error: unknown) => {
 export const executeEvaluation = async (input: {
   evaluationDirectory: string;
   config: EvalConfig;
-  execution: Awaited<ReturnType<typeof createEvalRun>>;
+  execution: Awaited<ReturnType<typeof createEvalExecution>>;
   options: ExecuteOptions;
-}): Promise<EvalRunRecord & ResultArtifacts> => {
+}): Promise<EvalExecutionRecord & ResultArtifacts> => {
   const run = createExecutionState(input);
   run.progress('starting');
   try {

@@ -6,7 +6,7 @@ import type { ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { canonicalJson, toJsonValue, parseJson } from '@malm/contracts';
 import type { z } from 'zod';
 import { atomicFile, durableDirectory } from '../../../storage/io/atomic-file.ts';
-import { engineJson } from '../../../preparation/docker/containers/engine.ts';
+import { ENGINE_API_PREFIX, engineJson } from '../../../preparation/docker/containers/engine.ts';
 import { OwnedContainerError } from '../../../preparation/docker/containers/containers.schema.ts';
 import {
   reviewerNameSchema,
@@ -152,7 +152,7 @@ export const assertReviewerAbsent = async (id: string) => {
   try {
     await engineJson({
       method: 'GET',
-      path: `/v1.56/containers/${id}/json`,
+      path: `${ENGINE_API_PREFIX}/containers/${id}/json`,
       body: null,
       result: reviewerExistsSchema,
     });

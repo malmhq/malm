@@ -15,6 +15,7 @@ import { removePlanLogin } from '../../executions/controller/plan-login.ts';
 import { controllerModelCredential } from '../../executions/controller/model.ts';
 import { startProviderReview } from '../../executions/controller/reviewers/provider.ts';
 import { deliveredModelKey } from '../../executions/controller/runtime/provider-runtime.ts';
+import { InvariantError } from '@malm/contracts';
 
 const analysisModel = async (job: AnalysisJob, { anchor }: PreparedAnalysis) =>
   controllerModelCredential({
@@ -64,12 +65,15 @@ const executeAnalyst = async (
   const provider = await analystProvider(job);
   try {
     // A sandbox with no header proxy cannot swap the nonce, so its container carries the model key like a trial.
+    // A local model URL (acceptance runs) needs no key: the analyst reaches it directly with the nonce.
     const modelKey = await deliveredModelKey({
       config: job.runtime,
       pool: job.pool,
       scope: job.scope,
       agent: job.row.reviewer_agent,
-      delivery: evalAgentDelivery(job.row.reviewer_agent, { headerProxy: job.sandboxHeaderProxy }),
+      delivery: job.runtime.CONTROLLER_LOCAL_MODEL_URL
+        ? 'proxy'
+        : evalAgentDelivery(job.row.reviewer_agent, { headerProxy: job.sandboxHeaderProxy }),
     });
     const invocation = analysisExecutionSchema.parse({
       ...prepared.frozen.invocation,
@@ -90,7 +94,7 @@ const executeAnalyst = async (
     controllerHostProof(job.config, { mode: 'local', unit: job.unit });
     const output = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
     if (!output) {
-      throw new Error(
+      throw new InvariantError(
         `The analyst left no output (exit ${String(child.code)}). ${child.stderr.slice(-1500)}`,
       );
     }

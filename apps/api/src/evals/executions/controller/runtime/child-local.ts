@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import type { BoundedChildInput } from './child-input.ts';
 import { attachChildFraming, spawnProcessStream, waitForChildStream } from './child-stream.ts';
+import { InvariantError } from '@malm/contracts';
 
 /** How many local children this controller process is running per unit. */
 const running = new Map<string, number>();
@@ -9,7 +10,7 @@ const running = new Map<string, number>();
 /** Refuse a proof while this process still runs a local child for the unit. */
 export const assertLocalChildAbsent = (unit: string) => {
   if (localChildRunning(unit)) {
-    throw new Error(
+    throw new InvariantError(
       'A controller-local child is still running; retain its journal before proving it stopped.',
     );
   }
@@ -51,7 +52,7 @@ export const localChild = async (
   signal: AbortSignal,
 ) => {
   if (!input.local) {
-    throw new Error('A local child requires its local entry.');
+    throw new InvariantError('A local child requires its local entry.');
   }
   const args = [
     join(config.CONTROLLER_RUNTIME_DIRECTORY, 'dist', input.entry),

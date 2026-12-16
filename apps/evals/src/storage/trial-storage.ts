@@ -1,3 +1,5 @@
+import { EvaluationError } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { enoentErrorSchema } from './trial-storage.schema.ts';
@@ -29,7 +31,7 @@ export const saveTrialRecord = async (directory: string, record: TrialRecord): P
     },
   );
   if (attempts.some((attempt) => Number(attempt) > parsed.attempt)) {
-    throw new Error('A newer attempt exists. Previous attempt records are immutable.');
+    throw new EvaluationError(storageErrors.newerAttemptExists());
   }
   await durableDirectory(root);
   const path = join(root, 'trial.json');
@@ -58,9 +60,7 @@ export const readTrialRecords = async (
         : (await readdir(join(root, id, 'attempts'))).map((value) => {
             const number = Number(value);
             if (!/^[1-9][0-9]*$/u.test(value) || !Number.isSafeInteger(number)) {
-              throw new Error(
-                'Trial attempt directory has an invalid number. Preserve it for diagnosis.',
-              );
+              throw new EvaluationError(storageErrors.attemptNumberInvalid());
             }
             return number;
           });
@@ -71,9 +71,7 @@ export const readTrialRecords = async (
       );
       const parsed = trialRecordSchema.parse(parseJson(await readFile(path, 'utf8')));
       if (parsed.trial_id !== id || parsed.attempt !== attempt) {
-        throw new Error(
-          'Trial record identity differs from its attempt directory. Preserve it for diagnosis.',
-        );
+        throw new EvaluationError(storageErrors.trialIdentityDiffersFromAttempt());
       }
       return parsed;
     }),

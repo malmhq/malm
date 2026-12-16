@@ -1,5 +1,6 @@
 import { Resolver } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import { ApiError } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 
 const blocked4 = new BlockList();
@@ -43,7 +44,11 @@ export const isPublicAddress = (address: string) => {
 };
 export const assertPublicUrl = (url: URL) => {
   if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
-    throw new Error('Outbound HTTPS URL is not permitted.');
+    throw new ApiError({
+      status: 400,
+      code: 'OUTBOUND_DESTINATION_NOT_PERMITTED',
+      message: 'Outbound HTTPS URL is not permitted.',
+    });
   }
 };
 export const resolvePublicDestination = async (
@@ -55,7 +60,12 @@ export const resolvePublicDestination = async (
   assertPublicUrl(url);
   const host = url.hostname.replaceAll(/^\[|\]$/gu, ''),
     family = isIP(host);
-  const denied = () => new Error('Outbound HTTPS destination is not permitted.');
+  const denied = () =>
+    new ApiError({
+      status: 400,
+      code: 'OUTBOUND_DESTINATION_NOT_PERMITTED',
+      message: 'Outbound HTTPS destination is not permitted.',
+    });
   const protectedIps = new BlockList();
   for (const address of protectedAddresses) {
     protectedIps.addAddress(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');

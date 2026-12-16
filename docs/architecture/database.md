@@ -52,6 +52,9 @@ already published stays published. Nothing resumes and nothing renews.
 A trial whose start fails is requeued the same way, up to three starts; then, or
 at once when its error code cannot succeed on a retry, it ends `failed` with
 that cause.
+An execution prepared by a sealed release that the controller image no longer
+holds can't finish, so after an upgrade the controller ends it as `failed` with
+`CONTROLLER_RELEASE_REPLACED`.
 `one_live_attempt` allows only one live attempt per trial.
 
 ## Sandbox records

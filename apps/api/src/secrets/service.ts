@@ -41,11 +41,12 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     checked_at: row.checked_at?.toISOString() ?? null,
   });
 const conflict = () =>
-  new ApiError(
-    409,
-    'SECRET_CONFLICT',
-    'The secret already exists with different data. Read its metadata and resolve the revision before retrying; no credential was overwritten.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'SECRET_CONFLICT',
+    message:
+      'The secret already exists with different data. Read its metadata and resolve the revision before retrying; no credential was overwritten.',
+  });
 export const readSecret = async (db: Transaction, orgId: string, id: string) => {
   const [row] = await db
     .select()
@@ -76,11 +77,12 @@ const requireSpace = async (db: Transaction, orgId: string) => {
     .from(secrets)
     .where(and(eq(secrets.org_id, orgId), eq(secrets.status, 'active')));
   if (!count || count.total >= 64) {
-    throw new ApiError(
-      429,
-      'SECRET_LIMIT',
-      'Secrets share 64 slots. Review the list and delete an unused secret to free a slot.',
-    );
+    throw new ApiError({
+      status: 429,
+      code: 'SECRET_LIMIT',
+      message:
+        'Secrets share 64 slots. Review the list and delete an unused secret to free a slot.',
+    });
   }
 };
 const sameValue = (cipher: SecretCipher, row: typeof secrets.$inferSelect, value?: string) =>
@@ -102,19 +104,18 @@ type SecretChange = {
 /** Only a trial secret is sent to destinations, and it needs at least one. */
 const requireDestinations = (input: SecretCreate['input']) => {
   if ((input.use === 'trial') !== input.destinations.length > 0) {
-    throw new ApiError(
-      400,
-      'SECRET_DESTINATION_INVALID',
-      input.use === 'trial'
-        ? 'A trial secret needs at least one approved destination origin.'
-        : `A ${input.use} secret takes no destinations; only trial secrets are sent to destination origins.`,
-      {
-        hint:
-          input.use === 'trial'
-            ? 'Add the secret again with --destination <https-origin> for each origin the value may be sent to.'
-            : 'Add the secret again without --destination.',
-      },
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'SECRET_DESTINATION_INVALID',
+      message:
+        input.use === 'trial'
+          ? 'A trial secret needs at least one approved destination origin.'
+          : `A ${input.use} secret takes no destinations; only trial secrets are sent to destination origins.`,
+      hint:
+        input.use === 'trial'
+          ? 'Add the secret again with --destination <https-origin> for each origin the value may be sent to.'
+          : 'Add the secret again without --destination.',
+    });
   }
 };
 const requireResourceInScope = (input: SecretCreate['input']) => {
@@ -123,11 +124,11 @@ const requireResourceInScope = (input: SecretCreate['input']) => {
     input.auth.resource &&
     !input.destinations.includes(new URL(input.auth.resource).origin)
   ) {
-    throw new ApiError(
-      400,
-      'SECRET_SCOPE_MISMATCH',
-      'The OAuth resource must belong to an explicitly approved destination origin.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'SECRET_SCOPE_MISMATCH',
+      message: 'The OAuth resource must belong to an explicitly approved destination origin.',
+    });
   }
 };
 /** A retried create carries the same id, name, use, scope and credentials. */
@@ -245,7 +246,10 @@ const requireNameFree = async (
     )
     .limit(1);
   if (taken) {
-    throw new ApiError(409, 'SECRET_EXISTS', 'An active secret already uses this name.', {
+    throw new ApiError({
+      status: 409,
+      code: 'SECRET_EXISTS',
+      message: 'An active secret already uses this name.',
       hint: 'Replace the active secret, or add the replacement under another name.',
     });
   }
@@ -289,12 +293,12 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
 const validateValue = (auth: (typeof secrets.$inferSelect)['auth'], value: string | undefined) => {
   const required = auth.type === 'static' || auth.client_auth !== 'none';
   if (required !== (value !== undefined)) {
-    throw new ApiError(
-      400,
-      'SECRET_VALUE_INVALID',
-      required
+    throw new ApiError({
+      status: 400,
+      code: 'SECRET_VALUE_INVALID',
+      message: required
         ? 'Supply the secret value.'
         : 'This OAuth secret takes no value. OAuth client secrets remain on the product server.',
-    );
+    });
   }
 };

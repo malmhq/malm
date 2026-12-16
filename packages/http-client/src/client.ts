@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import axios from 'axios';
 import { Agent } from 'node:https';
 import type { Readable } from 'node:stream';
@@ -20,7 +21,7 @@ const assertExplicitOrigin = (origin: string): void => {
     base.password ||
     !['https:', 'http:'].includes(base.protocol)
   ) {
-    throw new Error('HTTP client requires an explicit origin.');
+    throw new InvariantError('HTTP client requires an explicit origin.');
   }
 };
 
@@ -47,7 +48,7 @@ const httpsAgentOptions = (ca?: string, destination?: Destination) =>
 const requestUrl = (path: string, origin: string): URL => {
   const url = new URL(path, origin);
   if (!path.startsWith('/') || url.origin !== origin || url.username || url.password || url.hash) {
-    throw new Error('HTTP request must stay within its configured origin.');
+    throw new InvariantError('HTTP request must stay within its configured origin.');
   }
   return url;
 };
@@ -115,7 +116,7 @@ export const readHttpBody = async (body: Readable, maxBytes: number): Promise<Bu
   try {
     for await (const chunk of body) {
       if (!(chunk instanceof Uint8Array)) {
-        throw new Error('HTTP response is not bytes.');
+        throw new InvariantError('HTTP response is not bytes.');
       }
       bytes += chunk.byteLength;
       if (bytes > maxBytes) {

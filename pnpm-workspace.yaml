@@ -15,4 +15,4 @@ allowBuilds:
   unrs-resolver: false
 overrides:
   '@types/node': 22.20.7
-  vite: 8.3.3
+  vite: 8.3.7

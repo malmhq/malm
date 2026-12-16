@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { analysisSourceIdentity } from '@malm/eval-contracts';
@@ -19,14 +21,14 @@ import type {
   AnalysisInput,
   Collected,
   ResultsTrial,
-  RunRecord,
+  ExecutionRecord,
   SourceIdentity,
-  TrialRun,
+  TrialExecution,
 } from './prepare/types.ts';
 
-const projectRetainedTrials = async (input: AnalysisInput, run: TrialRun) => {
+const projectRetainedTrials = async (input: AnalysisInput, run: TrialExecution) => {
   const trials: ResultsTrial[] = [];
-  let first: RunRecord | undefined;
+  let first: ExecutionRecord | undefined;
   for (const capture of input.trials) {
     const projected = await projectTrial(capture, run);
     first ??= projected.execution;
@@ -42,7 +44,7 @@ const addUnavailableTrials = (
   for (const entry of input.unavailable) {
     const agent = input.config.agents.trials[entry.coding_agent_index];
     if (!agent || entry.checkpoint) {
-      throw new Error('Unavailable trial metadata is inconsistent.');
+      throw new EvaluationError(resultsErrors.trialMetadataInconsistent());
     }
     scope.trials.push(unavailableTrialRow(entry, agent));
     scope.collected.omissions.push(
@@ -68,7 +70,7 @@ export const prepareAnalysis = async (input: AnalysisInput) => {
   const projection = join(input.directory, 'projection');
   await mkdir(projection, { recursive: true, mode: 0o700 });
   const collected: Collected = { documents: [], omissions: [] };
-  const run: TrialRun = {
+  const run: TrialExecution = {
     config: input.config,
     directory: input.directory,
     identity,
@@ -77,7 +79,7 @@ export const prepareAnalysis = async (input: AnalysisInput) => {
   };
   const { first, trials } = await projectRetainedTrials(input, run);
   if (!first || !trials.length) {
-    throw new Error('No retained native evidence is available for analysis.');
+    throw new EvaluationError(resultsErrors.noRetainedEvidence());
   }
   addUnavailableTrials(input, { trials, collected });
   const artifact = buildResultsArtifact(input, {

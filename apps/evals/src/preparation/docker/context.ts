@@ -1,3 +1,4 @@
+import { InvariantError } from '@malm/contracts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { z } from 'zod';
 import type { PreparationOptions } from '../prepare.schema.ts';
@@ -42,7 +43,7 @@ export const withPreparationDocker = async <T>(
     cancellation.abort();
     await Promise.allSettled([...context.pending]);
     if (unfinished) {
-      throw new Error('Preparation returned before its pod operations completed.');
+      throw new InvariantError('Preparation returned before its pod operations completed.');
     }
   } finally {
     cancellation.abort();

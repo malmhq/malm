@@ -19,7 +19,7 @@ export const gradeAssignedTrials = async (
       run,
       trial,
       revision: assignment,
-      judgeState: assignment.judge_state,
+      reviewState: assignment.judge_state,
     });
     revisions.push({
       trial_id: trial.trial_id,

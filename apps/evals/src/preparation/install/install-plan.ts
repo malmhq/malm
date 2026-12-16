@@ -1,11 +1,9 @@
+import type { EvalConfig, EvalSource, PreparedInstall, PluginFormat } from '@malm/eval-contracts';
+import { EvaluationError, type FailureDetail } from '../../execution/errors.ts';
+import { preparationErrors } from '../errors.ts';
+import { InvariantError } from '@malm/contracts';
 import { createHash } from 'node:crypto';
-import {
-  executableName,
-  type EvalConfig,
-  type EvalSource,
-  type PreparedInstall,
-  type PluginFormat,
-} from '@malm/eval-contracts';
+import { executableName } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { projectLines } from './build-lines.ts';
 import { npmIsolationFlags } from './npm-isolation.ts';
@@ -47,7 +45,7 @@ export const setupEnvironmentNames = (
       executableName.parse(entry);
     }
     if (new Set(commands).size !== commands.length) {
-      throw new Error('CLI recorder commands must be unique.');
+      throw new EvaluationError(preparationErrors.recorderCommandsNotUnique());
     }
     return commands;
   };
@@ -146,9 +144,9 @@ const executableLines = (command: string, from: string) => [
 type SourceLines = { lines: string[]; command?: string };
 type RegistrySource = Extract<EvalSource, { kind: 'npm' | 'pypi' | 'go' | 'cargo' }>;
 
-const requireCommand = (command: string | undefined, message: string) => {
+const requireCommand = (command: string | undefined, error: FailureDetail) => {
   if (!command) {
-    throw new Error(message);
+    throw new EvaluationError(error);
   }
   return command;
 };
@@ -158,24 +156,15 @@ const registryLines = (source: RegistrySource, command: string | undefined): Sou
     case 'npm':
       return { lines: npmLines(source), command: command ?? '' };
     case 'pypi': {
-      const required = requireCommand(
-        command,
-        'Python package installation requires a CLI or stdio MCP command.',
-      );
+      const required = requireCommand(command, preparationErrors.pythonCommandRequired());
       return { lines: pypiLines(source, required), command: required };
     }
     case 'go': {
-      const required = requireCommand(
-        command,
-        'Go package installation requires a CLI or stdio MCP command.',
-      );
+      const required = requireCommand(command, preparationErrors.goCommandRequired());
       return { lines: goLines(source), command: required };
     }
     case 'cargo': {
-      const required = requireCommand(
-        command,
-        'Rust crate installation requires a CLI or stdio MCP command.',
-      );
+      const required = requireCommand(command, preparationErrors.rustCommandRequired());
       return { lines: cargoLines(source, required), command: required };
     }
   }
@@ -187,12 +176,12 @@ const gitSourceLines = (
   command: string | undefined,
 ): SourceLines => {
   if (!input.project) {
-    throw new Error('A Git project must be staged before installation.');
+    throw new InvariantError('A Git project must be staged before installation.');
   }
   if (!source.build) {
-    throw new Error('A Git command source requires source.build; a plugin loads packaged files.');
+    throw new EvaluationError(preparationErrors.gitCommandSourceNeedsBuild());
   }
-  const required = requireCommand(command, 'A Git build requires a CLI or stdio MCP command.');
+  const required = requireCommand(command, preparationErrors.gitBuildCommandRequired());
   return {
     lines: projectLines(source.build, required, `${UPLOAD_DIRECTORY}/project`),
     command: required,
@@ -205,11 +194,13 @@ const installSourceLines = (
   command: string | undefined,
 ): SourceLines => {
   if (source.kind === 'marketplace') {
-    throw new Error('A marketplace source only loads plugins.');
+    throw new EvaluationError(preparationErrors.marketplaceOnlyPlugins());
   }
   if (source.kind === 'local' || source.kind === 'download') {
     if (!input.executable || !command) {
-      throw new Error('A local or downloaded source requires its staged executable and command.');
+      throw new InvariantError(
+        'A local or downloaded source requires its staged executable and command.',
+      );
     }
     return { lines: executableLines(command, `${UPLOAD_DIRECTORY}/candidate.bin`), command };
   }
@@ -230,12 +221,14 @@ const sourceLines = (input: InstallPlanInput): SourceLines => {
   }
   if (target.kind === 'mcp-http' || !config.source) {
     if (input.project || input.executable) {
-      throw new Error('A remote server or setup-only evaluation installs no staged files.');
+      throw new InvariantError(
+        'A remote server or setup-only evaluation installs no staged files.',
+      );
     }
     return { lines: [] };
   }
   if (target.kind === 'plugin') {
-    throw new Error('A plugin install requires its staged project folder.');
+    throw new InvariantError('A plugin install requires its staged project folder.');
   }
   return installSourceLines(input, config.source, interfaceCommand(target));
 };

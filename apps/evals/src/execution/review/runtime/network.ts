@@ -6,6 +6,8 @@ import type { z } from 'zod';
 import { forwardedReviewModelSchema } from '../forwarding/model.schema.ts';
 import type { EvalAgent } from '@malm/eval-contracts';
 import { reviewTimeouts } from '../limits.ts';
+import { EvaluationError } from '../../errors.ts';
+import { reviewFailures } from '../errors.ts';
 
 const execute = promisify(execFile);
 
@@ -93,8 +95,6 @@ export const openReviewNetwork = async (
     return { network, close };
   } catch {
     await close();
-    throw new Error(
-      'The isolated review model network could not be prepared. Check Docker networking.',
-    );
+    throw new EvaluationError(reviewFailures.reviewNetworkUnavailable);
   }
 };

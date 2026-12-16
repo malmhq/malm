@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../../database/connection.ts';
 import {
@@ -14,7 +14,7 @@ import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts
 import { controllerReportKey } from '../actions/report.ts';
 import {
   grantControllerReportEvidenceTransfer,
-  readControllerReportJudgeFailures,
+  readControllerReportReviewFailures,
 } from '../actions/report-commit.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import type { z } from 'zod';
@@ -66,7 +66,7 @@ const readReportPage = async (
   ref: NonNullable<ReportEvidenceInput['summary']['result_pages']>,
 ) => {
   if (ref.key !== controllerReportKey(read.scope, ref.sha256, 'page')) {
-    throw new Error('Report page escaped its frozen execution.');
+    throw new InvariantError('Report page escaped its frozen execution.');
   }
   await read.transfer.grant(ref.bytes, 1);
   const page = await readControllerSavedMetadata({
@@ -81,7 +81,7 @@ const readReportPage = async (
       canonicalJson(toJsonValue(read.scope)).hash ||
     page.selection_sha256 !== read.summary.selection_sha256
   ) {
-    throw new Error('Report page differs from its frozen selection.');
+    throw new InvariantError('Report page differs from its frozen selection.');
   }
   return page;
 };
@@ -119,7 +119,7 @@ const readReportCheckpoint = async (
 ) => {
   const reference = entry.grading_revision?.checkpoint ?? indexed;
   if (!reference.key.startsWith(read.transfer.prefix + '/')) {
-    throw new Error('Trial checkpoint escaped its frozen execution.');
+    throw new InvariantError('Trial checkpoint escaped its frozen execution.');
   }
   await read.transfer.grant(reference.bytes, 1);
   const checkpoint: ReportCheckpoint = entry.grading_revision
@@ -138,7 +138,7 @@ const readReportCheckpoint = async (
         signal: read.signal,
       });
   if (checkpointDiffers(read, entry, checkpoint)) {
-    throw new Error('Report checkpoint differs from the indexed trial.');
+    throw new InvariantError('Report checkpoint differs from the indexed trial.');
   }
   return {
     checkpoint,
@@ -160,7 +160,7 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
       const loaded = await readReportCheckpoint(read, entry, entry.checkpoint);
       bytes += loaded.bytes;
       if (entry.ordinal !== selected.length || selected.length >= read.summary.result_entries) {
-        throw new Error('Report evidence differs from its selected ordinals.');
+        throw new InvariantError('Report evidence differs from its selected ordinals.');
       }
       if (bytes > read.diskBytes) {
         return false;
@@ -170,13 +170,13 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
     ref = page.next;
   }
   if (selected.length !== read.summary.result_entries) {
-    throw new Error('Report evidence is missing selected trials.');
+    throw new InvariantError('Report evidence is missing selected trials.');
   }
   return selected;
 };
 
 const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportCheckpoint[]) => {
-  const failedJudges = await readControllerReportJudgeFailures(read.pool, read.scope);
+  const failedReviews = await readControllerReportReviewFailures(read.pool, read.scope);
   for (const [ordinal, checkpoint] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
     await stageCapturedFiles({
@@ -192,7 +192,7 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportChe
       mode: 0o444,
     });
     const trialId = 'source' in checkpoint ? checkpoint.attempt.trial_id : checkpoint.trial_id;
-    if (failedJudges.has(trialId)) {
+    if (failedReviews.has(trialId)) {
       await writeFile(join(target, 'judge-failed'), '', { flag: 'wx', mode: 0o444 });
     }
   }

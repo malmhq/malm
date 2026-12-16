@@ -40,7 +40,8 @@ export type SubmissionRequest = {
   };
 };
 
-const staleInputs = (message: string) => new ApiError(409, 'EVALUATION_INPUTS_STALE', message);
+const staleInputs = (message: string) =>
+  new ApiError({ status: 409, code: 'EVALUATION_INPUTS_STALE', message });
 
 const submissionHash = (body: SubmissionBody) =>
   canonicalJson(
@@ -61,7 +62,7 @@ const readDefinition = (tenant: TenantTransaction, evaluationId: string) =>
       .from(evaluations)
       .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, evaluationId)));
     if (!result.length) {
-      throw new ApiError(404, 'NOT_FOUND', 'Evaluation not found.');
+      throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
     }
     return definitionRowSchema.parse(result[0]);
   });
@@ -87,7 +88,12 @@ const requireAdmissible = async (request: SubmissionRequest, definition: Definit
   );
   const blockers = credentialBlockers;
   if (blockers[0]) {
-    throw new ApiError(409, blockers[0].code, blockers[0].message, { hint: blockers[0].hint });
+    throw new ApiError({
+      status: 409,
+      code: blockers[0].code,
+      message: blockers[0].message,
+      hint: blockers[0].hint,
+    });
   }
 };
 
@@ -118,11 +124,11 @@ const selectTrials = (
   try {
     selection = sealTrialSelection(config, requested);
   } catch {
-    throw new ApiError(
-      400,
-      'EXECUTION_SELECTION_INVALID',
-      'Select unique trials from the saved evaluation within its metadata allowance.',
-    );
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_SELECTION_INVALID',
+      message: 'Select unique trials from the saved evaluation within its metadata allowance.',
+    });
   }
   const trials =
     selection.count > 64
@@ -180,7 +186,10 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
       options?.localPlanSecrets === true,
     );
     if (changedCredentials[0]) {
-      throw new ApiError(409, changedCredentials[0].code, changedCredentials[0].message, {
+      throw new ApiError({
+        status: 409,
+        code: changedCredentials[0].code,
+        message: changedCredentials[0].message,
         hint: changedCredentials[0].hint,
       });
     }

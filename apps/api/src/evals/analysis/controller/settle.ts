@@ -7,6 +7,7 @@ import { analysisPrefix } from '../artifacts.ts';
 import { publishAnalysisOutput } from './output.ts';
 import type { AnalystResult } from './launch.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
+import { InvariantError } from '@malm/contracts';
 
 type AnalysisManifest = z.infer<typeof analysisCheckpointSchema>;
 
@@ -41,7 +42,9 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
     !outputDirectoryOwned(job.directory, output.directory) ||
     !manifestMatchesGrant(job, observed, manifest)
   ) {
-    throw new Error('Analysis output differs from the granted input and source identities.');
+    throw new InvariantError(
+      'Analysis output differs from the granted input and source identities.',
+    );
   }
   const ref = await publishAnalysisOutput({
     store: job.store,

@@ -20,11 +20,11 @@ import type { z } from 'zod';
 import type { ObjectStore } from '@malm/object-storage';
 
 const denied = () =>
-  new ApiError(
-    409,
-    'PUBLICATION_UNSAFE',
-    'Publication content must be reviewed and secret checked.',
-  );
+  new ApiError({
+    status: 409,
+    code: 'PUBLICATION_UNSAFE',
+    message: 'Publication content must be reviewed and secret checked.',
+  });
 export const checkPublicContent = (body: Buffer, secrets: string[]) => {
   const text = body.toString('utf8');
   if (

@@ -1,23 +1,23 @@
-import { judgeBaselineProjection } from '../judging/validate.ts';
+import { reviewBaselineProjection } from '../judging/validate.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { z } from 'zod';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { workerSavedCheckpointSchema } from '../rerun/checkpoint.schema.ts';
 import type {
   gradeWorkRequestSchema,
   renderWorkRequestSchema,
-  judgeWorkRequestSchema,
+  reviewWorkRequestSchema,
 } from '../execution.schema.ts';
 import type { workerGradeCheckpointSchema } from './checkpoint.schema.ts';
 
 type GradeManifest = z.infer<typeof workerGradeCheckpointSchema>;
 type SavedBaseline = z.infer<typeof workerSavedCheckpointSchema>;
 type GradeRequest = z.infer<
-  typeof gradeWorkRequestSchema | typeof renderWorkRequestSchema | typeof judgeWorkRequestSchema
+  typeof gradeWorkRequestSchema | typeof renderWorkRequestSchema | typeof reviewWorkRequestSchema
 >;
 
 const rejectBaseline = (): never => {
-  throw new Error('Grading checkpoint differs from its accepted saved evidence.');
+  throw new InvariantError('Grading checkpoint differs from its accepted saved evidence.');
 };
 
 const sameIdentity = (manifest: GradeManifest, baseline: SavedBaseline) =>
@@ -196,7 +196,7 @@ export const validateGradeBaseline = (
   request: GradeRequest,
 ): void => {
   if (request.action === 'judge') {
-    const projected = judgeBaselineProjection(manifest, baseline, request);
+    const projected = reviewBaselineProjection(manifest, baseline, request);
     validateGradeBaseline(projected.manifest, baseline, projected.request);
     return;
   }

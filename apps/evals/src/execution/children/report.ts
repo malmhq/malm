@@ -11,10 +11,16 @@ import { renderControllerReport } from '../../results/html/render-controller-rep
 import { localRuntimeScope } from './bounded-scope.ts';
 import { isCredentialFreeLocal } from './child-profile.ts';
 import { renderInteractiveControllerReport } from '../../results/interactive/interactive-report.ts';
+import { EvaluationError } from '../errors.ts';
+import { childFailures } from './errors.ts';
 
 try {
   if (!isCredentialFreeLocal(Object.keys(process.env))) {
-    throw new Error('Offline reporting requires its credential-free profile.');
+    throw new EvaluationError(
+      childFailures.credentialFreeRuntimeRequired(
+        'Offline reporting requires its credential-free profile.',
+      ),
+    );
   }
   const limits = await localRuntimeScope();
   const text = await readBoundedStdin(1024 ** 2, 'Report metadata exceeds its allowance.');
@@ -22,12 +28,12 @@ try {
   const output = await renderControllerReport(input.summary);
   const bytes = Buffer.from(output);
   if (bytes.length > 128 * 1024) {
-    throw new Error('Parent summary exceeds its metadata allowance.');
+    throw new EvaluationError(childFailures.parentSummaryOversized);
   }
   const path = join(input.directory, 'report.html');
   await atomicFile(path, output, true);
   if (sha256(await readFile(path)) !== sha256(bytes)) {
-    throw new Error('Saved summary changed.');
+    throw new EvaluationError(childFailures.savedSummaryChanged);
   }
   let interactive;
   if (input.interactive) {

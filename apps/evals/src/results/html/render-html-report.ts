@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { readFile } from 'node:fs/promises';
 import type { EvaluationResults } from '../read-results.ts';
 import { escapeHtml as html, type ReportExecution } from './state/html-format.ts';
@@ -57,13 +59,11 @@ const loadAssets = async (execution: ReportExecution) => {
 
 const singleExecution = (results: EvaluationResults): ReportExecution => {
   if (results.executions.length !== 1 || results.selection.scenario || results.selection.trial) {
-    throw new Error(
-      'HTML generation requires one complete saved execution. Select its execution ID without a scenario filter.',
-    );
+    throw new EvaluationError(resultsErrors.htmlNeedsCompleteExecution());
   }
   const [execution] = results.executions;
   if (!execution) {
-    throw new Error('No saved execution is available for this report.');
+    throw new EvaluationError(resultsErrors.noSavedExecution());
   }
   return execution;
 };

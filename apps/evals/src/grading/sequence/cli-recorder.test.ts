@@ -21,7 +21,7 @@ const gradeRecorded = (
   stripOrdering: boolean,
 ) =>
   gradeTrial({
-    runId: 'run',
+    executionId: 'run',
     trialId: 'trial',
     scenario,
     observations: gradingObservationsSchema.parse({
@@ -108,7 +108,7 @@ test('CLI reader retains start and completion from recorder metadata', async () 
       ],
     });
     const result = gradeTrial({
-      runId: 'run',
+      executionId: 'run',
       trialId: 'trial',
       scenario,
       observations: gradingObservationsSchema.parse({
@@ -137,7 +137,7 @@ test('CLI reader retains start and completion from recorder metadata', async () 
     await writeJson(root, metadataPath, legacy);
     const older = await readCliInvocations(root, 'cli', { command: 'example', active: false });
     const oldResult = gradeTrial({
-      runId: 'run',
+      executionId: 'run',
       trialId: 'trial',
       scenario,
       observations: gradingObservationsSchema.parse({

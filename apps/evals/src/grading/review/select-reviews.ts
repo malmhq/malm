@@ -1,5 +1,7 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { gradingErrors } from '../errors.ts';
 import type { TrialRecord } from '@malm/eval-contracts';
-import { findEvalRun } from '../../storage/execution-storage.ts';
+import { findEvalExecution } from '../../storage/execution-storage.ts';
 import { readTrialRecords } from '../../storage/trial-storage.ts';
 import type { ReviewSelectionOptions } from './review-options.schema.ts';
 import { selectReviewers } from './reviewer-policy.ts';
@@ -7,11 +9,11 @@ import { selectReviewers } from './reviewer-policy.ts';
 /** Keep the requested trials, rejecting duplicates and unknown ids; no request keeps all. */
 const selectTrials = (allTrials: TrialRecord[], ids: string[] | undefined) => {
   if (ids && new Set(ids).size !== ids.length) {
-    throw new Error('Select each saved trial only once.');
+    throw new EvaluationError(gradingErrors.trialSelectedTwice());
   }
   for (const id of ids ?? []) {
     if (!allTrials.some((trial) => trial.trial_id === id)) {
-      throw new Error(`Trial ${id} is not recorded in this execution.`);
+      throw new EvaluationError(gradingErrors.trialNotInExecution(id));
     }
   }
   return allTrials.filter((trial) => !ids || ids.includes(trial.trial_id));
@@ -22,9 +24,9 @@ export const selectSavedReviews = async (
   executionId: string,
   options: ReviewSelectionOptions = {},
 ) => {
-  const execution = await findEvalRun(executionId);
+  const execution = await findEvalExecution(executionId);
   if (execution.record.status === 'running') {
-    throw new Error('Wait until the saved execution has finalized before reviewing its evidence.');
+    throw new EvaluationError(gradingErrors.executionNotFinalized());
   }
   const config = options.config ?? {
     ...execution.record.config,
@@ -37,17 +39,17 @@ export const selectSavedReviews = async (
       trial.status === 'queued' ||
       trial.status === 'running'
     ) {
-      throw new Error(`Trial ${trial.trial_id} is active or belongs to another execution.`);
+      throw new EvaluationError(gradingErrors.trialActiveOrOtherExecution(trial.trial_id));
     }
     const scenario = execution.record.config.scenarios.find(
       (item) => item.id === trial.scenario_id,
     );
     if (!scenario) {
-      throw new Error(`The saved scenario for ${trial.trial_id} is missing.`);
+      throw new EvaluationError(gradingErrors.savedScenarioMissingForTrial(trial.trial_id));
     }
     const task = execution.record.config.agents.trials[trial.coding_agent_index];
     if (!task) {
-      throw new Error(`The saved task agent for ${trial.trial_id} is missing.`);
+      throw new EvaluationError(gradingErrors.savedTaskAgentMissing(trial.trial_id));
     }
     const reviewers = selectReviewers(config, task, options);
     return (scenario.expectations ?? [])
@@ -55,7 +57,7 @@ export const selectSavedReviews = async (
       .map((expectation) => ({ trial, expectation, reviewers }));
   });
   if (!reviews.length) {
-    throw new Error('No saved review expectations match this selection.');
+    throw new EvaluationError(gradingErrors.noExpectationsMatch());
   }
   return {
     ...execution,

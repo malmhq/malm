@@ -9,6 +9,7 @@ import { publisherConfigSchema } from './runtime.schema.ts';
 
 import { loadSecretCipher } from '../../../secrets/encryption.ts';
 import { publisherLogger } from '../../../observability/logger.ts';
+import { InvariantError } from '@malm/contracts';
 const config = publisherConfigSchema.parse(process.env);
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
@@ -101,7 +102,7 @@ try {
     tick();
     timer = setInterval(tick, 30000);
   } else {
-    throw new Error('Publisher accepts only --preflight or no arguments.');
+    throw new InvariantError('Publisher accepts only --preflight or no arguments.');
   }
 } catch (error) {
   await close();

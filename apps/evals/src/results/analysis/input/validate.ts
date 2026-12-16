@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { resultsErrors } from '../../errors.ts';
 import { type RuntimeValue } from '@malm/contracts';
 import {
   analystOutputSchema,
@@ -12,7 +14,7 @@ import { analysisHash } from '../settings.ts';
 
 const unique = (values: string[], label: string) => {
   if (new Set(values).size !== values.length) {
-    throw new Error(`Duplicate ${label}.`);
+    throw new EvaluationError(resultsErrors.duplicateLabel(label));
   }
 };
 
@@ -27,13 +29,13 @@ const validateFindingEvidence = (finding: Finding, catalog: Catalog) => {
     catalog.evidence.find((entry) => entry.id === id),
   );
   if (evidence.some((entry) => !entry || !finding.trial_ids.includes(entry.trial_id))) {
-    throw new Error('A finding references missing or out-of-scope evidence.');
+    throw new EvaluationError(resultsErrors.findingEvidenceOutOfScope());
   }
   if (evidence.every((entry) => entry?.kind === 'result')) {
-    throw new Error('Outcome-only summaries are not insights; cite specific behavior.');
+    throw new EvaluationError(resultsErrors.outcomeOnlySummary());
   }
   if (!evidence.some((entry) => entry?.support === finding.support)) {
-    throw new Error('The claimed support is not present in the cited evidence.');
+    throw new EvaluationError(resultsErrors.supportNotInEvidence());
   }
   return evidence;
 };
@@ -42,27 +44,25 @@ const validateFindingFacts = (finding: Finding, catalog: Catalog) => {
   for (const id of finding.fact_ids) {
     const fact = catalog.facts.find((entry) => entry.id === id);
     if (!fact || JSON.stringify([...finding.trial_ids].sort()) !== JSON.stringify(fact.trial_ids)) {
-      throw new Error('A finding references a missing fact or the wrong numerical scope.');
+      throw new EvaluationError(resultsErrors.findingFactScopeWrong());
     }
   }
 };
 
 const validateFinding = (finding: Finding, catalog: Catalog) => {
   if (genericTitle.test(finding.title.trim())) {
-    throw new Error(
-      'A finding must name a specific observed behavior, not summarize execution status.',
-    );
+    throw new EvaluationError(resultsErrors.findingNotSpecific());
   }
   unique(finding.trial_ids, 'trial reference');
   unique(finding.evidence_ids, 'evidence reference');
   unique(finding.fact_ids, 'fact reference');
   if (finding.trial_ids.some((id) => !catalog.trial_ids.includes(id))) {
-    throw new Error('A finding references an unknown trial.');
+    throw new EvaluationError(resultsErrors.findingUnknownTrial());
   }
   const evidence = validateFindingEvidence(finding, catalog);
   validateFindingFacts(finding, catalog);
   if (finding.trial_ids.some((id) => !evidence.some((entry) => entry?.trial_id === id))) {
-    throw new Error('Every supporting trial needs cited evidence.');
+    throw new EvaluationError(resultsErrors.supportingTrialNeedsEvidence());
   }
 };
 
@@ -85,7 +85,7 @@ export const validateAnalysis = (value: RuntimeValue, catalog: Catalog) => {
     if (
       recommendation.finding_ids.some((id) => !output.findings.some((finding) => finding.id === id))
     ) {
-      throw new Error('A recommendation references an unknown finding.');
+      throw new EvaluationError(resultsErrors.recommendationUnknownFinding());
     }
   }
   return output;
@@ -110,7 +110,7 @@ export const finalizeAnalysis = (
             finding.evidence_ids.map((id) => {
               const evidence = catalog.evidence.find((entry) => entry.id === id);
               if (!evidence) {
-                throw new Error('A finding references missing evidence.');
+                throw new EvaluationError(resultsErrors.findingEvidenceMissing());
               }
               return evidence.trial_id;
             }),

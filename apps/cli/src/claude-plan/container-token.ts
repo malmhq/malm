@@ -1,7 +1,8 @@
 import { constants } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { chmod, mkdir, open, stat } from 'node:fs/promises';
-import { CliError } from '../errors.ts';
+import { errorCode } from '@malm/os-compat';
+import { CliError, cliErrors } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
 import {
@@ -142,11 +143,15 @@ const checkTokenFile = (info: Stats, path: string) => {
 
 /** Whether this machine has a saved plan token to deliver; its value is never read here. */
 export const tokenFileExists = async (profile: string): Promise<boolean> => {
+  const path = claudePlanContainerTokenPath(profile);
   try {
-    const info = await stat(claudePlanContainerTokenPath(profile));
+    const info = await stat(path);
     return info.isFile() && info.size > 0 && info.size <= 4096;
-  } catch {
-    return false;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return false;
+    }
+    throw cliErrors.planLoginUnreadable(path, errorCode(error));
   }
 };
 

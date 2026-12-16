@@ -12,13 +12,13 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { packageJudgeEvidence } from '../evidence/review/package-evidence.ts';
-import { createJudgeFixture } from './review.fixture.ts';
+import { packageReviewEvidence } from '../evidence/review/package-evidence.ts';
+import { createReviewFixture } from './review.fixture.ts';
 
 test('snapshot inventory preserves capture gaps, sanitizes path metadata and refuses debrief aliases', async () => {
   const root = await mkdtemp(join(tmpdir(), 'review-evidence-'));
   try {
-    const fixture = await createJudgeFixture(join(root, 'home'));
+    const fixture = await createReviewFixture(join(root, 'home'));
     const trialId = 'scenario-0-coding-agent-0-repeat-1';
     const task = join(fixture.directory, 'evidence/harbor/invoice-case-0/steps/task');
     await writeFile(join(task, 'agent/dump-known-secret.txt'), 'known-secret');
@@ -53,7 +53,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
     await truncate(join(task, 'artifacts/oversized.bin'), 64 * 1024 * 1024 + 1);
     await rm(join(task, 'agent/trajectory.json'));
     await rm(join(task, 'artifacts/manifest.json'));
-    const snapshot = await packageJudgeEvidence({
+    const snapshot = await packageReviewEvidence({
       runDirectory: fixture.directory,
       snapshotDirectory: join(root, 'snapshot'),
       trialId,
@@ -137,7 +137,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
       task,
       'dir',
     );
-    const alias = await packageJudgeEvidence({
+    const alias = await packageReviewEvidence({
       runDirectory: fixture.directory,
       snapshotDirectory: join(root, 'alias'),
       trialId,
@@ -154,7 +154,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
     await mkdir(existing);
     await writeFile(join(existing, 'keep'), 'original snapshot');
     await expect(
-      packageJudgeEvidence({
+      packageReviewEvidence({
         runDirectory: fixture.directory,
         snapshotDirectory: existing,
         trialId,

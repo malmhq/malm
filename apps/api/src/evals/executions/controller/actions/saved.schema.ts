@@ -11,7 +11,7 @@ import {
 export const controllerSavedCandidateSchema = controllerActionClaimSchema.extend({
   resources: executionResourcesSchema,
 });
-export const automaticJudgeCandidateSchema = controllerActionClaimSchema.extend({
+export const automaticReviewCandidateSchema = controllerActionClaimSchema.extend({
   trial_id: z.string().min(1).max(120),
 });
 

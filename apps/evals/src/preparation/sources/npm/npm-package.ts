@@ -1,9 +1,11 @@
+import { EvaluationError } from '../../../execution/errors.ts';
+import { sourceErrors } from '../../source-errors.ts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import { execFile } from 'node:child_process';
 import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { packResultSchema } from './npm-package.schema.ts';
-import { parseJson } from '@malm/contracts';
 import type { EvalConfig } from '@malm/eval-contracts';
 import { isWindows, npmCommand } from '@malm/os-compat';
 
@@ -15,7 +17,7 @@ export const packNpmPackage = async (input: {
   config: EvalConfig;
 }) => {
   if (input.config.source?.kind !== 'npm') {
-    throw new Error('Expected an npm registry source.');
+    throw new InvariantError('Expected an npm registry source.');
   }
   const source = input.config.source;
   let output: string;
@@ -41,17 +43,13 @@ export const packNpmPackage = async (input: {
     );
     output = result.stdout;
   } catch {
-    throw new Error(
-      `Could not download public npm package ${source.package}@${source.version}. Check the package name, exact published version and network access, then retry setup. Private registries are not supported by this source handler.`,
-    );
+    throw new EvaluationError(sourceErrors.npmDownloadFailed(source.package, source.version));
   }
   let filename: string;
   try {
     filename = packResultSchema.parse(parseJson(output))[0].filename;
   } catch {
-    throw new Error(
-      'npm pack did not return one valid archive filename. Check the installed npm version and retry setup. No candidate was prepared.',
-    );
+    throw new EvaluationError(sourceErrors.npmPackInvalid());
   }
   await rename(
     join(input.preparationDirectory, filename),

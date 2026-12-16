@@ -1,3 +1,5 @@
+import { EvaluationError } from '../../execution/errors.ts';
+import { resultsErrors } from '../errors.ts';
 import { access, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +18,7 @@ const buildId = PUPPETEER_REVISIONS['chrome-headless-shell'];
 export const ensurePdfBrowser = async (): Promise<string> => {
   const platform = detectBrowserPlatform();
   if (!platform) {
-    throw new Error('PDF export does not support this operating system or CPU architecture.');
+    throw new EvaluationError(resultsErrors.pdfPlatformUnsupported());
   }
 
   const cacheDir = join(

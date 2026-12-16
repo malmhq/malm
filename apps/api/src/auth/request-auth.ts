@@ -4,6 +4,7 @@ import { ApiError, type ActorPrincipal } from '@malm/contracts';
 import { routeAccessSchema } from '../request-handling/request.schema.ts';
 import type { RequestContext } from '../request-handling/request-context.ts';
 import { CLI_ACCESS_TOKEN_PREFIX, isBuiltInCliCredential } from './built-in/cli-token-prefix.ts';
+import { orgAuthRequired } from './auth-errors.ts';
 
 /** Public routes that carry no Malm credential; each sets its own caching below. */
 const unauthenticatedAccess = new Set([
@@ -25,21 +26,13 @@ const isCliToken = (secret: string, oauth: boolean) => {
   // Every other presentation of a built-in credential is refused above or
   // below: the kind header and the token prefix must agree.
   if (builtInCredential && !builtInCliToken) {
-    throw new ApiError(
-      401,
-      'ORG_AUTH_REQUIRED',
-      'This API does not accept built-in CLI login tokens.',
-    );
+    throw orgAuthRequired('This API does not accept built-in CLI login tokens.');
   }
   if (oauth && !builtInCliToken) {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'OAuth login is unavailable for this API.');
+    throw orgAuthRequired('OAuth login is unavailable for this API.');
   }
   if (!builtInCliToken && !builtInKey) {
-    throw new ApiError(
-      401,
-      'ORG_AUTH_REQUIRED',
-      'This API accepts only malm_ organization API keys.',
-    );
+    throw orgAuthRequired('This API accepts only malm_ organization API keys.');
   }
   return builtInCliToken;
 };
@@ -48,11 +41,11 @@ const isCliToken = (secret: string, oauth: boolean) => {
 const presentedCredential = (headers: IncomingHttpHeaders) => {
   const bearer = headers.authorization;
   if (!bearer || !/^Bearer [^\s]+$/u.test(bearer)) {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'An organization API key is required.');
+    throw orgAuthRequired();
   }
   const kind = headers['malm-credential-type'];
   if (kind !== undefined && kind !== 'oauth') {
-    throw new ApiError(401, 'ORG_AUTH_REQUIRED', 'OAuth login is unavailable for this API.');
+    throw orgAuthRequired('OAuth login is unavailable for this API.');
   }
   const secret = bearer.slice(7);
   return { secret, cliToken: isCliToken(secret, kind === 'oauth') };
@@ -69,7 +62,7 @@ export const authenticateRequests = (
 ) => {
   publicApi.addHook('onRequest', async (request, reply) => {
     if (!request.routeOptions.url) {
-      throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+      throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
     }
     if (unauthenticatedAccess.has(routeAccessSchema.parse(request.routeOptions.config).access)) {
       reply.header('Cache-Control', 'no-store');

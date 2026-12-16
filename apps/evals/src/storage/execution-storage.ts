@@ -1,9 +1,12 @@
+import { EvaluationError, describeExecutionError, evalErrors } from '../execution/errors.ts';
+import { storageErrors } from './errors.ts';
+import { InvariantError, parseJson } from '@malm/contracts';
 import {
   type EvalAuthMethod,
   type EvalConfig,
   type PreparedEvalCandidate,
   runRecordSchema,
-  type EvalRunRecord,
+  type EvalExecutionRecord,
   type ReviewerConfiguration,
   type TrialRecord,
 } from '@malm/eval-contracts';
@@ -13,13 +16,11 @@ import { mkdir, readFile, readdir, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { parseJson } from '@malm/contracts';
 
-import { describeExecutionError, evalErrors, EvaluationError } from '../execution/errors.ts';
 import type { z } from 'zod';
 import { preallocatedDirectorySchema, type DirectoryCreation } from './execution-storage.schema.ts';
 import { atomicFile, durableDirectory, syncDirectory } from './io/atomic-file.ts';
-export type { EvalRunRecord } from '@malm/eval-contracts';
+export type { EvalExecutionRecord } from '@malm/eval-contracts';
 
 export const evaluationRoot = (evaluationId: string): string => {
   if (
@@ -28,14 +29,15 @@ export const evaluationRoot = (evaluationId: string): string => {
     evaluationId === '..' ||
     /[/\\\0]/u.test(evaluationId)
   ) {
-    throw new Error(
-      'Evaluation ID must be one folder name without slashes or control characters. Correct evaluation_id in eval.json before accessing evaluation storage.',
-    );
+    throw new EvaluationError(storageErrors.evaluationIdInvalid());
   }
   return join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations', evaluationId);
 };
 
-export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise<void> => {
+export const saveExecutionRecord = async (
+  path: string,
+  value: EvalExecutionRecord,
+): Promise<void> => {
   const parsed = runRecordSchema.parse(value);
   const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
@@ -46,7 +48,7 @@ export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise
   if (previous) {
     const saved = runRecordSchema.parse(parseJson(previous));
     if (saved.redaction_sha256?.some((hash) => !parsed.redaction_sha256?.includes(hash))) {
-      throw new Error('Execution redaction fingerprints cannot be removed.');
+      throw new InvariantError('Execution redaction fingerprints cannot be removed.');
     }
     const immutable = [
       'execution_id',
@@ -60,19 +62,17 @@ export const saveRunRecord = async (path: string, value: EvalRunRecord): Promise
       'created_at',
     ] as const;
     if (immutable.some((key) => !isDeepStrictEqual(saved[key], parsed[key]))) {
-      throw new Error(
-        'Execution inputs are immutable. Start a new execution for a different configuration, candidate or trial matrix.',
-      );
+      throw new EvaluationError(storageErrors.executionInputsImmutable());
     }
   }
   await atomicFile(path, `${JSON.stringify(parsed, null, 2)}\n`, true);
 };
 
-type CreateEvalRunInput = {
+type CreateEvalExecutionInput = {
   config: EvalConfig;
   candidate: PreparedEvalCandidate;
   authMethod?: EvalAuthMethod;
-  trials?: EvalRunRecord['trials'];
+  trials?: EvalExecutionRecord['trials'];
   reviewerConfig?: ReviewerConfiguration;
   assignment?: {
     execution_id: string;
@@ -113,9 +113,7 @@ const claimPreallocatedDirectory = async (
   try {
     const actual = await folder.stat({ bigint: true });
     if (!(await isVerifiedEmptyFilesystem(actual, identity, directory))) {
-      throw new Error(
-        'Preallocated execution directory must be the verified private empty filesystem.',
-      );
+      throw new EvaluationError(storageErrors.preallocatedDirectoryNotVerified());
     }
     // An exclusive child claims this empty filesystem before any execution record is written.
     await mkdir(join(directory, 'execution'), { mode: 0o700 });
@@ -125,7 +123,7 @@ const claimPreallocatedDirectory = async (
   }
 };
 
-const createRunDirectories = async (
+const createExecutionDirectories = async (
   directory: string,
   harborDirectory: string,
   executionId: string,
@@ -150,7 +148,11 @@ const createRunDirectories = async (
   }
 };
 
-const newRunRecord = (input: CreateEvalRunInput, executionId: string, harborDirectory: string) =>
+const newExecutionRecord = (
+  input: CreateEvalExecutionInput,
+  executionId: string,
+  harborDirectory: string,
+) =>
   runRecordSchema.parse({
     execution_id: executionId,
     evaluation_id: input.config.evaluation_id,
@@ -168,15 +170,15 @@ const newRunRecord = (input: CreateEvalRunInput, executionId: string, harborDire
     harbor_directory: harborDirectory,
   });
 
-const newExecutionId = (input: CreateEvalRunInput) =>
+const newExecutionId = (input: CreateEvalExecutionInput) =>
   runRecordSchema.shape.execution_id.parse(
     input.assignment?.execution_id ??
       `eval-${new Date().toISOString().replaceAll(/[:.]/gu, '').replace('Z', '')}-${randomUUID().slice(0, 8)}`,
   );
 
-const prepareRunDirectory = async (directory: string, input: CreateEvalRunInput) => {
+const prepareExecutionDirectory = async (directory: string, input: CreateEvalExecutionInput) => {
   if (!isAbsolute(directory)) {
-    throw new Error('Execution workspace must be an absolute path.');
+    throw new InvariantError('Execution workspace must be an absolute path.');
   }
   await durableDirectory(dirname(directory));
   if (input.assignment?.preallocated_directory) {
@@ -187,20 +189,20 @@ const prepareRunDirectory = async (directory: string, input: CreateEvalRunInput)
   await syncDirectory(dirname(directory));
 };
 
-export const createEvalRun = async (
-  input: CreateEvalRunInput,
-): Promise<{ directory: string; record: EvalRunRecord }> => {
+export const createEvalExecution = async (
+  input: CreateEvalExecutionInput,
+): Promise<{ directory: string; record: EvalExecutionRecord }> => {
   const executionId = newExecutionId(input);
   const directory =
     input.assignment?.directory ??
     join(evaluationRoot(input.config.evaluation_id), 'executions', executionId);
-  await prepareRunDirectory(directory, input);
+  await prepareExecutionDirectory(directory, input);
   // Execution inputs stay separate from evidence written directly by Harbor and Docker.
   const harborDirectory = join(directory, 'evidence', 'harbor');
-  await createRunDirectories(directory, harborDirectory, executionId);
-  const record = newRunRecord(input, executionId, harborDirectory);
+  await createExecutionDirectories(directory, harborDirectory, executionId);
+  const record = newExecutionRecord(input, executionId, harborDirectory);
   try {
-    await saveRunRecord(join(directory, 'execution.json'), record);
+    await saveExecutionRecord(join(directory, 'execution.json'), record);
   } catch (error) {
     const fallback = evalErrors.runRecordCreationFailed(executionId, directory);
     throw new EvaluationError(
@@ -210,34 +212,32 @@ export const createEvalRun = async (
   return { directory, record };
 };
 
-export const readRunRecord = async (directory: string): Promise<EvalRunRecord> => {
+export const readExecutionRecord = async (directory: string): Promise<EvalExecutionRecord> => {
   const path = join(directory, 'execution.json');
   const source = await readFile(path, 'utf8');
   try {
     return runRecordSchema.parse(parseJson(source));
   } catch {
-    throw new Error(
-      `Execution record ${path} is invalid JSON or does not match the current execution schema. Preserve the file for diagnosis; do not overwrite historical results by rerunning setup.`,
-    );
+    throw new EvaluationError(storageErrors.executionRecordInvalid(path));
   }
 };
 
-export const finishEvalRun = async (
+export const finishEvalExecution = async (
   directory: string,
-  record: EvalRunRecord,
-  result: Pick<EvalRunRecord, 'status' | 'failure'>,
-): Promise<EvalRunRecord> => {
-  const completed: EvalRunRecord = {
+  record: EvalExecutionRecord,
+  result: Pick<EvalExecutionRecord, 'status' | 'failure'>,
+): Promise<EvalExecutionRecord> => {
+  const completed: EvalExecutionRecord = {
     ...record,
     ...result,
     finished_at: new Date().toISOString(),
   };
-  await saveRunRecord(join(directory, 'execution.json'), completed);
+  await saveExecutionRecord(join(directory, 'execution.json'), completed);
   return completed;
 };
 
-const readStoredRun = async (directory: string, evaluationId: string) => {
-  const record = await readRunRecord(directory).catch((error: NodeJS.ErrnoException) => {
+const readStoredExecution = async (directory: string, evaluationId: string) => {
+  const record = await readExecutionRecord(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
       return null;
     }
@@ -247,15 +247,15 @@ const readStoredRun = async (directory: string, evaluationId: string) => {
     return null;
   }
   if (record.execution_id !== basename(directory) || record.evaluation_id !== evaluationId) {
-    throw new Error('Saved execution identity does not match its storage location.');
+    throw new EvaluationError(storageErrors.executionIdentityMismatch());
   }
   return { directory, record };
 };
 
 /** Locate one retained run without requiring its original workspace. */
-export const findEvalRun = async (executionId: string) => {
+export const findEvalExecution = async (executionId: string) => {
   if (!runRecordSchema.shape.execution_id.safeParse(executionId).success) {
-    throw new Error('Use an exact saved execution ID.');
+    throw new EvaluationError(storageErrors.executionIdNotExact());
   }
   const root = join(process.env['MALM_HOME'] ?? join(homedir(), '.malm'), 'evaluations');
   const entries = await readdir(root, { withFileTypes: true }).catch(
@@ -268,7 +268,7 @@ export const findEvalRun = async (executionId: string) => {
   );
   const matches = [];
   for (const entry of entries.filter((entry) => entry.isDirectory())) {
-    const found = await readStoredRun(
+    const found = await readStoredExecution(
       join(root, entry.name, 'executions', executionId),
       entry.name,
     );
@@ -278,10 +278,10 @@ export const findEvalRun = async (executionId: string) => {
   }
   const match = matches[0];
   if (matches.length !== 1 || !match) {
-    throw new Error(
+    throw new EvaluationError(
       matches.length
-        ? 'Execution ID matches multiple evaluations.'
-        : `Execution ${executionId} was not found.`,
+        ? storageErrors.executionIdAmbiguous()
+        : storageErrors.executionNotFound(executionId),
     );
   }
   return match;
