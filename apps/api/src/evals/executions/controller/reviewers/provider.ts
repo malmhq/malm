@@ -18,6 +18,7 @@ import {
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
+import { controllerLogger } from '../../../../observability/logger.ts';
 import { sandboxProviderUnreachable } from '../sandbox/provider-errors.ts';
 
 const providerReviewRecord = 'provider-review.json';
@@ -63,14 +64,12 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
         'The sandbox provider did not confirm the kill; retry the requeue.',
       );
     }
-    console.log(
-      JSON.stringify({
-        event: 'controller_sandboxes_stopped_by_label',
-        provider: record.provider,
-        labels: record.labels,
-        stopped: found !== null,
-      }),
-    );
+    controllerLogger.info({
+      event: 'controller_sandboxes_stopped_by_label',
+      provider: record.provider,
+      labels: record.labels,
+      stopped: found !== null,
+    });
     await removeProviderKeyFile(config, record.key_file);
   }
 };

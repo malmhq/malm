@@ -1,22 +1,16 @@
-import { writeSync } from 'node:fs';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { createTelemetry } from '../../../observability/telemetry.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
+import { controllerPhaseDuration, meter } from '../../../observability/instruments.ts';
+import type { ControllerLoop } from './loop-state.ts';
 
-export const controllerTelemetry = createTelemetry({ serviceName: 'malm-execution-controller' });
+export const controllerTelemetry = createTelemetry({
+  serviceName: 'malm-execution-controller',
+  logger: controllerLogger,
+});
 type Phase =
   'runtime' | 'stop' | 'capture_queue' | 'collection' | 'upload' | 'verification' | 'release';
-const bounds = [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300, 900];
-const phases = new Map<string, { count: number; sum: number; buckets: number[] }>();
 const agents = new Map<string, 'task' | 'debrief'>();
-let failures = 0;
-
-const safe = (work: () => void) => {
-  try {
-    work();
-  } catch {
-    failures++;
-  }
-};
 
 export const observeControllerPhase = (
   phase: Phase,
@@ -26,35 +20,21 @@ export const observeControllerPhase = (
     outcome = 'completed',
   }: { scope?: ControllerScope | undefined; outcome?: 'completed' | 'failed' } = {},
 ) => {
-  safe(() => {
-    const key = `phase="${phase}",outcome="${outcome}"`;
-    const value = phases.get(key) ?? { count: 0, sum: 0, buckets: bounds.map(() => 0) };
-    value.count++;
-    value.sum += seconds;
-    bounds.forEach((bound, index) => {
-      if (seconds <= bound) {
-        value.buckets[index] = (value.buckets[index] ?? 0) + 1;
-      }
-    });
-    phases.set(key, value);
-    writeSync(
-      process.stderr.fd,
-      JSON.stringify({
-        event: 'controller_phase_finished',
-        timestamp: new Date().toISOString(),
-        phase,
-        outcome,
-        duration_ms: seconds * 1000,
-        ...(scope
-          ? {
-              execution_id: scope.execution_id,
-              request_id: scope.request_id,
-              trial_id: scope.trial_id,
-              attempt: scope.attempt,
-            }
-          : {}),
-      }) + '\n',
-    );
+  controllerPhaseDuration.record(seconds, { phase, outcome });
+  controllerLogger.info({
+    event: 'controller_phase_finished',
+    phase,
+    outcome,
+    duration_ms: seconds * 1000,
+    ...(scope
+      ? {
+          organization_id: scope.org_id,
+          execution_id: scope.execution_id,
+          request_id: scope.request_id,
+          trial_id: scope.trial_id,
+          attempt: scope.attempt,
+        }
+      : {}),
   });
 };
 
@@ -82,52 +62,76 @@ export const observeControllerAgent = (
   phase: 'task' | 'debrief',
   active: boolean,
 ) => {
-  safe(() => {
-    const key = `${scope.execution_id}/${scope.trial_id}/${String(scope.attempt)}`;
-    if (!active && !agents.has(key)) {
-      return;
-    }
-    if (!active) {
-      phase = agents.get(key) ?? phase;
-    }
-    if (active) {
-      agents.set(key, phase);
-    } else {
-      agents.delete(key);
-    }
-    writeSync(
-      process.stderr.fd,
-      JSON.stringify({
-        event: 'controller_agent_activity',
-        timestamp: new Date().toISOString(),
-        execution_id: scope.execution_id,
-        request_id: scope.request_id,
-        trial_id: scope.trial_id,
-        attempt: scope.attempt,
-        phase,
-        active,
-      }) + '\n',
-    );
+  const key = `${scope.execution_id}/${scope.trial_id}/${String(scope.attempt)}`;
+  if (!active && !agents.has(key)) {
+    return;
+  }
+  if (!active) {
+    phase = agents.get(key) ?? phase;
+  }
+  if (active) {
+    agents.set(key, phase);
+  } else {
+    agents.delete(key);
+  }
+  controllerLogger.info({
+    event: 'controller_agent_activity',
+    organization_id: scope.org_id,
+    execution_id: scope.execution_id,
+    request_id: scope.request_id,
+    trial_id: scope.trial_id,
+    attempt: scope.attempt,
+    phase,
+    active,
   });
 };
 
-export const controllerMetrics = () =>
-  [
-    '# TYPE malm_controller_phase_duration_seconds histogram',
-    ...[...phases].flatMap(([labels, value]) => [
-      ...bounds.map(
-        (bound, index) =>
-          `malm_controller_phase_duration_seconds_bucket{${labels},le="${String(bound)}"} ${String(value.buckets[index])}`,
-      ),
-      `malm_controller_phase_duration_seconds_bucket{${labels},le="+Inf"} ${String(value.count)}`,
-      `malm_controller_phase_duration_seconds_count{${labels}} ${String(value.count)}`,
-      `malm_controller_phase_duration_seconds_sum{${labels}} ${String(value.sum)}`,
-    ]),
-    '# TYPE malm_controller_observed_agents gauge',
-    ...(['task', 'debrief'] as const).map(
-      (phase) =>
-        `malm_controller_observed_agents{phase="${phase}"} ${String([...agents.values()].filter((value) => value === phase).length)}`,
-    ),
-    `malm_controller_telemetry_failures_total ${String(failures)}`,
-    controllerTelemetry.operations.metrics(),
-  ].join('\n') + '\n';
+const attemptStatuses = [
+  'queued',
+  'preparing',
+  'running',
+  'finalizing',
+  'completed',
+  'failed',
+  'stopping',
+  'cancelled',
+  'unknown',
+];
+
+/** Observe the loop's counts at each collection; stale counts are left out rather than reported. */
+export const observeControllerLoop = (loop: ControllerLoop) => {
+  const fresh = () => loop.countsHealthy && Date.now() - loop.observedAt < 30000;
+  meter
+    .createObservableGauge('malm.controller.attempts', {
+      description: 'Execution attempts by status.',
+    })
+    .addCallback((result) => {
+      if (fresh()) {
+        for (const status of attemptStatuses) {
+          result.observe(
+            loop.counts
+              .filter((row) => row.status === status)
+              .reduce((sum, row) => sum + row.count, 0),
+            { status },
+          );
+        }
+      }
+    });
+  meter
+    .createObservableGauge('malm.controller.active_runtime_trials', {
+      description: 'Trials running in a sandbox now.',
+    })
+    .addCallback((result) => {
+      result.observe(loop.activeTrials);
+    });
+  meter
+    .createObservableGauge('malm.controller.analysis.oldest_waiting', {
+      unit: 's',
+      description: 'Age of the oldest analysis waiting to start.',
+    })
+    .addCallback((result) => {
+      if (fresh()) {
+        result.observe(loop.analysisOldestWaitingSeconds);
+      }
+    });
+};

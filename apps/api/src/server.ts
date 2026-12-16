@@ -135,21 +135,24 @@ export const buildServers = async (options: ServerOptions) => {
   const cliVersionGate = minimumCliVersionGate(options.minimumCliVersion);
   await checkRuntimeRole(options.pool);
   const telemetry = options.telemetry ?? createTelemetry();
-  const context: RequestContext = { spans: new WeakMap(), principals: new WeakMap() };
-  const { spans, principals } = context;
+  const context: RequestContext = { started: new WeakMap(), principals: new WeakMap() };
+  const { principals } = context;
   const makeServer = (listener: 'public' | 'private') => {
     const app = Fastify({
       requestTimeout: 0,
       routerOptions: { maxParamLength: 128 },
       logger: options.logger ?? false,
-      logController: new LogController({ disableRequestLogging: true }),
+      logController: new LogController({
+        disableRequestLogging: true,
+        requestIdLogLabel: 'request_id',
+      }),
       trustProxy: false,
     });
     app.addHook('onRoute', (route) => {
       assertRouteAccess(listener, route);
     });
     app.setErrorHandler(apiErrorHandler(context));
-    observeRequests(app, telemetry, context);
+    observeRequests(app, context);
     return app;
   };
   const publicApi = makeServer('public');
@@ -160,10 +163,10 @@ export const buildServers = async (options: ServerOptions) => {
   authenticateRequests(
     publicApi,
     { cli: options.builtInCli.verify, key: options.verifyBuiltInApiKey },
-    { telemetry, context },
+    context,
   );
   builtInAuthRoutes(publicApi, options.builtInAuth);
-  const withTenant = tenantScope(options.pool, telemetry, context);
+  const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {
     pool: options.pool,
     userIdentity: options.builtInCli.userIdentity,
@@ -197,9 +200,9 @@ export const buildServers = async (options: ServerOptions) => {
   attemptHistoryRoutes(publicApi, withTenant);
   storageRoutes(publicApi, options, {
     withTenant,
-    traceparent: (request) => telemetry.traceparent(spans.get(request)?.span),
+    traceparent: () => telemetry.traceparent(),
     principals,
   });
-  internalRoutes(privateApi, options.pool, telemetry);
+  internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

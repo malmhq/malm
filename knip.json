@@ -16,6 +16,7 @@
       "entry": [
         "src/auth/lifecycle/main.ts",
         "src/evals/publication/runtime/main.ts",
+        "src/observability/instrument.ts",
         "src/operations/readiness.ts",
         "src/evals/executions/controller/main.ts"
       ],

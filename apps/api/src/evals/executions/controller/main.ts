@@ -1,9 +1,7 @@
 import { lstat, readFile, readdir, readlink, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openDatabase, withDatabaseSession } from '../../../database/connection.ts';
-import { startMetricsServer } from '../../../observability/telemetry.ts';
-import { controllerAnalysisWaitingMetric } from './monitoring.ts';
-import { controllerTelemetry, controllerMetrics } from './telemetry.ts';
+import { controllerTelemetry, observeControllerLoop } from './telemetry.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { executionControllerConfigSchema, controllerStateOwnerSchema } from './config.schema.ts';
 import { readControllerFact } from './state.ts';
@@ -15,6 +13,8 @@ import { assertControllerDatabaseCa } from './control-access.ts';
 import { errorCode } from '@malm/os-compat';
 import type { ControllerLoop } from './loop-state.ts';
 import { coordinateController } from './loop.ts';
+import { startHealthServer } from '../../../operations/health-server.ts';
+import { readinessPorts } from '../../../operations/operations.schema.ts';
 import { InvariantError } from '@malm/contracts';
 
 const config = executionControllerConfigSchema.parse(process.env);
@@ -133,43 +133,15 @@ const loop: ControllerLoop = {
   running,
   report,
 };
-const metrics = await startMetricsServer(() => {
-  const fresh = loop.countsHealthy && Date.now() - loop.observedAt < 30000;
-  const states = [
-    'queued',
-    'preparing',
-    'running',
-    'finalizing',
-    'completed',
-    'failed',
-    'stopping',
-    'cancelled',
-    'unknown',
-  ];
-  return (
-    controllerMetrics() +
-    [
-      `malm_controller_state_source_healthy ${fresh ? '1' : '0'}`,
-      `malm_controller_state_observed_timestamp_seconds ${String(loop.observedAt / 1000)}`,
-      ...states.map(
-        (status) =>
-          `malm_controller_attempts{status="${status}"} ${fresh ? String(loop.counts.filter((row) => row.status === status).reduce((sum, row) => sum + row.count, 0)) : 'NaN'}`,
-      ),
-      ...['none', 'reserved', 'held', 'captured', 'released', 'lost'].map(
-        (state) =>
-          `malm_controller_retained_attempts{state="${state}"} ${fresh ? String(loop.counts.filter((row) => row.retention_state === state).reduce((sum, row) => sum + row.count, 0)) : 'NaN'}`,
-      ),
-      `malm_controller_active_runtime_trials ${String(loop.activeTrials)}`,
-      `malm_controller_finalization_jobs ${String(loop.control.size)}`,
-      `malm_controller_agent_activity_known ${fresh && loop.counts.every((row) => row.unobserved_running === 0) ? '1' : '0'}`,
-      controllerAnalysisWaitingMetric(fresh, loop.analysisOldestWaitingSeconds),
-    ].join('\n') +
-    '\n'
-  );
-}, config.CONTROLLER_METRICS_PORT).catch(async (error: unknown) => {
-  await reportControllerError(config, error, { event: 'controller_metrics_start_failed' });
-  return undefined;
+// Ready while passes keep finishing: the loop pauses 1 s between passes, so 60 s is many missed passes.
+const health = await startHealthServer(
+  readinessPorts.controller,
+  () => running() && loop.lastPassAt !== undefined && Date.now() - loop.lastPassAt < 60_000,
+).catch(async (error: unknown) => {
+  await reportControllerError(config, error, { event: 'controller_health_listener_failed' });
+  throw error;
 });
+observeControllerLoop(loop);
 try {
   await withDatabaseSession(
     pool,
@@ -182,8 +154,8 @@ try {
 } finally {
   shutdown.abort();
   await loop.countJob;
-  await metrics?.close();
-  await controllerTelemetry.shutdown();
+  await health.close();
+  await controllerTelemetry.shutdown().catch(() => undefined);
   await pool.$client.end();
   store.close();
   process.removeListener('SIGINT', stop);

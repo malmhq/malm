@@ -57,6 +57,7 @@ assert.deepStrictEqual(
 );
 const runtimeEntries = [
   'main',
+  'observability/instrument',
   'auth/lifecycle/main',
   'auth/built-in/admin',
   'evals/publication/runtime/main',

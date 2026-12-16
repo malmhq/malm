@@ -227,7 +227,8 @@
           "guides/write-scenarios",
           "guides/run-an-eval",
           "guides/results-and-insights",
-          "self-host/users-and-passwords"
+          "self-host/users-and-passwords",
+          "self-host/observability"
         ]
       },
       {

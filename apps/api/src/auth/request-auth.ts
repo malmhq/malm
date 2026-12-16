@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError, type ActorPrincipal } from '@malm/contracts';
 import { routeAccessSchema } from '../request-handling/request.schema.ts';
 import type { RequestContext } from '../request-handling/request-context.ts';
-import type { createTelemetry } from '../observability/telemetry.ts';
 import { CLI_ACCESS_TOKEN_PREFIX, isBuiltInCliCredential } from './built-in/cli-token-prefix.ts';
 import { orgAuthRequired } from './auth-errors.ts';
 
@@ -59,9 +58,8 @@ export const authenticateRequests = (
     cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string }>;
     key: (secret: string) => Promise<ActorPrincipal>;
   },
-  observed: { telemetry: ReturnType<typeof createTelemetry>; context: RequestContext },
+  context: RequestContext,
 ) => {
-  const { telemetry, context } = observed;
   publicApi.addHook('onRequest', async (request, reply) => {
     if (!request.routeOptions.url) {
       throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
@@ -72,12 +70,7 @@ export const authenticateRequests = (
     }
     const { secret, cliToken } = presentedCredential(request.headers);
     const verifier = cliToken ? verifiers.cli : verifiers.key;
-    const principal = await telemetry.run(
-      cliToken ? 'built_in.verify' : 'built_in.verify_key',
-      context.spans.get(request)?.span,
-      () => verifier(secret),
-    );
-    context.principals.set(request, principal);
+    context.principals.set(request, await verifier(secret));
     reply.header('Cache-Control', 'private, no-store');
   });
 };
