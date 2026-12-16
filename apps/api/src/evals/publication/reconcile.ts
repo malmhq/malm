@@ -9,7 +9,7 @@ import { promotePublication } from './promote.ts';
 import { ApiError } from '@malm/contracts';
 import type { ServiceTelemetry } from '../../observability/telemetry.ts';
 import { SpanStatusCode, type Span } from '@opentelemetry/api';
-import { publisherLogger } from '../../observability/logger.ts';
+import { publisherLogger, traceFields } from '../../observability/logger.ts';
 
 type ReconcilerInput = {
   operator: Database;
@@ -90,8 +90,7 @@ const logPending = (row: PendingRow, span: Span | undefined, error: unknown) => 
     organization_id: row.org_id,
     evaluation_id: row.evaluation_id,
     execution_id: row.execution_id,
-    trace_id: span?.spanContext().traceId,
-    span_id: span?.spanContext().spanId,
+    ...traceFields(span),
     request_id: row.state.request_id,
     code: error instanceof ApiError ? error.code : 'PUBLICATION_RETRY_PENDING',
     action: 'retry_publication_without_rerunning_evaluation',
@@ -115,6 +114,14 @@ const reconcileTraced = async (input: ReconcilerInput, row: PendingRow) => {
     } else {
       await work();
     }
+    publisherLogger.info({
+      event: 'publication_completed',
+      organization_id: row.org_id,
+      evaluation_id: row.evaluation_id,
+      execution_id: row.execution_id,
+      request_id: row.state.request_id,
+      ...traceFields(span),
+    });
     return true;
   } catch (error) {
     logPending(row, span, error);

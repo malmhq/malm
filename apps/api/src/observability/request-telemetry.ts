@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { requestScopeSchema } from '../request-handling/request.schema.ts';
 import { actorFields, type RequestContext } from '../request-handling/request-context.ts';
+import { traceFields } from './logger.ts';
 
 type Outcome = 'completed' | 'aborted' | 'timeout';
 
@@ -42,8 +43,7 @@ const requestFinisher =
         : {}),
       ...actorFields(principal),
       event: 'http_request',
-      trace_id: span?.spanContext().traceId,
-      span_id: span?.spanContext().spanId,
+      ...traceFields(span),
       method,
       route,
       status,

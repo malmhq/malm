@@ -1,3 +1,4 @@
+import { isSpanContextValid, type Span } from '@opentelemetry/api';
 import { pino, type LoggerOptions } from 'pino';
 
 /** The release version, set by the bundle build; unset when running from source. */
@@ -28,3 +29,11 @@ export const apiLoggerOptions = loggerOptions('malm-api');
 export const apiLogger = pino(apiLoggerOptions);
 export const controllerLogger = createLogger('malm-execution-controller');
 export const publisherLogger = createLogger('malm-report-publisher');
+
+/** `trace_id` and `span_id` for a log line, only when the span belongs to a real trace. */
+export const traceFields = (span?: Span) => {
+  const context = span?.spanContext();
+  return context && isSpanContextValid(context)
+    ? { trace_id: context.traceId, span_id: context.spanId }
+    : {};
+};
