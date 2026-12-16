@@ -20,7 +20,10 @@ export const downloadHostedExecutable = async (
       url = new URL(response.location, url);
     }
     throw new EvaluationError(sourceErrors.executableRedirectLimit());
-  } catch {
+  } catch (error) {
+    if (error instanceof EvaluationError) {
+      throw error;
+    }
     throw new EvaluationError(sourceErrors.hostedDownloadFailed());
   }
 };

@@ -27,6 +27,11 @@ export const storageErrors = {
       'EXECUTION_IDENTITY_MISMATCH',
       'Saved execution identity does not match its storage location.',
     ),
+  preallocatedDirectoryNotVerified: () =>
+    failure(
+      'PREALLOCATED_DIRECTORY_NOT_VERIFIED',
+      'Preallocated execution directory must be the verified private empty filesystem.',
+    ),
   executionIdNotExact: () => failure('EXECUTION_ID_NOT_EXACT', 'Use an exact saved execution ID.'),
   preparationDirectoryNotPrivate: () =>
     failure(

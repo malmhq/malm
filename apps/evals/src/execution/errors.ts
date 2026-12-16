@@ -60,7 +60,7 @@ export const describeExecutionError = (
     const context = { ...fallback.context, ...detail.context };
     return {
       ...detail,
-      message: redactSecrets(detail.message, []).slice(0, 512),
+      message: redactSecrets(detail.message, []).slice(0, 4096),
       ...(Object.keys(context).length > 0 ? { context } : {}),
     };
   }

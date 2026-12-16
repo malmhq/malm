@@ -13,4 +13,10 @@ describe('resultsErrors', () => {
       hint: 'Preserve the saved execution records and correct the reported input, then repeat the command.',
     });
   });
+
+  it('tells the user to rerun the analysis when the analyst output is invalid', () => {
+    expect(resultsErrors.findingUnknownTrial().hint).toBe(
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
+    );
+  });
 });

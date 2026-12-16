@@ -110,9 +110,7 @@ const claimPreallocatedDirectory = async (
   try {
     const actual = await folder.stat({ bigint: true });
     if (!(await isVerifiedEmptyFilesystem(actual, identity, directory))) {
-      throw new InvariantError(
-        'Preallocated execution directory must be the verified private empty filesystem.',
-      );
+      throw new EvaluationError(storageErrors.preallocatedDirectoryNotVerified());
     }
     // An exclusive child claims this empty filesystem before any execution record is written.
     await mkdir(join(directory, 'execution'), { mode: 0o700 });

@@ -37,6 +37,12 @@ type ChannelState = {
   cancellation: AbortController;
 };
 
+// A coded failure keeps its own code; anything else becomes the generic launch failure.
+const launchFailure = (error: unknown) =>
+  error instanceof EvaluationError
+    ? error
+    : new Error('Controller channel failed; launch was not acknowledged.');
+
 /** Read controller replies until the channel closes, failing the launch if it breaks. */
 const consumeReplies = async ({ transport, pending, lifecycle, cancellation }: ChannelState) => {
   try {
@@ -60,9 +66,10 @@ const consumeReplies = async ({ transport, pending, lifecycle, cancellation }: C
     if (!lifecycle.closing) {
       throw new EvaluationError(executionFailures.controllerChannelClosed);
     }
-  } catch {
+  } catch (error) {
+    const failure = launchFailure(error);
     for (const waiter of pending.values()) {
-      waiter.reject(new Error('Controller channel failed; launch was not acknowledged.'));
+      waiter.reject(failure);
     }
     pending.clear();
     if (!lifecycle.closing) {

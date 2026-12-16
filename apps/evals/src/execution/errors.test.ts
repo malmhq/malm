@@ -32,15 +32,15 @@ test('a coded error keeps its own code and gains the fallback context', () => {
   ).toStrictEqual({ ...executionFailures.trialIdentityMismatch, context: fallback.context });
 });
 
-test('a coded error message is redacted and capped at 512 characters', () => {
+test('a coded error message is redacted and capped at 4096 characters', () => {
   const { message } = describeExecutionError(
     new EvaluationError({
       ...executionFailures.trialIdentityMismatch,
-      message: 'docker failed api_key=sk-live-123 ' + 'x'.repeat(600),
+      message: 'docker failed api_key=sk-live-123 ' + 'x'.repeat(5000),
     }),
     fallback,
   );
-  expect(message).toHaveLength(512);
+  expect(message).toHaveLength(4096);
   expect(message).toContain('api_key=[redacted]');
   expect(message).not.toContain('sk-live-123');
 });

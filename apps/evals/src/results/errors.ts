@@ -8,7 +8,11 @@ const failure = (
 
 export const resultsErrors = {
   analystOutputOversized: () =>
-    failure('ANALYST_OUTPUT_OVERSIZED', 'Analyst output exceeds 1 MiB.'),
+    failure(
+      'ANALYST_OUTPUT_OVERSIZED',
+      'Analyst output exceeds 1 MiB.',
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
+    ),
   traceIdentityMismatch: () =>
     failure('TRACE_IDENTITY_MISMATCH', 'A trace identity does not match its bundle manifest.'),
   resultSchemaUnsupported: () =>
@@ -51,9 +55,14 @@ export const resultsErrors = {
     failure(
       'OUTCOME_ONLY_SUMMARY',
       'Outcome-only summaries are not insights; cite specific behavior.',
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
     ),
   supportNotInEvidence: () =>
-    failure('SUPPORT_NOT_IN_EVIDENCE', 'The claimed support is not present in the cited evidence.'),
+    failure(
+      'SUPPORT_NOT_IN_EVIDENCE',
+      'The claimed support is not present in the cited evidence.',
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
+    ),
   findingFactScopeWrong: () =>
     failure(
       'FINDING_FACT_SCOPE_WRONG',
@@ -63,9 +72,14 @@ export const resultsErrors = {
     failure(
       'FINDING_NOT_SPECIFIC',
       'A finding must name a specific observed behavior, not summarize execution status.',
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
     ),
   findingUnknownTrial: () =>
-    failure('FINDING_UNKNOWN_TRIAL', 'A finding references an unknown trial.'),
+    failure(
+      'FINDING_UNKNOWN_TRIAL',
+      'A finding references an unknown trial.',
+      'The analyst output failed validation; the saved evidence is intact. Rerun the analysis to get a corrected report.',
+    ),
   supportingTrialNeedsEvidence: () =>
     failure('SUPPORTING_TRIAL_NEEDS_EVIDENCE', 'Every supporting trial needs cited evidence.'),
   recommendationUnknownFinding: () =>
