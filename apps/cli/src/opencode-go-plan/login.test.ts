@@ -93,12 +93,39 @@ test('the staged login file holds the bare access token and never the refresh to
   expect(file).not.toContain(refresh);
 });
 
-test('a Go key row is used as is, with no expiry check', async () => {
+test('a Go key row alone is used as is, with no expiry check', async () => {
+  await credentialDatabase([
+    { integration: 'opencode-go', value: { type: 'key', key: 'go-key-sentinel' } },
+  ]);
+  expect(await readOpencodeGoLogin(now)).toBe('go-key-sentinel');
+});
+
+test('a sign-in wins over a leftover auth.json key', async () => {
+  await credentialDatabase([{ integration: 'opencode', value: oauth(now + 60 * minute) }]);
+  await writeFile(
+    join(opencodeDirectory(), 'auth.json'),
+    JSON.stringify({ 'opencode-go': { type: 'api', key: 'auth-json-key-sentinel' } }),
+  );
+  expect(await readOpencodeGoLogin(now)).toBe('access-token-sentinel');
+});
+
+test('a sign-in wins over an old Go key row', async () => {
   await credentialDatabase([
     { integration: 'opencode-go', value: { type: 'key', key: 'go-key-sentinel' } },
     { integration: 'opencode', value: oauth(now + 60 * minute) },
   ]);
-  expect(await readOpencodeGoLogin(now)).toBe('go-key-sentinel');
+  expect(await readOpencodeGoLogin(now)).toBe('access-token-sentinel');
+});
+
+test('an empty XDG_DATA_HOME acts as unset', async () => {
+  vi.stubEnv('XDG_DATA_HOME', '');
+  vi.stubEnv('HOME', data);
+  await mkdir(join(data, '.local', 'share', 'opencode'), { recursive: true });
+  await writeFile(
+    join(data, '.local', 'share', 'opencode', 'auth.json'),
+    JSON.stringify({ 'opencode-go': { type: 'api', key: 'home-key-sentinel' } }),
+  );
+  expect(await readOpencodeGoLogin(now)).toBe('home-key-sentinel');
 });
 
 test('an external credential is skipped', async () => {

@@ -15,13 +15,13 @@ import { accountRowSchema, authFileSchema, credentialRowSchema } from './login.s
 export const opencodeGoLoginMinimumLifetimeMs = 30 * 60 * 1000;
 
 const loginHint =
-  'Run opencode auth login opencode and sign in with your OpenCode account, then run the same command again.';
+  'On OpenCode 2.x run opencode auth login opencode and choose "OpenCode account"; on 1.x run opencode auth login --provider opencode-go. Then run the same command again.';
 
 const loginMissing = (message: string) =>
   new CliError({ code: 'OPENCODE_GO_PLAN_LOGIN_MISSING', message, hint: loginHint });
 
 const dataDirectory = (): string =>
-  join(process.env['XDG_DATA_HOME'] ?? join(homedir(), '.local', 'share'), 'opencode');
+  join(process.env['XDG_DATA_HOME'] || join(homedir(), '.local', 'share'), 'opencode');
 
 /** The database path, or undefined for `:memory:`, which OpenCode keeps nowhere on disk. */
 const databasePath = (): string | undefined => {
@@ -34,6 +34,7 @@ const databasePath = (): string | undefined => {
 /** A login found on this machine; `expiresAt` is a ms epoch, 0 or undefined when the issuer gave none. */
 type Candidate = {
   token: string;
+  oauth?: true;
   expiresAt?: number | null | undefined;
   server?: string | null | undefined;
 };
@@ -85,7 +86,7 @@ const credentialLogin = (database: Database, integration: string): Candidate[] =
       return [{ token: row.key }];
     }
     return row.type === 'oauth' && row.access
-      ? [{ token: row.access, expiresAt: row.expires, server: row.server }]
+      ? [{ token: row.access, oauth: true, expiresAt: row.expires, server: row.server }]
       : [];
   });
 
@@ -189,5 +190,7 @@ export const readOpencodeGoLogin = async (now = Date.now()): Promise<string> => 
     ? await readingFile(path, () => readDatabase(path))
     : ([[], [], []] as const);
   const authFile = await readingFile(join(dataDirectory(), 'auth.json'), readAuthFile);
-  return decide([...go, ...authFile, ...opencode, ...accounts][0], now, path);
+  const signIn = opencode.filter((login) => login.oauth);
+  const keys = opencode.filter((login) => !login.oauth);
+  return decide([...signIn, ...go, ...authFile, ...keys, ...accounts][0], now, path);
 };

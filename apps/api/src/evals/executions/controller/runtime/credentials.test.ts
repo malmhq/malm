@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import { checkRecordProvenance } from '../../../publication/runtime/secrets.ts';
 import { cliPlanLoginPath } from '../plan-login.ts';
-import { deliverPlanLogins } from './credentials.ts';
+import { deliverPlanLogins, removeDeliveredCredentials } from './credentials.ts';
 import { readDeliveredSecrets } from './provider-runtime.ts';
 
 // Facts are root-owned in production; the test keeps their content and drops the owner check.
@@ -87,4 +87,23 @@ test('a plan run publishes: the hashes its record pins are accepted by the publi
   expect(() => {
     checkRecordProvenance(scope, { manifest, record }, []);
   }).not.toThrow();
+});
+
+test('a delivered OpenCode Go login is redacted by value and deleted with the attempt', async () => {
+  const key = 'opencode-go-sentinel-' + 'g'.repeat(40);
+  await mkdir(join(home, 'server', 'plan-secrets'), { recursive: true, mode: 0o700 });
+  await writeFile(cliPlanLoginPath('opencode-go-plan', executionId), key, { mode: 0o600 });
+  const root = join(home, 'attempt');
+  await mkdir(root);
+  const launchSecretValues: string[] = [];
+  await deliverPlanLogins({
+    plans: ['opencode-go-plan'],
+    executionId,
+    root,
+    launchSecretValues,
+  });
+  expect(launchSecretValues).toStrictEqual([key]);
+  expect((await readDeliveredSecrets(root)).secrets).toStrictEqual([key]);
+  await removeDeliveredCredentials(root);
+  expect((await readDeliveredSecrets(root)).secrets).toStrictEqual([]);
 });
