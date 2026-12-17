@@ -395,12 +395,22 @@ test('a stored hosted config naming another provider credential still parses', (
   ).toBe(true);
 });
 
-test('a hosted eval cannot set the sandbox provider key through env', () => {
-  expect(hostedEvalConfigSchema.safeParse(config).success).toBe(true);
-  const result = hostedEvalConfigSchema.safeParse({
-    ...config,
-    env: { ...config.env, E2B_API_KEY: { kind: 'env' as const, from_env: 'HOST_KEY' } },
-  });
-  expect(result.success).toBe(false);
-  expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([['env', 'E2B_API_KEY']]);
+test('a hosted eval may set a provider key name through env but not a name that changes the sandbox', () => {
+  const withEnv = (name: string) =>
+    hostedEvalConfigSchema.safeParse({
+      ...config,
+      env: { ...config.env, [name]: { secret: 'trial-secret' } },
+    });
+  expect(withEnv('SI_API_KEY').success).toBe(true);
+  expect(withEnv('E2B_API_KEY').success).toBe(true);
+  for (const name of ['PATH', 'MALM_X']) {
+    const result = withEnv(name);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map(({ path, message }) => ({ path, message }))).toStrictEqual([
+      {
+        path: ['env', name],
+        message: `${name} changes how the sandbox itself runs, so eval.json cannot set it. Use another name.`,
+      },
+    ]);
+  }
 });

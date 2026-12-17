@@ -39,15 +39,13 @@ const hostedGitIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
     });
   }
 };
-// Other providers' names are refused at admission, only when that provider is selected.
-const providerKeyEnvironment = new Set(['E2B_API_KEY', 'SI_API_KEY']);
 const hostedConfigIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
   for (const [name] of Object.entries(config.env ?? {})) {
-    if (operationalEnvironment.test(name) || providerKeyEnvironment.has(name)) {
+    if (operationalEnvironment.test(name)) {
       context.addIssue({
         code: 'custom',
         path: ['env', name],
-        message: 'Hosted configuration cannot override worker runtime or gateway settings.',
+        message: `${name} changes how the sandbox itself runs, so eval.json cannot set it. Use another name.`,
       });
     }
   }

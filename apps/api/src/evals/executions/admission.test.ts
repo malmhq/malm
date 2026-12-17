@@ -5,7 +5,6 @@ import { openDatabase, type Transaction } from '../../database/connection.ts';
 import { modelProviderSchema, mtestEvalConfigSchema } from '@malm/eval-contracts';
 import { secretMatches } from '../secrets.ts';
 import { executionCredentialReadiness, requireSupportedProfile } from './admission.ts';
-import { sandboxEnvironmentBlockers } from './sandbox-environment.ts';
 
 const config = (interfaceConfig: object, source: object, env: object = {}) =>
   mtestEvalConfigSchema.parse({
@@ -228,32 +227,6 @@ test('an OAuth Secret is still refused for a stdio MCP eval', async () => {
   const stdio = { kind: 'mcp-stdio', server_name: 'linear', command: 'linear-mcp' };
   expect((await readiness(oauthRow(['https://mcp.linear.app']), stdio)).blockers).toStrictEqual([
     expect.objectContaining({ code: 'EXECUTION_PROFILE_UNAVAILABLE' }),
-  ]);
-});
-
-const blockersFor = (provider: string) => {
-  const database = openDatabase('postgresql://fixture@127.0.0.1:1/malm');
-  const dialect = new PgDialect();
-  const tx: Transaction = new NodePgTransaction(
-    dialect,
-    new NodePgSession(database.$client, dialect, undefined),
-    undefined,
-  );
-  // The selection query selects the provider and the sandbox secret's name.
-  Object.defineProperty(database.$client, 'query', {
-    value: () => Promise.resolve({ rows: [[provider, null]] }),
-  });
-  return sandboxEnvironmentBlockers(
-    tx,
-    '00000000-0000-4000-8000-000000000001',
-    config(linearInterface, npm, { VERCEL_TOKEN: { kind: 'env', from_env: 'VERCEL_TOKEN' } }),
-  ).finally(() => database.$client.end());
-};
-
-test('an env named after a provider credential is refused only with that provider selected', async () => {
-  expect(await blockersFor('docker')).toStrictEqual([]);
-  expect(await blockersFor('vercel')).toStrictEqual([
-    expect.objectContaining({ code: 'SANDBOX_ENV_RESERVED' }),
   ]);
 });
 

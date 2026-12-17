@@ -1,6 +1,5 @@
 import { createTaskEnforcement, preparationTimeoutSeconds } from '@malm/eval-contracts';
 import { definitionRowSchema } from './records.schema.ts';
-import { sandboxEnvironmentBlockers } from './sandbox-environment.ts';
 import { evaluations } from '../database/tables/evaluations.ts';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -199,10 +198,7 @@ export const previewExecution = async (
   }
   const readiness = await executionCredentialReadiness(client, row.config, localPlanSecrets);
   const { credentials } = readiness;
-  blockers.push(
-    ...(await sandboxEnvironmentBlockers(client, org.id, row.config)),
-    ...readiness.blockers,
-  );
+  blockers.push(...readiness.blockers);
   const resources = executionResourcesFor(row.config, trialCount);
   const taskEnforcement = recordApiErrorBlocker(blockers, () =>
     createTaskEnforcement({ ...resources, concurrency: 1 }),

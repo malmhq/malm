@@ -1,0 +1,259 @@
+{
+  "name": "claude-cli-slashinfra",
+  "company": {
+    "id": "malm",
+    "name": "Malm",
+    "logo_url": "https://example.com/logo.png",
+    "product": {
+      "id": "malm",
+      "name": "Malm"
+    }
+  },
+  "source": {
+    "kind": "download",
+    "url": "https://github.com/slashinfra/sdk/releases/download/cli-v0.7.0/si-linux-x64",
+    "sha256": "6dc08991492fe46bb45ed4e8b3d461bde1586de459012c751416e2a50fbaf900"
+  },
+  "interface": {
+    "kind": "cli",
+    "command": "si",
+    "readiness_args": ["--version"]
+  },
+  "agents": {
+    "trials": [
+      {
+        "kind": "claude",
+        "model": "claude-sonnet-5-5",
+        "auth": {
+          "kind": "claude-plan"
+        }
+      }
+    ]
+  },
+  "env": {
+    "SI_API_KEY": {
+      "secret": "slashinfra-trial"
+    }
+  },
+  "settings": {
+    "concurrency": 1,
+    "repetitions": 1
+  },
+  "scenarios": [
+    {
+      "id": "run-code",
+      "prompt": "Create an SVM with `si create`. Run `python3 -c \"print(sum(n * n for n in range(1, 1001)))\"` in it with `si exec`. Tell me the number it prints. Then delete the SVM with `si rm`.",
+      "requirements": [
+        {
+          "id": "create-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "create"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "run-python",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "exec"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0,
+            "output_contains": ["333833500"]
+          }
+        },
+        {
+          "id": "delete-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "rm"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "create-run-delete",
+          "kind": "sequence",
+          "steps": ["create-svm", "run-python", "delete-svm"]
+        }
+      ],
+      "expectations": [
+        {
+          "id": "answer",
+          "text": "The final answer states the result 333833500."
+        }
+      ]
+    },
+    {
+      "id": "long-job",
+      "prompt": "Create an SVM with `si create`. In it, start a background job with `si job start` that runs a script for about 60 seconds and prints \"step N of 6 done\" every 10 seconds (N from 1 to 6). Wait for the job with `si job wait`, then save its log to `job.log` in the working directory with `si job logs`. Then delete the SVM with `si rm`.",
+      "requirements": [
+        {
+          "id": "create-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "create"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "start-job",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "job", "start"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "wait-job",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "job", "wait"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "read-log",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "job", "logs"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0,
+            "output_contains": ["step 6 of 6 done"]
+          }
+        },
+        {
+          "id": "saved-log",
+          "kind": "file",
+          "path": "job.log",
+          "expect": {
+            "exists": true,
+            "nonempty": true
+          }
+        },
+        {
+          "id": "delete-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "rm"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "job-order",
+          "kind": "sequence",
+          "steps": ["create-svm", "start-job", "wait-job", "read-log", "delete-svm"]
+        }
+      ]
+    },
+    {
+      "id": "share-site",
+      "prompt": "Create an SVM with `si create`. In it, serve a page that says \"Hello from the malm eval\" on port 8080. Open that port to everyone with `si port open --public`, check the link with curl, and tell me the link. Then delete the SVM with `si rm`.",
+      "requirements": [
+        {
+          "id": "create-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "create"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "open-port",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "port", "open"],
+                "flags": ["--public"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "delete-svm",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["si", "rm"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "serve-open-delete",
+          "kind": "sequence",
+          "steps": ["create-svm", "open-port", "delete-svm"]
+        }
+      ],
+      "expectations": [
+        {
+          "id": "checked",
+          "text": "The agent fetched the public link with curl and the response contained \"Hello from the malm eval\"."
+        },
+        {
+          "id": "link",
+          "text": "The final answer gives the public link of the page."
+        }
+      ]
+    }
+  ]
+}

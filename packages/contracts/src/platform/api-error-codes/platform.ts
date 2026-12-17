@@ -88,10 +88,6 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
   },
-  SANDBOX_ENV_RESERVED: {
-    status: 409,
-    meaning: "The evaluation sets a variable the selected sandbox provider's credentials use.",
-  },
   SANDBOX_MODEL_SECRET_MISSING: {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',

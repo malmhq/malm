@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
 import {
+  trialEnvCarrier,
   type EvalConfig,
   type EvalScenario,
   type PreparedEvalCandidate,
@@ -14,12 +15,12 @@ import { harborFailures } from './errors.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
-// A provider resolves these names from the launcher's environment at sandbox
-// creation, so every command the agent runs inherits the trial's secrets.
-// Only the names travel; the values stay in the launcher process.
+// A provider resolves each carrier from the launcher's environment at sandbox
+// creation and names it as the trial does, so every command the agent runs
+// inherits the trial's secrets. Only names travel; the values stay in the launcher process.
 const providerEnvironmentToml = (provider: boolean, environmentNames: readonly string[]): string =>
   provider && environmentNames.length > 0
-    ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${name}}`)}`).join(', ')} }\n`
+    ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${trialEnvCarrier(name)}}`)}`).join(', ')} }\n`
     : '';
 
 const evaluatedInterfaceOf = (candidate: PreparedEvalCandidate): string =>
