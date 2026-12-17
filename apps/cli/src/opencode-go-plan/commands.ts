@@ -184,7 +184,7 @@ export const registerOpencodeGoPlanCommand = (add: Command, mode: () => OutputMo
             data.minutes_left === null ? 'no expiry' : `${String(data.minutes_left)} minutes`,
           ],
         ],
-        next: 'Set "auth": {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent in eval.json, then run malm eval execute --evaluation <id>.',
+        next: 'Set "auth": {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent in eval.json, run malm eval setup again to upload it, then run malm eval execute --evaluation <id>.',
       });
     });
 };

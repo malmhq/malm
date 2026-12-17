@@ -72,7 +72,7 @@ The trial controller mounts the Docker socket, so a trial it starts runs on the 
 
 ## Model keys
 
-`server up` asks for nothing. Add a key for each agent's model as a `model` secret:
+`server up` asks for nothing. Add a key for each `api-key` agent's model as a `model` secret:
 
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY

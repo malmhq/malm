@@ -63,7 +63,8 @@ A ChatGPT plan runs only the models Codex offers that account. Check one with
 
 An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: run
 `malm ai-providers add opencode-go-plan` once in your own terminal (it needs OpenCode installed and opens the
-browser to sign in with your Go subscription), then set `"auth": { "kind": "opencode-go-plan" }`. Malm keeps
+browser to sign in with your Go subscription), then set `"auth": { "kind": "opencode-go-plan" }`, remove the old model key from `env` if no `api-key`
+agent uses it, and run `malm eval setup` again. Malm keeps
 its own login, separate from your OpenCode login, and refreshes it at the start of each execution. With
 OpenCode 1.x it asks for a Go API key from the [OpenCode console](https://opencode.ai/docs/go/) instead.
 

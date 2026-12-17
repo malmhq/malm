@@ -90,7 +90,7 @@ const readSignIn = async (folder: string): Promise<SavedLogin | undefined> => {
       .get();
     return raw && signInFromRow(raw);
   } catch (error) {
-    // A fresh 2.x database always has the table; a 1.x folder has no database at all.
+    // A fresh 2.x database always has the table; a 1.x folder may lack it.
     if (error instanceof Error && error.message.includes('no such table')) {
       return undefined;
     }
