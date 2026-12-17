@@ -305,11 +305,11 @@ chosen here. For OpenCode the provider is the part of `model` before the first `
 `openai`, `deepseek` or `opencode-go`), so `opencode-go/deepseek-v4.1-flash` needs the `opencode-go`
 secret, not `deepseek`.
 
-Reviews use the model list built into OpenCode 1.19.4, and the trial's own agent reviews by default.
-A newer OpenCode Go model that doesn't use chat completions, such as `qwen4-max`, may fail in review
-though its trials run: name another `agents.reviewer` for it.
+The trial's own agent also reviews its trials unless you set `agents.reviewer`. An OpenCode reviewer
+knows only the models built into its OpenCode version, so a newer OpenCode Go model, such as
+`qwen4-max`, can run its trials and still fail in review. Set `agents.reviewer` to another agent for it.
 
-`auth.key_env` names the model key. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
+`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
 `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes a key

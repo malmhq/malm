@@ -137,8 +137,8 @@ const requireSupportedAgents = (config: EvalConfig) => {
       throw new ApiError({
         status: 400,
         code: 'EXECUTION_PROFILE_UNAVAILABLE',
-        message: `The ${agent.kind} agent on ${agent.model} uses a model provider Malm cannot run. Supported model providers: ${modelProviderSchema.options.join(', ')}.`,
-        hint: 'Change the agent model to one of the supported providers in eval.json, then save the evaluation again.',
+        message: `The ${agent.kind} agent on ${agent.model} has a model Malm cannot run. Use a model name of 1 to 120 characters from a supported provider: ${modelProviderSchema.options.join(', ')}.`,
+        hint: 'Change the agent model in eval.json, then save the evaluation again.',
       });
     }
   }

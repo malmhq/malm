@@ -32,17 +32,17 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     Run `malm server status` and `malm server logs api`. Check that Docker has at least 6 GiB of memory.
     See [Run the local server](/guides/local-server) and [Error codes](/reference/error-codes).
   </Accordion>
-  <Accordion title="The eval has no model key">
+  <Accordion title="SANDBOX_MODEL_SECRET_MISSING: the eval has no model key">
     The run needs the organization's `model` secret named after each agent's model provider. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
   </Accordion>
-  <Accordion title="INVALID_ARGUMENTS or EXECUTION_PROFILE_UNAVAILABLE: the model provider is not supported">
-    An agent's model names a provider Malm cannot run. `malm format --check`
-    reports it as `INVALID_ARGUMENTS`; the server reports it as `EXECUTION_PROFILE_UNAVAILABLE`
-    when you save or run the eval. Malm supports `anthropic`, `openai`, `deepseek` and
-    `opencode-go`; OpenCode models are written `PROVIDER/MODEL`, such as
-    `opencode-go/deepseek-v4.1-flash`. Change the agent's `model` in `eval.json`, then save the eval again.
-    `EXECUTION_PROFILE_UNAVAILABLE` also covers other unsupported setups, such as a stdio MCP eval
-    without a published package; the message says which.
+  <Accordion title="INVALID_ARGUMENTS: use provider/model for OpenCode">
+    An OpenCode agent's `model` must start with `anthropic/`, `openai/`, `deepseek/` or `opencode-go/`,
+    such as `opencode-go/deepseek-v4.1-flash`. Change it in `eval.json`, then run
+    `malm format --check` again.
+  </Accordion>
+  <Accordion title="EXECUTION_PROFILE_UNAVAILABLE: this server can't run the eval's setup">
+    The message names the part it can't run, such as an agent's model or a stdio MCP server without a
+    published package, and what it accepts. Change that part of `eval.json`, then save the eval again.
   </Accordion>
   <Accordion title="SERVER_NOT_READY: login or another command won't use the local server">
     The recorded local server hasn't finished starting, or a previous `up` stopped early.
