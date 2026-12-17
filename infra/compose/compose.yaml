@@ -127,6 +127,13 @@ services:
       SECRET_KEYS_FILE: /run/malm/secret-keys.json
       # Every sandbox provider is offered until the operator lists some here when running `malm server up`.
       REFUSED_SANDBOX_PROVIDERS: ${REFUSED_SANDBOX_PROVIDERS:-}
+      # Google and GitHub sign-in stay off until the operator sets a client ID and secret pair when running `malm server up`.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # 1 lets a new Google or GitHub user without an invitation sign up and create one organization.
+      SIGN_UP_OPEN: ${SIGN_UP_OPEN:-0}
       # Telemetry stays off until the operator sets these when running `malm server up`.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}

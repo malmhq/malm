@@ -15,7 +15,7 @@ type ExistingUser = NonNullable<
 >;
 
 /** A stable slug keeps `create-admin` idempotent for a repeated organization name. */
-const slugify = (name: string) => {
+export const slugify = (name: string) => {
   const slug = name
     .normalize('NFKC')
     .toLowerCase()

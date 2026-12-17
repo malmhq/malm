@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { useBuiltInAuthServer, fetchPage, origin } from './built-in-auth.fixture.ts';
+import { useBuiltInAuthServer, fetchPage, origin, pageRequest } from './built-in-auth.fixture.ts';
 
 useBuiltInAuthServer();
 
@@ -77,5 +77,27 @@ test.skipIf(!dbUrl)(
     expect(html).toContain('<form id="sign-in-form"');
     expect(html).toContain('Ask your organization admin for an invitation');
     expect(html).toContain('this code matches your terminal');
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'without provider settings no page or endpoint mentions provider sign-in',
+  async () => {
+    for (const path of ['/sign-in', '/device', '/accept-invitation', '/members']) {
+      const html = await (await fetch(`${origin}${path}`)).text();
+      expect({ path, social: /social|provider|create-organization/iu.test(html) }).toStrictEqual({
+        path,
+        social: false,
+      });
+    }
+    const start = await pageRequest('/api/auth/sign-in/social', {
+      method: 'POST',
+      body: { provider: 'google', callbackURL: '/members' },
+    });
+    const create = await pageRequest('/api/auth/malm/organization/create', {
+      method: 'POST',
+      body: { name: 'Nope' },
+    });
+    expect([start.status, create.status]).toStrictEqual([404, 404]);
   },
 );

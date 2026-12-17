@@ -94,6 +94,10 @@ export const organization = auth.table('organization', {
   logo: text('logo'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   metadata: text('metadata'),
+  /** Set only when a person created the organization themselves; one per person. */
+  created_by_user_id: text('created_by_user_id')
+    .unique()
+    .references(() => user.id, { onDelete: 'set null' }),
 });
 
 export const member = auth.table(

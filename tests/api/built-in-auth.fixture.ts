@@ -15,6 +15,10 @@ import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
+import {
+  type SocialOptions,
+  socialProviderNames,
+} from '../../apps/api/src/auth/built-in/social.ts';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
 import {
   dbUrl,
@@ -370,7 +374,7 @@ const setRolePasswords = async (database: NonNullable<typeof db>) => {
 };
 
 /** Starts the isolated database and servers the built-in auth suites share. */
-export const useBuiltInAuthServer = () => {
+export const useBuiltInAuthServer = (options: { social?: SocialOptions } = {}) => {
   beforeAll(async () => {
     if (!dbUrl) {
       return;
@@ -390,10 +394,18 @@ export const useBuiltInAuthServer = () => {
       databaseUrl: roleUrl(url, 'malm_auth'),
       secret,
       baseUrl,
+      ...(options.social ? { social: options.social } : {}),
     });
+    const providers = socialProviderNames(options.social);
     servers = await buildServers({
       pool: runtime,
-      builtInAuth: { handler: builtInAuth.handler, signInOrigins: [baseUrl] },
+      builtInAuth: {
+        handler: builtInAuth.handler,
+        signInOrigins: [baseUrl],
+        ...(providers.length > 0
+          ? { social: { providers, signUpOpen: options.social?.signUpOpen === true } }
+          : {}),
+      },
       verifyBuiltInApiKey: builtInAuth.verifyApiKey,
       builtInApiKeys: {
         create: builtInAuth.createOrganizationApiKey,

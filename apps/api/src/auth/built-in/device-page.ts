@@ -1,6 +1,7 @@
 import type { FastifyReply } from 'fastify';
 import { deviceScript } from './device-page-script.ts';
 import { sendPage, type HtmlPage } from './page-shell.ts';
+import { type PageSocial, withOrganizationForm, withSocialSignIn } from './social-page.ts';
 
 /**
  * One self-contained document: no framework, no build step and no external
@@ -83,4 +84,8 @@ const devicePage: HtmlPage = {
 };
 
 /** Sends the page with its per-response nonce and headers. */
-export const sendDevicePage = (reply: FastifyReply) => sendPage(reply, devicePage);
+export const sendDevicePage = (reply: FastifyReply, social?: PageSocial) =>
+  sendPage(
+    reply,
+    withOrganizationForm(withSocialSignIn(devicePage, social, 'socialCurrentPage()'), social),
+  );

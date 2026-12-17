@@ -20,6 +20,8 @@ import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
+import { selfServeOrganization } from './self-serve-organization.ts';
+import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
 
 /** One reset token, as the operator CLI captures it instead of sending mail. */
 export type ResetPasswordDelivery = (data: {
@@ -38,6 +40,8 @@ export type BuiltInAuthOptions = {
    * browser reset endpoint is disabled, because there is no mail transport.
    */
   resetPassword?: ResetPasswordDelivery;
+  /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
+  social?: SocialOptions;
 };
 
 /**
@@ -104,8 +108,10 @@ export const builtInAuthConfig = ({
   database: AuthDatabase;
   cliTokens: ReturnType<typeof createCliTokens>;
   linkOrganization: (organization: { id: string }) => Promise<void>;
-}) =>
-  ({
+}) => {
+  const social = socialAuthOptions(database, options.social);
+  const hasProviders = socialProviderNames(options.social).length > 0;
+  return {
     appName: 'Malm',
     baseURL: options.baseUrl,
     secret: options.secret,
@@ -147,11 +153,21 @@ export const builtInAuthConfig = ({
       ...(options.resetPassword ? { sendResetPassword: options.resetPassword } : {}),
     },
     user: { fields: userFields },
+    ...(social.socialProviders ? { socialProviders: social.socialProviders } : {}),
     session: { fields: sessionFields },
     account: {
       fields: accountFields,
-      // A social identity never attaches to an existing email implicitly.
-      accountLinking: { enabled: false },
+      // A provider sign-in with a provider-verified email opens the account that has that
+      // email. A local account may still be unverified (invitations create them so), so the
+      // link hook below strips its password first. Without a provider nothing links.
+      accountLinking: {
+        enabled: hasProviders,
+        // The default refuses to link an unverified local account, which is the safe answer for
+        // password-only servers. Here the link hook empties such an account first, so the gate
+        // would only make a verified provider email useless. Revisit when Better Auth removes it.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the link hook below makes the gate redundant here
+        requireLocalEmailVerified: false,
+      },
     },
     verification: {
       fields: verificationFields,
@@ -166,6 +182,7 @@ export const builtInAuthConfig = ({
       fields: { lastRequest: 'last_request' },
       customRules: { '/sign-in/email': { window: 60, max: 30 } },
     },
+    ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),
     plugins: [
       organizationPlugin(linkOrganization),
@@ -174,5 +191,9 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
+      ...(options.social?.signUpOpen && hasProviders
+        ? [selfServeOrganization({ database, linkOrganization })]
+        : []),
     ],
-  }) satisfies BetterAuthOptions;
+  } satisfies BetterAuthOptions;
+};

@@ -256,7 +256,7 @@ const revoke = async (database: AuthDatabase, refreshToken: string) => {
 };
 
 /** Ends a user's CLI logins and open device codes, for example after a password reset. */
-const revokeUser = async (database: AuthDatabase, userId: string) => {
+export const revokeUser = async (database: AuthDatabase | AuthTransaction, userId: string) => {
   await database.transaction(async (tx) => {
     const families = await tx
       .select({ id: cliTokenFamily.id })

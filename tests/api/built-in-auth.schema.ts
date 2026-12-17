@@ -126,3 +126,6 @@ export const pageRemovedMemberSchema = z.object({
     })
     .loose(),
 });
+
+/** The provider address a social sign-in start returns. */
+export const socialStartSchema = z.object({ url: z.string().min(1) });
