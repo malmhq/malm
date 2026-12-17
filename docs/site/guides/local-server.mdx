@@ -96,7 +96,7 @@ To keep a provider off this server, such as `docker` on a machine with no Docker
 
 ## Use another server
 
-Run `malm login --api-origin https://malm.example.com` once. After a successful sign-in, later commands use that server, and `malm whoami` and `malm status` name it. `--api-origin` and `MALM_API_ORIGIN` still win for a single command. When you also have a local server, the one you chose most recently wins: `malm login` on a remote server replaces the local choice, and `malm server up` or a local `malm login` replaces the remote one. `malm logout` forgets the remote server along with its sign-in. The server is kept per `--profile` in the same credential store as the sign-in.
+Run `malm login --api-origin https://malm.example.com` once. For a server a teammate runs, see [Use a shared server](/guides/shared-server). After a successful sign-in, later commands use that server, and `malm whoami` and `malm status` name it. `--api-origin` and `MALM_API_ORIGIN` still win for a single command. When you also have a local server, the one you chose most recently wins: `malm login` on a remote server replaces the local choice, and `malm server up` or a local `malm login` replaces the remote one. `malm logout` forgets the remote server along with its sign-in. The server is kept per `--profile` in the same credential store as the sign-in.
 
 ## Sign in with an API key
 

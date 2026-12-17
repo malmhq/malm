@@ -223,6 +223,7 @@
         "group": "Guides",
         "pages": [
           "guides/local-server",
+          "guides/shared-server",
           "guides/set-up-an-eval",
           "guides/write-scenarios",
           "guides/run-an-eval",
