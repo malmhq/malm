@@ -36,6 +36,7 @@ modules are in `tests/`:
 | ------------------ | ------------------------------------------- |
 | `tests/acceptance` | The canary evals and the malm-on-malm eval  |
 | `tests/api`        | Built-in auth and API integration           |
+| `tests/black-box`  | The CLI end to end, run on every PR         |
 | `tests/ci`         | Release title and vocabulary checks         |
 | `tests/cli`        | CLI package and plugin                      |
 | `tests/secrets`    | The secrets workflow                        |
@@ -54,7 +55,7 @@ maps each core flow to its tests.
 Both evals spend model tokens and need a Docker setup with 6 GiB of memory.
 Never run them in CI.
 
-- **Canary:** committed evals with one trial each. Run one by hand against a
+- **Canary:** committed evals with one trial each, except `claude-cli-slashinfra` (three). Run one by hand against a
   local server, or three of them through the shared sandbox suite. See the
   [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
 - **Malm on Malm:** one eval where Claude Code runs 15 scenarios against the
