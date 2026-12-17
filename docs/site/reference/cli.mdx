@@ -48,12 +48,6 @@ Upload the ChatGPT login from this machine (codex login) to the selected server 
 
 No arguments or options.
 
-#### `malm ai-providers add opencode-go-plan`
-
-Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
-
-No arguments or options.
-
 #### `malm ai-providers add claude-plan`
 
 Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
@@ -66,7 +60,7 @@ Options:
 
 #### `malm ai-providers add opencode-go-plan`
 
-Sign in to OpenCode for the OpenCode Go plan and save the login on this machine. Malm keeps its own login, separate from your OpenCode login, and refreshes it; running this again replaces it. Needs an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
+Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
 
 No arguments or options.
 

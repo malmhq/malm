@@ -29,7 +29,7 @@ export const trialErrorCodes = {
   },
   TRIAL_PLAN_SECRET_STALE: {
     status: 409,
-    meaning: 'The saved ChatGPT plan login expires within 12 hours.',
+    meaning: 'The saved ChatGPT or OpenCode Go plan login expires within 12 hours.',
   },
   TRIAL_RELEASE_CONFLICT: {
     status: 409,

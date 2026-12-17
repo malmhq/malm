@@ -91,12 +91,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     missing or stale on this machine, `CHATGPT_PLAN_LOGIN_MISSING` or `CHATGPT_PLAN_LOGIN_STALE` says to run it.
 
   </Accordion>
-  <Accordion title="OPENCODE_GO_PLAN_LOGIN_MISSING, OPENCODE_GO_PLAN_LOGIN_STALE or LOGIN_CANCELLED">
-    `MISSING` means Malm has no saved OpenCode Go login: run `malm ai-providers add opencode-go-plan`
-    in an interactive terminal to sign in, then run the command again. `STALE` means the saved login
-    could not be refreshed. If the message says Malm could not reach opencode.ai, check the
-    connection and retry; otherwise run `malm ai-providers add opencode-go-plan`. `LOGIN_CANCELLED`
-    comes from that command: the sign-in was stopped and nothing was saved, so run it again.
+  <Accordion title="OPENCODE_SIGN_IN_FAILED or LOGIN_CANCELLED">
+    Both come from `malm ai-providers add opencode-go-plan`: the sign-in failed or was stopped and
+    nothing was uploaded, so run it again in an interactive terminal.
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.
