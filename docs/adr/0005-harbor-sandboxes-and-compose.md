@@ -59,4 +59,4 @@ machine in front of them.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, or in the provider sandbox when the provider keeps the model key out.
+  daemon, or in the provider sandbox when a hosted provider is selected.

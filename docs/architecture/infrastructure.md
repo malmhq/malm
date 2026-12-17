@@ -82,8 +82,8 @@ Model calls go straight from the sandbox to the model provider. On a provider
 whose proxy can hold the key (`e2b`, `slashinfra`),
 the controller stores the organization's `model` secret in the provider's own
 secret store and the sandbox only names it, so the key never enters the sandbox.
-Local Docker has no proxy, so the controller delivers the key into the sandbox
-after a warning; it is the user's own key on their own machine. The key is
+Local Docker and every provider without a proxy get the key delivered into the
+sandbox after a warning. The key is
 redacted from evidence either way. A missing model secret fails the run with
 `SANDBOX_MODEL_SECRET_MISSING`.
 
@@ -103,8 +103,8 @@ does, after the same warning.
   the same agent CLI, then starts it through Harbor, like a trial. The model key
   is pushed to the provider's secret store and the proxy adds it at the model
   host, so the sandbox only holds a placeholder. A plan login is uploaded into the
-  sandbox instead, never proxied. A provider that cannot hide the key keeps its
-  review on Docker, and the controller touches the Docker daemon only for Docker.
+  sandbox instead, never proxied. A provider with no proxy gets the key delivered
+  into the sandbox, and the controller touches the Docker daemon only for Docker.
 
 A saved action records a controller-local stop proof (`controller_local_child_v1`):
 the child cannot outlive the controller's container, and a crashed review is

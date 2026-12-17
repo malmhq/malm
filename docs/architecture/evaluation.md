@@ -64,7 +64,7 @@ retry of a trial is a new **attempt** with the same trial ID.
    A later report from a rerun, grade or render replaces it, and cancelling the
    execution stops it. The analyst follows the same rule as a review: a
    controller-local child that uses a container on the controller's Docker
-   daemon, or the provider sandbox when the provider keeps the model key out (E2B, SlashInfra).
+   daemon, or the provider sandbox when a hosted provider is selected.
 
 ## Saved actions
 
@@ -77,7 +77,7 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 The model is set in the agent's configuration in `eval.json`. Model calls
 go straight from the sandbox to the model provider: on a provider,
 the provider's proxy adds the organization's `model` secret named after the
-model's provider; on local Docker the controller delivers the key into the sandbox. Reports show each
+model's provider; on local Docker and any provider without a proxy the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
 ## Recovery
