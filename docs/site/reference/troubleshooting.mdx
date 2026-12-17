@@ -33,12 +33,12 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     See [Run the local server](/guides/local-server) and [Error codes](/reference/error-codes).
   </Accordion>
   <Accordion title="SANDBOX_MODEL_SECRET_MISSING: the eval has no model key">
-    The run needs the organization's `model` secret named after each agent's model provider. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
+    The run needs the organization's `model` secret named after each agent's model provider. For OpenCode that is the part of `model` before the `/`: `opencode-go/deepseek-v4.1-flash` needs `opencode-go`, not `deepseek`. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
   </Accordion>
-  <Accordion title="INVALID_ARGUMENTS: use provider/model for OpenCode">
+  <Accordion title="INVALID_ARGUMENTS or LOCAL_SCHEMA_INVALID: use provider/model for OpenCode">
     An OpenCode agent's `model` must start with `anthropic/`, `openai/`, `deepseek/` or `opencode-go/`,
-    such as `opencode-go/deepseek-v4.1-flash`. Change it in `eval.json`, then run
-    `malm format --check` again.
+    such as `opencode-go/deepseek-v4.1-flash`. Change it in `eval.json`, then run the same
+    command again.
   </Accordion>
   <Accordion title="EXECUTION_PROFILE_UNAVAILABLE: this server can't run the eval's setup">
     The message names the part it can't run, such as an agent's model or a stdio MCP server without a

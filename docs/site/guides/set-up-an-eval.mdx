@@ -307,7 +307,8 @@ secret, not `deepseek`.
 
 The trial's own agent also reviews its trials unless you set `agents.reviewer`. An OpenCode reviewer
 knows only the models built into its OpenCode version, so a newer OpenCode Go model, such as
-`qwen4-max`, can run its trials and still fail in review. Set `agents.reviewer` to another agent for it.
+`qwen4-max`, can run its trials and still fail in review or analysis. Set `agents.reviewer` and
+`agents.analyst` to another agent for it.
 
 `auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in

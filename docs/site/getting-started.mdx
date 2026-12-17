@@ -152,8 +152,9 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
     ```
 
-    The key comes from the named environment variable, never an argument. Use `openai`,
-    `deepseek` or `opencode-go` for the other agents. `opencode-go` takes a key from the OpenCode
+    The key comes from the named environment variable, never an argument. Use `openai`
+    for Codex. For OpenCode, use the provider before the `/` in its `model`, such as `deepseek` or
+    `opencode-go`. `opencode-go` takes a key from the OpenCode
     console and bills your OpenCode Go subscription. The model itself is the one in `eval.json`.
 
   </Step>
