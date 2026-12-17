@@ -36,7 +36,7 @@ const valueRules: Record<string, { valid: (value: string) => boolean; message: s
   'opencode-go-plan': {
     valid: (value: string) => opencodeGoPlanValueSchema.safeParse(value).success,
     message:
-      'An opencode-go-plan secret must be a Go API key or an access token, then an optional workspace id and expiry, one per line, and never a refresh token.',
+      'An opencode-go-plan secret must be a Go API key or an access token, then an optional workspace id, one per line, and never a refresh token.',
   },
 };
 

@@ -53,7 +53,7 @@ const signInFromRow = (raw: Record<string, unknown>): SavedLogin => {
     throw signInFailed('The OpenCode sign-in did not leave a usable login.');
   }
   const row = parsed.data;
-  if (row.type !== 'oauth' || !row.access || !row.refresh || typeof row.expires !== 'number') {
+  if (row.type !== 'oauth' || !row.access || !row.refresh) {
     throw signInFailed('The OpenCode sign-in did not leave a usable login.');
   }
   if (!trustedServer(row.server)) {
@@ -80,7 +80,7 @@ const readSignIn = async (folder: string): Promise<SavedLogin | undefined> => {
     const raw = database
       .prepare(
         `SELECT json_extract(value, '$.type') AS type, json_extract(value, '$.access') AS access,
-                json_extract(value, '$.refresh') AS refresh, json_extract(value, '$.expires') AS expires,
+                json_extract(value, '$.refresh') AS refresh,
                 json_extract(value, '$.metadata.server') AS server,
                 json_extract(value, '$.metadata.orgID') AS workspace
          FROM credential WHERE integration_id = 'opencode'

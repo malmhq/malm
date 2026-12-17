@@ -5,7 +5,6 @@ export const credentialRowSchema = z.object({
   type: z.string().nullish(),
   access: z.string().nullish(),
   refresh: z.string().nullish(),
-  expires: z.number().nullish(),
   server: z.string().nullish(),
   workspace: z.string().nullish(),
 });
