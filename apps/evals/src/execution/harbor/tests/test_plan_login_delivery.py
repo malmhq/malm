@@ -1,6 +1,7 @@
 """A local Docker plan trial uploads its login and never receives the model nonce as a key."""
 
 import asyncio
+import json
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -115,6 +116,7 @@ class LocalPlanBindingTest(unittest.TestCase):
 
 
 OPENCODE_KEY = 'opencode-go-plan-key-sentinel'
+OPENCODE_WORKSPACE = 'wrk-workspace-sentinel'
 
 
 class OpenCodePlanTest(unittest.TestCase):
@@ -141,37 +143,74 @@ class OpenCodePlanTest(unittest.TestCase):
         self.assertEqual(bound.env, {})
         self.assertNotIn('direct_credential', bound.kwargs)
 
-    def test_the_login_is_uploaded_after_the_candidate_install(self):
-        events = []
+    def run_command(self, agent):
+        with patch.object(
+            agents.OpenCode, 'exec_as_agent', new_callable=AsyncMock
+        ) as parent:
+            asyncio.run(agent.exec_as_agent(object(), command='opencode run', env={'A': '1'}))
+        self.assertEqual(parent.await_args.kwargs['env'], {'A': '1'})
+        return parent.await_args.args[1]
+
+    def upload(self, agent, login):
         environment = type('Environment', (), {'prepared_agent_image': True})()
+        with (
+            patch.object(agent, 'install', new=AsyncMock()),
+            patch.object(agent, 'install_candidate', new=AsyncMock()),
+            patch.object(agents, 'upload_plan_login', new=AsyncMock()),
+            TemporaryDirectory() as logs,
+        ):
+            agent.logs_dir = Path(logs)
+            agent._plan_login_file = str(Path(logs) / 'login')
+            Path(agent._plan_login_file).write_text(login)
+            asyncio.run(agent.setup(environment))
+
+    def test_the_login_is_uploaded_after_the_candidate_install_and_before_any_workspace_read(self):
+        events = []
 
         async def record(name, *_):
             events.append(name)
 
         agent = self.agent()
+        environment = type('Environment', (), {'prepared_agent_image': True})()
         with (
             patch.object(agent, 'install', new=lambda *_: record('agent install')),
             patch.object(agent, 'install_candidate', new=lambda *_: record('candidate install')),
-            patch.object(
-                agents, 'upload_plan_login', new=lambda *_: record('login upload')
-            ),
+            patch.object(agents, 'upload_plan_login', new=lambda *_: record('login upload')),
             TemporaryDirectory() as logs,
         ):
             agent.logs_dir = Path(logs)
+            agent._plan_login_file = str(Path(logs) / 'login')
+            Path(agent._plan_login_file).write_text(OPENCODE_KEY)
             asyncio.run(agent.setup(environment))
         self.assertEqual(events, ['agent install', 'candidate install', 'login upload'])
 
     def test_the_key_is_read_from_the_file_and_is_in_no_command(self):
-        with patch.object(
-            agents.OpenCode, 'exec_as_agent', new_callable=AsyncMock
-        ) as parent:
-            asyncio.run(self.agent().exec_as_agent(object(), command='opencode run', env={'A': '1'}))
-        command = parent.await_args.args[1]
-        self.assertTrue(
-            command.startswith('export OPENCODE_API_KEY="$(cat /run/malm-plan/opencode-go/key)"; ')
+        agent = self.agent()
+        self.upload(agent, OPENCODE_KEY + '\n')
+        command = self.run_command(agent)
+        self.assertEqual(
+            command,
+            'export OPENCODE_API_KEY="$(sed -n 1p /run/malm-plan/opencode-go/key)"; opencode run',
         )
         self.assertNotIn(OPENCODE_KEY, command)
-        self.assertEqual(parent.await_args.kwargs['env'], {'A': '1'})
+        self.assertNotIn('x-opencode-org-id', json.dumps(agent._opencode_config))
+
+    def test_a_workspace_on_line_two_is_exported_and_named_in_the_config_not_stored(self):
+        agent = self.agent()
+        self.upload(agent, OPENCODE_KEY + '\n' + OPENCODE_WORKSPACE + '\n')
+        command = self.run_command(agent)
+        self.assertEqual(
+            command,
+            'export OPENCODE_API_KEY="$(sed -n 1p /run/malm-plan/opencode-go/key)"; '
+            'export OPENCODE_GO_WORKSPACE="$(sed -n 2p /run/malm-plan/opencode-go/key)"; opencode run',
+        )
+        self.assertEqual(
+            agent._opencode_config['provider']['opencode-go']['options']['headers'],
+            {'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'},
+        )
+        for text in (command, json.dumps(agent._opencode_config)):
+            self.assertNotIn(OPENCODE_KEY, text)
+            self.assertNotIn(OPENCODE_WORKSPACE, text)
 
 
 if __name__ == '__main__':

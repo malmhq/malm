@@ -79,6 +79,10 @@ class OpenCodeBackend(AgentBackend):
             'permission': {'*': 'deny', 'read': 'allow', 'glob': 'allow', 'grep': 'allow',
                            'bash': 'allow', 'external_directory': 'allow', 'submit_review': 'allow'},
         }
+        if os.environ.get('OPENCODE_GO_WORKSPACE'):
+            # The header holds the variable's name; OpenCode substitutes the value when it loads the config.
+            config['provider'][provider].setdefault('options', {})['headers'] = {
+                'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'}
         environment = {**os.environ, 'OPENCODE_CONFIG_CONTENT': json.dumps(config),
                        'OPENCODE_DISABLE_MODELS_FETCH': 'true',
                        'OPENCODE_DISABLE_DEFAULT_PLUGINS': 'true',

@@ -61,16 +61,20 @@ const oauth = (expires: number, extra: object = {}) => ({
   ...extra,
 });
 
-const consoleDatabase = async (url: string, expiry: number | null) => {
+const consoleDatabase = async (url: string, expiry: number | null, org?: string) => {
   await mkdir(opencodeDirectory(), { recursive: true });
   const database = new DatabaseSync(join(opencodeDirectory(), 'opencode.db'));
   database.exec(
-    'CREATE TABLE account (id TEXT PRIMARY KEY, access_token TEXT, refresh_token TEXT, token_expiry INTEGER, url TEXT); CREATE TABLE account_state (id INTEGER PRIMARY KEY, active_account_id TEXT)',
+    `CREATE TABLE account (id TEXT PRIMARY KEY, access_token TEXT, refresh_token TEXT, token_expiry INTEGER, url TEXT); CREATE TABLE account_state (id INTEGER PRIMARY KEY, active_account_id TEXT${org === undefined ? '' : ', active_org_id TEXT'})`,
   );
   database
     .prepare('INSERT INTO account VALUES (?, ?, ?, ?, ?)')
     .run('acct', 'console-token-sentinel', refresh, expiry, url);
-  database.prepare('INSERT INTO account_state VALUES (1, ?)').run('acct');
+  if (org === undefined) {
+    database.prepare('INSERT INTO account_state VALUES (1, ?)').run('acct');
+  } else {
+    database.prepare('INSERT INTO account_state VALUES (1, ?, ?)').run('acct', org);
+  }
   database.close();
 };
 
@@ -249,4 +253,67 @@ test('an unreadable auth.json is named, not the database', async () => {
     code: 'AI_PROVIDER_SECRET_FAILED',
     details: { path: join(opencodeDirectory(), 'auth.json') },
   });
+});
+
+test('a sign-in with a workspace stages the token on line 1 and the workspace on line 2', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  await credentialDatabase([
+    {
+      integration: 'opencode',
+      value: oauth(now + 60 * minute, { metadata: { orgID: 'wrk_workspace-sentinel' } }),
+    },
+  ]);
+  expect(await readOpencodeGoLogin(now)).toBe('access-token-sentinel\nwrk_workspace-sentinel');
+  const [staged] = await readPlanLogins(['opencode-go-plan']);
+  await writePlanLoginFile('opencode-go-plan', 'execution', staged?.content ?? '');
+  const file = await readFile(planLoginFilePath('opencode-go-plan', 'execution'), 'utf8');
+  expect(file).toBe('access-token-sentinel\nwrk_workspace-sentinel');
+  expect(file).not.toContain(refresh);
+});
+
+test('a Go key row keeps its workspace', async () => {
+  await credentialDatabase([
+    {
+      integration: 'opencode-go',
+      value: { type: 'key', key: 'go-key-sentinel', metadata: { orgID: 'wrk_key-workspace' } },
+    },
+  ]);
+  expect(await readOpencodeGoLogin(now)).toBe('go-key-sentinel\nwrk_key-workspace');
+});
+
+test('a Go key row for another server is not used', async () => {
+  await credentialDatabase([
+    {
+      integration: 'opencode-go',
+      value: { type: 'key', key: 'go-key-sentinel', metadata: { server: 'https://evil.example' } },
+    },
+  ]);
+  await expect(readOpencodeGoLogin(now)).rejects.toMatchObject({
+    code: 'OPENCODE_GO_PLAN_LOGIN_MISSING',
+  });
+});
+
+test('a 1.x Console login stages the active organisation as its workspace', async () => {
+  await consoleDatabase('https://console.opencode.ai', now + 60 * minute, 'org-active');
+  expect(await readOpencodeGoLogin(now)).toBe('console-token-sentinel\norg-active');
+});
+
+test('a credential or workspace with whitespace or a control character is unreadable', async () => {
+  for (const [access, orgID] of [
+    ['access token', 'wrk_workspace'],
+    ['access-token', 'wrk_a\nforged-line'],
+    ['access-token', 'wrk_a\u001bb'],
+  ] as const) {
+    await rm(join(opencodeDirectory(), 'opencode.db'), { force: true });
+    await credentialDatabase([
+      {
+        integration: 'opencode',
+        value: oauth(now + 60 * minute, { access, metadata: { orgID } }),
+      },
+    ]);
+    const error = await readOpencodeGoLogin(now).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: 'AI_PROVIDER_SECRET_FAILED' });
+    expect(JSON.stringify(error)).not.toContain(access);
+    expect(JSON.stringify(error)).not.toContain('forged-line');
+  }
 });

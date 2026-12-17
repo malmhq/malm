@@ -7,6 +7,7 @@ export const credentialRowSchema = z.object({
   access: z.string().nullish(),
   expires: z.number().nullish(),
   server: z.string().nullish(),
+  workspace: z.string().nullish(),
 });
 
 /** OpenCode 1.x Console login: `account` joined to the active `account_state` row. */
@@ -14,6 +15,7 @@ export const accountRowSchema = z.object({
   access_token: z.string().nullish(),
   token_expiry: z.number().nullish(),
   url: z.string().nullish(),
+  workspace: z.string().nullish(),
 });
 
 /** OpenCode 1.x `auth.json`: only the `opencode-go` entry is read. */

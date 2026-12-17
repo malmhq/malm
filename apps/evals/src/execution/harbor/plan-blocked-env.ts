@@ -25,6 +25,7 @@ const OPENCODE_GO_PLAN_BLOCKED_ENV_NAMES = new Set([
   'OPENCODE_AUTH_CONTENT',
   'OPENCODE_CONSOLE_TOKEN',
   'OPENCODE_CONFIG_CONTENT',
+  'OPENCODE_GO_WORKSPACE',
 ]);
 
 export const planBlockedEnvNames = (plans: PlanAuth[]) =>

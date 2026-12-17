@@ -101,9 +101,13 @@ def prepared_agent_image(environment):
     return bool(getattr(environment, 'prepared_agent_image', False))
 
 
-def with_mounted_oauth_token(path, command, variable='CLAUDE_CODE_OAUTH_TOKEN'):
-    """Read the plan token inside the sandbox; its value never enters argv, env or stdin."""
-    return 'export ' + variable + '="$(cat ' + shlex.quote(path) + ')"; ' + command
+def with_mounted_oauth_token(path, command, variable='CLAUDE_CODE_OAUTH_TOKEN', line=None):
+    """Read the plan token inside the sandbox; its value never enters argv, env or stdin.
+
+    `line` picks one line of the mounted file (POSIX sh); without it the whole file is read.
+    """
+    reading = 'cat ' if line is None else 'sed -n ' + str(int(line)) + 'p '
+    return 'export ' + variable + '="$(' + reading + shlex.quote(path) + ')"; ' + command
 
 
 def mcp_header_value(auth, reference):
@@ -514,6 +518,7 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         self._mounted_api_key_path = mounted_api_key_path
         # Every sandbox uploads this host file.
         self._plan_login_file = plan_login_file
+        self._has_workspace = False
         super().__init__(*args, **kwargs)
         auth = self._mcp_http_auth
         if auth:
@@ -534,6 +539,14 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         # Upload the login last: the candidate's install step must never be able to read it.
         if self._plan_login_file is not None and self._mounted_api_key_path is not None:
             await upload_plan_login(environment, self._plan_login_file, self._mounted_api_key_path)
+            # Line 2 is the workspace the sign-in belongs to; the header names the variable, never the value.
+            if len(Path(self._plan_login_file).read_text().splitlines()) > 1:
+                self._has_workspace = True
+                self._opencode_config = self._deep_merge(
+                    self._opencode_config,
+                    {'provider': {'opencode-go': {'options': {'headers': {
+                        'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'}}}}},
+                )
 
     async def capture_interrupted_context(self, environment):
         with tempfile.TemporaryDirectory(dir=self.logs_dir) as temporary:
@@ -581,7 +594,11 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
             env = {name: value for name, value in env.items() if name != 'OPENCODE_FAKE_VCS'}
         if self._mounted_api_key_path is not None:
             # The key is read from the mounted 0600 file inside the sandbox, so it is in no argv, env or log.
-            command = with_mounted_oauth_token(self._mounted_api_key_path, command, 'OPENCODE_API_KEY')
+            if self._has_workspace:
+                command = with_mounted_oauth_token(
+                    self._mounted_api_key_path, command, 'OPENCODE_GO_WORKSPACE', line=2)
+            command = with_mounted_oauth_token(
+                self._mounted_api_key_path, command, 'OPENCODE_API_KEY', line=1)
         return await super().exec_as_agent(environment, command, env=env, **kwargs)
 
     async def install(self, environment):

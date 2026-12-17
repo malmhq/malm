@@ -42,7 +42,11 @@ def configure_plan_login(request):
         # The Codex backend checks for a login before it starts and writes it to its own CODEX_HOME.
         os.environ['CODEX_AUTH_JSON'] = Path(path).read_text()
     elif request['agent'] == 'opencode':
-        os.environ['OPENCODE_API_KEY'] = Path(path).read_text().strip()
+        # Line 1 is the credential; line 2, when present, is the workspace it belongs to.
+        lines = Path(path).read_text().splitlines()
+        os.environ['OPENCODE_API_KEY'] = lines[0].strip()
+        if len(lines) > 1 and lines[1].strip():
+            os.environ['OPENCODE_GO_WORKSPACE'] = lines[1].strip()
 
 
 async def main():

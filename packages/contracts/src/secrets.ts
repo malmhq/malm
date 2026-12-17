@@ -41,7 +41,11 @@ const planLoginFields = ['access_token', 'refresh_token', 'id_token', 'account_i
  * contain, so it must not go through `secretRedactionValues`. A Claude login is one token.
  */
 export const planLoginSecrets = (login: string) => {
-  const secrets = new Set([login.trim()].filter(Boolean));
+  // An OpenCode login file is the credential, then an optional workspace id, one per line:
+  // each line is covered on its own, so the bare token is redacted too.
+  const secrets = new Set(
+    [login.trim(), ...login.split('\n').map((line) => line.trim())].filter(Boolean),
+  );
   try {
     const parsed = parseJson(login);
     const tokens = isJsonObject(parsed) ? parsed['tokens'] : undefined;
