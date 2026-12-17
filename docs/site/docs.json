@@ -222,6 +222,7 @@
       {
         "group": "Guides",
         "pages": [
+          "guides/malm-cloud",
           "guides/local-server",
           "guides/shared-server",
           "guides/set-up-an-eval",
