@@ -178,14 +178,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
     config,
     candidate,
     provider: providerSandbox,
-    ...(providerSandbox
-      ? {
-          environmentNames: setupEnvironmentNames(
-            config,
-            options.modelCredentials?.map((binding) => binding.credential_env) ?? [],
-          ),
-        }
-      : {}),
+    ...(providerSandbox ? { environmentNames: setupEnvironmentNames(config) } : {}),
   });
   run.checkCancellation();
   await writeJobConfig({
@@ -270,10 +263,7 @@ const startHarbor = async (
   run.status = await launchHarbor({
     directory: executionDirectory,
     workspaceDirectory: execution.directory,
-    environment: {
-      ...prepared.hostEnvironment,
-      ...prepared.environment,
-    },
+    environment: prepared.launchEnvironment,
     redactValues: run.secrets,
     handleRequest: review.handleRequest,
     cancelRequests: review.stop,

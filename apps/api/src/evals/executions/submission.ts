@@ -14,7 +14,6 @@ import {
   requireDeclaredSource,
   requireSupportedProfile,
 } from './admission.ts';
-import { sandboxEnvironmentBlockers } from './sandbox-environment.ts';
 import { readInitialSubmissionReplay } from './history/replay.ts';
 import { definitionRowSchema, inputVersionRowSchema } from './records.schema.ts';
 import { recordAdmittedExecution } from './records.ts';
@@ -84,15 +83,9 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
   const { tenant, options } = request;
   requireSupportedProfile(definition.config);
-  const { blockers: credentialBlockers } = await tenant((client) =>
+  const { blockers } = await tenant((client) =>
     executionCredentialReadiness(client, definition.config, options?.localPlanSecrets === true),
   );
-  const blockers = [
-    ...(await tenant((client) =>
-      sandboxEnvironmentBlockers(client, request.orgId, definition.config),
-    )),
-    ...credentialBlockers,
-  ];
   if (blockers[0]) {
     throw new ApiError({
       status: 409,

@@ -285,27 +285,6 @@ test('a preparation claim keeps SECRET_CHANGED for a revision that moved on', as
   }
 });
 
-test('a target credential cannot alias infrastructure environment names', async () => {
-  const id = '70000000-0000-4000-8000-000000000001';
-  const scope = scopeFor(id);
-  const evaluation = evaluationFor({
-    DATABASE_URL: { secret: 'target-conn', id, revision: 1 },
-  });
-  host.loadCipher.mockResolvedValue(undefined);
-  host.readSecrets.mockResolvedValue([]);
-  const database = pool();
-  try {
-    await expect(deliver(database, scope, evaluation)).rejects.toMatchObject({
-      code: 'CONTROLLER_LAUNCH_FAILED',
-      message:
-        'Target credentials cannot alias model credentials or infrastructure environment names.',
-    });
-    expect(host.saveFact).not.toHaveBeenCalled();
-  } finally {
-    await database.$client.end();
-  }
-});
-
 test('a hosted environment reference is refused before any value is delivered', async () => {
   const id = '70000000-0000-4000-8000-000000000001';
   const scope = scopeFor(id);
