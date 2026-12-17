@@ -32,9 +32,11 @@ export class CaptureError extends Error {
   constructor(
     readonly code: z.infer<typeof captureFailureSchema>,
     phase?: 'invocation' | 'execution' | 'result' | 'trial' | 'grading' | 'recovery' | 'publish',
+    /** What went wrong, in one short line: never evidence content. */
+    readonly reason?: string,
   ) {
     super(
-      `Worker evidence capture failed: ${code}${phase ? ` during ${phase}` : ''}. Preserve the native evidence.`,
+      `Worker evidence capture failed: ${code}${phase ? ` during ${phase}` : ''}${reason ? ` (${reason})` : ''}. Preserve the native evidence.`,
     );
     this.name = 'CaptureError';
   }
@@ -42,4 +44,5 @@ export class CaptureError extends Error {
 
 export const trialCheckpointIncomplete = () => new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE');
 
-export const trialCheckpointScopeInvalid = () => new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID');
+export const trialCheckpointScopeInvalid = (reason?: string) =>
+  new CaptureError('TRIAL_CHECKPOINT_SCOPE_INVALID', undefined, reason);

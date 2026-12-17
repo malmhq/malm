@@ -149,8 +149,10 @@ const sealProviderCapture = async (
     signal,
   );
   if (child.code !== 0) {
+    // The stored failure keeps only the first line, so the child's reason leads.
+    const reason = child.stderr.trim().split('\n').at(-1) ?? '';
     throw new InvariantError(
-      `Provider capture failed (exit ${String(child.code)}); retain its source and workspace. ${child.stderr.slice(-1500)}`,
+      `Provider capture failed (exit ${String(child.code)}): ${reason.slice(0, 250)}\nRetain its source and workspace.\n${child.stderr.slice(-1500)}`,
     );
   }
   const captured = controllerCaptureResultSchema.parse(parseJson(child.stdout.trim()));
