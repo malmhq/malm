@@ -11,6 +11,8 @@ structure, vocabulary and eval-field lints, `knip` for unused code, and the Pret
 CI runs it in the `quality` job. Run it locally when you change exported types,
 lint, format, TypeScript or build configuration, or dependencies.
 
+A pull request that changes only `docs/site` or Markdown files runs just the docs tests, formatting and vocabulary checks, and skips the black-box flows.
+
 ## Tests
 
 `pnpm test` runs the whole Vitest suite. Build first. It needs no provider keys
