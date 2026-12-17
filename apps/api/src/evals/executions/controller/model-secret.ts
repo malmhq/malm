@@ -1,7 +1,7 @@
 import { sql, and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError } from '@malm/contracts';
-import { modelRouteForAgent } from '@malm/eval-contracts';
+import { modelKeyVariable, modelRouteForAgent } from '@malm/eval-contracts';
 import type { EvalAgent, modelProviderSchema } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { loadSecretCipher, readCredentialsPayload } from '../../../secrets/encryption.ts';
@@ -9,18 +9,13 @@ import { secrets } from '../../database/tables/secrets.ts';
 
 type ModelProvider = z.infer<typeof modelProviderSchema>;
 
-/** The environment variable a person exports when adding each provider's key. */
-export const modelKeyVariable: Record<ModelProvider, string> = {
-  anthropic: 'ANTHROPIC_API_KEY',
-  openai: 'OPENAI_API_KEY',
-  deepseek: 'DEEPSEEK_API_KEY',
-};
-
 /** The public provider origin an agent calls; the key is added by the provider's proxy or Docker. */
 export const modelProviderOrigin: Record<ModelProvider, string> = {
   anthropic: 'https://api.anthropic.com',
   openai: 'https://api.openai.com',
   deepseek: 'https://api.deepseek.com',
+  // One Bearer rule on this host covers every OpenCode Go protocol.
+  'opencode-go': 'https://opencode.ai',
 };
 
 /** How each provider's API takes its key; the proxy adds it to requests for the provider's host. */

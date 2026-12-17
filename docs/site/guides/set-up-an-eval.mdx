@@ -294,19 +294,19 @@ Each plugin source is pinned, and the report records it with the SHA-256 of the 
 
 Which agents try the tasks. Each agent runs every scenario. A `kind` and `model` pair may appear once.
 
-| `kind`     | Agent       | Key (`auth.key_env`) |
-| ---------- | ----------- | -------------------- |
-| `claude`   | Claude Code | `ANTHROPIC_API_KEY`  |
-| `codex`    | Codex       | `OPENAI_API_KEY`     |
-| `opencode` | OpenCode    | `DEEPSEEK_API_KEY`   |
+| `kind`     | Agent       | Key (`auth.key_env`)                     |
+| ---------- | ----------- | ---------------------------------------- |
+| `claude`   | Claude Code | `ANTHROPIC_API_KEY`                      |
+| `codex`    | Codex       | `OPENAI_API_KEY`                         |
+| `opencode` | OpenCode    | `DEEPSEEK_API_KEY` or `OPENCODE_API_KEY` |
 
 Replace `MODEL` in the examples with the model you want (`PROVIDER/MODEL` for OpenCode). The model is
-chosen here; Malm does not restrict it.
+chosen here; Malm does not restrict the model, only the OpenCode provider (`anthropic`, `openai`, `deepseek` or `opencode-go`).
 
 `auth.key_env` names the model key. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
-`malm secrets add <anthropic|openai|deepseek> --use model`.
+`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
 See [Run an eval](/guides/run-an-eval).
 
 Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file stays as in the examples above.

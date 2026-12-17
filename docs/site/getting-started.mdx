@@ -12,7 +12,7 @@ You need:
 - Node.js 22.14+
 - Git
 - Docker Desktop, OrbStack or Colima, with 6 GiB of memory
-- Before your first run: an Anthropic, OpenAI or DeepSeek API key
+- Before your first run: an Anthropic, OpenAI, DeepSeek or OpenCode Go API key
 
 <Note>
   **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org) or nvm, and run
@@ -152,8 +152,8 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
     ```
 
-    The key comes from the named environment variable, never an argument. Use `openai` or
-    `deepseek` for the other agents. The model itself is the one in `eval.json`.
+    The key comes from the named environment variable, never an argument. Use `openai`,
+    `deepseek` or `opencode-go` for the other agents. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the one in `eval.json`.
 
   </Step>
   <Step title="Run">

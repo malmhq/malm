@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ApiError } from '@malm/contracts';
-import { modelSecretMissing, modelSecretProvider } from './model-secret.ts';
+import { modelProxyRule, modelSecretMissing, modelSecretProvider } from './model-secret.ts';
 
 const agent = (kind: 'claude' | 'codex' | 'opencode', model: string) => ({
   kind,
@@ -23,4 +23,12 @@ test('a missing model secret names the provider, its key variable and the CLI co
     status: 409,
   });
   expect(error.hint).toContain('malm secrets add deepseek --use model --from-env DEEPSEEK_API_KEY');
+});
+
+test('OpenCode Go is proxied by host with one Bearer rule for every protocol', () => {
+  expect(modelProxyRule('opencode-go')).toStrictEqual({
+    host: 'opencode.ai',
+    header: 'Authorization',
+    prefix: 'Bearer ',
+  });
 });

@@ -208,3 +208,27 @@ class StopTest(unittest.TestCase):
                 handler(signal.SIGTERM, None)
         finally:
             signal.signal(signal.SIGTERM, previous)
+
+
+class OpenCodeEndpointTests(unittest.TestCase):
+    def opencode(self, model):
+        return AgentConfig(
+            import_path='malm_agents:PreinstalledOpenCode',
+            model_name=model,
+            kwargs={'opencode_config': {'enabled_providers': [model.split('/')[0]]}},
+        )
+
+    def test_a_delivered_opencode_go_trial_keeps_opencodes_own_endpoints(self):
+        agent = self.opencode('opencode-go/deepseek-v4.1-flash')
+        config = module.opencode_config_for_endpoint(agent, 'https://opencode.ai')
+        self.assertEqual(config, {'enabled_providers': ['opencode-go']})
+
+    def test_a_delivered_deepseek_trial_gets_its_provider_url(self):
+        agent = self.opencode('deepseek/deepseek-v4-pro')
+        config = module.opencode_config_for_endpoint(agent, 'https://api.deepseek.com')
+        self.assertEqual(config['provider'], {'deepseek': {'options': {'baseURL': 'https://api.deepseek.com/v1'}}})
+
+    def test_an_opencode_go_trial_with_a_local_model_url_gets_that_url(self):
+        agent = self.opencode('opencode-go/deepseek-v4.1-flash')
+        config = module.opencode_config_for_endpoint(agent, 'http://model.invalid:8080')
+        self.assertEqual(config['provider'], {'opencode-go': {'options': {'baseURL': 'http://model.invalid:8080/v1'}}})

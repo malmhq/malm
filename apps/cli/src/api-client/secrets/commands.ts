@@ -213,7 +213,7 @@ const saveCommand = (command: Command, action: SaveAction) => {
     item
       .requiredOption(
         '--use <use>',
-        'Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai or deepseek',
+        'Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai, deepseek or opencode-go',
       )
       .option('--destination <origins...>', 'Approved HTTPS origins; trial secrets only')
       .option('--oauth-config <path>', 'Nonsecret standard OAuth client configuration JSON');

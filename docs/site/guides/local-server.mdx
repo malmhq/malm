@@ -78,12 +78,13 @@ The trial controller mounts the Docker socket, so a trial it starts runs on the 
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 ```
 
-| Agent       | Provider    |
-| ----------- | ----------- |
-| Claude Code | `anthropic` |
-| Codex       | `openai`    |
-| OpenCode    | `deepseek`  |
+| Agent       | Provider                    |
+| ----------- | --------------------------- |
+| Claude Code | `anthropic`                 |
+| Codex       | `openai`                    |
+| OpenCode    | `deepseek` or `opencode-go` |
 
+- `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
 - The value is read from the environment variable you name, or from an approved stdin pipe. It never appears in arguments, logs or output, and Malm never shows it again.
 - `malm secrets list` shows each secret's use without its value. `malm secrets replace <name>` changes one and `malm secrets delete <name>` removes it.
 
