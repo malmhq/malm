@@ -101,7 +101,10 @@ runner sets `createrole_self_grant` for its session and, inside each
 migration's transaction, grants `malm_discovery` `CREATE` on schema `malm` and
 revokes it before commit. The API's startup role check accepts the owner of
 schema `auth` owning auth objects and belonging to `malm_auth`, as long as it is
-no Malm runtime role and no runtime role is a member of it.
+no Malm runtime role and no runtime role is a member of it. For a non-superuser
+owner it also accepts a role the owner is a member of (or is) holding
+`pg_read_all_data` or `pg_write_all_data`, such as a managed provider's admin
+role, while no runtime role is a member of that role.
 
 To add one, change the tables, run
 `drizzle-kit generate --config drizzle.next.config.ts` in `apps/api`, and commit
