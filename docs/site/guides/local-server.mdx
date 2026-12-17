@@ -94,6 +94,8 @@ Trials run in local Docker on this machine by default: the controller mounts the
 
 To run trials in a hosted sandbox instead, run `malm sandboxes list` to see the providers, then `malm sandboxes show <name>` for the variables to store as a `sandbox` secret and the commands to run, in order. Each provider also has a page, for example [E2B](/reference/sandbox-providers/e2b). `malm sandboxes use docker` goes back to local Docker. See [Sandboxes](/reference/sandboxes).
 
+To keep a provider off this server, such as `docker` on a machine with no Docker, set `REFUSED_SANDBOX_PROVIDERS` to a comma-separated list (for example `docker` or `docker,modal`) when you run `malm server up`. An unknown name stops the API at startup. Choosing a listed provider, or submitting while the organization's provider is listed (including the `docker` default), fails with `SANDBOX_PROVIDER_REFUSED`; run `malm sandboxes use` with a provider the server offers.
+
 ## Plan logins
 
 A Claude plan or ChatGPT plan login is an organization secret on the selected server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (upload it with `malm ai-providers add claude-plan` or `malm ai-providers add chatgpt-plan`; a ChatGPT login lasts about 10 days, then run the add command again). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).

@@ -79,6 +79,7 @@ test('an execution read returns the status object for a queued execution before 
     .mockResolvedValueOnce(rows([]));
   const api = Fastify();
   executionRoutes(api, {
+    refusedSandboxProviders: [],
     withTenant: (_request, work) =>
       work(client, organization, {
         kind: 'api-key',
@@ -129,6 +130,7 @@ test('an execution list row is the brief status: id, evaluation, status, stage, 
     .mockResolvedValueOnce(rows([]));
   const api = Fastify();
   executionRoutes(api, {
+    refusedSandboxProviders: [],
     withTenant: (_request, work) =>
       work(client, organization, { kind: 'api-key', id: 'fixture-key' }),
     store,
