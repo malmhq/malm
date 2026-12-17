@@ -37,7 +37,7 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
             return;
           }
           var result = await request(
-            '/api/auth/organization/list-invitations?organizationId=' +
+            '/api/auth/malm/organization/pending-invitations?organizationId=' +
               encodeURIComponent(state.organizationId)
           );
           if (!result.ok || !Array.isArray(result.body)) {
@@ -47,14 +47,7 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
             invitationsWrap.hidden = false;
             return;
           }
-          renderInvitations(
-            result.body.filter(function (invitation) {
-              return (
-                invitation.status === 'pending' &&
-                new Date(invitation.expiresAt).getTime() > Date.now()
-              );
-            })
-          );
+          renderInvitations(result.body);
         }
 
         function cancelButton(invitation) {

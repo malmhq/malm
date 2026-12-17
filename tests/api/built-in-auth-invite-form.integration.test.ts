@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { errorResponseSchema, pageInvitationSchema } from './built-in-auth.schema.ts';
+import {
+  errorResponseSchema,
+  pageInvitationSchema,
+  pagePendingInvitationListSchema,
+} from './built-in-auth.schema.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   useBuiltInAuthServer,
@@ -131,5 +135,78 @@ test.skipIf(!dbUrl)(
       status: again.status,
       code: errorResponseSchema.parse(again.body).code,
     }).toStrictEqual({ status: 400, code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION' });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'simultaneous invitations for one email leave only the newest link, form and operator alike',
+  async () => {
+    const { db } = fixture();
+    const { organization, ownerCookie } = await team('race');
+    await resetRateLimits();
+    for (let round = 0; round < 5; round++) {
+      const email = `invite-race-${String(round)}-${suffix}@example.test`;
+      await Promise.all([
+        invite(ownerCookie, organization.id, { email, role: 'member' }),
+        invite(ownerCookie, organization.id, { email, role: 'member' }),
+        inviteWithOperator(organization.id, email),
+        inviteWithOperator(organization.id, email),
+      ]);
+      const rows = await db.execute<{ id: string; status: string }>(
+        sql`SELECT id, status FROM auth.invitation WHERE email = ${email} ORDER BY id`,
+      );
+      expect(rows.rows.filter((row) => row.status === 'pending')).toStrictEqual(
+        rows.rows.slice(-1).filter((row) => row.status === 'pending'),
+      );
+      expect(rows.rows.filter((row) => row.status === 'pending')).toHaveLength(1);
+    }
+  },
+);
+
+test.skipIf(!dbUrl)('cancel refuses an invitation that is not pending', async () => {
+  const { db } = fixture();
+  const { organization, ownerCookie } = await team('cancel');
+  const email = `invite-cancel-new-${suffix}@example.test`;
+  await resetRateLimits();
+  const sent = pageInvitationSchema.parse(
+    (await invite(ownerCookie, organization.id, { email, role: 'member' })).body,
+  );
+  await registerFromInvitation(sent.id, 'cancel-new');
+  const cancel = await pageRequest('/api/auth/organization/cancel-invitation', {
+    method: 'POST',
+    cookie: ownerCookie,
+    body: { invitationId: sent.id },
+  });
+  expect({
+    status: cancel.status,
+    code: errorResponseSchema.parse(cancel.body).code,
+  }).toStrictEqual({ status: 400, code: 'INVITATION_NOT_PENDING' });
+  const stored = await db.execute(sql`SELECT status FROM auth.invitation WHERE id = ${sent.id}`);
+  expect(stored.rows).toStrictEqual([{ status: 'accepted' }]);
+});
+
+test.skipIf(!dbUrl)(
+  'the pending list is newest first, pending and unexpired only, and has no 100 row cap',
+  async () => {
+    const { db } = fixture();
+    const { organization, ownerCookie, memberCookie } = await team('list');
+    const owner = await db.execute<{ id: string }>(
+      sql`SELECT user_id AS id FROM auth.member WHERE organization_id = ${organization.id} AND role = 'owner'`,
+    );
+    const inviter = owner.rows[0]?.id;
+    expect.assert(inviter);
+    await db.execute(sql`
+      INSERT INTO auth.invitation (id, organization_id, email, role, status, expires_at, inviter_id)
+      SELECT uuidv7(), ${organization.id}::uuid, 'list-' || n || '@example.test', 'member',
+        CASE WHEN n = 1 THEN 'canceled' ELSE 'pending' END,
+        now() + CASE WHEN n = 2 THEN interval '-1 hour' ELSE interval '1 hour' END, ${inviter}::uuid
+      FROM generate_series(1, 150) AS n`);
+    const path = `/api/auth/malm/organization/pending-invitations?organizationId=${encodeURIComponent(organization.id)}`;
+    const listed = await pageRequest(path, { cookie: ownerCookie });
+    const ids = pagePendingInvitationListSchema.parse(listed.body).map((item) => item.id);
+    expect(listed.status).toBe(200);
+    expect(ids).toHaveLength(148);
+    expect(ids).toStrictEqual([...ids].sort().reverse());
+    expect((await pageRequest(path, { cookie: memberCookie })).status).toBe(403);
   },
 );

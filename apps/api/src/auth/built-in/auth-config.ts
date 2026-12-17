@@ -3,6 +3,11 @@ import { bearer, organization } from 'better-auth/plugins';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { newId } from '@malm/contracts';
+import {
+  assertCancelable,
+  cancelSupersededInvitations,
+  pendingInvitations,
+} from './invitations.ts';
 import { type AuthDatabase, authTables } from './database/schema.ts';
 import {
   accountFields,
@@ -56,7 +61,10 @@ export const authAdvanced = {
   database: { generateId: () => newId() },
 };
 
-const organizationPlugin = (linkOrganization: (organization: { id: string }) => Promise<void>) =>
+const organizationPlugin = (
+  database: AuthDatabase,
+  linkOrganization: (organization: { id: string }) => Promise<void>,
+) =>
   organization({
     // Only the operator CLI creates organizations. A public caller gets 403;
     // the server-side create path with `userId` still works for the operator.
@@ -98,6 +106,15 @@ const organizationPlugin = (linkOrganization: (organization: { id: string }) => 
         organization: { id: string; name: string };
       }) => {
         await linkOrganization({ id: created.id });
+      },
+      afterCreateInvitation: ({
+        invitation: created,
+      }: {
+        invitation: { organizationId: string; email: string };
+      }) => cancelSupersededInvitations(database, created.organizationId, created.email),
+      beforeCancelInvitation: ({ invitation: current }: { invitation: { status: string } }) => {
+        assertCancelable(current);
+        return Promise.resolve();
       },
     },
   });
@@ -190,7 +207,8 @@ export const builtInAuthConfig = ({
     ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),
     plugins: [
-      organizationPlugin(linkOrganization),
+      organizationPlugin(database, linkOrganization),
+      pendingInvitations({ database }),
       bearer(),
       deviceFlow(),
       cliPlugin({ database, tokens: cliTokens }),

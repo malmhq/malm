@@ -47,26 +47,6 @@ export const invite = async (
     );
   }
 
-  // A re-invite replaces the pending invitation instead of extending it, so an
-  // id that leaked stops working.
-  const pending = (
-    await context.adapter.findMany({
-      model: 'invitation',
-      where: [
-        { field: 'organizationId', value: organization.id },
-        { field: 'email', value: email },
-        { field: 'status', value: 'pending' },
-      ],
-    })
-  ).map((row) => invitationRowSchema.parse(row));
-  for (const previous of pending) {
-    await context.adapter.update({
-      model: 'invitation',
-      where: [{ field: 'id', value: previous.id }],
-      update: { status: 'canceled' },
-    });
-  }
-
   const id = context.generateId({ model: 'invitation' });
   if (!id) {
     throw new AdminError('INVITATION_ID_UNAVAILABLE', 'Better Auth did not generate an id.');
@@ -87,6 +67,9 @@ export const invite = async (
       forceAllowId: true,
     }),
   );
+
+  // A re-invite replaces the pending invitation, so an id that leaked stops working.
+  await instance.cancelSupersededInvitations(organization.id, email);
 
   return {
     command: 'invite',

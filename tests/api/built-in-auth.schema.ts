@@ -134,3 +134,6 @@ export const pageRemovedMemberSchema = z.object({
 
 /** The provider address a social sign-in start returns. */
 export const socialStartSchema = z.object({ url: z.string().min(1) });
+
+/** The rows the members page's pending-invitation list answers with. */
+export const pagePendingInvitationListSchema = z.array(z.object({ id: z.string().min(1) }));
