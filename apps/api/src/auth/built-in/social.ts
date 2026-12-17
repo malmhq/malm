@@ -106,9 +106,9 @@ const noProviderTokens = {
   refreshTokenExpiresAt: null,
 };
 
-/** The requests that verify a password and then create a session. */
+/** The requests that verify or set a password and then create a session. */
 const isPasswordRequest = (path: string | undefined) =>
-  path === '/sign-in/email' || path === '/change-password';
+  path === '/sign-in/email' || path === '/change-password' || path === '/invitation/register';
 
 /**
  * A password request that passed its check before the link above committed would
