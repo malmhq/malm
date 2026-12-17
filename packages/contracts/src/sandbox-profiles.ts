@@ -42,20 +42,7 @@ export type SandboxProfile = {
 const slashinfraKeyShape = /^si_[^.]+\..+$/su;
 
 /** The provider names, declared once; the table below must have exactly these entries. */
-export const sandboxProviderNames = [
-  'docker',
-  'e2b',
-  'slashinfra',
-  'modal',
-  'runloop',
-  'vercel',
-  'novita',
-  'blaxel',
-  'beam',
-  'islo',
-  'tensorlake',
-  'langsmith',
-] as const;
+export const sandboxProviderNames = ['docker', 'e2b', 'slashinfra', 'modal'] as const;
 export type SandboxProvider = (typeof sandboxProviderNames)[number];
 
 /**
@@ -137,47 +124,6 @@ export const sandboxProfiles = {
       'MODAL_TOKEN_SECRET',
       'Your Modal token secret, shown once when the token is created.',
       'https://modal.com/settings/tokens',
-    ),
-  ]),
-  runloop: hosted('runloop', [
-    credential('RUNLOOP_API_KEY', 'Your Runloop API key.', 'https://platform.runloop.ai/settings'),
-  ]),
-  vercel: hosted('vercel', [
-    credential(
-      'VERCEL_TOKEN',
-      'A Vercel access token; Harbor resolves the team and project from it.',
-      'https://vercel.com/account/tokens',
-    ),
-  ]),
-  novita: hosted('novita', [
-    credential(
-      'NOVITA_API_KEY',
-      'Your Novita API key.',
-      'https://novita.ai/settings/key-management',
-    ),
-  ]),
-  blaxel: hosted('blaxel', [
-    credential('BL_WORKSPACE', 'The name of your Blaxel workspace.', 'https://app.blaxel.ai'),
-    credential('BL_API_KEY', 'A Blaxel API key for that workspace.', 'https://app.blaxel.ai'),
-  ]),
-  beam: hosted('beam', [
-    credential(
-      'BEAM_TOKEN',
-      'Your Beam API token.',
-      'https://platform.beam.cloud/settings/api-keys',
-    ),
-  ]),
-  islo: hosted('islo', [
-    credential('ISLO_API_KEY', 'An ISLO access key or session JWT.', 'https://islo.dev'),
-  ]),
-  tensorlake: hosted('tensorlake', [
-    credential('TENSORLAKE_API_KEY', 'Your Tensorlake API key.', 'https://cloud.tensorlake.ai'),
-  ]),
-  langsmith: hosted('langsmith', [
-    credential(
-      'LANGSMITH_API_KEY',
-      'Your LangSmith API key.',
-      'https://smith.langchain.com/settings',
     ),
   ]),
 } as const satisfies Record<SandboxProvider, SandboxProfile>;

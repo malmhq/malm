@@ -12,7 +12,7 @@ COPY package.json package-lock.json ./
 RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && rm -rf /tmp/.npm /usr/local/lib/node_modules/npm \
     && python -m venv /opt/malm/runtime/harbor-0.22.0/.venv \
-    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[modal,runloop,vercel,novita,blaxel,beam,islo,tensorlake,langsmith]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1 \
+    && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[modal]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1 \
     && find /opt/malm/runtime/harbor-0.22.0/.venv -type f -name '.env*' -delete
 
 ARG MALM_EVAL_RELEASE_SHA256
