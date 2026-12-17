@@ -1,0 +1,96 @@
+import type { Command } from 'commander';
+import type { z } from 'zod';
+import { planAuthSchema, planDisplayName } from '@malm/eval-contracts';
+import { CliError } from '../errors.ts';
+import { loadAccount } from '../api-client/account.ts';
+import type { accountOptionsSchema } from '../api-client/account.schema.ts';
+import { listSecrets, saveSecret, selectSecret } from '../api-client/secrets/client.ts';
+import { printResult, type OutputMode } from '../presentation.ts';
+
+type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
+
+const registerList = (
+  providers: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  providers
+    .command('list')
+    .description(
+      'Show the plan logins and model API keys saved for the selected organization: kind, secret name, provider and status; never a value',
+    )
+    .action(async () => {
+      const { items } = await listSecrets(await loadAccount(accountOptions()));
+      const saved = items.filter((item) => item.use === 'plan' || item.use === 'model');
+      const notAdded = planAuthSchema.options.filter(
+        (plan) => !saved.some((item) => item.use === 'plan' && item.name === plan),
+      );
+      printResult({ providers: saved, not_added: notAdded }, mode(), {
+        title: 'AI providers',
+        fields: [
+          ...saved.map((item): [string, string] => {
+            const plan = planAuthSchema.safeParse(item.name).data;
+            return [
+              item.name,
+              [
+                item.use === 'plan' ? 'plan login' : 'model key',
+                item.use === 'plan' && plan ? planDisplayName(plan) : item.name,
+                item.status,
+                `r${String(item.revision)}`,
+              ].join(' · '),
+            ];
+          }),
+          ...notAdded.map((plan): [string, string] => [
+            plan,
+            `not added · run malm ai-providers add ${plan}`,
+          ]),
+        ],
+        next: 'Run malm ai-providers add <plan> or malm secrets add <provider> --use model to add one, or malm ai-providers remove <name> to remove one.',
+      });
+    });
+};
+
+const registerRemove = (
+  providers: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  providers
+    .command('remove <name>')
+    .description(
+      'Remove a plan login or model API key; blocks future credential delivery but does not revoke it at the provider or stop running work',
+    )
+    .action(async (name: string) => {
+      const account = await loadAccount(accountOptions());
+      const selected = await selectSecret(account, name);
+      if (selected && selected.use !== 'plan' && selected.use !== 'model') {
+        throw new CliError({
+          code: 'AI_PROVIDER_NOT_FOUND',
+          message: `${name} is a ${selected.use} secret, not a plan login or model key.`,
+          hint: `Run malm secrets delete ${name} to remove it.`,
+        });
+      }
+      const result = await saveSecret(account, {
+        name,
+        action: 'delete',
+        human: mode() === 'human',
+      });
+      printResult(result, mode(), {
+        title: 'AI provider removed',
+        fields: [
+          ['Secret', result.name],
+          ['Use', result.use],
+        ],
+        next: 'Run malm ai-providers list to check what remains.',
+      });
+    });
+};
+
+export const registerListAndRemove = (
+  providers: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  registerList(providers, accountOptions, mode);
+  registerRemove(providers, accountOptions, mode);
+};

@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/shared-server"
-  prompt="Help me use a Malm server that someone else runs. Ask me for the server address. Run malm whoami, malm sandboxes list and malm secrets list, and tell me what is ready and what is missing. Never run malm login yourself and never handle keys or passwords."
+  prompt="Help me use a Malm server that someone else runs. Ask me for the server address. Run malm whoami, malm sandboxes list and malm ai-providers list, and tell me what is ready and what is missing. Never run malm login yourself and never handle keys or passwords."
 />
 
 Use this guide when a teammate runs the Malm server and invited you to it. You don't start a server or install Docker. To run your own server instead, see the [Quickstart](/getting-started).
@@ -60,10 +60,10 @@ Check what is there:
 
 ```bash
 malm sandboxes list
-malm secrets list
+malm ai-providers list
 ```
 
-`sandboxes list` has a `Selected` line for the sandbox in use, then each provider as `ready` or `not ready`. `secrets list` shows the name and use of each secret, never its value. You are ready when:
+`sandboxes list` has a `Selected` line for the sandbox in use, then each provider as `ready` or `not ready`. `ai-providers list` shows each plan login and model key, and which plan logins are not added yet, never a value. You are ready when:
 
 - `Selected` names a sandbox that is `ready`, and
 - there is a `model` secret for the provider of the model you want, or a `plan` secret for the plan login you want.
@@ -91,7 +91,7 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 
 Use `openai` for Codex. To pay with a Claude, ChatGPT or OpenCode Go plan instead, run `malm ai-providers add claude-plan` (or `chatgpt-plan`, `opencode-go-plan`) in your own terminal. See [Plan logins](/guides/run-an-eval#plan-logins).
 
-Run `malm secrets list` again. The new secrets should appear.
+Run `malm ai-providers list` again. The new provider should appear.
 
 ## 5. Run your first eval
 

@@ -15,7 +15,7 @@ You need a running server and an uploaded eval. `malm eval list` shows its ID.
 You run the commands that handle keys, in your own terminal. Your coding agent runs the rest.
 
 ```bash
-# You: skip if `malm secrets list` shows your model key, or you use a plan login.
+# You: skip if `malm ai-providers list` shows your model key, or you use a plan login.
 # Use openai and OPENAI_API_KEY for Codex.
 export ANTHROPIC_API_KEY=...
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
