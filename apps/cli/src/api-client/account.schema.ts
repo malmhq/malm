@@ -35,3 +35,8 @@ export const savedAccountSchema = z.discriminatedUnion('schema_version', [
   savedKeyAccountSchema,
   savedDeviceAccountSchema,
 ]);
+/** The server of a profile's last successful login; no secret. */
+export const rememberedServerSchema = z.strictObject({
+  origin: z.string(),
+  chosen_at: z.iso.datetime(),
+});

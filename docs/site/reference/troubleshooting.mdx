@@ -79,7 +79,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `SECRET_KEYS_MISSING`, `SERVER_SECRETS_MISSING`: the server exists but its key file or `malm.env` is gone. Restore it from a copy; PostgreSQL keeps the passwords it was created with, so `up` will not generate new ones.
   </Accordion>
   <Accordion title="ORIGIN_REQUIRED: any command says no API origin was chosen">
-    No server was chosen and none is running locally: no `--api-origin`, no `MALM_API_ORIGIN`, and no local server recorded by `malm server up`. Run `malm server up`, or pass `--api-origin` (or set `MALM_API_ORIGIN`) to use another server.
+    No server was chosen and none is running locally: no `--api-origin`, no `MALM_API_ORIGIN`, no earlier `malm login` to a remote server, and no local server recorded by `malm server up`. Run `malm server up`, or run `malm login --api-origin <origin>` to use another server.
   </Accordion>
   <Accordion title="malm login fails">
     - `DEVICE_CODE_EXPIRED`, `LOGIN_CANCELLED`, `DEVICE_LOGIN_DENIED`: run `malm login` again and approve the code in your browser before it expires.

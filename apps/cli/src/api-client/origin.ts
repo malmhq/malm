@@ -1,13 +1,15 @@
+import { parseJson } from '@malm/contracts';
 import { CliError } from '../errors.ts';
-import { readServerState } from '../server/state.ts';
+import { readServerState, serverStateChangedAt } from '../server/state.ts';
 import { apiOrigin } from './client.ts';
+import { defaultProfile, rememberedServerSchema } from './account.schema.ts';
 
 /** No origin was named and no local server is recorded: Malm never guesses a hosted API. */
 export const originRequired = () =>
   new CliError({
     code: 'ORIGIN_REQUIRED',
     message: 'No API origin was chosen and no local server is recorded.',
-    hint: 'Run malm server up to start a local server, or pass --api-origin (or set MALM_API_ORIGIN) to use another server.',
+    hint: 'Run malm server up to start a local server, or run malm login --api-origin <origin> to sign in to another server.',
     exitCode: 2,
   });
 
@@ -37,6 +39,7 @@ const parsedLoopback = (value: string) => {
 
 export type OriginSelection = {
   apiOrigin?: string | undefined;
+  profile?: string | undefined;
   allowLoopbackHttp: boolean;
 };
 
@@ -143,34 +146,90 @@ export const chosenLocalServerOrigin = async (): Promise<string | undefined> => 
   return localServerOrigin();
 };
 
+const rememberedServerEntry = (profile: string) => `server:${profile}`;
+
+/** Remember the server a successful login chose, in the same credential store as the sign-in. */
+export const rememberServer = async (profile: string, origin: string): Promise<void> => {
+  const { writeCredentialProfile } = await import('../credentials/credentials.ts');
+  await writeCredentialProfile(
+    rememberedServerEntry(profile),
+    JSON.stringify({ origin, chosen_at: new Date().toISOString() }),
+  );
+};
+
+/** Forget the remembered server, but only when it is `origin`: another login's choice stays. */
+export const forgetServer = async (profile: string, origin?: string): Promise<void> => {
+  const remembered = await readRememberedServer(profile);
+  if (remembered !== undefined && (origin === undefined || remembered.origin === origin)) {
+    const { removeCredentialProfile } = await import('../credentials/credentials.ts');
+    await removeCredentialProfile(rememberedServerEntry(profile));
+  }
+};
+
+/** The server of the last successful login for this profile; an unreadable entry is no choice. */
+const readRememberedServer = async (profile: string) => {
+  const { readCredentialProfile } = await import('../credentials/credentials.ts');
+  const stored = await readCredentialProfile(rememberedServerEntry(profile));
+  if (stored.status !== 'available' || typeof stored.value !== 'string') {
+    return undefined;
+  }
+  try {
+    const remembered = rememberedServerSchema.parse(parseJson(stored.value));
+    return {
+      origin: apiOrigin(remembered.origin, true),
+      chosenAt: Date.parse(remembered.chosen_at),
+    };
+  } catch {
+    return undefined;
+  }
+};
+
 /**
- * The one place that chooses an API origin: `--api-origin`, then
- * `MALM_API_ORIGIN`, then the recorded local server; with none of them it fails.
- * `--profile` only names a saved credential; it never chooses a server.
- * `fromLocalRecord` is true when only the local server record chose the origin.
- * A record that is not ready is an error, never a reason to pick another server.
+ * The server Malm may use without being told: the last login's, unless the local
+ * server was recorded after it; otherwise the recorded local server.
+ * A local record that is not ready is an error, never a reason to pick another server.
+ */
+export const impliedServerOrigin = async (
+  profile = defaultProfile,
+): Promise<{ origin: string; implied: 'login' | 'local' } | undefined> => {
+  const remembered = await readRememberedServer(profile);
+  if (remembered !== undefined) {
+    const recordedAt = await serverStateChangedAt();
+    if (recordedAt === undefined || remembered.chosenAt > recordedAt) {
+      return { origin: remembered.origin, implied: 'login' };
+    }
+  }
+  const local = await chosenLocalServerOrigin();
+  return local === undefined ? undefined : { origin: local, implied: 'local' };
+};
+
+/**
+ * The one place that chooses an API origin: `--api-origin`, then `MALM_API_ORIGIN`,
+ * then whichever of the last login's server and the recorded local server was
+ * chosen most recently; with none of them it fails.
+ * `--profile` names a saved credential and the login whose server it remembers.
+ * `implied` says which record chose the origin when no flag or variable did.
  */
 export const resolveOriginSource = async (
   selection: OriginSelection,
-): Promise<{ origin: string; fromLocalRecord: boolean }> => {
+): Promise<{ origin: string; implied?: 'login' | 'local' }> => {
   const requested = selection.apiOrigin ?? process.env['MALM_API_ORIGIN'];
   if (requested !== undefined) {
     // The recorded local server's own origin, in any loopback spelling, resolves to the record's spelling.
     const recorded = await readableLocalOrigin();
     const named = parsedLoopback(requested);
     if (recorded !== undefined && named !== undefined && sameOrigin(named, recorded)) {
-      return { origin: recorded, fromLocalRecord: false };
+      return { origin: recorded };
     }
     // Setting MALM_API_ORIGIN is an explicit choice, so it may name a literal loopback http origin.
     const fromEnvironment = selection.apiOrigin === undefined;
     return {
       origin: apiOrigin(requested, selection.allowLoopbackHttp || fromEnvironment),
-      fromLocalRecord: false,
     };
   }
-  const local = await chosenLocalServerOrigin();
-  if (local !== undefined) {
-    return { origin: local, fromLocalRecord: true };
+  const implied = await impliedServerOrigin(selection.profile);
+  if (implied !== undefined) {
+    return implied;
   }
   throw originRequired();
 };

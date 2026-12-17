@@ -1,0 +1,130 @@
+---
+title: 'Use a shared Malm server'
+description: 'Join a Malm server that someone else runs, and run your first eval on it.'
+sidebarTitle: 'Use a shared server'
+---
+
+import { AgentPrompt } from '/snippets/agent-prompt.jsx';
+
+<AgentPrompt
+  page="/guides/shared-server"
+  prompt="Help me use a Malm server that someone else runs. Ask me for the server address. Run malm whoami, malm sandboxes list and malm secrets list, and tell me what is ready and what is missing. Never run malm login yourself and never handle keys or passwords."
+/>
+
+Use this guide when a teammate runs the Malm server and invited you to it. You don't start a server or install Docker. To run your own server instead, see the [Quickstart](/getting-started).
+
+An eval is a set of tasks you give an AI agent. Each task runs as a trial in a sandbox, a throwaway environment. An organization is the group that shares one server's setup.
+
+Below, `https://malm.example.com` stands for your server's address. Use the address in your invitation.
+
+## 1. Create your account
+
+Open the invitation link your teammate sent you. Under **Create your account**, enter your name and a password of at least 8 characters, then choose **Create account**. Use the email address the invitation was sent to. You should land on the **Organization members** page, which lists your organization.
+
+The link works once and expires after 48 hours. If it has expired, ask the person who invited you for a new one.
+
+## 2. Sign in from the CLI
+
+Install the CLI (it needs Node.js 22.14 or newer), then sign in:
+
+```bash
+npm install -g @malmhq/malm
+malm login --api-origin https://malm.example.com
+```
+
+The CLI prints `Open <url> and enter code <code>.` Open the address in your browser, enter the code and approve the sign-in.
+
+Check it:
+
+```bash
+malm whoami
+```
+
+You should see your organization and the server address. Later commands use this server, so you don't repeat `--api-origin`. `malm logout` forgets it.
+
+<Note>
+  Remembering the server is new and is not in a released version yet. If a command says it has no
+  server to use, add `--api-origin https://malm.example.com` to each command, or set
+  `MALM_API_ORIGIN`.
+</Note>
+
+## 3. See what your organization shares
+
+Everyone in the organization uses the same setup:
+
+- one place where trials run (the sandbox) and its key,
+- one key for each model provider,
+- plan logins, one for each kind you uploaded (Claude, ChatGPT or OpenCode Go).
+
+Check what is there:
+
+```bash
+malm sandboxes list
+malm secrets list
+```
+
+`sandboxes list` has a `Selected` line for the sandbox in use, then each provider as `ready` or `not ready`. `secrets list` shows the name and use of each secret, never its value. You are ready when:
+
+- `Selected` names a sandbox that is `ready`, and
+- there is a `model` secret for the provider of the model you want, or a `plan` secret for the plan login you want.
+
+If something is missing, go to step 4.
+
+## 4. If it is not set up
+
+An admin of the organization sets this up once. Ask them, or do it yourself if you are one.
+
+**The sandbox.** Get an API key from the sandbox provider's website and put it in an environment variable. Local Docker may not be on offer: a shared server often turns it off, and then it fails with `SANDBOX_PROVIDER_REFUSED`. Use a hosted provider instead. `malm sandboxes show e2b` prints the exact commands. In short:
+
+```bash
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+```
+
+Run `malm sandboxes list` again. `Selected` should now say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
+
+**The model key.** Get an API key from your model provider's website and put it in an environment variable. Then add it for the provider of the model your eval uses:
+
+```bash
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
+```
+
+Use `openai` for Codex. To pay with a Claude, ChatGPT or OpenCode Go plan instead, run `malm ai-providers add claude-plan` (or `chatgpt-plan`, `opencode-go-plan`) in your own terminal. See [Plan logins](/guides/run-an-eval#plan-logins).
+
+Run `malm secrets list` again. The new secrets should appear.
+
+## 5. Run your first eval
+
+Make an eval with the [Quickstart's first eval](/getting-started#or-do-it-yourself), or write your own with [Set up an eval](/guides/set-up-an-eval). Then upload it and preview the run:
+
+```bash
+malm eval setup --config ./eval.json
+malm eval execute --evaluation EVAL_ID --dry-run
+```
+
+`setup` prints `EVAL_ID`. The preview shows how many trials will run and starts nothing. If it names a missing secret, go back to step 4.
+
+Start the run and watch it:
+
+```bash
+malm eval execute --evaluation EVAL_ID
+malm execution show EXECUTION_ID --watch
+```
+
+`execute` prints `EXECUTION_ID`. The second command waits until every trial is graded.
+
+Download the report and open it:
+
+```bash
+malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./report
+```
+
+Open `report/report.html` in your browser. For how to read it, see [Results and insights](/guides/results-and-insights).
+
+## 6. Invite a teammate
+
+You can't invite people yourself yet. The person who runs the server creates the invitation link and sends it. Send them your teammate's email address and say whether they should be a `member` or an `admin`. They run the command on [Users and passwords](/self-host/users-and-passwords).
+
+An admin can see who belongs to the organization, and remove a member, at `https://malm.example.com/members`.
+
+Stuck? See [Troubleshooting](/reference/troubleshooting).
