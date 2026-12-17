@@ -92,23 +92,3 @@ export const chatgptPlanAuthJson = (login: ChatgptLogin): string => {
     last_refresh: new Date().toISOString(),
   });
 };
-
-/**
- * Whether this machine has a ChatGPT login a plan run can use. A missing,
- * malformed or about-to-expire login reads as "no plan" during selection; the
- * submit that then runs on an API key never needs the login.
- */
-export const chatgptPlanAvailable = async (): Promise<boolean> => {
-  try {
-    await readChatgptLogin();
-    return true;
-  } catch (error) {
-    if (
-      error instanceof CliError &&
-      (error.code === 'CHATGPT_PLAN_LOGIN_MISSING' || error.code === 'CHATGPT_PLAN_LOGIN_STALE')
-    ) {
-      return false;
-    }
-    throw error;
-  }
-};

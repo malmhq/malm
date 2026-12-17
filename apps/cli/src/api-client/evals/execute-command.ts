@@ -147,11 +147,10 @@ const resultFields = (
 
 export const registerEvaluationExecute = (
   evaluations: Command,
-  { account, mode, sweepAfter }: EvaluationCommandContext,
+  { account, mode }: EvaluationCommandContext,
 ) => {
   evaluations
     .command('execute')
-    .hook('postAction', sweepAfter)
     .description('Submit one durable server execution; does not wait or run locally')
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .option('--dry-run', 'Preview the saved revision without creating an execution or receipt')

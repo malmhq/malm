@@ -8,7 +8,7 @@ import { writeServerApiKey } from '../server/api-key-file.ts';
 import { loadAccount, saveAccount } from './account.ts';
 import { inspectEvaluation } from './management/evaluation.ts';
 import { createCli } from '../cli.ts';
-import { resolveApiOrigin, selectedLocalServer } from './origin.ts';
+import { resolveApiOrigin } from './origin.ts';
 import {
   readServerState,
   serverDirectory,
@@ -204,13 +204,6 @@ test('an in-progress record makes origin selection fail instead of using the hos
   );
 });
 
-test('plan checks refuse a record that is not ready', async () => {
-  await writeRecord('in_progress');
-  expect(await rejection(selectedLocalServer({ allowLoopbackHttp: false }))).toStrictEqual(
-    notReady,
-  );
-});
-
 test('inspect keeps the origin a lock entry names over the recorded local server', async () => {
   await writeRecord('ready');
   await writeLock(lockEntry(otherOrigin, id));
@@ -299,7 +292,6 @@ test('the recorded local server is accepted without --allow-loopback-http and th
     vi.stubEnv('MALM_API_ORIGIN', selection.apiOrigin);
     expect(await resolveApiOrigin({ allowLoopbackHttp: false })).toBe(origin);
     vi.stubEnv('MALM_API_ORIGIN', undefined);
-    expect(await selectedLocalServer(selection)).toBe(true);
     await loadAccount({ ...selection, profile: 'default' }).catch(() => undefined);
   }
   server.close();

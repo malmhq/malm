@@ -1,7 +1,7 @@
 import type { EvalAgent } from '@malm/eval-contracts';
 import { accountArguments } from '../../account.ts';
 import type { Execution } from './execute-response.ts';
-import type { PlanRole } from './execute-plan-secret.ts';
+import type { PlanRole } from './plan-roles.ts';
 import type { Submission, Target, requestPreview } from './execute-request.ts';
 
 // The caller reads the submission fields on either result, as the single return union allowed.
