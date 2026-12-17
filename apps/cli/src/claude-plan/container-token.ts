@@ -1,41 +1,10 @@
-import { constants } from 'node:fs';
-import type { Stats } from 'node:fs';
-import { chmod, mkdir, open, stat } from 'node:fs/promises';
-import { errorCode } from '@malm/os-compat';
-import { CliError, cliErrors } from '../errors.ts';
-import { writeFileAtomic } from '../files.ts';
-import { claudePlanConfigDir, claudePlanContainerTokenPath } from './connection.ts';
-import {
-  claudeOauthTokenPattern,
-  claudePlanContainerTokenResultSchema,
-} from './claude-plan.schema.ts';
-
-const tokenInvalid = () =>
-  new CliError({
-    code: 'AI_PROVIDER_TOKEN_INVALID',
-    message: 'The pasted Claude setup token is not valid.',
-    hint: 'Run claude setup-token again and paste the value it prints; it starts with sk-ant-oat.',
-  });
+import { CliError } from '../errors.ts';
 
 const cancelled = () =>
   new CliError({
     code: 'AI_PROVIDER_CANCELLED',
     message: 'No Claude setup token was entered, so nothing was changed.',
     hint: 'Run malm ai-providers add claude-plan again and enter the token.',
-  });
-
-const writeFailed = () =>
-  new CliError({
-    code: 'AI_PROVIDER_TOKEN_WRITE_FAILED',
-    message: 'The Claude setup token could not be saved to the profile directory.',
-    hint: 'Check that your MALM_HOME directory is writable by your user, then retry.',
-  });
-
-const tokenMissing = () =>
-  new CliError({
-    code: 'AI_PROVIDER_TOKEN_MISSING',
-    message: 'No Claude plan token is saved on this machine.',
-    hint: 'Run claude setup-token, then malm ai-providers add claude-plan, then retry.',
   });
 
 /** The stdin surface the token reader needs. */
@@ -121,82 +90,3 @@ const readHidden = (stream: ContainerTokenStream): Promise<string> =>
 
 /** Read a pasted Claude setup token from a TTY without echoing it. */
 export const readClaudeContainerToken = readHidden;
-
-const checkTokenFile = (info: Stats, path: string) => {
-  if (!info.isFile() || info.size === 0) {
-    throw tokenMissing();
-  }
-  if (info.size > 4096) {
-    throw tokenInvalid();
-  }
-  if (
-    process.platform !== 'win32' &&
-    (info.uid !== process.getuid?.() || (info.mode & 0o777) !== 0o600)
-  ) {
-    throw new CliError({
-      code: 'AI_PROVIDER_TOKEN_PERMISSIONS',
-      message: 'The saved Claude plan token is not owned by this user with mode 0600.',
-      hint: `Run chmod 600 ${path}, then retry.`,
-    });
-  }
-};
-
-/** Whether this machine has a saved plan token to deliver; its value is never read here. */
-export const tokenFileExists = async (profile: string): Promise<boolean> => {
-  const path = claudePlanContainerTokenPath(profile);
-  try {
-    const info = await stat(path);
-    return info.isFile() && info.size > 0 && info.size <= 4096;
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') {
-      return false;
-    }
-    throw cliErrors.planLoginUnreadable(path, errorCode(error));
-  }
-};
-
-/** Read the saved setup token for a local server Secret, never logging it. */
-export const readClaudeContainerTokenForExecution = async (profile: string): Promise<string> => {
-  const path = claudePlanContainerTokenPath(profile);
-  const handle = await open(
-    path,
-    process.platform === 'win32' ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW,
-  ).catch(() => {
-    throw tokenMissing();
-  });
-  try {
-    checkTokenFile(await handle.stat(), path);
-    const token = (await handle.readFile('utf8')).trim();
-    if (!claudeOauthTokenPattern.test(token)) {
-      throw tokenInvalid();
-    }
-    return token;
-  } finally {
-    await handle.close();
-  }
-};
-
-/** Write the profile's setup token atomically with owner-only permissions. */
-export const saveClaudeContainerToken = async (profile: string, raw: string) => {
-  const token = raw.trim();
-  if (!claudeOauthTokenPattern.test(token)) {
-    throw tokenInvalid();
-  }
-  const directory = claudePlanConfigDir(profile);
-  try {
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await chmod(directory, 0o700);
-  } catch {
-    throw writeFailed();
-  }
-  const target = claudePlanContainerTokenPath(profile);
-  try {
-    await writeFileAtomic(target, token);
-  } catch {
-    throw writeFailed();
-  }
-  return claudePlanContainerTokenResultSchema.parse({
-    profile,
-    state: 'container_token_saved',
-  });
-};

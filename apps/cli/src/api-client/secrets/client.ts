@@ -40,6 +40,8 @@ type SaveSecretRequest = {
   auth?: SecretAuth;
   secretStdin?: boolean;
   fromEnv?: string;
+  /** A value the caller already holds, such as a plan login; skips the input methods. */
+  value?: string;
 };
 type Operation = {
   name: string;
@@ -126,6 +128,7 @@ const resolveScope = (
 };
 /** A static secret's value, or an OAuth client secret when the client authenticates. */
 const readValue = (request: SaveSecretRequest, auth: SecretAuth) =>
+  request.value ??
   readSecretValue(
     request.action !== 'delete' && (auth.type === 'static' || auth.client_auth !== 'none'),
     { stdin: request.secretStdin === true, human: request.human, fromEnv: request.fromEnv },

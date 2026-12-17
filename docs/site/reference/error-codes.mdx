@@ -153,15 +153,10 @@ Every error carries a stable `error.code` in `--json` output and in API error bo
 | `ADMIN_ENTRY_MISSING`            | The local server API image does not contain the built-in admin command.                                |
 | `ADMIN_RESPONSE_INVALID`         | The local server admin command did not report the created admin.                                       |
 | `AI_PROVIDER_CANCELLED`          | The AI provider change was cancelled and nothing was changed.                                          |
-| `AI_PROVIDER_CLI_FAILED`         | The Claude Code CLI could not be started.                                                              |
-| `AI_PROVIDER_CLI_MISSING`        | The Claude Code CLI is not installed or not on PATH.                                                   |
-| `AI_PROVIDER_PLAN_MISSING`       | eval.json names a plan login that is not saved on this machine.                                        |
-| `AI_PROVIDER_SECRET_FAILED`      | A plan login or Secret could not be checked, saved or removed.                                         |
-| `AI_PROVIDER_SETUP_FAILED`       | claude setup-token did not finish successfully.                                                        |
+| `AI_PROVIDER_CLI_MISSING`        | The Codex CLI is not installed or not on PATH.                                                         |
+| `AI_PROVIDER_SECRET_FAILED`      | A saved plan login could not be read.                                                                  |
+| `AI_PROVIDER_SETUP_FAILED`       | codex login did not finish successfully.                                                               |
 | `AI_PROVIDER_TOKEN_INVALID`      | The Claude setup token is invalid.                                                                     |
-| `AI_PROVIDER_TOKEN_MISSING`      | No Claude plan token is saved on this machine.                                                         |
-| `AI_PROVIDER_TOKEN_PERMISSIONS`  | The Claude plan token file is not owned by this user with mode 0600.                                   |
-| `AI_PROVIDER_TOKEN_WRITE_FAILED` | The Claude plan token file could not be saved or deleted.                                              |
 | `ANALYSIS_SCOPE_INVALID`         | The analysis response does not match the selected account, execution or checkpoint.                    |
 | `API_RESPONSE_INVALID`           | The API response does not match the format this CLI requires.                                          |
 | `API_RESPONSE_REJECTED`          | The API rejected the request without a valid error response.                                           |

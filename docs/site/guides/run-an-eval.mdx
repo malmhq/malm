@@ -50,8 +50,11 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan` or
 `chatgpt-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
-it available: `malm ai-providers add claude-plan` (a hidden prompt, or `--from-env [VARIABLE]`,
-default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, or `codex login` for ChatGPT. The execution uses a
+it available: `malm ai-providers add claude-plan` for Claude (it runs `claude setup-token` for you, or
+takes `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai-providers add chatgpt-plan`
+for ChatGPT (it reads your Codex login, running `codex login` first when needed). Each uploads the
+login to the selected server as an encrypted organization secret, from any machine. A ChatGPT login
+lasts about 10 days: run the add command again after that. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See

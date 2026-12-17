@@ -6,6 +6,7 @@ import { accountOptionsSchema, defaultProfile } from './api-client/account.schem
 import { registerAccountCommands } from './api-client/account-commands.ts';
 import { registerStatusCommand } from './api-client/management/status-command.ts';
 import { outputMode, printResult } from './presentation.ts';
+import { registerPlanLoginCommands } from './claude-plan/commands.ts';
 import { registerSecretCommands } from './api-client/secrets/commands.ts';
 import { registerSandboxCommands } from './api-client/sandboxes/commands.ts';
 import { registerEvaluationCommands } from './api-client/evals/commands.ts';
@@ -67,6 +68,7 @@ export const createCli = (packageRoot: string): Command => {
   registerAccountCommands(program, options, mode);
   registerStatusCommand(program, { options, mode, packageRoot });
   registerSecretCommands(program, options, mode);
+  registerPlanLoginCommands(program, options, mode);
   registerSandboxCommands(program, options, mode);
   registerEvaluationCommands({ program, account: options, mode, packageRoot });
   registerApiKeyCommands(program, options, mode);
