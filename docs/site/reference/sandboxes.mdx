@@ -130,10 +130,10 @@ Malm does not offer these providers yet. Each entry says why and links its issue
 ## Plan logins
 
 A plan login runs on any sandbox. `eval.json` picks it with `"auth": { "kind": "claude-plan" }`
-or `"auth": { "kind": "chatgpt-plan" }`; saving one (`malm ai-providers add claude-plan`, or
-`codex login` for ChatGPT) only makes it available. The CLI writes one login file per plan under
-`MALM_HOME` (mode 0600) for the execution, the controller stages it, and the sandbox, whichever provider,
-receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
+or `"auth": { "kind": "chatgpt-plan" }`; uploading one (`malm ai-providers add claude-plan` or
+`malm ai-providers add chatgpt-plan`) only makes it available. It is stored as an encrypted organization secret;
+the controller stages it, and the sandbox, whichever provider, receives it as an uploaded file.
+A ChatGPT login lasts about 10 days, and the server does not refresh it: run the add command again after that. The agent can read that login, so `malm eval execute --dry-run`
 warns about it, naming the login and the sandbox.
 
 The controller deletes its staged login when the trial's run, review or analysis ends, whatever the

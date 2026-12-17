@@ -22,7 +22,7 @@ const claudePlanAuthSchema = planAuthSchema(
 );
 const chatgptPlanAuthSchema = planAuthSchema(
   'chatgpt-plan',
-  'the ChatGPT plan saved with codex login.',
+  'the ChatGPT plan saved with malm ai-providers add chatgpt-plan.',
 );
 const claudeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, claudePlanAuthSchema], {
   error: 'Set auth.kind to "api-key" or "claude-plan" for a Claude Code agent.',

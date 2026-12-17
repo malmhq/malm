@@ -5,9 +5,7 @@ import { ApiHttpError, unsupportedCliVersion } from '../../client.ts';
 import { apiErrorDetails, submissionOutcomeUncertain } from '../outcome.ts';
 import type { Submission } from './execute-request.ts';
 
-export const isReportedAsIs = (error: unknown): boolean =>
-  (error instanceof CliError && error.code === 'AI_PROVIDER_SECRET_FAILED') ||
-  unsupportedCliVersion(error);
+export const isReportedAsIs = (error: unknown): boolean => unsupportedCliVersion(error);
 
 const resumeHint = ({ account, id, receiptPath }: Submission): string =>
   `Resume the same request with ${[

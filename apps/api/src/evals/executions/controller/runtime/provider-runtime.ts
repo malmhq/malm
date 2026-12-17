@@ -110,8 +110,9 @@ export const recordDeliveredModelKey = async (root: string, key: string, ephemer
 
 /**
  * Every key or plan login value the attempt's sandboxes were launched with; empty when none was
- * delivered. A plan login is ephemeral: the controller staged it from the CLI's own file, so no
- * organization secret backs it and the publisher accepts it by provenance, as it does the nonce.
+ * delivered. A plan login is ephemeral: the controller staged it from the organization's plan
+ * secret, which no frozen config references, so the publisher cannot read it back and accepts it by
+ * provenance, as it does the nonce.
  */
 export const readDeliveredSecrets = async (root: string) => {
   const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));

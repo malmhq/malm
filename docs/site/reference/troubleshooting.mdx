@@ -84,17 +84,11 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
-    A plan login runs on the local server only, on any sandbox. A server that is not the local one
-    refuses it: set each plan agent's `auth` to `api-key` and add the organization's `model` secret
-    for its provider with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run
-    the eval again.
-
-    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. The trial fails
-    at once, and `malm execution show` names the cause. Submit again with
-    `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
-    means the saved Codex login expires too soon: run `codex login` again.
-    `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one
-    (`malm ai-providers add claude-plan` or `codex login`) or change `auth`.
+    `TRIAL_PLAN_SECRET_MISSING` means the organization has no login for a plan `eval.json` names: run
+    `malm ai-providers add claude-plan` or `malm ai-providers add chatgpt-plan`, then run the eval
+    again, or set `auth` to `api-key`. `TRIAL_PLAN_SECRET_STALE` means the uploaded ChatGPT login
+    expires within 12 hours: run `malm ai-providers add chatgpt-plan` again. If `codex login` is
+    missing or stale on this machine, `CHATGPT_PLAN_LOGIN_MISSING` or `CHATGPT_PLAN_LOGIN_STALE` says to run it.
 
   </Accordion>
   <Accordion title="An error code I don't recognize">
