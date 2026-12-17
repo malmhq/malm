@@ -68,3 +68,15 @@ test('the OAuth redirect refuses non-loopback http even on the local server', ()
     expect(redirect(uri, '1').success).toBe(false);
   }
 });
+
+test('REFUSED_SANDBOX_PROVIDERS is a list of known providers, empty by default', () => {
+  const refused = (value: string | undefined) =>
+    apiConfigSchema.safeParse({ ...base, REFUSED_SANDBOX_PROVIDERS: value });
+  expect(refused(undefined).data?.REFUSED_SANDBOX_PROVIDERS).toStrictEqual([]);
+  expect(refused('').data?.REFUSED_SANDBOX_PROVIDERS).toStrictEqual([]);
+  expect(refused('docker, modal').data?.REFUSED_SANDBOX_PROVIDERS).toStrictEqual([
+    'docker',
+    'modal',
+  ]);
+  expect(refused('docker,nope').success).toBe(false);
+});

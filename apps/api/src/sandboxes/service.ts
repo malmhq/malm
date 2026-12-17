@@ -165,6 +165,33 @@ export const sandboxSettings = async (
   return sandboxSettingsSchema.parse({ selection, providers });
 };
 
+/**
+ * The one refusal for a provider this server does not offer, as the error a selection throws and
+ * the blocker a preview or submission reports. `undefined` when the provider is offered.
+ */
+export const refusedSandboxBlocker = (
+  provider: SandboxProvider,
+  refused: readonly SandboxProvider[],
+) =>
+  refused.includes(provider)
+    ? {
+        code: 'SANDBOX_PROVIDER_REFUSED' as const,
+        message: `This server does not offer the ${provider} sandbox.`,
+        hint: `Run malm sandboxes use <${sandboxProviderNames.filter((name) => !refused.includes(name)).join('|')}>.`,
+      }
+    : undefined;
+
+/** Throw the refusal when this server does not offer the organization's effective provider. */
+export const requireOfferedSandbox = async (
+  db: Transaction | Database,
+  { orgId, refused }: { orgId: string; refused: readonly SandboxProvider[] },
+) => {
+  const blocker = refusedSandboxBlocker((await readSandboxSelection(db, orgId)).provider, refused);
+  if (blocker) {
+    throw new ApiError({ status: 409, ...blocker });
+  }
+};
+
 const requireProvider = (provider: string) => {
   if (!isSandboxProvider(provider)) {
     throw new ApiError({
@@ -284,9 +311,19 @@ export const selectSandbox = async (
     orgId,
     input,
     cipher,
-  }: { orgId: string; input: SandboxSelect; cipher: SecretCipher | undefined },
+    refused,
+  }: {
+    orgId: string;
+    input: SandboxSelect;
+    cipher: SecretCipher | undefined;
+    refused: readonly SandboxProvider[];
+  },
 ): Promise<SandboxSettings> => {
   const provider = requireProvider(input.provider);
+  const blocker = refusedSandboxBlocker(provider, refused);
+  if (blocker) {
+    throw new ApiError({ status: 409, ...blocker });
+  }
   const secretId = await sandboxSecret(db, { orgId, provider, name: input.secret, cipher });
   await db
     .insert(sandboxSelections)

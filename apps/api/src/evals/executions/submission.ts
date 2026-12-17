@@ -1,6 +1,6 @@
 import { evaluations } from '../database/tables/evaluations.ts';
 import { and, eq, sql } from 'drizzle-orm';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, canonicalJson, toJsonValue, type SandboxProvider } from '@malm/contracts';
 import type { executionSubmissionSchema } from '@malm/eval-contracts';
 import {
   inputManifestSchema,
@@ -37,6 +37,7 @@ export type SubmissionRequest = {
   body: SubmissionBody;
   acceptedTrace?: string | undefined;
   secrets?: SecretCipher;
+  refusedSandboxProviders: readonly SandboxProvider[];
 };
 
 const staleInputs = (message: string) =>
@@ -80,10 +81,13 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant, secrets } = request;
+  const { tenant, secrets, orgId, refusedSandboxProviders } = request;
   requireSupportedProfile(definition.config);
   const { blockers } = await tenant((client) =>
-    executionCredentialReadiness(client, definition.config, secrets),
+    executionCredentialReadiness(client, definition.config, {
+      cipher: secrets,
+      sandbox: { orgId, refused: refusedSandboxProviders },
+    }),
   );
   if (blockers[0]) {
     throw new ApiError({
@@ -153,7 +157,7 @@ type Admission = {
 };
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
-  const { tenant, evaluationId, body, acceptedTrace, secrets } = request;
+  const { tenant, evaluationId, body, acceptedTrace, secrets, refusedSandboxProviders } = request;
   const { id, hash, definition, ref, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
@@ -181,7 +185,7 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const { blockers: changedCredentials } = await executionCredentialReadiness(
       client,
       definition.config,
-      secrets,
+      { cipher: secrets, sandbox: { orgId: org.id, refused: refusedSandboxProviders } },
     );
     if (changedCredentials[0]) {
       throw new ApiError({

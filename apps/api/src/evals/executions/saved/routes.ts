@@ -8,7 +8,8 @@ import type { evaluationRoutes } from '../../definitions/routes.ts';
 import type { createObjectStore } from '@malm/object-storage';
 import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records.ts';
 import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
-import { ApiError } from '@malm/contracts';
+import { ApiError, type SandboxProvider } from '@malm/contracts';
+import { requireOfferedSandbox } from '../../../sandboxes/service.ts';
 import type { z } from 'zod';
 import type { SecretCipher } from '../../../secrets/encryption.ts';
 import { requestTransferSignal } from '../../transfer.ts';
@@ -27,6 +28,7 @@ type SavedActionRoutes = {
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
   secrets?: SecretCipher;
+  refusedSandboxProviders: readonly SandboxProvider[];
 };
 
 /** One admitted request: its action, parsed body and replay hash. */
@@ -79,10 +81,14 @@ const checkSavedActionSources = async (
 };
 
 const admitSavedAction = (
-  { withTenant, traceparent, secrets }: SavedActionRoutes,
+  { withTenant, traceparent, secrets, refusedSandboxProviders }: SavedActionRoutes,
   { action, request, params, body, hash }: SavedActionAdmission,
 ) =>
-  withTenant(request, (client, org, actor) => {
+  withTenant(request, async (client, org, actor) => {
+    // A rerun starts trials and a review starts its reviewer; grade and render run offline.
+    if (action !== 'grade' && action !== 'render') {
+      await requireOfferedSandbox(client, { orgId: org.id, refused: refusedSandboxProviders });
+    }
     const input = {
       org: org.id,
       evaluation: params.evaluationId,

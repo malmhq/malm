@@ -60,6 +60,7 @@ const servers = await buildServers({
     requireAdmin: builtInAuth.requireCliAdmin,
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
+  refusedSandboxProviders: config.REFUSED_SANDBOX_PROVIDERS,
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
   publication: { bucket: config.S3_PUBLICATION_BUCKET },

@@ -8,6 +8,7 @@ import { listExecutions } from '../history/list.ts';
 import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records.ts';
 import { cancelExecution, previewExecution, readExecution } from '../service.ts';
 import { submitExecution } from '../submission.ts';
+import type { SandboxProvider } from '@malm/contracts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { createObjectStore } from '@malm/object-storage';
 import type { SecretCipher } from '../../../secrets/encryption.ts';
@@ -22,13 +23,21 @@ export type ExecutionRoutesContext = {
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
   secrets?: SecretCipher;
+  refusedSandboxProviders: readonly SandboxProvider[];
 };
 
 const root = '/v1/orgs/:orgId';
 
 const collectionRoutes = (
   api: FastifyInstance,
-  { withTenant, store, bucket, traceparent, secrets }: ExecutionRoutesContext,
+  {
+    withTenant,
+    store,
+    bucket,
+    traceparent,
+    secrets,
+    refusedSandboxProviders,
+  }: ExecutionRoutesContext,
 ) => {
   api.post(
     `${root}/evaluations/:evaluationId/executions/preview`,
@@ -40,6 +49,7 @@ const collectionRoutes = (
         previewExecution(client, org, {
           body,
           evaluationId,
+          refusedSandboxProviders,
           ...(secrets ? { secrets } : {}),
         }),
       );
@@ -55,6 +65,7 @@ const collectionRoutes = (
       evaluationId: body.evaluation_id,
       body,
       acceptedTrace: traceparent?.(request),
+      refusedSandboxProviders,
       ...(secrets ? { secrets } : {}),
     });
     reply.code(202);

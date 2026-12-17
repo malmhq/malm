@@ -16,7 +16,7 @@ import {
 } from './admission.ts';
 import type { executionParamsSchema } from './records.schema.ts';
 
-import type { Actor, Organization } from '@malm/contracts';
+import type { Actor, Organization, SandboxProvider } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
 import type { SecretCipher } from '../../secrets/encryption.ts';
@@ -167,9 +167,10 @@ export const previewExecution = async (
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
     secrets?: SecretCipher;
+    refusedSandboxProviders: readonly SandboxProvider[];
   },
 ) => {
-  const { body, evaluationId, secrets } = context;
+  const { body, evaluationId, secrets, refusedSandboxProviders } = context;
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
@@ -197,7 +198,10 @@ export const previewExecution = async (
       hint: 'Run malm eval setup to seal the current inputs, then preview again.',
     });
   }
-  const readiness = await executionCredentialReadiness(client, row.config, secrets);
+  const readiness = await executionCredentialReadiness(client, row.config, {
+    cipher: secrets,
+    sandbox: { orgId: org.id, refused: refusedSandboxProviders },
+  });
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
   const resources = executionResourcesFor(row.config, trialCount);

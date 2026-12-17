@@ -86,6 +86,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',
   },
+  SANDBOX_PROVIDER_REFUSED: {
+    status: 409,
+    meaning: 'This server does not offer the sandbox provider.',
+  },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
     meaning: 'The named sandbox provider is not one Malm offers.',
