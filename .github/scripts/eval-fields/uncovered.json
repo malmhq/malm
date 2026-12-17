@@ -6,7 +6,6 @@
   "interface.auth.prefix",
   "interface.entry",
   "interface.commands",
-  "env.*.secret",
   "settings.network",
   "scenarios[].preparation",
   "scenarios[].preparation.directory",
