@@ -6,25 +6,31 @@ import { localServerProfile, resolveApiOrigin, resolveOriginSource } from './ori
 
 export type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
+const originSelection = (options: AccountOptions) => ({
+  apiOrigin: options.apiOrigin,
+  profile: options.profile,
+  allowLoopbackHttp: options.allowLoopbackHttp,
+});
 export const selectedOrigin = (options: AccountOptions) =>
-  resolveApiOrigin({
-    apiOrigin: options.apiOrigin,
-    allowLoopbackHttp: options.allowLoopbackHttp,
-  });
+  resolveApiOrigin(originSelection(options));
 /**
- * An environment key has no origin. When only the local server record chose the
- * origin, sending it would hand a key meant for another server to loopback HTTP.
+ * An environment key has no origin. When only a record chose the origin (the local
+ * server, or the last login), sending it would hand a key meant for another server there.
  */
 export const selectedOriginForKey = async (options: AccountOptions, keyEnv: string) => {
-  const { origin, fromLocalRecord } = await resolveOriginSource({
-    apiOrigin: options.apiOrigin,
-    allowLoopbackHttp: options.allowLoopbackHttp,
-  });
-  if (fromLocalRecord) {
+  const { origin, implied } = await resolveOriginSource(originSelection(options));
+  if (implied === 'local') {
     throw new CliError({
       code: 'KEY_LOCAL_SERVER',
       message: `The API key from the environment was not sent to the recorded local server at ${origin}.`,
       hint: `Unset ${keyEnv} to use the local sign-in, or pass --api-origin to send the key to the server it belongs to.`,
+    });
+  }
+  if (implied === 'login') {
+    throw new CliError({
+      code: 'KEY_LOGIN_SERVER',
+      message: `The API key from the environment was not sent to ${origin}, the server of your last login.`,
+      hint: `Unset ${keyEnv} to use that sign-in, or pass --api-origin (or set MALM_API_ORIGIN) to send the key to the server it belongs to.`,
     });
   }
   return origin;
@@ -72,7 +78,7 @@ export const accountGuidance = async (
   const credentials = [...argv, 'login', '--api-key-env', agentCredentialEnv];
   const serverChosen = argv.includes('--api-origin');
   return {
-    instructions: `${serverChosen ? '' : 'No Malm server is selected. Start the local server with malm server up, or pass --api-origin for another server.\n'}Interactive access where browser login is enabled: ${login.argv.map(shellArgument).join(' ')}. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with malm api-keys create after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: ${credentials.map(shellArgument).join(' ')}.\nAgents: supply ${agentCredentialEnv} through an approved secret environment. Keep its value in the secret store.`,
+    instructions: `${serverChosen ? '' : 'No Malm server is selected. Start the local server with malm server up, or run malm login --api-origin <origin> for another server.\n'}Interactive access where browser login is enabled: ${login.argv.map(shellArgument).join(' ')}. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with malm api-keys create after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: ${credentials.map(shellArgument).join(' ')}.\nAgents: supply ${agentCredentialEnv} through an approved secret environment. Keep its value in the secret store.`,
     credential_action: { argv: credentials, cwd },
     verification_action: { argv: [...argv, 'whoami'], cwd },
     agent_credential_env: agentCredentialEnv,

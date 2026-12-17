@@ -137,6 +137,10 @@ const inspected = (origin: string, evaluationId: string, loopback: boolean) => {
   };
 };
 
+vi.mock('../credentials/credentials.ts', () => ({
+  readCredentialProfile: () => Promise.resolve({ status: 'missing' }),
+}));
+
 test('an environment key is never sent to an origin only the local record chose', async () => {
   await writeRecord('ready');
   expect(await rejection(loadAccount(options))).toStrictEqual(keyRefused('MALM_API_KEY'));
@@ -179,7 +183,7 @@ test('with no record and no --api-origin the error says how to choose a server',
   expect(await rejection(resolveApiOrigin({ allowLoopbackHttp: false }))).toStrictEqual({
     code: 'ORIGIN_REQUIRED',
     message: 'No API origin was chosen and no local server is recorded.',
-    hint: 'Run malm server up to start a local server, or pass --api-origin (or set MALM_API_ORIGIN) to use another server.',
+    hint: 'Run malm server up to start a local server, or run malm login --api-origin <origin> to sign in to another server.',
   });
 });
 

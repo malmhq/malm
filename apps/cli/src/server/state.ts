@@ -117,9 +117,12 @@ export const readServerState = async (): Promise<ServerState | undefined> => {
   }
 };
 
-/**
- * Read the CLI's own server record; a missing record means nothing to own.
- */
+/** When `server up` last wrote the record, as a time to compare with a login's; undefined with no record. */
+export const serverStateChangedAt = async (): Promise<number | undefined> =>
+  stat(serverStatePath()).then(
+    (entry) => entry.mtimeMs,
+    () => undefined,
+  );
 
 export const writeServerState = async (state: ServerState): Promise<void> =>
   writeFileAtomic(serverStatePath(), `${JSON.stringify(state, null, 2)}\n`);

@@ -10,7 +10,7 @@ import { whoAmI } from '../account.ts';
 import { CliError } from '../../errors.ts';
 import type { ServerState } from '../../server/server.schema.ts';
 import { readServerState } from '../../server/state.ts';
-import { readyLocalServerOrigin } from '../origin.ts';
+import { impliedServerOrigin, readyLocalServerOrigin } from '../origin.ts';
 
 /** Keep equal to `engines.node` in apps/cli/package.json. */
 const minimumNode = [22, 14] as const;
@@ -83,13 +83,18 @@ const modelStep = (state: ServerState | undefined, cwd: string) =>
 /**
  * Before any evaluation step, the local server comes first: `malm server up` starts it and
  * signs the CLI in, then the person adds a model key. Only for the local server:
- * an explicit origin names a server this CLI did not start.
+ * an explicit origin or the last login names a server this CLI did not start.
  */
 const serverStep = async (
   api_access: Awaited<ReturnType<typeof signInStatus>>,
   account: z.infer<typeof accountOptionsSchema>,
 ) => {
   if ((account.apiOrigin ?? process.env['MALM_API_ORIGIN']) !== undefined) {
+    return null;
+  }
+  // A server chosen by the last login is not ours to start; an unusable local record is reported below.
+  const implied = await impliedServerOrigin(account.profile).catch(() => undefined);
+  if (implied?.implied === 'login') {
     return null;
   }
   const state = await readServerState();

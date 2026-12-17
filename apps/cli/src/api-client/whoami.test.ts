@@ -97,6 +97,7 @@ test.each(cases)(
       {
         title: 'Account',
         fields: [
+          ['Server', 'https://api.malmhq.com'],
           ['Signed in as', line],
           ['Organization', 'Malm'],
         ],
@@ -111,6 +112,7 @@ test.each(cases)(
 
 test('whoami with no origin and no local server record sends no request', async () => {
   vi.stubEnv('MALM_API_ORIGIN', undefined);
+  boundary.credential.mockResolvedValue({ status: 'missing' });
   const home = await mkdtemp(join(tmpdir(), 'malm-whoami-'));
   onTestFinished(() => rm(home, { recursive: true, force: true }));
   vi.stubEnv('MALM_HOME', home);
@@ -165,6 +167,7 @@ test('the login success message names the signed-in user', async () => {
     {
       title: 'Signed in to Malm',
       fields: [
+        ['Server', 'https://api.malmhq.com'],
         ['Signed in as', 'duc@example.com (org:admin)'],
         ['Organization', 'Malm'],
       ],
@@ -211,7 +214,10 @@ test('login replaces a retired v2 profile with the built-in sign-in', async () =
     [name, JSON.stringify({ schema_version: 3, ...binding, ...issued })],
   ]);
   expect(boundary.credential).toHaveBeenCalledExactlyOnceWith(name);
-  expect(boundary.save).toHaveBeenCalledOnce();
+  const written: unknown = expect.any(String);
+  expect(boundary.save).toHaveBeenCalledTimes(2);
+  expect(boundary.save).toHaveBeenNthCalledWith(1, name, written);
+  expect(boundary.save).toHaveBeenNthCalledWith(2, 'server:migration', written);
   expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(
     origin,
     expect.any(Function),
