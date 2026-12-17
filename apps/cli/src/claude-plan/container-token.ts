@@ -63,6 +63,9 @@ const createTokenInput = () => {
   };
   const cancels = (character: string) =>
     character === '\u0003' || (character === '\u0004' && value === '');
+  // Once the read ended, any token text arriving after it refuses the token.
+  let outcome: Step = 'more';
+  let trailing = false;
   const step = (character: string): Step => {
     if (cancels(character)) {
       return 'cancel';
@@ -77,14 +80,14 @@ const createTokenInput = () => {
     edit(character);
     return 'more';
   };
-  const feedPart = (part: string): Step => {
+  const feedPart = (part: string) => {
     for (const character of part) {
-      const next = step(character);
-      if (next !== 'more') {
-        return next;
+      if (outcome === 'more') {
+        outcome = step(character);
+      } else if (/^[!-~]$/u.test(character)) {
+        trailing = true;
       }
     }
-    return 'more';
   };
   return {
     feed: (chunk: Buffer | string): Step => {
@@ -92,16 +95,13 @@ const createTokenInput = () => {
         pasting ||= index > 0;
         for (const [inner, part] of group.split(pasteEnd).entries()) {
           pasting &&= inner === 0;
-          const next = feedPart(part);
-          if (next !== 'more') {
-            return next;
-          }
+          feedPart(part);
         }
       }
-      return 'more';
+      return outcome;
     },
     token: () => {
-      if (invalid) {
+      if (invalid || trailing) {
         throw invalidCharacters();
       }
       return value;
@@ -113,7 +113,10 @@ const createTokenInput = () => {
 const readHidden = (stream: ContainerTokenStream): Promise<string> =>
   new Promise((resolve, reject) => {
     const input = createTokenInput();
-    const discard = () => undefined;
+    // Input after the submit still counts: a token cut at its first line break is refused.
+    const discard = (chunk: Buffer | string) => {
+      input.feed(chunk);
+    };
     const stop = () => {
       stream.off('data', onData);
       stream.off('error', onError);
