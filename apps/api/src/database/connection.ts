@@ -29,7 +29,7 @@ export type DatabaseOptions = {
 
 const poolExhaustedLogIntervalMs = 5000;
 
-/** node-postgres fails a checkout with this message when the pool is full; an unreachable database fails differently. */
+/** node-postgres fails a queued checkout with this message when every connection is busy or still connecting. */
 const poolFullMessage = 'timeout exceeded when trying to connect';
 
 type ConnectCallback = Parameters<Pool['connect']>[0];

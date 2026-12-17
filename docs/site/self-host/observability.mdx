@@ -111,8 +111,8 @@ Labels never carry organization, evaluation or execution IDs; use logs and trace
 
 ## Database connections
 
-Every pool opens at most 8 PostgreSQL connections. The API has two pools (product and sign-in), the controller one and the report publisher two. If your PostgreSQL allows fewer, export `DATABASE_POOL_SIZE` (an integer from 2 to 100) in the shell that runs `malm server up`; Compose passes it to the API, controller and report publisher, empty when unset. A process that finds a smaller or invalid value stops at startup with a configuration error.
+Each pool opens up to 8 PostgreSQL connections. The API and report publisher have two pools each, the controller one. To change the limit, export `DATABASE_POOL_SIZE` (2 to 100) before `malm server up`.
 
-When a request waits 3 seconds for a free connection and gives up, the process logs one `database_pool_exhausted` error event, at most once every 5 seconds per pool. It has `service` (`api`, `api-sign-in`, `controller` or `report-publisher`) and the pool's `total`, `idle` and `waiting` connection counts. The failed request still returns the same error. Raise `DATABASE_POOL_SIZE` or PostgreSQL's connection limit if it repeats. A database that cannot be reached logs no such event.
+If a request waits 3 seconds for a free connection, it fails and the service logs `database_pool_exhausted`. If this repeats, check that PostgreSQL is responding, then raise `DATABASE_POOL_SIZE`.
 
 To set up the server itself, see the [local server guide](/guides/local-server).
