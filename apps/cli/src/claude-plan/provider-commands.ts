@@ -63,11 +63,15 @@ const registerRemove = (
     .action(async (name: string) => {
       const account = await loadAccount(accountOptions());
       const selected = await selectSecret(account, name);
-      if (selected && selected.use !== 'plan' && selected.use !== 'model') {
+      if (selected?.use !== 'plan' && selected?.use !== 'model') {
         throw new CliError({
           code: 'AI_PROVIDER_NOT_FOUND',
-          message: `${name} is a ${selected.use} secret, not a plan login or model key.`,
-          hint: `Run malm secrets delete ${name} to remove it.`,
+          message: selected
+            ? `${name} is a ${selected.use} secret, not a plan login or model key.`
+            : `No plan login or model key is named ${name}.`,
+          hint: selected
+            ? `Run malm secrets delete ${name} to remove it.`
+            : 'Run malm ai-providers list to see the names.',
         });
       }
       const result = await saveSecret(account, {
