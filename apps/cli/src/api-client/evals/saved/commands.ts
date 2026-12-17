@@ -24,7 +24,7 @@ export const registerSavedExecutionActions = (
   mode: () => OutputMode,
 ) => {
   for (const { name, action } of actions) {
-    executions
+    const command = executions
       .command(name)
       .description(
         action === 'judge'
@@ -36,13 +36,16 @@ export const registerSavedExecutionActions = (
               : 'Rerun selected saved trials as new attempts; tasks may cause external side effects',
       )
       .requiredOption('--evaluation <id>', 'Evaluation ID')
-      .requiredOption('--execution <id>', 'Execution ID')
-      .option(
+      .requiredOption('--execution <id>', 'Execution ID');
+    if (action !== 'render') {
+      command.option(
         '--trial <id>',
         'Select this saved trial; repeat for more (default: all saved trials)',
         (value: string, previous: string[]) => [...previous, value],
         [],
-      )
+      );
+    }
+    command
       .option(
         '--baseline <sha256>',
         'For review only: explicitly recover a retained stopped review checkpoint',

@@ -16,10 +16,6 @@ export const evaluationExecutionErrorCodes = {
   EVALUATION_UPLOAD_ACTIVE: { status: 409, meaning: 'An earlier upload plan must finish first.' },
   EVALUATION_UPLOAD_CLOSED: { status: 409, meaning: 'The upload plan is closed or stale.' },
   EXECUTION_ACTION_HELD: { status: 409, meaning: 'Another owner holds this execution action.' },
-  EXECUTION_ACTION_HISTORY_FULL: {
-    status: 409,
-    meaning: 'The execution action history allowance is full.',
-  },
   EXECUTION_ACTION_INPUT_INVALID: {
     status: 409,
     meaning: 'The controller saved-action input is invalid.',
@@ -45,23 +41,14 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'Fresh saved work requires its live owner.',
   },
-  EXECUTION_PREPARATION_CONFLICT: {
-    status: 409,
-    meaning: 'The frozen portable runtime differs from its accepted image.',
-  },
   EXECUTION_PREPARATION_DENIED: {
     status: 409,
     meaning: 'Preparation cannot start under the current policy.',
   },
-  EXECUTION_PREPARATION_STOP_UNCERTAIN: {
-    status: 409,
-    meaning: 'Preparation is preserved until its processes are confirmed stopped.',
-  },
   EXECUTION_PROFILE_UNAVAILABLE: {
-    status: 400,
+    status: [400, 409],
     meaning: 'The selected execution profile does not support this configuration.',
   },
-  EXECUTION_QUEUE_FULL: { status: 429, meaning: 'The execution action queue is full.' },
   EXECUTION_REPORT_CONFLICT: {
     status: 409,
     meaning: 'The original report action and its result pages must be preserved.',
@@ -69,10 +56,6 @@ export const evaluationExecutionErrorCodes = {
   EXECUTION_REQUEST_CONFLICT: {
     status: 409,
     meaning: 'The request ID was already used with different inputs.',
-  },
-  EXECUTION_REQUEST_HISTORY_UNAVAILABLE: {
-    status: 409,
-    meaning: 'Retained request evidence is unavailable.',
   },
   EXECUTION_REQUEST_RETIRED: {
     status: 409,
@@ -83,7 +66,6 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The rerun baseline changed since it was read.',
   },
-  EXECUTION_RERUN_HISTORY_FULL: { status: 409, meaning: 'The rerun history allowance is full.' },
   EXECUTION_RERUN_INPUT_INVALID: { status: 409, meaning: 'The rerun input is invalid.' },
   EXECUTION_RERUN_NOT_FOUND: {
     status: 404,
@@ -92,10 +74,6 @@ export const evaluationExecutionErrorCodes = {
   EXECUTION_RERUN_ORG_DENIED: {
     status: 404,
     meaning: 'The organization may not perform this saved rerun action.',
-  },
-  EXECUTION_RERUN_QUEUE_FULL: {
-    status: 429,
-    meaning: 'The rerun queue or source metadata allowance is full.',
   },
   EXECUTION_RERUN_REQUEST_CONFLICT: {
     status: 409,

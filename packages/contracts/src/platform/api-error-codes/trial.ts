@@ -19,10 +19,6 @@ export const trialErrorCodes = {
     status: 409,
     meaning: 'Parent results are not fully acknowledged yet.',
   },
-  TRIAL_OUTPUT_RELEASE_UNSAFE: {
-    status: 409,
-    meaning: 'Output allowance stays held until the work is confirmed stopped and captured.',
-  },
   TRIAL_PLAN_SECRET_MISSING: {
     status: 409,
     meaning: 'A plan the evaluation names has no active plan login saved in the organization.',

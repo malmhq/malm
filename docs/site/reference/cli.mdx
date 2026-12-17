@@ -21,14 +21,14 @@ Add `--help` to any command, or run `malm help [command]`, for the same text in 
 
 These options apply to every command.
 
-| Option                  | Required | Description                                                                                                       | Default     |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
-| `-V, --version`         | No       | output the version number                                                                                         |             |
-| `--json`                | No       | Emit one stable JSON result                                                                                       |             |
-| `--api-origin <origin>` | No       | API origin; overrides MALM_API_ORIGIN and the recorded local server; with no record and none given, commands fail |             |
-| `--profile <name>`      | No       | Saved sign-in name; it never chooses a server. With a recorded local server, default means its sign-in            | `"default"` |
-| `--org <id>`            | No       | Require this organization ID                                                                                      |             |
-| `--allow-loopback-http` | No       | Allow synthetic HTTP on a literal loopback origin only; the recorded local server needs no flag                   |             |
+| Option                  | Required | Description                                                                                                                                             | Default     |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `-V, --version`         | No       | output the version number                                                                                                                               |             |
+| `--json`                | No       | Print one JSON result; automatic without a terminal. execution show --watch prints progress lines first; server logs stays raw text                     |             |
+| `--api-origin <origin>` | No       | API origin; overrides MALM_API_ORIGIN and the recorded local server; with no record and none given, commands fail                                       |             |
+| `--profile <name>`      | No       | Saved sign-in name; it never chooses a server. MALM_API_KEY overrides it, but the local server needs --api-origin or MALM_API_ORIGIN to accept that key | `"default"` |
+| `--org <id>`            | No       | Require this organization ID                                                                                                                            |             |
+| `--allow-loopback-http` | No       | Allow synthetic HTTP on a literal loopback origin only; the recorded local server needs no flag                                                         |             |
 
 ## `malm ai-providers`
 
@@ -60,7 +60,7 @@ Options:
 
 ## `malm api-keys`
 
-Manage organization API keys for CLI and CI access
+Manage organization API keys (valid 90 days); needs an organization admin signed in with a browser
 
 Subcommands: `malm api-keys create`, `malm api-keys delete`, `malm api-keys list`.
 
@@ -131,7 +131,7 @@ Options:
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------ | ------- |
 | `--init`                  | No       | Create an offline starter template and project Skills; never overwrite or upload                 |         |
 | `--interface <kind>`      | No       | With --init: starter interface, cli or mcp-http (default mcp-http)                               |         |
-| `--source <source>`       | No       | With --init --interface cli: npm:&lt;package&gt;@&lt;exact-version&gt;                           |         |
+| `--source <source>`       | No       | With --init --interface cli (required): npm:&lt;package&gt;@&lt;exact-version&gt;                |         |
 | `--command <name>`        | No       | With --init --interface cli: the executable the package installs (default: package name)         |         |
 | `--url <url>`             | No       | With --init --interface mcp-http: the remote MCP server URL                                      |         |
 | `--config <file>`         | No       | Configuration file (default: ./eval.json); its name is authoritative                             |         |
@@ -249,7 +249,6 @@ Options:
 | --------------------- | -------- | ------------------------------------------------------------------------ | ------- |
 | `--evaluation <id>`   | Yes      | Evaluation ID                                                            |         |
 | `--execution <id>`    | Yes      | Execution ID                                                             |         |
-| `--trial <id>`        | No       | Select this saved trial; repeat for more (default: all saved trials)     | `[]`    |
 | `--baseline <sha256>` | No       | For review only: explicitly recover a retained stopped review checkpoint |         |
 | `--dry-run`           | No       | Read the exact saved selection without submitting or writing a receipt   |         |
 | `--receipt <file>`    | No       | New private action receipt destination                                   |         |
@@ -316,13 +315,13 @@ Arguments:
 
 Options:
 
-| Option                 | Required | Description                                                                        | Default |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------- | ------- |
-| `--details`            | No       | Add the detailed status, the configuration snapshot, selected trials and resources |         |
-| `--watch`              | No       | Print the status again on each change until done, then exit by grades              |         |
-| `--request <id>`       | No       | With --watch: observe this exact action request; refuse another                    |         |
-| `--interval <seconds>` | No       | With --watch: polling interval from 1 to 30 seconds (default: 2)                   |         |
-| `--timeout <seconds>`  | No       | With --watch: optional observation deadline in seconds                             |         |
+| Option                 | Required | Description                                                                                                                             | Default |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--details`            | No       | Add the detailed status, the configuration snapshot, selected trials and resources                                                      |         |
+| `--watch`              | No       | Follow until done. Exit: 0 passed, 2 failed checks, 3 incomplete, failed, cancelled, unknown or changed, 1 timeout or error, 130 Ctrl-C |         |
+| `--request <id>`       | No       | With --watch: observe this exact action request; refuse another                                                                         |         |
+| `--interval <seconds>` | No       | With --watch: polling interval from 1 to 30 seconds (default: 2)                                                                        |         |
+| `--timeout <seconds>`  | No       | With --watch: optional observation deadline in seconds                                                                                  |         |
 
 ### `malm execution trials`
 
@@ -347,9 +346,9 @@ Validate eval.json offline and rewrite it formatted in place
 
 Arguments:
 
-| Argument | Required | Description       |
-| -------- | -------- | ----------------- |
-| `<file>` | Yes      | Path to eval.json |
+| Argument | Required | Description                                  |
+| -------- | -------- | -------------------------------------------- |
+| `<file>` | Yes      | Path to the file; it must be named eval.json |
 
 Options:
 
@@ -546,10 +545,10 @@ Start Malm’s services on Docker Compose and expose the API on 127.0.0.1
 
 Options:
 
-| Option                 | Required | Description                               | Default  |
-| ---------------------- | -------- | ----------------------------------------- | -------- |
-| `--source <directory>` | No       | Malm source checkout to build images from |          |
-| `--port <port>`        | No       | Loopback port for the API                 | `"3100"` |
+| Option                 | Required | Description                                                                                                          | Default  |
+| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
+| `--source <directory>` | No       | Malm source checkout to build images from                                                                            |          |
+| `--port <port>`        | No       | Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port | `"3100"` |
 
 ## `malm skills`
 
@@ -582,13 +581,13 @@ Options:
 
 ## `malm update`
 
-Update the npm-installed Malm CLI and managed Skills
+Update the npm-installed Malm CLI, then check this project's Skills; malm eval setup refreshes them
 
 Options:
 
-| Option                      | Required | Description                 | Default |
-| --------------------------- | -------- | --------------------------- | ------- |
-| `--project-dir <directory>` | No       | Project directory to update |         |
+| Option                      | Required | Description                                                     | Default |
+| --------------------------- | -------- | --------------------------------------------------------------- | ------- |
+| `--project-dir <directory>` | No       | Project to check (default: nearest parent directory with .malm) |         |
 
 ## `malm whoami`
 
