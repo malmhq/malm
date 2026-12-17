@@ -263,7 +263,7 @@ const startHarbor = async (
   run.status = await launchHarbor({
     directory: executionDirectory,
     workspaceDirectory: execution.directory,
-    environment: prepared.launchEnvironment,
+    environment: prepared.hostEnvironment,
     redactValues: run.secrets,
     handleRequest: review.handleRequest,
     cancelRequests: review.stop,

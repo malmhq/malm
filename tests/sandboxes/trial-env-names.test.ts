@@ -84,6 +84,7 @@ test.each(Object.values(sandboxProfiles))(
         ],
       ]),
       provider: {
+        ...(profile.keepsKeyOut ? {} : { deliveredModelKey: 'delivered-model-key' }),
         name: profile.name,
         labels: {},
         credentials: Object.fromEntries(
@@ -106,7 +107,7 @@ test.each(Object.values(sandboxProfiles))(
           },
         ],
       });
-      const launcher = prepared.launchEnvironment;
+      const launcher = prepared.hostEnvironment;
       for (const name of names) {
         expect(launcher[trialEnvCarrier(name)]).toBe(trialValue(name));
         expect(launcher[name]).toBe(
@@ -116,6 +117,9 @@ test.each(Object.values(sandboxProfiles))(
         );
         expect(prepared.secrets).toContain(trialValue(name));
       }
+      expect(launcher['TRIAL_MODEL_KEY']).toBe(
+        profile.keepsKeyOut ? 'nonce' : 'delivered-model-key',
+      );
       expect(prepared.secrets).toContain('nonce');
       expect(launcher['FIRST_KEY']).toBeUndefined();
       // The writers: each sandbox path names the trial's variable from its carrier.

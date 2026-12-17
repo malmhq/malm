@@ -52,7 +52,7 @@ export const evaluationNameSchema = z
   .max(120)
   .describe(evaluationNameDescription);
 export const evalEnvDescription =
-  'Environment values for the evaluation. Use organization secret references for API keys; never store secret values here.';
+  'Environment values for the evaluation. Use organization secret references for API keys; never store secret values here. Names that change how the sandbox runs are refused: those starting with MALM_, DOCKER_, PYTHON, LD_, DYLD_, NPM_CONFIG_, PNPM_, NODE_, GIT_ or SSL_CERT_, and exactly CURL_CA_BUNDLE, BASH_ENV, ENV, PATH, HOME, SHELL, CDPATH, ANTHROPIC_BASE_URL or OPENAI_BASE_URL.';
 
 /** Message shown when an authored file still carries a server-owned secret pin. */
 export const authoringSecretPinError =

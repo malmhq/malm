@@ -142,6 +142,14 @@ export const renderSandboxProviderPage = (provider: SandboxProvider): string => 
         ]),
       ),
       '',
+      ...(profile.credentials.length === 1
+        ? [
+            "This variable is for Malm's own sandbox secret. An eval's `env` can use the same name for a trial secret: the trial sees its own value, never this one.",
+          ]
+        : [
+            "These variables are for Malm's own sandbox secret. An eval's `env` can use the same names for trial secrets: the trial sees its own values, never these.",
+          ]),
+      '',
     );
   }
   lines.push(...commandsSection(profile, commands));

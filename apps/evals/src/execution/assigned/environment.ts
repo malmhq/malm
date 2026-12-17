@@ -95,13 +95,6 @@ export const prepareExecutionEnvironment = async (
   return {
     configuredEnvironment,
     hostEnvironment,
-    // What Harbor receives: a trial's values only under their carriers, never under their own names.
-    launchEnvironment: {
-      ...hostEnvironment,
-      ...Object.fromEntries(
-        Object.entries(environment).map(([name, value]) => [trialEnvCarrier(name), value]),
-      ),
-    },
     environment,
     // A plan login is not expanded: its labels are not secrets.
     secrets: [...new Set([...secretRedactionValues(secrets), ...logins.flat()])],

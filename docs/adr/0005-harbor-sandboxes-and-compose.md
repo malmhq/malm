@@ -40,7 +40,7 @@ machine in front of them.
   to evidence. An eval's `env` names exist only inside the sandbox: outside it,
   each value travels under a `MALM_TRIAL_ENV_<NAME>` variable, so an eval may
   use a name a provider uses for its own credential. Only names that change how
-  the sandbox runs (`PATH`, `MALM_*` and similar) are refused.
+  the sandbox runs (for example `PATH` and `MALM_*`) are refused; the full list is in the eval.json reference.
 - When a provider's facts say Malm cannot find and delete a leftover sandbox,
   the controller releases it through Harbor and records "released, unverified".
   Trials, reviews and analysis still finish and say so.
