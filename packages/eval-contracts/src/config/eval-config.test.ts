@@ -390,7 +390,7 @@ test('a stored hosted config naming another provider credential still parses', (
   expect(
     hostedEvalConfigSchema.safeParse({
       ...config,
-      env: { ...config.env, VERCEL_TOKEN: { kind: 'env' as const, from_env: 'HOST_KEY' } },
+      env: { ...config.env, MODAL_TOKEN_ID: { kind: 'env' as const, from_env: 'HOST_KEY' } },
     }).success,
   ).toBe(true);
 });
