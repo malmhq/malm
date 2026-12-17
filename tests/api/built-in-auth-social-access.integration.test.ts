@@ -189,6 +189,7 @@ test.skipIf(!dbUrl)('a failed insert logs its message and code but no parameter'
     const failure = await insert().catch((caught: unknown) => caught);
     expect(failure).toBeInstanceOf(DrizzleQueryError);
     authLogger.log?.('error', 'Better auth was unable to query your database.', failure);
+    authLogger.log?.('error', failure instanceof Error ? failure.message : '');
     const output = error.mock.calls.flat().join('\n');
     expect(output).toContain('Better auth was unable to query your database.');
     expect(output).toContain('23505');

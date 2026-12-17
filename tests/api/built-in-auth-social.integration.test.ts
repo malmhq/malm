@@ -462,6 +462,7 @@ test.skipIf(!dbUrl)(
 test.skipIf(!dbUrl)('provider tokens are not stored', async () => {
   const email = `social-tokens-${suffix}@example.test`;
   await signInWith('google', { email });
+  await signInWith('google', { email });
   const stored = await fixture().db.execute(
     sql`SELECT access_token, refresh_token, id_token FROM auth.account a JOIN auth."user" u ON u.id = a.user_id WHERE u.email = ${email} AND a.provider_id = 'google'`,
   );
