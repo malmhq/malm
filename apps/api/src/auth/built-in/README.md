@@ -36,9 +36,14 @@ User-facing steps are in
   email is unverified (invitations create such accounts, possibly with a
   password the inviter knows) the link hook first removes the password and reset
   links, ends every session and CLI login, and marks the email verified in one
-  transaction. `SIGN_UP_OPEN=1` lets a new person with no invitation in and adds
-  one organization per person (`self-serve-organization.ts`, limited by the
-  unique `organization.created_by_user_id`). The pages add their buttons and
+  transaction. A password sign-in, password change, device approval or CLI
+  exchange that was already running re-checks afterwards that its password or
+  login still exists, and gives up the new access if not (`access-recheck.ts`).
+  Provider tokens are not stored, and the auth log drops error parameters
+  (`auth-logger.ts`). `SIGN_UP_OPEN=1` lets a new person with no invitation in and adds
+  one organization per person, for a verified email only
+  (`self-serve-organization.ts`, limited by the unique
+  `organization.created_by_user_id`). The pages add their buttons and
   forms in `social-page.ts`.
 - **Invitations.** Accepting creates the account for the invited email only
   (`invitation-register.ts`). Invitations expire after 48 hours, the plugin

@@ -7,6 +7,7 @@ import {
   pgSchema,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -91,7 +92,11 @@ export const account = auth.table(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index('account_user_id_idx').on(table.user_id)],
+  (table) => [
+    index('account_user_id_idx').on(table.user_id),
+    // One row per provider identity, so two first sign-ins cannot both create it.
+    uniqueIndex('account_provider_account_unique').on(table.provider_id, table.account_id),
+  ],
 );
 
 export const verification = auth.table(

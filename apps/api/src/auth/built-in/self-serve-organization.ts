@@ -72,6 +72,13 @@ export const selfServeOrganization = ({
         use: [sessionMiddleware],
       },
       async (ctx) => {
+        // Otherwise someone could use up the real owner's one organization with their address.
+        if (!ctx.context.session.user.emailVerified) {
+          throw new APIError('FORBIDDEN', {
+            message: 'Verify your email address before you create an organization.',
+            code: 'EMAIL_NOT_VERIFIED',
+          });
+        }
         const userId = ctx.context.session.user.id;
         const { name } = ctx.body;
         const base = slugify(name);

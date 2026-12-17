@@ -10,6 +10,7 @@ import {
   user,
   verification,
 } from './database/schema.ts';
+import { credentialExists, stillAuthorized } from './access-recheck.ts';
 import { normalizeAccountEmail } from './lockout.ts';
 
 type OAuthApp = { clientId: string; clientSecret: string };
@@ -93,6 +94,46 @@ const neutralizeUnverifiedAccount = async (database: AuthDatabase, userId: strin
   });
 };
 
+/**
+ * Nothing in Malm reads the tokens a provider hands over, and a failed insert
+ * would put them in front of the log, so no provider token is stored.
+ */
+const noProviderTokens = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+};
+
+/** The requests that verify or set a password and then create a session. */
+const isPasswordRequest = (path: string | undefined) =>
+  path === '/sign-in/email' || path === '/change-password' || path === '/invitation/register';
+
+/**
+ * A password request that passed its check before the link above committed would
+ * otherwise create a session afterwards. The session is removed, and the request
+ * fails, when the password it verified is gone.
+ */
+const refuseSessionWithoutPassword =
+  (database: AuthDatabase) =>
+  async (created: { id: string; userId: string }, context: { path?: string } | null) => {
+    if (
+      !isPasswordRequest(context?.path) ||
+      (await stillAuthorized(database, created.userId, (tx) =>
+        credentialExists(tx, created.userId),
+      ))
+    ) {
+      return;
+    }
+    // A session made inside the request's own transaction is not visible here; the throw rolls it back.
+    await database.delete(session).where(eq(session.id, created.id));
+    throw new APIError('UNAUTHORIZED', {
+      message: 'Sign in again.',
+      code: 'SESSION_NOT_AUTHORIZED',
+    });
+  };
+
 /** The Better Auth options for the configured providers; empty when none is set. */
 export const socialAuthOptions = (
   database: AuthDatabase,
@@ -113,14 +154,25 @@ export const socialAuthOptions = (
           },
         },
       },
+      session: { create: { after: refuseSessionWithoutPassword(database) } },
       account: {
         create: {
           before: async (created) => {
             // A password account made by an operator or a reset must not trigger this.
             if (providers.some((name) => name === created.providerId)) {
               await neutralizeUnverifiedAccount(database, created.userId);
+              return { data: noProviderTokens };
             }
+            return undefined;
           },
+        },
+        update: {
+          before: (changes) =>
+            Promise.resolve(
+              Object.keys(noProviderTokens).some((field) => field in changes)
+                ? { data: noProviderTokens }
+                : undefined,
+            ),
         },
       },
     },
