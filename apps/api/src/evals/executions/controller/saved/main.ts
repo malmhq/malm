@@ -9,7 +9,6 @@ import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
 import { checkControllerAction } from '../actions/ownership.ts';
 import { checkAutomaticReview } from '../actions/automatic-judge.ts';
 import { pinnedControllerRuntime } from '../release.ts';
-import { isUnrecoverableControllerError } from '../diagnostics.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
 import { readControllerSandboxRoute } from '../sandbox/selection.ts';
 import { runSavedReviewers } from './parallel.ts';
@@ -44,18 +43,6 @@ export const closeExhaustedAutomaticReview = async (pool: Database, action: Save
     );
   }
   await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id });
-};
-
-/** Pin the sealed release; a release that is gone for good closes the action first. */
-const pinSavedRuntime = async (host: SavedHost, action: SavedAction) => {
-  try {
-    return await pinnedControllerRuntime(host.config, action.artifact_sha256);
-  } catch (error) {
-    if (isUnrecoverableControllerError(error)) {
-      await closeExhaustedAutomaticReview(host.pool, action);
-    }
-    throw error;
-  }
 };
 
 /** Check the action every 15 s; a refused check aborts the work signal. */
@@ -105,7 +92,10 @@ export const runControllerSaved = async (
   action: SavedAction,
   control: { signal: AbortSignal; concurrency?: number },
 ) => {
-  const { runtime, manifest: release } = await pinSavedRuntime(host, action);
+  const { runtime, manifest: release } = await pinnedControllerRuntime(
+    host.config,
+    action.artifact_sha256,
+  );
   if (!release.files['dist/controller-grade.js']) {
     throw new InvariantError('This saved action requires its original sealed grading runtime.');
   }

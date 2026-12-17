@@ -259,8 +259,6 @@ const codeHints: Readonly<Record<string, string>> = {
     'The operator model key lacks permission for this model or workspace. Use a key with access and run malm server down and malm server up; retrying will not help.',
   MODEL_PROVIDER_CREDIT_EXHAUSTED:
     'The provider account has no credit or quota. Add credit or use another key, then run malm server down and malm server up; retrying will not help.',
-  PLAN_AUTH_REJECTED:
-    'Reconnect the Claude plan with malm plan connect claude --container-token, then retry the attempt.',
   TRIAL_PLAN_SECRET_MISSING: 'Run malm ai-providers add <plan>, then run the evaluation again.',
   TRIAL_PLAN_SECRET_STALE: 'Run malm ai-providers add chatgpt-plan again.',
   PLAN_RATE_LIMITED:

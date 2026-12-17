@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { requirePlanShape } from './plan-secret.ts';
+import { requirePlanShape, requirePlanValue } from './plan-secret.ts';
 import type { Transaction } from '../database/connection.ts';
 import {
   ApiError,
@@ -149,6 +149,7 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
   validateSandboxValue(input.use, input.value);
   requireDestinations(input);
   requirePlanShape(input);
+  requirePlanValue(input.name, input.value);
   requireResourceInScope(input);
   const id = input.id ?? newId();
   const [existing] = await db
@@ -218,6 +219,9 @@ const replacedValue = (
   const value = 'value' in input ? input.value : undefined;
   validateValue(current.auth, value);
   validateSandboxValue(current.use, value);
+  if (current.use === 'plan') {
+    requirePlanValue(current.name, value);
+  }
   const previous = readCredentialsPayload(cipher, current);
   // A publication redacts the evidence of every run that used this secret by
   // reading the current row, so a replacement keeps the values earlier runs

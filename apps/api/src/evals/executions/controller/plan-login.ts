@@ -23,6 +23,7 @@ const missingLogin = (plan: PlanAuth) =>
   new ControllerOperationError(
     'TRIAL_PLAN_SECRET_MISSING',
     `The ${planDisplayName(plan)} plan login this execution needs is not saved or is disabled.`,
+    { hint: `Run malm ai-providers add ${plan}, then run it again.` },
   );
 
 /** Where a run reads a plan login from: the organization's database and key file. */

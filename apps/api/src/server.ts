@@ -127,7 +127,11 @@ const storageRoutes = (
     traceparent,
     ...(options.secrets ? { secrets: options.secrets } : {}),
   });
-  savedActionRoutes(publicApi, withTenant, { ...storage, traceparent });
+  savedActionRoutes(publicApi, withTenant, {
+    ...storage,
+    traceparent,
+    ...(options.secrets ? { secrets: options.secrets } : {}),
+  });
 };
 
 export const buildServers = async (options: ServerOptions) => {

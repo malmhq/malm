@@ -272,7 +272,7 @@ export const executionCredentialReadiness = async (
     credentials,
     blockers: [
       ...unsupported,
-      ...(await planBlockers(client, config, cipher)),
+      ...(await planBlockers(client, evalModelAgents(config), cipher)),
       ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
       ...credentialBlockers(credentials),

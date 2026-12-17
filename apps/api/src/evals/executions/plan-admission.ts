@@ -2,9 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import { parseJson } from '@malm/contracts';
 import {
   evalAgentPlans,
-  evalModelAgents,
   planDisplayName,
-  type EvalConfig,
+  type EvalAgent,
   type PlanAuth,
 } from '@malm/eval-contracts';
 import type { Transaction } from '../../database/connection.ts';
@@ -59,14 +58,14 @@ const planBlocker = async (client: Transaction, plan: PlanAuth, cipher?: SecretC
   return undefined;
 };
 
-/** Every plan the config names needs the organization's active `plan` secret, still valid. */
+/** Every plan the agents name needs the organization's active `plan` secret, still valid. */
 export const planBlockers = async (
   client: Transaction,
-  config: EvalConfig,
+  agents: readonly EvalAgent[],
   cipher?: SecretCipher,
 ) => {
   const blockers: CredentialBlocker[] = [];
-  for (const plan of evalAgentPlans(evalModelAgents(config))) {
+  for (const plan of evalAgentPlans(agents)) {
     const blocker = await planBlocker(client, plan, cipher);
     if (blocker) {
       blockers.push(blocker);
