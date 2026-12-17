@@ -70,31 +70,12 @@ export const evalAgentDelivery = (
   sandbox: { headerProxy: boolean },
 ) => credentialDelivery(evalAgentPlan(agent) ?? 'api-key', sandbox);
 
-/** A plan login whose access token ends sooner than this cannot finish a long run. */
-export const planMinimumLifetimeMs = 12 * 60 * 60 * 1000;
-
 /**
  * The `opencode-go-plan` value, one field per line and never a refresh token: the Go API key or
- * access token, then the workspace id (empty when none), then the expiry in epoch milliseconds
- * (absent for a key). The controller stages it as is; the agent reads lines 1 and 2.
+ * access token, then the workspace id (absent when none). The controller stages it as is; the
+ * agent reads both lines.
  */
-export const opencodeGoPlanValueSchema = z
-  .string()
-  .regex(/^[^\s\p{Cc}]+(\n[^\s\p{Cc}]*(\n\d+)?)?$/u);
+export const opencodeGoPlanValueSchema = z.string().regex(/^[^\s\p{Cc}]+(\n[^\s\p{Cc}]*)?$/u);
 
-export const opencodeGoPlanValue = (login: {
-  token: string;
-  workspace: string | null;
-  expiresAt?: number;
-}): string =>
-  login.expiresAt === undefined
-    ? [login.token, login.workspace].filter((line) => line !== null).join('\n')
-    : [login.token, login.workspace ?? '', String(login.expiresAt)].join('\n');
-
-/** The access token's expiry in epoch milliseconds, or undefined for a key or an unreadable value. */
-export const opencodeGoPlanExpiry = (value: string): number | undefined => {
-  const expiry = value.split('\n')[2];
-  return expiry === undefined || !opencodeGoPlanValueSchema.safeParse(value).success
-    ? undefined
-    : Number(expiry);
-};
+export const opencodeGoPlanValue = (login: { token: string; workspace: string | null }): string =>
+  [login.token, login.workspace].filter((line) => line !== null).join('\n');

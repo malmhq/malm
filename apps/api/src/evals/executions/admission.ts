@@ -18,7 +18,6 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { ApiError } from '@malm/contracts';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
@@ -261,18 +260,14 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
   return blockers;
 };
 
-export const executionCredentialReadiness = async (
-  client: Transaction,
-  config: EvalConfig,
-  cipher?: SecretCipher,
-) => {
+export const executionCredentialReadiness = async (client: Transaction, config: EvalConfig) => {
   const { connected, unsupported } = await secretCredentials(client, config);
   const credentials = [...connected, ...environmentCredentials(config)];
   return {
     credentials,
     blockers: [
       ...unsupported,
-      ...(await planBlockers(client, evalModelAgents(config), cipher)),
+      ...(await planBlockers(client, evalModelAgents(config))),
       ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
       ...credentialBlockers(credentials),

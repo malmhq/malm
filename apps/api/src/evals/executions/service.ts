@@ -19,7 +19,6 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import { cancelExecutionAnalyses } from '../analysis/admission.ts';
 import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
@@ -163,13 +162,9 @@ const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T
 export const previewExecution = async (
   client: Transaction,
   org: Organization,
-  context: {
-    body: z.infer<typeof executionSelectionSchema>;
-    evaluationId: string;
-    secrets?: SecretCipher;
-  },
+  context: { body: z.infer<typeof executionSelectionSchema>; evaluationId: string },
 ) => {
-  const { body, evaluationId, secrets } = context;
+  const { body, evaluationId } = context;
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
@@ -197,7 +192,7 @@ export const previewExecution = async (
       hint: 'Run malm eval setup to seal the current inputs, then preview again.',
     });
   }
-  const readiness = await executionCredentialReadiness(client, row.config, secrets);
+  const readiness = await executionCredentialReadiness(client, row.config);
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
   const resources = executionResourcesFor(row.config, trialCount);

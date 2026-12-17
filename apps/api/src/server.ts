@@ -125,12 +125,10 @@ const storageRoutes = (
     store: storage.store,
     bucket: storage.bucket,
     traceparent,
-    ...(options.secrets ? { secrets: options.secrets } : {}),
   });
   savedActionRoutes(publicApi, withTenant, {
     ...storage,
     traceparent,
-    ...(options.secrets ? { secrets: options.secrets } : {}),
   });
 };
 

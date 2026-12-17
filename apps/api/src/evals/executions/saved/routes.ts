@@ -10,7 +10,6 @@ import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records
 import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
 import { ApiError } from '@malm/contracts';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../../secrets/encryption.ts';
 import { requestTransferSignal } from '../../transfer.ts';
 import { readSavedReplay } from './admission.ts';
 import {
@@ -26,7 +25,6 @@ type SavedActionRoutes = {
   store: ReturnType<typeof createObjectStore>;
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
-  secrets?: SecretCipher;
 };
 
 /** One admitted request: its action, parsed body and replay hash. */
@@ -79,7 +77,7 @@ const checkSavedActionSources = async (
 };
 
 const admitSavedAction = (
-  { withTenant, traceparent, secrets }: SavedActionRoutes,
+  { withTenant, traceparent }: SavedActionRoutes,
   { action, request, params, body, hash }: SavedActionAdmission,
 ) =>
   withTenant(request, (client, org, actor) => {
@@ -91,7 +89,6 @@ const admitSavedAction = (
       hash,
       actor,
       traceparent: traceparent?.(request),
-      cipher: secrets,
     };
     return action === 'rerun'
       ? admitControllerRerun(client, input)

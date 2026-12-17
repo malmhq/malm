@@ -27,10 +27,6 @@ export const trialErrorCodes = {
     status: 409,
     meaning: 'A plan the evaluation names has no active plan login saved in the organization.',
   },
-  TRIAL_PLAN_SECRET_STALE: {
-    status: 409,
-    meaning: 'The saved ChatGPT or OpenCode Go plan login expires within 12 hours.',
-  },
   TRIAL_RELEASE_CONFLICT: {
     status: 409,
     meaning: 'The released capture differs from its original evidence authority.',

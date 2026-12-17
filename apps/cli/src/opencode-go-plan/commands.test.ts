@@ -90,9 +90,7 @@ afterEach(async () => {
 test('a 2.x sign-in is read from a temporary folder that is removed, leaving the host login alone and dropping the refresh token', async () => {
   stubbed('v2');
   const value = await readOpencodeGoPlanValue();
-  const [token, workspace, expiry] = value.split('\n');
-  expect([token, workspace]).toStrictEqual([access, 'wrk_1']);
-  expect(Number(expiry)).toBeGreaterThan(Date.now());
+  expect(value).toBe(`${access}\nwrk_1`);
   expect(value).not.toContain(refresh);
   const [version, run] = await runs();
   expect.assert(version && run);

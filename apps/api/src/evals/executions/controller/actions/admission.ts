@@ -1,6 +1,5 @@
 import type { Transaction } from '../../../../database/connection.ts';
 import { type Actor } from '@malm/contracts';
-import type { SecretCipher } from '../../../../secrets/encryption.ts';
 import type { executionGradeRequestSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { recordAdmittedExecution } from '../../records.ts';
@@ -17,7 +16,6 @@ export type SavedActionInput = {
   hash: string;
   actor: Actor;
   traceparent?: string | undefined;
-  cipher?: SecretCipher | undefined;
 };
 
 /** Admit one saved grade, render or review in the caller's transaction. */

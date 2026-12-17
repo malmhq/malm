@@ -20,7 +20,6 @@ malm --json execution rerun --evaluation <evaluation-id> --execution <execution-
 
 Rerun starts new task attempts and may spend model or API credits or repeat external effects. Obtain authorization for the exact selection; failure or a previous execution is not retry permission. Repeat `--trial` to select more; omitting it selects all saved trials. Preview writes no receipt. Unselected trials and old evidence remain intact.
 
-An execution on the OpenCode Go plan keeps the access token it started with. Once that expires, reruns, reviews and analysis of it fail: start a new `malm eval execute` instead.
 
 Keep the private receipt. After an uncertain response, resume that same receipt; never generate a replacement request. A grading receipt cannot submit a rerun. Watch the returned request ID.
 

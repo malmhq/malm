@@ -10,7 +10,6 @@ import { cancelExecution, previewExecution, readExecution } from '../service.ts'
 import { submitExecution } from '../submission.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { createObjectStore } from '@malm/object-storage';
-import type { SecretCipher } from '../../../secrets/encryption.ts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
 
@@ -21,14 +20,13 @@ export type ExecutionRoutesContext = {
   store: ReturnType<typeof createObjectStore>;
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
-  secrets?: SecretCipher;
 };
 
 const root = '/v1/orgs/:orgId';
 
 const collectionRoutes = (
   api: FastifyInstance,
-  { withTenant, store, bucket, traceparent, secrets }: ExecutionRoutesContext,
+  { withTenant, store, bucket, traceparent }: ExecutionRoutesContext,
 ) => {
   api.post(
     `${root}/evaluations/:evaluationId/executions/preview`,
@@ -37,11 +35,7 @@ const collectionRoutes = (
       const body = executionSelectionSchema.parse(request.body);
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
       return withTenant(request, (client, org) =>
-        previewExecution(client, org, {
-          body,
-          evaluationId,
-          ...(secrets ? { secrets } : {}),
-        }),
+        previewExecution(client, org, { body, evaluationId }),
       );
     },
   );
@@ -55,7 +49,6 @@ const collectionRoutes = (
       evaluationId: body.evaluation_id,
       body,
       acceptedTrace: traceparent?.(request),
-      ...(secrets ? { secrets } : {}),
     });
     reply.code(202);
     return execution;

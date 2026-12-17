@@ -65,7 +65,6 @@ const signInFromRow = (raw: Record<string, unknown>): SavedLogin => {
     kind: 'sign-in',
     access: row.access,
     refresh: row.refresh,
-    expires_at: row.expires,
     workspace: row.workspace || null,
   };
 };

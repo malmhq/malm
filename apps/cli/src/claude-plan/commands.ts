@@ -95,7 +95,7 @@ const readClaudeLogin = async (
   return token;
 };
 
-/** The ChatGPT login on this machine; when it is missing or stale, `codex login` refreshes it first. */
+/** The ChatGPT login on this machine; when it is missing or expired, `codex login` refreshes it first. */
 const readChatgptPlanLogin = async (canPrompt: boolean): Promise<string> => {
   try {
     return chatgptPlanAuthJson(await readChatgptLogin());
@@ -197,7 +197,7 @@ const registerPlan = (
       );
   } else if (plan === 'opencode-go-plan') {
     item.description(
-      'Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
+      'Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
     );
   } else {
     item.description(
@@ -217,7 +217,7 @@ const registerPlan = (
         ['Secret', result.name],
         ['Revision', String(result.revision)],
       ],
-      next: `Run malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'chatgpt-plan' ? ' Run this command again in about 10 days.' : ''}`,
+      next: `Run malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'claude-plan' ? '' : ` Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`}`,
     });
   });
 };

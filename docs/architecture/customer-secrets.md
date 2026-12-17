@@ -23,10 +23,9 @@ A `plan` secret is a plan login: a static secret named `claude-plan`,
 uploads it). A plan name takes no other use. For `claude-plan` the value is the
 setup token; for `chatgpt-plan` it is the Codex `auth.json` with an empty
 refresh token, which the server never refreshes; for `opencode-go-plan` it is a Go API
-key, or an access token, the workspace id and its expiry in epoch milliseconds, one per line,
+key, or an access token and the workspace id, one per line,
 never a refresh token. Submission refuses a config
-whose plan has no active secret (`TRIAL_PLAN_SECRET_MISSING`) or whose ChatGPT
-access token or OpenCode Go expiry (a Go API key has none) is within 12 hours (`TRIAL_PLAN_SECRET_STALE`). A plan secret
+whose plan has no active secret (`TRIAL_PLAN_SECRET_MISSING`). A plan secret
 is never named in `eval.json`. Before a trial, review or analysis, the
 controller reads it in the organization's scope, writes it to a private file
 the run owns, delivers it to the sandbox or local child, and removes it

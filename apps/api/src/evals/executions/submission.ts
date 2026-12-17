@@ -21,7 +21,6 @@ import { v4 as randomUUID } from 'uuid';
 
 import type { ObjectStore } from '@malm/object-storage';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import type { TenantTransaction } from '../database/client.ts';
 
 type SubmissionBody = z.infer<typeof executionSubmissionSchema>;
@@ -36,7 +35,6 @@ export type SubmissionRequest = {
   evaluationId: string;
   body: SubmissionBody;
   acceptedTrace?: string | undefined;
-  secrets?: SecretCipher;
 };
 
 const staleInputs = (message: string) =>
@@ -80,10 +78,10 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant, secrets } = request;
+  const { tenant } = request;
   requireSupportedProfile(definition.config);
   const { blockers } = await tenant((client) =>
-    executionCredentialReadiness(client, definition.config, secrets),
+    executionCredentialReadiness(client, definition.config),
   );
   if (blockers[0]) {
     throw new ApiError({
@@ -153,7 +151,7 @@ type Admission = {
 };
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
-  const { tenant, evaluationId, body, acceptedTrace, secrets } = request;
+  const { tenant, evaluationId, body, acceptedTrace } = request;
   const { id, hash, definition, ref, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
@@ -181,7 +179,6 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const { blockers: changedCredentials } = await executionCredentialReadiness(
       client,
       definition.config,
-      secrets,
     );
     if (changedCredentials[0]) {
       throw new ApiError({

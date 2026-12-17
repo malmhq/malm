@@ -20,7 +20,6 @@ const signInLoginSchema = z.strictObject({
   kind: z.literal('sign-in'),
   access: z.string().min(1),
   refresh: z.string().min(1),
-  expires_at: z.number(),
   workspace: z.string().min(1).nullable(),
 });
 const keyLoginSchema = z.strictObject({ kind: z.literal('key'), key: z.string().min(1) });

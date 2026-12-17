@@ -139,7 +139,6 @@ Every error carries a stable `error.code` in `--json` output and in API error bo
 | `TRIAL_CHECKPOINT_UNAVAILABLE`          | 409      | Parent results are not fully acknowledged yet.                                    | Read the current resource and revision, then reconcile the same request before changing it.                                               |
 | `TRIAL_OUTPUT_RELEASE_UNSAFE`           | 409      | Output allowance stays held until the work is confirmed stopped and captured.     | Read the current resource and revision, then reconcile the same request before changing it.                                               |
 | `TRIAL_PLAN_SECRET_MISSING`             | 409      | A plan the evaluation names has no active plan login saved in the organization.   | Run malm ai-providers add &lt;plan&gt;, then run the evaluation again.                                                                    |
-| `TRIAL_PLAN_SECRET_STALE`               | 409      | The saved ChatGPT or OpenCode Go plan login expires within 12 hours.              | Run malm ai-providers add &lt;plan&gt; again.                                                                                             |
 | `TRIAL_RELEASE_CONFLICT`                | 409      | The released capture differs from its original evidence authority.                | Read the current resource and revision, then reconcile the same request before changing it.                                               |
 | `TRIAL_SCOPE_STALE`                     | 409      | This controller no longer owns the attempt scope.                                 | Read the current resource and revision, then reconcile the same request before changing it.                                               |
 | `UNSUPPORTED_MEDIA_TYPE`                | 415      | The request body must use the supported media type.                               | Correct the request fields or upload size indicated by this error before submitting again.                                                |
@@ -165,7 +164,7 @@ Every error carries a stable `error.code` in `--json` output and in API error bo
 | `ATTEMPT_PAGE_INVALID`           | The attempt page does not match the requested scope or order.                                          |
 | `CANCELLATION_UNCERTAIN`         | The API may have recorded cancellation; its result is unconfirmed.                                     |
 | `CHATGPT_PLAN_LOGIN_MISSING`     | No ChatGPT login for Codex was found on this machine.                                                  |
-| `CHATGPT_PLAN_LOGIN_STALE`       | The ChatGPT login on this machine expires too soon for a plan run.                                     |
+| `CHATGPT_PLAN_LOGIN_STALE`       | The ChatGPT login on this machine has expired.                                                         |
 | `COMPOSE_API_UNREACHABLE`        | The local server API did not answer after Docker Compose started it.                                   |
 | `COMPOSE_DOWN_FAILED`            | Docker Compose could not stop and remove the local server.                                             |
 | `COMPOSE_STATUS_FAILED`          | Docker Compose returned local server data the CLI cannot read.                                         |

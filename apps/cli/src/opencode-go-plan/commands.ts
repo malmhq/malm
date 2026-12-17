@@ -11,6 +11,8 @@ import type { SavedLogin } from './login.schema.ts';
 
 const command = 'malm ai-providers add opencode-go-plan';
 const stopSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+const signInAttempts = 5;
+const quickFailureMs = 8000;
 
 const opencodeMissing = () =>
   new CliError({
@@ -119,8 +121,16 @@ const signInAndRead = async (folder: string, running: Running): Promise<SavedLog
   await mkdir(opencodeDataDirectory(folder), { recursive: true });
   const version = await opencodeVersion(folder, signal);
   signal.throwIfAborted();
-  const code = await signIn(signInArgv(version), folder, running);
-  signal.throwIfAborted();
+  let code = 1;
+  for (let attempt = 1; attempt <= signInAttempts; attempt += 1) {
+    const started = Date.now();
+    code = await signIn(signInArgv(version), folder, running);
+    signal.throwIfAborted();
+    // OpenCode 2.x sometimes starts before its browser sign-in is loaded and exits at once.
+    if (code === 0 || Date.now() - started >= quickFailureMs) {
+      break;
+    }
+  }
   if (code !== 0) {
     throw new CliError({
       code: 'OPENCODE_SIGN_IN_FAILED',
@@ -144,7 +154,7 @@ export const readOpencodeGoPlanValue = async (): Promise<string> => {
     return opencodeGoPlanValue(
       login.kind === 'key'
         ? { token: login.key, workspace: null }
-        : { token: login.access, workspace: login.workspace, expiresAt: login.expires_at },
+        : { token: login.access, workspace: login.workspace },
     );
   } catch (error) {
     // A stop signal explains any failure after it, such as a killed OpenCode.

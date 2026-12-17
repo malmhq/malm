@@ -86,9 +86,8 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   <Accordion title="A plan login is refused">
     `TRIAL_PLAN_SECRET_MISSING` means the organization has no login for a plan `eval.json` names: run
     `malm ai-providers add claude-plan`, `malm ai-providers add chatgpt-plan` or `malm ai-providers add opencode-go-plan`, then run the eval
-    again, or set `auth` to `api-key`. `TRIAL_PLAN_SECRET_STALE` means the uploaded ChatGPT or OpenCode Go login
-    expires within 12 hours: run its add command again. If `codex login` is
-    missing or stale on this machine, `CHATGPT_PLAN_LOGIN_MISSING` or `CHATGPT_PLAN_LOGIN_STALE` says to run it.
+    again, or set `auth` to `api-key`. If `codex login` is
+    missing or expired on this machine, `CHATGPT_PLAN_LOGIN_MISSING` or `CHATGPT_PLAN_LOGIN_STALE` says to run it.
 
   </Accordion>
   <Accordion title="OPENCODE_SIGN_IN_FAILED or LOGIN_CANCELLED">

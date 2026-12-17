@@ -5,7 +5,6 @@ import type {
   executionResourcesSchema,
   workRequestSchema,
 } from '@malm/eval-contracts';
-import type { SecretCipher } from '../../../secrets/encryption.ts';
 import type { savedAdmissionOutcomeSchema } from './saved.schema.ts';
 import type { AdmissionWorkRow, LockedAdmissionTrial } from './admission.schema.ts';
 
@@ -55,7 +54,6 @@ export type AdmissionContext = {
   baseline: { manifest_sha256: string; checkpoint: AdmissionWorkRow['checkpoint'] };
   row: AdmissionWorkRow;
   locked: LockedAdmissionTrial[];
-  cipher?: SecretCipher | undefined;
 };
 
 export type AdmissionPlan = {

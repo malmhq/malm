@@ -56,7 +56,7 @@ or pass `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai
 for ChatGPT (it reads your Codex login, running `codex login` first when needed), or
 `malm ai-providers add opencode-go-plan` for OpenCode Go (it opens OpenCode's sign-in in a temporary folder, so it needs OpenCode installed and an interactive terminal; OpenCode 1.x asks for a Go API key from the OpenCode console instead). Each uploads the
 login to the selected server as an encrypted organization secret, from any machine. A ChatGPT login
-lasts about 10 days: run the add command again after that. The execution uses a
+lasts about 10 days and an OpenCode Go login about 30 days: run the add command again after that. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See
@@ -74,10 +74,6 @@ refresh token. With OpenCode 1.x it asks for a Go API key from the
 
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
 subscription.
-
-The access token of a browser sign-in lasts as long as OpenCode's server sets, and the server does
-not refresh it. `malm eval execute` is refused with `TRIAL_PLAN_SECRET_STALE` when it expires within
-12 hours: run the add command again.
 
 `agents.reviewer` and `agents.analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
 reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with

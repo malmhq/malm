@@ -22,7 +22,7 @@ export const cliErrorCodes = {
   ATTEMPT_PAGE_INVALID: 'The attempt page does not match the requested scope or order.',
   CANCELLATION_UNCERTAIN: 'The API may have recorded cancellation; its result is unconfirmed.',
   CHATGPT_PLAN_LOGIN_MISSING: 'No ChatGPT login for Codex was found on this machine.',
-  CHATGPT_PLAN_LOGIN_STALE: 'The ChatGPT login on this machine expires too soon for a plan run.',
+  CHATGPT_PLAN_LOGIN_STALE: 'The ChatGPT login on this machine has expired.',
   COMPOSE_API_UNREACHABLE: 'The local server API did not answer after Docker Compose started it.',
   COMPOSE_DOWN_FAILED: 'Docker Compose could not stop and remove the local server.',
   COMPOSE_STATUS_FAILED: 'Docker Compose returned local server data the CLI cannot read.',
