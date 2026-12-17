@@ -1,5 +1,6 @@
 import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
+import { type PageSocial, withSocialSignIn } from './social-page.ts';
 import { acceptInvitationScript } from './accept-invitation-page-script.ts';
 
 /**
@@ -102,5 +103,5 @@ const acceptInvitationPage: HtmlPage = {
 };
 
 /** Sends the page with its per-response nonce and headers. */
-export const sendAcceptInvitationPage = (reply: FastifyReply) =>
-  sendPage(reply, acceptInvitationPage);
+export const sendAcceptInvitationPage = (reply: FastifyReply, social?: PageSocial) =>
+  sendPage(reply, withSocialSignIn(acceptInvitationPage, social, 'socialCurrentPage()'));

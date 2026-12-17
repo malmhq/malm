@@ -7,6 +7,7 @@ import {
 } from './admin.schema.ts';
 
 export const resetTokenLifetimeSeconds = 60 * 60;
+export const invitationLifetimeSeconds = 48 * 60 * 60;
 
 export type AuthInstance = Awaited<ReturnType<typeof createBuiltInAuth>>;
 export type AuthContext = Awaited<AuthInstance['auth']['$context']>;

@@ -3,6 +3,7 @@ import { openDatabase } from './database/client.ts';
 import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
+import { socialProviderNames } from './auth/built-in/social.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
 import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
 import { createTelemetry } from './observability/telemetry.ts';
@@ -14,11 +15,22 @@ const pool = openDatabase(config.DATABASE_URL, {
   poolSize: config.DATABASE_POOL_SIZE,
   service: 'api',
 });
+const social = {
+  ...(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+    ? { google: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } }
+    : {}),
+  ...(config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET
+    ? { github: { clientId: config.GITHUB_CLIENT_ID, clientSecret: config.GITHUB_CLIENT_SECRET } }
+    : {}),
+  signUpOpen: config.SIGN_UP_OPEN === '1',
+};
+const socialProviders = socialProviderNames(social);
 const builtInAuth = await createBuiltInAuth({
   databaseUrl: config.AUTH_DATABASE_URL,
   databasePoolSize: config.DATABASE_POOL_SIZE,
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
+  social,
 });
 const browserReport = reportBrowserAccess({
   baseUrl: config.BETTER_AUTH_URL,
@@ -48,6 +60,9 @@ const servers = await buildServers({
   builtInAuth: {
     handler: builtInAuth.handler,
     signInOrigins: builtInSignInOrigins,
+    ...(socialProviders.length > 0
+      ? { social: { providers: socialProviders, signUpOpen: social.signUpOpen } }
+      : {}),
   },
   verifyBuiltInApiKey: builtInAuth.verifyApiKey,
   builtInApiKeys: {

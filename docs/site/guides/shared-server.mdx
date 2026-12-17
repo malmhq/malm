@@ -42,12 +42,6 @@ malm whoami
 
 You should see your organization and the server address. Later commands use this server, so you don't repeat `--api-origin`. `malm logout` forgets it.
 
-<Note>
-  Remembering the server is new and is not in a released version yet. If a command says it has no
-  server to use, add `--api-origin https://malm.example.com` to each command, or set
-  `MALM_API_ORIGIN`.
-</Note>
-
 ## 3. See what your organization shares
 
 Everyone in the organization uses the same setup:
@@ -123,7 +117,7 @@ Open `report/report.html` in your browser. For how to read it, see [Results and 
 
 ## 6. Invite a teammate
 
-You can't invite people yourself yet. The person who runs the server creates the invitation link and sends it. Send them your teammate's email address and say whether they should be a `member` or an `admin`. They run the command on [Users and passwords](/self-host/users-and-passwords).
+An owner or admin opens `https://malm.example.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Create invitation link**. Copy the link and send it to them yourself: Malm sends no email, and the page shows the link only once. It works for 48 hours, and inviting the same email again cancels the old link.
 
 An admin can see who belongs to the organization, and remove a member, at `https://malm.example.com/members`.
 

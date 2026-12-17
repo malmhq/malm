@@ -14,6 +14,7 @@ export const membersScript = `        var signedOutSection = document.getElement
         var invitationsError = document.getElementById('invitations-error');
         var signOutButton = document.getElementById('sign-out-button');
         var noOrganizationSignOut = document.getElementById('no-organization-sign-out');
+        var nextStepsSection = null;
         var state = {
           user: null,
           organizations: [],
@@ -39,6 +40,23 @@ export const membersScript = `        var signedOutSection = document.getElement
           });
           if (section === signedOutSection) signedOutHeading.focus();
           if (section === noOrganizationSection) noOrganizationHeading.focus();
+        }
+
+        // With open sign-up the page offers to create the person's organization first.
+        function showNoOrganization() {
+          if (
+            typeof offerOrganization === 'function' &&
+            offerOrganization(show, function () {
+              if (nextStepsSection) {
+                nextStepsSection.hidden = false;
+                nextStepsSection.querySelector('h2').focus();
+              }
+              begin();
+            })
+          ) {
+            return;
+          }
+          show(noOrganizationSection);
         }
 
         function rolesOf(role) {
@@ -86,7 +104,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           }
           if (bodyCode(result) === 'ORG_NOT_SELECTED') {
             setStatus(prefix + messages.noOrganization, 'error');
-            show(noOrganizationSection);
+            showNoOrganization();
             return;
           }
           setStatus(prefix + (bodyMessage(result) || messages.generic), 'error');
@@ -129,50 +147,10 @@ export const membersScript = `        var signedOutSection = document.getElement
           });
         }
 
-        function renderInvitations(invitations) {
-          invitationItems.replaceChildren();
-          invitations.forEach(function (invitation) {
-            var item = document.createElement('li');
-            var expires = new Date(invitation.expiresAt);
-            item.textContent =
-              invitation.email +
-              ' — ' +
-              roleLabel(invitation.role) +
-              ' — expires ' +
-              (isNaN(expires.getTime()) ? invitation.expiresAt : expires.toLocaleString());
-            invitationItems.appendChild(item);
-          });
-          invitationsWrap.hidden = invitations.length === 0;
-        }
-
-        async function loadInvitations() {
-          if (!isAdminRole(state.role)) {
-            invitationsWrap.hidden = true;
-            return;
-          }
-          var result = await request(
-            '/api/auth/organization/list-invitations?organizationId=' +
-              encodeURIComponent(state.organizationId)
-          );
-          if (!result.ok || !Array.isArray(result.body)) {
-            invitationItems.replaceChildren();
-            invitationsError.textContent =
-              'Could not load pending invitations. Reload the page to try again.';
-            invitationsWrap.hidden = false;
-            return;
-          }
-          renderInvitations(
-            result.body.filter(function (invitation) {
-              return (
-                invitation.status === 'pending' &&
-                new Date(invitation.expiresAt).getTime() > Date.now()
-              );
-            })
-          );
-        }
-
         async function loadOrganization(removalMessage = '') {
           invitationsError.textContent = '';
+          inviteResult.hidden = true;
+          inviteLink.value = '';
           setStatus('Loading members…', '');
           var result = await request(
             '/api/auth/organization/list-members?organizationId=' +
@@ -258,7 +236,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           }
           if (result.body.length === 0) {
             setStatus('', '');
-            show(noOrganizationSection);
+            showNoOrganization();
             return;
           }
           state.organizations = result.body;
