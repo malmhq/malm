@@ -9,6 +9,7 @@ import { browserSession } from './browser-session.ts';
 import { membershipRole, ORG_NOT_SELECTED } from './membership.ts';
 import { unlockAccount as unlockAccountWith } from './lockout.ts';
 import { type BuiltInAuthOptions, builtInAuthConfig } from './auth-config.ts';
+import { cancelSupersededInvitations } from './invitations.ts';
 import { productOrganizations } from './product-organization.ts';
 import { builtInPrincipals } from './principals.ts';
 import {
@@ -87,6 +88,8 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
       listOrganizationApiKeys(database, organizationId),
     revokeOrganizationApiKey: (organizationId: string, keyId: string) =>
       revokeOrganizationApiKey(database, organizationId, keyId),
+    cancelSupersededInvitations: (organizationId: string, email: string) =>
+      cancelSupersededInvitations(database, organizationId, email),
     unlockAccount: (email: string) => unlockAccountWith(database, email),
     close: () => pool.$client.end(),
   };

@@ -3,6 +3,11 @@ import { bearer, organization } from 'better-auth/plugins';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { newId } from '@malm/contracts';
+import {
+  assertCancelable,
+  cancelSupersededInvitations,
+  pendingInvitations,
+} from './invitations.ts';
 import { type AuthDatabase, authTables } from './database/schema.ts';
 import {
   accountFields,
@@ -16,6 +21,7 @@ import {
 import type { createCliTokens } from './cli-token.ts';
 import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
+import { invitationLifetimeSeconds } from './admin-shared.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
@@ -56,7 +62,10 @@ export const authAdvanced = {
   database: { generateId: () => newId() },
 };
 
-const organizationPlugin = (linkOrganization: (organization: { id: string }) => Promise<void>) =>
+const organizationPlugin = (
+  database: AuthDatabase,
+  linkOrganization: (organization: { id: string }) => Promise<void>,
+) =>
   organization({
     // Only the operator CLI creates organizations. A public caller gets 403;
     // the server-side create path with `userId` still works for the operator.
@@ -71,6 +80,10 @@ const organizationPlugin = (linkOrganization: (organization: { id: string }) => 
     roles: organizationRoles,
     // There is no mail transport. The hook exists but deliberately does
     // nothing: it must never log the invitation or its link.
+    // The members page invites through Better Auth; the operator command applies
+    // the same two rules: 48 hours, and a re-invite cancels the old link.
+    invitationExpiresIn: invitationLifetimeSeconds,
+    cancelPendingInvitationsOnReInvite: true,
     sendInvitationEmail: () => Promise.resolve(),
     schema: {
       organization: { fields: organizationFields },
@@ -94,6 +107,15 @@ const organizationPlugin = (linkOrganization: (organization: { id: string }) => 
         organization: { id: string; name: string };
       }) => {
         await linkOrganization({ id: created.id });
+      },
+      afterCreateInvitation: ({
+        invitation: created,
+      }: {
+        invitation: { organizationId: string; email: string };
+      }) => cancelSupersededInvitations(database, created.organizationId, created.email),
+      beforeCancelInvitation: ({ invitation: current }: { invitation: { status: string } }) => {
+        assertCancelable(current);
+        return Promise.resolve();
       },
     },
   });
@@ -187,7 +209,8 @@ export const builtInAuthConfig = ({
     ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),
     plugins: [
-      organizationPlugin(linkOrganization),
+      organizationPlugin(database, linkOrganization),
+      pendingInvitations({ database }),
       bearer(),
       deviceFlow(),
       cliPlugin({ database, tokens: cliTokens }),
