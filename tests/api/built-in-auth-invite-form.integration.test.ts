@@ -208,5 +208,12 @@ test.skipIf(!dbUrl)(
     expect(ids).toHaveLength(148);
     expect(ids).toStrictEqual([...ids].sort().reverse());
     expect((await pageRequest(path, { cookie: memberCookie })).status).toBe(403);
+    expect(
+      (
+        await pageRequest('/api/auth/malm/organization/pending-invitations?organizationId=abc', {
+          cookie: ownerCookie,
+        })
+      ).status,
+    ).toBe(400);
   },
 );
