@@ -149,7 +149,6 @@ export const membersScript = `        var signedOutSection = document.getElement
 
         async function loadOrganization(removalMessage = '') {
           invitationsError.textContent = '';
-          clearInviteResults();
           setStatus('Loading members…', '');
           var result = await request(
             '/api/auth/organization/list-members?organizationId=' +
@@ -184,6 +183,7 @@ export const membersScript = `        var signedOutSection = document.getElement
         async function selectOrganization(organizationId, persist) {
           var previous = state.organizationId;
           state.organizationId = organizationId;
+          clearInviteResults();
           if (persist) {
             setStatus('Switching organization…', '');
             var result = await post('/api/auth/organization/set-active', {

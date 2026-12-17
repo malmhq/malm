@@ -21,7 +21,7 @@ import {
 import type { createCliTokens } from './cli-token.ts';
 import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
-import { invitationLifetimeSeconds, link } from './admin-shared.ts';
+import { invitationLifetimeSeconds } from './admin-shared.ts';
 import { invitationMail } from './invitation-mail.ts';
 import type { Mailer } from './mail.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
@@ -44,13 +44,13 @@ export type BuiltInAuthOptions = {
   secret: string;
   baseUrl: string;
   /**
-   * Receives password-reset tokens: the operator CLI sets it. Without it, the browser reset
-   * endpoint works only when `mail` is set; with neither there is no way to deliver a token.
+   * Receives password-reset tokens. Only the operator CLI sets it; without it the
+   * browser reset endpoint is disabled, because it would let anyone trigger mail.
    */
   resetPassword?: ResetPasswordDelivery;
   /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
   social?: SocialOptions;
-  /** Optional outgoing mail: invitation emails, and reset emails on the browser endpoint. */
+  /** Optional outgoing mail for invitations. The operator commands mail their own links. */
   mail?: Mailer;
 };
 
@@ -124,20 +124,6 @@ const organizationPlugin = (
     },
   });
 
-/** The operator's capture if there is one, else the emailed link when mail is configured. */
-const resetDelivery = ({
-  resetPassword,
-  mail,
-  baseUrl,
-}: BuiltInAuthOptions): ResetPasswordDelivery | undefined => {
-  if (resetPassword || !mail) {
-    return resetPassword;
-  }
-  return async ({ user, token }) => {
-    await mail.reset({ to: user.email, link: link(baseUrl, '/reset-password', token) });
-  };
-};
-
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
   options,
@@ -153,7 +139,6 @@ export const builtInAuthConfig = ({
   const social = socialAuthOptions(database, options.social);
   const hasProviders = socialProviderNames(options.social).length > 0;
   const invitations = invitationMail(options.mail, options.baseUrl);
-  const resetPassword = resetDelivery(options);
   return {
     appName: 'Malm',
     baseURL: options.baseUrl,
@@ -193,7 +178,7 @@ export const builtInAuthConfig = ({
       onPasswordReset: async ({ user }) => {
         await cliTokens.revokeUser(user.id);
       },
-      ...(resetPassword ? { sendResetPassword: resetPassword } : {}),
+      ...(options.resetPassword ? { sendResetPassword: options.resetPassword } : {}),
     },
     user: { fields: userFields },
     ...(social.socialProviders ? { socialProviders: social.socialProviders } : {}),

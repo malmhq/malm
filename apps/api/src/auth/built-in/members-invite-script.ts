@@ -126,8 +126,8 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
           if (result.ok && result.body && typeof result.body.id === 'string') {
             var link =
               window.location.origin + '/accept-invitation?id=' + encodeURIComponent(result.body.id);
-            if (result.body.email === 'sent') return { text: 'Invitation sent to ' + email + '.', link: link };
-            var why = result.body.email === 'failed'
+            if (result.body.mail === 'sent') return { text: 'Invitation sent to ' + email + '.', link: link };
+            var why = result.body.mail === 'failed'
               ? 'The email did not go out. Copy the link and send it yourself.'
               : 'Copy the link and send it yourself.';
             return { text: email + ': ' + why, link: link };
@@ -157,7 +157,10 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
           var stop;
           for (var index = 0; index < emails.length && !stop; index++) {
             var done = await inviteOne(emails[index], organizationId);
-            if (organizationId !== state.organizationId) return;
+            if (organizationId !== state.organizationId) {
+              inviteButton.disabled = false;
+              return;
+            }
             var item = document.createElement('li');
             item.appendChild(document.createTextNode(done.text));
             if (done.link) copyRow(item, emails[index], done.link);
@@ -172,8 +175,8 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
             failure(stop);
             return;
           }
-          // Only the failed addresses stay in the box, so a retry never re-invites the others.
-          inviteEmails.value = failed.join('\\n');
+          // Only failed and unprocessed addresses stay in the box, so a retry never re-invites the others.
+          inviteEmails.value = failed.concat(emails.slice(index)).join('\\n');
           setStatus(
             failed.length === 0
               ? 'Invited ' + emails.length + (emails.length === 1 ? ' person.' : ' people.')

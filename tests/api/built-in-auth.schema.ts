@@ -141,7 +141,7 @@ export const pagePendingInvitationListSchema = z.array(z.object({ id: z.string()
 /** The invitation as `invite-member` answers when the server has mail. */
 export const invitedWithMailSchema = z.object({
   id: z.string().min(1),
-  email: z.enum(['sent', 'failed']).optional(),
+  mail: z.enum(['sent', 'failed']).optional(),
 });
 export const mailStatusSchema = z.object({ mail: z.string() });
 export const inviteMailOutputSchema = adminInviteOutputSchema.extend({ mail: z.string() });

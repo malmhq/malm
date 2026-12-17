@@ -24,10 +24,11 @@ User-facing steps are in
   startup). `mail.ts` sends with Nodemailer: port 465 is implicit TLS, every
   other port needs STARTTLS, and the password never goes out in clear text.
   It fills Better Auth's `sendInvitationEmail` (`invitation-mail.ts`, which
-  adds `email: "sent" | "failed"` to the `invite-member` response so the page
-  can say what happened) and `sendResetPassword`. A failed send never loses the
-  invitation, and only its error code is logged. The operator `invite` and
-  `reset-link` send too and print `mail`. Without the settings nothing is sent.
+  adds `mail: "sent" | "failed"` to the `invite-member` response so the page
+  can say what happened). A failed send never loses the invitation, and only its
+  error code is logged. The operator `invite` and `reset-link` send their own
+  links too and print `mail`; the browser reset endpoint stays off. Without the
+  settings nothing is sent.
 - **Google and GitHub.** Optional, set by a client ID and secret pair each
   (`social.ts`, `config.schema.ts`); a half-set pair stops startup and with none
   set nothing changes. Only a provider-verified email is accepted. A provider

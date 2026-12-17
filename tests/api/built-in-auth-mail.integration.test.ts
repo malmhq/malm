@@ -87,8 +87,8 @@ test.skipIf(!dbUrl)(
     const response = await invite(ownerCookie, organization.id, { email, role: 'admin' });
     expect({
       status: response.status,
-      email: invitedWithMailSchema.parse(response.body).email,
-    }).toStrictEqual({ status: 200, email: 'sent' });
+      mail: invitedWithMailSchema.parse(response.body).mail,
+    }).toStrictEqual({ status: 200, mail: 'sent' });
     expect(smtp.received).toHaveLength(1);
     const [mail] = smtp.received;
     expect(mail?.to).toStrictEqual([email]);
@@ -121,9 +121,9 @@ test.skipIf(!dbUrl)(
     try {
       const response = await invite(ownerCookie, organization.id, { email });
       const body = invitedWithMailSchema.parse(response.body);
-      expect({ status: response.status, email: body.email }).toStrictEqual({
+      expect({ status: response.status, mail: body.mail }).toStrictEqual({
         status: 200,
-        email: 'failed',
+        mail: 'failed',
       });
       const stored = await db.execute(
         sql`SELECT status FROM auth.invitation WHERE id = ${body.id} AND email = ${email}`,
@@ -251,31 +251,20 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)(
-  'the browser reset endpoint emails a working link once mail is on',
-  async () => {
-    const { member } = await team('browser');
-    await resetRateLimits();
-    smtp.received.length = 0;
-    const response = await pageRequest('/api/auth/request-password-reset', {
-      method: 'POST',
-      body: { email: member.email },
-    });
-    expect(response.status).toBe(200);
-    const unknown = await pageRequest('/api/auth/request-password-reset', {
-      method: 'POST',
-      body: { email: `mail-browser-nobody-${suffix}@example.test` },
-    });
-    expect({ status: unknown.status, body: unknown.body }).toStrictEqual({
-      status: 200,
-      body: response.body,
-    });
-    expect(smtp.received).toHaveLength(1);
-    const link = /https?:\/\/\S+/u.exec(smtp.received[0]?.text ?? '')?.[0] ?? '';
-    expect(link.startsWith(`${baseUrl}/reset-password?token=`)).toBe(true);
-    expect((await resetPasswordWith(tokenFromLink(link), 'a brand new password')).status).toBe(200);
-  },
-);
+test.skipIf(!dbUrl)('the browser reset endpoint stays off and emails nothing', async () => {
+  const { member } = await team('browser');
+  await resetRateLimits();
+  smtp.received.length = 0;
+  const response = await pageRequest('/api/auth/request-password-reset', {
+    method: 'POST',
+    body: { email: member.email },
+  });
+  expect({
+    status: response.status,
+    code: errorResponseSchema.parse(response.body).code,
+    sent: smtp.received.length,
+  }).toStrictEqual({ status: 400, code: 'RESET_PASSWORD_DISABLED', sent: 0 });
+});
 
 const roleOf = async (userEmail: string, organizationId: string) => {
   const { db } = fixture();
