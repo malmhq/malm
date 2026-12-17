@@ -3,14 +3,13 @@ import {
   AdminError,
   findMembership,
   findOrganization,
+  invitationLifetimeSeconds,
   link,
   resetTokenLifetimeSeconds,
   rolesIn,
   type AuthContext,
   type CommandContext,
 } from './admin-shared.ts';
-
-const invitationLifetimeMs = 48 * 60 * 60 * 1000;
 
 const findInviter = async (context: AuthContext, organizationId: string) => {
   const rows = await context.adapter.findMany({
@@ -27,8 +26,10 @@ const findInviter = async (context: AuthContext, organizationId: string) => {
 
 export const invite = async (
   { instance, baseUrl }: CommandContext,
-  { org: reference, email, role }: Extract<AdminCommand, { command: 'invite' }>,
+  { org: reference, email: typed, role }: Extract<AdminCommand, { command: 'invite' }>,
 ) => {
+  // Better Auth lowercases the email, so a re-invite from the members page finds this one.
+  const email = typed.toLowerCase();
   const context = await instance.auth.$context;
   const organization = await findOrganization(context, reference);
   if (!organization) {
@@ -46,26 +47,6 @@ export const invite = async (
     );
   }
 
-  // A re-invite replaces the pending invitation instead of extending it, so an
-  // id that leaked stops working.
-  const pending = (
-    await context.adapter.findMany({
-      model: 'invitation',
-      where: [
-        { field: 'organizationId', value: organization.id },
-        { field: 'email', value: email },
-        { field: 'status', value: 'pending' },
-      ],
-    })
-  ).map((row) => invitationRowSchema.parse(row));
-  for (const previous of pending) {
-    await context.adapter.update({
-      model: 'invitation',
-      where: [{ field: 'id', value: previous.id }],
-      update: { status: 'canceled' },
-    });
-  }
-
   const id = context.generateId({ model: 'invitation' });
   if (!id) {
     throw new AdminError('INVITATION_ID_UNAVAILABLE', 'Better Auth did not generate an id.');
@@ -79,13 +60,16 @@ export const invite = async (
         email,
         role,
         status: 'pending',
-        expiresAt: new Date(Date.now() + invitationLifetimeMs),
+        expiresAt: new Date(Date.now() + invitationLifetimeSeconds * 1000),
         createdAt: new Date(),
         inviterId: inviter.userId,
       },
       forceAllowId: true,
     }),
   );
+
+  // A re-invite replaces the pending invitation, so an id that leaked stops working.
+  await instance.cancelSupersededInvitations(organization.id, email);
 
   return {
     command: 'invite',

@@ -25,7 +25,7 @@ This variable is for Malm's own sandbox secret. An eval's `env` can use the same
 You run the commands that handle keys, in your own terminal. Your coding agent runs the rest.
 
 ```bash
-# You: skip if `malm secrets list` shows your model key, or you use a plan login.
+# You: skip if `malm ai-providers list` shows your model key, or you use a plan login.
 # Use openai and OPENAI_API_KEY for Codex.
 export ANTHROPIC_API_KEY=...
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY

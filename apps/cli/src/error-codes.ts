@@ -9,6 +9,7 @@ export const cliErrorCodes = {
   ADMIN_RESPONSE_INVALID: 'The local server admin command did not report the created admin.',
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
   AI_PROVIDER_CLI_MISSING: 'The Codex CLI is not installed or not on PATH.',
+  AI_PROVIDER_NOT_FOUND: 'The name is not a plan login or model API key.',
   AI_PROVIDER_SECRET_FAILED: 'A saved plan login could not be read.',
   AI_PROVIDER_SETUP_FAILED: 'codex login did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',

@@ -1,12 +1,14 @@
 import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
 import { membersScript } from './members-page-script.ts';
+import { inviteScript } from './members-invite-script.ts';
 import { type PageSocial, withOrganizationForm } from './social-page.ts';
 
 /**
  * The signed-in member view: the organizations the user belongs to, the active
  * one's members and its pending invitations. Owners and admins get Remove on the
- * rows the server allows; members see the same list read-only. The page never
+ * rows the server allows, a form that creates an invitation link and Cancel on
+ * pending invitations; members see the same list read-only. The page never
  * decides authority alone: every action still runs the plugin's permission check.
  */
 const membersPage: HtmlPage = {
@@ -49,13 +51,32 @@ const membersPage: HtmlPage = {
           </thead>
           <tbody id="member-rows"></tbody>
         </table>
+        <div id="invite-wrap" hidden>
+          <h3 id="invite-heading">Invite someone</h3>
+          <form id="invite-form" method="post" aria-labelledby="invite-heading">
+            <label for="invite-email">Email</label>
+            <input id="invite-email" name="email" type="email" autocomplete="off" required />
+            <label for="invite-role">Role</label>
+            <select id="invite-role" name="role">
+              <option value="member">member</option>
+              <option value="admin">admin</option>
+            </select>
+            <button type="submit" id="invite-button">Create invitation link</button>
+          </form>
+          <div id="invite-result" hidden>
+            <p class="hint">Copy this link and send it to the person. It works for 48 hours. This page does not show it again. Nothing is emailed.</p>
+            <label for="invite-link">Invitation link</label>
+            <input id="invite-link" type="text" readonly />
+            <button type="button" id="invite-copy" class="secondary">Copy</button>
+          </div>
+        </div>
         <div id="invitations-wrap" hidden>
           <h3 id="invitations-heading">Pending invitations</h3>
           <ul id="invitation-items" aria-labelledby="invitations-heading"></ul>
         </div>
         <button type="button" id="sign-out-button" class="secondary">Sign out</button>
       </section>`,
-  script: membersScript,
+  script: membersScript + '\n' + inviteScript,
 };
 
 /** Shown once, after a person creates their organization on an open server. */

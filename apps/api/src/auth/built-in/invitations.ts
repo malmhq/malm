@@ -1,0 +1,98 @@
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
+import type { BetterAuthPlugin } from 'better-auth';
+import { type AuthDatabase, invitation } from './database/schema.ts';
+import { pendingInvitationsQuerySchema } from './invitations.schema.ts';
+import { membershipRole } from './membership.ts';
+
+/**
+ * Leaves one working link per organization and email: the newest. Better Auth
+ * cancels only the earlier invitation it sees, so two simultaneous invitations
+ * both survive. Each creator runs this after its own insert; whichever runs
+ * last sees both rows, so the older one always ends up canceled. UUID v7 ids
+ * sort by creation time.
+ */
+export const cancelSupersededInvitations = async (
+  database: AuthDatabase,
+  organizationId: string,
+  email: string,
+) => {
+  const pending = and(
+    eq(invitation.organization_id, organizationId),
+    eq(invitation.email, email),
+    eq(invitation.status, 'pending'),
+  );
+  await database
+    .update(invitation)
+    .set({ status: 'canceled' })
+    .where(
+      and(
+        pending,
+        lt(
+          invitation.id,
+          sql`(select ${invitation.id} from ${invitation} where ${pending} order by ${invitation.id} desc limit 1)`,
+        ),
+      ),
+    );
+};
+
+/** Only a pending invitation can be canceled; an accepted one leaves a member behind. */
+export const assertCancelable = (current: { status: string }) => {
+  if (current.status !== 'pending') {
+    throw new APIError('BAD_REQUEST', {
+      message: `Only a pending invitation can be canceled. This one is ${current.status}.`,
+      code: 'INVITATION_NOT_PENDING',
+    });
+  }
+};
+
+/**
+ * The page's list: pending, unexpired, newest first, with no row cap. Better
+ * Auth's own list returns an unordered first 100 rows of every status.
+ */
+export const pendingInvitations = ({ database }: { database: AuthDatabase }): BetterAuthPlugin => ({
+  id: 'malm-pending-invitations',
+  endpoints: {
+    listPendingInvitations: createAuthEndpoint(
+      '/malm/organization/pending-invitations',
+      {
+        method: 'GET',
+        query: pendingInvitationsQuerySchema,
+        use: [sessionMiddleware],
+      },
+      async (ctx) => {
+        const { organizationId } = ctx.query;
+        const role = await membershipRole(database, ctx.context.session.user.id, organizationId);
+        const roles = role?.split(',').map((part) => part.trim()) ?? [];
+        if (!roles.some((part) => ['owner', 'admin'].includes(part))) {
+          throw new APIError('FORBIDDEN', { message: 'Only owners and admins list invitations.' });
+        }
+        const rows = await database
+          .select({
+            id: invitation.id,
+            email: invitation.email,
+            role: invitation.role,
+            expiresAt: invitation.expires_at,
+          })
+          .from(invitation)
+          .where(
+            and(
+              eq(invitation.organization_id, organizationId),
+              eq(invitation.status, 'pending'),
+              gt(invitation.expires_at, new Date()),
+            ),
+          )
+          .orderBy(desc(invitation.id));
+        // An invitation id is its link: only an owner may see one that makes an owner, as in Better Auth's own list.
+        const isOwner = roles.includes('owner');
+        return ctx.json(
+          isOwner
+            ? rows
+            : rows.filter(
+                (row) => !(row.role ?? '').split(',').some((part) => part.trim() === 'owner'),
+              ),
+        );
+      },
+    ),
+  },
+});
