@@ -24,9 +24,9 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
     preview itself, so it fails before you submit.
 
     An `api-key` agent needs the organization's `model` secret named after its model provider; add it
-    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. A plan agent needs
-    no model secret. The model itself is the one in `eval.json`; an OpenCode model must start with
-    one of those providers.
+    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes
+    a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the
+    one in `eval.json`; an OpenCode model must start with one of those providers.
 
   </Step>
   <Step title="Run">
@@ -51,8 +51,12 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan`,
 `chatgpt-plan` or `opencode-go-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
-it available: `malm ai-providers add claude-plan` (a hidden prompt, or `--from-env [VARIABLE]`,
-default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, `codex login` for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go. The execution uses a
+it available: `malm ai-providers add claude-plan` for Claude (it opens `claude setup-token`, then you paste the token it prints into a hidden prompt,
+or pass `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai-providers add chatgpt-plan`
+for ChatGPT (it reads your Codex login, running `codex login` first when needed), or
+`malm ai-providers add opencode-go-plan` for OpenCode Go (it opens OpenCode's sign-in in a temporary folder, so it needs OpenCode installed and an interactive terminal; OpenCode 1.x asks for a Go API key from the OpenCode console instead). Each uploads the
+login to the selected server as an encrypted organization secret, from any machine. A ChatGPT login
+lasts about 10 days: run the add command again after that. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See
@@ -62,20 +66,18 @@ A ChatGPT plan runs only the models Codex offers that account. Check one with
 `codex exec -m <model> "Reply ok"`; Codex refuses others as not supported with a ChatGPT account.
 
 An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: run
-`malm ai-providers add opencode-go-plan` once in your own terminal (it needs OpenCode installed and opens the
-browser to sign in with your Go subscription), then set `"auth": { "kind": "opencode-go-plan" }`, remove the old model key from `env` if no `api-key`
-agent uses it, and run `malm eval setup` again. Malm keeps
-its own login, separate from your OpenCode login, and refreshes it at the start of each execution. With
-OpenCode 1.x it asks for a Go API key from the [OpenCode console](https://opencode.ai/docs/go/) instead.
+`malm ai-providers add opencode-go-plan` once in your own terminal, then set `"auth": { "kind": "opencode-go-plan" }`,
+remove the old model key from `env` if no `api-key` agent uses it, and run `malm eval setup` again.
+Malm signs in in its own temporary folder, separate from your OpenCode login, and never uploads the
+refresh token. With OpenCode 1.x it asks for a Go API key from the
+[OpenCode console](https://opencode.ai/docs/go/) instead, which does not expire.
 
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
 subscription.
 
-The access token Malm delivers lasts as long as OpenCode's server sets. Malm refreshes it only at
-the start of an execution, and only when less than 30 minutes are left: a run that outlives it fails
-its model calls, and so do later reruns, reviews and analysis of that execution. Start a new
-`malm eval execute` to get a fresh one. If the refresh is refused (`OPENCODE_GO_PLAN_LOGIN_STALE`),
-run `malm ai-providers add opencode-go-plan` again.
+The access token of a browser sign-in lasts as long as OpenCode's server sets, and the server does
+not refresh it. `malm eval execute` is refused with `TRIAL_PLAN_SECRET_STALE` when it expires within
+12 hours: run the add command again.
 
 `agents.reviewer` and `agents.analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
 reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with

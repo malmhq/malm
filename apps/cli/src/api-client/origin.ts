@@ -94,15 +94,6 @@ export const readyLocalServerOrigin = async (): Promise<string | undefined> => {
 };
 
 /**
- * True when the selected origin is the recorded local server. Plan credentials
- * and their Secrets only belong to that server.
- */
-export const selectedLocalServer = async (selection: OriginSelection): Promise<boolean> => {
-  const selected = await resolveApiOrigin(selection);
-  return selected === (await readyLocalServerOrigin());
-};
-
-/**
  * The credential profile the local server keeps its sign-in in, when `origin` is
  * that server. A plain `malm login` and `--profile local` then share one entry.
  */

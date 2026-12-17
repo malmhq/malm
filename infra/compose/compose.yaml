@@ -114,8 +114,7 @@ services:
       API_PORT: '3100'
       API_PRIVATE_HOST: 0.0.0.0
       API_PRIVATE_PORT: '3101'
-      # A local server accepts a plan submission; the CLI writes its per-execution
-      # login under MALM_HOME for the controller.
+      # A local server accepts a loopback http OAuth redirect.
       LOCAL_PLAN_SECRETS: '1'
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1
@@ -229,9 +228,6 @@ services:
       CONTROLLER_LOCAL_MODEL_URL: ${MALM_LOCAL_MODEL_URL:-}
       CONTROLLER_TRIAL_APPARMOR: local-unavailable
       # A Compose controller starts every sandbox through Harbor.
-      # The CLI writes each plan login under MALM_HOME; this controller reads it.
-      MALM_HOME: ${MALM_HOME}
-      LOCAL_PLAN_SECRETS: '1'
       CONTROLLER_RUNTIME_SHA256: ${MALM_RUNTIME_SHA256}
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1

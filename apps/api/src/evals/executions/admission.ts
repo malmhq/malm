@@ -12,14 +12,14 @@ import {
   modelProviderSchema,
   modelRouteForAgent,
   evalAgentCredentialEnv,
-  evalAgentPlans,
   evalModelAgents,
-  planDisplayName,
   taskPidLimit,
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { ApiError } from '@malm/contracts';
+import type { SecretCipher } from '../../secrets/encryption.ts';
+import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
   environmentCredentials,
@@ -261,24 +261,10 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
   return blockers;
 };
 
-/** A plan login lives on the local server's disk, so Malm Cloud refuses a config that names one. */
-const planBlockers = (config: EvalConfig, localPlanSecrets: boolean) => {
-  const [plan] = evalAgentPlans(evalModelAgents(config));
-  return plan && !localPlanSecrets
-    ? [
-        {
-          code: 'TRIAL_PLAN_UNSUPPORTED' as const,
-          message: `${planDisplayName(plan)} plan authentication is available only on a local Malm server started by malm server up.`,
-          hint: "Set the plan agents' auth to an API key in eval.json and add a model secret with malm secrets add, or run on a local server.",
-        },
-      ]
-    : [];
-};
-
 export const executionCredentialReadiness = async (
   client: Transaction,
   config: EvalConfig,
-  localPlanSecrets = false,
+  cipher?: SecretCipher,
 ) => {
   const { connected, unsupported } = await secretCredentials(client, config);
   const credentials = [...connected, ...environmentCredentials(config)];
@@ -286,7 +272,7 @@ export const executionCredentialReadiness = async (
     credentials,
     blockers: [
       ...unsupported,
-      ...planBlockers(config, localPlanSecrets),
+      ...(await planBlockers(client, evalModelAgents(config), cipher)),
       ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
       ...credentialBlockers(credentials),

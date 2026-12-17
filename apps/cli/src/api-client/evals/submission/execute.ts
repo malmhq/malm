@@ -1,18 +1,12 @@
 import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { readDefinition, scopeFor } from '../setup/definition.ts';
-import { runProcess } from '../../../server/process.ts';
 import type { z } from 'zod';
 import type { EvalAgent, PlanAuth } from '@malm/eval-contracts';
 import { evalAgentCredentialEnv, evalModelAgents } from '@malm/eval-contracts';
 import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
-import {
-  planRoles,
-  readPlanLogins,
-  requireSavedPlanLogins,
-  storePlanLogin,
-} from './execute-plan-secret.ts';
+import { planRoles } from './plan-roles.ts';
 import {
   createReceipt,
   loadSavedReceipt,
@@ -21,39 +15,11 @@ import {
   selectionFor,
 } from './execute-request.ts';
 import type { Target } from './execute-request.ts';
-import type { PlanRole } from './execute-plan-secret.ts';
+import type { PlanRole } from './plan-roles.ts';
 import { acceptExecution } from './execute-response.ts';
 import type { executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
-import { selectedLocalServer } from '../../origin.ts';
-
-/** Accept the submission and store the plan login the controller will read. */
-const acceptWithPlanLogin = async ({
-  accountOptions,
-  submission,
-  execution,
-  logins,
-  run,
-}: {
-  accountOptions: z.infer<typeof accountOptionsSchema>;
-  submission: Parameters<typeof acceptExecution>[0];
-  execution: Awaited<ReturnType<typeof acceptExecution>>;
-  logins: Awaited<ReturnType<typeof readPlanLogins>>;
-  run: typeof runProcess;
-}) => {
-  if (logins.length === 0) {
-    return execution;
-  }
-  await storePlanLogin({
-    accountOptions,
-    submission,
-    executionId: execution.id,
-    logins,
-    run,
-  });
-  return execution;
-};
 
 /** The first blocker the server preview reports, as the error the run stops with. */
 const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
@@ -86,39 +52,26 @@ const previewEvaluation = async (
   return dryRunOutput(target, preview, { planRoles: roles, analyst });
 };
 
-const submitExecution = async (
-  accountOptions: z.infer<typeof accountOptionsSchema>,
-  {
-    target,
-    options,
-    selection,
-    saved,
-    plans,
-    run,
-  }: {
-    target: Target;
-    options: z.infer<typeof executeOptionsSchema>;
-    selection: Parameters<typeof requestPreview>[1];
-    saved: Awaited<ReturnType<typeof savedReceipt>>;
-    plans: PlanAuth[];
-    run: typeof runProcess;
-  },
-) => {
+const submitExecution = async ({
+  target,
+  options,
+  selection,
+  saved,
+  plans,
+}: {
+  target: Target;
+  options: z.infer<typeof executeOptionsSchema>;
+  selection: Parameters<typeof requestPreview>[1];
+  saved: Awaited<ReturnType<typeof savedReceipt>>;
+  plans: PlanAuth[];
+}) => {
   const receipt = saved ?? (await createReceipt(target, options, selection));
-  const logins = await readPlanLogins(plans);
   const submission = { ...target, ...receipt };
   try {
-    const accepted = await acceptExecution(submission);
-    const execution = await acceptWithPlanLogin({
-      accountOptions,
-      submission,
-      execution: accepted,
-      logins,
-      run,
-    });
+    const execution = await acceptExecution(submission);
     return {
       ...submittedOutput(submission, execution, Boolean(options.resume)),
-      ...(logins.length ? { plans: logins.map(({ plan }) => plan) } : {}),
+      ...(plans.length ? { plans } : {}),
     };
   } catch (error) {
     if (isReportedAsIs(error)) {
@@ -132,23 +85,16 @@ const submitEvaluation = async (
   accountOptions: z.infer<typeof accountOptionsSchema>,
   raw: z.input<typeof executeOptionsSchema>,
   dependencies: {
-    run?: typeof runProcess;
     /** Called with the plans eval.json names, and whether any agent pays with a model key, before the preview or the submit, so its warnings precede both. */
     onWarnings?: (plans: PlanAuth[], modelKey: boolean) => Promise<void>;
   } = {},
 ) => {
   const options = parseExecuteOptions(raw);
-  const run = dependencies.run ?? runProcess;
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const selection = selectionFor(options.trial);
   const saved = await savedReceipt(options, target);
   const { config } = await readDefinition(account, options.evaluation);
-  // Only a local server runs plans; any other server refuses them with its own blocker.
-  const local = await selectedLocalServer(accountOptions);
-  if (local) {
-    await requireSavedPlanLogins(config);
-  }
   const roles = planRoles(config);
   const plans = [...new Set(roles.map(({ plan }) => plan))];
   const modelKey = evalModelAgents(config).some(
@@ -161,13 +107,12 @@ const submitEvaluation = async (
       analyst: config.agents.analyst ?? config.agents.trials[0],
     });
   }
-  return submitExecution(accountOptions, {
+  return submitExecution({
     target,
     options,
     selection,
     saved,
-    plans: local ? plans : [],
-    run,
+    plans,
   });
 };
 

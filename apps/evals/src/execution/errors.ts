@@ -166,7 +166,7 @@ export const evalErrors = {
     stage: 'execution',
     message:
       'The stored ChatGPT plan session was revoked or expired, so the agent could not run this trial.',
-    hint: 'Reconnect the ChatGPT plan for this profile outside Malm, then start a new execution. Do not switch this execution to a billed API key.',
+    hint: 'Run malm ai-providers add chatgpt-plan to save a fresh login, then start a new execution. Do not switch this execution to a billed API key.',
     context: { execution_id: executionId },
   }),
   planModelUnavailable: (executionId: string): ExecutionError => ({

@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { tryParseJson } from '@malm/contracts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { stubCallSchema } from './stub-call.schema.ts';
-import { addOpencodeGoPlan } from './commands.ts';
-import { savedLoginPath, saveOpencodeGoLogin } from './saved-login.ts';
+import { readOpencodeGoPlanValue } from './commands.ts';
 
 const access = 'access-token-sentinel';
 const refresh = 'refresh-token-sentinel';
@@ -88,18 +87,13 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test('a 2.x sign-in is saved privately from a temporary folder that is removed, leaving the host login alone', async () => {
+test('a 2.x sign-in is read from a temporary folder that is removed, leaving the host login alone and dropping the refresh token', async () => {
   stubbed('v2');
-  const login = await addOpencodeGoPlan();
-  expect.assert(login.kind === 'sign-in');
-  expect(login.expires_at).toBeGreaterThan(Date.now());
-  expect(login).toStrictEqual({
-    kind: 'sign-in',
-    access,
-    refresh,
-    expires_at: login.expires_at,
-    workspace: 'wrk_1',
-  });
+  const value = await readOpencodeGoPlanValue();
+  const [token, workspace, expiry] = value.split('\n');
+  expect([token, workspace]).toStrictEqual([access, 'wrk_1']);
+  expect(Number(expiry)).toBeGreaterThan(Date.now());
+  expect(value).not.toContain(refresh);
   const [version, run] = await runs();
   expect.assert(version && run);
   expect(version.args).toStrictEqual(['--version']);
@@ -131,41 +125,28 @@ test('a 2.x sign-in is saved privately from a temporary folder that is removed, 
   }
   await expect(stat(run.cwd)).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await tmpFolders()).toStrictEqual(before);
-  expect((await stat(savedLoginPath())).mode & 0o777).toBe(0o600);
-  expect(tryParseJson(await readFile(savedLoginPath(), 'utf8'))).toStrictEqual(login);
   expect(await readFile(join(home, '.local/share/opencode/auth.json'), 'utf8')).toBe(hostSentinel);
-  expect(await readFile(savedLoginPath(), 'utf8')).not.toContain(hostSentinel);
+  expect(value).not.toContain(hostSentinel);
 });
 
-test('a 1.x sign-in asks for a Go key and saves it as a key', async () => {
+test('a 1.x sign-in asks for a Go key and returns it alone', async () => {
   stubbed('v1');
-  expect(await addOpencodeGoPlan()).toStrictEqual({ kind: 'key', key: 'go-key-sentinel' });
+  expect(await readOpencodeGoPlanValue()).toBe('go-key-sentinel');
   expect((await runs())[1]?.args).toStrictEqual(['auth', 'login', '--provider', 'opencode-go']);
   expect(await tmpFolders()).toStrictEqual(before);
 });
 
-test('a sign-in that exits non-zero fails even after writing a login, saves nothing and keeps the earlier login', async () => {
-  await saveOpencodeGoLogin({ kind: 'key', key: 'earlier-key' });
+test('a sign-in that exits non-zero fails even after writing a login', async () => {
   stubbed('fail');
-  await expect(addOpencodeGoPlan()).rejects.toMatchObject({ code: 'OPENCODE_SIGN_IN_FAILED' });
-  expect(tryParseJson(await readFile(savedLoginPath(), 'utf8'))).toStrictEqual({
-    kind: 'key',
-    key: 'earlier-key',
+  await expect(readOpencodeGoPlanValue()).rejects.toMatchObject({
+    code: 'OPENCODE_SIGN_IN_FAILED',
   });
   expect(await tmpFolders()).toStrictEqual(before);
 });
 
-test('without a terminal it fails and never starts OpenCode', async () => {
-  stubbed('v2');
-  withTerminal(false);
-  await expect(addOpencodeGoPlan()).rejects.toMatchObject({ code: 'INTERACTIVE_REQUIRED' });
-  expect(await runs()).toStrictEqual([]);
-  expect(await tmpFolders()).toStrictEqual(before);
-});
-
-test('Ctrl-C during the sign-in stops OpenCode, removes the folder and saves nothing', async () => {
+test('Ctrl-C during the sign-in stops OpenCode, removes the folder', async () => {
   stubbed('wait');
-  const pending = addOpencodeGoPlan();
+  const pending = readOpencodeGoPlanValue();
   const outcome = pending.catch((error: unknown) => error);
   await vi.waitFor(async () => {
     expect(await runs()).toHaveLength(2);
@@ -176,5 +157,4 @@ test('Ctrl-C during the sign-in stops OpenCode, removes the folder and saves not
   expect.assert(run);
   expect(() => process.kill(run.pid, 0)).toThrow();
   expect(await tmpFolders()).toStrictEqual(before);
-  await expect(stat(savedLoginPath())).rejects.toMatchObject({ code: 'ENOENT' });
 });

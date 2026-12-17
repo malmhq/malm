@@ -29,7 +29,7 @@ const claudePlanAuthSchema = planAuthSchema(
 );
 const chatgptPlanAuthSchema = planAuthSchema(
   'chatgpt-plan',
-  'the ChatGPT plan saved with codex login.',
+  'the ChatGPT plan saved with malm ai-providers add chatgpt-plan.',
 );
 const opencodeGoPlanAuthSchema = planAuthSchema(
   'opencode-go-plan',

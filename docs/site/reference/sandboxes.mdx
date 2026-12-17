@@ -130,11 +130,11 @@ today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491)
 
 ## Plan logins
 
-A plan login runs on any sandbox. `eval.json` picks it with `"auth": { "kind": "claude-plan" }`,
-`"auth": { "kind": "chatgpt-plan" }` or `"auth": { "kind": "opencode-go-plan" }`; saving one
-(`malm ai-providers add claude-plan`, `codex login` for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go, see [Plan logins](/guides/run-an-eval#plan-logins)) only makes it available. The CLI writes one login file per plan under
-`MALM_HOME` (mode 0600) for the execution, the controller stages it, and the sandbox, whichever provider,
-receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
+A plan login runs on any sandbox. `eval.json` picks it with `"auth": { "kind": "claude-plan" }`
+`"auth": { "kind": "chatgpt-plan" }` or `"auth": { "kind": "opencode-go-plan" }`; uploading one (`malm ai-providers add claude-plan`,
+`malm ai-providers add chatgpt-plan` or `malm ai-providers add opencode-go-plan`) only makes it available. It is stored as an encrypted organization secret;
+the controller stages it, and the sandbox, whichever provider, receives it as an uploaded file.
+A ChatGPT login lasts about 10 days, and the server does not refresh it: run the add command again after that. An OpenCode Go browser sign-in lasts as long as OpenCode's server sets and is not refreshed either. The agent can read that login, so `malm eval execute --dry-run`
 warns about it, naming the login and the sandbox.
 
 The controller deletes its staged login when the trial's run, review or analysis ends, whatever the

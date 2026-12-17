@@ -3,6 +3,7 @@ import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { ControllerLoop } from './loop-state.ts';
 import { runControllerPreparation } from './preparation/main.ts';
 import { runControllerReport } from './report/main.ts';
+import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { closeExhaustedAutomaticReview, runControllerSaved } from './saved/main.ts';
@@ -32,13 +33,32 @@ const reserveParentAction = (
   }
 };
 
+/** Why a failed action is closed instead of run again, if it is. */
+const closingCause = (action: ParentAction, error: unknown, failures: number) => {
+  if (action.phase === 'saved' && isUnrecoverableControllerError(error)) {
+    return { code: error.code, message: error.message };
+  }
+  return failures >= automaticReviewAttempts
+    ? {
+        code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
+        message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
+      }
+    : undefined;
+};
+
 /**
  * A failed job runs again from the start: reset it in place. An automatic review that has
- * failed too often is closed as failed instead, so its execution can settle.
+ * failed too often, and a saved action whose failure a retry cannot fix (a missing plan login),
+ * is closed as failed instead, so its execution can settle.
  */
 const settleFailedParentAction = async (
   loop: ControllerLoop,
-  { action, key, reviewTrial }: { action: ParentAction; key: string; reviewTrial: string | null },
+  {
+    action,
+    key,
+    reviewTrial,
+    error,
+  }: { action: ParentAction; key: string; reviewTrial: string | null; error: unknown },
 ) => {
   const { config, pool, automaticReviewFailures, report } = loop;
   const failures = reviewTrial ? (automaticReviewFailures.get(key) ?? 0) + 1 : 0;
@@ -46,14 +66,14 @@ const settleFailedParentAction = async (
     automaticReviewFailures.set(key, failures);
   }
   try {
-    if (failures >= automaticReviewAttempts) {
+    const cause = closingCause(action, error, failures);
+    if (cause) {
       await closeExhaustedAutomaticReview(pool, action);
       automaticReviewFailures.delete(key);
       controllerLogger.error({
         event: 'controller_automatic_review',
         state: 'failed',
-        code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
-        message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
+        ...cause,
         organization_id: action.scope.org_id,
         execution_id: action.scope.execution_id,
         trial_id: reviewTrial,
@@ -107,7 +127,7 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
     .catch(async (error: unknown) => {
       retryDelay = 10000;
       await report(error, action.scope, reviewTrial ?? undefined);
-      await settleFailedParentAction(loop, { action, key, reviewTrial });
+      await settleFailedParentAction(loop, { action, key, reviewTrial, error });
     })
     .finally(() => {
       parentActions.delete(key);

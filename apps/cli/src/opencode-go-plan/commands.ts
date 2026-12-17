@@ -2,14 +2,12 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Command } from 'commander';
 import { errorCode } from '@malm/os-compat';
 import { CliError } from '../errors.ts';
-import { printResult, type OutputMode } from '../presentation.ts';
 import { runProcess } from '../server/process.ts';
 import { opencodeDataDirectory, opencodeDatabasePath, readOpencodeLoginFolder } from './login.ts';
+import { opencodeGoPlanValue } from '@malm/eval-contracts';
 import type { SavedLogin } from './login.schema.ts';
-import { saveOpencodeGoLogin } from './saved-login.ts';
 
 const command = 'malm ai-providers add opencode-go-plan';
 const stopSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
@@ -29,7 +27,7 @@ const cancelled = () =>
     exitCode: 130,
   });
 
-const needsTerminal = () =>
+export const needsTerminal = () =>
   new CliError({
     code: 'INTERACTIVE_REQUIRED',
     message: 'The OpenCode sign-in needs an interactive terminal.',
@@ -115,8 +113,8 @@ const stopOnSignals = (running: Running): (() => void) => {
   };
 };
 
-/** Sign in inside `folder` and save the login; every step stops at an abort before the login is written. */
-const signInAndSave = async (folder: string, running: Running): Promise<SavedLogin> => {
+/** Sign in inside `folder` and read the login; every step stops at an abort before it is returned. */
+const signInAndRead = async (folder: string, running: Running): Promise<SavedLogin> => {
   const { signal } = running.controller;
   await mkdir(opencodeDataDirectory(folder), { recursive: true });
   const version = await opencodeVersion(folder, signal);
@@ -132,20 +130,22 @@ const signInAndSave = async (folder: string, running: Running): Promise<SavedLog
   }
   const login = await readOpencodeLoginFolder(folder);
   signal.throwIfAborted();
-  await saveOpencodeGoLogin(login, signal);
   return login;
 };
 
-export const addOpencodeGoPlan = async () => {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    throw needsTerminal();
-  }
+/** The `opencode-go-plan` secret value from a fresh OpenCode sign-in; the refresh token is dropped. */
+export const readOpencodeGoPlanValue = async (): Promise<string> => {
   const running: Running = { controller: new AbortController() };
   const stopListening = stopOnSignals(running);
   let folder: string | undefined;
   try {
     folder = await mkdtemp(join(tmpdir(), 'malm-opencode-'));
-    return await signInAndSave(folder, running);
+    const login = await signInAndRead(folder, running);
+    return opencodeGoPlanValue(
+      login.kind === 'key'
+        ? { token: login.key, workspace: null }
+        : { token: login.access, workspace: login.workspace, expiresAt: login.expires_at },
+    );
   } catch (error) {
     // A stop signal explains any failure after it, such as a killed OpenCode.
     running.controller.signal.throwIfAborted();
@@ -156,35 +156,4 @@ export const addOpencodeGoPlan = async () => {
     }
     stopListening();
   }
-};
-
-export const registerOpencodeGoPlanCommand = (add: Command, mode: () => OutputMode): void => {
-  add
-    .command('opencode-go-plan')
-    .description(
-      'Sign in to OpenCode for the OpenCode Go plan and save the login on this machine. Malm keeps its own login, separate from your OpenCode login, and refreshes it; running this again replaces it. Needs an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
-    )
-    .action(async () => {
-      const login = await addOpencodeGoPlan();
-      const data = {
-        plan: 'opencode-go-plan',
-        workspace: login.kind === 'sign-in' ? login.workspace : null,
-        expires_at: login.kind === 'sign-in' ? new Date(login.expires_at).toISOString() : null,
-        minutes_left:
-          login.kind === 'sign-in'
-            ? Math.max(0, Math.floor((login.expires_at - Date.now()) / 60_000))
-            : null,
-      };
-      printResult(data, mode(), {
-        title: 'OpenCode Go plan signed in',
-        fields: [
-          ['Workspace', data.workspace ?? 'none'],
-          [
-            'Time left',
-            data.minutes_left === null ? 'no expiry' : `${String(data.minutes_left)} minutes`,
-          ],
-        ],
-        next: 'Set "auth": {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent in eval.json, run malm eval setup again to upload it, then run malm eval execute --evaluation <id>.',
-      });
-    });
 };

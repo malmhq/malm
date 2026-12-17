@@ -32,25 +32,37 @@ These options apply to every command.
 
 ## `malm ai-providers`
 
-Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth &#123;"kind": "chatgpt-plan"&#125; on a Codex agent in eval.json. The OpenCode Go plan has its own command, ai-providers add opencode-go-plan
+Upload the plan logins that run agents on the selected server
 
 Subcommands: `malm ai-providers add`.
 
 ### `malm ai-providers add`
 
-Add a plan login
+Add or replace a plan login
 
-Subcommands: `malm ai-providers add claude-plan`, `malm ai-providers add opencode-go-plan`.
+Subcommands: `malm ai-providers add chatgpt-plan`, `malm ai-providers add claude-plan`, `malm ai-providers add opencode-go-plan`.
+
+#### `malm ai-providers add chatgpt-plan`
+
+Upload the ChatGPT login from this machine (codex login) to the selected server as an encrypted organization secret; it lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth &#123;"kind": "chatgpt-plan"&#125;
+
+No arguments or options.
+
+#### `malm ai-providers add opencode-go-plan`
+
+Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
+
+No arguments or options.
 
 #### `malm ai-providers add claude-plan`
 
-Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
+Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
 
 Options:
 
-| Option                  | Required | Description                                                                                                 | Default |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
-| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of a hidden prompt |         |
+| Option                  | Required | Description                                                                                                                        | Default |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of opening claude setup-token and pasting |         |
 
 #### `malm ai-providers add opencode-go-plan`
 

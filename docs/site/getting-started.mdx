@@ -133,7 +133,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     }
     ```
 
-    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (delivered into any sandbox; `--dry-run` warns that the agent can read it). Remove `ANTHROPIC_API_KEY` from `env` too. For a ChatGPT or OpenCode Go plan, see [Plan logins](/guides/run-an-eval#plan-logins).
+    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (or `chatgpt-plan` with `{ "kind": "chatgpt-plan" }`, `opencode-go-plan` with `{ "kind": "opencode-go-plan" }`) (delivered into any sandbox; `--dry-run` warns that the agent can read it). See [eval.json](/guides/run-an-eval#plan-logins).
 
     For your own product, run `malm eval setup --init` instead and edit `eval.json`: your interface and one task. The starter points at a placeholder MCP server. See [Set up an eval](/guides/set-up-an-eval).
 

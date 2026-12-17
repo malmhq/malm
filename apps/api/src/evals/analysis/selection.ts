@@ -12,6 +12,7 @@ import type {
   controllerSavedTrialCheckpointSchema,
   controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
+import { ControllerOperationError } from '../executions/controller/diagnostics.ts';
 import { controllerReportKey } from '../executions/controller/actions/report.ts';
 import { trialCapturePrefix } from '../executions/controller/capture/verify.ts';
 import { capturePrefix } from '../execution-workers/evidence/allocation.ts';
@@ -46,7 +47,9 @@ const knownPreparationFailureCodes = new Set([
 export const analysisPreparationMessage = (error: unknown) =>
   error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
     ? `${error.code}: ${error.message}`
-    : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
+    : error instanceof ControllerOperationError && error.code === 'TRIAL_PLAN_SECRET_MISSING'
+      ? `${error.code}: ${error.message} ${error.hint ?? ''}`.trim()
+      : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
 
 export const analysisInventoryDigest = (
   trials: readonly AnalysisSelectedTrial[],

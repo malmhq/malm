@@ -542,8 +542,10 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         if self._plan_login_file is not None and self._mounted_api_key_path is not None:
             await upload_plan_login(environment, self._plan_login_file, self._mounted_api_key_path)
             self._login_uploaded = True
-            # Line 2 is the workspace the sign-in belongs to; the header names the variable, never the value.
-            if len(Path(self._plan_login_file).read_text().splitlines()) > 1:
+            # Line 2 is the workspace the sign-in belongs to (empty when none; line 3 is the expiry);
+            # the header names the variable, never the value.
+            lines = Path(self._plan_login_file).read_text().splitlines()
+            if len(lines) > 1 and lines[1].strip():
                 self._has_workspace = True
                 self._opencode_config = self._deep_merge(
                     self._opencode_config,
