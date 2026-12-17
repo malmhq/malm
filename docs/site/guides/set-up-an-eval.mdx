@@ -300,7 +300,7 @@ Which agents try the tasks. Each agent runs every scenario. A `kind` and `model`
 | `codex`    | Codex       | `OPENAI_API_KEY`                                                                              |
 | `opencode` | OpenCode    | `DEEPSEEK_API_KEY` for `deepseek/...` models, `OPENCODE_API_KEY` for `opencode-go/...` models |
 
-Replace `MODEL` in the examples with the model you want (`PROVIDER/MODEL` for OpenCode). The model is
+Replace `MODEL` in the examples with the model you want. The model is
 chosen here. For OpenCode the provider is the part of `model` before the first `/` (`anthropic`,
 `openai`, `deepseek` or `opencode-go`), so `opencode-go/deepseek-v4.1-flash` needs the `opencode-go`
 secret, not `deepseek`.
@@ -359,7 +359,7 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
         "trials": [
           {
             "kind": "opencode",
-            "model": "PROVIDER/MODEL",
+            "model": "deepseek/MODEL",
             "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
           }
         ]
@@ -403,7 +403,7 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
           },
           {
             "kind": "opencode",
-            "model": "PROVIDER/MODEL",
+            "model": "deepseek/MODEL",
             "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
           }
         ]
