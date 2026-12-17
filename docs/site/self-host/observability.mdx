@@ -11,11 +11,11 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Help me monitor my Malm server. Ask whether I want to follow one execution in the logs, check health, or send traces or metrics to a backend, and give me the exact commands or variables. Do not run `malm server up` yourself."
 />
 
-Malm's three server processes (the API, the execution controller and the report publisher) log and report health with no setup. Traces and metrics are off until you set an `OTEL_*` variable: with none set, no OpenTelemetry code starts and no port opens. Malm ships no dashboards or alert rules: bring your own (Grafana, Datadog or any OpenTelemetry backend).
+Malm's three server processes (the API, the controller and the report publisher) log and report health with no setup. Traces and metrics are off until you set an `OTEL_*` variable: with none set, no OpenTelemetry code starts and no port opens. Malm ships no dashboards or alert rules: bring your own (Grafana, Datadog or any OpenTelemetry backend).
 
 ## Logs
 
-Each process prints one JSON object per line on stdout or stderr. Every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, and, when tracing is on, `trace_id` and `span_id`.
+Each process prints one JSON object per line on stdout or stderr. Almost every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. The exception is a startup crash of the API, which prints an uncaught error, not JSON. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, and, when tracing is on, `trace_id` and `span_id`.
 
 Logs never contain request bodies, prompts, secret values or failure causes, only a stable code.
 
@@ -39,7 +39,7 @@ Each process answers two URLs. `/health/live` means the process answers. `/healt
 | Controller       | `127.0.0.1:3116` in the container | The last pass finished within the last 60 s. |
 | Report publisher | `127.0.0.1:3117` in the container | A tick finished in the last 120 s.           |
 
-`docker compose ps` shows each service's health. To check one process by hand, run the readiness check inside its container (a non-zero exit means not ready):
+`malm server status` shows each service's health. To check one process by hand, run the readiness check inside its container (a non-zero exit means not ready):
 
 ```bash
 docker compose --project-name malm-server \
@@ -47,6 +47,19 @@ docker compose --project-name malm-server \
   --env-file "$HOME/.malm/server/compose/malm.env" \
   exec controller node dist/operations/readiness.js controller
 ```
+
+## Set the variables
+
+Export the `OTEL_*` variables you need (listed under Traces and Metrics below) in the shell that runs `malm server up`. Compose passes them to all three services, empty when unset. The collector address must be one the containers can reach: `localhost` inside a container is the container itself, so use your collector's host name. Port 4318 is OTLP over HTTP, the SDK default (`http/protobuf`).
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://collector.example.com:4318
+export OTEL_EXPORTER_OTLP_HEADERS='api-key=<key>,team=platform'
+export OTEL_METRICS_EXPORTER=otlp
+malm server up
+```
+
+The variables apply to the `malm server up` that sees them. `up` doesn't save them in `malm.env`: a later `up` from a shell without them turns tracing and metrics off, and a container restart keeps what the last `up` set. Put the exports in a shell profile or a wrapper script so every `up` has them.
 
 ## Traces
 
@@ -61,9 +74,9 @@ Tracing is off until `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACE
 
 Each process has its own service name by default (`malm-api`, `malm-execution-controller`, `malm-report-publisher`). Compose doesn't pass `OTEL_SERVICE_NAME` to the containers, so setting it has no effect.
 
-One trace covers a CLI command, its API requests, the controller's attempt and the publication. `MALM_TRACEPARENT` is optional: a caller such as a CI job or parent process sets it to join an existing trace, in the form `00-<32 hex trace id>-<16 hex span id>-01`. Without it the trace starts at the API. An invalid value fails with [`TRACE_CONTEXT_INVALID`](/reference/error-codes).
+One trace covers the API requests, the controller's attempt and the publication. To join an existing trace, such as a CI job's, set `MALM_TRACEPARENT` in the form `00-<32 hex trace id>-<16 hex span id>-01`. An invalid value fails with [`TRACE_CONTEXT_INVALID`](/reference/error-codes).
 
-To sample a tenth of traces, set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1`. Parent-based means a request keeps the CLI's sampling decision.
+To sample a tenth of traces, set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1`. Parent-based means a request that joins a trace keeps that trace's sampling decision.
 
 Spans cover HTTP requests, routes, database queries (parameterised SQL, never values), storage calls, each controller attempt and publication.
 
@@ -95,18 +108,5 @@ Names are as the Prometheus scrape shows them. Other backends may format them di
 | `malm_controller_phase_duration`          | histogram | `phase`, `outcome`             | One phase getting slower: filter controller logs on `event` `controller_phase_finished` for details. |
 
 Labels never carry organization, evaluation or execution IDs; use logs and traces for those.
-
-## Set the variables
-
-Export them in the shell that runs `malm server up`. Compose passes them to all three services, empty when unset. The collector address must be one the containers can reach: `localhost` inside a container is the container itself, so use your collector's host name. Port 4318 is OTLP over HTTP, the SDK default (`http/protobuf`).
-
-```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://collector.example.com:4318
-export OTEL_EXPORTER_OTLP_HEADERS='api-key=<key>,team=platform'
-export OTEL_METRICS_EXPORTER=otlp
-malm server up
-```
-
-The variables apply to the `malm server up` that sees them. `up` doesn't save them in `malm.env`: a later `up` from a shell without them turns tracing and metrics off, and a container restart keeps what the last `up` set. Put the exports in a shell profile or a wrapper script so every `up` has them.
 
 To set up the server itself, see the [local server guide](/guides/local-server).

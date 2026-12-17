@@ -7,7 +7,7 @@ This folder holds tests that cross more than one module: `api`, `cli`, `secrets`
 | `pnpm test`          | Every `*.test.ts` from `vitest.config.ts`.                 |
 | `pnpm test:coverage` | The same run with a V8 coverage report in `coverage/`.     |
 | `pnpm test:browser`  | The report and reader browser tests. CI does not run them. |
-| `pnpm test:black-box` | The keyless end-to-end flow, the server lifecycle flows, the CLI flows (`format`, `show --watch`, analysis as part of the execution) and the in-sandbox flows (downloaded and local executables, trial secrets, PyPI, MCP over HTTP, plugin folders): needs Docker and a built CLI (`pnpm --filter @malmhq/malm... build`). `black-box.yml` runs it on every PR. |
+| `pnpm test:black-box` | The keyless end-to-end flow, the server lifecycle flows, the CLI flows (`format`, `show --watch`, analysis as part of the execution) and the in-sandbox flows (downloaded and local executables, trial secrets, PyPI, MCP over HTTP, plugin folders): needs Docker and a built CLI (`pnpm --filter @malmhq/malm... build`). `black-box.yml` runs it on every PR that changes more than docs. |
 
 Suites that need Postgres or Docker skip unless their variable is set.
 [CONTRIBUTING.md](../CONTRIBUTING.md#testing) lists the variables, and the

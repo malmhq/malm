@@ -10,7 +10,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server up or down, because down deletes all data."
 />
 
-`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the trial controller, the report publisher, Postgres and the object store, and puts nothing else on your machine.
+`malm server up` runs Malm on your machine with Docker Compose. It starts the API, the controller (the service that runs trials), the report publisher, Postgres and the object store.
 
 ## Requirements
 
@@ -18,25 +18,25 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 | ------ | ------------------------------------------------------------------------------------ |
 | OS     | macOS or Linux                                                                       |
 | Docker | Docker Desktop, OrbStack or Colima, and at least 6 GiB of memory (8 GiB recommended) |
-| Port   | 3100 (API), on loopback                                                              |
+| Port   | 3100 (API), on loopback. Change it with `malm server up --port <port>`.              |
 
 Docker Desktop shares your home directory with its virtual machine, and OrbStack and Colima do the same. Malm mounts `~/.malm` into the controller at the same absolute path, so it finds the files it writes there.
 
 ## Commands
 
-| Command                         | What it does                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `malm server up`                | Pull the images, start the services. On the first run it creates the admin and an API key for the CLI.   |
-| `malm server status`            | Show the services Docker reports, whether the API answers, and what to run next.                         |
-| `malm server logs api --follow` | Stream one service's logs. Also `controller`, `postgresql`, `object-store` and `report-publisher`.       |
-| `malm server down`              | Stop the services, delete their volumes and credentials. Add `--remove-images` to delete the images too. |
-| `malm server reset`             | Delete all local Malm data and install the server again.                                                 |
+| Command                         | What it does                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `malm server up`                | Pull the images, start the services. On the first run it creates the admin and an API key for the CLI.       |
+| `malm server status`            | Show the services Docker reports, whether the API answers, and what to run next.                             |
+| `malm server logs api --follow` | Stream one service's logs. Also `controller`, `postgresql`, `object-store` and `report-publisher`.           |
+| `malm server down`              | Stop the services, delete their volumes and credentials. Add `--remove-images` to delete the images too.     |
+| `malm server reset`             | Delete all local Malm data and install the server again. It asks first; without a terminal it needs `--yes`. |
 
 Run `up` again at any time: it upgrades in place and keeps your data, because Postgres and the object store keep it in named Docker volumes.
 
-To upgrade, run `malm update` (it updates the npm-installed CLI), then `malm server up`.
+To upgrade, run `malm update` (it updates the npm-installed CLI), then `malm server up`. Let running executions finish first: an upgrade ends them with `CONTROLLER_RELEASE_REPLACED`.
 
-The API listens on `http://127.0.0.1:3100`.
+The API listens on `http://127.0.0.1:3100`, or on the port you gave `--port`.
 
 To follow logs, check health or turn on traces and metrics, see [Logs, health, traces and metrics](/self-host/observability).
 
@@ -51,24 +51,24 @@ To follow logs, check health or turn on traces and metrics, see [Logs, health, t
 | `compose/secret-keys.json` | The key the API encrypts stored secrets with, mode 0600.                         |
 | `controller`               | The controller's own state.                                                      |
 
-`up` refuses to run when another user can read `malm.env`: the error names the file, and `chmod 600` fixes it. Malm never prints these values, and a server that lost them is never given new ones, because the database keeps the passwords it was created with.
+`up` refuses to run when another user can read `malm.env`: the error names the file, and `chmod 600` fixes it.
 
 ## Admin account
 
-The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path; stdout and `--json` never carry the password. In a terminal it also prints the password once on stderr. Read the file for the web UI: Malm can't show it again once the file is deleted, and a new one needs `malm server reset`, which deletes all data.
+The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path; stdout and `--json` never carry the password. In a terminal it also prints the password once on stderr. Read the file for the web UI. Lost it? [Create a reset link](/self-host/users-and-passwords).
 
-The CLI doesn't sign in to this server. `up` saves a URL-scoped organization API key in a file only you can read, under `~/.malm/server/`, and the CLI reads it for the local server. `malm logout` deletes it and the next `server up` saves a new one; `down` and `reset` remove it too. `malm status` also checks this sign-in and the Node.js runtime. Other servers use `malm login`.
+The CLI doesn't sign in to this server. `up` saves an organization API key in a file only you can read, under `~/.malm/server/`, and the CLI reads it for the local server. The key lasts 90 days. `malm logout` deletes it, and the next `server up` saves a new one; `down` and `reset` remove it too. `malm status` also checks this sign-in and the Node.js runtime. Other servers use `malm login`.
 
 ## Docker access
 
-The trial controller mounts the Docker socket, so a trial it starts runs on the same daemon as your own containers.
+The controller mounts the Docker socket, so a trial it starts runs on the same daemon as your own containers.
 
 <Warning>
   Run evaluations of code you do not trust on E2B or SlashInfra, which keep the model key out, not
   on your own Docker.
 </Warning>
 
-`up` takes the socket from `DOCKER_HOST` when it is set, and otherwise from the runtime it finds: OrbStack's or Colima's socket under your home directory, or Docker's own `/var/run/docker.sock` for Docker Desktop and Docker Engine. A `DOCKER_HOST` that names a TCP address is refused, because the controller can only mount a Unix socket.
+`up` takes the socket from `DOCKER_HOST` when it is set, then from the active `docker context`, and otherwise from the runtime it finds: OrbStack's or Colima's socket under your home directory, or Docker's own `/var/run/docker.sock` for Docker Desktop and Docker Engine. A `DOCKER_HOST` that names a TCP address is refused, because the controller can only mount a Unix socket.
 
 ## Model keys
 
@@ -85,32 +85,26 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 | OpenCode    | `deepseek`, `opencode-go`, `anthropic` or `openai`, matching the model's prefix |
 
 - `opencode-go` takes a key from the [OpenCode console](https://opencode.ai/docs/go/) and bills your OpenCode Go subscription.
-- The value is read from the environment variable you name, or from an approved stdin pipe. It never appears in arguments, logs or output, and Malm never shows it again.
+- The value is read from the environment variable you name, from an approved stdin pipe, or from a hidden prompt in a terminal. It never appears in arguments, logs or output, and Malm never shows it again.
 - `malm secrets list` shows each secret's use without its value. `malm secrets replace <name>` changes one and `malm secrets delete <name>` removes it.
 
 ## Where trials run
 
-Trials run in local Docker on this machine by default: the controller mounts the Docker socket, and Harbor starts one container per trial on that daemon. That is the whole setup for a machine with no provider account.
-
-To run trials in a hosted sandbox instead, run `malm sandboxes list` to see the providers, then `malm sandboxes show <name>` for the variables to store as a `sandbox` secret and the commands to run, in order. Each provider also has a page, for example [E2B](/reference/sandbox-providers/e2b). `malm sandboxes use docker` goes back to local Docker. See [Sandboxes](/reference/sandboxes).
-
-## Plan logins
-
-A Claude plan or ChatGPT plan login is an organization secret on the selected server. An agent uses it when its `auth` in `eval.json` is `claude-plan` or `chatgpt-plan` (upload it with `malm ai-providers add claude-plan` or `malm ai-providers add chatgpt-plan`; a ChatGPT login lasts about 10 days, then run the add command again). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
+Trials run in local Docker on this machine. To change that, see [Sandboxes](/reference/sandboxes). To use a Claude or ChatGPT plan login instead of an API key, see [Plan logins](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 
-Instead of `malm login`, the CLI can use an organization API key from the environment, for example on a host with no credential store:
+For a remote server, instead of `malm login`, the CLI can use an organization API key from the environment, for example on a host with no credential store:
 
 ```bash
-export MALM_API_ORIGIN=http://127.0.0.1:3100
+export MALM_API_ORIGIN=https://malm.example.com
 export MALM_API_KEY=<organization API key>
 malm whoami
 ```
 
-`MALM_API_ORIGIN` may name an `http` origin on `localhost`, `127.0.0.1` or `[::1]`; any other `http` origin is refused. The key stays in the environment and is never saved to disk. To save it in the credential store instead, run `malm login --api-key-env MALM_API_KEY`. `malm logout` then removes it from this machine only; revoke the key with `malm api-keys delete`.
+`MALM_API_ORIGIN` may name an `http` origin only on `localhost`, `127.0.0.1` or `[::1]`; any other `http` origin is refused. The key stays in the environment and is never saved to disk. To save it instead, run `malm login --api-key-env MALM_API_KEY`. On the local server this replaces the saved key file. On other servers it uses the credential store, and `malm logout` then removes it from this machine only.
 
-An admin creates keys after `malm login` with `malm api-keys create`, and manages them with `malm api-keys list` and `malm api-keys delete`.
+An admin who signed in with `malm login` in a browser creates keys with `malm api-keys create`, and manages them with `malm api-keys list` and `malm api-keys delete`. Keys last 90 days. The CLI that installed the local server never signs in with a browser, so `malm api-keys` fails there with `ORG_ADMIN_REQUIRED`. Run `malm server up` again to replace a local key that is no longer accepted.
 
 ## Remove the server
 

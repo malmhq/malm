@@ -13,8 +13,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select changed files
+        id: select
+        run: |
+          .github/scripts/select-code-changes.sh "${{ github.event_name }}" \
+            "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+
   files:
     # Every flow file gets its own runner, so a new file is picked up without editing this workflow.
+    needs: select
+    if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -30,7 +48,8 @@ jobs:
   flows:
     # Real server, real Docker sandboxes and a fake model: no model key is used.
     # One file per runner: each starts its own server, and two servers on one host collide.
-    needs: files
+    needs: [select, files]
+    if: needs.select.outputs.run == 'true'
     name: flows (${{ matrix.file }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
