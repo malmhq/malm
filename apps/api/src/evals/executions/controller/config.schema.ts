@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiConfigShape } from '../../../config.schema.ts';
-import { blankIsUnset, jsonEnv } from '../../../env.schema.ts';
+import { blankIsUnset, databasePoolSize, jsonEnv } from '../../../env.schema.ts';
 import { executionControllerConfigChecks } from './config.checks.ts';
 import {
   sha256Schema,
@@ -20,6 +20,7 @@ export const controllerFactSchema = z.record(z.string(), z.unknown());
 export const executionControllerConfigSchema = z
   .object({
     CONTROLLER_DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
+    DATABASE_POOL_SIZE: databasePoolSize,
     CONTROLLER_DATABASE_CA_PATH: absolute.default('/var/lib/malm-controller/postgres-ca.crt'),
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     CONTROLLER_ID: z.uuid(),

@@ -109,4 +109,10 @@ malm server up
 
 The variables apply to the `malm server up` that sees them. `up` doesn't save them in `malm.env`: a later `up` from a shell without them turns tracing and metrics off, and a container restart keeps what the last `up` set. Put the exports in a shell profile or a wrapper script so every `up` has them.
 
+## Database connections
+
+Every pool opens at most 8 PostgreSQL connections. The API has two pools (product and sign-in), the controller one and the report publisher two. If your PostgreSQL allows fewer, export `DATABASE_POOL_SIZE` (an integer from 2 to 100) in the shell that runs `malm server up`, like the variables above. A process that finds a smaller or invalid value stops at startup with a configuration error.
+
+When a request waits 3 seconds for a free connection and gives up, the process logs one `database_pool_exhausted` error event, at most once every 5 seconds per pool. It has `service` (`api`, `api-sign-in`, `controller` or `report-publisher`) and the pool's `total`, `idle` and `waiting` connection counts. The failed request still returns the same error. Raise `DATABASE_POOL_SIZE` or PostgreSQL's connection limit if it repeats. A database that cannot be reached logs no such event.
+
 To set up the server itself, see the [local server guide](/guides/local-server).

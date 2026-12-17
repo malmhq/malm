@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { cliVersionSchema } from './cli-version.schema.ts';
-import { blankIsUnset } from './env.schema.ts';
+import { blankIsUnset, databasePoolSize } from './env.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
   ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
 
 export const apiConfigShape = z.object({
   DATABASE_URL: z.url(),
+  DATABASE_POOL_SIZE: databasePoolSize,
   SECRET_OAUTH_REDIRECT_URI: z
     .url()
     .refine((value) => {
