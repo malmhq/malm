@@ -116,7 +116,7 @@ jobs:
           pnpm rebuild @asamarts/alint
       # Workspace packages export dist/, which `pnpm check` builds in the other job.
       - run: pnpm build
-      # Coverage is informational; the job still gates only on the tests passing.
+      # Enforces the non-regression coverage thresholds configured in vitest.config.ts.
       - run: pnpm test:coverage
       # Step summary, not an artifact: it needs no Actions storage quota.
       - if: always() && hashFiles('coverage/coverage-summary.json') != ''

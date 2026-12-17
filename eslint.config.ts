@@ -248,12 +248,14 @@ export default tseslint.config(
       zod,
     },
     rules: {
+      ...zod.configs.strict.rules,
       '@typescript-eslint/consistent-type-imports': [
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ],
       'malm/no-inline-discriminated-union-variants': 'error',
       'malm/zod-validation': 'error',
+      'zod/consistent-import': ['error', { syntax: 'named' }],
       'zod/consistent-schema-output-type-style': ['error', { style: 'infer' }],
       'zod/prefer-enum-over-literal-union': 'error',
     },
@@ -300,6 +302,7 @@ export default tseslint.config(
         'error',
         restrictedTypePredicate,
         systemErrorGuardRule,
+        reflectRule,
         reportCopyRule,
       ],
     },
@@ -312,6 +315,7 @@ export default tseslint.config(
         'error',
         restrictedTypePredicate,
         systemErrorGuardRule,
+        reflectRule,
         reportCopyRule,
         {
           selector:
@@ -423,6 +427,16 @@ export default tseslint.config(
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/prefer-strict-equal': 'error',
+      'vitest/no-restricted-matchers': [
+        'error',
+        {
+          toBeDefined: 'Assert the concrete value with toStrictEqual/toBe instead of toBeDefined.',
+          toBeTruthy:
+            'Assert the concrete value (for example toBe(true) or toStrictEqual) instead of toBeTruthy.',
+          toBeFalsy:
+            'Assert the concrete value (for example toBe(false) or toBeNull) instead of toBeFalsy.',
+        },
+      ],
       // A skipped or unfinished test passes CI without checking anything: open a GitHub issue instead.
       'vitest/no-disabled-tests': 'error',
       'vitest/warn-todo': 'error',

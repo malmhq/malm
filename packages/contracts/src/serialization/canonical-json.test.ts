@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { ApiError } from '../platform/api-error.ts';
 import {
@@ -8,7 +9,7 @@ import {
   tryParseJson,
   type JsonValue,
 } from './canonical-json.ts';
-import { jsonInputSchema } from './canonical-json.schema.ts';
+import { jsonInputSchema, jsonValueSchema } from './canonical-json.schema.ts';
 
 // These values were captured from canonicalize 2.1.0 before the FOUND-259 bump.
 // They pin both the canonical bytes and the sha256 of those bytes so a
@@ -286,4 +287,45 @@ test('tryParseJson returns the value for valid JSON and undefined otherwise', ()
   expect(tryParseJson('{"a":[1,null]}')).toStrictEqual({ a: [1, null] });
   expect(tryParseJson('{nope')).toBeUndefined();
   expect(tryParseJson('')).toBeUndefined();
+});
+
+test('canonicalJson round-trips through parseJson and is idempotent across arbitrary JSON values', async () => {
+  await fc.assert(
+    fc.property(fc.jsonValue(), (raw) => {
+      const value = jsonValueSchema.parse(raw);
+      const first = canonicalJson(value);
+      const parsed = parseJson(Buffer.from(first.bytes).toString('utf8'));
+      const second = canonicalJson(parsed);
+
+      expect(sameJson(parsed, value)).toBe(true);
+      expect(second).toStrictEqual(first);
+    }),
+  );
+});
+
+test('canonicalJson produces identical bytes and hash regardless of object key order', async () => {
+  const entryArb = fc.tuple(
+    fc.string().filter((key) => key !== '__proto__'),
+    fc.jsonValue(),
+  );
+  await fc.assert(
+    fc.property(fc.uniqueArray(entryArb, { selector: ([key]) => key }), (entries) => {
+      const forward = jsonValueSchema.parse(Object.fromEntries(entries));
+      const reversed = jsonValueSchema.parse(Object.fromEntries([...entries].reverse()));
+
+      expect(canonicalJson(reversed)).toStrictEqual(canonicalJson(forward));
+      expect(sameJson(forward, reversed)).toBe(true);
+    }),
+  );
+});
+
+test('tryParseJson never throws on arbitrary text and agrees with parseJson when valid', async () => {
+  await fc.assert(
+    fc.property(fc.string(), (text) => {
+      const parsed = tryParseJson(text);
+      if (parsed !== undefined) {
+        expect(parseJson(text)).toStrictEqual(parsed);
+      }
+    }),
+  );
 });
