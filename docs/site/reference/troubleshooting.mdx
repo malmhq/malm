@@ -98,10 +98,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
   </Accordion>
   <Accordion title="OPENCODE_GO_PLAN_LOGIN_MISSING or OPENCODE_GO_PLAN_LOGIN_STALE">
-    `MISSING` means no usable OpenCode Go login was found on this machine, or the login is for a
-    server other than opencode.ai. `STALE` means the sign-in has under 30 minutes left. Sign in
-    again, then run the command again: `opencode auth login opencode` on OpenCode 2.x (choose
-    "OpenCode account"), `opencode auth login --provider opencode-go` on 1.x.
+    `MISSING` means Malm has no saved OpenCode Go login. `STALE` means opencode.ai refused to
+    refresh it or could not be reached. Run `malm ai-providers add opencode-go-plan` in an
+    interactive terminal to sign in, then run the command again.
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.

@@ -17,7 +17,7 @@ export const cliErrorCodes = {
   AI_PROVIDER_TOKEN_MISSING: 'No Claude plan token is saved on this machine.',
   AI_PROVIDER_TOKEN_PERMISSIONS:
     'The Claude plan token file is not owned by this user with mode 0600.',
-  AI_PROVIDER_TOKEN_WRITE_FAILED: 'The Claude plan token file could not be saved or deleted.',
+  AI_PROVIDER_TOKEN_WRITE_FAILED: 'A plan login file could not be saved or deleted.',
   ANALYSIS_SCOPE_INVALID:
     'The analysis response does not match the selected account, execution or checkpoint.',
   API_RESPONSE_INVALID: 'The API response does not match the format this CLI requires.',
@@ -83,7 +83,8 @@ export const cliErrorCodes = {
   INPUT_INVALID: 'A declared input could not be read safely.',
   INPUT_PATH_INVALID: 'An input path is not a regular file inside the configuration directory.',
   INSTALL_FAILED: 'Installing the Malm chart on the local server failed.',
-  INTERACTIVE_REQUIRED: 'Saving an API key requires a valid profile and an interactive terminal.',
+  INTERACTIVE_REQUIRED:
+    'The command needs an interactive terminal, and for an API key also a valid profile.',
   INTERNAL_ERROR: 'The command could not be completed.',
   INVALID_ARGUMENTS: 'The command arguments are invalid.',
   JUDGING_BASELINE_UNAVAILABLE:
@@ -113,9 +114,11 @@ export const cliErrorCodes = {
   LOW_MEMORY: 'Docker has too little memory for the local server.',
   NOT_SIGNED_IN: 'No saved sign-in exists for this server and profile.',
   OAUTH_IDENTITY_INVALID: 'The API did not verify a signed-in user.',
-  OPENCODE_GO_PLAN_LOGIN_MISSING: 'No OpenCode Go login was found on this machine.',
-  OPENCODE_GO_PLAN_LOGIN_STALE:
-    'The OpenCode sign-in on this machine expires too soon for a plan run.',
+  OPENCODE_CLI_MISSING: 'OpenCode is not installed on this machine.',
+  OPENCODE_GO_PLAN_LOGIN_BUSY: 'Another Malm command is holding the saved OpenCode Go login.',
+  OPENCODE_GO_PLAN_LOGIN_MISSING: 'No OpenCode Go login is saved by Malm on this machine.',
+  OPENCODE_GO_PLAN_LOGIN_STALE: 'The saved OpenCode Go login could not be refreshed.',
+  OPENCODE_SIGN_IN_FAILED: 'The OpenCode sign-in did not produce a login.',
   OPTIONS_INVALID: 'The account options are invalid.',
   ORGANIZATION_MISMATCH: 'The selected credential belongs to a different organization.',
   ORGANIZATION_UNAVAILABLE: 'The organization is not active.',

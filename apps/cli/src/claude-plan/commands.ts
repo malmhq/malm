@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { CliError } from '../errors.ts';
+import { registerOpencodeGoPlanCommand } from '../opencode-go-plan/commands.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 import { claudePlanProfile } from './connection.ts';
 import { readClaudeContainerToken, saveClaudeContainerToken } from './container-token.ts';
@@ -48,13 +49,15 @@ const readToken = async (fromEnv: string | true | undefined): Promise<string> =>
 };
 
 export const registerClaudePlanCommands = (program: Command, mode: () => OutputMode): void => {
-  program
+  const add = program
     .command('ai-providers')
     .description(
-      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json. The OpenCode Go plan needs none either: run opencode auth login opencode and choose "OpenCode account" (OpenCode 1.x: opencode auth login --provider opencode-go) and set auth {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent',
+      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json. The OpenCode Go plan has its own command, ai-providers add opencode-go-plan',
     )
     .command('add')
-    .description('Add a plan login')
+    .description('Add a plan login');
+  registerOpencodeGoPlanCommand(add, mode);
+  add
     .command('claude-plan')
     .description(
       'Save a Claude plan token (from claude setup-token) on this machine; the value is never printed. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',

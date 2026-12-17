@@ -440,7 +440,7 @@
                         "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                         "required": ["kind"],
                         "additionalProperties": false,
-                        "description": "Pay with a plan login: the OpenCode sign-in with a Go subscription, made with opencode auth login. The model must be opencode-go/..."
+                        "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
                       }
                     ],
                     "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
@@ -556,7 +556,7 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode sign-in with a Go subscription, made with opencode auth login. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
                     }
                   ],
                   "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
@@ -670,7 +670,7 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode sign-in with a Go subscription, made with opencode auth login. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
                     }
                   ],
                   "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."

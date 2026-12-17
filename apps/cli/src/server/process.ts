@@ -82,7 +82,12 @@ export const streamProcess = (
  */
 export const runProcess = async (
   argv: string[],
-  options: { cwd?: string; input?: string; signal?: AbortSignal } = {},
+  options: {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    input?: string;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<z.infer<typeof processResultSchema>> => {
   const [command, ...args] = argv;
   if (!command) {
@@ -90,7 +95,8 @@ export const runProcess = async (
   }
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
-      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+      cwd: options.cwd,
+      env: options.env,
       signal: options.signal,
       stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });

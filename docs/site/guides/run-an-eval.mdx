@@ -52,7 +52,7 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan`,
 `chatgpt-plan` or `opencode-go-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
 it available: `malm ai-providers add claude-plan` (a hidden prompt, or `--from-env [VARIABLE]`,
-default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, `codex login` for ChatGPT, or an OpenCode sign-in (below) for OpenCode Go. The execution uses a
+default `CLAUDE_CODE_OAUTH_TOKEN`) for Claude, `codex login` for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See
@@ -61,21 +61,19 @@ sandbox. An API key stays outside a sandbox only with a header proxy (E2B, Slash
 A ChatGPT plan runs only the models Codex offers that account. Check one with
 `codex exec -m <model> "Reply ok"`; Codex refuses others as not supported with a ChatGPT account.
 
-An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: sign in to OpenCode with
-your Go subscription, then set `"auth": { "kind": "opencode-go-plan" }`. The sign-in command depends
-on your OpenCode version:
-
-- 2.x: `opencode auth login opencode`, then choose "OpenCode account".
-- 1.x: `opencode auth login --provider opencode-go`, then paste a Go API key from the [OpenCode console](https://opencode.ai/docs/go/).
+An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: run
+`malm ai-providers add opencode-go-plan` once in your own terminal (it needs OpenCode installed and opens the
+browser to sign in with your Go subscription), then set `"auth": { "kind": "opencode-go-plan" }`. Malm keeps
+its own login, separate from your OpenCode login, and refreshes it at the start of each execution. With
+OpenCode 1.x it asks for a Go API key from the [OpenCode console](https://opencode.ai/docs/go/) instead.
 
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
 subscription.
 
-An OpenCode account sign-in must have 30 minutes left (`OPENCODE_GO_PLAN_LOGIN_STALE` otherwise);
-a Go key saved in OpenCode instead has no expiry. The run uses the workspace selected in OpenCode,
-which needs the Go subscription. Malm never refreshes a
-sign-in: a run that outlives it fails, and so do later reruns, reviews and analysis of that execution.
-Sign in again and start a new `malm eval execute`.
+The access token Malm delivers lasts as long as OpenCode's server sets, and Malm refreshes it only
+at the start of an execution: a run that outlives it fails its model calls, and so do later reruns,
+reviews and analysis of that execution. Start a new `malm eval execute` to get a fresh one. If the
+refresh is refused (`OPENCODE_GO_PLAN_LOGIN_STALE`), run the command again.
 
 `agents.reviewer` and `agents.analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
 reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with

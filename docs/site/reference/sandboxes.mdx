@@ -132,7 +132,7 @@ today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491)
 
 A plan login runs on any sandbox. `eval.json` picks it with `"auth": { "kind": "claude-plan" }`,
 `"auth": { "kind": "chatgpt-plan" }` or `"auth": { "kind": "opencode-go-plan" }`; saving one
-(`malm ai-providers add claude-plan`, `codex login` for ChatGPT, or an OpenCode sign-in for OpenCode Go, see [Plan logins](/guides/run-an-eval#plan-logins)) only makes it available. The CLI writes one login file per plan under
+(`malm ai-providers add claude-plan`, `codex login` for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go, see [Plan logins](/guides/run-an-eval#plan-logins)) only makes it available. The CLI writes one login file per plan under
 `MALM_HOME` (mode 0600) for the execution, the controller stages it, and the sandbox, whichever provider,
 receives it as an uploaded file. The agent can read that login, so `malm eval execute --dry-run`
 warns about it, naming the login and the sandbox.

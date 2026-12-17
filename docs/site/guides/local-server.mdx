@@ -96,7 +96,7 @@ To run trials in a hosted sandbox instead, run `malm sandboxes list` to see the 
 
 ## Plan logins
 
-A Claude plan, ChatGPT plan or OpenCode Go plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan`, `chatgpt-plan` or `opencode-go-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`; OpenCode Go reads your OpenCode sign-in, see [Plan logins](/guides/run-an-eval#plan-logins)). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
+A Claude plan, ChatGPT plan or OpenCode Go plan login runs on the local server. An agent uses it when its `auth` in `eval.json` is `claude-plan`, `chatgpt-plan` or `opencode-go-plan` (save the Claude token with `malm ai-providers add claude-plan`; ChatGPT reads your `codex login`; save the OpenCode Go sign-in with `malm ai-providers add opencode-go-plan`, see [Plan logins](/guides/run-an-eval#plan-logins)). A plan login is always delivered into the sandbox, on Docker or a hosted provider, so the trial can read it; Malm warns about it when a plan run is submitted. See [Sandboxes](/reference/sandboxes#plan-logins).
 
 ## Sign in with an API key
 

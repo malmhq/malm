@@ -32,7 +32,7 @@ These options apply to every command.
 
 ## `malm ai-providers`
 
-Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth &#123;"kind": "chatgpt-plan"&#125; on a Codex agent in eval.json. The OpenCode Go plan needs none either: run opencode auth login opencode and choose "OpenCode account" (OpenCode 1.x: opencode auth login --provider opencode-go) and set auth &#123;"kind": "opencode-go-plan"&#125; on an opencode-go/... OpenCode agent
+Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth &#123;"kind": "chatgpt-plan"&#125; on a Codex agent in eval.json. The OpenCode Go plan has its own command, ai-providers add opencode-go-plan
 
 Subcommands: `malm ai-providers add`.
 
@@ -40,7 +40,7 @@ Subcommands: `malm ai-providers add`.
 
 Add a plan login
 
-Subcommands: `malm ai-providers add claude-plan`.
+Subcommands: `malm ai-providers add claude-plan`, `malm ai-providers add opencode-go-plan`.
 
 #### `malm ai-providers add claude-plan`
 
@@ -51,6 +51,12 @@ Options:
 | Option                  | Required | Description                                                                                                 | Default |
 | ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
 | `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of a hidden prompt |         |
+
+#### `malm ai-providers add opencode-go-plan`
+
+Sign in to OpenCode for the OpenCode Go plan and save the login on this machine. Malm keeps its own login, separate from your OpenCode login, and refreshes it; running this again replaces it. Needs an interactive terminal and OpenCode installed. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
+
+No arguments or options.
 
 ## `malm api-keys`
 

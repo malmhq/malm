@@ -2,7 +2,7 @@ import { z } from 'zod';
 /**
  * A plan login Malm delivers into the sandbox instead of a provider API key.
  * `claude-plan` is a Claude Code subscription login; `chatgpt-plan` is a Codex
- * ChatGPT login; `opencode-go-plan` is an OpenCode sign-in with a Go subscription.
+ * ChatGPT login; `opencode-go-plan` is an OpenCode Go login Malm saved itself.
  */
 export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan', 'opencode-go-plan']);
 export type PlanAuth = z.infer<typeof planAuthSchema>;

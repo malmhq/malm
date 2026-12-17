@@ -9,7 +9,7 @@ import {
   chatgptPlanAvailable,
   readChatgptLogin,
 } from '../../../chatgpt-plan/login.ts';
-import { readOpencodeGoLogin } from '../../../opencode-go-plan/login.ts';
+import { readOpencodeGoLogin } from '../../../opencode-go-plan/saved-login.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountArguments } from '../../account.ts';

@@ -33,7 +33,7 @@ const chatgptPlanAuthSchema = planAuthSchema(
 );
 const opencodeGoPlanAuthSchema = planAuthSchema(
   'opencode-go-plan',
-  'the OpenCode sign-in with a Go subscription, made with opencode auth login. The model must be opencode-go/...',
+  'the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/...',
 );
 const claudeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema, claudePlanAuthSchema], {
   error: 'Set auth.kind to "api-key" or "claude-plan" for a Claude Code agent.',
