@@ -52,7 +52,7 @@ const assignmentShape = z
      */
     plan_logins: z
       .array(z.object({ plan: planAuthSchema, file: planLoginFileSchema }).strict())
-      .max(2)
+      .max(planAuthSchema.options.length)
       .optional(),
     environment: z.record(z.string(), z.string()),
   })
