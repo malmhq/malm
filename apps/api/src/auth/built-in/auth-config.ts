@@ -30,6 +30,7 @@ export type ResetPasswordDelivery = (data: {
 
 export type BuiltInAuthOptions = {
   databaseUrl: string;
+  databasePoolSize?: number;
   secret: string;
   baseUrl: string;
   /**

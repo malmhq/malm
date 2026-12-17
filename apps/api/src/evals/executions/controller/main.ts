@@ -78,7 +78,10 @@ if (
     'New admissions require the complete preparation, grading and parent-report runtime.',
   );
 }
-const pool = openDatabase(config.CONTROLLER_DATABASE_URL);
+const pool = openDatabase(config.CONTROLLER_DATABASE_URL, {
+  poolSize: config.DATABASE_POOL_SIZE,
+  service: 'controller',
+});
 const store = createObjectStore(
   {
     endpoint: config.S3_ENDPOINT,

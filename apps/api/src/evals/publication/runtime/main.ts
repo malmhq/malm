@@ -13,8 +13,14 @@ import { InvariantError } from '@malm/contracts';
 const config = publisherConfigSchema.parse(process.env);
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const shutdown = new AbortController();
-const operator = openDatabase(config.DISPATCH_DATABASE_URL);
-const apiPool = openDatabase(config.DATABASE_URL);
+const operator = openDatabase(config.DISPATCH_DATABASE_URL, {
+  poolSize: config.DATABASE_POOL_SIZE,
+  service: 'report-publisher',
+});
+const apiPool = openDatabase(config.DATABASE_URL, {
+  poolSize: config.DATABASE_POOL_SIZE,
+  service: 'report-publisher',
+});
 const telemetry = createTelemetry({
   serviceName: 'malm-report-publisher',
   logger: publisherLogger,

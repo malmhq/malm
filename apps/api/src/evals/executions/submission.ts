@@ -1,6 +1,6 @@
 import { evaluations } from '../database/tables/evaluations.ts';
 import { and, eq, sql } from 'drizzle-orm';
-import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { ApiError, canonicalJson, toJsonValue, type SandboxProvider } from '@malm/contracts';
 import type { executionSubmissionSchema } from '@malm/eval-contracts';
 import {
   inputManifestSchema,
@@ -35,6 +35,7 @@ export type SubmissionRequest = {
   evaluationId: string;
   body: SubmissionBody;
   acceptedTrace?: string | undefined;
+  refusedSandboxProviders: readonly SandboxProvider[];
 };
 
 const staleInputs = (message: string) =>
@@ -78,10 +79,12 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant } = request;
+  const { tenant, orgId, refusedSandboxProviders } = request;
   requireSupportedProfile(definition.config);
   const { blockers } = await tenant((client) =>
-    executionCredentialReadiness(client, definition.config),
+    executionCredentialReadiness(client, definition.config, {
+      sandbox: { orgId, refused: refusedSandboxProviders },
+    }),
   );
   if (blockers[0]) {
     throw new ApiError({
@@ -151,7 +154,7 @@ type Admission = {
 };
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
-  const { tenant, evaluationId, body, acceptedTrace } = request;
+  const { tenant, evaluationId, body, acceptedTrace, refusedSandboxProviders } = request;
   const { id, hash, definition, ref, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
@@ -179,6 +182,7 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const { blockers: changedCredentials } = await executionCredentialReadiness(
       client,
       definition.config,
+      { sandbox: { orgId: org.id, refused: refusedSandboxProviders } },
     );
     if (changedCredentials[0]) {
       throw new ApiError({

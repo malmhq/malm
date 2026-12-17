@@ -1,12 +1,14 @@
 import { z } from 'zod';
+import { sandboxProviderSchema } from '@malm/contracts';
 import { cliVersionSchema } from './cli-version.schema.ts';
-import { blankIsUnset } from './env.schema.ts';
+import { blankIsUnset, databasePoolSize } from './env.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
   ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
 
 export const apiConfigShape = z.object({
   DATABASE_URL: z.url(),
+  DATABASE_POOL_SIZE: databasePoolSize,
   SECRET_OAUTH_REDIRECT_URI: z
     .url()
     .refine((value) => {
@@ -32,6 +34,17 @@ export const apiConfigShape = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
+  /** Comma-separated sandbox providers this server does not offer; empty offers all. */
+  REFUSED_SANDBOX_PROVIDERS: z.preprocess(
+    (value) =>
+      typeof value === 'string'
+        ? value
+            .split(',')
+            .map((name) => name.trim())
+            .filter(Boolean)
+        : value,
+    z.array(sandboxProviderSchema).default([]),
+  ),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),

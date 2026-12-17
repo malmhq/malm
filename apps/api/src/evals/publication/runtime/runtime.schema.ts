@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { databasePoolSize } from '../../../env.schema.ts';
 
 export const publisherConfigSchema = z
   .object({
     DATABASE_URL: z.url(),
+    DATABASE_POOL_SIZE: databasePoolSize,
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     DISPATCH_DATABASE_URL: z.url(),
     S3_ENDPOINT: z.url(),

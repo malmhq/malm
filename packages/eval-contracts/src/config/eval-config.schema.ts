@@ -161,7 +161,7 @@ const evalConfigBaseSchema = z
       .max(32)
       .optional()
       .describe(
-        'Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here.',
+        'Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.',
       ),
     interface: evalInterfaceSchema,
     connection_check: z

@@ -21,14 +21,17 @@ const createProgram = () =>
       'Malm runs agents on real tasks against your product’s CLI, MCP server or plugin, and grades what they did.\n\nDocs for agents: https://docs.malmhq.com/llms.txt\nInstall the Malm Skills for your account: malm skills install --global\nStart in an evaluation project: malm eval setup --init\nInspect local progress: malm status',
     )
     .version(MALM_CLI_VERSION)
-    .option('--json', 'Emit one stable JSON result')
+    .option(
+      '--json',
+      'Print one JSON result; automatic without a terminal. execution show --watch prints progress lines first; server logs stays raw text',
+    )
     .option(
       '--api-origin <origin>',
       'API origin; overrides MALM_API_ORIGIN and the recorded local server; with no record and none given, commands fail',
     )
     .option(
       '--profile <name>',
-      'Saved sign-in name; it never chooses a server. With a recorded local server, default means its sign-in',
+      'Saved sign-in name; it never chooses a server. MALM_API_KEY overrides it, but the local server needs --api-origin or MALM_API_ORIGIN to accept that key',
       defaultProfile,
     )
     .option('--org <id>', 'Require this organization ID')

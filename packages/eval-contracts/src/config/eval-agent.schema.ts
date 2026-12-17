@@ -55,7 +55,7 @@ const opencodeModel = z
     `Use provider/model for OpenCode, with a provider from: ${modelProviderSchema.options.join(', ')}.`,
   )
   .describe(
-    `OpenCode provider/model identifier. The provider must be one of: ${modelProviderSchema.options.join(', ')}. Supply provider credentials through env.`,
+    `OpenCode provider/model identifier. The provider must be one of: ${modelProviderSchema.options.join(', ')}. Name the API key variable in env; the key comes from the organization's model secret.`,
   );
 const authDescription =
   'How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it.';

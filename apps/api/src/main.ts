@@ -10,9 +10,13 @@ import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { loadSecretCipher } from './secrets/encryption.ts';
 const config = apiConfigSchema.parse(process.env);
-const pool = openDatabase(config.DATABASE_URL);
+const pool = openDatabase(config.DATABASE_URL, {
+  poolSize: config.DATABASE_POOL_SIZE,
+  service: 'api',
+});
 const builtInAuth = await createBuiltInAuth({
   databaseUrl: config.AUTH_DATABASE_URL,
+  databasePoolSize: config.DATABASE_POOL_SIZE,
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
 });
@@ -56,6 +60,7 @@ const servers = await buildServers({
     requireAdmin: builtInAuth.requireCliAdmin,
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
+  refusedSandboxProviders: config.REFUSED_SANDBOX_PROVIDERS,
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
   publication: { bucket: config.S3_PUBLICATION_BUCKET },

@@ -8,7 +8,7 @@ sidebarTitle: 'slashinfra'
 
 Run trials on `slashinfra`. `malm sandboxes show slashinfra` prints the same steps for your server.
 
-Before you start, follow [Run an eval](/guides/run-an-eval): a running server, a signed-in CLI and an eval ID (`malm eval list` shows yours).
+You need a running server and an uploaded eval. `malm eval list` shows its ID.
 
 ## Create at the provider
 
@@ -25,7 +25,8 @@ This variable is for Malm's own sandbox secret. An eval's `env` can use the same
 You run the commands that handle keys, in your own terminal. Your coding agent runs the rest.
 
 ```bash
-# You: the model key. Use openai and OPENAI_API_KEY for Codex.
+# You: skip if `malm secrets list` shows your model key, or you use a plan login.
+# Use openai and OPENAI_API_KEY for Codex.
 export ANTHROPIC_API_KEY=...
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 
@@ -38,23 +39,22 @@ malm sandboxes use slashinfra --secret slashinfra
 malm sandboxes list
 malm eval execute --evaluation EVAL_ID --dry-run
 
-# Agent: after you approve the cost
+# Agent: after you approve the number of trials
 malm eval execute --evaluation EVAL_ID --receipt receipt.json
 ```
 
-`malm sandboxes list` must show `slashinfra` as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); `--receipt` is explained in [Run an eval](/guides/run-an-eval). If the run uses a plan login (Claude, ChatGPT or OpenCode Go), `--dry-run` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.
+`malm sandboxes list` must show `slashinfra` as selected. The model-key guide is [Model keys](/guides/local-server#model-keys); `--receipt` is explained in [Run an eval](/guides/run-an-eval). If the run uses a plan login (Claude or ChatGPT), `--dry-run` warns that the agent can read that login in the sandbox, and advises running code you do not trust on an API key.
 
 ## What Malm warns about
 
 Setup, reviews and analysis run on this provider too.
 
-The provider itself adds no warning, so the plan login (Claude, ChatGPT or OpenCode Go) warning is the only one a dry run can print. Malm keeps the model key out of the sandbox, caps a sandbox lifetime and can find and delete a leftover sandbox.
+Malm keeps the model key out of the sandbox, caps a sandbox lifetime and can find and delete a leftover sandbox.
 
 Malm copies your model key into the provider’s own secret store before the first run. A provider caps a project’s secrets, and a full project fails the run with `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
 
 ## Limits
 
-- The secret name is at most 32 characters.
 - Run live on Malm 0.4.4.
 
 See [Sandboxes](/reference/sandboxes) for every provider and what the warnings mean.

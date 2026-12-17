@@ -17,7 +17,8 @@ import {
   type EvalConfig,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { ApiError } from '@malm/contracts';
+import { ApiError, type SandboxProvider } from '@malm/contracts';
+import { readSandboxSelection, refusedSandboxBlocker } from '../../sandboxes/service.ts';
 import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
@@ -260,12 +261,26 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
   return blockers;
 };
 
-export const executionCredentialReadiness = async (client: Transaction, config: EvalConfig) => {
+/** The organization whose sandbox choice is checked, and the providers this server refuses. */
+type SandboxRefusal = { orgId: string; refused: readonly SandboxProvider[] };
+
+export const executionCredentialReadiness = async (
+  client: Transaction,
+  config: EvalConfig,
+  { sandbox }: { sandbox?: SandboxRefusal } = {},
+) => {
   const { connected, unsupported } = await secretCredentials(client, config);
+  const refusedSandbox = sandbox
+    ? refusedSandboxBlocker(
+        (await readSandboxSelection(client, sandbox.orgId)).provider,
+        sandbox.refused,
+      )
+    : undefined;
   const credentials = [...connected, ...environmentCredentials(config)];
   return {
     credentials,
     blockers: [
+      ...(refusedSandbox ? [refusedSandbox] : []),
       ...unsupported,
       ...(await planBlockers(client, evalModelAgents(config))),
       ...(await modelSecretBlockers(client, config)),
