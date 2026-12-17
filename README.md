@@ -37,7 +37,7 @@ You need:
 - Node.js 22.14+
 - Git
 - Docker Desktop, OrbStack or Colima, with 6 GiB of memory
-- An Anthropic, OpenAI or DeepSeek API key, before your first run
+- An Anthropic, OpenAI, DeepSeek or OpenCode Go API key, before your first run
 
 Install the CLI and start a local server:
 
@@ -48,7 +48,7 @@ malm server up
 
 `server up` asks nothing. It saves the web UI password for `admin@malm.local` to `~/.malm/server/admin-password`. The CLI is ready to use.
 
-Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai` and `deepseek`.
+Before your first run, add the organization's model secret for each provider you use: `malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`. It also accepts `openai`, `deepseek` and `opencode-go`. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
 
 Trials run in local Docker by default. To run them in a hosted sandbox instead, store its key and select it:
 

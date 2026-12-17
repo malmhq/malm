@@ -8,6 +8,8 @@ import { and, eq } from 'drizzle-orm';
 import { secrets } from '../database/tables/secrets.ts';
 import {
   type inputManifestSchema,
+  modelKeyVariable,
+  modelProviderSchema,
   modelRouteForAgent,
   evalAgentCredentialEnv,
   evalModelAgents,
@@ -23,7 +25,7 @@ import {
   environmentCredentials,
   type CredentialBlocker,
 } from './credentials.ts';
-import { modelKeyVariable, modelSecretProvider } from './controller/model-secret.ts';
+import { modelSecretProvider } from './controller/model-secret.ts';
 import { BUILDER_INTERFACE_KINDS } from './controller/preparation/interface-kinds.ts';
 
 const requireSupportedInterface = (config: EvalConfig) => {
@@ -128,16 +130,17 @@ const requireStdioPackageSource = (config: EvalConfig) => {
 };
 
 const requireSupportedAgents = (config: EvalConfig) => {
-  try {
-    for (const agent of config.agents.trials) {
+  for (const agent of evalModelAgents(config)) {
+    try {
       modelRouteForAgent(agent);
+    } catch {
+      throw new ApiError({
+        status: 400,
+        code: 'EXECUTION_PROFILE_UNAVAILABLE',
+        message: `The ${agent.kind} agent on ${agent.model} has a model Malm cannot run. Use a model name of 1 to 120 characters from a supported provider: ${modelProviderSchema.options.join(', ')}.`,
+        hint: 'Change the agent model in eval.json, then save the evaluation again.',
+      });
     }
-  } catch {
-    throw new ApiError({
-      status: 400,
-      code: 'EXECUTION_PROFILE_UNAVAILABLE',
-      message: 'Hosted agents require a supported provider and API-key authentication.',
-    });
   }
 };
 

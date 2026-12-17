@@ -7,6 +7,7 @@ import socket
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
+from urllib.parse import urlparse
 
 from harbor import Job
 from harbor.models.environment_type import EnvironmentType
@@ -97,6 +98,16 @@ def provider_agent_binding(planned_agent):
     agent = planned_agent.model_copy(deep=True)
     agent.kwargs['direct_credential'] = {'source': SANDBOX_PROXY_KEY_ENV, 'target': target}
     return agent
+
+
+def opencode_config_for_endpoint(planned_agent, base):
+    """OpenCode's config for a delivered trial: its provider calls the binding's model URL."""
+    config = planned_agent.kwargs.get('opencode_config', {})
+    # OpenCode Go has one path per protocol that OpenCode's catalog already knows; origin + /v1 would break them.
+    if urlparse(base).hostname == 'opencode.ai':
+        return config
+    provider_name = planned_agent.model_name.split('/', 1)[0]
+    return {**config, 'provider': {provider_name: {'options': {'baseURL': base.rstrip('/') + '/v1'}}}}
 
 
 def plan_agent_for_trial(planned_agent):
@@ -261,8 +272,7 @@ async def main():
                         planned.agent.kwargs['direct_credential'] = {'source': binding['credential_env'], 'target': target}
                         base = binding['base_url']
                         if planned.agent.import_path == 'malm_agents:PreinstalledOpenCode':
-                            provider_name = planned.agent.model_name.split('/', 1)[0]
-                            planned.agent.kwargs['opencode_config'] = {**planned.agent.kwargs.get('opencode_config', {}), 'provider': {provider_name: {'options': {'baseURL': base.rstrip('/') + '/v1'}}}}
+                            planned.agent.kwargs['opencode_config'] = opencode_config_for_endpoint(planned.agent, base)
                         else:
                             planned.agent.env.update(
                                 agents.direct_agent_environment(

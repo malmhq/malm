@@ -19,6 +19,9 @@ const reviewModelHosts = (reviewer: EvalAgent) => {
   if (provider === 'deepseek') {
     return ['api.deepseek.com'];
   }
+  if (provider === 'opencode-go') {
+    return ['opencode.ai'];
+  }
   // Codex on a ChatGPT plan talks to the ChatGPT backend, not the API.
   if (reviewer.auth.kind === 'chatgpt-plan') {
     return ['chatgpt.com'];

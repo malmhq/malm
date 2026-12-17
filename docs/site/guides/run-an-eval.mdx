@@ -24,8 +24,9 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
     preview itself, so it fails before you submit.
 
     A run needs the organization's `model` secret named after each agent's model provider; add it
-    with `malm secrets add <anthropic|openai|deepseek> --use model`. The model itself is the one in
-    `eval.json`, and Malm no longer blocks other models.
+    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes
+    a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the
+    one in `eval.json`; an OpenCode model must start with one of those providers.
 
   </Step>
   <Step title="Run">

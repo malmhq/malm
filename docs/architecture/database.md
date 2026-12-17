@@ -95,6 +95,14 @@ lock, records a SHA-256 per file in `public.malm_migrations`, and refuses
 changed or unlisted files. The Compose project runs it in its one-shot
 `migrate` service before any other service reads the schema.
 
+The migrator may be a superuser or, on managed PostgreSQL without a superuser,
+a role with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`. For a non-superuser the
+runner sets `createrole_self_grant` for its session and, inside each
+migration's transaction, grants `malm_discovery` `CREATE` on schema `malm` and
+revokes it before commit. The API's startup role check accepts the owner of
+schema `auth` owning auth objects and belonging to `malm_auth`, as long as it is
+no Malm runtime role and no runtime role is a member of it.
+
 To add one, change the tables, run
 `drizzle-kit generate --config drizzle.next.config.ts` in `apps/api`, and commit
 the SQL file with its journal entry. Never edit an applied migration.

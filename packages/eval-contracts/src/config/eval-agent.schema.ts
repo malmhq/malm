@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { text } from './eval-source.schema.ts';
+import { modelProviderSchema } from '../platform/model/route.schema.ts';
 
 export const envName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u);
 /** How a saved execution authenticated; plan sessions stay separate from billed API keys. */
@@ -34,9 +35,12 @@ const opencodeAuthSchema = z.discriminatedUnion('kind', [apiKeyAuthSchema], {
 });
 const opencodeModel = z
   .string()
-  .regex(/^[^\s/]+\/\S+$/u, 'Use provider/model for OpenCode.')
+  .regex(
+    new RegExp(`^(${modelProviderSchema.options.join('|')})/\\S+$`, 'u'),
+    `Use provider/model for OpenCode, with a provider from: ${modelProviderSchema.options.join(', ')}.`,
+  )
   .describe(
-    'OpenCode provider/model identifier. Supply provider credentials through env; custom providers require OpenCode configuration.',
+    `OpenCode provider/model identifier. The provider must be one of: ${modelProviderSchema.options.join(', ')}. Supply provider credentials through env.`,
   );
 const authDescription =
   'How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it.';
