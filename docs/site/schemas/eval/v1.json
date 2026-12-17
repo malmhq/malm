@@ -138,7 +138,7 @@
               "minLength": 1
             },
             "include": {
-              "description": "Files and directories under directory to use. A plugin defaults to the whole directory; a build requires it.",
+              "description": "Files and directories under directory to use. A plugin defaults to the whole directory.",
               "minItems": 1,
               "type": "array",
               "items": { "type": "string", "minLength": 1 }
@@ -191,7 +191,7 @@
       ]
     },
     "setup": {
-      "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here.",
+      "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
       "maxItems": 32,
       "type": "array",
       "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
@@ -417,7 +417,7 @@
                   "model": {
                     "type": "string",
                     "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                    "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Supply provider credentials through env."
+                    "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
                   },
                   "auth": {
                     "oneOf": [
@@ -526,7 +526,7 @@
                 "model": {
                   "type": "string",
                   "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Supply provider credentials through env."
+                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
                 },
                 "auth": {
                   "oneOf": [
@@ -633,7 +633,7 @@
                 "model": {
                   "type": "string",
                   "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Supply provider credentials through env."
+                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
                 },
                 "auth": {
                   "oneOf": [

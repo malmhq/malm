@@ -108,6 +108,8 @@ services:
     environment:
       DATABASE_URL: postgresql://malm_api:${MALM_API_DATABASE_PASSWORD}@postgresql:5432/malm
       AUTH_DATABASE_URL: postgresql://malm_auth:${MALM_AUTH_DATABASE_PASSWORD}@postgresql:5432/malm
+      # Empty keeps the default of 8 connections per pool.
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-}
       BETTER_AUTH_SECRET: ${MALM_BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${MALM_ORIGIN}
       API_HOST: 0.0.0.0
@@ -160,6 +162,8 @@ services:
     environment:
       DATABASE_URL: postgresql://malm_api:${MALM_API_DATABASE_PASSWORD}@postgresql:5432/malm
       DISPATCH_DATABASE_URL: postgresql://malm_operator:${MALM_OPERATOR_DATABASE_PASSWORD}@postgresql:5432/malm
+      # Empty keeps the default of 8 connections per pool.
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-}
       S3_ENDPOINT: http://object-store:8333
       S3_REGION: us-east-1
       S3_BUCKET: malm-local-evidence
@@ -223,6 +227,8 @@ services:
     environment:
       CONTROLLER_ID: ${MALM_CONTROLLER_ID}
       CONTROLLER_DATABASE_URL: postgresql://malm_controller:${MALM_CONTROLLER_DATABASE_PASSWORD}@postgresql:5432/malm
+      # Empty keeps the default of 8 connections per pool.
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-}
       CONTROLLER_STATE_DIRECTORY: ${MALM_HOME}/server/controller
       CONTROLLER_CHILD_HOME: ${MALM_HOME}/server/controller/runtime-user
       CONTROLLER_LOCAL_INSTALL: '1'

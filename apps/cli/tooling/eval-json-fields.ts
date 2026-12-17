@@ -141,16 +141,18 @@ const schemaRules = (value: JsonValue | undefined): string[] => {
   if (keyPattern) {
     rules.push(`Keys match ${code(keyPattern)}.`);
   }
-  for (const [keyword, label] of [
-    ['minimum', '≥'],
-    ['exclusiveMinimum', '>'],
-    ['maximum', '≤'],
-    ['exclusiveMaximum', '<'],
+  for (const [keyword, before, after] of [
+    ['minimum', 'Must be ≥', ''],
+    ['exclusiveMinimum', 'Must be >', ''],
+    ['maximum', 'Must be ≤', ''],
+    ['exclusiveMaximum', 'Must be <', ''],
+    ['maxLength', 'At most', ' characters'],
+    ['maxItems', 'At most', ' items'],
   ] as const) {
     const bound = property(value, keyword);
     // Zod adds the safe-integer range to every integer; it is not an authoring rule.
     if (typeof bound === 'number' && Math.abs(bound) < Number.MAX_SAFE_INTEGER) {
-      rules.push(`Must be ${label} ${String(bound)}.`);
+      rules.push(`${before} ${String(bound)}${after}.`);
     }
   }
   return rules;

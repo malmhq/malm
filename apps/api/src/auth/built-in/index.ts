@@ -26,7 +26,10 @@ export { ORG_NOT_SELECTED };
  * never receives credentials for password hashes or session tokens.
  */
 export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
-  const pool = openDatabase(options.databaseUrl);
+  const pool = openDatabase(options.databaseUrl, {
+    ...(options.databasePoolSize ? { poolSize: options.databasePoolSize } : {}),
+    service: 'api-sign-in',
+  });
   try {
     await assertRestrictedRole(pool, 'malm_auth');
   } catch (error) {

@@ -10,8 +10,13 @@ export const registerUpdateCommand = (
 ): void => {
   program
     .command('update')
-    .description('Update the npm-installed Malm CLI and managed Skills')
-    .option('--project-dir <directory>', 'Project directory to update')
+    .description(
+      "Update the npm-installed Malm CLI, then check this project's Skills; malm eval setup refreshes them",
+    )
+    .option(
+      '--project-dir <directory>',
+      'Project to check (default: nearest parent directory with .malm)',
+    )
     .action(async (options: { projectDir?: string }) => {
       const currentMode = mode();
       startWorkflow(currentMode, 'Update CLI and Agent Skills');

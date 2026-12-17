@@ -23,10 +23,10 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="The source is rejected">
     Use an exact published version, like `{ "kind": "npm", "package": "example-cli", "version": "2.3.1" }`.
-    Ranges, tags and Git URLs are refused.
+    Ranges and tags are refused. Git sources work only for plugins, pinned to a 40-character commit.
   </Accordion>
   <Accordion title="An execution is incomplete">
-    Read the grades with `malm execution results` and the evidence with `malm execution trials`. An incomplete task never counts as passed.
+    Read the verdict with `malm execution results` and the evidence with `malm execution trials`. An incomplete task never counts as passed.
   </Accordion>
   <Accordion title="The local server doesn't start">
     Run `malm server status` and `malm server logs api`. Check that Docker has at least 6 GiB of memory.
@@ -49,13 +49,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="SERVER_NOT_READY: login or another command won't use the local server">
     The recorded local server hasn't finished starting, or a previous `up` stopped early.
-    Run `malm server up` to finish it, `malm server down` to remove it, or pass `--api-origin` to use another server.
+    Run `malm server up` to finish it, `malm server down` to remove it (this deletes all data), or pass `--api-origin` to use another server.
     `malm server status` shows what's running. If `status` reports the API as unreachable, the server is recorded but its API doesn't answer: read `malm server logs api`.
   </Accordion>
   <Accordion title="SOURCE_NOT_FOUND: no Malm source checkout">
-    A release install pulls the server images and needs no checkout. You see this only when you pass `--source <checkout>` or run an older CLI.
-    Update the CLI with `npm install -g @malmhq/malm` and run `malm server up` without `--source`.
-    If you do pass `--source`, point it at a current clone of the repository. A checkout missing files the server needs, such as one from before 0.1.0, fails the same way: update or clone it again.
+    A CLI installed from npm pulls the server images and needs no checkout. It ignores `--source`. You see this only with a CLI built from source, or an older CLI.
+    Update the CLI with `npm install -g @malmhq/malm` and run `malm server up`.
+    With a source-built CLI, point `--source` at a current clone of the repository. A checkout from before 0.1.0 can't be updated with `git pull`: clone it again.
   </Accordion>
   <Accordion title="SERVER_IMAGES_INVALID: the image list bundled with the CLI">
     The image list is unreadable or is for another release. Reinstall with `npm install -g @malmhq/malm` and run `malm server up` again.
@@ -64,14 +64,14 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_UNAVAILABLE`: install Docker and start it, then run `up` again.
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
-    - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` and then `up` with the new port.
+    - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` (this deletes all data) and then `up` with the new port.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
-    - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` and `malm server up` to start again.
+    - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` (this deletes all data) and `malm server up` to start again.
     - `SERVER_MUTATION_BUSY`: another `malm server` command is running. Wait for it, then retry.
     - `SERVER_STATE_INVALID`: the local server record is unreadable. The error names the file to inspect.
   </Accordion>
   <Accordion title="up fails while starting: compose, images, admin">
-    - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`.
+    - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`, `mirror.gcr.io` and Docker Hub.
     - `COMPOSE_API_UNREACHABLE`: the services started but the API never answered. Run `malm server logs api` to read why, then run `up` again.
     - `COMPOSE_TEMPLATE_MISSING`: the CLI package has no compose files. Reinstall the CLI.
     - `ADMIN_ENTRY_MISSING`, `ADMIN_CREATE_FAILED`, `ADMIN_RESPONSE_INVALID`: creating the first admin failed. Read the reported lines, then run `malm server up` again; it keeps the running services.
