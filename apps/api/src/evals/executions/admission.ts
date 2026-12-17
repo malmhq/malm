@@ -130,7 +130,7 @@ const requireStdioPackageSource = (config: EvalConfig) => {
 };
 
 const requireSupportedAgents = (config: EvalConfig) => {
-  for (const agent of config.agents.trials) {
+  for (const agent of evalModelAgents(config)) {
     try {
       modelRouteForAgent(agent);
     } catch {

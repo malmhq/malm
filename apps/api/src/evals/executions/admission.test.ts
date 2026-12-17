@@ -257,16 +257,16 @@ test('an env named after a provider credential is refused only with that provide
   ]);
 });
 
-const opencodeConfig = (model: string) => {
+const opencodeConfig = (model: string, reviewerModel?: string) => {
   const base = config({ kind: 'cli', command: 'semver' }, npm);
+  const agent = (m: string) => ({
+    kind: 'opencode' as const,
+    model: m,
+    auth: { kind: 'api-key' as const, key_env: 'MODEL_KEY' },
+  });
   const agents = {
-    trials: [
-      {
-        kind: 'opencode' as const,
-        model,
-        auth: { kind: 'api-key' as const, key_env: 'MODEL_KEY' },
-      },
-    ],
+    trials: [agent(model)],
+    ...(reviewerModel ? { reviewer: agent(reviewerModel) } : {}),
   };
   return {
     offline: mtestEvalConfigSchema.safeParse({ ...base, agents }),
@@ -290,6 +290,13 @@ test('the offline schema and server admission accept and refuse the same provide
     })();
     expect(admitted).toStrictEqual(supported);
   }
+});
+
+test('admission refuses an unsupported reviewer provider on a supported trial', () => {
+  const { stored } = opencodeConfig('deepseek/model', 'google/model');
+  expect(() => {
+    requireSupportedProfile(stored);
+  }).toThrow(/google\/model/);
 });
 
 const modelSecretReadiness = (savedName: string | null, model: string) => {

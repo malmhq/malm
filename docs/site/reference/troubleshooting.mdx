@@ -35,12 +35,14 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   <Accordion title="The eval has no model key">
     The run needs the organization's `model` secret named after each agent's model provider. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
   </Accordion>
-  <Accordion title="EXECUTION_PROFILE_UNAVAILABLE: the model provider is not supported">
-    An agent's model names a provider Malm cannot run. Malm supports `anthropic`, `openai`, `deepseek`
-    and `opencode-go`; OpenCode models are written `PROVIDER/MODEL`, such as
+  <Accordion title="INVALID_ARGUMENTS or EXECUTION_PROFILE_UNAVAILABLE: the model provider is not supported">
+    An agent's model names a provider Malm cannot run. `malm format --check`
+    reports it as `INVALID_ARGUMENTS`; the server reports it as `EXECUTION_PROFILE_UNAVAILABLE`
+    when you save or run the eval. Malm supports `anthropic`, `openai`, `deepseek` and
+    `opencode-go`; OpenCode models are written `PROVIDER/MODEL`, such as
     `opencode-go/deepseek-v4.1-flash`. Change the agent's `model` in `eval.json`, then save the eval again.
-    The same code also covers other unsupported setups, such as a stdio MCP eval without a published
-    package; the message says which.
+    `EXECUTION_PROFILE_UNAVAILABLE` also covers other unsupported setups, such as a stdio MCP eval
+    without a published package; the message says which.
   </Accordion>
   <Accordion title="SERVER_NOT_READY: login or another command won't use the local server">
     The recorded local server hasn't finished starting, or a previous `up` stopped early.
