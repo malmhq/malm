@@ -19,6 +19,7 @@ import {
   type SocialOptions,
   socialProviderNames,
 } from '../../apps/api/src/auth/built-in/social.ts';
+import type { Mailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
 import {
   dbUrl,
@@ -374,7 +375,7 @@ const setRolePasswords = async (database: NonNullable<typeof db>) => {
 };
 
 /** Starts the isolated database and servers the built-in auth suites share. */
-export const useBuiltInAuthServer = (options: { social?: SocialOptions } = {}) => {
+export const useBuiltInAuthServer = (options: { social?: SocialOptions; mail?: Mailer } = {}) => {
   beforeAll(async () => {
     if (!dbUrl) {
       return;
@@ -395,6 +396,7 @@ export const useBuiltInAuthServer = (options: { social?: SocialOptions } = {}) =
       secret,
       baseUrl,
       ...(options.social ? { social: options.social } : {}),
+      ...(options.mail ? { mail: options.mail } : {}),
     });
     const providers = socialProviderNames(options.social);
     servers = await buildServers({

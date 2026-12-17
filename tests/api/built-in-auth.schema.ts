@@ -137,3 +137,12 @@ export const socialStartSchema = z.object({ url: z.string().min(1) });
 
 /** The rows the members page's pending-invitation list answers with. */
 export const pagePendingInvitationListSchema = z.array(z.object({ id: z.string().min(1) }));
+
+/** The invitation as `invite-member` answers when the server has mail. */
+export const invitedWithMailSchema = z.object({
+  id: z.string().min(1),
+  email: z.enum(['sent', 'failed']).optional(),
+});
+export const mailStatusSchema = z.object({ mail: z.string() });
+export const inviteMailOutputSchema = adminInviteOutputSchema.extend({ mail: z.string() });
+export const resetMailOutputSchema = adminResetOutputSchema.extend({ mail: z.string() });

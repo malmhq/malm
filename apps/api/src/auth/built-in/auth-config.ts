@@ -21,7 +21,9 @@ import {
 import type { createCliTokens } from './cli-token.ts';
 import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
-import { invitationLifetimeSeconds } from './admin-shared.ts';
+import { invitationLifetimeSeconds, link } from './admin-shared.ts';
+import { invitationMail } from './invitation-mail.ts';
+import type { Mailer } from './mail.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
@@ -42,12 +44,14 @@ export type BuiltInAuthOptions = {
   secret: string;
   baseUrl: string;
   /**
-   * Receives password-reset tokens. Only the operator CLI sets it; without it the
-   * browser reset endpoint is disabled, because there is no mail transport.
+   * Receives password-reset tokens: the operator CLI sets it. Without it, the browser reset
+   * endpoint works only when `mail` is set; with neither there is no way to deliver a token.
    */
   resetPassword?: ResetPasswordDelivery;
   /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
   social?: SocialOptions;
+  /** Optional outgoing mail: invitation emails, and reset emails on the browser endpoint. */
+  mail?: Mailer;
 };
 
 /**
@@ -64,6 +68,7 @@ export const authAdvanced = {
 const organizationPlugin = (
   database: AuthDatabase,
   linkOrganization: (organization: { id: string }) => Promise<void>,
+  sendInvitationEmail: (data: unknown) => Promise<void>,
 ) =>
   organization({
     // Only the operator CLI creates organizations. A public caller gets 403;
@@ -77,13 +82,13 @@ const organizationPlugin = (
     // The defaults plus `apiKey`: owners and admins manage organization keys.
     ac: organizationAccess,
     roles: organizationRoles,
-    // There is no mail transport. The hook exists but deliberately does
-    // nothing: it must never log the invitation or its link.
+    // With mail configured the hook emails the invitation; without it the hook does nothing.
+    // It must never log the invitation or its link.
     // The members page invites through Better Auth; the operator command applies
     // the same two rules: 48 hours, and a re-invite cancels the old link.
     invitationExpiresIn: invitationLifetimeSeconds,
     cancelPendingInvitationsOnReInvite: true,
-    sendInvitationEmail: () => Promise.resolve(),
+    sendInvitationEmail,
     schema: {
       organization: { fields: organizationFields },
       member: { fields: memberFields },
@@ -119,6 +124,20 @@ const organizationPlugin = (
     },
   });
 
+/** The operator's capture if there is one, else the emailed link when mail is configured. */
+const resetDelivery = ({
+  resetPassword,
+  mail,
+  baseUrl,
+}: BuiltInAuthOptions): ResetPasswordDelivery | undefined => {
+  if (resetPassword || !mail) {
+    return resetPassword;
+  }
+  return async ({ user, token }) => {
+    await mail.reset({ to: user.email, link: link(baseUrl, '/reset-password', token) });
+  };
+};
+
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
   options,
@@ -133,6 +152,8 @@ export const builtInAuthConfig = ({
 }) => {
   const social = socialAuthOptions(database, options.social);
   const hasProviders = socialProviderNames(options.social).length > 0;
+  const invitations = invitationMail(options.mail, options.baseUrl);
+  const resetPassword = resetDelivery(options);
   return {
     appName: 'Malm',
     baseURL: options.baseUrl,
@@ -172,7 +193,7 @@ export const builtInAuthConfig = ({
       onPasswordReset: async ({ user }) => {
         await cliTokens.revokeUser(user.id);
       },
-      ...(options.resetPassword ? { sendResetPassword: options.resetPassword } : {}),
+      ...(resetPassword ? { sendResetPassword: resetPassword } : {}),
     },
     user: { fields: userFields },
     ...(social.socialProviders ? { socialProviders: social.socialProviders } : {}),
@@ -207,7 +228,8 @@ export const builtInAuthConfig = ({
     ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),
     plugins: [
-      organizationPlugin(database, linkOrganization),
+      organizationPlugin(database, linkOrganization, invitations.send),
+      invitations.plugin,
       pendingInvitations({ database }),
       bearer(),
       deviceFlow(),

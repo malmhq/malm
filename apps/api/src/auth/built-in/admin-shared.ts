@@ -1,4 +1,5 @@
 import type { createBuiltInAuth } from './index.ts';
+import type { MailStatus, Mailer } from './mail.ts';
 import {
   memberRowSchema,
   organizationReferenceSchema,
@@ -26,8 +27,14 @@ export class AdminError extends Error {
 export type CommandContext = {
   instance: AuthInstance;
   baseUrl: string;
+  /** Set when the operator configured mail; the commands then send the email too. */
+  mail: Mailer | undefined;
   takeResetToken: () => string | undefined;
 };
+
+/** What the command output says about the email: sent, did not go out, or mail is off. */
+export const mailStatus = (sent: boolean | undefined): MailStatus =>
+  sent === undefined ? 'off' : sent ? 'sent' : 'failed';
 
 export const rolesIn = (role: string) => role.split(',').map((part) => part.trim());
 
@@ -70,3 +77,7 @@ export const findMembership = async (
 /** Builds the one-time link the web pages will consume in 230e. */
 export const link = (baseUrl: string, path: string, token: string) =>
   `${baseUrl.replace(/\/+$/u, '')}${path}?token=${encodeURIComponent(token)}`;
+
+/** The page an invitation link opens. */
+export const invitationLink = (baseUrl: string, invitationId: string) =>
+  `${baseUrl.replace(/\/+$/u, '')}/accept-invitation?id=${encodeURIComponent(invitationId)}`;

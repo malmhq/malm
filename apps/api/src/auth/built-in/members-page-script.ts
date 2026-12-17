@@ -127,7 +127,7 @@ export const membersScript = `        var signedOutSection = document.getElement
             var identity = document.createElement('td');
             identity.textContent = memberLabel(member);
             var role = document.createElement('td');
-            role.textContent = roleLabel(member.role);
+            role.appendChild(roleControl(member));
             var actions = document.createElement('td');
             if (canRemove(member)) {
               var button = document.createElement('button');
@@ -149,8 +149,7 @@ export const membersScript = `        var signedOutSection = document.getElement
 
         async function loadOrganization(removalMessage = '') {
           invitationsError.textContent = '';
-          inviteResult.hidden = true;
-          inviteLink.value = '';
+          clearInviteResults();
           setStatus('Loading members…', '');
           var result = await request(
             '/api/auth/organization/list-members?organizationId=' +

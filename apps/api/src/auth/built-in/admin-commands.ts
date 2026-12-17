@@ -4,7 +4,9 @@ import {
   findMembership,
   findOrganization,
   invitationLifetimeSeconds,
+  invitationLink,
   link,
+  mailStatus,
   resetTokenLifetimeSeconds,
   rolesIn,
   type AuthContext,
@@ -24,8 +26,21 @@ const findInviter = async (context: AuthContext, organizationId: string) => {
   );
 };
 
+/** Emails the link when mail is configured, in the name of the person the invitation is attributed to. */
+const emailInvitation = async (
+  mail: CommandContext['mail'],
+  context: AuthContext,
+  details: { to: string; organization: string; inviterId: string; link: string },
+) => {
+  if (!mail) {
+    return undefined;
+  }
+  const sender = await context.internalAdapter.findUserById(details.inviterId);
+  return mail.invitation({ ...details, inviter: sender?.name ?? details.organization });
+};
+
 export const invite = async (
-  { instance, baseUrl }: CommandContext,
+  { instance, baseUrl, mail }: CommandContext,
   { org: reference, email: typed, role }: Extract<AdminCommand, { command: 'invite' }>,
 ) => {
   // Better Auth lowercases the email, so a re-invite from the members page finds this one.
@@ -71,6 +86,14 @@ export const invite = async (
   // A re-invite replaces the pending invitation, so an id that leaked stops working.
   await instance.cancelSupersededInvitations(organization.id, email);
 
+  const acceptUrl = invitationLink(baseUrl, invitation.id);
+  const sent = await emailInvitation(mail, context, {
+    to: email,
+    organization: organization.name,
+    inviterId: inviter.userId,
+    link: acceptUrl,
+  });
+
   return {
     command: 'invite',
     organization: { id: organization.id, name: organization.name, slug: organization.slug },
@@ -80,12 +103,13 @@ export const invite = async (
       role: invitation.role,
       expiresAt: invitation.expiresAt.toISOString(),
     },
-    acceptUrl: `${baseUrl.replace(/\/+$/u, '')}/accept-invitation?id=${encodeURIComponent(invitation.id)}`,
+    acceptUrl,
+    mail: mailStatus(sent),
   };
 };
 
 export const resetLink = async (
-  { instance, baseUrl, takeResetToken }: CommandContext,
+  { instance, baseUrl, mail, takeResetToken }: CommandContext,
   { email }: Extract<AdminCommand, { command: 'reset-link' }>,
 ) => {
   const context = await instance.auth.$context;
@@ -97,11 +121,13 @@ export const resetLink = async (
   if (!token) {
     throw new AdminError('RESET_TOKEN_UNAVAILABLE', 'Better Auth did not issue a reset token.');
   }
+  const resetUrl = link(baseUrl, '/reset-password', token);
   return {
     command: 'reset-link',
     email,
-    resetUrl: link(baseUrl, '/reset-password', token),
+    resetUrl,
     expiresInSeconds: resetTokenLifetimeSeconds,
+    mail: mailStatus(await mail?.reset({ to: email, link: resetUrl })),
   };
 };
 

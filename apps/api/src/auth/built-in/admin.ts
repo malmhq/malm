@@ -7,6 +7,8 @@ import { parseArgs, parseCommand } from './admin-args.ts';
 import { createAdmin } from './admin-create.ts';
 import { invite, resetLink, unlock } from './admin-commands.ts';
 import { AdminError, type CommandContext } from './admin-shared.ts';
+import { createMailer } from './mail.ts';
+import { mailSettings } from './mail.schema.ts';
 
 /**
  * Trusted operator entrypoint for built-in identity. It runs with the same
@@ -89,6 +91,19 @@ export const readStdinPassword = async (input: AsyncIterable<unknown> = process.
   return text.replace(/\r?\n$/u, '');
 };
 
+/** A failed send names only its error code, on stderr; the one JSON line stays on stdout. */
+const operatorMail = (config: Parameters<typeof mailSettings>[0]) => {
+  const settings = mailSettings(config);
+  return (
+    settings &&
+    createMailer(settings, (code) => {
+      console.error(
+        JSON.stringify({ code: 'MAIL_NOT_SENT', message: `The email did not go out (${code}).` }),
+      );
+    })
+  );
+};
+
 /** Runs one operator command and returns its JSON output or a stable error. */
 export const runAuthAdmin = async (
   argv: string[],
@@ -120,6 +135,7 @@ export const runAuthAdmin = async (
         {
           instance,
           baseUrl: config.BETTER_AUTH_URL,
+          mail: operatorMail(config),
           takeResetToken: () => {
             const token = resetToken;
             resetToken = undefined;
