@@ -8,16 +8,16 @@ sidebarTitle: 'modal'
 
 Run trials on `modal`. `malm sandboxes show modal` prints the same steps for your server.
 
-Before you start, follow [Run an eval](/guides/run-an-eval): a running server, a signed-in CLI and an eval ID (`malm eval list` shows yours).
+You need a running server and an uploaded eval. `malm eval list` shows its ID.
 
 ## Create at the provider
 
 Export each variable in your own terminal.
 
-| Variable             | What it is                                                     | Create it at                                        | Format                |
-| -------------------- | -------------------------------------------------------------- | --------------------------------------------------- | --------------------- |
-| `MODAL_TOKEN_ID`     | Your Modal token ID.                                           | [Create the key](https://modal.com/settings/tokens) | No documented format. |
-| `MODAL_TOKEN_SECRET` | Your Modal token secret, shown once when the token is created. | [Create the key](https://modal.com/settings/tokens) | No documented format. |
+| Variable             | What it is                                                     | Create it at                                        |
+| -------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| `MODAL_TOKEN_ID`     | Your Modal token ID.                                           | [Create the key](https://modal.com/settings/tokens) |
+| `MODAL_TOKEN_SECRET` | Your Modal token secret, shown once when the token is created. | [Create the key](https://modal.com/settings/tokens) |
 
 These variables are for Malm's own sandbox secret. An eval's `env` can use the same names for trial secrets: the trial sees its own values, never these.
 
@@ -26,7 +26,8 @@ These variables are for Malm's own sandbox secret. An eval's `env` can use the s
 You run the commands that handle keys, in your own terminal. Your coding agent runs the rest.
 
 ```bash
-# You: the model key. Use openai and OPENAI_API_KEY for Codex.
+# You: skip if `malm secrets list` shows your model key, or you use a plan login.
+# Use openai and OPENAI_API_KEY for Codex.
 export ANTHROPIC_API_KEY=...
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 
@@ -40,7 +41,7 @@ malm sandboxes use modal --secret modal
 malm sandboxes list
 malm eval execute --evaluation EVAL_ID --dry-run
 
-# Agent: after you approve the cost
+# Agent: after you approve the number of trials
 malm eval execute --evaluation EVAL_ID --receipt receipt.json
 ```
 
@@ -58,7 +59,6 @@ Setup, reviews and analysis run on this provider too.
 
 ## Limits
 
-- The secret name is at most 64 characters.
 - Not run live: this provider has not been tested with a real account, so it may fail. If the provider rejects your key, run `malm secrets replace <name>` with a working key. Report any other failure at https://github.com/malmhq/malm/issues.
 
 See [Sandboxes](/reference/sandboxes) for every provider and what the warnings mean.

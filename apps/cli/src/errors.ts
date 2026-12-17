@@ -59,13 +59,6 @@ export const cliErrors = {
       message: 'The command could not be completed',
       hint: 'Retry the command. If it fails again, inspect the reported local diagnostics.',
     }),
-  localJsonInvalid: (filename: string): CliError =>
-    new CliError({
-      code: 'LOCAL_FILE_INVALID',
-      message: `Could not read valid JSON from ${filename}`,
-      hint: 'Check that the file exists and contains valid JSON.',
-      details: { filename },
-    }),
   planLoginUnreadable: (path: string, cause: string | undefined): CliError =>
     new CliError({
       code: 'AI_PROVIDER_SECRET_FAILED',

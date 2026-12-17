@@ -171,7 +171,6 @@ const registerShow = (command: Command, accountOptions: AccountOptions, mode: ()
                 `${credential.description} Create it at ${credential.createAt}.${credential.shape === null ? '' : ` Format: ${credential.shape}.`}`,
               ] as const,
           ),
-          ['Secret name limit', `${String(info.options.secretNameMax)} characters`],
           ['Keeps the model key out of the sandbox', info.keepsKeyOut ? 'yes' : 'no'],
           ['Caps a sandbox lifetime', info.capsLifetime ? 'yes' : 'no'],
           ['Finds and deletes a leftover sandbox', info.canFindAndDelete ? 'yes' : 'no'],

@@ -111,7 +111,10 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
       '--details',
       'Add the detailed status, the configuration snapshot, selected trials and resources',
     )
-    .option('--watch', 'Print the status again on each change until done, then exit by grades')
+    .option(
+      '--watch',
+      'Follow until done. Exit: 0 passed, 2 failed checks, 3 incomplete, failed, cancelled, unknown or changed, 1 timeout or error, 130 Ctrl-C',
+    )
     .option('--request <id>', 'With --watch: observe this exact action request; refuse another')
     .option(
       '--interval <seconds>',

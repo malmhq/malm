@@ -53,7 +53,11 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
     .command('up')
     .description('Start Malm’s services on Docker Compose and expose the API on 127.0.0.1')
     .option('--source <directory>', 'Malm source checkout to build images from')
-    .option('--port <port>', 'Loopback port for the API', '3100')
+    .option(
+      '--port <port>',
+      'Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port',
+      '3100',
+    )
     .action(async (raw: { source?: string; port?: string }) => {
       const selectedMode = mode();
       const result = await serverUp(
