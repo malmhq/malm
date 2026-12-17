@@ -8,6 +8,7 @@ import {
   trialCheckpointIncomplete,
 } from './capture.schema.ts';
 import type { TrialCollection } from './capture.schema.ts';
+import { errorCode } from '@malm/os-compat';
 import type { z } from 'zod';
 import { digest, publishSpool, reader } from './files.ts';
 import { inventory } from './inventory.ts';
@@ -89,8 +90,9 @@ const collectNativeCheckpoint = async <T extends Checkpoint>(
   try {
     return await collectSteps(input, schema, progress);
   } catch (error) {
-    // Keep the underlying reason: the code and phase alone do not say what to fix.
-    const detail = error instanceof Error ? error.message.split('\n')[0]?.slice(0, 200) : undefined;
+    // Keep the underlying reason: the code and phase alone do not say what to fix. Only the error's
+    // class or system code, never its message: a parse error echoes the evidence it read.
+    const detail = error instanceof Error ? (errorCode(error) ?? error.name) : undefined;
     throw error instanceof CaptureError
       ? new CaptureError(error.code, progress.phase, error.reason)
       : new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE', progress.phase, detail);

@@ -114,6 +114,19 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
     ).rejects.toThrow('(controller directory named malm-controller is outside the attempt)');
   });
 
+  test('an unreadable evidence file names its error class, never its content', async () => {
+    const attempt = await fixture();
+    await attempt.write('execution.json', '{"leaked-marker');
+    const error: unknown = await collectTrialCheckpoint(attempt.collection).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toHaveProperty(
+      'message',
+      expect.stringContaining('during execution (SyntaxError)'),
+    );
+    expect(String(error)).not.toContain('leaked-marker');
+  });
+
   test('a runtime group that does not contain the owned attempt is refused', async () => {
     const attempt = await fixture();
     await expect(
