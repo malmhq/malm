@@ -116,6 +116,10 @@ test('a 2.x sign-in is saved privately from a temporary folder that is removed, 
     expect(folder.startsWith(tmpdir())).toBe(true);
     expect(call.cwd.endsWith(folder.split('/').pop() ?? '')).toBe(true);
     expect(call.env).toStrictEqual({
+      ...Object.fromEntries(
+        // The stub records only XDG_ and OPENCODE_ names; a runner may set others (XDG_RUNTIME_DIR).
+        Object.entries(process.env).filter(([name]) => name.startsWith('XDG_')),
+      ),
       XDG_DATA_HOME: join(folder, 'data'),
       XDG_CONFIG_HOME: join(folder, 'config'),
       XDG_STATE_HOME: join(folder, 'state'),
