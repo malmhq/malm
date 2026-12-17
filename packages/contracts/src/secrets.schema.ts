@@ -88,9 +88,10 @@ export const secretFilePathSchema = z
  * Who receives a secret's value. Only `trial` is delivered today, into the
  * trial for the interface under test; `model` and `sandbox` are stored for later
  * use by model calls and the sandbox provider. eval.json may reference only
- * `trial` secrets.
+ * `trial` secrets. A `plan` secret holds a plan login (a Claude or ChatGPT subscription
+ * sign-in), is named after its plan, and is delivered into the sandbox of a plan agent.
  */
-export const secretUseSchema = z.enum(['trial', 'model', 'sandbox']);
+export const secretUseSchema = z.enum(['trial', 'model', 'sandbox', 'plan']);
 export type SecretUse = z.infer<typeof secretUseSchema>;
 /** Result of the last authorization check for a secret. */
 export const secretCheckSchema = z.enum([
