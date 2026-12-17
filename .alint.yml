@@ -1,14 +1,15 @@
 version: 1
+baseline: .alint-baseline.json
 
 rules:
   - id: max-files-per-directory
     kind: max_files_per_directory
-    paths: '**/*/*'
+    paths: '{apps,packages}/*/src/**'
     max_files: 8
-    level: warning
+    level: error
   - id: max-directory-depth
     kind: max_directory_depth
     paths: '**'
     # Size is a review signal; cohesive features may need a deeper component layer.
     max_depth: 9
-    level: warning
+    level: error
