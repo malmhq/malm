@@ -74,9 +74,6 @@
   "apps/api/src/evals/executions/controller/credentials.fixture.ts": {
     "coding-agent": 1
   },
-  "apps/api/src/evals/executions/controller/diagnostics.test.ts": {
-    "coding-agent": 1
-  },
   "apps/api/src/evals/executions/controller/main.ts": {
     "judge": 1
   },
@@ -684,6 +681,9 @@
   },
   "tests/flows/analysis/inventory.fixture.ts": {
     "coding-agent": 1
+  },
+  "tests/flows/execution/actions-saved.integration.test.ts": {
+    "judge": 1
   },
   "tests/flows/execution/actions.fixture.ts": {
     "coding-agent": 2
