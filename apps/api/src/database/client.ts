@@ -17,8 +17,9 @@ export const checkRuntimeRole = async (pool: Database) => {
     // is a widened boundary. The owner of schema `auth` (the migrator, superuser or
     // not) may own auth objects and belong to malm_auth, but only while it is no Malm
     // runtime role and none is a direct or indirect member of it; any other object
-    // owner must be a superuser. NULL ACLs use acldefault so defaults count too.
-    sql`WITH ao AS (SELECT o.oid, NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ${sql.raw(runtimeRoles)} AND pg_has_role(r.oid, o.oid, 'MEMBER')) AS trusted FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner WHERE n.nspname='auth')
+    // owner must be a superuser. A superuser owner's members are already reported as
+    // members of a superuser role. NULL ACLs use acldefault so defaults count too.
+    sql`WITH ao AS (SELECT o.oid, o.rolsuper, NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ${sql.raw(runtimeRoles)} AND pg_has_role(r.oid, o.oid, 'MEMBER')) AS trusted FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner WHERE n.nspname='auth')
     SELECT NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid AND relnamespace = 'malm'::regnamespace) AS owns_no_tables, ARRAY(SELECT c.relname::text FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY c.relname) AS unprotected_tables, (SELECT count(*)::int FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p')) AS malm_tables, ARRAY(SELECT DISTINCT offender FROM (
       SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END || ': ' || g.privilege_type || ' on auth' AS offender
       FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) g
@@ -42,7 +43,7 @@ export const checkRuntimeRole = async (pool: Database) => {
         AND NOT (m.roleid = (SELECT oid FROM pg_roles WHERE rolname='malm_auth') AND m.member IN (SELECT oid FROM ao WHERE trusted))
       UNION ALL
       SELECT pg_get_userbyid(ao.oid) || ': owns auth but is or contains a Malm runtime role' AS offender
-      FROM ao WHERE NOT ao.trusted
+      FROM ao WHERE NOT ao.trusted AND NOT ao.rolsuper
       UNION ALL
       SELECT pg_get_userbyid(c.relowner) || ': owns auth.' || c.relname AS offender
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_roles o ON o.oid = c.relowner
@@ -70,7 +71,7 @@ export const checkRuntimeRole = async (pool: Database) => {
   }
   if (auth_grant_offenders.length > 0) {
     throw new InvariantError(
-      `Only malm_auth and the owner of the auth schema may access it; found: ${auth_grant_offenders.join(', ')}. Revoke the listed privileges and role memberships, and give any listed object back to the auth schema owner (ALTER ... OWNER TO); built-in identity tables rely on grants, not row-level security.`,
+      `Only malm_auth may access the auth schema; found: ${auth_grant_offenders.join(', ')}. Revoke the listed privileges and role memberships, and give any listed object back to the superuser migrator (ALTER ... OWNER TO); built-in identity tables rely on grants, not row-level security.`,
     );
   }
 };

@@ -209,10 +209,88 @@ test.skipIf(!dbUrl)('the product API role cannot read auth credentials or sessio
   });
 });
 
+const authGrantMessage = (offenders: string[]) =>
+  `Only malm_auth may access the auth schema; found: ${offenders.join(', ')}. Revoke the listed privileges and role memberships, and give any listed object back to the superuser migrator (ALTER ... OWNER TO); built-in identity tables rely on grants, not row-level security.`;
+
+const expectAuthGrantRefusal = async (offenders: string[]) => {
+  const { runtime } = fixture();
+  await expect(checkRuntimeRole(runtime)).rejects.toThrow(authGrantMessage(offenders));
+};
+
 test.skipIf(!dbUrl)('the migrated database passes the runtime role check', async () => {
   const { runtime } = fixture();
   await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
 });
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a table grant to malm_api on the auth schema',
+  async () => {
+    const { db, runtime } = fixture();
+    try {
+      await db.execute(sql`GRANT SELECT ON auth."user" TO malm_api`);
+      await expectAuthGrantRefusal(['malm_api: SELECT on auth.user']);
+    } finally {
+      await db.execute(sql`REVOKE SELECT ON auth."user" FROM malm_api`);
+    }
+    await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+  },
+);
+
+test.skipIf(!dbUrl)('checkRuntimeRole refuses PUBLIC usage on the auth schema', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await db.execute(sql`GRANT USAGE ON SCHEMA auth TO PUBLIC`);
+    await expectAuthGrantRefusal(['PUBLIC: USAGE on auth']);
+  } finally {
+    await db.execute(sql`REVOKE USAGE ON SCHEMA auth FROM PUBLIC`);
+  }
+  await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+});
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a column grant to malm_api on an auth table',
+  async () => {
+    const { db, runtime } = fixture();
+    try {
+      await db.execute(sql`GRANT SELECT (id) ON auth.session TO malm_api`);
+      await expectAuthGrantRefusal(['malm_api: SELECT on auth.session.id']);
+    } finally {
+      await db.execute(sql`REVOKE SELECT (id) ON auth.session FROM malm_api`);
+    }
+    await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses the default PUBLIC EXECUTE on an auth function',
+  async () => {
+    const { db, runtime } = fixture();
+    try {
+      await db.execute(sql`DROP FUNCTION IF EXISTS auth.probe()`);
+      await db.execute(
+        sql`CREATE FUNCTION auth.probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'`,
+      );
+      await expectAuthGrantRefusal(['PUBLIC: EXECUTE on auth.probe(...)']);
+    } finally {
+      await db.execute(sql`DROP FUNCTION IF EXISTS auth.probe()`);
+    }
+    await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a grant to malm_controller on the auth schema',
+  async () => {
+    const { db, runtime } = fixture();
+    try {
+      await db.execute(sql`GRANT SELECT ON auth."user" TO malm_controller`);
+      await expectAuthGrantRefusal(['malm_controller: SELECT on auth.user']);
+    } finally {
+      await db.execute(sql`REVOKE SELECT ON auth."user" FROM malm_controller`);
+    }
+    await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+  },
+);
 
 test.skipIf(!dbUrl)('an extra grant to malm_auth does not trip the check', async () => {
   const { db, runtime } = fixture();
@@ -222,6 +300,58 @@ test.skipIf(!dbUrl)('an extra grant to malm_auth does not trip the check', async
   } finally {
     await db.execute(sql`REVOKE UPDATE (id) ON auth."user" FROM malm_auth`);
   }
+});
+
+test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in malm_auth', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await db.execute(sql`GRANT malm_auth TO malm_controller`);
+    await expectAuthGrantRefusal(['malm_controller: member of malm_auth']);
+  } finally {
+    await db.execute(sql`REVOKE malm_auth FROM malm_controller`);
+  }
+  await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+});
+
+test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in pg_read_all_data', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await db.execute(sql`GRANT pg_read_all_data TO malm_controller`);
+    await expectAuthGrantRefusal(['malm_controller: member of pg_read_all_data']);
+  } finally {
+    await db.execute(sql`REVOKE pg_read_all_data FROM malm_controller`);
+  }
+  await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+});
+
+test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in pg_write_all_data', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await db.execute(sql`GRANT pg_write_all_data TO malm_controller`);
+    await expectAuthGrantRefusal(['malm_controller: member of pg_write_all_data']);
+  } finally {
+    await db.execute(sql`REVOKE pg_write_all_data FROM malm_controller`);
+  }
+  await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+});
+
+test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in a superuser role', async () => {
+  const { db, runtime } = fixture();
+  // The superuser role differs by environment, so grant the connection's own role
+  // instead of hard-coding it.
+  const current = await db.execute<{ name: string; quoted: string }>(
+    sql`SELECT current_user::text AS name, quote_ident(current_user::text) AS quoted`,
+  );
+  const row = current.rows[0];
+  expect.assert(row);
+  const { name, quoted } = row;
+  try {
+    await db.execute(sql.raw(`GRANT ${quoted} TO malm_controller`));
+    await expectAuthGrantRefusal([`malm_controller: member of ${name}`]);
+  } finally {
+    await db.execute(sql.raw(`REVOKE ${quoted} FROM malm_controller`));
+  }
+  await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
 });
 
 test.skipIf(!dbUrl)('checkRuntimeRole refuses an auth table owned by a non-superuser', async () => {
