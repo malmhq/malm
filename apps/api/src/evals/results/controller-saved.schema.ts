@@ -17,4 +17,4 @@ export const controllerSavedResultRowSchema = z.object({
   grade_id: z.uuid(),
 });
 
-export const controllerSavedRequestRowSchema = z.object({ request_id: z.uuid() });
+export const controllerSavedGradeRowSchema = z.object({ grade_id: z.uuid() });
