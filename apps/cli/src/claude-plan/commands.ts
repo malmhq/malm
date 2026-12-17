@@ -13,6 +13,7 @@ import { listSecrets, secretPath, type SecretAccount } from '../api-client/secre
 import { needsTerminal, readOpencodeGoPlanValue } from '../opencode-go-plan/commands.ts';
 import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
 import { readClaudeContainerToken } from './container-token.ts';
+import { registerListAndRemove } from './provider-commands.ts';
 import { runClaudeSetupToken, runCodexLogin } from './run-login-cli.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
@@ -217,7 +218,7 @@ const registerPlan = (
         ['Secret', result.name],
         ['Revision', String(result.revision)],
       ],
-      next: `Run malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'claude-plan' ? '' : ` Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`}`,
+      next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'claude-plan' ? '' : ` Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`}`,
     });
   });
 };
@@ -227,11 +228,11 @@ export const registerPlanLoginCommands = (
   accountOptions: AccountOptions,
   mode: () => OutputMode,
 ): void => {
-  const add = program
+  const providers = program
     .command('ai-providers')
-    .description('Upload the plan logins that run agents on the selected server')
-    .command('add')
-    .description('Add or replace a plan login');
+    .description('See, add and remove the plan logins and model API keys that run agents');
+  registerListAndRemove(providers, accountOptions, mode);
+  const add = providers.command('add').description('Add or replace a plan login');
   registerPlan(add, 'claude-plan', {
     accountOptions,
     mode,

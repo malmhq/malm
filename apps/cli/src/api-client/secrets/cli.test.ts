@@ -337,7 +337,7 @@ test('a saved model secret does not point at eval setup', async () => {
   }
   const printed = write.mock.calls.map(([text]) => String(text)).join('');
   expect(JSON.parse(printed)).toMatchObject({
-    next: 'eval.json cannot reference this secret. Run malm secrets list to check it.',
+    next: 'eval.json cannot reference this secret. Run malm ai-providers list to check it.',
   });
 });
 

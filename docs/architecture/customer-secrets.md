@@ -20,7 +20,7 @@ may be sent to. `model`, `sandbox` and `plan` secrets have none.
 
 A `plan` secret is a plan login: a static secret named `claude-plan`,
 `chatgpt-plan` or `opencode-go-plan`, one active per organization (`malm ai-providers add <plan>`
-uploads it). A plan name takes no other use. For `claude-plan` the value is the
+uploads it, `list` shows it and `remove` deletes it). A plan name takes no other use. For `claude-plan` the value is the
 setup token; for `chatgpt-plan` it is the Codex `auth.json` with an empty
 refresh token, which the server never refreshes; for `opencode-go-plan` it is a Go API
 key, or an access token and the workspace id, one per line,
