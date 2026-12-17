@@ -37,11 +37,11 @@ export const apiConfigShape = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),
   API_PRIVATE_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
-  /** Local-only: accept Claude plan submissions that a CLI-owned Secret backs. */
+  /** Local-only: accept a loopback http OAuth redirect. */
   LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
 });
 
-/** Loopback http is for the local server only: `malm server up` always sets LOCAL_PLAN_SECRETS=1, plan or not. */
+/** Loopback http is for the local server only: `malm server up` always sets LOCAL_PLAN_SECRETS=1. */
 export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
   const redirect = config.SECRET_OAUTH_REDIRECT_URI;
   if (redirect?.startsWith('http:') && config.LOCAL_PLAN_SECRETS !== '1') {

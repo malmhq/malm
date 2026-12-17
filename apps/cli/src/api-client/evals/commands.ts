@@ -13,7 +13,6 @@ import type { EvaluationCommandContext } from './command-context.ts';
 import { registerEvaluationSetup } from './setup-command.ts';
 import { registerEvaluationExecute } from './execute-command.ts';
 import { registerExecutionCommands } from './execution-commands.ts';
-import { sweepTerminalPlanSecrets } from './submission/plan-secret.ts';
 
 const evaluationIdOptionsSchema = executionIdsSchema.pick({ evaluation: true });
 
@@ -76,20 +75,14 @@ const registerEvaluationReads = (
 export const registerEvaluationCommands = ({
   program,
   ...options
-}: Omit<EvaluationCommandContext, 'sweepAfter'> & { program: Command }) => {
+}: EvaluationCommandContext & { program: Command }) => {
   const evaluations = program
     .command('eval')
     .description('Configure, submit and inspect server evaluations');
   const executions = program
     .command('execution')
     .description('Watch, grade, review and retrieve server executions');
-  const context: EvaluationCommandContext = {
-    ...options,
-    sweepAfter: async () => {
-      // Best-effort: the command already succeeded, so a failed local cleanup must not fail it.
-      await sweepTerminalPlanSecrets(options.account()).catch(() => undefined);
-    },
-  };
+  const context: EvaluationCommandContext = options;
   registerSavedExecutionActions(executions, context.account, context.mode);
   registerExecutionHistory(executions, context.account, context.mode);
   registerEvaluationReads(evaluations, context);

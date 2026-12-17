@@ -94,7 +94,7 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(
-            `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox')),\n`,
+            `\tCONSTRAINT "connections_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox', 'plan')),\n`,
             '',
           )
           .replace('\t"sandbox" jsonb,\n', '\t"pod_identity" jsonb,\n')

@@ -67,8 +67,6 @@ export const executionControllerConfigSchema = z
         return URL.canParse(value) && value === new URL(value).origin && value.startsWith('http:');
       }, 'Use a plain http origin with no path, credentials, query or fragment.'),
     ),
-    /** Local-only: mount a CLI-owned Claude plan Secret into each plan trial pod. */
-    LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
   })
   .extend(
     apiConfigShape.pick({

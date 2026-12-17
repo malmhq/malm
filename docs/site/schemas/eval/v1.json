@@ -401,7 +401,7 @@
                         "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
                         "required": ["kind"],
                         "additionalProperties": false,
-                        "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                        "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                       }
                     ],
                     "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
@@ -510,7 +510,7 @@
                       "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                      "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
                   "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
@@ -617,7 +617,7 @@
                       "properties": { "kind": { "type": "string", "const": "chatgpt-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the ChatGPT plan saved with codex login."
+                      "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
                   "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."

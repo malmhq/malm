@@ -45,6 +45,20 @@ export type ControllerModelSecret = {
   value: string;
 };
 
+/** The secret cipher, or a stable refusal when the key file is unavailable. */
+export const requireSecretCipher = async (keysFile: string | undefined) => {
+  const cipher = await loadSecretCipher(keysFile);
+  if (!cipher) {
+    throw new ApiError({
+      status: 503,
+      code: 'SECRET_KEY_UNAVAILABLE',
+      message:
+        'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
+    });
+  }
+  return cipher;
+};
+
 /**
  * Read the organization's active `model` secret for the provider of the model
  * the agent selects. The controller decrypts it like any other secret. A missing or disabled secret refuses the run with a
@@ -80,15 +94,7 @@ export const controllerModelSecret = async ({
   if (!row) {
     throw modelSecretMissing(provider);
   }
-  const cipher = await loadSecretCipher(keysFile);
-  if (!cipher) {
-    throw new ApiError({
-      status: 503,
-      code: 'SECRET_KEY_UNAVAILABLE',
-      message:
-        'Secret encryption is unavailable. Restore the configured key file; do not replace the key or resubmit work.',
-    });
-  }
+  const cipher = await requireSecretCipher(keysFile);
   const { value } = readCredentialsPayload(cipher, row);
   if (!value) {
     throw new ApiError({

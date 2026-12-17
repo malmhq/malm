@@ -33,8 +33,9 @@ sidebarTitle: 'FAQ'
     OpenCode a key for its model's provider (DeepSeek, OpenCode Go, Anthropic or OpenAI). List several agents in one eval to compare them.
   </Accordion>
   <Accordion title="Can I use my Claude subscription instead of an API key?">
-    On the local server, yes: set an agent's `auth` to `claude-plan` or `chatgpt-plan` in
-    `eval.json`, after saving the login. A saved login is never used unless `eval.json` names it.
+    Yes, on any server you have selected: save the login with `malm ai-providers add claude-plan`
+    (or `chatgpt-plan`), then set an agent's `auth` to `claude-plan` or `chatgpt-plan` in
+    `eval.json`. A saved login is never used unless `eval.json` names it.
     The login is delivered into whichever sandbox runs the trial, so the agent can read it; use
     `"kind": "api-key"` with E2B or SlashInfra (the providers that keep the key outside the sandbox). See
     [Run an eval](/guides/run-an-eval#plan-logins).
@@ -42,8 +43,7 @@ sidebarTitle: 'FAQ'
   <Accordion title="What is the admin password?">
     `malm server up` creates the admin `admin@malm.local` with a generated password and saves it to
     `~/.malm/server/admin-password` (mode 0600). Read it for the web UI. The CLI doesn't need it: `up` saves an API key for the
-    CLI. Malm can't show the password again: to get a new one, run `malm server reset`, which
-    deletes all data.
+    CLI. Lost it? [Create a reset link](/self-host/users-and-passwords).
   </Accordion>
   <Accordion title="How long does an eval take?">
     The first `malm server up` takes the longest because it downloads images. After that, a small

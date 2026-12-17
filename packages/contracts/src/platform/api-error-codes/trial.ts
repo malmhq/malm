@@ -23,18 +23,13 @@ export const trialErrorCodes = {
     status: 409,
     meaning: 'Output allowance stays held until the work is confirmed stopped and captured.',
   },
-  TRIAL_PLAN_SECRET_INVALID: {
-    status: 409,
-    meaning: 'The plan login is empty, too large, or not a private regular file.',
-  },
   TRIAL_PLAN_SECRET_MISSING: {
     status: 409,
-    meaning: "The CLI did not write this execution's plan login before the trial started.",
+    meaning: 'A plan the evaluation names has no active plan login saved in the organization.',
   },
-  TRIAL_PLAN_UNSUPPORTED: {
-    status: 400,
-    meaning:
-      "Plan authentication needs a local Malm server started by malm server up and an agent of that plan's kind.",
+  TRIAL_PLAN_SECRET_STALE: {
+    status: 409,
+    meaning: 'The saved ChatGPT plan login expires within 12 hours.',
   },
   TRIAL_RELEASE_CONFLICT: {
     status: 409,

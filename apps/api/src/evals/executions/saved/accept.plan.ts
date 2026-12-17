@@ -1,7 +1,13 @@
 import { v7 as randomUUID } from 'uuid';
 import type { Transaction } from '../../../database/connection.ts';
+import { ApiError } from '@malm/contracts';
 import { executionResourcesFor } from '../admission.ts';
-import { executionResourcesSchema, workRequestSchema } from '@malm/eval-contracts';
+import {
+  evalReviewerAgent,
+  executionResourcesSchema,
+  workRequestSchema,
+} from '@malm/eval-contracts';
+import { planBlockers } from '../plan-admission.ts';
 import { admissionCodes, refusal } from './accept.refusal.ts';
 import { readReviewSourceStates } from './accept.reads.ts';
 import type {
@@ -77,8 +83,29 @@ export const planSaved = async (
   ctx: AdmissionContext,
   action: SavedAction,
 ): Promise<AdmissionPlan> => {
-  const { body } = ctx;
+  const { body, locked } = ctx;
   const codes = admissionCodes(action);
+  if (action === 'judge') {
+    // Same blocker submission raises: a review on a plan cannot start without its saved login.
+    // Only the selected trials' reviewers count, not every trial agent in the execution.
+    const selected = new Set(
+      body.trials.flatMap((trial) =>
+        locked
+          .filter((one) => one.trial_id === trial.trial_id && one.attempt === trial.attempt)
+          .map((one) => one.agent_index),
+      ),
+    );
+    const [blocker] = await planBlockers(
+      client,
+      ctx.row.config.agents.trials
+        .filter((_, index) => selected.has(index))
+        .map((agent) => evalReviewerAgent(ctx.row.config, agent)),
+      ctx.cipher,
+    );
+    if (blocker) {
+      throw new ApiError({ status: 409, ...blocker });
+    }
+  }
   const sources = await readSources(client, ctx, action);
   const allocated: SavedAllocation[] = body.trials.map((trial) => {
     const sourceState = sources.get(`${trial.trial_id}:${String(trial.attempt)}`);
