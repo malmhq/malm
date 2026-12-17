@@ -21,7 +21,6 @@ import { v4 as randomUUID } from 'uuid';
 
 import type { ObjectStore } from '@malm/object-storage';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import type { TenantTransaction } from '../database/client.ts';
 
 type SubmissionBody = z.infer<typeof executionSubmissionSchema>;
@@ -36,7 +35,6 @@ export type SubmissionRequest = {
   evaluationId: string;
   body: SubmissionBody;
   acceptedTrace?: string | undefined;
-  secrets?: SecretCipher;
   refusedSandboxProviders: readonly SandboxProvider[];
 };
 
@@ -81,11 +79,10 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant, secrets, orgId, refusedSandboxProviders } = request;
+  const { tenant, orgId, refusedSandboxProviders } = request;
   requireSupportedProfile(definition.config);
   const { blockers } = await tenant((client) =>
     executionCredentialReadiness(client, definition.config, {
-      cipher: secrets,
       sandbox: { orgId, refused: refusedSandboxProviders },
     }),
   );
@@ -157,7 +154,7 @@ type Admission = {
 };
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
-  const { tenant, evaluationId, body, acceptedTrace, secrets, refusedSandboxProviders } = request;
+  const { tenant, evaluationId, body, acceptedTrace, refusedSandboxProviders } = request;
   const { id, hash, definition, ref, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
@@ -185,7 +182,7 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     const { blockers: changedCredentials } = await executionCredentialReadiness(
       client,
       definition.config,
-      { cipher: secrets, sandbox: { orgId: org.id, refused: refusedSandboxProviders } },
+      { sandbox: { orgId: org.id, refused: refusedSandboxProviders } },
     );
     if (changedCredentials[0]) {
       throw new ApiError({

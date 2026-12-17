@@ -18,13 +18,14 @@ A secret holds one value of at most 16 KiB.
 A `trial` secret lists `destinations`: up to 16 exact HTTPS origins its value
 may be sent to. `model`, `sandbox` and `plan` secrets have none.
 
-A `plan` secret is a plan login: a static secret named `claude-plan` or
-`chatgpt-plan`, one active per organization (`malm ai-providers add <plan>`
+A `plan` secret is a plan login: a static secret named `claude-plan`,
+`chatgpt-plan` or `opencode-go-plan`, one active per organization (`malm ai-providers add <plan>`
 uploads it). A plan name takes no other use. For `claude-plan` the value is the
 setup token; for `chatgpt-plan` it is the Codex `auth.json` with an empty
-refresh token, which the server never refreshes. Submission refuses a config
-whose plan has no active secret (`TRIAL_PLAN_SECRET_MISSING`) or whose ChatGPT
-access token expires within 12 hours (`TRIAL_PLAN_SECRET_STALE`). A plan secret
+refresh token, which the server never refreshes; for `opencode-go-plan` it is a Go API
+key, or an access token and the workspace id, one per line,
+never a refresh token. Submission refuses a config
+whose plan has no active secret (`TRIAL_PLAN_SECRET_MISSING`). A plan secret
 is never named in `eval.json`. Before a trial, review or analysis, the
 controller reads it in the organization's scope, writes it to a private file
 the run owns, delivers it to the sandbox or local child, and removes it

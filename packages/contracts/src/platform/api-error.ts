@@ -260,7 +260,6 @@ const codeHints: Readonly<Record<string, string>> = {
   MODEL_PROVIDER_CREDIT_EXHAUSTED:
     'The provider account has no credit or quota. Add credit or use another key, then run malm server down and malm server up; retrying will not help.',
   TRIAL_PLAN_SECRET_MISSING: 'Run malm ai-providers add <plan>, then run the evaluation again.',
-  TRIAL_PLAN_SECRET_STALE: 'Run malm ai-providers add chatgpt-plan again.',
   PLAN_RATE_LIMITED:
     'The Claude plan limit was reached. Wait before retrying; do not switch credentials to bypass it.',
 };

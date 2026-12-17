@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import os
 import signal
 import sys
 import tempfile
@@ -114,6 +115,48 @@ class PlanLoginTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, 'plan login file is missing'):
             asyncio.run(review.upload_plan_login(Environment(), Path('/nonexistent/login')))
+
+
+class AdapterPlanLoginTest(unittest.TestCase):
+    def test_an_opencode_reviewer_gets_its_api_key_from_the_mounted_plan_login(self):
+        class Stub(types.ModuleType):
+            def __getattr__(self, name):
+                return object
+
+        stubs = {name: Stub(name) for name in ('rewardkit', 'rewardkit.agents', 'rewardkit.models')}
+        with mock.patch.dict(sys.modules, stubs):
+            adapter_spec = spec_from_file_location(
+                'review_adapter', Path(__file__).parents[2] / 'review/review-adapter.py'
+            )
+            adapter = module_from_spec(adapter_spec)
+            adapter_spec.loader.exec_module(adapter)
+        with tempfile.TemporaryDirectory() as root:
+            login = Path(root) / 'key'
+            login.write_text('go-key-sentinel\n')
+            with mock.patch.dict('os.environ', {'MALM_PLAN_LOGIN': str(login)}):
+                adapter.configure_plan_login({'agent': 'opencode'})
+                self.assertEqual(os.environ['OPENCODE_API_KEY'], 'go-key-sentinel')
+                self.assertNotIn('MALM_PLAN_LOGIN', os.environ)
+
+    def test_an_opencode_reviewer_gets_its_workspace_from_line_two(self):
+        class Stub(types.ModuleType):
+            def __getattr__(self, name):
+                return object
+
+        stubs = {name: Stub(name) for name in ('rewardkit', 'rewardkit.agents', 'rewardkit.models')}
+        with mock.patch.dict(sys.modules, stubs):
+            adapter_spec = spec_from_file_location(
+                'review_adapter', Path(__file__).parents[2] / 'review/review-adapter.py'
+            )
+            adapter = module_from_spec(adapter_spec)
+            adapter_spec.loader.exec_module(adapter)
+        with tempfile.TemporaryDirectory() as root:
+            login = Path(root) / 'key'
+            login.write_text('go-key-sentinel\nwrk-workspace-sentinel\n')
+            with mock.patch.dict('os.environ', {'MALM_PLAN_LOGIN': str(login)}):
+                adapter.configure_plan_login({'agent': 'opencode'})
+                self.assertEqual(os.environ['OPENCODE_API_KEY'], 'go-key-sentinel')
+                self.assertEqual(os.environ['OPENCODE_GO_WORKSPACE'], 'wrk-workspace-sentinel')
 
 
 class CancellationTest(unittest.TestCase):

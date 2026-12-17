@@ -100,7 +100,6 @@ export const planSaved = async (
       ctx.row.config.agents.trials
         .filter((_, index) => selected.has(index))
         .map((agent) => evalReviewerAgent(ctx.row.config, agent)),
-      ctx.cipher,
     );
     if (blocker) {
       throw new ApiError({ status: 409, ...blocker });

@@ -19,7 +19,6 @@ import type { executionParamsSchema } from './records.schema.ts';
 import type { Actor, Organization, SandboxProvider } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import { cancelExecutionAnalyses } from '../analysis/admission.ts';
 import { readExecutionStatus } from './history/execution-status.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
@@ -166,11 +165,10 @@ export const previewExecution = async (
   context: {
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
-    secrets?: SecretCipher;
     refusedSandboxProviders: readonly SandboxProvider[];
   },
 ) => {
-  const { body, evaluationId, secrets, refusedSandboxProviders } = context;
+  const { body, evaluationId, refusedSandboxProviders } = context;
 
   const row = await readEvaluationDefinition(client, org, evaluationId);
   const selection = sealPreviewSelection(row.config, body.trials);
@@ -199,7 +197,6 @@ export const previewExecution = async (
     });
   }
   const readiness = await executionCredentialReadiness(client, row.config, {
-    cipher: secrets,
     sandbox: { orgId: org.id, refused: refusedSandboxProviders },
   });
   const { credentials } = readiness;

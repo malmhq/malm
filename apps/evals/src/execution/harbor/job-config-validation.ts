@@ -1,5 +1,6 @@
 import {
   evalAgentPlan,
+  planAuthKind,
   planCredentials,
   planAgentName,
   planDisplayName,
@@ -17,9 +18,7 @@ export const planMounts = (input: WriteJobInput, agent: EvalAgent) => {
   const plan = evalAgentPlan(agent);
   return plan === null || !planLoginForAgent(input, agent)
     ? {}
-    : plan === 'claude-plan'
-      ? { claude: planCredentials[plan].sandboxPath }
-      : { codex: planCredentials[plan].sandboxPath };
+    : { [planAuthKind(plan)]: planCredentials[plan].sandboxPath };
 };
 
 /** The delivered login file for the plan this agent names, if the run delivers one. */

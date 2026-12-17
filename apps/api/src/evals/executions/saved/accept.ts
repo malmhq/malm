@@ -1,6 +1,5 @@
 import type { Transaction } from '../../../database/connection.ts';
 import type { Actor } from '@malm/contracts';
-import type { SecretCipher } from '../../../secrets/encryption.ts';
 import {
   admissionDecision,
   admissionInputInvalid,
@@ -31,7 +30,6 @@ type AcceptInput = {
   hash: string;
   actor: Actor;
   traceparent?: string | undefined;
-  cipher?: SecretCipher | undefined;
 };
 
 const rejectInvalidRequest = (input: AcceptInput) => {
@@ -105,7 +103,6 @@ export const acceptControllerAction = async (
     baseline: { manifest_sha256: body.baseline_sha256, checkpoint: row.checkpoint },
     row,
     locked,
-    cipher: input.cipher,
   };
   const plan = action === 'rerun' ? planRerun(ctx) : await planSaved(client, ctx, action);
   await writeAdmission(client, ctx, plan);

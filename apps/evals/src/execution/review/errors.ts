@@ -86,12 +86,6 @@ export const reviewFailures = {
     message: `The reviewer adapter exited unsuccessfully (${output}).`,
     hint: 'Inspect the reviewer logs, then repeat the review.',
   }),
-  reviewerPlanLoginUnsupported: {
-    code: 'EVAL_REVIEWER_PLAN_LOGIN_UNSUPPORTED',
-    stage: 'execution',
-    message: 'Only a Claude Code or Codex reviewer runs on a plan login.',
-    hint: 'Use a Claude Code or Codex reviewer for plan logins, or configure an API key.',
-  } satisfies FailureDetail,
   reviewerApiKeyUnavailable: {
     code: 'EVAL_REVIEWER_API_KEY_UNAVAILABLE',
     stage: 'execution',

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { CliError } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { parseJson } from '@malm/contracts';
@@ -35,25 +36,29 @@ export const withServerMutationLock = async <T>(action: () => Promise<T>): Promi
 };
 
 /**
+ * Load node:sqlite. Node prints an ExperimentalWarning from the default 'warning'
+ * listeners when it loads; hold them back until that warning has been emitted.
+ */
+export const loadSqlite = async (): Promise<{ DatabaseSync: typeof DatabaseSync }> => {
+  const listeners = process.listeners('warning');
+  process.removeAllListeners('warning');
+  try {
+    const sqlite = await import('node:sqlite');
+    await new Promise((resolve) => setImmediate(resolve));
+    return sqlite;
+  } finally {
+    for (const listener of listeners) {
+      process.on('warning', listener);
+    }
+  }
+};
+
+/**
  * A SQLite write transaction used as a process lock: the operating system
  * releases it when the holding process exits, even when it is killed.
  */
 export const openLock = async (path: string) => {
-  // Node prints an ExperimentalWarning from the default 'warning' listeners when
-  // node:sqlite loads; hold them back until that warning has been emitted.
-  const listeners = process.listeners('warning');
-  process.removeAllListeners('warning');
-  const { DatabaseSync } = await (async () => {
-    try {
-      const sqlite = await import('node:sqlite');
-      await new Promise((resolve) => setImmediate(resolve));
-      return sqlite;
-    } finally {
-      for (const listener of listeners) {
-        process.on('warning', listener);
-      }
-    }
-  })();
+  const { DatabaseSync } = await loadSqlite();
   const lock = new DatabaseSync(path);
   return {
     /** False when another process holds the lock. */

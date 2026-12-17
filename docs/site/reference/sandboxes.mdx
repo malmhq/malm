@@ -99,9 +99,9 @@ submitted. The key is still redacted from evidence like every other secret.
 ## Plan logins
 
 A plan login runs on any sandbox, and the agent can read it there. Upload one with
-`malm ai-providers add claude-plan` or `malm ai-providers add chatgpt-plan`; `eval.json` picks it with
-`"auth": { "kind": "claude-plan" }` or `"auth": { "kind": "chatgpt-plan" }`. A ChatGPT login lasts
-about 10 days: run the add command again after that. `malm eval execute --dry-run`
+`malm ai-providers add claude-plan`, `malm ai-providers add chatgpt-plan` or `malm ai-providers add opencode-go-plan`; `eval.json` picks it with
+`"auth": { "kind": "claude-plan" }`, `"auth": { "kind": "chatgpt-plan" }` or `"auth": { "kind": "opencode-go-plan" }`. A ChatGPT login lasts
+about 10 days and an OpenCode Go login about 30 days: run the add command again after that. `malm eval execute --dry-run`
 warns about a plan login, naming the login and the sandbox. An API key goes through the proxy on E2B and
 SlashInfra, so it never enters the sandbox. On Docker and Modal it is delivered, with the same warning.
 To keep the credential away from the agent, use E2B or SlashInfra, set `auth` to `api-key` and add the key:

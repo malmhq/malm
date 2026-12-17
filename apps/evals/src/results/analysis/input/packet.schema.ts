@@ -23,7 +23,13 @@ const historicalReview = sourceReview
   .extend({ attribution: z.literal('agent_self_review') });
 const sourceAgent =
   evaluationResultsArtifactSchema.shape.execution.shape.coding_agents.element.extend({
-    auth_method: z.enum(['api-key', 'chatgpt-plan', 'claude-plan', 'subscription']),
+    auth_method: z.enum([
+      'api-key',
+      'chatgpt-plan',
+      'claude-plan',
+      'opencode-go-plan',
+      'subscription',
+    ]),
   });
 export const analysisSourceSchema = evaluationResultsArtifactSchema.shape.execution
   .omit({ analysis: true, takeaway: true })

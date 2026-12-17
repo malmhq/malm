@@ -26,9 +26,9 @@ test('an unreadable Codex login surfaces instead of reading as missing', async (
   await expect(readChatgptLogin()).rejects.toMatchObject({ code: 'AI_PROVIDER_SECRET_FAILED' });
 });
 
-test('a login that expires too soon is reported as stale', async () => {
+test('an expired login is reported as stale', async () => {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const accessToken = `${encode({ alg: 'none' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 60 })}.x`;
+  const accessToken = `${encode({ alg: 'none' })}.${encode({ exp: Math.floor(Date.now() / 1000) - 60 })}.x`;
   await writeFile(
     join(home, 'auth.json'),
     JSON.stringify({

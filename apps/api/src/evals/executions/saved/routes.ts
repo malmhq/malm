@@ -11,7 +11,6 @@ import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
 import { ApiError, type SandboxProvider } from '@malm/contracts';
 import { requireOfferedSandbox } from '../../../sandboxes/service.ts';
 import type { z } from 'zod';
-import type { SecretCipher } from '../../../secrets/encryption.ts';
 import { requestTransferSignal } from '../../transfer.ts';
 import { readSavedReplay } from './admission.ts';
 import {
@@ -27,7 +26,6 @@ type SavedActionRoutes = {
   store: ReturnType<typeof createObjectStore>;
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
-  secrets?: SecretCipher;
   refusedSandboxProviders: readonly SandboxProvider[];
 };
 
@@ -81,7 +79,7 @@ const checkSavedActionSources = async (
 };
 
 const admitSavedAction = (
-  { withTenant, traceparent, secrets, refusedSandboxProviders }: SavedActionRoutes,
+  { withTenant, traceparent, refusedSandboxProviders }: SavedActionRoutes,
   { action, request, params, body, hash }: SavedActionAdmission,
 ) =>
   withTenant(request, async (client, org, actor) => {
@@ -97,7 +95,6 @@ const admitSavedAction = (
       hash,
       actor,
       traceparent: traceparent?.(request),
-      cipher: secrets,
     };
     return action === 'rerun'
       ? admitControllerRerun(client, input)

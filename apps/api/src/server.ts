@@ -129,13 +129,11 @@ const storageRoutes = (
     store: storage.store,
     bucket: storage.bucket,
     traceparent,
-    ...(options.secrets ? { secrets: options.secrets } : {}),
   });
   savedActionRoutes(publicApi, withTenant, {
     refusedSandboxProviders: routes.refusedSandboxProviders,
     ...storage,
     traceparent,
-    ...(options.secrets ? { secrets: options.secrets } : {}),
   });
 };
 

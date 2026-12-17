@@ -2,7 +2,6 @@ import {
   providerSandboxSettingsSchema,
   taskEnforcementSchema,
   evalAgentPlans,
-  type PlanAuth,
   type TrialRecord,
 } from '@malm/eval-contracts';
 import { chmod, cp, mkdir, writeFile } from 'node:fs/promises';
@@ -11,6 +10,7 @@ import { join } from 'node:path';
 import { isJsonObject, isLocalSandbox, InvariantError } from '@malm/contracts';
 
 import { writeComposeFiles } from './trial-compose.ts';
+import { planBlockedEnvNames } from './plan-blocked-env.ts';
 import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
@@ -31,30 +31,6 @@ import type {
   TaskEnforcement,
   WriteJobInput,
 } from './job-config.types.ts';
-/** Environment names that must never reach a Claude plan execution. */
-const CLAUDE_PLAN_BLOCKED_ENV_NAMES = new Set([
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_AUTH_TOKEN',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'ANTHROPIC_BASE_URL',
-  'ANTHROPIC_CUSTOM_HEADERS',
-  'CLAUDE_CODE_USE_BEDROCK',
-  'CLAUDE_CODE_USE_VERTEX',
-]);
-
-/** Environment names that must never reach a ChatGPT plan execution. */
-const CHATGPT_PLAN_BLOCKED_ENV_NAMES = new Set([
-  'OPENAI_API_KEY',
-  'CODEX_API_KEY',
-  'OPENAI_BASE_URL',
-  'CODEX_HOME',
-]);
-
-const planBlockedEnvNames = (plans: PlanAuth[]) =>
-  plans.flatMap((plan) => [
-    ...(plan === 'claude-plan' ? CLAUDE_PLAN_BLOCKED_ENV_NAMES : CHATGPT_PLAN_BLOCKED_ENV_NAMES),
-  ]);
-
 /**
  * Malm runs no setup timeout. Harbor bounds agent setup (which carries the
  * candidate install) at 360s unless the job raises it; this value outlives any

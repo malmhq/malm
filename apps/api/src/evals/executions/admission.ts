@@ -19,7 +19,6 @@ import {
 import type { z } from 'zod';
 import { ApiError, type SandboxProvider } from '@malm/contracts';
 import { readSandboxSelection, refusedSandboxBlocker } from '../../sandboxes/service.ts';
-import type { SecretCipher } from '../../secrets/encryption.ts';
 import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
@@ -268,7 +267,7 @@ type SandboxRefusal = { orgId: string; refused: readonly SandboxProvider[] };
 export const executionCredentialReadiness = async (
   client: Transaction,
   config: EvalConfig,
-  { cipher, sandbox }: { cipher?: SecretCipher | undefined; sandbox?: SandboxRefusal } = {},
+  { sandbox }: { sandbox?: SandboxRefusal } = {},
 ) => {
   const { connected, unsupported } = await secretCredentials(client, config);
   const refusedSandbox = sandbox
@@ -283,7 +282,7 @@ export const executionCredentialReadiness = async (
     blockers: [
       ...(refusedSandbox ? [refusedSandbox] : []),
       ...unsupported,
-      ...(await planBlockers(client, evalModelAgents(config), cipher)),
+      ...(await planBlockers(client, evalModelAgents(config))),
       ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
       ...credentialBlockers(credentials),

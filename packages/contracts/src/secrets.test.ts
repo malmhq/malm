@@ -37,3 +37,10 @@ test('a Claude login is the token itself', () => {
     'sk-ant-oat01-' + 'c'.repeat(40),
   ]);
 });
+
+test('an OpenCode login file is registered whole and by line, so the bare token is covered', () => {
+  const token = 'go-token-sentinel-' + 'g'.repeat(30);
+  expect(planLoginSecrets(token + '\nwrk_workspace-sentinel\n').toSorted()).toStrictEqual(
+    [token + '\nwrk_workspace-sentinel', token, 'wrk_workspace-sentinel'].toSorted(),
+  );
+});

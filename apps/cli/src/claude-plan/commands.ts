@@ -3,18 +3,20 @@ import type { Command } from 'commander';
 import { secretMetadataSchema, toJsonValue } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
+import { planDisplayName } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { chatgptPlanAuthJson, readChatgptLogin } from '../chatgpt-plan/login.ts';
 import { loadAccount } from '../api-client/account.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
+import { needsTerminal, readOpencodeGoPlanValue } from '../opencode-go-plan/commands.ts';
 import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
 import { readClaudeContainerToken } from './container-token.ts';
 import { runClaudeSetupToken, runCodexLogin } from './run-login-cli.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
-type Plan = 'claude-plan' | 'chatgpt-plan';
+type Plan = 'claude-plan' | 'chatgpt-plan' | 'opencode-go-plan';
 
 const tokenVariable = 'CLAUDE_CODE_OAUTH_TOKEN';
 const command = 'malm ai-providers add claude-plan';
@@ -93,7 +95,7 @@ const readClaudeLogin = async (
   return token;
 };
 
-/** The ChatGPT login on this machine; when it is missing or stale, `codex login` refreshes it first. */
+/** The ChatGPT login on this machine; when it is missing or expired, `codex login` refreshes it first. */
 const readChatgptPlanLogin = async (canPrompt: boolean): Promise<string> => {
   try {
     return chatgptPlanAuthJson(await readChatgptLogin());
@@ -193,6 +195,10 @@ const registerPlan = (
         '--from-env [variable]',
         `Read the token from this environment variable (default: ${tokenVariable}) instead of opening claude setup-token and pasting`,
       );
+  } else if (plan === 'opencode-go-plan') {
+    item.description(
+      'Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
+    );
   } else {
     item.description(
       'Upload the ChatGPT login from this machine (codex login) to the selected server as an encrypted organization secret; it lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth {"kind": "chatgpt-plan"}',
@@ -206,12 +212,12 @@ const registerPlan = (
     const value = await context.read(raw, interactive(context.mode()));
     const result = await uploadPlanLogin(account, { plan, value }, listed);
     printResult(result, context.mode(), {
-      title: `${plan === 'claude-plan' ? 'Claude' : 'ChatGPT'} plan login saved`,
+      title: `${planDisplayName(plan)} plan login saved`,
       fields: [
         ['Secret', result.name],
         ['Revision', String(result.revision)],
       ],
-      next: `Run malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'chatgpt-plan' ? ' Run this command again in about 10 days.' : ''}`,
+      next: `Run malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'claude-plan' ? '' : ` Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`}`,
     });
   });
 };
@@ -235,5 +241,15 @@ export const registerPlanLoginCommands = (
     accountOptions,
     mode,
     read: (_raw, canPrompt) => readChatgptPlanLogin(canPrompt),
+  });
+  registerPlan(add, 'opencode-go-plan', {
+    accountOptions,
+    mode,
+    read: (_raw, canPrompt) => {
+      if (!canPrompt) {
+        throw needsTerminal();
+      }
+      return readOpencodeGoPlanValue();
+    },
   });
 };

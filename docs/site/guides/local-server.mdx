@@ -72,7 +72,7 @@ The controller mounts the Docker socket, so a trial it starts runs on the same d
 
 ## Model keys
 
-`server up` asks for nothing. Add a key for each agent's model as a `model` secret:
+`server up` asks for nothing. Add a key for each `api-key` agent's model as a `model` secret:
 
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
@@ -90,7 +90,7 @@ malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 
 ## Where trials run
 
-Trials run in local Docker on this machine. To change that, see [Sandboxes](/reference/sandboxes). To use a Claude or ChatGPT plan login instead of an API key, see [Plan logins](/reference/sandboxes#plan-logins).
+Trials run in local Docker on this machine. To change that, see [Sandboxes](/reference/sandboxes). To use a Claude, ChatGPT or OpenCode Go plan login instead of an API key, see [Plan logins](/reference/sandboxes#plan-logins).
 
 To keep a provider off this server, such as `docker` on a machine with no Docker, set `REFUSED_SANDBOX_PROVIDERS` to a comma-separated list (for example `docker,modal`) when you run `malm server up`. Using a listed provider fails with `SANDBOX_PROVIDER_REFUSED`.
 

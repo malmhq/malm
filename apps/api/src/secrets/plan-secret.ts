@@ -1,5 +1,5 @@
 import { ApiError, parseJson, type secretCreateSchema } from '@malm/contracts';
-import { planAuthSchema } from '@malm/eval-contracts';
+import { opencodeGoPlanValueSchema, planAuthSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { chatgptPlanLoginSchema } from './plan-secret.schema.ts';
 
@@ -21,24 +21,35 @@ export const requirePlanShape = (input: z.infer<typeof secretCreateSchema>) => {
       status: 400,
       code: 'SECRET_VALUE_INVALID',
       message:
-        'A plan secret must be static and named claude-plan or chatgpt-plan; those names are for plan secrets only.',
+        'A plan secret must be static and named claude-plan, chatgpt-plan or opencode-go-plan; those names are for plan secrets only.',
       hint: 'Run malm ai-providers add <plan> to save a plan login.',
     });
   }
 };
 
-/** A `chatgpt-plan` value must be that login, so a refresh token never reaches the server. */
+const valueRules: Record<string, { valid: (value: string) => boolean; message: string }> = {
+  'chatgpt-plan': {
+    valid: isChatgptPlanLogin,
+    message:
+      'A chatgpt-plan secret must be the ChatGPT login with an access token, an account id and an empty refresh token.',
+  },
+  'opencode-go-plan': {
+    valid: (value: string) => opencodeGoPlanValueSchema.safeParse(value).success,
+    message:
+      'An opencode-go-plan secret must be a Go API key or an access token, then an optional workspace id, one per line, and never a refresh token.',
+  },
+};
+
+/** A `chatgpt-plan` or `opencode-go-plan` value must be that login, so a refresh token never reaches the server. */
 export const requirePlanValue = (name: string, value: string | undefined) => {
-  if (name !== 'chatgpt-plan' || value === undefined) {
+  const rule = Object.hasOwn(valueRules, name) ? valueRules[name] : undefined;
+  if (!rule || value === undefined || rule.valid(value)) {
     return;
   }
-  if (!isChatgptPlanLogin(value)) {
-    throw new ApiError({
-      status: 400,
-      code: 'SECRET_VALUE_INVALID',
-      message:
-        'A chatgpt-plan secret must be the ChatGPT login with an access token, an account id and an empty refresh token.',
-      hint: 'Run malm ai-providers add chatgpt-plan to save the login.',
-    });
-  }
+  throw new ApiError({
+    status: 400,
+    code: 'SECRET_VALUE_INVALID',
+    message: rule.message,
+    hint: `Run malm ai-providers add ${name} to save the login.`,
+  });
 };
