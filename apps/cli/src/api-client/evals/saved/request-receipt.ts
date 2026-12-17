@@ -142,10 +142,10 @@ const savedBaseline = (saved: SavedRequest, context: Evidence | null): SavedBase
 const selectedTrials = async (saved: SavedRequest, baseline: SavedBaseline) => {
   const { action, options } = saved;
   const { context, manifest } = baseline;
-  if (action === 'render' && (options.trial.length || !manifest.redaction_checked)) {
+  if (action === 'render' && !manifest.redaction_checked) {
     throw apiClientError(
       'RENDERING_SELECTION_INVALID',
-      'Render the complete verified sanitized checkpoint without --trial.',
+      'Render needs a checkpoint that passed the redaction check.',
     );
   }
   const attempts = isControllerCheckpoint(manifest)

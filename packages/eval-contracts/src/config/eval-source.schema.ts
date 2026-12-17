@@ -160,7 +160,7 @@ export const gitRepositorySourceSchema = z
     include: projectIncludes
       .optional()
       .describe(
-        'Files and directories under directory to use. A plugin defaults to the whole directory; a build requires it.',
+        'Files and directories under directory to use. A plugin defaults to the whole directory.',
       ),
     build: evalBuildSchema.optional(),
   })

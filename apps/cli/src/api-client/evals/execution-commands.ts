@@ -103,7 +103,6 @@ const showStatus = async (
 const registerExecutionShow = (executions: Command, context: EvaluationCommandContext) => {
   executions
     .command('show')
-    .hook('postAction', context.sweepAfter)
     .description(
       'Read one execution’s status: its stages, verdict and any failure; --watch follows it until it is done',
     )
@@ -112,7 +111,10 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
       '--details',
       'Add the detailed status, the configuration snapshot, selected trials and resources',
     )
-    .option('--watch', 'Print the status again on each change until done, then exit by grades')
+    .option(
+      '--watch',
+      'Follow until done. Exit: 0 passed, 2 failed checks, 3 incomplete, failed, cancelled, unknown or changed, 1 timeout or error, 130 Ctrl-C',
+    )
     .option('--request <id>', 'With --watch: observe this exact action request; refuse another')
     .option(
       '--interval <seconds>',
@@ -137,11 +139,10 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
 
 const registerExecutionCancel = (
   executions: Command,
-  { account, mode, sweepAfter }: EvaluationCommandContext,
+  { account, mode }: EvaluationCommandContext,
 ) => {
   executions
     .command('cancel')
-    .hook('postAction', sweepAfter)
     .description('Explicitly request cancellation; also stops a queued or running analysis')
     .argument('<execution-id>', 'Execution ID')
     .action(async (execution: string) => {

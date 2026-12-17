@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiConfigShape } from '../../../config.schema.ts';
-import { blankIsUnset, jsonEnv } from '../../../env.schema.ts';
+import { blankIsUnset, databasePoolSize, jsonEnv } from '../../../env.schema.ts';
 import { executionControllerConfigChecks } from './config.checks.ts';
 import {
   sha256Schema,
@@ -20,6 +20,7 @@ export const controllerFactSchema = z.record(z.string(), z.unknown());
 export const executionControllerConfigSchema = z
   .object({
     CONTROLLER_DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
+    DATABASE_POOL_SIZE: databasePoolSize,
     CONTROLLER_DATABASE_CA_PATH: absolute.default('/var/lib/malm-controller/postgres-ca.crt'),
     SECRET_KEYS_FILE: z.string().min(1).optional(),
     CONTROLLER_ID: z.uuid(),
@@ -66,8 +67,6 @@ export const executionControllerConfigSchema = z
         return URL.canParse(value) && value === new URL(value).origin && value.startsWith('http:');
       }, 'Use a plain http origin with no path, credentials, query or fragment.'),
     ),
-    /** Local-only: mount a CLI-owned Claude plan Secret into each plan trial pod. */
-    LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
   })
   .extend(
     apiConfigShape.pick({

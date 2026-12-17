@@ -16,7 +16,22 @@ A secret holds one value of at most 16 KiB.
   sign-in returns are stored with it and never shown.
 
 A `trial` secret lists `destinations`: up to 16 exact HTTPS origins its value
-may be sent to. `model` and `sandbox` secrets have none.
+may be sent to. `model`, `sandbox` and `plan` secrets have none.
+
+A `plan` secret is a plan login: a static secret named `claude-plan`,
+`chatgpt-plan` or `opencode-go-plan`, one active per organization (`malm ai-providers add <plan>`
+uploads it). A plan name takes no other use. For `claude-plan` the value is the
+setup token; for `chatgpt-plan` it is the Codex `auth.json` with an empty
+refresh token, which the server never refreshes; for `opencode-go-plan` it is a Go API
+key, or an access token and the workspace id, one per line,
+never a refresh token. Submission refuses a config
+whose plan has no active secret (`TRIAL_PLAN_SECRET_MISSING`). A plan secret
+is never named in `eval.json`. Before a trial, review or analysis, the
+controller reads it in the organization's scope, writes it to a private file
+the run owns, delivers it to the sandbox or local child, and removes it
+afterwards. The existing `secrets_controller` policy already covers it, because
+it selects active `static` rows of the controller's own organization; no policy
+widened.
 
 ## API and CLI
 
@@ -71,7 +86,7 @@ The Compose project mounts `secret-keys.json` as `SECRET_KEYS_FILE` for the
 API, report publisher and controller. OAuth sign-in needs
 `SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
 API accepts a loopback `http://127.0.0.1:<port>` callback only in its local
-mode (`LOCAL_PLAN_SECRETS=1`), and it registers a native client dynamically
+mode (`LOCAL_PLAN_SECRETS=1`, which `malm server up` sets), and it registers a native client dynamically
 (RFC 8252) instead of publishing a client metadata document. It accepts an
 `https` callback anywhere. With no callback configured, `malm secrets authorize`
 fails with `SECRET_OAUTH_CALLBACK_UNAVAILABLE`.

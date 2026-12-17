@@ -81,7 +81,10 @@ export const registerEvaluationSetup = (
       '--interface <kind>',
       'With --init: starter interface, cli or mcp-http (default mcp-http)',
     )
-    .option('--source <source>', 'With --init --interface cli: npm:<package>@<exact-version>')
+    .option(
+      '--source <source>',
+      'With --init --interface cli (required): npm:<package>@<exact-version>',
+    )
     .option(
       '--command <name>',
       'With --init --interface cli: the executable the package installs (default: package name)',

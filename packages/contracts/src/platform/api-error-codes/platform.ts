@@ -5,7 +5,7 @@ export const platformErrorCodes = {
     meaning: 'The saved result does not match the acknowledged grade revision.',
   },
   GRADE_TOO_LARGE: { status: 409, meaning: 'Saved result metadata exceeds its bound.' },
-  INVALID_REQUEST: { status: 413, meaning: 'The request is invalid.' },
+  INVALID_REQUEST: { status: 400, meaning: 'The request is invalid.' },
   INVALID_UNICODE_STRING: {
     status: 400,
     meaning: 'A string contains characters that cannot be safely serialized.',
@@ -46,7 +46,6 @@ export const platformErrorCodes = {
     status: 403,
     meaning: 'The caller is not a member of an organization or has not selected one.',
   },
-  ORG_OAUTH_TOKEN_INVALID: { status: 401, meaning: 'The OAuth token is invalid or expired.' },
   ORG_SUSPENDED: { status: 403, meaning: 'The organization is suspended.' },
   OUTBOUND_DESTINATION_NOT_PERMITTED: {
     status: 400,
@@ -79,11 +78,6 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'The saved checkpoint has insufficient headroom for this review action.',
   },
-  REVIEW_GRANT_STALE: { status: 409, meaning: 'The review grant or allocation changed.' },
-  REVIEW_RECOVERY_REQUIRED: {
-    status: 409,
-    meaning: 'Review output is uncertain and needs recovery.',
-  },
   REVIEW_SOURCE_UNAVAILABLE: {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
@@ -91,6 +85,10 @@ export const platformErrorCodes = {
   SANDBOX_MODEL_SECRET_MISSING: {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',
+  },
+  SANDBOX_PROVIDER_REFUSED: {
+    status: 409,
+    meaning: 'This server does not offer the sandbox provider.',
   },
   SANDBOX_PROVIDER_UNKNOWN: {
     status: 400,
@@ -153,7 +151,6 @@ export const platformErrorCodes = {
     meaning: 'The operator has not configured the OAuth callback.',
   },
   SECRET_OAUTH_DISCOVERY: { status: 409, meaning: 'Secret OAuth discovery failed.' },
-  SECRET_POLICY_CONFLICT: { status: 409, meaning: 'The secret policy changed.' },
   SECRET_RECONNECT_REQUIRED: {
     status: 409,
     meaning: 'The secret needs a fresh authorization before use.',
@@ -169,10 +166,6 @@ export const platformErrorCodes = {
   SECRET_REQUIRED: {
     status: 409,
     meaning: 'An observer secret must be selected and synchronized before execution.',
-  },
-  SECRET_REVISION_CONFLICT: {
-    status: 409,
-    meaning: 'The secret changed; read it again before retrying.',
   },
   SECRET_SCOPE_MISMATCH: {
     status: 400,

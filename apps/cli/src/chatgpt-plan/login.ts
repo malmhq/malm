@@ -6,9 +6,6 @@ import { errorCode } from '@malm/os-compat';
 import { CliError, cliErrors } from '../errors.ts';
 import { accessClaimsSchema, hostAuthSchema } from './login.schema.ts';
 
-/** A plan run needs this much access-token lifetime left; Codex refreshes only in its last 5 minutes. */
-export const chatgptLoginMinimumLifetimeMs = 12 * 60 * 60 * 1000;
-
 export type ChatgptLogin = { accessToken: string; accountId: string; planType: string | undefined };
 
 const loginHint = 'Run codex login and sign in with ChatGPT, then run the same command again.';
@@ -26,7 +23,7 @@ const decodeClaims = (token: string) => {
 };
 
 /**
- * The host's Codex ChatGPT login, when its access token outlives a plan run.
+ * The host's Codex ChatGPT login, when its access token has not expired.
  * The CLI never refreshes it: Codex rotates the refresh token on refresh, so
  * only the host `codex` may do that.
  */
@@ -50,11 +47,10 @@ export const readChatgptLogin = async (now = Date.now()): Promise<ChatgptLogin> 
   if (!claims) {
     throw loginMissing(`The Codex login at ${path} has an access token this CLI cannot read.`);
   }
-  if (claims.exp * 1000 - now < chatgptLoginMinimumLifetimeMs) {
+  if (claims.exp * 1000 <= now) {
     throw new CliError({
       code: 'CHATGPT_PLAN_LOGIN_STALE',
-      message:
-        'The ChatGPT login on this machine expires within 12 hours, too soon for a plan run.',
+      message: 'The ChatGPT login on this machine has expired.',
       hint: loginHint,
       details: { expires_at: new Date(claims.exp * 1000).toISOString() },
     });
@@ -91,24 +87,4 @@ export const chatgptPlanAuthJson = (login: ChatgptLogin): string => {
     },
     last_refresh: new Date().toISOString(),
   });
-};
-
-/**
- * Whether this machine has a ChatGPT login a plan run can use. A missing,
- * malformed or about-to-expire login reads as "no plan" during selection; the
- * submit that then runs on an API key never needs the login.
- */
-export const chatgptPlanAvailable = async (): Promise<boolean> => {
-  try {
-    await readChatgptLogin();
-    return true;
-  } catch (error) {
-    if (
-      error instanceof CliError &&
-      (error.code === 'CHATGPT_PLAN_LOGIN_MISSING' || error.code === 'CHATGPT_PLAN_LOGIN_STALE')
-    ) {
-      return false;
-    }
-    throw error;
-  }
 };

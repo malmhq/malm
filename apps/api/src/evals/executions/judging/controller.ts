@@ -12,7 +12,7 @@ import {
   readControllerSavedResultRow,
   readControllerSavedCheckpoint,
 } from '../../results/controller-saved.ts';
-import { controllerSavedRequestRowSchema } from '../../results/controller-saved.schema.ts';
+import { controllerSavedGradeRowSchema } from '../../results/controller-saved.schema.ts';
 import { selectReviewSources } from './sources.ts';
 
 export const readControllerReviewSource = async (
@@ -23,21 +23,21 @@ export const readControllerReviewSource = async (
   const { org_id: org, evaluation_id: evaluation, execution_id: execution } = scope;
   const native = await readControllerResultRow(client, scope, trial);
   const latest = await client.execute(
-    sql`SELECT request_id FROM malm.trial_actions WHERE org_id=${org}::uuid AND execution_id=${execution}::uuid AND trial_id=${trial.trial_id} AND attempt=${trial.attempt} AND state='verified' ORDER BY created_at DESC LIMIT 1`,
+    sql`SELECT grade_id FROM malm.trial_actions WHERE org_id=${org}::uuid AND execution_id=${execution}::uuid AND trial_id=${trial.trial_id} AND attempt=${trial.attempt} AND state='verified' AND kind IN ('grade','review') ORDER BY created_at DESC LIMIT 1`,
   );
-  const request = latest.rows[0]
-    ? controllerSavedRequestRowSchema.parse(latest.rows[0]).request_id
+  const gradeId = latest.rows[0]
+    ? controllerSavedGradeRowSchema.parse(latest.rows[0]).grade_id
     : null;
   return {
     native,
-    saved: request
+    saved: gradeId
       ? await readControllerSavedResultRow(client, {
           org,
           evaluation,
           execution,
           trial: trial.trial_id,
           attempt: trial.attempt,
-          gradeId: request,
+          gradeId,
         })
       : null,
     trial,

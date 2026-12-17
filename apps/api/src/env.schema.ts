@@ -17,3 +17,12 @@ export const jsonEnv = <Schema extends z.ZodType>(schema: Schema) =>
       return value;
     }
   }, schema);
+
+/**
+ * The most connections one pool opens; blank means the default of 8. Two is the floor: the
+ * controller pins one connection for its advisory lock for its whole life and still needs another.
+ */
+export const databasePoolSize = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.coerce.number().int().min(2).max(100).default(8),
+);

@@ -1,0 +1,2 @@
+ALTER TABLE "malm"."secrets" DROP CONSTRAINT "secrets_use_check";--> statement-breakpoint
+ALTER TABLE "malm"."secrets" ADD CONSTRAINT "secrets_use_check" CHECK ("use" IN ('trial', 'model', 'sandbox', 'plan'));

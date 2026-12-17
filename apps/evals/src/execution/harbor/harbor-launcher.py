@@ -82,6 +82,7 @@ def is_plan_agent(planned_agent):
     return bool(
         planned_agent.kwargs.get('mounted_oauth_token_path')
         or planned_agent.kwargs.get('mounted_auth_json_path')
+        or planned_agent.kwargs.get('mounted_api_key_path')
     )
 
 
@@ -261,8 +262,7 @@ async def main():
                     binding = trial['model_credential']
                     # A plan execution never carries an API key: the agent reads its
                     # own login, which every sandbox receives by upload.
-                    plan_agent = planned.agent.kwargs.get('mounted_oauth_token_path') or planned.agent.kwargs.get('mounted_auth_json_path')
-                    if plan_agent:
+                    if is_plan_agent(planned.agent):
                         planned.agent = plan_agent_for_trial(planned.agent)
                     else:
                         if planned.agent.import_path not in DIRECT_AGENTS or not planned.agent.kwargs.get('direct_credential'):

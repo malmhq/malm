@@ -19,7 +19,9 @@ export const localAnalystPlanLogin = (job: AnalysisJob, plan: PlanAuth | null) =
   plan
     ? stagePlanLogin({
         plan,
-        executionId: job.row.execution_id,
+        pool: job.pool,
+        keysFile: job.runtime.SECRET_KEYS_FILE,
+        orgId: job.row.org_id,
         directory: planLoginDirectory(job.root),
       })
     : undefined;

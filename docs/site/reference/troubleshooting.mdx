@@ -23,14 +23,17 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="The source is rejected">
     Use an exact published version, like `{ "kind": "npm", "package": "example-cli", "version": "2.3.1" }`.
-    Ranges, tags and Git URLs are refused.
+    Ranges and tags are refused. Git sources work only for plugins, pinned to a 40-character commit.
   </Accordion>
   <Accordion title="An execution is incomplete">
-    Read the grades with `malm execution results` and the evidence with `malm execution trials`. An incomplete task never counts as passed.
+    Read the verdict with `malm execution results` and the evidence with `malm execution trials`. An incomplete task never counts as passed.
   </Accordion>
   <Accordion title="The local server doesn't start">
     Run `malm server status` and `malm server logs api`. Check that Docker has at least 6 GiB of memory.
     See [Run the local server](/guides/local-server) and [Error codes](/reference/error-codes).
+  </Accordion>
+  <Accordion title="SANDBOX_PROVIDER_REFUSED: this server does not offer the sandbox">
+    The operator listed the provider in `REFUSED_SANDBOX_PROVIDERS`. If the organization never chose a sandbox, it runs on `docker`, which counts. Run `malm sandboxes use <provider>` with one the error names (hosted providers also need `--secret <name>`), then run the command again.
   </Accordion>
   <Accordion title="SANDBOX_MODEL_SECRET_MISSING: the eval has no model key">
     The run needs the organization's `model` secret named after each agent's model provider. For OpenCode that is the part of `model` before the `/`: `opencode-go/deepseek-v4.1-flash` needs `opencode-go`, not `deepseek`. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
@@ -46,13 +49,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="SERVER_NOT_READY: login or another command won't use the local server">
     The recorded local server hasn't finished starting, or a previous `up` stopped early.
-    Run `malm server up` to finish it, `malm server down` to remove it, or pass `--api-origin` to use another server.
+    Run `malm server up` to finish it, `malm server down` to remove it (this deletes all data), or pass `--api-origin` to use another server.
     `malm server status` shows what's running. If `status` reports the API as unreachable, the server is recorded but its API doesn't answer: read `malm server logs api`.
   </Accordion>
   <Accordion title="SOURCE_NOT_FOUND: no Malm source checkout">
-    A release install pulls the server images and needs no checkout. You see this only when you pass `--source <checkout>` or run an older CLI.
-    Update the CLI with `npm install -g @malmhq/malm` and run `malm server up` without `--source`.
-    If you do pass `--source`, point it at a current clone of the repository. A checkout missing files the server needs, such as one from before 0.1.0, fails the same way: update or clone it again.
+    A CLI installed from npm pulls the server images and needs no checkout. It ignores `--source`. You see this only with a CLI built from source, or an older CLI.
+    Update the CLI with `npm install -g @malmhq/malm` and run `malm server up`.
+    With a source-built CLI, point `--source` at a current clone of the repository. A checkout from before 0.1.0 can't be updated with `git pull`: clone it again.
   </Accordion>
   <Accordion title="SERVER_IMAGES_INVALID: the image list bundled with the CLI">
     The image list is unreadable or is for another release. Reinstall with `npm install -g @malmhq/malm` and run `malm server up` again.
@@ -61,14 +64,14 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_UNAVAILABLE`: install Docker and start it, then run `up` again.
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
-    - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` and then `up` with the new port.
+    - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` (this deletes all data) and then `up` with the new port.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
-    - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` and `malm server up` to start again.
+    - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` (this deletes all data) and `malm server up` to start again.
     - `SERVER_MUTATION_BUSY`: another `malm server` command is running. Wait for it, then retry.
     - `SERVER_STATE_INVALID`: the local server record is unreadable. The error names the file to inspect.
   </Accordion>
   <Accordion title="up fails while starting: compose, images, admin">
-    - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`.
+    - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`, `mirror.gcr.io` and Docker Hub.
     - `COMPOSE_API_UNREACHABLE`: the services started but the API never answered. Run `malm server logs api` to read why, then run `up` again.
     - `COMPOSE_TEMPLATE_MISSING`: the CLI package has no compose files. Reinstall the CLI.
     - `ADMIN_ENTRY_MISSING`, `ADMIN_CREATE_FAILED`, `ADMIN_RESPONSE_INVALID`: creating the first admin failed. Read the reported lines, then run `malm server up` again; it keeps the running services.
@@ -84,18 +87,15 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
   </Accordion>
   <Accordion title="A plan login is refused">
-    A plan login runs on the local server only, on any sandbox. A server that is not the local one
-    refuses it: set each plan agent's `auth` to `api-key` and add the organization's `model` secret
-    for its provider with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run
-    the eval again.
+    `TRIAL_PLAN_SECRET_MISSING` means the organization has no login for a plan `eval.json` names: run
+    `malm ai-providers add claude-plan`, `malm ai-providers add chatgpt-plan` or `malm ai-providers add opencode-go-plan`, then run the eval
+    again, or set `auth` to `api-key`. If `codex login` is
+    missing or expired on this machine, `CHATGPT_PLAN_LOGIN_MISSING` or `CHATGPT_PLAN_LOGIN_STALE` says to run it.
 
-    `TRIAL_PLAN_SECRET_MISSING` means the CLI did not write this execution's login. The trial fails
-    at once, and `malm execution show` names the cause. Submit again with
-    `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
-    means the saved Codex login expires too soon: run `codex login` again.
-    `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one
-    (`malm ai-providers add claude-plan` or `codex login`) or change `auth`.
-
+  </Accordion>
+  <Accordion title="OPENCODE_SIGN_IN_FAILED or LOGIN_CANCELLED">
+    Both come from `malm ai-providers add opencode-go-plan`: the sign-in failed or was stopped and
+    nothing was uploaded, so run it again in an interactive terminal.
   </Accordion>
   <Accordion title="An error code I don't recognize">
     Look it up in [Error codes](/reference/error-codes). Each one says what to do next.

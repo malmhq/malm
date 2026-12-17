@@ -1,13 +1,10 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import {
-  readClaudeContainerToken,
-  saveClaudeContainerToken,
-  tokenFileExists,
-} from './container-token.ts';
+import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
+import { readClaudeContainerToken } from './container-token.ts';
 
 const token = `sk-ant-oat01-${'a'.repeat(80)}-container-token-sentinel`;
 
@@ -22,8 +19,6 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   await rm(home, { recursive: true, force: true });
 });
-
-const tokenPath = (profile = 'default') => join(home, 'agents', 'claude', profile, 'oauth-token');
 
 test('a hidden TTY token handles backspace without echoing the value', async () => {
   const stdin = Object.assign(new PassThrough(), {
@@ -93,39 +88,11 @@ test('a paste marker split across chunks is ignored', async () => {
   expect(await read).toStrictEqual(token);
 });
 
-test('a valid token is written atomically with owner-only permissions', async () => {
-  const result = await saveClaudeContainerToken('default', `${token}\n`);
-  expect(result).toStrictEqual({
-    profile: 'default',
-    state: 'container_token_saved',
-  });
-  expect(await readFile(tokenPath(), 'utf8')).toStrictEqual(token);
-  expect((await stat(tokenPath())).mode & 0o777).toBe(0o600);
-  expect((await stat(join(home, 'agents', 'claude', 'default'))).mode & 0o777).toBe(0o700);
-  const inode = (await stat(tokenPath())).ino;
-  await saveClaudeContainerToken('default', token);
-  expect((await stat(tokenPath())).ino).not.toBe(inode);
-});
-
 test.each([
   { name: 'an API key', value: 'sk-ant-api03-anthropic-api-key-sentinel' },
   { name: 'a short value', value: 'sk-ant-oat01' },
   { name: 'a value with whitespace', value: 'sk-ant-oat01-visible token sentinel' },
   { name: 'an empty value', value: '' },
-])('$name is refused before anything is written', async ({ value }) => {
-  await expect(saveClaudeContainerToken('default', value)).rejects.toMatchObject({
-    code: 'AI_PROVIDER_TOKEN_INVALID',
-  });
-  await expect(stat(tokenPath())).rejects.toThrow();
-});
-
-test('a missing token file is reported as absent', async () => {
-  expect(await tokenFileExists('default')).toBe(false);
-});
-
-test('an unreadable token location surfaces instead of reading as absent', async () => {
-  await writeFile(join(home, 'agents'), 'not a directory');
-  await expect(tokenFileExists('default')).rejects.toMatchObject({
-    code: 'AI_PROVIDER_SECRET_FAILED',
-  });
+])('$name is not a Claude setup token', ({ value }) => {
+  expect(claudeOauthTokenPattern.test(value)).toBe(false);
 });

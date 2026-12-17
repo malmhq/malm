@@ -1,12 +1,14 @@
 import { z } from 'zod';
+import { sandboxProviderSchema } from '@malm/contracts';
 import { cliVersionSchema } from './cli-version.schema.ts';
-import { blankIsUnset } from './env.schema.ts';
+import { blankIsUnset, databasePoolSize } from './env.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
   ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
 
 export const apiConfigShape = z.object({
   DATABASE_URL: z.url(),
+  DATABASE_POOL_SIZE: databasePoolSize,
   SECRET_OAUTH_REDIRECT_URI: z
     .url()
     .refine((value) => {
@@ -32,15 +34,26 @@ export const apiConfigShape = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
+  /** Comma-separated sandbox providers this server does not offer; empty offers all. */
+  REFUSED_SANDBOX_PROVIDERS: z.preprocess(
+    (value) =>
+      typeof value === 'string'
+        ? value
+            .split(',')
+            .map((name) => name.trim())
+            .filter(Boolean)
+        : value,
+    z.array(sandboxProviderSchema).default([]),
+  ),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),
   API_PRIVATE_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
-  /** Local-only: accept Claude plan submissions that a CLI-owned Secret backs. */
+  /** Local-only: accept a loopback http OAuth redirect. */
   LOCAL_PLAN_SECRETS: z.enum(['0', '1']).default('0'),
 });
 
-/** Loopback http is for the local server only: `malm server up` always sets LOCAL_PLAN_SECRETS=1, plan or not. */
+/** Loopback http is for the local server only: `malm server up` always sets LOCAL_PLAN_SECRETS=1. */
 export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
   const redirect = config.SECRET_OAUTH_REDIRECT_URI;
   if (redirect?.startsWith('http:') && config.LOCAL_PLAN_SECRETS !== '1') {

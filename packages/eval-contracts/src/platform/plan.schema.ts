@@ -2,22 +2,28 @@ import { z } from 'zod';
 /**
  * A plan login Malm delivers into the sandbox instead of a provider API key.
  * `claude-plan` is a Claude Code subscription login; `chatgpt-plan` is a Codex
- * ChatGPT login.
+ * ChatGPT login; `opencode-go-plan` is an OpenCode Go login Malm saved itself.
  */
-export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan']);
+export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan', 'opencode-go-plan']);
 export type PlanAuth = z.infer<typeof planAuthSchema>;
 
+const planNames: Record<
+  PlanAuth,
+  { kind: 'claude' | 'codex' | 'opencode'; display: string; agent: string }
+> = {
+  'claude-plan': { kind: 'claude', display: 'Claude', agent: 'Claude Code' },
+  'chatgpt-plan': { kind: 'codex', display: 'ChatGPT', agent: 'Codex' },
+  'opencode-go-plan': { kind: 'opencode', display: 'OpenCode Go', agent: 'OpenCode' },
+};
+
 /** The agent kind a plan login authenticates. */
-export const planAuthKind = (plan: PlanAuth): 'claude' | 'codex' =>
-  plan === 'claude-plan' ? 'claude' : 'codex';
+export const planAuthKind = (plan: PlanAuth) => planNames[plan].kind;
 
 /** How a message names the plan. */
-export const planDisplayName = (plan: PlanAuth): string =>
-  plan === 'claude-plan' ? 'Claude' : 'ChatGPT';
+export const planDisplayName = (plan: PlanAuth): string => planNames[plan].display;
 
 /** How a message names the coding agent a plan runs. */
-export const planAgentName = (plan: PlanAuth): string =>
-  plan === 'claude-plan' ? 'Claude Code' : 'Codex';
+export const planAgentName = (plan: PlanAuth): string => planNames[plan].agent;
 
 /** The plan login an agent names in eval.json, or null when it pays with an API key. */
 export const evalAgentPlan = (agent: { auth: { kind: string } }): PlanAuth | null =>
@@ -41,6 +47,10 @@ export const planCredentials: Record<PlanAuth, { stagedFile: string; sandboxPath
     stagedFile: 'chatgpt-auth.json',
     sandboxPath: '/run/malm-plan/chatgpt/auth.json',
   },
+  'opencode-go-plan': {
+    stagedFile: 'opencode-go-key',
+    sandboxPath: '/run/malm-plan/opencode-go/key',
+  },
 };
 
 /**
@@ -59,3 +69,13 @@ export const evalAgentDelivery = (
   agent: { auth: { kind: string } },
   sandbox: { headerProxy: boolean },
 ) => credentialDelivery(evalAgentPlan(agent) ?? 'api-key', sandbox);
+
+/**
+ * The `opencode-go-plan` value, one field per line and never a refresh token: the Go API key or
+ * access token, then the workspace id (absent when none). The controller stages it as is; the
+ * agent reads both lines.
+ */
+export const opencodeGoPlanValueSchema = z.string().regex(/^[^\s\p{Cc}]+(\n[^\s\p{Cc}]*)?$/u);
+
+export const opencodeGoPlanValue = (login: { token: string; workspace: string | null }): string =>
+  [login.token, login.workspace].filter((line) => line !== null).join('\n');

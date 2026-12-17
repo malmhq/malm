@@ -27,7 +27,7 @@ Names start with the agent; the driver reads it from the name and expects a pass
   scenarios: run code with `si exec`, run a 60 second job with `si job`, and share a page with
   `si port open --public`. Each deletes its SVM. It sets `SI_API_KEY` from a trial secret, so add one
   first: `malm secrets add slashinfra-trial --use trial --destination https://auth.slashinfra.com --from-env SI_API_KEY`.
-  It runs on the Claude plan (`malm ai-providers add claude-plan`) and creates real SVMs in the key's project.
+  It runs on the Claude plan (`malm ai-providers add claude-plan`, uploaded to the server) and creates real SVMs in the key's project.
 - `mcp-http`: Microsoft Learn MCP, for each agent.
 - `mcp-stdio`: the npm `sequential-thinking` server for each agent and the PyPI `mcp-server-time`
   server for Claude. Both only compute; neither writes to its install directory.

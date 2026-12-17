@@ -1,5 +1,5 @@
 import Fastify, { LogController } from 'fastify';
-import type { ActorPrincipal } from '@malm/contracts';
+import type { ActorPrincipal, SandboxProvider } from '@malm/contracts';
 import type { Database } from './database/connection.ts';
 import type { FastifyInstance, FastifyRequest, FastifyServerOptions } from 'fastify';
 import { checkRuntimeRole } from './database/client.ts';
@@ -59,6 +59,8 @@ type ServerOptions = {
   /** Built-in organization API-key management. */
   builtInApiKeys: OrganizationApiKeys;
   minimumCliVersion?: string;
+  /** Sandbox providers this server does not offer; none when unset. */
+  refusedSandboxProviders?: SandboxProvider[];
   logger?: FastifyServerOptions['logger'];
   telemetry?: ReturnType<typeof createTelemetry>;
   storage?: { store: ReturnType<typeof createObjectStore>; bucket: string };
@@ -66,7 +68,6 @@ type ServerOptions = {
     bucket: string;
     resolveSecrets?: NonNullable<Parameters<typeof publicationRoutes>[2]['resolveSecrets']>;
   };
-  localPlanSecrets?: boolean;
   browserReport?: BrowserReportAccess;
 };
 
@@ -77,6 +78,7 @@ const storageRoutes = (
     withTenant: ReturnType<typeof tenantScope>;
     traceparent: (request: FastifyRequest) => string | undefined;
     principals: RequestContext['principals'];
+    refusedSandboxProviders: SandboxProvider[];
   },
 ) => {
   const { storage, publication } = options;
@@ -123,16 +125,21 @@ const storageRoutes = (
   });
   executionRoutes(publicApi, {
     withTenant,
+    refusedSandboxProviders: routes.refusedSandboxProviders,
     store: storage.store,
     bucket: storage.bucket,
     traceparent,
-    options: { localPlanSecrets: options.localPlanSecrets === true },
   });
-  savedActionRoutes(publicApi, withTenant, { ...storage, traceparent });
+  savedActionRoutes(publicApi, withTenant, {
+    refusedSandboxProviders: routes.refusedSandboxProviders,
+    ...storage,
+    traceparent,
+  });
 };
 
 export const buildServers = async (options: ServerOptions) => {
   const cliVersionGate = minimumCliVersionGate(options.minimumCliVersion);
+  const refusedSandboxProviders = options.refusedSandboxProviders ?? [];
   await checkRuntimeRole(options.pool);
   const telemetry = options.telemetry ?? createTelemetry();
   const context: RequestContext = { started: new WeakMap(), principals: new WeakMap() };
@@ -184,7 +191,10 @@ export const buildServers = async (options: ServerOptions) => {
       };
     },
   });
-  sandboxRoutes(publicApi, withTenant, options.secrets);
+  sandboxRoutes(publicApi, withTenant, {
+    cipher: options.secrets,
+    refused: refusedSandboxProviders,
+  });
   organizationApiKeyRoutes(publicApi, {
     withTenant,
     manage: options.builtInApiKeys,
@@ -202,6 +212,7 @@ export const buildServers = async (options: ServerOptions) => {
     withTenant,
     traceparent: () => telemetry.traceparent(),
     principals,
+    refusedSandboxProviders,
   });
   internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
