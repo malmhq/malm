@@ -63,7 +63,8 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
       async (ctx) => {
         const { organizationId } = ctx.query;
         const role = await membershipRole(database, ctx.context.session.user.id, organizationId);
-        if (!role?.split(',').some((part) => ['owner', 'admin'].includes(part.trim()))) {
+        const roles = role?.split(',').map((part) => part.trim()) ?? [];
+        if (!roles.some((part) => ['owner', 'admin'].includes(part))) {
           throw new APIError('FORBIDDEN', { message: 'Only owners and admins list invitations.' });
         }
         const rows = await database
@@ -82,7 +83,15 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
             ),
           )
           .orderBy(desc(invitation.id));
-        return ctx.json(rows);
+        // An invitation id is its link: only an owner may see one that makes an owner, as in Better Auth's own list.
+        const isOwner = roles.includes('owner');
+        return ctx.json(
+          isOwner
+            ? rows
+            : rows.filter(
+                (row) => !(row.role ?? '').split(',').some((part) => part.trim() === 'owner'),
+              ),
+        );
       },
     ),
   },
