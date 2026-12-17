@@ -105,7 +105,8 @@ ${buttons}
 /**
  * The create-your-organization form for a signed-in person with no organization.
  * The page calls `offerOrganization(show, onCreated)` instead of its "No
- * organization yet" text; it answers false when sign-up is closed.
+ * organization yet" text; it answers false when sign-up is closed or the
+ * person's email is unverified, which the server refuses to create for.
  */
 export const withOrganizationForm = (page: HtmlPage, social: PageSocial | undefined): HtmlPage => {
   if (!social || social.providers.length === 0 || !social.signUpOpen) {
@@ -133,6 +134,7 @@ export const withOrganizationForm = (page: HtmlPage, social: PageSocial | undefi
         var organizationCreated = function () {};
 
         function offerOrganization(showSection, onCreated) {
+          if (!state.user || state.user.emailVerified !== true) return false;
           showSection(createOrganizationSection);
           createOrganizationSection.hidden = false;
           organizationCreated = onCreated;

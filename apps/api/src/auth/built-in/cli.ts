@@ -11,6 +11,7 @@ import {
   refreshTokenBodySchema,
 } from './cli.schema.ts';
 import { CLI_CLIENT_ID, type createCliTokens } from './cli-token.ts';
+import { emailVerified, sessionExists, stillAuthorized } from './access-recheck.ts';
 import { requireMembership } from './membership.ts';
 
 /**
@@ -145,6 +146,22 @@ const approveDevice = (database: AuthDatabase) =>
         status: 'approved',
         organizationId: ctx.body.organizationId,
       });
+      // The login may have ended while the code was being approved; then the approval ends too.
+      const sessionId = ctx.context.session.session.id;
+      if (!(await stillAuthorized(database, userId, (tx) => sessionExists(tx, sessionId)))) {
+        await database
+          .delete(deviceCode)
+          .where(
+            and(
+              eq(deviceCode.user_code, normalizeUserCode(ctx.body.userCode)),
+              eq(deviceCode.user_id, userId),
+            ),
+          );
+        throw new APIError('UNAUTHORIZED', {
+          message: 'Sign in again.',
+          code: 'SESSION_NOT_AUTHORIZED',
+        });
+      }
       return ctx.json({
         user_code: normalizeUserCode(ctx.body.userCode),
         status: 'approved',
@@ -189,7 +206,7 @@ const exchangeDeviceCode = ({ database, tokens }: CliDependencies) =>
     const { claimedDeviceCode, redemptionContext } = await redeemDeviceCode<
       { organizationId?: string },
       undefined,
-      { organizationId: string }
+      { organizationId: string; verifiedAtApproval: boolean }
     >({
       ctx,
       deviceCode: ctx.body.device_code,
@@ -217,13 +234,26 @@ const exchangeDeviceCode = ({ database, tokens }: CliDependencies) =>
           }
           throw error;
         }
-        return { organizationId };
+        return { organizationId, verifiedAtApproval: await emailVerified(database, record.userId) };
       },
     });
     const pair = await tokens.issueFamily({
       userId: claimedDeviceCode.userId,
       organizationId: redemptionContext.organizationId,
     });
+    // A provider link that emptied the account meanwhile flips its email to verified; the
+    // approval came from before that, so the new login ends instead of being handed out.
+    const userId = claimedDeviceCode.userId;
+    if (
+      !(await stillAuthorized(
+        database,
+        userId,
+        async (tx) => (await emailVerified(tx, userId)) === redemptionContext.verifiedAtApproval,
+      ))
+    ) {
+      await tokens.revokeUser(userId);
+      throw badRequest('access_denied', 'Sign in again and approve the device again.');
+    }
     ctx.setHeader('Cache-Control', 'no-store');
     ctx.setHeader('Pragma', 'no-cache');
     return ctx.json(pair);
