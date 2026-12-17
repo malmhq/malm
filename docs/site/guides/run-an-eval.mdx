@@ -66,11 +66,10 @@ your Go subscription, then set `"auth": { "kind": "opencode-go-plan" }`. The sig
 on your OpenCode version:
 
 - 2.x: `opencode auth login opencode`, then choose "OpenCode account".
-- 1.x: `opencode auth login --provider opencode-go`.
+- 1.x: `opencode auth login --provider opencode-go`, then paste a Go API key from the [OpenCode console](https://opencode.ai/docs/go/).
 
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
-subscription. On a sandbox with a header proxy (see [Sandboxes](/reference/sandboxes#plan-logins)),
-only the API key stays out of the agent's reach.
+subscription.
 
 An OpenCode account sign-in must have 30 minutes left (`OPENCODE_GO_PLAN_LOGIN_STALE` otherwise);
 a Go key saved in OpenCode instead has no expiry. The run uses the workspace selected in OpenCode,

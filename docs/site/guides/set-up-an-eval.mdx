@@ -310,7 +310,7 @@ knows only the models built into its OpenCode version, so a newer OpenCode Go mo
 `qwen4-max`, can run its trials and still fail in review or analysis. Set `agents.reviewer` and
 `agents.analyst` to another agent for it; that agent needs its own key or plan login.
 
-`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, set `auth` to `{ "kind": "claude-plan" }`, `{ "kind": "chatgpt-plan" }` or `{ "kind": "opencode-go-plan" }` (an `opencode-go/...` model) instead; see [Plan logins](/guides/run-an-eval#plan-logins).
+`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, set `auth` to `{ "kind": "claude-plan" }`, `{ "kind": "chatgpt-plan" }` or `{ "kind": "opencode-go-plan" }` (an `opencode-go/...` model) instead; a plan agent needs no `env` entry. Remove a leftover model key entry that no `api-key` agent uses, or the dry run blocks. See [Plan logins](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
 `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes a key

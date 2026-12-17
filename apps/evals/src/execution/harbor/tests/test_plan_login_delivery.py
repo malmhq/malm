@@ -2,12 +2,16 @@
 
 import asyncio
 import json
+import os
+import shutil
+import subprocess
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
 
+from harbor.models.agent.context import AgentContext
 from harbor.models.trial.config import AgentConfig
 
 agents_spec = spec_from_file_location('agents', Path(__file__).parent.parent / 'harbor-agents.py')
@@ -209,6 +213,93 @@ class OpenCodePlanTest(unittest.TestCase):
             {'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'},
         )
         for text in (command, json.dumps(agent._opencode_config)):
+            self.assertNotIn(OPENCODE_KEY, text)
+            self.assertNotIn(OPENCODE_WORKSPACE, text)
+
+
+class ShellResult:
+    def __init__(self, completed):
+        self.return_code = completed.returncode
+        # Harbor's Docker environment merges stderr into stdout.
+        self.stdout = completed.stdout
+        self.stderr = None
+
+
+class RealShellEnvironment:
+    """Runs every command through a real `sh -c`; the sandbox paths live under a temp directory."""
+
+    default_user = '1000'
+    prepared_agent_image = True
+
+    def __init__(self, root, version):
+        self.root = Path(root)
+        self.commands = []
+        self.stubs = self.root / 'bin'
+        self.stubs.mkdir(parents=True)
+        self.received = self.root / 'received'
+        stub = self.stubs / 'opencode'
+        stub.write_text(
+            '#!/bin/sh\n'
+            f'if [ "$1" = "--version" ]; then echo {version}; exit 0; fi\n'
+            'echo "$OPENCODE_API_KEY $OPENCODE_GO_WORKSPACE" > "$RECEIVED"\n'
+        )
+        for name, body in (('chown', 'exit 0\n'), ('stdbuf', 'shift; exec "$@"\n')):
+            (self.stubs / name).write_text('#!/bin/sh\n' + body)
+        for tool in self.stubs.iterdir():
+            tool.chmod(0o755)
+        (self.root / 'logs/agent').mkdir(parents=True)
+
+    def host(self, text):
+        return text.replace('/run/malm-plan', str(self.root / 'run/malm-plan')).replace(
+            '/logs/agent', str(self.root / 'logs/agent')
+        )
+
+    async def upload_file(self, source, target):
+        destination = Path(self.host(target))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(source, destination)
+
+    async def exec(self, command, user=None, env=None, cwd=None, timeout_sec=None):
+        self.commands.append(command)
+        shell_env = {
+            'PATH': f'{self.stubs}:{os.environ["PATH"]}',
+            'HOME': str(self.root),
+            'RECEIVED': str(self.received),
+            **(env or {}),
+        }
+        return ShellResult(
+            subprocess.run(
+                ['sh', '-c', self.host(command)],
+                env=shell_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+        )
+
+
+class OpenCodeRealShellTest(unittest.TestCase):
+    def test_setup_then_run_deliver_the_login_through_a_real_shell(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            login = root / 'login'
+            login.write_text(OPENCODE_KEY + '\n' + OPENCODE_WORKSPACE + '\n')
+            login.chmod(0o600)
+            environment = RealShellEnvironment(root / 'sandbox', '1.19.4')
+            agent = agents.PreinstalledOpenCode(
+                logs_dir=root / 'logs',
+                model_name='opencode-go/glm-5',
+                version='1.19.4',
+                mounted_api_key_path='/run/malm-plan/opencode-go/key',
+                plan_login_file=str(login),
+            )
+            asyncio.run(agent.setup(environment))
+            asyncio.run(agent.run('do the task', environment, AgentContext()))
+            received = environment.received.read_text().split()
+            config = (root / 'sandbox/.config/opencode/opencode.json').read_text()
+        self.assertEqual(received, [OPENCODE_KEY, OPENCODE_WORKSPACE])
+        self.assertEqual(
+            json.loads(config)['provider']['opencode-go']['options']['headers'],
+            {'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'},
+        )
+        for text in [config, *environment.commands]:
             self.assertNotIn(OPENCODE_KEY, text)
             self.assertNotIn(OPENCODE_WORKSPACE, text)
 

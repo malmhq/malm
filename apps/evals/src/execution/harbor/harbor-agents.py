@@ -518,6 +518,8 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         self._mounted_api_key_path = mounted_api_key_path
         # Every sandbox uploads this host file.
         self._plan_login_file = plan_login_file
+        # Set once the login is in the sandbox; earlier commands (the version check) must not read it.
+        self._login_uploaded = False
         self._has_workspace = False
         super().__init__(*args, **kwargs)
         auth = self._mcp_http_auth
@@ -539,6 +541,7 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         # Upload the login last: the candidate's install step must never be able to read it.
         if self._plan_login_file is not None and self._mounted_api_key_path is not None:
             await upload_plan_login(environment, self._plan_login_file, self._mounted_api_key_path)
+            self._login_uploaded = True
             # Line 2 is the workspace the sign-in belongs to; the header names the variable, never the value.
             if len(Path(self._plan_login_file).read_text().splitlines()) > 1:
                 self._has_workspace = True
@@ -592,7 +595,7 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         # Let the native client detect real repositories instead.
         if env:
             env = {name: value for name, value in env.items() if name != 'OPENCODE_FAKE_VCS'}
-        if self._mounted_api_key_path is not None:
+        if self._login_uploaded:
             # The key is read from the mounted 0600 file inside the sandbox, so it is in no argv, env or log.
             if self._has_workspace:
                 command = with_mounted_oauth_token(

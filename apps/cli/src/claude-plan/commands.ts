@@ -51,7 +51,7 @@ export const registerClaudePlanCommands = (program: Command, mode: () => OutputM
   program
     .command('ai-providers')
     .description(
-      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json. The OpenCode Go plan needs none either: run opencode auth login opencode and set auth {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent',
+      'Save the plan login that runs agents on the local server. The ChatGPT plan needs no command here: run codex login on this machine and set auth {"kind": "chatgpt-plan"} on a Codex agent in eval.json. The OpenCode Go plan needs none either: run opencode auth login opencode and choose "OpenCode account" (OpenCode 1.x: opencode auth login --provider opencode-go) and set auth {"kind": "opencode-go-plan"} on an opencode-go/... OpenCode agent',
     )
     .command('add')
     .description('Add a plan login')
