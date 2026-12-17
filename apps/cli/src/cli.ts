@@ -27,11 +27,11 @@ const createProgram = () =>
     )
     .option(
       '--api-origin <origin>',
-      'API origin; overrides MALM_API_ORIGIN and the recorded local server; with no record and none given, commands fail',
+      'API origin; overrides MALM_API_ORIGIN, then the server of the last login or the recorded local server, whichever was chosen most recently; with none of them, commands fail',
     )
     .option(
       '--profile <name>',
-      'Saved sign-in name; it never chooses a server. MALM_API_KEY overrides it, but the local server needs --api-origin or MALM_API_ORIGIN to accept that key',
+      'Saved sign-in name; it also keeps the server of its last login. MALM_API_KEY overrides it, but a server chosen only by the last login or the local record needs --api-origin or MALM_API_ORIGIN to accept that key',
       defaultProfile,
     )
     .option('--org <id>', 'Require this organization ID')

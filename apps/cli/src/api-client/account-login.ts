@@ -18,7 +18,7 @@ import {
   whoAmI,
   type SavedAccount,
 } from './saved-account.ts';
-import { localServerProfile } from './origin.ts';
+import { forgetServer, localServerProfile, rememberServer } from './origin.ts';
 import { removeServerApiKey, writeServerApiKey } from '../server/api-key-file.ts';
 
 export const saveAccount = async (
@@ -43,6 +43,7 @@ export const saveAccount = async (
   // The local server never uses the keychain; the CLI reads only its key file.
   if ((await localServerProfile(origin)) !== undefined) {
     await writeServerApiKey(key);
+    await forgetServer(options.profile);
     return { profile, origin, ...identity };
   }
   const { writeCredentialProfile } = await import('../credentials/credentials.ts');
@@ -55,6 +56,7 @@ export const saveAccount = async (
       api_key: key,
     }),
   );
+  await rememberServer(options.profile, origin);
   return { profile, origin, ...identity };
 };
 
@@ -96,7 +98,10 @@ export const loginAccount = async (
   const origin = await selectedOrigin(options);
   // The local server's sign-in is the key file `malm server up` saved: check it, open no browser.
   if ((await localServerProfile(origin)) !== undefined) {
-    return whoAmI(options);
+    const identity = await whoAmI(options);
+    // Signing in to the local server again chooses it over an earlier remote login.
+    await forgetServer(options.profile);
+    return identity;
   }
   const profile = await originProfile(origin, options.profile);
   const name = profileEntryName(origin, profile);
@@ -164,6 +169,7 @@ export const loginAccount = async (
   if (replaced?.schema_version === 3 && replaced.origin === origin) {
     await revokeDeviceTokens(origin, replaced.refresh_token);
   }
+  await rememberServer(options.profile, origin);
   return { profile, origin, ...identity };
 };
 
@@ -186,7 +192,7 @@ export const logoutAccount = async (options: AccountOptions): Promise<LogoutResu
     await import('../credentials/credentials.ts');
   const { withCredentialProfileLock } = await import('../credentials/lock.ts');
   // Under the lock, so a refresh in another process cannot write the pair back after removal.
-  return withCredentialProfileLock(name, async () => {
+  const result: LogoutResult = await withCredentialProfileLock(name, async () => {
     const stored = await readCredentialProfile(name);
     if (stored.status === 'unavailable') {
       throw apiClientError(
@@ -213,4 +219,6 @@ export const logoutAccount = async (options: AccountOptions): Promise<LogoutResu
       server_revocation: revoked ? 'revoked' : 'unconfirmed',
     };
   });
+  await forgetServer(options.profile, origin);
+  return result;
 };

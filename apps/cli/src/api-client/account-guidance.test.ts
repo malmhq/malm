@@ -128,10 +128,15 @@ test('MALM_API_ORIGIN wins over a recorded local server origin', async () => {
     ...userIdentity,
   });
   expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(origin, expect.any(Function), undefined);
-  expect(boundary.save).toHaveBeenCalledExactlyOnceWith(
+  expect(boundary.save.mock.calls.map((call) => call[0])).toStrictEqual([
     profileEntryName(origin, 'local'),
-    expect.any(String),
-  );
+    'server:local',
+  ]);
+  const chosenAt: unknown = expect.any(String);
+  expect(JSON.parse(boundary.save.mock.calls[1]?.[1] ?? '')).toStrictEqual({
+    origin,
+    chosen_at: chosenAt,
+  });
   expect(JSON.parse(boundary.save.mock.calls[0]?.[1] ?? '')).toStrictEqual({
     schema_version: 3,
     origin,
@@ -143,6 +148,7 @@ test('without the record the local profile has no origin and reaches no server',
   vi.stubEnv('MALM_API_KEY', undefined);
   await expect(loadAccount(localOptions)).rejects.toMatchObject({ code: 'ORIGIN_REQUIRED' });
   await expect(logoutAccount(localOptions)).rejects.toMatchObject({ code: 'ORIGIN_REQUIRED' });
-  expect(boundary.credential).not.toHaveBeenCalled();
+  // Only the remembered-server entry is read; no sign-in is.
+  expect(boundary.credential.mock.calls.every(([name]) => name === 'server:local')).toBe(true);
   expect(boundary.identity).not.toHaveBeenCalled();
 });

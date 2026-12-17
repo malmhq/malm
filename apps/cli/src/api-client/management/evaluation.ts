@@ -8,7 +8,7 @@ import { setupOperationSchema, evalLockSchema } from '../evals/setup/setup.schem
 import { evalLockPath, evalPendingPath, applySecretPins } from '../evals/setup/lock.ts';
 import { accountOptionsSchema } from '../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../account.ts';
-import { chosenLocalServerOrigin, readyLocalServerOrigin, resolveApiOrigin } from '../origin.ts';
+import { impliedServerOrigin, readyLocalServerOrigin, resolveApiOrigin } from '../origin.ts';
 import { blockedStep, readyStep, type SetupStepState } from './evaluation-step.ts';
 
 type Config = z.infer<typeof evaluationSetupConfigSchema>;
@@ -96,6 +96,7 @@ const namedOrigin = async (account: AccountScope) => {
   }
   return resolveApiOrigin({
     apiOrigin: named,
+    profile: account.profile ?? 'default',
     allowLoopbackHttp: account.allowLoopbackHttp ?? false,
   }).catch(() => named);
 };
@@ -117,11 +118,11 @@ const selectRetained = async (
             .map((c) => c.origin),
         ),
       ];
-  // Retained origins win over the local server; with none or several, the local record decides
-  // and must be usable (or absent), as in resolveApiOrigin. A single retained origin never reads it.
+  // Retained origins win over the implied server; with none or several, the last login or the
+  // local record decides and must be usable (or absent), as in resolveApiOrigin. A single retained origin never reads it.
   const localOrigin =
     explicitOrigin === undefined && namedOrigins.length !== 1
-      ? await chosenLocalServerOrigin()
+      ? (await impliedServerOrigin(profileFor(account, pendingOperation)))?.origin
       : await readyLocalServerOrigin();
   const requestedOrigin = explicitOrigin ?? pickOrigin(namedOrigins, localOrigin, configName);
   // Match only this configuration: the basename must agree, and any origin or

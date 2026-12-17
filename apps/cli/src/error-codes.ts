@@ -88,6 +88,7 @@ export const cliErrorCodes = {
   JUDGING_UNCERTAIN: 'The API may have accepted judging; do not create a replacement request.',
   KEY_INVALID: 'The organization API key is missing or invalid.',
   KEY_LOCAL_SERVER: 'The environment API key was not sent to the recorded local server.',
+  KEY_LOGIN_SERVER: 'The environment API key was not sent to the server of the last login.',
   LIST_OPTIONS_INVALID: 'The evaluation-list options are invalid.',
   LOCAL_FILE_CHANGED: 'The local file changed while it was read.',
   LOCAL_FILE_MISSING: 'The selected local JSON file does not exist.',
