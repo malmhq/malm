@@ -22,6 +22,12 @@ Names start with the agent; the driver reads it from the name and expects a pass
 - CLI: npm `semver`, PyPI `sqlite-utils`, an uploaded script (`claude-cli-local`) and a downloaded `jq`
   with its SHA-256 (`claude-cli-download`). The jq URL is the arm64 build, so run on an arm64 host or
   change the URL and checksum.
+- `claude-cli-slashinfra`: the `si` CLI of SlashInfra (a pinned release binary, Linux x64 for the
+  sandbox providers; on an arm64 Docker host swap in the `si-linux-arm64` URL and checksum) with three
+  scenarios: run code with `si exec`, run a 60 second job with `si job`, and share a page with
+  `si port open --public`. Each deletes its SVM. It sets `SI_API_KEY` from a trial secret, so add one
+  first: `malm secrets add slashinfra-trial --use trial --destination https://auth.slashinfra.com --from-env SI_API_KEY`.
+  It runs on the Claude plan (`malm ai-providers add claude-plan`) and creates real SVMs in the key's project.
 - `mcp-http`: Microsoft Learn MCP, for each agent.
 - `mcp-stdio`: the npm `sequential-thinking` server for each agent and the PyPI `mcp-server-time`
   server for Claude. Both only compute; neither writes to its install directory.

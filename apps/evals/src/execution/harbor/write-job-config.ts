@@ -14,7 +14,7 @@ import { writeComposeFiles } from './trial-compose.ts';
 import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schema.ts';
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
-import { setupEnvironmentNames } from '../../preparation/install/install-plan.ts';
+import { setupEnvironmentCarriers } from '../../preparation/install/install-plan.ts';
 import { requireCliRecorderRuntime } from '../../preparation/runtime/cli-recorder.ts';
 import { sandboxEnvironmentDefinition } from '../../preparation/runtime/build-image.ts';
 import { configureEvaluationPlugin } from '../../agents/configure-plugin.ts';
@@ -62,12 +62,12 @@ const planBlockedEnvNames = (plans: PlanAuth[]) =>
  */
 const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 
-/** The trial's own secret names: never an agent, model or plan-blocked variable. */
-const trialSecretNames = (input: WriteJobInput) =>
-  setupEnvironmentNames(input.config, [
-    ...(input.modelCredentials?.map((binding) => binding.credential_env) ?? []),
-    ...planBlockedEnvNames(evalAgentPlans(input.config.agents.trials)),
-  ]);
+/** The trial's own secrets, never an agent's key or a plan-blocked variable, each with its carrier. */
+const trialSecretCarriers = (input: WriteJobInput) =>
+  setupEnvironmentCarriers(
+    input.config,
+    planBlockedEnvNames(evalAgentPlans(input.config.agents.trials)),
+  );
 
 /** The candidate install every configured agent carries, when the candidate has one. */
 const installKwarg = (input: WriteJobInput, installScriptPath: string) =>
@@ -78,8 +78,8 @@ const installKwarg = (input: WriteJobInput, installScriptPath: string) =>
           source: upload.source,
           target: upload.target,
         })),
-        // The trial's own secrets reach setup; model and sandbox secrets never do.
-        env_names: trialSecretNames(input),
+        // The trial's own secrets reach setup, each read from its carrier; model and sandbox secrets never do.
+        env_carriers: trialSecretCarriers(input),
         records_cli: input.candidate.install.commands.length > 0,
       }
     : undefined;
@@ -133,9 +133,9 @@ const forwarderRoute = (input: WriteJobInput): MccpRoute | undefined => {
   );
 };
 
-/** Names only: each value reaches the trial through its selected credentials. */
+/** Names only: each value reaches the trial from its carrier in the launcher. */
 const candidateEnvironment = (input: WriteJobInput) =>
-  Object.fromEntries(trialSecretNames(input).map((name) => [name, `\${${name}:?}`]));
+  Object.fromEntries(Object.entries(trialSecretCarriers(input)).map(([n, c]) => [n, `\${${c}:?}`]));
 
 const annotateAgents = (
   agents: ReturnType<typeof configuredAgents>,

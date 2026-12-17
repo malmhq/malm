@@ -12,6 +12,9 @@ const load = async (name: string) => {
   expect.assert(isJsonObject(raw));
   return evaluationSetupConfigSchema.parse(raw);
 };
+const slashinfra = 'claude-cli-slashinfra';
+// The SlashInfra canary runs three scenarios and sets SI_API_KEY from a trial secret, as its CLI reads it.
+const scenarioCount = (name: string) => (name === slashinfra ? 3 : 1);
 const configs = await Promise.all(names.map(async (name) => ({ name, config: await load(name) })));
 
 test.each(configs)('$name is a valid hosted configuration with one trial', ({ name, config }) => {
@@ -20,13 +23,13 @@ test.each(configs)('$name is a valid hosted configuration with one trial', ({ na
   ).toBeDefined();
   expect(config.agents.trials).toHaveLength(1);
   expect(config.agents.trials[0]?.kind, name).toBe(name.split('-')[0]);
-  expect(config.scenarios).toHaveLength(1);
+  expect(config.scenarios).toHaveLength(scenarioCount(name));
   expect(config.settings).toStrictEqual({ concurrency: 1, repetitions: 1 });
   if (config.source?.kind === 'local') {
     expect(existsSync(`${root}/${name}/${config.source.path}`)).toBe(true);
   }
   for (const value of Object.values(config.env ?? {})) {
-    expect('from_env' in value).toBe(true);
+    expect('from_env' in value || (name === slashinfra && 'secret' in value)).toBe(true);
   }
   expect(JSON.stringify(config)).not.toMatch(/\/private\/|\/Users\/|@[a-z-]+\.(test|com)\b/u);
 });

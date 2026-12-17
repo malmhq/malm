@@ -3,7 +3,7 @@ import { EvaluationError, type FailureDetail } from '../../execution/errors.ts';
 import { preparationErrors } from '../errors.ts';
 import { InvariantError } from '@malm/contracts';
 import { createHash } from 'node:crypto';
-import { executableName } from '@malm/eval-contracts';
+import { executableName, trialEnvCarrier } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { projectLines } from './build-lines.ts';
 import { npmIsolationFlags } from './npm-isolation.ts';
@@ -32,6 +32,18 @@ export const setupEnvironmentNames = (
     )
     .map(([name]) => name);
 };
+
+/** Each setup name with the launcher variable that carries its value. */
+export const setupEnvironmentCarriers = (
+  config: Pick<EvalConfig, 'env' | 'agents'>,
+  excludedHostVariables: readonly string[] = [],
+) =>
+  Object.fromEntries(
+    setupEnvironmentNames(config, excludedHostVariables).map((name) => [
+      name,
+      trialEnvCarrier(name),
+    ]),
+  );
 
 /** Commands the recorder wraps once every setup step has finished. */ export const recordedCommands =
   (config: Pick<EvalConfig, 'interface'>, command?: string): string[] => {
