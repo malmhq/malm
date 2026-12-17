@@ -12,7 +12,7 @@ sidebarTitle: 'Concepts'
 | **Requirement**  | An automatic check on recorded evidence, such as "ran `example init` with exit code 0".                                                            |
 | **Expectation**  | A plain-language check that a separate AI reviewer grades, such as "the answer names the month".                                                   |
 | **Execution**    | One run of an eval. It freezes the config, so later edits don't change it. Each one has an execution ID.                                           |
-| **Trial**        | One scenario, done by one agent and model, once. 5 scenarios × 2 models = 10 trials. Each trial runs in its own sandbox.                           |
+| **Trial**        | One scenario, done by one agent and model, once. 5 scenarios × 2 models × 1 repetition = 10 trials. Each trial runs in its own sandbox.            |
 | **Grade**        | The pass, fail or ungradable result for a trial, decided from recorded evidence only.                                                              |
 | **Report**       | The HTML page with every trial's result, the evidence and the reviewer's notes.                                                                    |
 | **Insights**     | An AI analysis of a finished execution, started by itself after the report: what went wrong and what to try.                                       |

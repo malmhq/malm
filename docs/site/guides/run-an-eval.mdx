@@ -19,9 +19,9 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    Shows the trial count and anything blocking. Starts nothing. A missing model secret for an
-    `api-key` agent (`SANDBOX_MODEL_SECRET_MISSING`) or a model key that is not a Secret blocks the
-    preview itself, so it fails before you submit.
+    Shows the trial count, or stops at the first blocker. Starts nothing. A missing model secret for
+    an `api-key` agent (`SANDBOX_MODEL_SECRET_MISSING`) or a `from_env` value that is not an agent's
+    model key blocks the preview itself, so it fails before you submit.
 
     An `api-key` agent needs the organization's `model` secret named after its model provider; add it
     with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes
@@ -102,20 +102,22 @@ A credential `eval.json` names but this machine or organization has not saved fa
 
 ## Options
 
-| Command or option           | What it does                                         |
-| --------------------------- | ---------------------------------------------------- |
-| `--trial <id>`              | Run only this trial. Repeat for more.                |
-| `--receipt <file>`          | Save a private receipt of the request.               |
-| `--resume <file>`           | Retry a request whose answer was lost.               |
-| `malm execution show ...`   | Check once without waiting; add `--watch` to follow. |
-| `malm execution trials ...` | List trials.                                         |
-| `malm execution cancel ...` | Stop the execution.                                  |
-| `malm execution grade ...`  | Grade saved evidence again, without rerunning tasks. |
-| `malm execution rerun ...`  | Rerun selected trials as new attempts.               |
+| Command or option           | What it does                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `--trial <id>`              | Run only this trial. Repeat for more.                                                                |
+| `--receipt <file>`          | Save the receipt here. One is always saved, by default in `~/.malm/receipts/submissions/`.           |
+| `--resume <file>`           | Retry a request whose answer was lost. Can't be combined with `--receipt`, `--dry-run` or `--trial`. |
+| `malm execution show ...`   | Check once without waiting; add `--watch` to follow.                                                 |
+| `malm execution trials ...` | List trials.                                                                                         |
+| `malm execution cancel ...` | Stop the execution.                                                                                  |
+| `malm execution grade ...`  | Grade saved evidence again, without rerunning tasks.                                                 |
+| `malm execution review ...` | Review unresolved expectations, without rerunning tasks.                                             |
+| `malm execution render ...` | Make the report again from saved grades.                                                             |
+| `malm execution rerun ...`  | Rerun selected trials as new attempts.                                                               |
 
 <Warning>
-  If `execute` fails with no clear answer, don't start again. Retry with `--resume` and the receipt,
-  so the eval doesn't run twice.
+  If `execute` fails with no clear answer, don't start again. The error prints the `--resume`
+  command to run. It uses the receipt, so the eval doesn't run twice.
 </Warning>
 
 ## Common problems

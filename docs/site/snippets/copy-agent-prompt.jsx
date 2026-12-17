@@ -14,7 +14,7 @@ Part 1: install
 1. Check that docker works, that node is 22.14 or newer, and that Docker has at least 6 GiB of memory. If not, tell me what to fix and stop.
 2. Run \`malm server status\`. If malm is missing, or it rejects the command (an old CLI without server commands): run: npm install -g @malmhq/malm
 3. Run \`malm server status\`. If a server is running and reachable, skip to Part 2.
-4. Give me \`malm server up\` to run in MY OWN terminal, from any folder. It needs no flags and asks nothing. It prints the password for the web UI once; do not run it yourself, because its output contains that password. While it runs, start Part 2; wait for me to say it is done before step 5. If the AppArmor profiles are needed, it loads them itself.
+4. Give me \`malm server up\` to run in MY OWN terminal, from any folder. It needs no flags and asks nothing. It prints the password for the web UI once; do not run it yourself, because its output contains that password. While it runs, start Part 2; wait for me to say it is done before step 5.
 5. When I confirm, run \`malm server status\` and check the API is reachable. The CLI has its API key already; there is no sign-in.
 
 Part 2: interview me, then write the eval

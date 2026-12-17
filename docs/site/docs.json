@@ -29,7 +29,7 @@
       "To use a Claude, ChatGPT or OpenCode Go plan instead of an API key: the user runs `malm ai-providers add claude-plan` for Claude, `malm ai-providers add chatgpt-plan` for ChatGPT or `malm ai-providers add opencode-go-plan` for OpenCode Go (in their own terminal; it needs OpenCode installed, and OpenCode 1.x asks for a Go API key from the OpenCode console instead), which uploads the login to the selected server (a ChatGPT login lasts about 10 days). Then set the agent `auth` kind to `opencode-go-plan` on an `opencode-go/...` model. `malm ai-providers` is current, not removed. A plan login is delivered into any sandbox, so the agent can read it; `--dry-run` warns.",
       "Sign-in happens in the user's browser: show the `Open <url> and enter code <code>.` line, then wait. Never ask for or handle passwords, API keys, tokens or links.",
       "Never put credentials in `eval.json`, prompts, files or chat.",
-      "Use `--json` and follow each result's `next_action`. Look up error codes at https://docs.malmhq.com/reference/error-codes.",
+      "Use `--json` and follow `next_action` when a result has one, otherwise `next`. Look up error codes at https://docs.malmhq.com/reference/error-codes.",
       "Preview with `--dry-run`. Start a real run or delete anything only after the user says yes.",
       "If a step is missing, say so and link the page instead of guessing."
     ]
