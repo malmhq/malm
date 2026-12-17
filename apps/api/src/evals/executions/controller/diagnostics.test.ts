@@ -46,10 +46,3 @@ test('a launch failure keeps a stable code and one bounded control-stripped caus
     next: 'Inspect the controller diagnostic receipt for this trial, fix the named cause, then retry the execution.',
   });
 });
-
-test('a flag such as LOCAL_PLAN_SECRETS=1 does not redact every digit in a diagnostic', () => {
-  const config = { ...configFor(root), LOCAL_PLAN_SECRETS: '1' as const };
-  expect(describeControllerFailure(config, new Error('main.js:16492 failed')).message).toBe(
-    'main.js:16492 failed',
-  );
-});

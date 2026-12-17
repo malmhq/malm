@@ -89,7 +89,6 @@ export class ControllerOperationError extends Error {
 export const unrecoverableControllerCodes = [
   'CONTROLLER_RELEASE_MISSING',
   'CONTROLLER_REVIEWER_IMAGE_MISSING',
-  'TRIAL_PLAN_SECRET_INVALID',
   'TRIAL_PLAN_SECRET_MISSING',
 ] as const;
 
@@ -117,7 +116,7 @@ export class ControllerLaunchSkippedError extends ControllerOperationError {
 /** Every configured value that must never reach a durable failure message. */
 export const controllerSecretValues = (config: ExecutionControllerConfig) =>
   Object.entries(config).flatMap(([key, value]) => {
-    // A short value is a flag such as LOCAL_PLAN_SECRETS=1; redacting it would blank every "1".
+    // A short value is a flag such as a 0/1 switch; redacting it would blank every "1".
     if (
       typeof value !== 'string' ||
       value.length < 4 ||
@@ -153,9 +152,7 @@ const nextSteps: Record<string, string> = {
   SANDBOX_PROVIDER_UNREACHABLE:
     'Retry the execution; if the provider stays unreachable, keep the sandbox identity and check the provider’s status before releasing its evidence.',
   TRIAL_PLAN_SECRET_MISSING:
-    'Submit the evaluation again with malm eval execute so the CLI writes this execution’s plan login, or add a model secret with malm secrets add <provider> --use model and run on an API key.',
-  TRIAL_PLAN_SECRET_INVALID:
-    'Check that the saved plan login is a readable file owned by this user with mode 0600, then submit the evaluation again.',
+    'Run malm ai-providers add <plan> to save the plan login, then retry the execution.',
 };
 
 const nextStepFallbacks: [string, string][] = [

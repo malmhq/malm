@@ -57,7 +57,9 @@ const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) => {
   return plan
     ? await stagePlanLogin({
         plan,
-        executionId: site.run.scope.execution_id,
+        pool: site.run.pool,
+        keysFile: site.run.runtime.SECRET_KEYS_FILE,
+        orgId: site.run.scope.org_id,
         directory: planLoginDirectory(site.directory),
       })
     : undefined;

@@ -4,7 +4,12 @@ import { planLoginSecrets } from '@malm/contracts';
 import type { Database } from '../../../../database/connection.ts';
 import type { ControllerScope, PlanAuth } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { deliveredPlanLogin, planLoginDirectory, removePlanLogin } from '../plan-login.ts';
+import {
+  deliveredPlanLogin,
+  planLoginDirectory,
+  removePlanLogin,
+  type PlanLoginSource,
+} from '../plan-login.ts';
 import { prepareProviderRuntime, recordDeliveredModelKey } from './provider-runtime.ts';
 import type { RuntimeMember } from './members.ts';
 
@@ -37,7 +42,7 @@ export const prepareRuntimeCredentials = async ({
   });
   const planLogins = await deliverPlanLogins({
     plans,
-    executionId: scope.execution_id,
+    source: { pool, keysFile: config.SECRET_KEYS_FILE, orgId: scope.org_id },
     root: member.root,
     launchSecretValues,
   });
@@ -47,12 +52,12 @@ export const prepareRuntimeCredentials = async ({
 /** Stage each plan login the sandboxes receive, and register it for redaction by value. */
 export const deliverPlanLogins = async ({
   plans,
-  executionId,
+  source,
   root,
   launchSecretValues,
 }: {
   plans: PlanAuth[];
-  executionId: string;
+  source: PlanLoginSource;
   root: string;
   launchSecretValues: string[];
 }) => {
@@ -60,7 +65,7 @@ export const deliverPlanLogins = async ({
   for (const plan of plans) {
     const login = await deliveredPlanLogin({
       plan,
-      executionId,
+      ...source,
       directory: planLoginDirectory(root),
     });
     // The sandbox's agent can read the login. Launch failures redact it here, and capture and

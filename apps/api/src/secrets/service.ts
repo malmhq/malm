@@ -1,5 +1,6 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { requirePlanShape } from './plan-secret.ts';
 import type { Transaction } from '../database/connection.ts';
 import {
   ApiError,
@@ -147,6 +148,7 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
   validateValue(input.auth, input.value);
   validateSandboxValue(input.use, input.value);
   requireDestinations(input);
+  requirePlanShape(input);
   requireResourceInScope(input);
   const id = input.id ?? newId();
   const [existing] = await db
