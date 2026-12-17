@@ -108,8 +108,7 @@ like every other secret.
 
 ## Providers Malm does not offer yet
 
-Harbor 0.22.0 has drivers for these, but Malm's generic driver cannot start them
-today. Each is tracked in [issue 491](https://github.com/malmhq/malm/issues/491).
+Malm does not offer these providers yet. Each entry says why and links its issue where there is one.
 
 - `gke`, `ack` and `ec2`: the driver's constructor needs required arguments (cluster, namespace, cloud credentials, instance settings) that a provider profile cannot pass.
 - `openshift`: it authenticates through an `oc login` session, and no environment variable carries that.

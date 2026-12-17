@@ -29,7 +29,8 @@ test('a provider that takes no secret holds none, even when a stored secret woul
   expect(secretHolder(e2b, stored, selectedE2b)).toStrictEqual(stored[0]);
 });
 
-test('a plain secret selected for e2b is not the holder of another single-credential provider', () => {
+test('a plain secret selected for another provider is not the holder of e2b', () => {
   const stored = [{ name: 'e2b', text: 'e2b_key' }];
-  expect(secretHolder(sandboxProfile('modal'), stored, selectedE2b)).toBeUndefined();
+  const selectedSlashinfra = { provider: 'slashinfra', secret: 'e2b' };
+  expect(secretHolder(e2b, stored, selectedSlashinfra)).toBeUndefined();
 });
