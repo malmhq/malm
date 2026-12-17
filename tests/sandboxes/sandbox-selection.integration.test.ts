@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID as uuid } from 'node:crypto';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
-import { jsonObjectSchema, sandboxSettingsSchema } from '@malm/contracts';
+import { sql } from 'drizzle-orm';
+import { jsonObjectSchema, sandboxProviderNames, sandboxSettingsSchema } from '@malm/contracts';
+import {
+  readSandboxSelection,
+  requireOfferedSandbox,
+} from '../../apps/api/src/sandboxes/service.ts';
 import { createCli } from '../../apps/cli/src/cli.ts';
 import { printError } from '../../apps/cli/src/presentation.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
@@ -171,3 +176,51 @@ test.skipIf(!dbUrl)('another organization cannot choose a secret by name', async
     data: { selection: { provider: 'docker', secret: null } },
   });
 });
+
+/** The organization saved `vercel` while an older version offered it. */
+const saveRemovedSandbox = async () => {
+  await fixture().db.execute(
+    sql`INSERT INTO malm.sandbox_selections (org_id, provider) VALUES (${orgA}::uuid, 'vercel')
+      ON CONFLICT (org_id) DO UPDATE SET provider = 'vercel', secret_id = NULL`,
+  );
+};
+
+const offered = sandboxProviderNames.join('|');
+
+test.skipIf(!dbUrl)(
+  'a removed saved sandbox is listed, and using an offered one replaces it',
+  async () => {
+    await saveRemovedSandbox();
+    const listed = await malm(['sandboxes', 'list']);
+    expect(listed.cli).toMatchObject({ ok: true, data: { selection: { provider: 'vercel' } } });
+    expect(sandboxSettingsSchema.parse(listed.cli['data']).providers).toHaveLength(
+      sandboxProviderNames.length,
+    );
+    expect((await malm(['sandboxes', 'show', 'docker'])).cli).toMatchObject({ ok: true });
+
+    const chosen = await malm(['sandboxes', 'use', 'docker']);
+    expect(chosen.cli).toMatchObject({ ok: true, data: { selection: { provider: 'docker' } } });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'a removed saved sandbox fails every other use with the offered names',
+  async () => {
+    await saveRemovedSandbox();
+    const expected = {
+      status: 409,
+      code: 'SANDBOX_PROVIDER_REFUSED',
+      message: 'The saved sandbox vercel is no longer supported.',
+      hint: `Run malm sandboxes use <${offered}>.`,
+    };
+    await expect(
+      requireOfferedSandbox(fixture().db, { orgId: orgA, refused: [] }),
+    ).rejects.toMatchObject(expected);
+    await expect(readSandboxSelection(fixture().db, orgA)).rejects.toMatchObject(expected);
+    // The saved row stays: nothing fell back to Docker.
+    const rows = await fixture().db.execute(
+      sql`SELECT provider FROM malm.sandbox_selections WHERE org_id = ${orgA}::uuid`,
+    );
+    expect(rows.rows).toStrictEqual([{ provider: 'vercel' }]);
+  },
+);

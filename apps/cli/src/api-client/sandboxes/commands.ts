@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import {
+  isSandboxProvider,
   sandboxProviderList,
   sandboxProviderNames,
   sandboxProvidersWhere,
@@ -128,15 +129,17 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
       const account = await loadAccount(accountOptions());
       const result = await listSandboxes(account);
       const selected = result.selection.provider;
-      const warnings = sandboxFactWarnings(selected, true);
+      const warnings = isSandboxProvider(selected) ? sandboxFactWarnings(selected, true) : [];
       printResult(result, mode(), {
         title: 'Sandbox',
         fields: [
           [
             'Selected',
-            result.selection.secret === null
-              ? selected
-              : `${selected} · secret ${result.selection.secret}`,
+            [
+              selected,
+              ...(isSandboxProvider(selected) ? [] : ['no longer supported']),
+              ...(result.selection.secret === null ? [] : [`secret ${result.selection.secret}`]),
+            ].join(' · '),
           ],
           ...result.providers.map((info) => [info.name, readiness(info)] as const),
           ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
@@ -209,7 +212,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
       if (result.selection.secret !== null) {
         fields.push(['Secret', result.selection.secret]);
       }
-      const warnings = sandboxFactWarnings(result.selection.provider, true);
+      const warnings = sandboxFactWarnings(info.name, true);
       if (warnings.length > 0) {
         fields.push(['Warning', warnings.join(' ')]);
       }

@@ -6,7 +6,6 @@ import {
   sandboxProviderNames,
   type SandboxProfile,
   type SandboxProviderInfo,
-  sandboxProviderSchema,
   sandboxSettingsSchema,
   dockerSandboxProvider,
   isLocalSandbox,
@@ -26,23 +25,30 @@ import { readCredentialsPayload, type SecretCipher } from '../secrets/encryption
 import { secretNotFound } from '../secrets/oauth-errors.ts';
 
 /**
- * The organization's sandbox. It is `docker` when nothing is stored. The secret is its name and
- * may have been disabled since it was chosen; a caller that uses it must check.
+ * The organization's saved sandbox, as stored. It is `docker` when nothing is stored. The provider
+ * may be one this version no longer offers, and the secret may have been disabled since it was
+ * chosen; a caller that uses either must check.
  */
-export const readSandboxSelection = async (
-  db: Transaction | Database,
-  orgId: string,
-): Promise<SandboxSelection> => {
+export const readSavedSandbox = async (db: Transaction | Database, orgId: string) => {
   const [row] = await db
     .select({ provider: sandboxSelections.provider, secret: secrets.name })
     .from(sandboxSelections)
     .leftJoin(secrets, and(eq(secrets.id, sandboxSelections.secret_id), eq(secrets.org_id, orgId)))
     .where(eq(sandboxSelections.org_id, orgId));
-  const provider = row ? sandboxProviderSchema.parse(row.provider) : dockerSandboxProvider;
-  return {
-    provider,
-    secret: isLocalSandbox(provider) ? null : (row?.secret ?? null),
-  };
+  const provider = row?.provider ?? dockerSandboxProvider;
+  return { provider, secret: isLocalSandbox(provider) ? null : (row?.secret ?? null) };
+};
+
+/** The organization's sandbox; throws the refusal when the saved provider is no longer offered. */
+export const readSandboxSelection = async (
+  db: Transaction | Database,
+  orgId: string,
+): Promise<SandboxSelection> => {
+  const saved = await readSavedSandbox(db, orgId);
+  if (!isSandboxProvider(saved.provider)) {
+    throw new ApiError({ status: 409, ...sandboxBlocker(saved.provider, []) });
+  }
+  return { provider: saved.provider, secret: saved.secret };
 };
 
 /** The one variable a plain value holds: a single-credential provider's, if the value has its shape. */
@@ -132,7 +138,7 @@ export const sandboxSettings = async (
   orgId: string,
   cipher: SecretCipher | undefined,
 ): Promise<SandboxSettings> => {
-  const selection = await readSandboxSelection(db, orgId);
+  const selection = await readSavedSandbox(db, orgId);
   const candidates = cipher ? await sandboxSecretTexts(db, orgId, cipher) : [];
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
@@ -166,19 +172,24 @@ export const sandboxSettings = async (
 };
 
 /**
- * The one refusal for a provider this server does not offer, as the error a selection throws and
- * the blocker a preview or submission reports. `undefined` when the provider is offered.
+ * The one refusal for a provider this server does not offer: a saved name this version no longer
+ * knows, or a provider the operator refused.
  */
-export const refusedSandboxBlocker = (
-  provider: SandboxProvider,
-  refused: readonly SandboxProvider[],
-) =>
-  refused.includes(provider)
-    ? {
-        code: 'SANDBOX_PROVIDER_REFUSED' as const,
-        message: `This server does not offer the ${provider} sandbox.`,
-        hint: `Run malm sandboxes use <${sandboxProviderNames.filter((name) => !refused.includes(name)).join('|')}>.`,
-      }
+const sandboxBlocker = (provider: string, refused: readonly SandboxProvider[]) => ({
+  code: 'SANDBOX_PROVIDER_REFUSED' as const,
+  message: isSandboxProvider(provider)
+    ? `This server does not offer the ${provider} sandbox.`
+    : `The saved sandbox ${provider} is no longer supported.`,
+  hint: `Run malm sandboxes use <${sandboxProviderNames.filter((name) => !refused.includes(name)).join('|')}>.`,
+});
+
+/**
+ * The refusal as the error a selection throws and the blocker a preview or submission reports.
+ * `undefined` when the provider is offered.
+ */
+export const refusedSandboxBlocker = (provider: string, refused: readonly SandboxProvider[]) =>
+  !isSandboxProvider(provider) || refused.includes(provider)
+    ? sandboxBlocker(provider, refused)
     : undefined;
 
 /** Throw the refusal when this server does not offer the organization's effective provider. */
@@ -186,7 +197,7 @@ export const requireOfferedSandbox = async (
   db: Transaction | Database,
   { orgId, refused }: { orgId: string; refused: readonly SandboxProvider[] },
 ) => {
-  const blocker = refusedSandboxBlocker((await readSandboxSelection(db, orgId)).provider, refused);
+  const blocker = refusedSandboxBlocker((await readSavedSandbox(db, orgId)).provider, refused);
   if (blocker) {
     throw new ApiError({ status: 409, ...blocker });
   }

@@ -84,7 +84,9 @@ Which kind a sandbox is comes from one setting per organization.
 the provider's API key, referencing `secrets (org_id, id)`. No row means
 `docker`, Harbor's local environment. `readSandboxSelection` in
 `apps/api/src/sandboxes/service.ts` is the one reader for the controller; the
-API checks the provider name and the secret's use on write.
+API checks the provider name and the secret's use on write. A saved provider this
+version no longer offers stays in the row; `readSandboxSelection` refuses it with
+`SANDBOX_PROVIDER_REFUSED` and never falls back to `docker`.
 
 ## Migrations
 

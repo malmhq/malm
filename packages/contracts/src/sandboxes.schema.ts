@@ -42,7 +42,8 @@ export type SandboxProviderInfo = z.infer<typeof sandboxProviderInfoSchema>;
 
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettingsSchema = z.strictObject({
-  selection: sandboxSelectionSchema,
+  /** The saved choice; its provider is a plain string because a version may no longer offer it. */
+  selection: z.strictObject({ provider: z.string(), secret: secretNameSchema.nullable() }),
   providers: z.array(sandboxProviderInfoSchema),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;

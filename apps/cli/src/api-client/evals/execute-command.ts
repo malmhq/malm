@@ -1,3 +1,4 @@
+import { isSandboxProvider } from '@malm/contracts';
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
@@ -28,10 +29,14 @@ export const sandboxWarnings = async (
   modelKey: boolean,
 ): Promise<string[]> => {
   try {
-    const settings = await listSandboxes(await loadAccount(accountOptions));
+    const { provider } = (await listSandboxes(await loadAccount(accountOptions))).selection;
+    // A saved sandbox this version no longer offers has no facts; the server refuses the submit with the reason.
+    if (!isSandboxProvider(provider)) {
+      return [];
+    }
     return [
-      ...sandboxFactWarnings(settings.selection.provider, modelKey),
-      planLoginInSandboxWarning(settings.selection.provider, plans),
+      ...sandboxFactWarnings(provider, modelKey),
+      planLoginInSandboxWarning(provider, plans),
     ].filter((value): value is string => value !== null);
   } catch (error) {
     if (error instanceof CliError) {
