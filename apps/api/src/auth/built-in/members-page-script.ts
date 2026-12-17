@@ -14,6 +14,7 @@ export const membersScript = `        var signedOutSection = document.getElement
         var invitationsError = document.getElementById('invitations-error');
         var signOutButton = document.getElementById('sign-out-button');
         var noOrganizationSignOut = document.getElementById('no-organization-sign-out');
+        var nextStepsSection = null;
         var state = {
           user: null,
           organizations: [],
@@ -39,6 +40,23 @@ export const membersScript = `        var signedOutSection = document.getElement
           });
           if (section === signedOutSection) signedOutHeading.focus();
           if (section === noOrganizationSection) noOrganizationHeading.focus();
+        }
+
+        // With open sign-up the page offers to create the person's organization first.
+        function showNoOrganization() {
+          if (
+            typeof offerOrganization === 'function' &&
+            offerOrganization(show, function () {
+              if (nextStepsSection) {
+                nextStepsSection.hidden = false;
+                nextStepsSection.querySelector('h2').focus();
+              }
+              begin();
+            })
+          ) {
+            return;
+          }
+          show(noOrganizationSection);
         }
 
         function rolesOf(role) {
@@ -86,7 +104,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           }
           if (bodyCode(result) === 'ORG_NOT_SELECTED') {
             setStatus(prefix + messages.noOrganization, 'error');
-            show(noOrganizationSection);
+            showNoOrganization();
             return;
           }
           setStatus(prefix + (bodyMessage(result) || messages.generic), 'error');
@@ -258,7 +276,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           }
           if (result.body.length === 0) {
             setStatus('', '');
-            show(noOrganizationSection);
+            showNoOrganization();
             return;
           }
           state.organizations = result.body;

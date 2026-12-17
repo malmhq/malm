@@ -90,3 +90,28 @@ test('TRUSTED_PROXY is a list of IPs or CIDR ranges, empty by default', () => {
     expect(proxy(bad).success).toBe(false);
   }
 });
+
+test('Google and GitHub sign-in are optional, and each pair is set together or not at all', () => {
+  const unset = apiConfigSchema.parse(base);
+  expect({
+    google: unset.GOOGLE_CLIENT_ID,
+    github: unset.GITHUB_CLIENT_ID,
+    signUpOpen: unset.SIGN_UP_OPEN,
+  }).toStrictEqual({ google: undefined, github: undefined, signUpOpen: '0' });
+  expect(
+    apiConfigSchema.safeParse({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' })
+      .success,
+  ).toBe(true);
+  expect(
+    apiConfigSchema.safeParse({ ...base, GITHUB_CLIENT_ID: '', GITHUB_CLIENT_SECRET: '' }).success,
+  ).toBe(true);
+  for (const [set, missing] of [
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID'],
+    ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
+    ['GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'],
+  ] as const) {
+    const result = apiConfigSchema.safeParse({ ...base, [set]: 'value' });
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([[missing]]);
+  }
+});

@@ -10,10 +10,26 @@ User-facing steps are in
 
 ## Flows
 
-- **Accounts.** Sign-in is email and password and invite-only. There is no
-  public sign-up and no public organization creation (`index.ts`). The operator
+- **Accounts.** Password sign-in is invite-only. There is no password sign-up
+  and no public organization creation (`index.ts`). The operator
   command in `admin.ts` (`pnpm --filter @malm/api auth:admin`) creates the first
   admin and prints invitations, reset links and unlocks; there is no email.
+- **Google and GitHub.** Optional, set by a client ID and secret pair each
+  (`social.ts`, `config.schema.ts`); a half-set pair stops startup and with none
+  set nothing changes. Only a provider-verified email is accepted. A provider
+  sign-in whose email matches an existing account opens it; when that account's
+  email is unverified (invitations create such accounts, possibly with a
+  password the inviter knows) the link hook first removes the password and reset
+  links, ends every session and CLI login, and marks the email verified in one
+  transaction. A password sign-in, password change, device approval or CLI
+  exchange that was already running re-checks afterwards that its password or
+  login still exists, and gives up the new access if not (`access-recheck.ts`).
+  Provider tokens are not stored, and the auth log drops error parameters
+  (`auth-logger.ts`). `SIGN_UP_OPEN=1` lets a new person with no invitation in and adds
+  one organization per person, for a verified email only
+  (`self-serve-organization.ts`, limited by the unique
+  `organization.created_by_user_id`). The pages add their buttons and
+  forms in `social-page.ts`.
 - **Invitations.** Accepting creates the account for the invited email only
   (`invitation-register.ts`). Invitations expire after 48 hours, the plugin
   default.

@@ -14,6 +14,7 @@ import { observeRequests } from './observability/request-telemetry.ts';
 import { authenticateRequests } from './auth/request-auth.ts';
 import { identityRoute } from './auth/identity-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
+import type { PageSocial } from './auth/built-in/social-page.ts';
 import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
@@ -55,6 +56,8 @@ type ServerOptions = {
     handler: (request: Request) => Promise<Response>;
     /** Origins `/sign-in` may return to after a successful sign-in. */
     signInOrigins?: string[];
+    /** Set only when Google or GitHub sign-in is configured. */
+    social?: PageSocial;
   };
   /** Built-in organization API-key management. */
   builtInApiKeys: OrganizationApiKeys;

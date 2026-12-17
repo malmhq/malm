@@ -33,6 +33,13 @@ export const apiConfigShape = z.object({
   AUTH_DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  /** Optional Google and GitHub sign-in; each client ID and secret are set together or not at all. */
+  GOOGLE_CLIENT_ID: blankIsUnset(z.string().min(1)),
+  GOOGLE_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
+  GITHUB_CLIENT_ID: blankIsUnset(z.string().min(1)),
+  GITHUB_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
+  /** 1 lets a new Google or GitHub user without an invitation sign up and create one organization. */
+  SIGN_UP_OPEN: z.enum(['0', '1']).default('0'),
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
   /** Comma-separated sandbox providers this server does not offer; empty offers all. */
   REFUSED_SANDBOX_PROVIDERS: z.preprocess(
@@ -73,6 +80,17 @@ export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
       path: ['SECRET_OAUTH_REDIRECT_URI'],
       message: 'SECRET_OAUTH_REDIRECT_URI may use http only on the local server.',
     });
+  }
+  for (const provider of ['GOOGLE', 'GITHUB'] as const) {
+    const id = config[`${provider}_CLIENT_ID`];
+    const secret = config[`${provider}_CLIENT_SECRET`];
+    if ((id === undefined) !== (secret === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: [`${provider}_CLIENT_${id === undefined ? 'ID' : 'SECRET'}`],
+        message: `Set ${provider}_CLIENT_ID and ${provider}_CLIENT_SECRET together.`,
+      });
+    }
   }
 });
 

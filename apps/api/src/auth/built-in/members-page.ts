@@ -1,6 +1,7 @@
 import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
 import { membersScript } from './members-page-script.ts';
+import { type PageSocial, withOrganizationForm } from './social-page.ts';
 
 /**
  * The signed-in member view: the organizations the user belongs to, the active
@@ -57,5 +58,30 @@ const membersPage: HtmlPage = {
   script: membersScript,
 };
 
+/** Shown once, after a person creates their organization on an open server. */
+const nextSteps = `
+      <section id="next-steps-section" aria-labelledby="next-steps-heading" hidden>
+        <h2 id="next-steps-heading" tabindex="-1">Your organization is ready</h2>
+        <ol>
+          <li>Install the CLI: <code>npm install -g @malmhq/malm</code></li>
+          <li>Sign in to this server: <code id="next-steps-login"></code></li>
+          <li>Add a sandbox key: <code>malm secrets add NAME --use sandbox --from-env VARIABLE</code></li>
+          <li>Add an AI login: <code>malm ai-providers add claude-plan</code></li>
+          <li>Run your first eval: <code>malm eval setup --init</code>, then <code>malm eval execute --evaluation EVAL_ID</code></li>
+        </ol>
+        <p><a href="https://docs.malmhq.com/getting-started">Read the getting started guide</a></p>
+      </section>`;
+
+const nextStepsScript = `
+        var nextStepsSection = document.getElementById('next-steps-section');
+        document.getElementById('next-steps-login').textContent =
+          'malm --api-origin ' + window.location.origin + ' login';`;
+
+const withNextSteps = (page: HtmlPage, social: PageSocial | undefined): HtmlPage =>
+  social?.signUpOpen && social.providers.length > 0
+    ? { ...page, body: page.body + nextSteps, script: page.script + nextStepsScript }
+    : page;
+
 /** Sends the page with its per-response nonce and headers. */
-export const sendMembersPage = (reply: FastifyReply) => sendPage(reply, membersPage);
+export const sendMembersPage = (reply: FastifyReply, social?: PageSocial) =>
+  sendPage(reply, withOrganizationForm(withNextSteps(membersPage, social), social));

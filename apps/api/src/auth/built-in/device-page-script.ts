@@ -129,6 +129,13 @@ export const deviceScript = `        var codeSection = document.getElementById('
             option.textContent = organization.name;
             organizationSelect.appendChild(option);
           });
+          if (
+            result.body.length === 0 &&
+            typeof offerOrganization === 'function' &&
+            offerOrganization(show, review)
+          ) {
+            return;
+          }
           var canApprove = result.body.length > 0;
           organizationSelect.disabled = !canApprove;
           approveButton.disabled = !canApprove;

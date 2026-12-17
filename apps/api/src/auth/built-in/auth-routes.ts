@@ -4,6 +4,7 @@ import { sendSignInPage } from './sign-in-page.ts';
 import { sendResetPasswordPage } from './reset-password-page.ts';
 import { sendAcceptInvitationPage } from './accept-invitation-page.ts';
 import { sendMembersPage } from './members-page.ts';
+import type { PageSocial } from './social-page.ts';
 
 /** The built-in HTML pages are GET-only and each is pinned to one path below. */
 export const htmlPagePaths = new Set([
@@ -48,6 +49,8 @@ export const builtInAuthRoutes = (
   builtInAuth: {
     handler: (request: Request) => Promise<Response>;
     signInOrigins?: string[];
+    /** Set only when Google or GitHub sign-in is configured. */
+    social?: PageSocial;
   },
 ) => {
   const handler = builtInAuth.handler;
@@ -77,12 +80,12 @@ export const builtInAuthRoutes = (
   publicApi.get(
     '/device',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendDevicePage(reply),
+    (_request, reply) => sendDevicePage(reply, builtInAuth.social),
   );
   publicApi.get(
     '/sign-in',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendSignInPage(reply, signInOrigins),
+    (_request, reply) => sendSignInPage(reply, signInOrigins, builtInAuth.social),
   );
   publicApi.get(
     '/reset-password',
@@ -92,11 +95,11 @@ export const builtInAuthRoutes = (
   publicApi.get(
     '/accept-invitation',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendAcceptInvitationPage(reply),
+    (_request, reply) => sendAcceptInvitationPage(reply, builtInAuth.social),
   );
   publicApi.get(
     '/members',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendMembersPage(reply),
+    (_request, reply) => sendMembersPage(reply, builtInAuth.social),
   );
 };

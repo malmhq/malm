@@ -1,5 +1,6 @@
 import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
+import { type PageSocial, withSocialSignIn } from './social-page.ts';
 
 /**
  * The post-sign-in return target, as page code. It is exported so its behavior
@@ -163,5 +164,16 @@ const signInPage: HtmlPage = {
 };
 
 /** Sends the page with its per-response nonce, headers and trusted return origins. */
-export const sendSignInPage = (reply: FastifyReply, allowedOrigins: readonly string[]) =>
-  sendPage(reply, { ...signInPage, data: { allowedOrigins: [...allowedOrigins] } });
+export const sendSignInPage = (
+  reply: FastifyReply,
+  allowedOrigins: readonly string[],
+  social?: PageSocial,
+) =>
+  sendPage(
+    reply,
+    withSocialSignIn(
+      { ...signInPage, data: { allowedOrigins: [...allowedOrigins] } },
+      social,
+      "redirectTarget(new URLSearchParams(window.location.search).get('redirect_url'), allowedOrigins)",
+    ),
+  );
