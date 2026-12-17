@@ -89,10 +89,11 @@ const collectNativeCheckpoint = async <T extends Checkpoint>(
   try {
     return await collectSteps(input, schema, progress);
   } catch (error) {
-    throw new CaptureError(
-      error instanceof CaptureError ? error.code : 'TRIAL_CHECKPOINT_INCOMPLETE',
-      progress.phase,
-    );
+    // Keep the underlying reason: the code and phase alone do not say what to fix.
+    const detail = error instanceof Error ? error.message.split('\n')[0]?.slice(0, 200) : undefined;
+    throw error instanceof CaptureError
+      ? new CaptureError(error.code, progress.phase, error.reason)
+      : new CaptureError('TRIAL_CHECKPOINT_INCOMPLETE', progress.phase, detail);
   } finally {
     await progress.source?.close();
   }

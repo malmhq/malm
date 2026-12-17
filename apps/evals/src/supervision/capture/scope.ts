@@ -66,26 +66,32 @@ const duplicateTrials = (request: Request) =>
   new Set(request.selected_trials.map((trial) => trial.trial_id)).size !==
   request.selected_trials.length;
 
-const misplaced = (request: Request, group: Group | undefined) => {
+/** The first check the invocation fails, or undefined when it is inside the owned attempt. */
+const refusal = (request: Request, group: Group | undefined) => {
   const spool = expectedSpool(request);
-  return (
-    foreignControllerDirectory(request) ||
-    request.directory !== controllerRuntimeDirectory(request, group) ||
-    Boolean(spool && request.spool_directory !== spool)
-  );
+  const checks: [string, boolean][] = [
+    [
+      `controller directory named ${basename(request.controller_directory)}`,
+      foreignControllerDirectory(request),
+    ],
+    ['run directory', request.directory !== controllerRuntimeDirectory(request, group)],
+    [
+      'spool directory',
+      Boolean(spool && request.spool_directory !== spool) || unsafeSpool(request),
+    ],
+    ['runtime group', Boolean(group && outsideGroup(group, request.identity))],
+    ['selected trials', duplicateTrials(request)],
+  ];
+  return checks.find(([, refused]) => refused)?.[0];
 };
 
 /** Parses the invocation and refuses any path or member outside the owned attempt. */
 export const captureScope = (input: Request): CaptureScope => {
   const request = trialCollectionSchema.parse(input);
   const group = request.runtime_group;
-  if (
-    misplaced(request, group) ||
-    (group && outsideGroup(group, request.identity)) ||
-    unsafeSpool(request) ||
-    duplicateTrials(request)
-  ) {
-    throw trialCheckpointScopeInvalid();
+  const refused = refusal(request, group);
+  if (refused) {
+    throw trialCheckpointScopeInvalid(`${refused} is outside the attempt`);
   }
   return {
     request,

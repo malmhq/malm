@@ -27,6 +27,9 @@ const fixture = async (...args: Parameters<typeof attemptFixture>) => {
   return attempt;
 };
 const failure = (...args: ConstructorParameters<typeof CaptureError>) => new CaptureError(...args);
+/** Matches a failure at this phase, whatever reason it names. */
+const failedAt = (code: CaptureError['code'], phase: string) =>
+  new RegExp(`${code} during ${phase}`);
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 afterEach(async () => {
@@ -84,8 +87,8 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
     await attempt.write(recordPath, json(trialRecord()));
     await collectTrialCheckpoint(attempt.collection);
     const published = await spoolContents(attempt.spool);
-    await expect(collectTrialCheckpoint(attempt.collection)).rejects.toStrictEqual(
-      failure('TRIAL_CHECKPOINT_INCOMPLETE', 'publish'),
+    await expect(collectTrialCheckpoint(attempt.collection)).rejects.toThrow(
+      failedAt('TRIAL_CHECKPOINT_INCOMPLETE', 'publish'),
     );
     expect(await spoolContents(attempt.spool)).toStrictEqual(published);
   });
@@ -96,9 +99,19 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
     ['spool directory', { spool_directory: '/var/lib/malm-controller/spool' }],
   ])('a mismatched %s is outside the attempt scope', async (_name, change) => {
     const attempt = await fixture();
+    await expect(collectTrialCheckpoint({ ...attempt.collection, ...change })).rejects.toThrow(
+      failedAt('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'),
+    );
+  });
+
+  test('a controller directory with a foreign name says so', async () => {
+    const attempt = await fixture();
     await expect(
-      collectTrialCheckpoint({ ...attempt.collection, ...change }),
-    ).rejects.toStrictEqual(failure('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'));
+      collectTrialCheckpoint({
+        ...attempt.collection,
+        controller_directory: '/var/lib/malm-controller',
+      }),
+    ).rejects.toThrow('(controller directory named malm-controller is outside the attempt)');
   });
 
   test('a runtime group that does not contain the owned attempt is refused', async () => {
@@ -108,14 +121,14 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
         ...attempt.collection,
         runtime_group: [{ ...scope(otherTrialId) }, { ...scope(thirdTrialId) }],
       }),
-    ).rejects.toStrictEqual(failure('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'));
+    ).rejects.toThrow(failedAt('TRIAL_CHECKPOINT_SCOPE_INVALID', 'invocation'));
   });
 
   test('an invocation that fails its schema is incomplete', async () => {
     const attempt = await fixture();
     await expect(
       collectTrialCheckpoint({ ...attempt.collection, selected_trials: [] }),
-    ).rejects.toStrictEqual(failure('TRIAL_CHECKPOINT_INCOMPLETE', 'invocation'));
+    ).rejects.toThrow(failedAt('TRIAL_CHECKPOINT_INCOMPLETE', 'invocation'));
   });
 
   test('an ephemeral secret that is not a known secret is refused', async () => {
@@ -204,8 +217,8 @@ describe.skipIf(process.platform !== 'linux')('trial checkpoint collection', () 
     const attempt = await fixture();
     await attempt.write(recordPath, json(trialRecord()));
     await chmod(join(attempt.spool, '..'), 0o755);
-    await expect(collectTrialCheckpoint(attempt.collection)).rejects.toStrictEqual(
-      failure('TRIAL_CHECKPOINT_INCOMPLETE', 'publish'),
+    await expect(collectTrialCheckpoint(attempt.collection)).rejects.toThrow(
+      failedAt('TRIAL_CHECKPOINT_INCOMPLETE', 'publish'),
     );
     await expect(readFile(join(attempt.spool, 'manifest.json'))).rejects.toThrow('ENOENT');
   });
