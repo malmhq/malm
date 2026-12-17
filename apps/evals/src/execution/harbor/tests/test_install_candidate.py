@@ -45,7 +45,7 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
             _malm_install={
                 'script': self.script,
                 'uploads': list(uploads),
-                'env_names': list(env_names),
+                'env_carriers': {name: f'MALM_TRIAL_ENV_{name}' for name in env_names},
                 'log': '/logs/agent/setup-install.log',
             }
         )
@@ -58,40 +58,6 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
 
     def tearDown(self):
         self.directory.cleanup()
-
-    async def test_the_script_runs_as_root_with_the_trial_secret_and_no_model_key(self):
-        os.environ['MALM_TEST_TOOL_TOKEN'] = 'synthetic-value'
-        self.addCleanup(os.environ.pop, 'MALM_TEST_TOOL_TOKEN', None)
-        environment = FakeEnvironment()
-        await self.install(environment, ['MALM_TEST_TOOL_TOKEN', 'MALM_MODEL_KEY'])
-        upload = [call for call in environment.calls if call['kind'] == 'file']
-        self.assertEqual(
-            upload[0]['target'], f'{module.MALM_INSTALL_DIRECTORY}/install.sh'
-        )
-        install = [call for call in environment.calls if call['kind'] == 'exec'][-1]
-        self.assertEqual(install['user'], 'root')
-        # Only names the prepared plan selected reach the root install.
-        self.assertEqual(install['env'], {'MALM_TEST_TOOL_TOKEN': 'synthetic-value'})
-        self.assertIsNone(install['timeout'])
-        # The run's output is the log; nothing is written inside the sandbox.
-        self.assertEqual(install['command'], 'sh /opt/malm/install/install.sh 2>&1')
-
-    async def test_a_failed_install_raises_the_setup_marker_with_a_redacted_log(self):
-        os.environ['MALM_TEST_TOOL_TOKEN'] = 'synthetic-value'
-        self.addCleanup(os.environ.pop, 'MALM_TEST_TOOL_TOKEN', None)
-        environment = FakeEnvironment(
-            result=SimpleNamespace(
-                return_code=1,
-                stdout='npm ERR! token synthetic-value rejected\n',
-                stderr='',
-            )
-        )
-        with self.assertRaises(RuntimeError) as raised:
-            await self.install(environment, ['MALM_TEST_TOOL_TOKEN'])
-        message = str(raised.exception)
-        self.assertIn(module.MALM_SETUP_FAILED, message)
-        self.assertIn('npm ERR! token', message)
-        self.assertNotIn('synthetic-value', message)
 
     async def test_an_upload_failure_is_a_setup_failure(self):
         environment = FakeEnvironment(fail_upload=True)

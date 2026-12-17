@@ -34,3 +34,6 @@ export const evalEnvValueSchema = z.union(
     error: (issue) => (typeof issue.input === 'string' ? plainEnvValueError : undefined),
   },
 );
+
+/** A trial's variable names exist only inside its sandbox; everywhere else its value travels under this name. */
+export const trialEnvCarrier = (name: string): string => `MALM_TRIAL_ENV_${name}`;

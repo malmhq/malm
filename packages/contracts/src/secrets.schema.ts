@@ -6,15 +6,6 @@ import { resourceIdSchema } from './platform/identity.schema.ts';
  * non-retired secrets.
  */
 export const secretNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u);
-/**
- * Names the platform reserves for infrastructure or model grants. A secret
- * value must never shadow one, so the rule lives here and is shared by the
- * trial controller's credential admission.
- */
-export const isReservedEnvironmentName = (name: string): boolean =>
-  /DATABASE|S3_|HCLOUD/u.test(name) ||
-  /^TRIAL_MODEL_KEY(?:_|$)/u.test(name) ||
-  name === 'MALM_REVIEWER_NONCE';
 /** Maximum length of a single credential value: 16 KiB, in UTF-16 code units. */
 export const secretValueLengthLimit = 16 * 1024;
 export const secretValueSchema = z

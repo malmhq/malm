@@ -156,12 +156,12 @@ class DirectModelCredential:
             return
         script = install.get('script')
         uploads = install.get('uploads') or []
-        env_names = install.get('env_names') or []
+        env_carriers = install.get('env_carriers') or {}
         if not isinstance(script, str) or not os.path.isfile(script):
             raise RuntimeError(
                 f'{MALM_SETUP_FAILED}: prepared install script missing; run malm eval setup again'
             )
-        env = {name: os.environ[name] for name in env_names if os.environ.get(name)}
+        env = {name: os.environ[carrier] for name, carrier in env_carriers.items() if os.environ.get(carrier)}
         try:
             await environment.exec(
                 command=f'mkdir -p {MALM_INSTALL_DIRECTORY} {MALM_UPLOAD_DIRECTORY}',

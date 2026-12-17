@@ -5,6 +5,7 @@ import {
   assignedExecutionSchema,
   controllerProviderRuntimeInvocationSchema,
   createTaskEnforcement,
+  trialEnvCarrier,
 } from '@malm/eval-contracts';
 import type { ControllerScope, PlanAuth, ProviderModelSecret } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
@@ -49,10 +50,7 @@ const runtimeProvider = ({ config, provider }: RuntimePlan) => ({
 
 /** The part of a runtime plan the trial's model credentials are built from. */
 type EnvironmentPlan = {
-  first: {
-    targets: Pick<RuntimeMember['targets'], 'environment'>;
-    work: { config: Pick<RuntimeMember['work']['config'], 'env'> };
-  };
+  first: { targets: Pick<RuntimeMember['targets'], 'environment'> };
   members: Map<
     string,
     Pick<RuntimeMember, 'credential' | 'modelName'> & {
@@ -71,17 +69,18 @@ const credentialValue = (provider: EnvironmentPlan['provider'], nonce: string) =
  * between the trial and the provider would add it.
  */
 export const runtimeEnvironment = ({ first, members, provider }: EnvironmentPlan) => {
-  const environment = { ...first.targets.environment };
+  // Trial names exist only inside the sandbox: here each value travels under its carrier.
+  const environment: Record<string, string> = Object.fromEntries(
+    Object.entries(first.targets.environment).map(([name, value]) => [
+      trialEnvCarrier(name),
+      value,
+    ]),
+  );
   for (const member of members.values()) {
     // A plan agent has no key variable to fill.
-    if (member.modelName === undefined) {
-      continue;
+    if (member.modelName !== undefined) {
+      environment[trialEnvCarrier(member.modelName)] = member.model.nonce;
     }
-    const configured = first.work.config.env?.[member.modelName];
-    if (configured && 'from_env' in configured) {
-      environment[configured.from_env] = member.model.nonce;
-    }
-    environment[member.modelName] = member.model.nonce;
   }
   for (const member of members.values()) {
     environment[member.credential] = credentialValue(provider, member.model.nonce);
@@ -132,7 +131,9 @@ const runtimeProfile = ({ first, members }: RuntimePlan) => ({
 });
 
 /** A provider's variables are passed only to its local Harbor child, never stored in the assignment. */
-const runtimeProviderEnvironment = (plan: RuntimePlan) => {
+export const runtimeProviderEnvironment = (
+  plan: EnvironmentPlan & Pick<RuntimePlan, 'provider'>,
+) => {
   const { provider } = plan;
   return {
     ...runtimeEnvironment(plan),

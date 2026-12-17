@@ -5,7 +5,6 @@ import {
   ApiError,
   InvariantError,
   canonicalJson,
-  isReservedEnvironmentName,
   secretRedactionValues,
   toJsonValue,
 } from '@malm/contracts';
@@ -173,7 +172,6 @@ const refreshedOAuth = async (
 };
 
 const approvedSecretReference = (
-  name: string,
   value: ConfiguredValue,
   observerIds: Set<string | undefined>,
 ): SecretReference => {
@@ -181,12 +179,6 @@ const approvedSecretReference = (
     throw new ControllerOperationError(
       'CONTROLLER_LAUNCH_FAILED',
       'Hosted target credentials must use approved secret references.',
-    );
-  }
-  if (isReservedEnvironmentName(name)) {
-    throw new ControllerOperationError(
-      'CONTROLLER_LAUNCH_FAILED',
-      'Target credentials cannot alias model credentials or infrastructure environment names.',
     );
   }
   if (value.id && observerIds.has(value.id)) {
@@ -239,7 +231,7 @@ const resolveTargetEnvironment = async (
   const secrets: string[] = [];
   for (const [name, value] of configured) {
     source.request.signal.throwIfAborted();
-    const reference = approvedSecretReference(name, value, source.observerIds);
+    const reference = approvedSecretReference(value, source.observerIds);
     const { secret, history } = await targetSecret(source, name, reference);
     environment[name] = secret;
     secrets.push(...secretRedactionValues([secret, ...history]));
