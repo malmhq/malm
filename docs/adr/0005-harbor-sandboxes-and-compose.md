@@ -27,10 +27,11 @@ machine in front of them.
   to be replaced by Harbor's own if it ships one.
 - Malm's services run as one Docker Compose project. `malm server up` starts it,
   and Docker Compose is the only way to run Malm. There is no Helm chart.
-- One setting per organization selects where trials run. Setup runs
-  on the selected provider. Reviews and analysis run there only when the provider
-  keeps the model key out (E2B, SlashInfra); otherwise they run as
-  controller-local children on the server's Docker daemon.
+- One setting per organization selects where a run happens. Setup,
+  trials, reviews and analysis all run on the selected provider, so a hosted
+  provider needs no local Docker daemon for the run. Reviews and analysis are
+  controller-local children that drive a sandbox of that provider; only local
+  Docker runs them on the server's Docker daemon.
 - Harbor creates every sandbox. The controller records the name and intent
   first, then records the sandbox's opaque `{kind, id, labels}` and finds it
   again by those after a crash.
@@ -58,4 +59,4 @@ machine in front of them.
 - Evidence lands on the controller's disk before capture seals it into object
   storage; it never passes through a sandbox.
 - Reviewers and analysts run in a hardened container on the controller's Docker
-  daemon, or in the provider sandbox when the provider keeps the model key out.
+  daemon, or in the provider sandbox when a hosted provider is selected.

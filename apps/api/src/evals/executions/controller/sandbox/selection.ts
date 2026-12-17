@@ -27,7 +27,7 @@ export type ControllerSandboxMode = 'local';
  */
 export type ControllerSandboxRoute = {
   mode: ControllerSandboxMode;
-  /** The provider a review or analysis runs in; null when its sandbox has no header proxy. */
+  /** The hosted provider a review or analysis runs in; null for local Docker. */
   provider: string | null;
   /** The sandbox's one credential fact: whether an API key can stay outside it. */
   headerProxy: boolean;
@@ -41,10 +41,14 @@ export const readControllerSandboxRoute = async (
 };
 
 /**
- * A sandbox with no header proxy cannot hold the key outside it: its review keeps the local
- * container, where the key is delivered like a trial's.
+ * Reviews and analysis run where the trials run. A sandbox with no header proxy cannot keep the
+ * key out, so the key is delivered into it like a trial's.
  */
 export const controllerSandboxRoute = (provider: string): ControllerSandboxRoute => {
-  const headerProxy = sandboxProviderProfile(provider).keepsKeyOut;
-  return { mode: 'local', provider: headerProxy ? provider : null, headerProxy };
+  const profile = sandboxProviderProfile(provider);
+  return {
+    mode: 'local',
+    provider: profile.local ? null : provider,
+    headerProxy: profile.keepsKeyOut,
+  };
 };
