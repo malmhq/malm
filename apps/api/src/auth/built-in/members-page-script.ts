@@ -147,50 +147,10 @@ export const membersScript = `        var signedOutSection = document.getElement
           });
         }
 
-        function renderInvitations(invitations) {
-          invitationItems.replaceChildren();
-          invitations.forEach(function (invitation) {
-            var item = document.createElement('li');
-            var expires = new Date(invitation.expiresAt);
-            item.textContent =
-              invitation.email +
-              ' — ' +
-              roleLabel(invitation.role) +
-              ' — expires ' +
-              (isNaN(expires.getTime()) ? invitation.expiresAt : expires.toLocaleString());
-            invitationItems.appendChild(item);
-          });
-          invitationsWrap.hidden = invitations.length === 0;
-        }
-
-        async function loadInvitations() {
-          if (!isAdminRole(state.role)) {
-            invitationsWrap.hidden = true;
-            return;
-          }
-          var result = await request(
-            '/api/auth/organization/list-invitations?organizationId=' +
-              encodeURIComponent(state.organizationId)
-          );
-          if (!result.ok || !Array.isArray(result.body)) {
-            invitationItems.replaceChildren();
-            invitationsError.textContent =
-              'Could not load pending invitations. Reload the page to try again.';
-            invitationsWrap.hidden = false;
-            return;
-          }
-          renderInvitations(
-            result.body.filter(function (invitation) {
-              return (
-                invitation.status === 'pending' &&
-                new Date(invitation.expiresAt).getTime() > Date.now()
-              );
-            })
-          );
-        }
-
         async function loadOrganization(removalMessage = '') {
           invitationsError.textContent = '';
+          inviteResult.hidden = true;
+          inviteLink.value = '';
           setStatus('Loading members…', '');
           var result = await request(
             '/api/auth/organization/list-members?organizationId=' +

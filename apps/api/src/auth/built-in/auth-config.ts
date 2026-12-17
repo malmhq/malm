@@ -16,6 +16,7 @@ import {
 import type { createCliTokens } from './cli-token.ts';
 import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
+import { invitationLifetimeSeconds } from './admin-shared.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
@@ -70,6 +71,10 @@ const organizationPlugin = (linkOrganization: (organization: { id: string }) => 
     roles: organizationRoles,
     // There is no mail transport. The hook exists but deliberately does
     // nothing: it must never log the invitation or its link.
+    // The members page invites through Better Auth; the operator command applies
+    // the same two rules: 48 hours, and a re-invite cancels the old link.
+    invitationExpiresIn: invitationLifetimeSeconds,
+    cancelPendingInvitationsOnReInvite: true,
     sendInvitationEmail: () => Promise.resolve(),
     schema: {
       organization: { fields: organizationFields },

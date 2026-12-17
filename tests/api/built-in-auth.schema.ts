@@ -115,6 +115,11 @@ export const pageMemberListSchema = z.object({
 export const pageInvitationListSchema = z.array(
   z.object({ id: z.string().min(1), email: z.string(), role: z.string(), status: z.string() }),
 );
+/** The invitation `invite-member` answers with. */
+export const pageInvitationSchema = z.object({
+  id: z.string().min(1),
+  expiresAt: z.string(),
+});
 /** The removed membership `remove-member` answers with. */
 export const pageRemovedMemberSchema = z.object({
   member: z

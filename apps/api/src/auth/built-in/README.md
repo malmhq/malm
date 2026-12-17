@@ -14,6 +14,9 @@ User-facing steps are in
   and no public organization creation (`index.ts`). The operator
   command in `admin.ts` (`pnpm --filter @malm/api auth:admin`) creates the first
   admin and prints invitations, reset links and unlocks; there is no email.
+  Owners and admins also create invitation links on `/members`, through Better
+  Auth's `invite-member`; both paths share the 48-hour lifetime and replace an
+  earlier pending link for the same email.
 - **Google and GitHub.** Optional, set by a client ID and secret pair each
   (`social.ts`, `config.schema.ts`); a half-set pair stops startup and with none
   set nothing changes. Only a provider-verified email is accepted. A provider

@@ -3,14 +3,13 @@ import {
   AdminError,
   findMembership,
   findOrganization,
+  invitationLifetimeSeconds,
   link,
   resetTokenLifetimeSeconds,
   rolesIn,
   type AuthContext,
   type CommandContext,
 } from './admin-shared.ts';
-
-const invitationLifetimeMs = 48 * 60 * 60 * 1000;
 
 const findInviter = async (context: AuthContext, organizationId: string) => {
   const rows = await context.adapter.findMany({
@@ -27,8 +26,10 @@ const findInviter = async (context: AuthContext, organizationId: string) => {
 
 export const invite = async (
   { instance, baseUrl }: CommandContext,
-  { org: reference, email, role }: Extract<AdminCommand, { command: 'invite' }>,
+  { org: reference, email: typed, role }: Extract<AdminCommand, { command: 'invite' }>,
 ) => {
+  // Better Auth lowercases the email, so a re-invite from the members page finds this one.
+  const email = typed.toLowerCase();
   const context = await instance.auth.$context;
   const organization = await findOrganization(context, reference);
   if (!organization) {
@@ -79,7 +80,7 @@ export const invite = async (
         email,
         role,
         status: 'pending',
-        expiresAt: new Date(Date.now() + invitationLifetimeMs),
+        expiresAt: new Date(Date.now() + invitationLifetimeSeconds * 1000),
         createdAt: new Date(),
         inviterId: inviter.userId,
       },
