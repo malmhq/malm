@@ -190,7 +190,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     .command('use')
     .argument('<provider>', sandboxProviderOr())
     .description(
-      `Choose where this organization’s trials run. An API key stays outside ${sandboxProviderList(sandboxProvidersWhere((profile) => profile.keepsKeyOut))}, which have a header proxy; a plan login is delivered into any sandbox`,
+      `Choose where this organization’s trials, reviews and analysis run. An API key stays outside ${sandboxProviderList(sandboxProvidersWhere((profile) => profile.keepsKeyOut))}, which have a header proxy; a plan login is delivered into any sandbox`,
     )
     .option(
       '--secret <name>',
@@ -233,7 +233,9 @@ export const registerSandboxCommands = (
 ): void => {
   const command = program
     .command('sandboxes')
-    .description('Choose where trials run: local Docker or a hosted sandbox provider');
+    .description(
+      'Choose where trials, reviews and analysis run: local Docker or a hosted sandbox provider',
+    );
   registerList(command, accountOptions, mode);
   registerShow(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);

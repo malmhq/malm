@@ -191,7 +191,8 @@ async def run(request):
         if sealed.return_code != 0:
             raise RuntimeError('The reviewer sandbox could not seal its evidence.')
         result = await environment.exec(
-            'python /opt/malm/review-adapter.py',
+            # A driver that runs the command through `su` resets HOME, so it is set in the command itself.
+            'HOME=/review/home python /opt/malm/review-adapter.py',
             # E2B does not carry the template's ENV into an exec; the reviewer's Claude settings live in HOME.
             env={
                 **request['model_environment'],

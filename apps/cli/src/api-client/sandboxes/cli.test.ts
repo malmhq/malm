@@ -114,7 +114,7 @@ test('list warns that local Docker shows the model key to the trial', async () =
   boundary.request.mockResolvedValue(settings('docker', null));
   const { result } = await run('list');
   expect(result['next']).toContain(
-    'Warning: The trial can read the model key delivered into the docker sandbox',
+    'Warning: The trial, review and analysis agents can read the model key delivered into the docker sandbox',
   );
   expect(result['next']).toContain('provider that keeps the key out');
 });
@@ -144,7 +144,7 @@ test('use sends local Docker without a secret and warns before the run', async (
   );
   expect(result).toMatchObject({ ok: true, data: { selection: { provider: 'docker' } } });
   expect(result['next']).toContain(
-    'Warning: The trial can read the model key delivered into the docker sandbox',
+    'Warning: The trial, review and analysis agents can read the model key delivered into the docker sandbox',
   );
 });
 
