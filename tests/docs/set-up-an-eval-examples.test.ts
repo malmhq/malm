@@ -31,6 +31,7 @@ test('each agents example is valid inside a full configuration and Codex, OpenCo
     ['claude'],
     ['codex'],
     ['opencode'],
+    ['opencode'],
     ['claude', 'codex', 'opencode'],
   ]);
 });
