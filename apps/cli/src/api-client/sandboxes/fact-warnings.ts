@@ -12,7 +12,7 @@ export const sandboxFactWarnings = (provider: SandboxProvider, modelKey: boolean
   const profile = sandboxProfile(provider);
   return [
     modelKey && credentialDelivery('api-key', { headerProxy: profile.keepsKeyOut }) === 'delivered'
-      ? `The trial can read the model key delivered into the ${provider} sandbox. Run evaluations of code you do not trust on a provider that keeps the key out.`
+      ? `The trial, review and analysis agents can read the model key delivered into the ${provider} sandbox. Run evaluations of code you do not trust on a provider that keeps the key out.`
       : null,
     profile.canFindAndDelete
       ? null

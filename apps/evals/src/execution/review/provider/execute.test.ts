@@ -51,7 +51,7 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-const run = async (planLogin: string | undefined) => {
+const run = async (planLogin: string | undefined, modelSecret = false) => {
   const snapshot = join(directory, 'snapshot');
   await mkdir(snapshot);
   await writeFile(join(snapshot, 'manifest.json'), '{}');
@@ -73,6 +73,16 @@ const run = async (planLogin: string | undefined) => {
         provider: 'e2b',
         sandbox_timeout_sec: 60,
         labels: {},
+        ...(modelSecret
+          ? {
+              model_secret: {
+                name: 'malm-model-test',
+                host: 'api.openai.com',
+                header: 'authorization',
+                prefix: 'Bearer ',
+              },
+            }
+          : {}),
         key_file: join(directory, 'key'),
         session_id: '00000000-0000-4000-8000-000000000001',
       },
@@ -96,11 +106,16 @@ test('a plan reviewer sends the adapter no model environment, so no placeholder 
   expect(sentRequest()['plan_login_file']).toStrictEqual(login);
 });
 
-test('a key reviewer still sends the placeholder in its credential variable', async () => {
-  await run(undefined);
+test('a proxied key reviewer sends the placeholder in its credential variable', async () => {
+  await run(undefined, true);
   expect(sentRequest()['model_environment']).toStrictEqual({
     OPENAI_API_KEY: 'malm-sandbox-proxy-placeholder',
   });
+});
+
+test('a sandbox with no header proxy carries the delivered key', async () => {
+  await run(undefined);
+  expect(sentRequest()['model_environment']).toStrictEqual({ OPENAI_API_KEY: nonce });
 });
 
 test('a token inside the plan login is redacted from the provider review failure', async () => {

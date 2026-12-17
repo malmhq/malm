@@ -44,7 +44,7 @@ test('a plan login and an API key on local Docker both warn', async () => {
   const warnings = await sandboxWarnings(options, ['chatgpt-plan'], true);
   expect(warnings).toHaveLength(2);
   expect(warnings[0]).toContain(
-    'The trial can read the model key delivered into the docker sandbox',
+    'The trial, review and analysis agents can read the model key delivered into the docker sandbox',
   );
   expect(warnings[1]).toContain('ChatGPT plan login delivered to the docker sandbox');
 });

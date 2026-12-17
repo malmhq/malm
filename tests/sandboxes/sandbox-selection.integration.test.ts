@@ -108,7 +108,7 @@ test.skipIf(!dbUrl)(
       data: { selection: { provider: 'docker', secret: null } },
     });
     expect(back.cli['next']).toContain(
-      'Warning: The trial can read the model key delivered into the docker sandbox',
+      'Warning: The trial, review and analysis agents can read the model key delivered into the docker sandbox',
     );
   },
 );

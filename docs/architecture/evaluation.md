@@ -54,8 +54,8 @@ retry of a trial is a new **attempt** with the same trial ID.
    with its model and credential unless `agents.reviewer` names another, that decides each
    expectation from the evidence. The controller runs the judge as a child of
    its own container. On local Docker it starts the reviewer in a hardened
-   container on the Docker daemon it mounts; on a provider that keeps the model key out (E2B, SlashInfra) it runs in a sandbox
-   of that provider through Harbor, and every other provider reviews in local Docker; the provider's proxy adds an API key, and a plan
+   container on the Docker daemon it mounts; on a hosted provider it runs in a sandbox of that provider through Harbor; a
+   proxy adds an API key (E2B, SlashInfra), any other provider has the key delivered into the sandbox, and a plan
    login is uploaded into the sandbox.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
@@ -64,7 +64,7 @@ retry of a trial is a new **attempt** with the same trial ID.
    A later report from a rerun, grade or render replaces it, and cancelling the
    execution stops it. The analyst follows the same rule as a review: a
    controller-local child that uses a container on the controller's Docker
-   daemon, or the provider sandbox when the provider keeps the model key out (E2B, SlashInfra).
+   daemon, or the provider sandbox when a hosted provider is selected.
 
 ## Saved actions
 
@@ -77,7 +77,7 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 The model is set in the agent's configuration in `eval.json`. Model calls
 go straight from the sandbox to the model provider: on a provider,
 the provider's proxy adds the organization's `model` secret named after the
-model's provider; on local Docker the controller delivers the key into the sandbox. Reports show each
+model's provider; on local Docker and any provider without a proxy the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
 ## Recovery

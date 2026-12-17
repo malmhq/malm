@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { InvariantError, parseJson } from '@malm/contracts';
@@ -161,7 +162,8 @@ export const prepareProviderReview = async ({
     },
     ...(secret && name ? { model_secret: { name, ...modelProxyRule(secret.provider) } } : {}),
     key_file: keyFile,
-    session_id: sessionId,
+    // A fresh name each launch: a requeued review must not collide with a sandbox a crash left running.
+    session_id: randomUUID(),
   });
   // The record names the path before the value exists, so a crash never leaves an unreferenced key.
   await writeProviderKeyFile(directory, providerCredentials);
