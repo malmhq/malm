@@ -438,3 +438,33 @@ test.skipIf(!dbUrl)(
     }
   },
 );
+
+test.skipIf(!dbUrl)(
+  'two first sign-ins at once leave one account row, and a later sign-in works',
+  async () => {
+    const email = `social-parallel-${suffix}@example.test`;
+    const local = await signUpAs(email, 'parallel');
+    await Promise.all([signInWith('google', { email }), signInWith('google', { email })]);
+    expect(
+      await countOf(
+        sql`SELECT count(*)::int AS count FROM auth.account WHERE user_id = ${local.user.id} AND provider_id = 'google'`,
+      ),
+    ).toBe(1);
+    const later = await signInWith('google', { email });
+    expect({ status: later.status, path: later.path }).toStrictEqual({
+      status: 302,
+      path: '/members',
+    });
+    expect(later.cookie).toContain('better-auth.session_token');
+  },
+);
+
+test.skipIf(!dbUrl)('provider tokens are not stored', async () => {
+  const email = `social-tokens-${suffix}@example.test`;
+  await signInWith('google', { email });
+  await signInWith('google', { email });
+  const stored = await fixture().db.execute(
+    sql`SELECT access_token, refresh_token, id_token FROM auth.account a JOIN auth."user" u ON u.id = a.user_id WHERE u.email = ${email} AND a.provider_id = 'google'`,
+  );
+  expect(stored.rows).toStrictEqual([{ access_token: null, refresh_token: null, id_token: null }]);
+});
