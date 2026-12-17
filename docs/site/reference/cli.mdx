@@ -50,13 +50,13 @@ No arguments or options.
 
 #### `malm ai-providers add claude-plan`
 
-Upload a Claude plan token (from claude setup-token) to the selected server as an encrypted organization secret; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
+Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
 
 Options:
 
-| Option                  | Required | Description                                                                                                            | Default |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of running claude setup-token |         |
+| Option                  | Required | Description                                                                                                                        | Default |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of opening claude setup-token and pasting |         |
 
 ## `malm api-keys`
 

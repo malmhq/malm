@@ -1,39 +1,29 @@
-import { spawn } from 'node:child_process';
-import { stripVTControlCharacters } from 'node:util';
-import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
+import { spawn, type StdioOptions } from 'node:child_process';
 import { CliError } from '../errors.ts';
 
-/** The Claude setup token in `claude setup-token` output, or undefined. */
-export const findClaudeToken = (output: string): string | undefined =>
-  stripVTControlCharacters(output)
-    .split(/\s+/u)
-    .findLast((word) => claudeOauthTokenPattern.test(word));
+/** A sign-in CLI's own output goes to stderr, so stdout keeps only the command's result. */
+const signInStdio: StdioOptions = ['inherit', process.stderr.fd, 'inherit'];
 
 /**
- * Run `claude setup-token` with this terminal's stdin and show its output on stderr,
- * so stdout stays free for the result. Undefined when claude is missing, fails or
- * prints no token; the caller then asks for a paste.
+ * Run `claude setup-token` on this terminal. Its output is never captured: a wrapped
+ * token can be cut and still look valid, so the user pastes what it printed. Resolves
+ * to one line saying why it did not finish, or undefined when it did.
  */
 export const runClaudeSetupToken = (): Promise<string | undefined> =>
   new Promise((resolve) => {
-    const child = spawn('claude', ['setup-token'], { stdio: ['inherit', 'pipe', 'inherit'] });
-    let output = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      output += chunk.toString();
-      process.stderr.write(chunk);
-    });
+    const child = spawn('claude', ['setup-token'], { stdio: signInStdio });
     child.once('error', () => {
-      resolve(undefined);
+      resolve('The Claude CLI is not installed or not on PATH.');
     });
     child.once('close', (code) => {
-      resolve(code === 0 ? findClaudeToken(output) : undefined);
+      resolve(code === 0 ? undefined : 'claude setup-token did not finish successfully.');
     });
   });
 
 /** Run `codex login` on this terminal so the Codex login on this machine is fresh. */
 export const runCodexLogin = (): Promise<void> =>
   new Promise((resolve, reject) => {
-    const child = spawn('codex', ['login'], { stdio: 'inherit' });
+    const child = spawn('codex', ['login'], { stdio: signInStdio });
     child.once('error', () => {
       reject(
         new CliError({

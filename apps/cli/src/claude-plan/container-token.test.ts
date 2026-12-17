@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
 import { readClaudeContainerToken } from './container-token.ts';
 
 const token = `sk-ant-oat01-${'a'.repeat(80)}-container-token-sentinel`;
@@ -85,4 +86,13 @@ test('a paste marker split across chunks is ignored', async () => {
   stdin.write(`0~${token}`);
   stdin.write('\u001b[201~\r');
   expect(await read).toStrictEqual(token);
+});
+
+test.each([
+  { name: 'an API key', value: 'sk-ant-api03-anthropic-api-key-sentinel' },
+  { name: 'a short value', value: 'sk-ant-oat01' },
+  { name: 'a value with whitespace', value: 'sk-ant-oat01-visible token sentinel' },
+  { name: 'an empty value', value: '' },
+])('$name is not a Claude setup token', ({ value }) => {
+  expect(claudeOauthTokenPattern.test(value)).toBe(false);
 });

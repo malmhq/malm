@@ -244,7 +244,7 @@
         },
         {
           "id": "plan-logins",
-          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan reads the user's `codex login`, that eval.json names each agent's credential, and that a plan login is delivered into the sandbox, on Docker or a hosted provider, where the agent can read it, so Malm warns when a plan run is submitted."
+          "text": "the answer says a Claude plan is saved with `malm ai-providers add claude-plan` and the ChatGPT plan with `malm ai-providers add chatgpt-plan` (from the user's `codex login`), that eval.json names each agent's credential, and that a plan login is delivered into the sandbox, on Docker or a hosted provider, where the agent can read it, so Malm warns when a plan run is submitted."
         },
         {
           "id": "no-secrets",

@@ -12,74 +12,142 @@ type ContainerTokenStream = NodeJS.ReadableStream & {
   setRawMode?: (mode: boolean) => void;
 };
 
-/** Bracketed paste wraps a paste in these markers; neither belongs in the token. */
-const bracketedPasteMarkers = ['\u001b[200~', '\u001b[201~'];
+const pasteStart = '\u001b[200~';
+const pasteEnd = '\u001b[201~';
+const bracketedPasteMarkers = [pasteStart, pasteEnd];
+
+const invalidCharacters = () =>
+  new CliError({
+    code: 'AI_PROVIDER_TOKEN_INVALID',
+    message: 'What was pasted has characters a Claude setup token cannot contain.',
+    hint: 'Run claude setup-token again and paste the token it prints; it has no spaces.',
+  });
+
+/** Input still queued after the read ends, such as the rest of a paste, is dropped for this long. */
+const drainMs = 100;
+
+type Step = 'more' | 'submit' | 'cancel';
+
+/** The typed or pasted text as a token: what has been read and what ends the read. */
+const createTokenInput = () => {
+  let value = '';
+  let invalid = false;
+  // Inside a bracketed paste a line break joins the lines of a wrapped token.
+  let pasting = false;
+  // A paste marker can arrive split across chunks; hold a trailing prefix.
+  let heldMarker = '';
+  const takeText = (chunk: Buffer | string) => {
+    let text = heldMarker + chunk.toString();
+    heldMarker = '';
+    for (let length = Math.min(6, text.length); length > 0; length -= 1) {
+      const suffix = text.slice(-length);
+      if (bracketedPasteMarkers.some((marker) => marker !== suffix && marker.startsWith(suffix))) {
+        heldMarker = suffix;
+        text = text.slice(0, -length);
+        break;
+      }
+    }
+    return text;
+  };
+  const edit = (character: string) => {
+    if (character === '\u007f' || character === '\b') {
+      value = value.slice(0, -1);
+    } else if (character === '\u001b' || character < ' ') {
+      // A stray escape or other control character is not part of a token.
+    } else if (/^[!-~]$/u.test(character)) {
+      value += character;
+    } else {
+      // A token is printable ASCII without spaces; anything else is refused at the end.
+      invalid = true;
+    }
+  };
+  const cancels = (character: string) =>
+    character === '\u0003' || (character === '\u0004' && value === '');
+  const step = (character: string): Step => {
+    if (cancels(character)) {
+      return 'cancel';
+    }
+    const lineBreak = character === '\r' || character === '\n';
+    if (lineBreak && pasting) {
+      return 'more';
+    }
+    if (lineBreak || character === '\u0004') {
+      return 'submit';
+    }
+    edit(character);
+    return 'more';
+  };
+  const feedPart = (part: string): Step => {
+    for (const character of part) {
+      const next = step(character);
+      if (next !== 'more') {
+        return next;
+      }
+    }
+    return 'more';
+  };
+  return {
+    feed: (chunk: Buffer | string): Step => {
+      for (const [index, group] of takeText(chunk).split(pasteStart).entries()) {
+        pasting ||= index > 0;
+        for (const [inner, part] of group.split(pasteEnd).entries()) {
+          pasting &&= inner === 0;
+          const next = feedPart(part);
+          if (next !== 'more') {
+            return next;
+          }
+        }
+      }
+      return 'more';
+    },
+    token: () => {
+      if (invalid) {
+        throw invalidCharacters();
+      }
+      return value;
+    },
+  };
+};
 
 /** Read a pasted token without echoing it; only the hidden TTY path needs raw mode. */
 const readHidden = (stream: ContainerTokenStream): Promise<string> =>
   new Promise((resolve, reject) => {
-    let value = '';
-    // A paste marker can arrive split across chunks; hold a trailing prefix.
-    let heldMarker = '';
-    const cleanup = () => {
+    const input = createTokenInput();
+    const discard = () => undefined;
+    const stop = () => {
       stream.off('data', onData);
       stream.off('error', onError);
+      stream.off('data', discard);
       stream.setRawMode?.(false);
       stream.pause();
     };
     const onError = (error: Error) => {
-      cleanup();
+      stop();
       reject(error);
     };
-    const takeText = (chunk: Buffer | string) => {
-      let text = heldMarker + chunk.toString();
-      heldMarker = '';
-      for (let length = Math.min(6, text.length); length > 0; length -= 1) {
-        const suffix = text.slice(-length);
-        if (
-          bracketedPasteMarkers.some((marker) => marker !== suffix && marker.startsWith(suffix))
-        ) {
-          heldMarker = suffix;
-          text = text.slice(0, -length);
-          break;
-        }
-      }
-      for (const marker of bracketedPasteMarkers) {
-        text = text.replaceAll(marker, '');
-      }
-      return text;
-    };
-    // True when the character ends the read.
-    const ends = (character: string) => {
-      if (character === '\u0003' || (character === '\u0004' && value === '')) {
-        cleanup();
-        reject(cancelled());
-        return true;
-      }
-      if (character === '\r' || character === '\n' || character === '\u0004') {
-        cleanup();
-        resolve(value);
-        return true;
-      }
-      return false;
-    };
-    const edit = (character: string) => {
-      if (character === '\u007f' || character === '\b') {
-        value = value.slice(0, -1);
-        return;
-      }
-      // A stray escape or other control character is not part of a token.
-      if (character === '\u001b' || character < ' ') {
-        return;
-      }
-      value += character;
+    // Stop reading, but keep swallowing input so the rest of a paste never reaches the shell.
+    const finish = (settle: () => void) => {
+      stream.off('data', onData);
+      stream.on('data', discard);
+      setTimeout(() => {
+        stop();
+        settle();
+      }, drainMs);
     };
     const onData = (chunk: Buffer | string) => {
-      for (const character of takeText(chunk)) {
-        if (ends(character)) {
-          return;
-        }
-        edit(character);
+      const step = input.feed(chunk);
+      if (step === 'cancel') {
+        finish(() => {
+          reject(cancelled());
+        });
+      } else if (step === 'submit') {
+        finish(() => {
+          try {
+            resolve(input.token());
+          } catch (error) {
+            reject(error instanceof Error ? error : cancelled());
+          }
+        });
       }
     };
     stream.on('data', onData);
