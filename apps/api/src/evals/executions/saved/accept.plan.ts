@@ -83,13 +83,23 @@ export const planSaved = async (
   ctx: AdmissionContext,
   action: SavedAction,
 ): Promise<AdmissionPlan> => {
-  const { body } = ctx;
+  const { body, locked } = ctx;
   const codes = admissionCodes(action);
   if (action === 'judge') {
     // Same blocker submission raises: a review on a plan cannot start without its saved login.
+    // Only the selected trials' reviewers count, not every trial agent in the execution.
+    const selected = new Set(
+      body.trials.flatMap((trial) =>
+        locked
+          .filter((one) => one.trial_id === trial.trial_id && one.attempt === trial.attempt)
+          .map((one) => one.agent_index),
+      ),
+    );
     const [blocker] = await planBlockers(
       client,
-      ctx.row.config.agents.trials.map((agent) => evalReviewerAgent(ctx.row.config, agent)),
+      ctx.row.config.agents.trials
+        .filter((_, index) => selected.has(index))
+        .map((agent) => evalReviewerAgent(ctx.row.config, agent)),
       ctx.cipher,
     );
     if (blocker) {

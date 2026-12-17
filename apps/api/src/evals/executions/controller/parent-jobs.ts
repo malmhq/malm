@@ -6,7 +6,7 @@ import { runControllerReport } from './report/main.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
-import { closeExhaustedAutomaticReview, runControllerSaved } from './saved/main.ts';
+import { failExhaustedSavedAction, runControllerSaved } from './saved/main.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
 
 const automaticReviewAttempts = 3;
@@ -68,7 +68,7 @@ const settleFailedParentAction = async (
   try {
     const cause = closingCause(action, error, failures);
     if (cause) {
-      await closeExhaustedAutomaticReview(pool, action);
+      await failExhaustedSavedAction(pool, action);
       automaticReviewFailures.delete(key);
       controllerLogger.error({
         event: 'controller_automatic_review',

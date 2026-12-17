@@ -136,7 +136,7 @@ type SecretList = Awaited<ReturnType<typeof listSecrets>>;
 
 const sendPlanLogin = (account: SecretAccount, login: PlanLogin, listed: SecretList) => {
   const { plan, value } = login;
-  const named = listed.items.filter((item) => item.name === plan);
+  const named = listed.items.filter((item) => item.name === plan && item.use === 'plan');
   const current = named.find((item) => item.status === 'active') ?? named[0];
   return requestApiJson(
     {
