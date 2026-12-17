@@ -217,3 +217,39 @@ test.skipIf(!dbUrl)(
     ).toBe(400);
   },
 );
+
+test.skipIf(!dbUrl)(
+  'an admin never sees the link of an invitation that makes an owner',
+  async () => {
+    const { organization, ownerCookie, adminCookie } = await team('owner-link');
+    await resetRateLimits();
+    const sent = await Promise.all(
+      ['owner', 'admin,owner', 'member'].map(async (role, index) =>
+        pageInvitationSchema.parse(
+          (
+            await invite(ownerCookie, organization.id, {
+              email: `invite-owner-link-${String(index)}-${suffix}@example.test`,
+              role,
+            })
+          ).body,
+        ),
+      ),
+    );
+    const listed = async (cookie: string) => {
+      const response = await pageRequest(
+        `/api/auth/malm/organization/pending-invitations?organizationId=${encodeURIComponent(organization.id)}`,
+        { cookie },
+      );
+      expect(response.status).toBe(200);
+      return pagePendingInvitationListSchema
+        .parse(response.body)
+        .map((item) => item.id)
+        .sort();
+    };
+    const [owner, adminOwner, member] = sent.map((item) => item.id);
+    expect({ owner: await listed(ownerCookie), admin: await listed(adminCookie) }).toStrictEqual({
+      owner: [owner, adminOwner, member].sort(),
+      admin: [member],
+    });
+  },
+);

@@ -88,7 +88,9 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
         return ctx.json(
           isOwner
             ? rows
-            : rows.filter((row) => !row.role.split(',').some((part) => part.trim() === 'owner')),
+            : rows.filter(
+                (row) => !(row.role ?? '').split(',').some((part) => part.trim() === 'owner'),
+              ),
         );
       },
     ),
