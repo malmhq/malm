@@ -70,6 +70,54 @@ test('the private listener never trusts forwarded client identity', async () => 
   });
 });
 
+const visitorAddresses = async (
+  trustedProxy: string[],
+  requests: { peer: string; forwarded: string }[],
+) => {
+  const { publicApi } = await servers({ trustedProxy });
+  publicApi.get('/v1/public/test-peer', { config: { access: 'public' } }, (request) => ({
+    ip: request.ip,
+  }));
+  return Promise.all(
+    requests.map(async ({ peer, forwarded }) =>
+      (
+        await publicApi.inject({
+          url: '/v1/public/test-peer',
+          remoteAddress: peer,
+          headers: { 'x-forwarded-for': forwarded },
+        })
+      ).json<{ ip: string }>(),
+    ),
+  );
+};
+
+test('the public listener ignores X-Forwarded-For unless TRUSTED_PROXY is set', async () => {
+  const [seen] = await visitorAddresses([], [{ peer: '10.1.0.0', forwarded: '203.0.113.1' }]);
+  expect(seen?.ip).toBe('10.1.0.0');
+});
+
+test('a trusted proxy gives each visitor their own address', async () => {
+  const seen = await visitorAddresses(
+    ['10.1.0.0/16'],
+    [
+      { peer: '10.1.0.0', forwarded: '203.0.113.1' },
+      { peer: '10.1.0.0', forwarded: '203.0.113.2' },
+    ],
+  );
+  expect(seen.map((entry) => entry.ip)).toStrictEqual(['203.0.113.1', '203.0.113.2']);
+});
+
+test('an untrusted peer cannot set its address, and an extra address left of the proxy is not used', async () => {
+  const seen = await visitorAddresses(
+    ['10.1.0.0'],
+    [
+      { peer: '198.51.100.9', forwarded: '203.0.113.1' },
+      { peer: '10.1.0.0', forwarded: '192.0.2.99, 203.0.113.2' },
+    ],
+  );
+  expect(seen.map((entry) => entry.ip)).toStrictEqual(['198.51.100.9', '203.0.113.2']);
+});
+
 test('repeated requests still require valid credentials', async () => {
   const verifyBuiltInApiKey = vi.fn<MeVerify>(() =>
     Promise.resolve({

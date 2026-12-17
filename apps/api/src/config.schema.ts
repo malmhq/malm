@@ -45,6 +45,17 @@ export const apiConfigShape = z.object({
         : value,
     z.array(sandboxProviderSchema).default([]),
   ),
+  /** Comma-separated IPs or CIDR ranges of your own reverse proxy; its X-Forwarded-For is trusted. */
+  TRUSTED_PROXY: z.preprocess(
+    (value) =>
+      typeof value === 'string'
+        ? value
+            .split(',')
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        : value,
+    z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])).default([]),
+  ),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),

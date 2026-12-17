@@ -44,6 +44,7 @@ const servers = await buildServers({
     : {}),
   telemetry,
   pool,
+  trustedProxy: config.TRUSTED_PROXY,
   builtInAuth: {
     handler: builtInAuth.handler,
     signInOrigins: builtInSignInOrigins,
