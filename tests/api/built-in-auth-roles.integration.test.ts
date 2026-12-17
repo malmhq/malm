@@ -354,6 +354,104 @@ test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in a superuser role', a
   await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
 });
 
+// Managed PostgreSQL: the provider's role holds the global read/write roles and the
+// non-superuser owner of schema auth belongs to it. `ownerIsSuperuser` leaves the owner alone.
+const withProviderRoles = async (ownerIsSuperuser: boolean, run: () => Promise<void>) => {
+  const { db } = fixture();
+  try {
+    await db.execute(sql`CREATE ROLE rolecheck_admin NOLOGIN`);
+    await db.execute(sql`GRANT pg_read_all_data, pg_write_all_data TO rolecheck_admin`);
+    await db.execute(sql`CREATE ROLE rolecheck_owner NOLOGIN IN ROLE rolecheck_admin`);
+    if (!ownerIsSuperuser) {
+      await db.execute(sql`ALTER SCHEMA auth OWNER TO rolecheck_owner`);
+    }
+    await run();
+  } finally {
+    await db.execute(sql`ALTER SCHEMA auth OWNER TO CURRENT_USER`);
+    await db.execute(sql`DROP ROLE IF EXISTS rolecheck_other`);
+    await db.execute(sql`DROP ROLE IF EXISTS rolecheck_deep`);
+    await db.execute(sql`DROP ROLE IF EXISTS rolecheck_mid`);
+    await db.execute(sql`DROP ROLE IF EXISTS rolecheck_owner`);
+    await db.execute(sql`DROP ROLE IF EXISTS rolecheck_admin`);
+  }
+};
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole accepts a provider role holding the global data roles for a non-superuser owner',
+  async () => {
+    const { runtime } = fixture();
+    await withProviderRoles(false, async () => {
+      await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
+    });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole still refuses an unrelated login role in pg_read_all_data next to a provider role',
+  async () => {
+    const { db, runtime } = fixture();
+    await withProviderRoles(false, async () => {
+      await db.execute(sql`CREATE ROLE rolecheck_other LOGIN IN ROLE pg_read_all_data`);
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(
+        authGrantMessage(['rolecheck_other: member of pg_read_all_data']),
+      );
+    });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a login role that belongs to the provider role, directly or through another role',
+  async () => {
+    const { db, runtime } = fixture();
+    const both = [
+      'rolecheck_admin: member of pg_read_all_data',
+      'rolecheck_admin: member of pg_write_all_data',
+    ];
+    await withProviderRoles(false, async () => {
+      await db.execute(sql`CREATE ROLE rolecheck_other LOGIN IN ROLE rolecheck_admin`);
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(authGrantMessage(both));
+      await db.execute(sql`DROP ROLE rolecheck_other`);
+      await db.execute(sql`CREATE ROLE rolecheck_mid NOLOGIN IN ROLE rolecheck_admin`);
+      await db.execute(sql`CREATE ROLE rolecheck_deep LOGIN IN ROLE rolecheck_mid`);
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(authGrantMessage(both));
+    });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a provider role that a Malm runtime role belongs to',
+  async () => {
+    const { db, runtime } = fixture();
+    const both = [
+      'rolecheck_admin: member of pg_read_all_data',
+      'rolecheck_admin: member of pg_write_all_data',
+    ];
+    await withProviderRoles(false, async () => {
+      await db.execute(sql`GRANT rolecheck_admin TO malm_controller`);
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(authGrantMessage(both));
+      await db.execute(sql`REVOKE rolecheck_admin FROM malm_controller`);
+      await db.execute(sql`CREATE ROLE rolecheck_mid NOLOGIN IN ROLE rolecheck_admin`);
+      await db.execute(sql`GRANT rolecheck_mid TO malm_controller`);
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(authGrantMessage(both));
+    });
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'checkRuntimeRole refuses a provider-style role when the owner is a superuser',
+  async () => {
+    const { runtime } = fixture();
+    await withProviderRoles(true, async () => {
+      await expect(checkRuntimeRole(runtime)).rejects.toThrow(
+        authGrantMessage([
+          'rolecheck_admin: member of pg_read_all_data',
+          'rolecheck_admin: member of pg_write_all_data',
+        ]),
+      );
+    });
+  },
+);
+
 test.skipIf(!dbUrl)('checkRuntimeRole refuses an auth table owned by a non-superuser', async () => {
   const { db, runtime } = fixture();
   try {

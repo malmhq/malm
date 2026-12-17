@@ -18,7 +18,12 @@ export const checkRuntimeRole = async (pool: Database) => {
     // not) may own auth objects and belong to malm_auth, but only while it is no Malm
     // runtime role and none is a direct or indirect member of it; any other object
     // owner must be a superuser. A superuser owner's members are already reported as
-    // members of a superuser role. NULL ACLs use acldefault so defaults count too.
+    // members of a superuser role. On managed PostgreSQL the provider's own role holds
+    // the global read/write roles and the non-superuser owner belongs to it: that
+    // membership is allowed only for a role the non-superuser owner is a member of (or
+    // is) while no Malm runtime role is a member of it and every other non-superuser member,
+    // at any depth, is one the owner is a member of. NULL ACLs use acldefault so
+    // defaults count too.
     sql`WITH ao AS (SELECT o.oid, o.rolsuper, NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ${sql.raw(runtimeRoles)} AND pg_has_role(r.oid, o.oid, 'MEMBER')) AS trusted FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner WHERE n.nspname='auth')
     SELECT NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid AND relnamespace = 'malm'::regnamespace) AS owns_no_tables, ARRAY(SELECT c.relname::text FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY c.relname) AS unprotected_tables, (SELECT count(*)::int FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p')) AS malm_tables, ARRAY(SELECT DISTINCT offender FROM (
       SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END || ': ' || g.privilege_type || ' on auth' AS offender
@@ -41,6 +46,10 @@ export const checkRuntimeRole = async (pool: Database) => {
       FROM pg_auth_members m
       WHERE m.roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('malm_auth','pg_read_all_data','pg_write_all_data') OR rolsuper)
         AND NOT (m.roleid = (SELECT oid FROM pg_roles WHERE rolname='malm_auth') AND m.member IN (SELECT oid FROM ao WHERE trusted))
+        AND NOT (m.roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('pg_read_all_data','pg_write_all_data'))
+          AND EXISTS (SELECT 1 FROM ao WHERE ao.trusted AND NOT ao.rolsuper AND pg_has_role(ao.oid, m.member, 'MEMBER'))
+          AND NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ${sql.raw(runtimeRoles)} AND pg_has_role(r.oid, m.member, 'MEMBER'))
+          AND NOT EXISTS (SELECT 1 FROM pg_roles x, ao WHERE NOT x.rolsuper AND pg_has_role(x.oid, m.member, 'MEMBER') AND NOT pg_has_role(ao.oid, x.oid, 'MEMBER')))
       UNION ALL
       SELECT pg_get_userbyid(ao.oid) || ': owns auth but is or contains a Malm runtime role' AS offender
       FROM ao WHERE NOT ao.trusted AND NOT ao.rolsuper
