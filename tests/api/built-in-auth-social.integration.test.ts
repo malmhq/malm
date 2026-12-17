@@ -184,6 +184,9 @@ test.skipIf(!dbUrl)(
       `found230-takeover-${suffix}`,
     );
     const cli = await cliPairFor(attacker.token, organization.id);
+    await fixture().db.execute(
+      sql`INSERT INTO auth.verification (id, identifier, value, expires_at) VALUES (gen_random_uuid(), 'hashed-reset-token', ${attacker.user.id}, now() + interval '1 hour')`,
+    );
     const before = await userRow(email);
     expect(before).toMatchObject({ email_verified: false });
 
@@ -203,6 +206,11 @@ test.skipIf(!dbUrl)(
       sql`SELECT token FROM auth.session WHERE user_id = ${attacker.user.id}`,
     );
     expect(sessions.rows).toHaveLength(1);
+    expect(
+      await countOf(
+        sql`SELECT count(*)::int AS count FROM auth.verification WHERE value = ${attacker.user.id}`,
+      ),
+    ).toBe(0);
     expect(sessions.rows[0]?.token).not.toBe(attacker.token);
     await expect(builtInAuth.verifyCliAccessToken(cli.access_token)).rejects.toThrow();
     // The old password no longer signs in.

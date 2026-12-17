@@ -1,4 +1,4 @@
-import { and, eq, gt, like, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { BetterAuthOptions } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { revokeUser } from './cli-token.ts';
@@ -86,11 +86,7 @@ const neutralizeUnverifiedAccount = async (database: AuthDatabase, userId: strin
     await tx
       .delete(account)
       .where(and(eq(account.user_id, userId), eq(account.provider_id, 'credential')));
-    await tx
-      .delete(verification)
-      .where(
-        and(like(verification.identifier, 'reset-password:%'), eq(verification.value, userId)),
-      );
+    await tx.delete(verification).where(eq(verification.value, userId));
     await tx.delete(session).where(eq(session.user_id, userId));
     await revokeUser(tx, userId);
     await tx.update(user).set({ email_verified: true }).where(eq(user.id, userId));
