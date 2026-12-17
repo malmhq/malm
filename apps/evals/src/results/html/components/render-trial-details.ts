@@ -22,15 +22,17 @@ type TrialDetailContext = {
 
 const harnessNames = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' };
 
-const isPlanAuth = (entry: ReportTrial) =>
-  entry.auth_method === 'chatgpt-plan' || entry.auth_method === 'claude-plan';
+const authLabels = {
+  'chatgpt-plan': 'ChatGPT plan',
+  'claude-plan': 'Claude plan',
+  'opencode-go-plan': 'OpenCode Go plan',
+  'api-key': 'API key',
+  subscription: 'API key',
+};
 
-const authLabel = (entry: ReportTrial) =>
-  entry.auth_method === 'chatgpt-plan'
-    ? 'ChatGPT plan'
-    : entry.auth_method === 'claude-plan'
-      ? 'Claude plan'
-      : 'API key';
+const isPlanAuth = (entry: ReportTrial) => entry.auth_method.endsWith('-plan');
+
+const authLabel = (entry: ReportTrial) => authLabels[entry.auth_method];
 
 const taskStep = (entry: ReportTrial) =>
   'steps' in entry.evidence.harbor ? entry.evidence.harbor.steps.task : null;
@@ -76,7 +78,9 @@ const renderMetadata = (entry: ReportTrial, context: TrialDetailContext) => {
 const planRerunNote = (entry: ReportTrial) =>
   entry.auth_method === 'claude-plan'
     ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the Claude plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
-    : 'Plan executions cannot be rerun from the hosted service. No supported rerun path exists for this plan.';
+    : entry.auth_method === 'opencode-go-plan'
+      ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server signed in to OpenCode with your Go subscription: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
+      : 'Plan executions cannot be rerun from the hosted service. No supported rerun path exists for this plan.';
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 

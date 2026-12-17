@@ -9,6 +9,7 @@ import {
   chatgptPlanAvailable,
   readChatgptLogin,
 } from '../../../chatgpt-plan/login.ts';
+import { readOpencodeGoLogin } from '../../../opencode-go-plan/login.ts';
 import type { runProcess } from '../../../server/process.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountArguments } from '../../account.ts';
@@ -51,6 +52,11 @@ export const planRoles = (config: PlanConfig): PlanRole[] =>
 /** Fail before any request when a plan eval.json names has no login saved on this machine. */
 export const requireSavedPlanLogins = async (config: PlanConfig): Promise<void> => {
   for (const { role, plan } of planRoles(config)) {
+    if (plan === 'opencode-go-plan') {
+      // The reader's own coded error says what is missing or stale.
+      await readOpencodeGoLogin();
+      continue;
+    }
     const saved =
       plan === 'claude-plan'
         ? await claudeTokenFileExists(claudePlanProfile)
@@ -69,17 +75,20 @@ export const requireSavedPlanLogins = async (config: PlanConfig): Promise<void> 
   }
 };
 
+const readPlanLogin = async (plan: PlanAuth): Promise<string> => {
+  switch (plan) {
+    case 'claude-plan':
+      return readClaudeContainerTokenForExecution(claudePlanProfile);
+    case 'chatgpt-plan':
+      return chatgptPlanAuthJson(await readChatgptLogin());
+    case 'opencode-go-plan':
+      return readOpencodeGoLogin();
+  }
+};
+
 /** The login content of every plan eval.json names, so an API-key eval never reads a saved login. */
 export const readPlanLogins = (plans: readonly PlanAuth[]): Promise<PlanLogin[]> =>
-  Promise.all(
-    plans.map(async (plan) => ({
-      plan,
-      content:
-        plan === 'claude-plan'
-          ? await readClaudeContainerTokenForExecution(claudePlanProfile)
-          : chatgptPlanAuthJson(await readChatgptLogin()),
-    })),
-  );
+  Promise.all(plans.map(async (plan) => ({ plan, content: await readPlanLogin(plan) })));
 
 const planLoginHint = (
   { cancelled, removed }: { cancelled: boolean; removed: boolean },

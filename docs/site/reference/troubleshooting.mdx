@@ -93,8 +93,11 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     at once, and `malm execution show` names the cause. Submit again with
     `malm eval execute` from this machine, or set `auth` to `api-key`. `CHATGPT_PLAN_LOGIN_STALE`
     means the saved Codex login expires too soon: run `codex login` again.
+    `OPENCODE_GO_PLAN_LOGIN_STALE` means the OpenCode sign-in has under 30 minutes left, and
+    `OPENCODE_GO_PLAN_LOGIN_MISSING` that none was found: run `opencode auth login opencode`, choose
+    "OpenCode account", then run the command again.
     `AI_PROVIDER_PLAN_MISSING` means `eval.json` names a plan with no saved login: save one
-    (`malm ai-providers add claude-plan` or `codex login`) or change `auth`.
+    (`malm ai-providers add claude-plan`, `codex login` or `opencode auth login opencode`) or change `auth`.
 
   </Accordion>
   <Accordion title="An error code I don't recognize">

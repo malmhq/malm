@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { CliError, cliErrors } from '../../../errors.ts';
 import { writeFileAtomic } from '../../../files.ts';
 import { malmHome } from '../../../home.ts';
+import { planAuthSchema, planCredentials } from '@malm/eval-contracts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { tryParseJson } from '@malm/contracts';
@@ -19,10 +20,7 @@ const planSecretRecordPath = (executionId: string): string =>
 
 /** The per-execution login file a sandbox Docker run uploads from this machine. */
 export const planLoginFilePath = (plan: PlanAuth, executionId: string): string =>
-  join(
-    planSecretDirectory(),
-    `${executionId}.${plan === 'claude-plan' ? 'claude-token' : 'chatgpt-auth.json'}`,
-  );
+  join(planSecretDirectory(), `${executionId}.${planCredentials[plan].stagedFile}`);
 
 /** Write one execution's plan login 0600, beside the metadata record the sweep reads. */
 export const writePlanLoginFile = async (
@@ -36,7 +34,7 @@ export const writePlanLoginFile = async (
 
 /** Every login file this execution may have, whether or not it was written. */
 const executionLoginFiles = (executionId: string) =>
-  (['claude-plan', 'chatgpt-plan'] as const).map((plan) => planLoginFilePath(plan, executionId));
+  planAuthSchema.options.map((plan) => planLoginFilePath(plan, executionId));
 
 export const removePlanLoginFiles = async (executionId: string): Promise<void> => {
   await Promise.all(executionLoginFiles(executionId).map((path) => rm(path, { force: true })));

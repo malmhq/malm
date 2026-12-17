@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { credentialDelivery, planCredentials } from './plan.schema.ts';
 
 test('every credential type resolves to one delivery on a sandbox with and without a header proxy', () => {
-  const credentials = ['api-key', 'claude-plan', 'chatgpt-plan'] as const;
+  const credentials = ['api-key', 'claude-plan', 'chatgpt-plan', 'opencode-go-plan'] as const;
   const resolved = Object.fromEntries(
     credentials.map((credential) => [
       credential,
@@ -16,6 +16,7 @@ test('every credential type resolves to one delivery on a sandbox with and witho
     'api-key': { proxy: 'proxy', noProxy: 'delivered' },
     'claude-plan': { proxy: 'delivered', noProxy: 'delivered' },
     'chatgpt-plan': { proxy: 'delivered', noProxy: 'delivered' },
+    'opencode-go-plan': { proxy: 'delivered', noProxy: 'delivered' },
   });
 });
 
@@ -28,6 +29,10 @@ test('each plan login is data: the staged file and the file the agent reads', ()
     'chatgpt-plan': {
       stagedFile: 'chatgpt-auth.json',
       sandboxPath: '/run/malm-plan/chatgpt/auth.json',
+    },
+    'opencode-go-plan': {
+      stagedFile: 'opencode-go-key',
+      sandboxPath: '/run/malm-plan/opencode-go/key',
     },
   });
 });

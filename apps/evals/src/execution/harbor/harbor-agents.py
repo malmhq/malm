@@ -101,9 +101,9 @@ def prepared_agent_image(environment):
     return bool(getattr(environment, 'prepared_agent_image', False))
 
 
-def with_mounted_oauth_token(path, command):
+def with_mounted_oauth_token(path, command, variable='CLAUDE_CODE_OAUTH_TOKEN'):
     """Read the plan token inside the sandbox; its value never enters argv, env or stdin."""
-    return 'export CLAUDE_CODE_OAUTH_TOKEN="$(cat ' + shlex.quote(path) + ')"; ' + command
+    return 'export ' + variable + '="$(cat ' + shlex.quote(path) + ')"; ' + command
 
 
 def mcp_header_value(auth, reference):
@@ -510,7 +510,10 @@ def interrupted_opencode_trajectory(snapshot, session_id, model, version, source
 
 
 class PreinstalledOpenCode(DirectModelCredential, OpenCode):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, mounted_api_key_path=None, plan_login_file=None, **kwargs):
+        self._mounted_api_key_path = mounted_api_key_path
+        # Every sandbox uploads this host file.
+        self._plan_login_file = plan_login_file
         super().__init__(*args, **kwargs)
         auth = self._mcp_http_auth
         if auth:
@@ -528,6 +531,10 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
             (self.logs_dir / 'setup').mkdir(parents=True, exist_ok=True)
             await self.install(environment)
         await self.install_candidate(environment)
+        # Upload the login last: the candidate's install step must never be able to read it.
+        if self._plan_login_file is not None and self._mounted_api_key_path is not None:
+            await upload_plan_login(environment, self._plan_login_file, self._mounted_api_key_path)
+
     async def capture_interrupted_context(self, environment):
         with tempfile.TemporaryDirectory(dir=self.logs_dir) as temporary:
             stream = Path(temporary) / 'stream.jsonl'
@@ -572,6 +579,9 @@ class PreinstalledOpenCode(DirectModelCredential, OpenCode):
         # Let the native client detect real repositories instead.
         if env:
             env = {name: value for name, value in env.items() if name != 'OPENCODE_FAKE_VCS'}
+        if self._mounted_api_key_path is not None:
+            # The key is read from the mounted 0600 file inside the sandbox, so it is in no argv, env or log.
+            command = with_mounted_oauth_token(self._mounted_api_key_path, command, 'OPENCODE_API_KEY')
         return await super().exec_as_agent(environment, command, env=env, **kwargs)
 
     async def install(self, environment):

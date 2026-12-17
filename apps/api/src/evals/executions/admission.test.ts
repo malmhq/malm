@@ -329,3 +329,42 @@ test('an OpenCode Go agent needs the opencode-go model secret', async () => {
   expect((await modelSecretReadiness('deepseek', model)).blockers).toHaveLength(1);
   expect((await modelSecretReadiness('opencode-go', model)).blockers).toStrictEqual([]);
 });
+
+const goPlanReadiness = (localPlanSecrets: boolean) => {
+  const database = openDatabase('postgresql://fixture@127.0.0.1:1/malm');
+  const dialect = new PgDialect();
+  const tx: Transaction = new NodePgTransaction(
+    dialect,
+    new NodePgSession(database.$client, dialect, undefined),
+    undefined,
+  );
+  Object.defineProperty(database.$client, 'query', { value: () => Promise.resolve({ rows: [] }) });
+  const base = config({ kind: 'cli', command: 'semver' }, npm);
+  const agents = {
+    trials: [
+      {
+        kind: 'opencode' as const,
+        model: 'opencode-go/deepseek-v4.1-flash',
+        auth: { kind: 'opencode-go-plan' as const },
+      },
+    ],
+  };
+  const parsed = mtestEvalConfigSchema.safeParse({ ...base, env: {}, agents });
+  expect.assert(parsed.success);
+  return executionCredentialReadiness(tx, parsed.data, localPlanSecrets).finally(() =>
+    database.$client.end(),
+  );
+};
+
+test('an OpenCode Go plan agent is refused off a local server and needs no model secret on one', async () => {
+  expect(
+    (await goPlanReadiness(false)).blockers.map(({ code, message }) => ({ code, message })),
+  ).toStrictEqual([
+    {
+      code: 'TRIAL_PLAN_UNSUPPORTED',
+      message:
+        'OpenCode Go plan authentication is available only on a local Malm server started by malm server up.',
+    },
+  ]);
+  expect((await goPlanReadiness(true)).blockers).toStrictEqual([]);
+});

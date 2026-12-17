@@ -49,6 +49,13 @@ test('a plan login and an API key on local Docker both warn', async () => {
   expect(warnings[1]).toContain('ChatGPT plan login delivered to the docker sandbox');
 });
 
+test('an OpenCode Go plan login in a sandbox warns, naming the login', async () => {
+  select('e2b');
+  expect(await sandboxWarnings(options, ['opencode-go-plan'], false)).toStrictEqual([
+    "The agent can read the OpenCode Go plan login delivered to the e2b sandbox. Run evaluations of code you do not trust on an API key, which a sandbox with a header proxy keeps out of the agent's reach.",
+  ]);
+});
+
 test('a provider with no fact true warns about the key, a leftover sandbox and its lifetime', async () => {
   select('modal');
   const warnings = await sandboxWarnings(options, [], true);

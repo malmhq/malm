@@ -41,6 +41,8 @@ def configure_plan_login(request):
     elif request['agent'] == 'codex':
         # The Codex backend checks for a login before it starts and writes it to its own CODEX_HOME.
         os.environ['CODEX_AUTH_JSON'] = Path(path).read_text()
+    elif request['agent'] == 'opencode':
+        os.environ['OPENCODE_API_KEY'] = Path(path).read_text().strip()
 
 
 async def main():

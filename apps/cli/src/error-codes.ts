@@ -113,6 +113,9 @@ export const cliErrorCodes = {
   LOW_MEMORY: 'Docker has too little memory for the local server.',
   NOT_SIGNED_IN: 'No saved sign-in exists for this server and profile.',
   OAUTH_IDENTITY_INVALID: 'The API did not verify a signed-in user.',
+  OPENCODE_GO_PLAN_LOGIN_MISSING: 'No OpenCode Go login was found on this machine.',
+  OPENCODE_GO_PLAN_LOGIN_STALE:
+    'The OpenCode sign-in on this machine expires too soon for a plan run.',
   OPTIONS_INVALID: 'The account options are invalid.',
   ORGANIZATION_MISMATCH: 'The selected credential belongs to a different organization.',
   ORGANIZATION_UNAVAILABLE: 'The organization is not active.',

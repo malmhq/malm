@@ -4,21 +4,14 @@ import { modelKeyVariable, modelProviderSchema, type EvalAgent } from '@malm/eva
 import { EvaluationError } from '../errors.ts';
 import { reviewFailures } from './errors.ts';
 
-/** A plan reviewer sends no key: it reads its own login and the nonce only redacts its output. */
-const planCredentials = (reviewer: EvalAgent, credential: string) => {
-  if (reviewer.kind !== 'claude' && reviewer.kind !== 'codex') {
-    throw new EvaluationError(reviewFailures.reviewerPlanLoginUnsupported);
-  }
-  return { environment: {}, secrets: [credential] };
-};
-
 /** Select one explicit API key; never import a host login or credential cache. */
 export const acquireReviewCredentials = (reviewer: EvalAgent, credential: string, plan = false) => {
   if (!credential.trim()) {
     throw new EvaluationError(reviewFailures.reviewerApiKeyUnavailable);
   }
   if (plan) {
-    return planCredentials(reviewer, credential);
+    // A plan reviewer sends no key: it reads its own login and the nonce only redacts its output.
+    return { environment: {}, secrets: [credential] };
   }
   const provider =
     reviewer.kind === 'opencode'

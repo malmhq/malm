@@ -6,6 +6,8 @@ import { opencodeInstallation, opencodeVersion } from './installation.ts';
 export const configureOpenCodeAgent = (
   agent: Extract<EvalAgent, { kind: 'opencode' }>,
   index: number,
+  /** The in-pod Go plan credential file; set only when this OpenCode agent runs on the plan. */
+  mountPath?: string,
 ) => {
   const { provider } = modelRouteForAgent(agent);
   const target = modelKeyVariable[provider];
@@ -15,10 +17,12 @@ export const configureOpenCodeAgent = (
       import_path: 'malm_agents:PreinstalledOpenCode',
       model_name: agent.model,
       resume_trajectory: true,
-      env: { [target]: `malm-agent-${String(index)}-placeholder` },
+      env: mountPath ? {} : { [target]: `malm-agent-${String(index)}-placeholder` },
       kwargs: {
         version: opencodeVersion,
-        direct_credential: { source: requireCredentialEnv(agent), target: target },
+        ...(mountPath
+          ? { mounted_api_key_path: mountPath }
+          : { direct_credential: { source: requireCredentialEnv(agent), target } }),
         opencode_config: { enabled_providers: [provider] },
       },
     }),

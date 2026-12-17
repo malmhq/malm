@@ -2,22 +2,28 @@ import { z } from 'zod';
 /**
  * A plan login Malm delivers into the sandbox instead of a provider API key.
  * `claude-plan` is a Claude Code subscription login; `chatgpt-plan` is a Codex
- * ChatGPT login.
+ * ChatGPT login; `opencode-go-plan` is an OpenCode sign-in with a Go subscription.
  */
-export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan']);
+export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan', 'opencode-go-plan']);
 export type PlanAuth = z.infer<typeof planAuthSchema>;
 
+const planNames: Record<
+  PlanAuth,
+  { kind: 'claude' | 'codex' | 'opencode'; display: string; agent: string }
+> = {
+  'claude-plan': { kind: 'claude', display: 'Claude', agent: 'Claude Code' },
+  'chatgpt-plan': { kind: 'codex', display: 'ChatGPT', agent: 'Codex' },
+  'opencode-go-plan': { kind: 'opencode', display: 'OpenCode Go', agent: 'OpenCode' },
+};
+
 /** The agent kind a plan login authenticates. */
-export const planAuthKind = (plan: PlanAuth): 'claude' | 'codex' =>
-  plan === 'claude-plan' ? 'claude' : 'codex';
+export const planAuthKind = (plan: PlanAuth) => planNames[plan].kind;
 
 /** How a message names the plan. */
-export const planDisplayName = (plan: PlanAuth): string =>
-  plan === 'claude-plan' ? 'Claude' : 'ChatGPT';
+export const planDisplayName = (plan: PlanAuth): string => planNames[plan].display;
 
 /** How a message names the coding agent a plan runs. */
-export const planAgentName = (plan: PlanAuth): string =>
-  plan === 'claude-plan' ? 'Claude Code' : 'Codex';
+export const planAgentName = (plan: PlanAuth): string => planNames[plan].agent;
 
 /** The plan login an agent names in eval.json, or null when it pays with an API key. */
 export const evalAgentPlan = (agent: { auth: { kind: string } }): PlanAuth | null =>
@@ -40,6 +46,10 @@ export const planCredentials: Record<PlanAuth, { stagedFile: string; sandboxPath
   'chatgpt-plan': {
     stagedFile: 'chatgpt-auth.json',
     sandboxPath: '/run/malm-plan/chatgpt/auth.json',
+  },
+  'opencode-go-plan': {
+    stagedFile: 'opencode-go-key',
+    sandboxPath: '/run/malm-plan/opencode-go/key',
   },
 };
 

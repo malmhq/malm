@@ -114,5 +114,65 @@ class LocalPlanBindingTest(unittest.TestCase):
             launcher.plan_agent_for_trial(planned)
 
 
+OPENCODE_KEY = 'opencode-go-plan-key-sentinel'
+
+
+class OpenCodePlanTest(unittest.TestCase):
+    def agent(self):
+        return agents.PreinstalledOpenCode(
+            logs_dir=Path('/tmp'),
+            model_name='opencode-go/glm-5',
+            mounted_api_key_path='/run/malm-plan/opencode-go/key',
+            plan_login_file='/controller/executions/plan-login/opencode-go-key',
+        )
+
+    def test_a_delivered_opencode_plan_agent_keeps_its_login_and_no_key(self):
+        planned = AgentConfig(
+            import_path='malm_agents:PreinstalledOpenCode',
+            model_name='opencode-go/glm-5',
+            env={},
+            kwargs={
+                'mounted_api_key_path': '/run/malm-plan/opencode-go/key',
+                'plan_login_file': '/controller/executions/plan-login/opencode-go-key',
+            },
+        )
+        self.assertTrue(launcher.is_plan_agent(planned))
+        bound = launcher.plan_agent_for_trial(planned)
+        self.assertEqual(bound.env, {})
+        self.assertNotIn('direct_credential', bound.kwargs)
+
+    def test_the_login_is_uploaded_after_the_candidate_install(self):
+        events = []
+        environment = type('Environment', (), {'prepared_agent_image': True})()
+
+        async def record(name, *_):
+            events.append(name)
+
+        agent = self.agent()
+        with (
+            patch.object(agent, 'install', new=lambda *_: record('agent install')),
+            patch.object(agent, 'install_candidate', new=lambda *_: record('candidate install')),
+            patch.object(
+                agents, 'upload_plan_login', new=lambda *_: record('login upload')
+            ),
+            TemporaryDirectory() as logs,
+        ):
+            agent.logs_dir = Path(logs)
+            asyncio.run(agent.setup(environment))
+        self.assertEqual(events, ['agent install', 'candidate install', 'login upload'])
+
+    def test_the_key_is_read_from_the_file_and_is_in_no_command(self):
+        with patch.object(
+            agents.OpenCode, 'exec_as_agent', new_callable=AsyncMock
+        ) as parent:
+            asyncio.run(self.agent().exec_as_agent(object(), command='opencode run', env={'A': '1'}))
+        command = parent.await_args.args[1]
+        self.assertTrue(
+            command.startswith('export OPENCODE_API_KEY="$(cat /run/malm-plan/opencode-go/key)"; ')
+        )
+        self.assertNotIn(OPENCODE_KEY, command)
+        self.assertEqual(parent.await_args.kwargs['env'], {'A': '1'})
+
+
 if __name__ == '__main__':
     unittest.main()
