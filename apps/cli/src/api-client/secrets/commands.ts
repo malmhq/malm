@@ -194,7 +194,7 @@ const savedNext = (
     return `Run malm sandboxes use <provider> --secret ${result.name} to run trials on a provider.`;
   }
   if (result.use !== 'trial') {
-    return 'eval.json cannot reference this secret. Run malm secrets list to check it.';
+    return 'eval.json cannot reference this secret. Run malm ai-providers list to check it.';
   }
   return result.auth.type === 'oauth2'
     ? 'Complete secrets authorize, then rerun eval setup. Actual interface access is checked separately.'

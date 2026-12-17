@@ -26,7 +26,7 @@ You need:
 
 <CopyAgentPrompt />
 
-The agent installs the CLI, interviews you about your product, writes `eval.json` and runs it after you approve. You run `malm server up` and `malm secrets add <provider> --use model` yourself, and the agent never sees your passwords, API keys or tokens.
+The agent installs the CLI, starts the local server with `malm server up`, interviews you about your product, writes `eval.json` and runs it after you approve. You run `malm secrets add <provider> --use model` yourself, and the agent never sees your API keys or tokens.
 
 `malm eval setup --init` also installs the Malm Skills into your project for Claude Code, Codex and OpenCode.
 

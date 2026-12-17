@@ -32,9 +32,9 @@ These options apply to every command.
 
 ## `malm ai-providers`
 
-Upload the plan logins that run agents on the selected server
+See, add and remove the plan logins and model API keys that run agents
 
-Subcommands: `malm ai-providers add`.
+Subcommands: `malm ai-providers add`, `malm ai-providers list`, `malm ai-providers remove`.
 
 ### `malm ai-providers add`
 
@@ -63,6 +63,22 @@ Options:
 Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
 
 No arguments or options.
+
+### `malm ai-providers list`
+
+Show the plan logins and model API keys saved for the selected organization: kind, secret name, provider and status; never a value
+
+No arguments or options.
+
+### `malm ai-providers remove`
+
+Remove a plan login or model API key; blocks future credential delivery but does not revoke it at the provider or stop running work
+
+Arguments:
+
+| Argument | Required | Description |
+| -------- | -------- | ----------- |
+| `<name>` | Yes      |             |
 
 ## `malm api-keys`
 
