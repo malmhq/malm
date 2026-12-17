@@ -427,13 +427,13 @@ Arguments:
 
 Options:
 
-| Option                       | Required | Description                                                                                                            | Default |
-| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai or deepseek |         |
-| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only                                                                             |         |
-| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON                                                                     |         |
-| `--from-env <VAR>`           | No       | Read the value from this environment variable                                                                          |         |
-| `--secret-stdin`             | No       | Read the value from an approved pipe                                                                                   |         |
+| Option                       | Required | Description                                                                                                                         | Default |
+| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--use <use>`                | Yes      | Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai, deepseek or opencode-go |         |
+| `--destination <origins...>` | No       | Approved HTTPS origins; trial secrets only                                                                                          |         |
+| `--oauth-config <path>`      | No       | Nonsecret standard OAuth client configuration JSON                                                                                  |         |
+| `--from-env <VAR>`           | No       | Read the value from this environment variable                                                                                       |         |
+| `--secret-stdin`             | No       | Read the value from an approved pipe                                                                                                |         |
 
 ### `malm secrets authorize`
 

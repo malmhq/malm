@@ -93,3 +93,15 @@ test('direct execution omits the model sidecar but retains MCP-only authenticati
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('an OpenCode Go agent gets the OpenCode Go key variable', () => {
+  const direct = configureEvaluationAgent({
+    kind: 'opencode',
+    model: 'opencode-go/deepseek-v4.1-flash',
+    auth: { kind: 'api-key', key_env: 'SELECTED_KEY' },
+  });
+  expect(direct.agent.kwargs['direct_credential']).toStrictEqual({
+    source: 'SELECTED_KEY',
+    target: 'OPENCODE_API_KEY',
+  });
+});

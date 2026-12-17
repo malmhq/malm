@@ -102,7 +102,7 @@ export const reviewFailures = {
     code: 'EVAL_OPENCODE_CREDENTIALS_UNSUPPORTED',
     stage: 'execution',
     message:
-      'The OpenCode reviewer supports configured DeepSeek, OpenAI or Anthropic API credentials.',
-    hint: 'Configure DeepSeek, OpenAI or Anthropic API credentials for the OpenCode reviewer.',
+      'The OpenCode reviewer supports configured DeepSeek, OpenAI, Anthropic or OpenCode Go API credentials.',
+    hint: 'Configure DeepSeek, OpenAI, Anthropic or OpenCode Go API credentials for the OpenCode reviewer.',
   } satisfies FailureDetail,
 };
