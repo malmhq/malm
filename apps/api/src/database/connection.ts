@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import type { PoolClient, PoolConfig } from 'pg';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -9,6 +10,10 @@ export type DatabaseSession = NodePgDatabase;
 
 /** Optional connection-session overrides; callers that need long-running work (migrations) disable timeouts with `0`. */
 export type DatabaseOptions = {
+  /** Most connections the pool opens; `undefined` keeps the default of 8. */
+  poolSize?: number;
+  /** Names the pool in the log event that reports it ran out of connections. */
+  service?: string;
   /**
    * Server-side statement timeout in milliseconds. `undefined` keeps the `5000` default;
    * `0` is falsy, so node-postgres omits `statement_timeout` from the startup packet and
@@ -22,16 +27,75 @@ export type DatabaseOptions = {
   queryTimeout?: number;
 };
 
+const poolExhaustedLogIntervalMs = 5000;
+
+/** node-postgres fails a queued checkout with this message when every connection is busy or still connecting. */
+const poolFullMessage = 'timeout exceeded when trying to connect';
+
+type ConnectCallback = Parameters<Pool['connect']>[0];
+
+/** A pool that logs one event per interval when a caller waits too long for a free connection; the caller still gets the error. */
+class ReportingPool extends Pool {
+  private lastReportedAt = Number.NEGATIVE_INFINITY;
+  private readonly service: string | undefined;
+
+  constructor(options: PoolConfig, service: string | undefined) {
+    super(options);
+    this.service = service;
+  }
+
+  private report(error: unknown) {
+    const now = Date.now();
+    if (
+      !(error instanceof Error) ||
+      error.message !== poolFullMessage ||
+      now - this.lastReportedAt < poolExhaustedLogIntervalMs
+    ) {
+      return;
+    }
+    this.lastReportedAt = now;
+    console.error(
+      JSON.stringify({
+        event: 'database_pool_exhausted',
+        ...(this.service ? { service: this.service } : {}),
+        total: this.totalCount,
+        idle: this.idleCount,
+        waiting: this.waitingCount,
+      }),
+    );
+  }
+
+  // pool.query checks out through `this.connect`, so this covers every caller.
+  override connect(): Promise<PoolClient>;
+  override connect(callback: ConnectCallback): void;
+  override connect(callback?: ConnectCallback): Promise<PoolClient> | void {
+    if (callback) {
+      super.connect((error, client, done) => {
+        this.report(error);
+        callback(error, client, done);
+      });
+      return;
+    }
+    return super.connect().catch((error: unknown) => {
+      this.report(error);
+      throw error;
+    });
+  }
+}
+
 /** Each service supplies its own restricted role; shared setup does not share credentials. */
 export const openDatabase = (connectionString: string, options: DatabaseOptions = {}): Database => {
-  const pool = new Pool({
-    connectionString,
-    max: 8,
-    connectionTimeoutMillis: 3000,
-    idleTimeoutMillis: 30000,
-    statement_timeout: options.statementTimeout ?? 5000,
-    query_timeout: options.queryTimeout ?? 7000,
-  });
+  const pool = new ReportingPool(
+    {
+      connectionString,
+      max: options.poolSize ?? 8,
+      connectionTimeoutMillis: 3000,
+      idleTimeoutMillis: 30000,
+      statement_timeout: options.statementTimeout ?? 5000,
+      query_timeout: options.queryTimeout ?? 7000,
+    },
+    options.service,
+  );
   pool.on('error', () => {
     console.error(JSON.stringify({ event: 'database_idle_connection_lost' }));
   });

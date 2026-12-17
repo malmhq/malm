@@ -109,4 +109,10 @@ Names are as the Prometheus scrape shows them. Other backends may format them di
 
 Labels never carry organization, evaluation or execution IDs; use logs and traces for those.
 
+## Database connections
+
+Each pool opens up to 8 PostgreSQL connections. The API and report publisher have two pools each, the controller one. To change the limit, export `DATABASE_POOL_SIZE` (2 to 100) before `malm server up`.
+
+If a request waits 3 seconds for a free connection, it fails and the service logs `database_pool_exhausted`. If this repeats, check that PostgreSQL is responding, then raise `DATABASE_POOL_SIZE`.
+
 To set up the server itself, see the [local server guide](/guides/local-server).
