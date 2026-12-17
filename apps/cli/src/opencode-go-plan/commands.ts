@@ -38,8 +38,10 @@ const needsTerminal = () =>
 
 /**
  * OpenCode reads its data, config, state and cache from these variables, and many
- * OPENCODE_* ones. Point all of them into `folder`, so the user's own login is never
- * read or touched; the cwd is `folder` too, so no project config or plugin loads.
+ * OPENCODE_* ones. Drop the inherited OPENCODE_* ones and point the rest into `folder`,
+ * so the user's own login is never read or touched. OPENCODE_TEST_HOME moves its home
+ * lookups there too (HOME itself stays) and OPENCODE_DISABLE_PROJECT_CONFIG stops project
+ * config and plugins loading; the cwd is `folder` as well.
  */
 const isolatedEnvironment = (folder: string): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(
@@ -50,6 +52,8 @@ const isolatedEnvironment = (folder: string): NodeJS.ProcessEnv => ({
   XDG_STATE_HOME: join(folder, 'state'),
   XDG_CACHE_HOME: join(folder, 'cache'),
   OPENCODE_DB: opencodeDatabasePath(folder),
+  OPENCODE_TEST_HOME: folder,
+  OPENCODE_DISABLE_PROJECT_CONFIG: '1',
 });
 
 /** OpenCode 1.x prints a bare `1.19.4`, 2.x `opencode v2.2.7`. */
@@ -80,10 +84,14 @@ const signIn = (argv: string[], folder: string, running: Running): Promise<numbe
     });
   });
 
-const opencodeVersion = async (folder: string): Promise<string> => {
+const opencodeVersion = async (folder: string, signal: AbortSignal): Promise<string> => {
   try {
     return (
-      await runProcess(['opencode', '--version'], { cwd: folder, env: isolatedEnvironment(folder) })
+      await runProcess(['opencode', '--version'], {
+        cwd: folder,
+        env: isolatedEnvironment(folder),
+        signal,
+      })
     ).stdout;
   } catch (error) {
     throw errorCode(error) === 'ENOENT' ? opencodeMissing() : error;
@@ -111,14 +119,14 @@ const stopOnSignals = (running: Running): (() => void) => {
 const signInAndSave = async (folder: string, running: Running): Promise<SavedLogin> => {
   const { signal } = running.controller;
   await mkdir(opencodeDataDirectory(folder), { recursive: true });
-  const version = await opencodeVersion(folder);
+  const version = await opencodeVersion(folder, signal);
   signal.throwIfAborted();
   const code = await signIn(signInArgv(version), folder, running);
   signal.throwIfAborted();
   if (code !== 0) {
     throw new CliError({
       code: 'OPENCODE_SIGN_IN_FAILED',
-      message: `The OpenCode sign-in exited with code ${String(code)}, so nothing was saved.`,
+      message: `The OpenCode sign-in was cancelled or failed (exit code ${String(code)}), so nothing was saved.`,
       hint: `Run ${command} again.`,
     });
   }
@@ -154,7 +162,7 @@ export const registerOpencodeGoPlanCommand = (add: Command, mode: () => OutputMo
   add
     .command('opencode-go-plan')
     .description(
-      'Sign in to OpenCode for the OpenCode Go plan and save the login on this machine. Malm keeps its own login, separate from your OpenCode login, and refreshes it; running this again replaces it. Needs an interactive terminal and OpenCode installed. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
+      'Sign in to OpenCode for the OpenCode Go plan and save the login on this machine. Malm keeps its own login, separate from your OpenCode login, and refreshes it; running this again replaces it. Needs an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
     )
     .action(async () => {
       const login = await addOpencodeGoPlan();

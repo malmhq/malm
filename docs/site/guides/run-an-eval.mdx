@@ -70,10 +70,11 @@ OpenCode 1.x it asks for a Go API key from the [OpenCode console](https://openco
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
 subscription.
 
-The access token Malm delivers lasts as long as OpenCode's server sets, and Malm refreshes it only
-at the start of an execution: a run that outlives it fails its model calls, and so do later reruns,
-reviews and analysis of that execution. Start a new `malm eval execute` to get a fresh one. If the
-refresh is refused (`OPENCODE_GO_PLAN_LOGIN_STALE`), run the command again.
+The access token Malm delivers lasts as long as OpenCode's server sets. Malm refreshes it only at
+the start of an execution, and only when less than 30 minutes are left: a run that outlives it fails
+its model calls, and so do later reruns, reviews and analysis of that execution. Start a new
+`malm eval execute` to get a fresh one. If the refresh is refused (`OPENCODE_GO_PLAN_LOGIN_STALE`),
+run `malm ai-providers add opencode-go-plan` again.
 
 `agents.reviewer` and `agents.analyst` pick who reviews trials and who runs the analysis. Left out, each trial is
 reviewed by its own agent and the analysis runs on the chosen trial agent. This runs trials with

@@ -72,7 +72,14 @@ const openLoginLock = async () => {
 /** Wait for the lock; an aborted `signal` stops the wait and throws its reason. */
 const acquire = async (lock: { acquire(): boolean }, signal: AbortSignal | undefined) => {
   const deadline = Date.now() + lockGiveUpMs;
-  while (!lock.acquire()) {
+  const tryAcquire = (): boolean => {
+    try {
+      return lock.acquire();
+    } catch {
+      throw writeFailed();
+    }
+  };
+  while (!tryAcquire()) {
     signal?.throwIfAborted();
     if (Date.now() > deadline) {
       throw busy();

@@ -48,7 +48,11 @@ const exists = (path: string): Promise<boolean> =>
   );
 
 const signInFromRow = (raw: Record<string, unknown>): SavedLogin => {
-  const row = credentialRowSchema.parse({ ...raw });
+  const parsed = credentialRowSchema.safeParse({ ...raw });
+  if (!parsed.success) {
+    throw signInFailed('The OpenCode sign-in did not leave a usable login.');
+  }
+  const row = parsed.data;
   if (row.type !== 'oauth' || !row.access || !row.refresh || typeof row.expires !== 'number') {
     throw signInFailed('The OpenCode sign-in did not leave a usable login.');
   }

@@ -79,7 +79,7 @@ const planRerunNote = (entry: ReportTrial) =>
   entry.auth_method === 'claude-plan'
     ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the Claude plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
     : entry.auth_method === 'opencode-go-plan'
-      ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server signed in to OpenCode with your Go subscription: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
+      ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the OpenCode Go plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
       : 'Plan executions cannot be rerun from the hosted service. No supported rerun path exists for this plan.';
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;

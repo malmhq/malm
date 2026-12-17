@@ -35,7 +35,7 @@ Part 2: interview me, then write the eval
 
 Part 3: preview, add a provider, run, report
 9. Run \`malm eval setup --config ./eval.json\` and tell me the eval ID. Commit .malm/eval.lock.json if this is a git repository.
-10. Run \`malm eval execute --evaluation <eval-id> --dry-run\`. Tell me the trial count and any blockers. Fix blockers with me. A run needs the organization's \`model\` secret for each agent's model provider; if one is missing, give me the command to run in MY OWN terminal, \`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>\`, so I supply the key and you never see it. Wait until I say it is done, then run the dry run again.
+10. Run \`malm eval execute --evaluation <eval-id> --dry-run\`. Tell me the trial count and any blockers. Fix blockers with me. A run needs the organization's \`model\` secret for each \`api-key\` agent's model provider; if one is missing, give me the command to run in MY OWN terminal, \`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>\`, so I supply the key and you never see it. Wait until I say it is done, then run the dry run again.
 11. Ask me: "Start the eval now?" Only on my yes, run \`malm eval execute --evaluation <eval-id>\`, then \`malm execution show <execution-id> --watch\`.
 12. When it finishes, run \`malm execution results <execution-id>\` and \`malm execution download --evaluation <eval-id> --execution <execution-id> --output ./report\`. Summarize which tasks passed, which failed and why, and tell me to open report/report.html.
 13. Suggest one or two concrete changes to my product or eval based on the failures.`;

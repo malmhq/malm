@@ -12,7 +12,7 @@ You need:
 - Node.js 22.14+
 - Git
 - Docker Desktop, OrbStack or Colima, with 6 GiB of memory
-- Before your first run: an Anthropic, OpenAI, DeepSeek or OpenCode Go API key
+- Before your first run: an Anthropic, OpenAI, DeepSeek or OpenCode Go API key, or a [plan login](/guides/run-an-eval#plan-logins)
 
 <Note>
   **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org) or nvm, and run
@@ -133,7 +133,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     }
     ```
 
-    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (delivered into any sandbox; `--dry-run` warns that the agent can read it). See [eval.json](/guides/run-an-eval#plan-logins).
+    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (delivered into any sandbox; `--dry-run` warns that the agent can read it). ChatGPT and OpenCode Go plans are described there too. See [eval.json](/guides/run-an-eval#plan-logins).
 
     For your own product, run `malm eval setup --init` instead and edit `eval.json`: your interface and one task. The starter points at a placeholder MCP server. See [Set up an eval](/guides/set-up-an-eval).
 
@@ -144,7 +144,7 @@ The agent installs the CLI, interviews you about your product, writes `eval.json
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    `setup` prints `EVAL_ID`. A run needs the organization's `model` secret for each provider.
+    `setup` prints `EVAL_ID`. A run needs the organization's `model` secret for each `api-key` agent's provider.
 
   </Step>
   <Step title="Add a model secret">

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tryParseJson } from '@malm/contracts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { stubRunSchema } from './stub-run.schema.ts';
+import { stubCallSchema } from './stub-call.schema.ts';
 import { addOpencodeGoPlan } from './commands.ts';
 import { savedLoginPath, saveOpencodeGoLogin } from './saved-login.ts';
 
@@ -22,11 +22,12 @@ const { dirname, join } = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const mode = process.env.STUB_MODE;
 const args = process.argv.slice(2);
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(XDG_|OPENCODE_)/.test(name)));
+appendFileSync(process.env.STUB_RECORD, JSON.stringify({ args, cwd: process.cwd(), pid: process.pid, env }) + '\\n');
 if (args[0] === '--version') {
   console.log(mode === 'v1' ? '1.19.4' : 'opencode v2.2.7');
   process.exit(0);
 }
-appendFileSync(process.env.STUB_RECORD, JSON.stringify({ args, data: process.env.XDG_DATA_HOME, cwd: process.cwd(), pid: process.pid, db: process.env.OPENCODE_DB }) + '\\n');
 if (mode === 'wait') { setTimeout(() => {}, 60000); return; }
 const data = join(process.env.XDG_DATA_HOME, 'opencode');
 mkdirSync(data, { recursive: true });
@@ -50,7 +51,7 @@ const runs = async () =>
   (await readFile(record, 'utf8').catch(() => ''))
     .split('\n')
     .filter(Boolean)
-    .map((line) => stubRunSchema.parse(tryParseJson(line)));
+    .map((line) => stubCallSchema.parse(tryParseJson(line)));
 
 const tmpFolders = async () =>
   (await readdir(tmpdir())).filter((name) => name.startsWith('malm-opencode-'));
@@ -76,6 +77,7 @@ beforeEach(async () => {
   vi.stubEnv('MALM_HOME', join(root, 'malm'));
   vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`);
   vi.stubEnv('OPENCODE_DB', join(home, 'host.db'));
+  vi.stubEnv('OPENCODE_AUTH_CONTENT', hostSentinel);
   before = await tmpFolders();
   withTerminal(true);
 });
@@ -98,8 +100,9 @@ test('a 2.x sign-in is saved privately from a temporary folder that is removed, 
     expires_at: login.expires_at,
     workspace: 'wrk_1',
   });
-  const [run] = await runs();
-  expect.assert(run);
+  const [version, run] = await runs();
+  expect.assert(version && run);
+  expect(version.args).toStrictEqual(['--version']);
   expect(run.args).toStrictEqual([
     '--standalone',
     'auth',
@@ -108,15 +111,20 @@ test('a 2.x sign-in is saved privately from a temporary folder that is removed, 
     '--method',
     'device',
   ]);
-  expect(run.data.startsWith(tmpdir())).toBe(true);
-  expect(
-    run.cwd.endsWith(
-      run.data
-        .replace(/\/data$/u, '')
-        .split('/')
-        .pop() ?? '',
-    ),
-  ).toBe(true);
+  for (const call of [version, run]) {
+    const folder = (call.env['XDG_DATA_HOME'] ?? '').replace(/\/data$/u, '');
+    expect(folder.startsWith(tmpdir())).toBe(true);
+    expect(call.cwd.endsWith(folder.split('/').pop() ?? '')).toBe(true);
+    expect(call.env).toStrictEqual({
+      XDG_DATA_HOME: join(folder, 'data'),
+      XDG_CONFIG_HOME: join(folder, 'config'),
+      XDG_STATE_HOME: join(folder, 'state'),
+      XDG_CACHE_HOME: join(folder, 'cache'),
+      OPENCODE_DB: join(folder, 'data', 'opencode', 'opencode.db'),
+      OPENCODE_TEST_HOME: folder,
+      OPENCODE_DISABLE_PROJECT_CONFIG: '1',
+    });
+  }
   await expect(stat(run.cwd)).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await tmpFolders()).toStrictEqual(before);
   expect((await stat(savedLoginPath())).mode & 0o777).toBe(0o600);
@@ -128,7 +136,7 @@ test('a 2.x sign-in is saved privately from a temporary folder that is removed, 
 test('a 1.x sign-in asks for a Go key and saves it as a key', async () => {
   stubbed('v1');
   expect(await addOpencodeGoPlan()).toStrictEqual({ kind: 'key', key: 'go-key-sentinel' });
-  expect((await runs())[0]?.args).toStrictEqual(['auth', 'login', '--provider', 'opencode-go']);
+  expect((await runs())[1]?.args).toStrictEqual(['auth', 'login', '--provider', 'opencode-go']);
   expect(await tmpFolders()).toStrictEqual(before);
 });
 
@@ -156,11 +164,11 @@ test('Ctrl-C during the sign-in stops OpenCode, removes the folder and saves not
   const pending = addOpencodeGoPlan();
   const outcome = pending.catch((error: unknown) => error);
   await vi.waitFor(async () => {
-    expect(await runs()).toHaveLength(1);
+    expect(await runs()).toHaveLength(2);
   });
   process.emit('SIGINT');
   expect(await outcome).toMatchObject({ code: 'LOGIN_CANCELLED', exitCode: 130 });
-  const [run] = await runs();
+  const run = (await runs())[1];
   expect.assert(run);
   expect(() => process.kill(run.pid, 0)).toThrow();
   expect(await tmpFolders()).toStrictEqual(before);
