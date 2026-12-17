@@ -82,7 +82,7 @@ test.skipIf(process.platform === 'win32')(
       await writeFile(path, JSON.stringify({ active: 'test', keys: { test: '12'.repeat(32) } }), {
         mode: 0o600,
       });
-      expect(await loadSecretCipher(path)).toBeDefined();
+      expect.assert((await loadSecretCipher(path)) !== undefined);
       await chmod(path, 0o644);
       await expect(loadSecretCipher(path)).rejects.toMatchObject({
         code: 'SECRET_KEY_UNAVAILABLE',

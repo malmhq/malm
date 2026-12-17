@@ -120,7 +120,7 @@ test.skipIf(!dbUrl)(
           await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
           new URLSearchParams({ state, code: 'synthetic-code' }),
         );
-        expect(requests.at(-1)?.body.get('code_verifier')).toBeTruthy();
+        expect(requests.at(-1)?.body.get('code_verifier')).toMatch(/\S/u);
         await expect(
           service.complete(
             write,

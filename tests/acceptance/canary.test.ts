@@ -19,8 +19,8 @@ const configs = await Promise.all(names.map(async (name) => ({ name, config: awa
 
 test.each(configs)('$name is a valid hosted configuration with one trial', ({ name, config }) => {
   expect(
-    hostedEvalConfigSchema.parse({ ...config, evaluation_id: crypto.randomUUID() }),
-  ).toBeDefined();
+    hostedEvalConfigSchema.safeParse({ ...config, evaluation_id: crypto.randomUUID() }).success,
+  ).toBe(true);
   expect(config.agents.trials).toHaveLength(1);
   expect(config.agents.trials[0]?.kind, name).toBe(name.split('-')[0]);
   expect(config.scenarios).toHaveLength(scenarioCount(name));
@@ -85,8 +85,8 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
   expect.assert(isJsonObject(raw));
   const config = evaluationSetupConfigSchema.parse(raw);
   expect(
-    hostedEvalConfigSchema.parse({ ...config, evaluation_id: crypto.randomUUID() }),
-  ).toBeDefined();
+    hostedEvalConfigSchema.safeParse({ ...config, evaluation_id: crypto.randomUUID() }).success,
+  ).toBe(true);
   // The eval pins the CLI version this repository ships; release-please bumps both together.
   const cli = parseJson(await readFile('apps/cli/package.json', 'utf8'));
   expect.assert(isJsonObject(cli));

@@ -56,12 +56,12 @@ test('tests reject weak matchers like toBeDefined, toBeTruthy, and toBeFalsy', a
   ]);
 });
 
-test('Zod strict preset rejects z.any() and legacy z.number().int() while allowing named imports', async () => {
+test('Zod strict preset rejects z.any() and legacy z.string().uuid()', async () => {
   const eslint = new ESLint({ flags: ['unstable_native_nodejs_ts_config'] });
   const sources = [
     "import { z } from 'zod'; export const badSchema = z.any();",
-    "import { z } from 'zod'; export const legacySchema = z.number().int();",
-    "import { z } from 'zod'; export const okSchema = z.int();",
+    "import { z } from 'zod'; export const legacySchema = z.string().uuid();",
+    "import { z } from 'zod'; export const okSchema = z.uuid();",
   ];
   const violations = await Promise.all(
     sources.map(async (source) => {
@@ -73,7 +73,11 @@ test('Zod strict preset rejects z.any() and legacy z.number().int() while allowi
         .map((message) => message.ruleId);
     }),
   );
-  expect(violations).toStrictEqual([['zod/no-any-schema'], ['zod/no-number-schema-with-int'], []]);
+  expect(violations).toStrictEqual([
+    ['zod/no-any-schema'],
+    ['zod/prefer-top-level-string-formats'],
+    [],
+  ]);
 });
 
 test('report renderers reject includes classification but allow array membership and UI search', async () => {

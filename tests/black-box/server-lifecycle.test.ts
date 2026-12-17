@@ -129,9 +129,9 @@ describe('an install that is interrupted', () => {
 
   test('4.3 a killed server up can be run again and finishes', async () => {
     const machine = await server;
-    expect(first).toBeDefined();
-    first?.kill();
-    expect(await first?.finished()).toBeNull();
+    expect.assert(first !== undefined);
+    first.kill();
+    expect(await first.finished()).toBeNull();
     // Premise: the kill left the install half done.
     expect((await serverState(machine)).state).toMatchObject({
       exists: true,

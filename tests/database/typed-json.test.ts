@@ -58,8 +58,8 @@ describe('typed JSON columns', () => {
     const destinations = jsonColumns.find(
       ({ table, column }) => table.name === 'secrets' && column.name === 'destinations',
     )?.column;
-    expect(destinations).toBeDefined();
-    expect(() => destinations?.mapFromDriverValue(null)).toThrow(
+    expect.assert(destinations !== undefined);
+    expect(() => destinations.mapFromDriverValue(null)).toThrow(
       'Invalid JSON value in secrets.destinations',
     );
   });
