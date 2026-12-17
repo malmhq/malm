@@ -35,6 +35,16 @@ const helperEnvironment = (home: string) => ({
   LITELLM_LOCAL_MODEL_COST_MAP: 'True',
 });
 
+/** A proxied sandbox gets placeholders; one with no header proxy carries the key like a trial. */
+const reviewEnvironment = (input: ReviewExecutionInput, provider: ProviderSandbox) => {
+  const { environment } = acquireReviewCredentials(
+    input.reviewer,
+    input.credential,
+    input.planLogin !== undefined,
+  );
+  return provider.model_secret ? placeholderEnvironment(environment) : environment;
+};
+
 const adapterRequest = async (
   input: ReviewExecutionInput,
   options: { scratch: string; provider: ProviderSandbox },
@@ -64,10 +74,7 @@ const adapterRequest = async (
       schema: input.schema,
       reasoning_effort: input.reasoningEffort ?? null,
     },
-    model_environment: placeholderEnvironment(
-      acquireReviewCredentials(input.reviewer, input.credential, input.planLogin !== undefined)
-        .environment,
-    ),
+    model_environment: reviewEnvironment(input, options.provider),
     ...(input.submissions
       ? { submissions: { count: input.submissions.count, schema: input.submissions.schema } }
       : {}),

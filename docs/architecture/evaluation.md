@@ -54,8 +54,8 @@ retry of a trial is a new **attempt** with the same trial ID.
    with its model and credential unless `agents.reviewer` names another, that decides each
    expectation from the evidence. The controller runs the judge as a child of
    its own container. On local Docker it starts the reviewer in a hardened
-   container on the Docker daemon it mounts; on a provider that keeps the model key out (E2B, SlashInfra) it runs in a sandbox
-   of that provider through Harbor, and every other provider reviews in local Docker; the provider's proxy adds an API key, and a plan
+   container on the Docker daemon it mounts; on a hosted provider it runs in a sandbox of that provider through Harbor; a
+   proxy adds an API key (E2B, SlashInfra), any other provider has the key delivered into the sandbox, and a plan
    login is uploaded into the sandbox.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.

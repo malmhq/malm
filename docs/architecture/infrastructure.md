@@ -92,8 +92,9 @@ redacted from evidence either way. A missing model secret fails the run with
 Reviews and analysis use the same controller path. The controller runs the
 `controller-judge.js` / `controller-analysis.js` entries as children of its own
 container, and the child runs the model work in a sandbox of the
-selected provider only when it keeps the model key out (E2B, SlashInfra),
-otherwise in local Docker.
+selected provider, or in local Docker when that is the selection. A provider
+with no header proxy gets the model key delivered into the sandbox, as a trial
+does, after the same warning.
 
 - **Docker** starts the reviewer or analyst in a hardened container on the
   controller's Docker daemon. This needs the daemon and `MALM_HOME` mounted at
