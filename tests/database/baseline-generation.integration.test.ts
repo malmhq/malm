@@ -83,10 +83,19 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
       // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
       // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
-      // Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
+      // Migration 0023 adds organization.created_by_user_id. Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
+          .replace('\t"created_by_user_id" uuid,\n', '')
+          .replace(
+            '\tCONSTRAINT "organization_slug_unique" UNIQUE("slug"),\n\tCONSTRAINT "organization_created_by_user_id_unique" UNIQUE("created_by_user_id")\n',
+            '\tCONSTRAINT "organization_slug_unique" UNIQUE("slug")\n',
+          )
+          .replace(
+            /ALTER TABLE "auth"\."organization" ADD CONSTRAINT "organization_created_by_user_id_user_id_fk"[^\n]*\n/u,
+            '',
+          )
           .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
           .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
           .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
