@@ -12,6 +12,13 @@ the environment with `src/config.schema.ts` and calls `buildServers()` in
 | Public | `127.0.0.1:3100` (`API_HOST`, `API_PORT`) | Every product route. |
 | Private | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
 
+Behind a reverse proxy, every visitor shares the proxy's address, so sign-in
+limits count them together. Set `TRUSTED_PROXY` to a comma-separated list of IP
+addresses or CIDR ranges (`10.0.0.5,192.168.0.0/16`) and the public listener
+reads the visitor's address from `X-Forwarded-For` when the request comes from
+one of them. List only your own proxy, and make sure it replaces the header or
+appends to it. Unset, the header is ignored.
+
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,
 `html_page`, `oauth_callback` or `identity`. Startup fails if a route's access

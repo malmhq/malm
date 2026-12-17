@@ -62,6 +62,8 @@ type ServerOptions = {
   /** Sandbox providers this server does not offer; none when unset. */
   refusedSandboxProviders?: SandboxProvider[];
   logger?: FastifyServerOptions['logger'];
+  /** IPs or CIDR ranges whose X-Forwarded-For the public listener trusts; unset or empty trusts none. */
+  trustedProxy?: string[];
   telemetry?: ReturnType<typeof createTelemetry>;
   storage?: { store: ReturnType<typeof createObjectStore>; bucket: string };
   publication?: {
@@ -153,7 +155,7 @@ export const buildServers = async (options: ServerOptions) => {
         disableRequestLogging: true,
         requestIdLogLabel: 'request_id',
       }),
-      trustProxy: false,
+      trustProxy: listener === 'public' && (options.trustedProxy ?? false),
     });
     app.addHook('onRoute', (route) => {
       assertRouteAccess(listener, route);

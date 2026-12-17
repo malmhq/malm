@@ -80,3 +80,13 @@ test('REFUSED_SANDBOX_PROVIDERS is a list of known providers, empty by default',
   ]);
   expect(refused('docker,nope').success).toBe(false);
 });
+
+test('TRUSTED_PROXY is a list of IPs or CIDR ranges, empty by default', () => {
+  const proxy = (value: string | undefined) =>
+    apiConfigSchema.safeParse({ ...base, TRUSTED_PROXY: value });
+  expect(proxy(undefined).data?.TRUSTED_PROXY).toStrictEqual([]);
+  expect(proxy('10.1.0.0, fd00::/8').data?.TRUSTED_PROXY).toStrictEqual(['10.1.0.0', 'fd00::/8']);
+  for (const bad of ['true', '1', '10.0.0.0/99', 'proxy.internal']) {
+    expect(proxy(bad).success).toBe(false);
+  }
+});
