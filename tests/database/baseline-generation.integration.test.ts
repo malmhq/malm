@@ -40,6 +40,17 @@ const withoutSandboxSelections = (sqlText: string) => {
   return kept.join('--> statement-breakpoint\n');
 };
 
+/**
+ * Migration 0025 rebuilds the publications table for per-run visibility. Its columns, keys and
+ * policies differ from the baseline's, so both sides drop the table; `drizzle-kit check` and the
+ * 0025 snapshot cover its current shape.
+ */
+const withoutPublications = (sqlText: string) =>
+  sqlText
+    .split('--> statement-breakpoint\n')
+    .filter((statement) => !/"malm"\."publications"/u.test(statement))
+    .join('--> statement-breakpoint\n');
+
 describe('the baseline is generated from the next/ schemas', () => {
   test('drizzle-kit check accepts the committed migrations', async () => {
     const { stdout, stderr } = await run(
@@ -70,7 +81,9 @@ describe('the baseline is generated from the next/ schemas', () => {
         ['generate', '--config', join(directory, 'drizzle.config.ts'), '--name', 'baseline'],
         { cwd: directory },
       );
-      const regenerated = await readFile(join(directory, 'migrations/0000_baseline.sql'), 'utf8');
+      const regenerated = withoutPublications(
+        await readFile(join(directory, 'migrations/0000_baseline.sql'), 'utf8'),
+      );
       const committed = await readFile(baselinePath, 'utf8');
       // Migration 0002 alters the controller policies to the missing-ok form of
       // the setting; apps/api policies.test.ts proves the snapshot matches it.
@@ -153,7 +166,9 @@ describe('the baseline is generated from the next/ schemas', () => {
             '',
           ),
       );
-      expect(baselineForm.trimEnd()).toBe(withoutDroppedTables(generatedSection(committed)));
+      expect(baselineForm.trimEnd()).toBe(
+        withoutDroppedTables(withoutPublications(generatedSection(committed))),
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

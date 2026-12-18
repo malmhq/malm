@@ -156,14 +156,14 @@ const downloadedFiles = (
   interactive: InteractiveReport,
 ) => manifest.files.length + (stats?.files ?? 0) + (interactive?.file ? 1 : 0);
 
+const sumBytes = (files: readonly { bytes: number }[]) =>
+  files.reduce((sum, file) => sum + file.bytes, 0);
+
 const downloadedBytes = (
   manifest: DownloadManifest,
   stats: { bytes: number } | null,
   interactive: InteractiveReport,
-) =>
-  manifest.files.reduce((sum, file) => sum + file.bytes, 0) +
-  (stats?.bytes ?? 0) +
-  (interactive?.file?.bytes ?? 0);
+) => sumBytes(manifest.files) + (stats?.bytes ?? 0) + (interactive?.file?.bytes ?? 0);
 
 const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials' | 'analysis'>) => {
   for (const [index, file] of step.manifest.files.entries()) {

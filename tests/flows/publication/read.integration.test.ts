@@ -11,7 +11,7 @@ import {
 import { buildServers } from '../../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/copy.ts';
-import { openDisposablePostgres } from '../../support/disposable-postgres.fixture.ts';
+import { dbUrl, openDisposablePostgres } from '../../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../../support/object-storage.fixture.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { createFinishedRun } from '../../support/finished-run.fixture.ts';
@@ -33,29 +33,6 @@ const principals = new Map([
   [memberKey, { actor: { kind: 'api-key' as const, id: 'key_member' }, org_id: orgId }],
   [outsiderKey, { actor: { kind: 'api-key' as const, id: 'key_outsider' }, org_id: otherOrgId }],
 ]);
-
-beforeAll(async () => {
-  database = await openDisposablePostgres('publication-read');
-  s3 = await startFakeS3(privateBucket);
-  apiPool = await database.connect('malm_api');
-  await enrollOrganization(database.admin, otherOrgId);
-  servers = await buildServers({
-    ...unusedBuiltIn,
-    pool: apiPool,
-    storage: { store: s3.store, bucket: privateBucket },
-    publicationBucket,
-    verifyBuiltInApiKey: (secret) => {
-      const principal = principals.get(secret);
-      return principal ? Promise.resolve(principal) : Promise.reject(new Error('Unknown key.'));
-    },
-  });
-}, 60000);
-afterAll(async () => {
-  await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
-  await servers.telemetry.shutdown();
-  await s3.close();
-  await database.close();
-});
 
 const finishedRun = async () =>
   createFinishedRun({
@@ -141,7 +118,30 @@ const expectNotFound = (
   expect(apiErrorResponseSchema.parse(response.json()).error.code).toBe(code);
 };
 
-describe('reading a finished run', () => {
+describe.skipIf(!dbUrl)('reading a finished run', () => {
+  beforeAll(async () => {
+    database = await openDisposablePostgres('publication-read');
+    s3 = await startFakeS3(privateBucket);
+    apiPool = await database.connect('malm_api');
+    await enrollOrganization(database.admin, otherOrgId);
+    servers = await buildServers({
+      ...unusedBuiltIn,
+      pool: apiPool,
+      storage: { store: s3.store, bucket: privateBucket },
+      publicationBucket,
+      verifyBuiltInApiKey: (secret) => {
+        const principal = principals.get(secret);
+        return principal ? Promise.resolve(principal) : Promise.reject(new Error('Unknown key.'));
+      },
+    });
+  }, 60000);
+  afterAll(async () => {
+    await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);
+    await servers.telemetry.shutdown();
+    await s3.close();
+    await database.close();
+  });
+
   test('a member reads the results and every trace as stored, with an ETag and a 304', async () => {
     const run = await finishedRun();
     const stored = await storedDocuments(run);
