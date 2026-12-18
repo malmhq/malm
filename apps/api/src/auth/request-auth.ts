@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ApiError, type ActorPrincipal } from '@malm/contracts';
-import { routeAccessSchema } from '../request-handling/request.schema.ts';
+import { orgParamsSchema, routeAccessSchema } from '../request-handling/request.schema.ts';
 import type { RequestContext } from '../request-handling/request-context.ts';
 import { CLI_ACCESS_TOKEN_PREFIX, isBuiltInCliCredential } from './built-in/cli-token-prefix.ts';
 import { orgAuthRequired } from './auth-errors.ts';
+import { requireTrustedOrigin, type WebApp } from './web-app.ts';
 
 /** Public routes that carry no Malm credential; each sets its own caching below. */
 const unauthenticatedAccess = new Set([
@@ -51,12 +52,29 @@ const presentedCredential = (headers: IncomingHttpHeaders) => {
   return { secret, cliToken: isCliToken(secret, kind === 'oauth') };
 };
 
+/** The principal for a browser session cookie, after the Origin check for a request that changes data. */
+const sessionPrincipal = (
+  request: FastifyRequest,
+  session: NonNullable<Parameters<typeof authenticateRequests>[1]['session']>,
+) => {
+  const orgId = orgParamsSchema.safeParse(request.params).data?.orgId;
+  if (!orgId) {
+    throw orgAuthRequired('Sign in with a bearer credential for this route.');
+  }
+  requireTrustedOrigin(request.method, request.headers.origin, session);
+  return session.verify(new Headers({ cookie: request.headers.cookie ?? '' }), orgId);
+};
+
 /** Verify the credential on every public request whose route requires one. */
 export const authenticateRequests = (
   publicApi: FastifyInstance,
   verifiers: {
     cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string }>;
     key: (secret: string) => Promise<ActorPrincipal>;
+    /** Set only with a web app origin: the browser session, checked against the organization in the URL. */
+    session?: WebApp & {
+      verify: (headers: Headers, orgId: string) => Promise<ActorPrincipal & { oauth_role: string }>;
+    };
   },
   context: RequestContext,
 ) => {
@@ -66,6 +84,12 @@ export const authenticateRequests = (
     }
     if (unauthenticatedAccess.has(routeAccessSchema.parse(request.routeOptions.config).access)) {
       reply.header('Cache-Control', 'no-store');
+      return;
+    }
+    // A request with an Authorization header keeps the bearer path; a cookie alone is the session login.
+    if (verifiers.session && !request.headers.authorization && request.headers.cookie) {
+      context.principals.set(request, await sessionPrincipal(request, verifiers.session));
+      reply.header('Cache-Control', 'private, no-store');
       return;
     }
     const { secret, cliToken } = presentedCredential(request.headers);

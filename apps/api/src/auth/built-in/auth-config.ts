@@ -30,6 +30,7 @@ import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
 import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
+import { parentDomain } from './web-app-origin.ts';
 import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
 
 /** One reset token, as the operator CLI captures it instead of sending mail. */
@@ -44,6 +45,8 @@ export type BuiltInAuthOptions = {
   databasePoolSize?: number;
   secret: string;
   baseUrl: string;
+  /** Optional web app origin: trusted by Better Auth, and the session cookie is shared with its parent domain. */
+  webAppOrigin?: string;
   /**
    * Receives password-reset tokens. Only the operator CLI sets it; without it the
    * browser reset endpoint is disabled, because it would let anyone trigger mail.
@@ -125,6 +128,17 @@ const organizationPlugin = (
     },
   });
 
+/** Trusted origins and the cookie scope: the web app origin, when set, shares the session across the parent domain. */
+const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
+  advanced: {
+    ...authAdvanced,
+    ...(webAppOrigin
+      ? { crossSubDomainCookies: { enabled: true, domain: parentDomain(baseUrl) } }
+      : {}),
+  },
+  trustedOrigins: [new URL(baseUrl).origin, ...(webAppOrigin ? [webAppOrigin] : [])],
+});
+
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
   options,
@@ -146,7 +160,7 @@ export const builtInAuthConfig = ({
     secret: options.secret,
     telemetry: { enabled: false },
     ...errorHandling,
-    advanced: authAdvanced,
+    ...webAppAuthOptions(options),
     // The plugin's own exchange and approval endpoints mint a session token and
     // take no organization; `cli.ts` replaces them with org-bound CLI tokens.
     // The api-key plugin's HTTP routes are off too: key management is CLI-only,
@@ -166,7 +180,6 @@ export const builtInAuthConfig = ({
       '/api-key/delete',
       '/api-key/update',
     ],
-    trustedOrigins: [new URL(options.baseUrl).origin],
     database: drizzleAdapter(database, { provider: 'pg', schema: authTables }),
     emailAndPassword: {
       enabled: true,

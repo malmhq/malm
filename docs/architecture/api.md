@@ -19,6 +19,14 @@ reads the visitor's address from `X-Forwarded-For` when the request comes from
 one of them. List only your own proxy, and make sure it replaces the header or
 appends to it. Unset, the header is ignored.
 
+With `WEB_APP_ORIGIN` set, `/v1` also accepts the Better Auth session cookie
+when the request has no `Authorization` header. It checks the user's membership
+in the `:orgId` of the path on every request. A session request that is not
+`GET`, `HEAD` or `OPTIONS` must send an `Origin` of the web app or the API itself
+(`ORIGIN_NOT_ALLOWED` otherwise). CORS, with credentials, answers only the web
+app origin on `/v1` and `/api/auth`, and the session cookie is shared across the
+parent domain.
+
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,
 `html_page`, `oauth_callback` or `identity`. Startup fails if a route's access

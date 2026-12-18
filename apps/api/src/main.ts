@@ -33,6 +33,7 @@ const builtInAuth = await createBuiltInAuth({
   databasePoolSize: config.DATABASE_POOL_SIZE,
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
+  ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
   social,
   ...(smtp ? { mail: apiMailer(smtp) } : {}),
 });
@@ -41,7 +42,10 @@ const browserReport = reportBrowserAccess({
   session: builtInAuth.browserSession(),
   hasOrganization: builtInAuth.hasOrganization,
 });
-const builtInSignInOrigins = [new URL(config.BETTER_AUTH_URL).origin];
+const builtInSignInOrigins = [
+  new URL(config.BETTER_AUTH_URL).origin,
+  ...(config.WEB_APP_ORIGIN ? [config.WEB_APP_ORIGIN] : []),
+];
 const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
@@ -68,6 +72,15 @@ const servers = await buildServers({
       ? { social: { providers: socialProviders, signUpOpen: social.signUpOpen } }
       : {}),
   },
+  ...(config.WEB_APP_ORIGIN
+    ? {
+        webApp: {
+          origin: config.WEB_APP_ORIGIN,
+          apiOrigin: new URL(config.BETTER_AUTH_URL).origin,
+          verifySession: builtInAuth.verifySession,
+        },
+      }
+    : {}),
   verifyBuiltInApiKey: builtInAuth.verifyApiKey,
   builtInApiKeys: {
     create: builtInAuth.createOrganizationApiKey,

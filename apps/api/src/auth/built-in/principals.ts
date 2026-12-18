@@ -85,6 +85,29 @@ export const builtInPrincipals = ({
     };
   };
 
+  /**
+   * Principal for a browser session cookie on `/v1`. Like a CLI token, the
+   * membership and its role are read on every request, for the organization in
+   * the URL, never the session's active organization.
+   */
+  const verifySession = async (
+    headers: Headers,
+    orgId: string,
+  ): Promise<ActorPrincipal & { oauth_role: string }> => {
+    const session = await getSession(headers);
+    if (!session) {
+      throw orgAuthRequired('Sign in to Malm.');
+    }
+    const role = await requireMembership(database, session.user.id, orgId);
+    const organizationName = await relinkProductOrganization(orgId);
+    return {
+      actor: { kind: 'user', id: session.user.id },
+      org_id: orgId,
+      ...(organizationName ? { organization_name: organizationName } : {}),
+      oauth_role: oauthRole(role),
+    };
+  };
+
   /** The display identity for a built-in user; the caller omits it when the lookup fails. */
   const cliIdentity = async (userId: string) => {
     const [row] = await database
@@ -106,5 +129,5 @@ export const builtInPrincipals = ({
     }
   };
 
-  return { resolvePrincipal, verifyCliAccessToken, cliIdentity, requireCliAdmin };
+  return { resolvePrincipal, verifySession, verifyCliAccessToken, cliIdentity, requireCliAdmin };
 };

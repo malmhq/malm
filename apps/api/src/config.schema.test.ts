@@ -115,3 +115,21 @@ test('Google and GitHub sign-in are optional, and each pair is set together or n
     expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([[missing]]);
   }
 });
+
+test('WEB_APP_ORIGIN is unset, or an https origin on a subdomain of the API parent domain', () => {
+  const origin = (value: string) => apiConfigSchema.safeParse({ ...base, WEB_APP_ORIGIN: value });
+  expect(origin('').data?.WEB_APP_ORIGIN).toBeUndefined();
+  expect(origin('https://app.example.test').data?.WEB_APP_ORIGIN).toBe('https://app.example.test');
+  for (const value of [
+    'http://app.example.test',
+    'https://app.example.test/path',
+    'https://app.example.test/',
+    'https://app.other.test',
+    'https://example.test',
+    'https://app.example.test.evil.test',
+  ]) {
+    expect(origin(value).error?.issues.map((issue) => issue.path)).toStrictEqual([
+      ['WEB_APP_ORIGIN'],
+    ]);
+  }
+});
