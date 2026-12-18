@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, expect } from 'vitest';
+import { openDatabase, type Database } from '../../../apps/api/src/database/connection.ts';
+import { migrate } from '../../../apps/api/src/database/migrate.ts';
+import { buildServers } from '../../../apps/api/src/server.ts';
+import { createBuiltInAuth } from '../../../apps/api/src/auth/built-in/index.ts';
+import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/copy.ts';
+import { pendingRowSchema } from '../../../apps/api/src/evals/publication/runtime/runtime.schema.ts';
+import {
+  createSuiteDatabase,
+  type SuiteDatabase,
+} from '../../support/disposable-postgres.fixture.ts';
+import { startFakeS3 } from '../../support/object-storage.fixture.ts';
+import { createFinishedRun } from '../../support/finished-run.fixture.ts';
+
+// Equal lengths: the loopback S3 fixture strips the bucket from the path by length.
+export const privateBucket = 'run-private';
+export const publicBucket = 'run-public1';
+const password = 'publication-flow-test';
+const baseUrl = 'http://127.0.0.1:3100';
+
+const roleUrl = (databaseUrl: string, role: string) => {
+  const value = new URL(databaseUrl);
+  value.username = role;
+  value.password = password;
+  return value.href;
+};
+
+type Started = {
+  admin: Database;
+  controller: Database;
+  api: Database;
+  origin: string;
+  s3: Awaited<ReturnType<typeof startFakeS3>>;
+  auth: Awaited<ReturnType<typeof createBuiltInAuth>>;
+};
+
+/** One API with a real database, built-in auth and object storage; the run is made per test. */
+export const usePublicationServer = () => {
+  let started: Started | undefined;
+  let suite: SuiteDatabase | undefined;
+  let servers: Awaited<ReturnType<typeof buildServers>> | undefined;
+  const pools: Database[] = [];
+
+  beforeAll(async () => {
+    suite = await createSuiteDatabase('publication');
+    const admin = openDatabase(suite.url);
+    pools.push(admin);
+    await admin.execute(
+      sql`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='malm_api') THEN CREATE ROLE malm_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END $$`,
+    );
+    await migrate(suite.url);
+    for (const role of ['malm_api', 'malm_auth', 'malm_controller']) {
+      await admin.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD '${password}'`));
+    }
+    const api = openDatabase(roleUrl(suite.url, 'malm_api'));
+    const controller = openDatabase(roleUrl(suite.url, 'malm_controller'));
+    pools.push(api, controller);
+    const s3 = await startFakeS3(privateBucket);
+    const auth = await createBuiltInAuth({
+      databaseUrl: roleUrl(suite.url, 'malm_auth'),
+      secret: 'publication-flow-secret-32-characters',
+      baseUrl,
+    });
+    servers = await buildServers({
+      pool: api,
+      builtInAuth: { handler: auth.handler, signInOrigins: [baseUrl] },
+      verifyBuiltInApiKey: auth.verifyApiKey,
+      builtInApiKeys: {
+        create: auth.createOrganizationApiKey,
+        list: auth.listOrganizationApiKeys,
+        revoke: auth.revokeOrganizationApiKey,
+      },
+      builtInCli: {
+        verify: auth.verifyCliAccessToken,
+        userIdentity: auth.cliIdentity,
+        requireAdmin: auth.requireCliAdmin,
+      },
+      storage: { store: s3.store, bucket: privateBucket },
+      publicationBucket: publicBucket,
+    });
+    const origin = await servers.publicApi.listen({ host: '127.0.0.1', port: 0 });
+    started = { admin, api, controller, origin, s3, auth };
+  }, 120000);
+
+  afterAll(async () => {
+    await servers?.publicApi.close();
+    await servers?.privateApi.close();
+    await servers?.telemetry.shutdown();
+    await started?.auth.close();
+    await started?.s3.close();
+    await Promise.all(pools.map((pool) => pool.$client.end()));
+    await suite?.drop();
+  });
+
+  const server = () => {
+    expect.assert(started, 'The publication server did not start.');
+    return started;
+  };
+
+  /** A member of a fresh organization with an API key, and a finished run in it. */
+  const newRun = async () => {
+    const { auth, admin, controller, s3, origin } = server();
+    const context = await auth.auth.$context;
+    const user = await context.internalAdapter.createUser(
+      { email: `${randomUUID()}@example.test`, name: 'Owner', emailVerified: false },
+      { method: 'admin' },
+    );
+    const org = await auth.auth.api.createOrganization({
+      body: { name: 'Publication', slug: randomUUID(), userId: user.id },
+    });
+    const { key } = await auth.createOrganizationApiKey(org.id, user.id, 'flow test');
+    const run = await createFinishedRun({
+      admin,
+      controller,
+      store: s3.store,
+      bucket: privateBucket,
+      orgId: org.id,
+    });
+    const base = `${origin}/v1/orgs/${org.id}/executions/${run.executionId}`;
+    const member = { authorization: `Bearer ${key}` };
+    return {
+      run,
+      get: (path: string, headers: Record<string, string> = {}) =>
+        fetch(`${base}/${path}`, { headers }),
+      memberGet: (path: string) => fetch(`${base}/${path}`, { headers: member }),
+      setVisibility: (visibility: 'public' | 'private') =>
+        fetch(`${base}/visibility`, {
+          method: 'PUT',
+          headers: { ...member, 'content-type': 'application/json' },
+          body: JSON.stringify({ visibility }),
+        }),
+    };
+  };
+
+  /** The real publisher pass: finish every pending copy once. */
+  const publish = async () => {
+    const { admin, api, s3 } = server();
+    const pending = pendingRowSchema.array().parse(
+      (
+        await admin.execute(sql`SELECT p.org_id,x.evaluation_id,p.execution_id,p.request_id
+          FROM malm.publications p JOIN malm.executions x ON x.org_id=p.org_id AND x.id=p.execution_id
+          WHERE p.visibility='public' AND p.copy_state='pending'`)
+      ).rows,
+    );
+    return finishCopies(
+      { apiPool: api, store: s3.store, privateBucket, publicationBucket: publicBucket },
+      pending,
+    );
+  };
+
+  const publications = async () =>
+    (await server().admin.execute(sql`SELECT visibility,copy_state FROM malm.publications`)).rows;
+
+  return { newRun, publish, publications };
+};
