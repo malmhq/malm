@@ -2,8 +2,10 @@ import { parseJson, redactSecrets } from '@malm/contracts';
 import {
   taskEvidenceHandoffSchema,
   type ControllerFailureCause,
+  type EvalAuthMethod,
   type TrialRecord,
 } from '@malm/eval-contracts';
+import { readPlanModelRejection } from '../../results/interruption/index.ts';
 import { harborExceptionSchema } from './trial-failure.schema.ts';
 
 const maximumMessage = 448;
@@ -16,11 +18,6 @@ const authNext =
 const creditExhaustion = /"?api_error_status"?\s*[:=]\s*402\b/u;
 const creditNext =
   'Add credit to the provider account and run the execution again, or replace the model secret.';
-// Codex embeds the provider's JSON error, possibly escaped, in its `turn.failed` line.
-const modelRejection =
-  /(?:code|subreason)\W{1,12}(?:model_not_found|model_not_in_accessible_catalog)\b/u;
-const modelRejectionNext =
-  'Choose a model the agent’s login can use in eval.json, or give the agent an API key with malm secrets add <provider> --use model, then start a new execution. Retrying will not help.';
 const commandEcho = /^Command failed \(exit \d+\): /u;
 
 /** Keep one bounded, control-free line so recorded driver text cannot forge a log line. */
@@ -87,19 +84,17 @@ const creditExhaustionCause = (
   };
 };
 
-/** The provider refuses a model the trial's login cannot use, such as one a ChatGPT plan lacks. */
+/** A ChatGPT-plan Codex trial whose final turn names a model the plan lacks reports the plan error the local path reports. */
 const modelRejectionCause = (
   exception: HarborException,
   redact: Redact,
-): ControllerFailureCause | undefined =>
-  modelRejection.test(redact(exception.exception_message ?? ''))
-    ? {
-        code: 'MODEL_UNAVAILABLE_FOR_AUTH',
-        message:
-          'The model provider does not offer the requested model to the trial’s login, for example a model the ChatGPT plan does not include.',
-        next: modelRejectionNext,
-      }
+  executionId: string,
+): ControllerFailureCause | undefined => {
+  const rejection = readPlanModelRejection(redact(exception.exception_message ?? ''), executionId);
+  return rejection
+    ? { code: rejection.code, message: rejection.message, next: rejection.hint }
     : undefined;
+};
 
 const setupExit = /setup\.sh exited with code (\d+)/u;
 const setupExitHints: Record<string, string> = {
@@ -147,6 +142,8 @@ const taskExceptionCause = (exception: HarborException, redact: Redact): Control
  */
 export const trialExecutionFailureCause = (input: {
   exception?: unknown;
+  executionId: string;
+  authKind: EvalAuthMethod | undefined;
   reason?: string | undefined;
   secrets?: readonly string[];
 }): ControllerFailureCause => {
@@ -156,7 +153,9 @@ export const trialExecutionFailureCause = (input: {
     return (
       authRejectionCause(exception.data, redact) ??
       creditExhaustionCause(exception.data, redact) ??
-      modelRejectionCause(exception.data, redact) ??
+      (input.authKind === 'chatgpt-plan'
+        ? modelRejectionCause(exception.data, redact, input.executionId)
+        : undefined) ??
       taskExceptionCause(exception.data, redact)
     );
   }
@@ -177,11 +176,13 @@ export const readTrialExecutionFailure = async ({
   read,
   trial,
   harbor,
+  authKind,
   secrets = [],
 }: {
   read: (path: string) => Promise<Buffer | null>;
   trial: TrialRecord;
   harbor: string;
+  authKind: EvalAuthMethod | undefined;
   secrets?: readonly string[];
 }): Promise<ControllerFailureCause | undefined> => {
   if (trial.status !== 'failed') {
@@ -194,6 +195,8 @@ export const readTrialExecutionFailure = async ({
       if (handoff.success) {
         return trialExecutionFailureCause({
           exception: handoff.data.step_result['exception_info'],
+          executionId: trial.execution_id,
+          authKind,
           reason: trial.reason,
           secrets,
         });
@@ -202,5 +205,10 @@ export const readTrialExecutionFailure = async ({
       // The handoff is diagnostic evidence; an unreadable body still leaves the reason.
     }
   }
-  return trialExecutionFailureCause({ reason: trial.reason, secrets });
+  return trialExecutionFailureCause({
+    executionId: trial.execution_id,
+    authKind,
+    reason: trial.reason,
+    secrets,
+  });
 };

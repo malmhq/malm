@@ -177,6 +177,7 @@ export const captureAttempt = async (context: CaptureContext, selected: Selectio
     read: (path) => files.source.read(path, 'diagnostic'),
     trial,
     harbor: harborPath(trial),
+    authKind: context.captured.execution.config.agents.trials[trial.coding_agent_index]?.auth.kind,
     secrets: context.scope.request.secrets,
   });
   return {
