@@ -130,13 +130,10 @@ describe('malm format', () => {
     }
   });
 
-  test('3.4 invalid JSON and a file not named eval.json are coded errors that say which', async () => {
+  test('3.4 invalid JSON and a JSON file that is not an eval are coded errors that say which', async () => {
     const directory = await scratchDirectory('malm-black-box-format-json-');
     await writeFile(join(directory, 'eval.json'), '{ not json');
-    await copyFile(
-      join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
-      join(directory, 'other.json'),
-    );
+    await writeFile(join(directory, 'other.json'), '{"not":"an eval"}');
     const notJson = await malm(account, ['format', 'eval.json'], { cwd: directory });
     const wrongName = await malm(account, ['format', 'other.json'], { cwd: directory });
     expect({
@@ -148,7 +145,20 @@ describe('malm format', () => {
       ],
     }).toStrictEqual({
       notJson: [2, 'INVALID_ARGUMENTS', 'eval.json is not valid JSON.'],
-      wrongName: [2, 'INVALID_ARGUMENTS', 'Only eval.json can be formatted'],
+      wrongName: [2, 'INVALID_ARGUMENTS', expect.stringContaining('other.json is not a valid')],
+    });
+  });
+
+  test('3.4b format accepts an eval file under any name', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-name-');
+    await copyFile(
+      join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+      join(directory, 'draft.json'),
+    );
+    const run = await malm(account, ['format', 'draft.json', '--check'], { cwd: directory });
+    expect({ code: run.code, valid: dataOf(formatSchema, run).valid }).toStrictEqual({
+      code: 0,
+      valid: true,
     });
   });
 

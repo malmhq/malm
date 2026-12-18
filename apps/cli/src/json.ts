@@ -12,9 +12,6 @@ export const formatJson = (value: RuntimeValue): string => {
 
 /** Validate one editable Malm workflow file offline, then rewrite it formatted unless `check` is set. */
 export const formatWorkflowJson = async (path: string, check = false): Promise<void> => {
-  if (basename(path) !== 'eval.json') {
-    throw new TypeError('Only eval.json can be formatted');
-  }
   const value = parseJson(await readFile(path, 'utf8'));
   const checked = evaluationSetupConfigSchema.safeParse(value);
   if (!checked.success) {
