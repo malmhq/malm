@@ -138,8 +138,8 @@ export const usePublicationServer = () => {
   };
 
   /** The real publisher pass: finish every pending copy once. */
-  const publish = async () => {
-    const { admin, api, s3 } = server();
+  const publish = async (store = server().s3.store) => {
+    const { admin, api } = server();
     const pending = pendingRowSchema.array().parse(
       (
         await admin.execute(sql`SELECT p.org_id,x.evaluation_id,p.execution_id,p.request_id
@@ -148,9 +148,30 @@ export const usePublicationServer = () => {
       ).rows,
     );
     return finishCopies(
-      { apiPool: api, store: s3.store, privateBucket, publicationBucket: publicBucket },
+      { apiPool: api, store, privateBucket, publicationBucket: publicBucket },
       pending,
     );
+  };
+
+  /**
+   * A publisher pass held at its first write to the public bucket, so a request can be made
+   * while the copy is known to be running. Release it with `release()`.
+   */
+  const publishHeld = () => {
+    const { s3 } = server();
+    let release = () => {};
+    let reach = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const reached = new Promise<void>((resolve) => (reach = resolve));
+    const store: typeof s3.store = {
+      ...s3.store,
+      replace: async (...args) => {
+        reach();
+        await released;
+        return s3.store.replace(...args);
+      },
+    };
+    return { reached, release, result: publish(store) };
   };
 
   const publications = async (executionId: string) =>
@@ -160,5 +181,5 @@ export const usePublicationServer = () => {
       )
     ).rows;
 
-  return { newExecution, publish, publications };
+  return { newExecution, publish, publishHeld, publications };
 };

@@ -344,9 +344,21 @@ export const createFinishedExecution = async ({
     manifest: manifestReference,
     /**
      * A regrade: reopens the finished report and commits a second one through the same real
-     * report path, with a new `generated_at`, so the run's `result_head` moves.
+     * report path, after the trials' retained records changed to a failed outcome, so the run's
+     * `result_head` moves and its results differ.
      */
     regrade: async () => {
+      for (const { retained } of captures) {
+        const path = Object.keys(retained).find((name) => name.endsWith('/trial.json'));
+        const record = path && retained[path];
+        if (path && record) {
+          retained[path] = asBytes({
+            ...trialRecordSchema.parse(JSON.parse(record.toString('utf8'))),
+            status: 'failed',
+            reason: 'Regraded as failed.',
+          });
+        }
+      }
       await admin.execute(sql`UPDATE malm.execution_states SET action=jsonb_set(action,'{phase}','"trials"')
         WHERE execution_id=${executionId}::uuid`);
       await admin.execute(
