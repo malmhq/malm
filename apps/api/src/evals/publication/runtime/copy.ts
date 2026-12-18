@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { ObjectStoreError } from '@malm/contracts';
+import { InvariantError, ObjectStoreError } from '@malm/contracts';
 import type { createObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../database/connection.ts';
 import { inOrganization, inOrganizationWrite } from '../../../database/client.ts';
@@ -67,7 +67,7 @@ const copyRun = async (copier: Copier, row: PendingRow) => {
     !stored.manifest.redaction_checked ||
     !stored.manifest.files.some((file) => file.path === 'results.json')
   ) {
-    throw new ObjectStoreError('object_not_found');
+    throw new InvariantError('The run has no redaction check or no results to copy.');
   }
   const prefix = `orgs/${row.org_id}/executions/${row.execution_id}`;
   // The first file is the report itself; only results and traces are public.

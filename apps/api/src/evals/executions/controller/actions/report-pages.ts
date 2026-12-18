@@ -7,6 +7,7 @@ import {
   trialAt,
   checkpointReferenceSchema,
   nativeCheckpointLimits,
+  savedCheckpointLimits,
   type controllerExecutionActionSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -140,7 +141,7 @@ const transferOffCursor = (transfer: ReportTransfer, before: number) =>
 
 const transferInvalid = (scope: Scope, transfer: ReportTransfer, before: number) =>
   transfer.reference.key !== controllerReportKey(scope, transfer.reference.sha256, transfer.kind) ||
-  transfer.reference.bytes > nativeCheckpointLimits.metadata ||
+  transfer.reference.bytes > savedCheckpointLimits.metadata ||
   !Number.isSafeInteger(transfer.nextOrdinal) ||
   !Number.isSafeInteger(transfer.entries) ||
   transfer.nextOrdinal < 0 ||

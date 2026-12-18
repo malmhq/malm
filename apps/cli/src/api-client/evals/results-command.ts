@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { failureCauseText } from './execution/status.ts';
-import { ApiHttpError } from '../client.ts';
+import { CliError } from '../../errors.ts';
 import { readResultsDocument } from './execution/visibility.ts';
 import { readResults, resultDeadline } from './results/results.ts';
 import { resultOptionsSchema } from './results/results.schema.ts';
@@ -87,14 +87,9 @@ export const registerExecutionResults = (
       const parsed = resultOptionsSchema.safeParse({ ...query, execution });
       const deadline = resultDeadline(parsed.success ? parsed.data.timeout : undefined, undefined);
       const result = await readResults(account(), { ...query, execution }, { signal: deadline });
-      // The document is optional evidence: any API error keeps the verdict readable and says why.
+      // The document is optional evidence: any failure keeps the verdict readable and says why.
       const document = await readResultsDocument(account(), execution, deadline).catch(
-        (error: unknown) => {
-          if (error instanceof ApiHttpError) {
-            return error.code;
-          }
-          throw error;
-        },
+        (error: unknown) => (error instanceof CliError ? error.code : 'RESULTS_UNAVAILABLE'),
       );
       printResult({ ...result.data, analysis: result.analysis, results: document }, mode(), {
         title: result.data.message ?? 'Verified execution results',

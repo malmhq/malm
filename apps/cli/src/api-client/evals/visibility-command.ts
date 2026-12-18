@@ -17,14 +17,17 @@ export const registerExecutionVisibility = (
     .action(async (execution: string, { yes }: { yes?: boolean }) => {
       await confirmPublish(execution, yes, mode() === 'human' && process.stdin.isTTY);
       const result = await setVisibility(account(), execution, 'public');
+      const lost = result.visibility === 'private';
       printResult({ execution_id: execution, ...result }, mode(), {
-        title: 'Publishing requested',
+        title: lost ? 'Not published: a later unpublish won' : 'Publishing requested',
         fields: [
           ['Execution', execution],
           ['Visibility', result.visibility],
           ['Public copy', result.copy_state ?? 'none'],
         ],
-        next: `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
+        next: lost
+          ? `Run malm execution publish ${execution} again to share it.`
+          : `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
       });
     });
 

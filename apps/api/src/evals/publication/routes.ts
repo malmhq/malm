@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { InvariantError } from '@malm/contracts';
 import {
   executionResultsParamsSchema,
   executionVisibilityRequestSchema,
@@ -27,16 +29,23 @@ export const publicationRoutes = (api: FastifyInstance, routes: Routes) => {
     async (request, reply) => {
       const { executionId } = executionResultsParamsSchema.parse(request.params);
       const { visibility } = executionVisibilityRequestSchema.parse(request.body);
-      const requestedAt = new Date();
+      let requestedAt: string | undefined;
       if (visibility === 'public') {
         // The manifest lives in object storage, so read it before the write transaction.
-        const row = await withTenant(request, async (client, org) =>
-          readControllerExecutionResultRow(client, {
+        // The request order comes from the database clock, taken before the slow manifest read.
+        const row = await withTenant(request, async (client, org) => {
+          const clock = await client.execute(sql`SELECT clock_timestamp()::text AS now`);
+          const now = clock.rows[0]?.['now'];
+          if (typeof now !== 'string') {
+            throw new InvariantError('The database clock returned no time.');
+          }
+          requestedAt = now;
+          return readControllerExecutionResultRow(client, {
             org: org.id,
             evaluation: await readExecutionEvaluationId(client, org.id, executionId),
             execution: executionId,
-          }),
-        );
+          });
+        });
         const transfer = requestTransferSignal(request, reply);
         const manifest = await (async () => {
           try {
@@ -59,7 +68,7 @@ export const publicationRoutes = (api: FastifyInstance, routes: Routes) => {
         await readExecutionEvaluationId(client, org.id, executionId);
         return switchVisibility(
           client,
-          { org: org.id, execution: executionId, requestedAt },
+          { org: org.id, execution: executionId, ...(requestedAt ? { requestedAt } : {}) },
           visibility,
         );
       });
