@@ -71,6 +71,8 @@ test.skipIf(!dbUrl)(
           name: `Found231a request ${suffix}`,
           status: 'active',
         },
+        role: 'org:admin',
+        member_role: 'owner',
       },
     });
     expect(await meWithCliToken(pair.access_token, true)).toStrictEqual({
@@ -83,6 +85,7 @@ test.skipIf(!dbUrl)(
           status: 'active',
         },
         role: 'org:admin',
+        member_role: 'owner',
         email: user.user.email,
       },
     });

@@ -90,6 +90,7 @@ const startSecretSuite = async () => {
           actor: { kind: 'user', id: token.replace(/^mcli_at_/u, '') },
           org_id: orgA,
           oauth_role: 'org:member',
+          member_role: 'member',
         }),
       userIdentity: () => Promise.resolve({ email: 'member@example.test' }),
       requireAdmin: () => Promise.resolve(),
