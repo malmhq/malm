@@ -10,7 +10,7 @@ export const registerExecutionVisibility = (
   executions
     .command('publish')
     .description(
-      'Make a finished run readable by anyone (organization admin; read it first with malm execution results)',
+      'Make a finished run readable by anyone and print its public address (organization admin; read it first with malm execution results)',
     )
     .argument('<execution-id>', 'Execution ID')
     .option('--yes', 'Skip the confirmation prompt')
