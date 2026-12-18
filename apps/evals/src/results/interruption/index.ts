@@ -109,6 +109,26 @@ const parseCodexErrorLine = (line: string): CodexErrorEvent | null => {
   return toErrorEvent(record.data);
 };
 
+const lastCodexErrorEvent = (text: string): CodexErrorEvent | null => {
+  let latest: CodexErrorEvent | null = null;
+  for (const line of text.split('\n')) {
+    if (!line.trim()) {
+      continue;
+    }
+    latest = parseCodexErrorLine(line) ?? latest;
+  }
+  return latest;
+};
+
+/** The plan model rejection in Codex's final `turn.failed` event of a captured output, if any. */
+export const readPlanModelRejection = (
+  text: string,
+  executionId: string,
+): ExecutionError | null => {
+  const event = lastCodexErrorEvent(text);
+  return event ? classifyModelRejection(event.message, executionId) : null;
+};
+
 const readLastCodexErrorEvent = async (
   directory: string,
   trialPath: string,
@@ -117,17 +137,7 @@ const readLastCodexErrorEvent = async (
     directory,
     join(trialPath, harborEvidenceLayout.taskAgentDirectory, CODEX_OUTPUT),
   );
-  if (source.status !== 'available') {
-    return null;
-  }
-  let latest: CodexErrorEvent | null = null;
-  for (const line of source.data.toString('utf8').split('\n')) {
-    if (!line.trim()) {
-      continue;
-    }
-    latest = parseCodexErrorLine(line) ?? latest;
-  }
-  return latest;
+  return source.status === 'available' ? lastCodexErrorEvent(source.data.toString('utf8')) : null;
 };
 
 /**

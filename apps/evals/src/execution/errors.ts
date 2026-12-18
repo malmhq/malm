@@ -174,7 +174,7 @@ export const evalErrors = {
     stage: 'execution',
     message:
       'The ChatGPT plan does not offer the model this execution requested, so the agent could not run this trial.',
-    hint: 'Choose a model the connected ChatGPT plan offers in eval.json, then start a new execution. A newer Codex release may be needed before it can use a newer plan model.',
+    hint: 'Choose a model the connected ChatGPT plan offers in eval.json, or set the agent auth in eval.json to api-key with a key_env and add the key with malm secrets add <provider> --use model --from-env <VARIABLE>. Then start a new execution.',
     context: { execution_id: executionId },
   }),
   trialOutcomeIncomplete: (executionId: string, directory: string): ExecutionError => ({

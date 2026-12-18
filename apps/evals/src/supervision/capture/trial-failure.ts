@@ -2,8 +2,10 @@ import { parseJson, redactSecrets } from '@malm/contracts';
 import {
   taskEvidenceHandoffSchema,
   type ControllerFailureCause,
+  type EvalAuthMethod,
   type TrialRecord,
 } from '@malm/eval-contracts';
+import { readPlanModelRejection } from '../../results/interruption/index.ts';
 import { harborExceptionSchema } from './trial-failure.schema.ts';
 
 const maximumMessage = 448;
@@ -82,6 +84,18 @@ const creditExhaustionCause = (
   };
 };
 
+/** A ChatGPT-plan Codex trial whose final turn names a model the plan lacks reports the plan error the local path reports. */
+const modelRejectionCause = (
+  exception: HarborException,
+  redact: Redact,
+  executionId: string,
+): ControllerFailureCause | undefined => {
+  const rejection = readPlanModelRejection(redact(exception.exception_message ?? ''), executionId);
+  return rejection
+    ? { code: rejection.code, message: rejection.message, next: rejection.hint }
+    : undefined;
+};
+
 const setupExit = /setup\.sh exited with code (\d+)/u;
 const setupExitHints: Record<string, string> = {
   '126':
@@ -128,6 +142,8 @@ const taskExceptionCause = (exception: HarborException, redact: Redact): Control
  */
 export const trialExecutionFailureCause = (input: {
   exception?: unknown;
+  executionId: string;
+  authKind: EvalAuthMethod | undefined;
   reason?: string | undefined;
   secrets?: readonly string[];
 }): ControllerFailureCause => {
@@ -137,6 +153,9 @@ export const trialExecutionFailureCause = (input: {
     return (
       authRejectionCause(exception.data, redact) ??
       creditExhaustionCause(exception.data, redact) ??
+      (input.authKind === 'chatgpt-plan'
+        ? modelRejectionCause(exception.data, redact, input.executionId)
+        : undefined) ??
       taskExceptionCause(exception.data, redact)
     );
   }
@@ -157,11 +176,13 @@ export const readTrialExecutionFailure = async ({
   read,
   trial,
   harbor,
+  authKind,
   secrets = [],
 }: {
   read: (path: string) => Promise<Buffer | null>;
   trial: TrialRecord;
   harbor: string;
+  authKind: EvalAuthMethod | undefined;
   secrets?: readonly string[];
 }): Promise<ControllerFailureCause | undefined> => {
   if (trial.status !== 'failed') {
@@ -174,6 +195,8 @@ export const readTrialExecutionFailure = async ({
       if (handoff.success) {
         return trialExecutionFailureCause({
           exception: handoff.data.step_result['exception_info'],
+          executionId: trial.execution_id,
+          authKind,
           reason: trial.reason,
           secrets,
         });
@@ -182,5 +205,10 @@ export const readTrialExecutionFailure = async ({
       // The handoff is diagnostic evidence; an unreadable body still leaves the reason.
     }
   }
-  return trialExecutionFailureCause({ reason: trial.reason, secrets });
+  return trialExecutionFailureCause({
+    executionId: trial.execution_id,
+    authKind,
+    reason: trial.reason,
+    secrets,
+  });
 };

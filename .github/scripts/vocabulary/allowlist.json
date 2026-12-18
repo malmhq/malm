@@ -555,7 +555,7 @@
     "judge": 1
   },
   "apps/evals/src/supervision/capture/attempt.ts": {
-    "coding-agent": 2,
+    "coding-agent": 3,
     "judge": 1
   },
   "apps/evals/src/supervision/capture/closure.ts": {
