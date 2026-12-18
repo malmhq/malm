@@ -171,7 +171,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "The file bytes."
           },
           "default": {
             "description": "Error.",
@@ -1139,11 +1139,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "The file bytes."
           },
           "default": {
             "description": "Error.",
@@ -1234,11 +1243,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "A JSON manifest with no shared schema."
           },
           "default": {
             "description": "Error.",
@@ -1256,6 +1274,7 @@
     "/v1/orgs/{orgId}/executions/{executionId}/grade": {
       "post": {
         "summary": "Grade a saved execution again.",
+        "description": "Returns 200 when the same request is replayed.",
         "x-malm-access": "organization",
         "security": [
           {
@@ -1317,6 +1336,7 @@
     "/v1/orgs/{orgId}/executions/{executionId}/render": {
       "post": {
         "summary": "Render the report of a saved execution.",
+        "description": "Returns 200 when the same request is replayed.",
         "x-malm-access": "organization",
         "security": [
           {
@@ -1400,6 +1420,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
@@ -1452,11 +1481,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "The file bytes."
           },
           "default": {
             "description": "Error.",
@@ -1474,6 +1512,7 @@
     "/v1/orgs/{orgId}/executions/{executionId}/rerun": {
       "post": {
         "summary": "Rerun trials of a saved execution.",
+        "description": "Returns 200 when the same request is replayed.",
         "x-malm-access": "organization",
         "security": [
           {
@@ -1605,6 +1644,7 @@
     "/v1/orgs/{orgId}/executions/{executionId}/review": {
       "post": {
         "summary": "Review a saved execution.",
+        "description": "Returns 200 when the same request is replayed.",
         "x-malm-access": "organization",
         "security": [
           {
@@ -1991,11 +2031,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "The file bytes."
           },
           "default": {
             "description": "Error.",
@@ -2051,11 +2100,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "baseline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "A JSON manifest with no shared schema."
           },
           "default": {
             "description": "Error.",
@@ -2295,7 +2353,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "The file bytes."
           },
           "default": {
             "description": "Error.",
@@ -2363,7 +2421,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bytes or JSON with no shared schema."
+            "description": "A JSON manifest with no shared schema."
           },
           "default": {
             "description": "Error.",
@@ -2471,14 +2529,7 @@
         },
         "responses": {
           "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/publicationResource"
-                }
-              }
-            }
+            "description": "{ request_id, phase }; no shared schema."
           },
           "default": {
             "description": "Error.",
@@ -3145,7 +3196,14 @@
         ],
         "responses": {
           "200": {
-            "description": "No shared schema."
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/inputReference"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error.",

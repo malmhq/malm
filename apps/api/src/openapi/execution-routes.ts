@@ -18,6 +18,7 @@ import {
   trialGradeHistorySchema,
   trialGradeSummarySchema,
 } from '@malm/eval-contracts';
+import { savedResultQuerySchema } from '../evals/results/results.schema.ts';
 import type { RouteDescription } from './routes.ts';
 
 const orgs = '/v1/orgs/:orgId';
@@ -27,8 +28,13 @@ const attempt = `${trial}/attempts/:attempt`;
 const grade = `${attempt}/grades/:gradeId`;
 const bytes = (): RouteDescription['response'] => ({
   status: 200,
-  note: 'Bytes or JSON with no shared schema.',
+  note: 'The file bytes.',
 });
+const manifest = (): RouteDescription['response'] => ({
+  status: 200,
+  note: 'A JSON manifest with no shared schema.',
+});
+const pinned = savedResultQuerySchema;
 
 export const executionRouteDescriptions: Record<string, RouteDescription> = {
   [`POST ${orgs}/evaluations/:evaluationId/executions/preview`]: {
@@ -55,35 +61,49 @@ export const executionRouteDescriptions: Record<string, RouteDescription> = {
     response: { status: 200, schema: executionSchema },
   },
   [`POST ${execution}/grade`]: {
+    note: 'Returns 200 when the same request is replayed.',
     summary: 'Grade a saved execution again.',
     body: executionGradeRequestSchema,
     response: { status: 202, schema: executionSchema },
   },
   [`POST ${execution}/rerun`]: {
+    note: 'Returns 200 when the same request is replayed.',
     summary: 'Rerun trials of a saved execution.',
     body: executionGradeRequestSchema,
     response: { status: 202, schema: executionSchema },
   },
   [`POST ${execution}/render`]: {
+    note: 'Returns 200 when the same request is replayed.',
     summary: 'Render the report of a saved execution.',
     body: executionRenderRequestSchema,
     response: { status: 202, schema: executionSchema },
   },
   [`POST ${execution}/review`]: {
+    note: 'Returns 200 when the same request is replayed.',
     summary: 'Review a saved execution.',
     body: executionGradeRequestSchema,
     response: { status: 202, schema: executionSchema },
   },
-  [`GET ${execution}/checkpoint`]: { summary: 'Read the result checkpoint.', response: bytes() },
+  [`GET ${execution}/checkpoint`]: {
+    summary: 'Read the result checkpoint.',
+    response: manifest(),
+    query: pinned,
+  },
   [`GET ${execution}/artifacts/:index`]: {
+    query: pinned,
     summary: 'Download one result artifact.',
     response: bytes(),
   },
   [`GET ${execution}/report`]: {
+    query: pinned,
     summary: 'Read the report pointer.',
     response: { status: 200, note: '{ file }; no shared schema.' },
   },
-  [`GET ${execution}/report/files/*`]: { summary: 'Download one report file.', response: bytes() },
+  [`GET ${execution}/report/files/*`]: {
+    query: pinned,
+    summary: 'Download one report file.',
+    response: bytes(),
+  },
   [`GET ${execution}/result-pages`]: {
     summary: 'Read one page of results.',
     query: controllerResultPageQuerySchema,
@@ -107,8 +127,13 @@ export const executionRouteDescriptions: Record<string, RouteDescription> = {
     summary: 'Read an attempt.',
     response: { status: 200, schema: trialAttemptSummarySchema },
   },
-  [`GET ${attempt}/checkpoint`]: { summary: 'Read the attempt checkpoint.', response: bytes() },
+  [`GET ${attempt}/checkpoint`]: {
+    query: pinned,
+    summary: 'Read the attempt checkpoint.',
+    response: manifest(),
+  },
   [`GET ${attempt}/artifacts/:index`]: {
+    query: pinned,
     summary: 'Download one attempt artifact.',
     response: bytes(),
   },
@@ -121,7 +146,7 @@ export const executionRouteDescriptions: Record<string, RouteDescription> = {
     summary: 'Read a grade.',
     response: { status: 200, schema: trialGradeSummarySchema },
   },
-  [`GET ${grade}/checkpoint`]: { summary: 'Read the grade checkpoint.', response: bytes() },
+  [`GET ${grade}/checkpoint`]: { summary: 'Read the grade checkpoint.', response: manifest() },
   [`GET ${grade}/artifacts/:index`]: { summary: 'Download one grade artifact.', response: bytes() },
 
   [`GET ${orgs}/analyses/:analysisId`]: {

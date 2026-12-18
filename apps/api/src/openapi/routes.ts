@@ -173,7 +173,7 @@ const accountRoutes: Record<string, RouteDescription> = {
   },
   [`POST ${orgs}/uploads/:uploadId/complete`]: {
     summary: 'Seal an input upload.',
-    response: { status: 200, note: 'No shared schema.' },
+    response: { status: 200, schema: inputReferenceSchema },
   },
 
   [`GET ${orgs}/publications`]: {
@@ -184,7 +184,7 @@ const accountRoutes: Record<string, RouteDescription> = {
   [`POST ${orgs}/publications`]: {
     summary: 'Publish a definition or report.',
     body: publicationCreateSchema,
-    response: { status: 200, schema: publicationResourceSchema },
+    response: { status: 200, note: '{ request_id, phase }; no shared schema.' },
   },
   [`GET ${orgs}/publications/:publicationId`]: {
     summary: 'Read a publication.',
