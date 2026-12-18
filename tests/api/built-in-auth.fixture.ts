@@ -11,6 +11,7 @@ import {
   organizationResponseSchema,
   signUpResponseSchema,
 } from './built-in-auth.schema.ts';
+import { createObjectStore } from '@malm/object-storage';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
@@ -32,6 +33,8 @@ export let url = '';
 let suiteDatabase: SuiteDatabase | undefined;
 
 export const baseUrl = 'http://127.0.0.1:3100';
+
+export const webAppOrigin = 'https://app.example.test';
 
 export const secret = 'built-in-auth-integration-secret-32-chars';
 
@@ -382,7 +385,9 @@ const setRolePasswords = async (database: NonNullable<typeof db>) => {
 };
 
 /** Starts the isolated database and servers the built-in auth suites share. */
-export const useBuiltInAuthServer = (options: { social?: SocialOptions; mail?: Mailer } = {}) => {
+export const useBuiltInAuthServer = (
+  options: { social?: SocialOptions; mail?: Mailer; webApp?: boolean } = {},
+) => {
   beforeAll(async () => {
     if (!dbUrl) {
       return;
@@ -402,6 +407,7 @@ export const useBuiltInAuthServer = (options: { social?: SocialOptions; mail?: M
       databaseUrl: roleUrl(url, 'malm_auth'),
       secret,
       baseUrl,
+      ...(options.webApp ? { webAppOrigin } : {}),
       ...(options.social ? { social: options.social } : {}),
       ...(options.mail ? { mail: options.mail } : {}),
     });
@@ -415,6 +421,25 @@ export const useBuiltInAuthServer = (options: { social?: SocialOptions; mail?: M
           ? { social: { providers, signUpOpen: options.social?.signUpOpen === true } }
           : {}),
       },
+      ...(options.webApp
+        ? {
+            webApp: {
+              origin: webAppOrigin,
+              apiOrigin: baseUrl,
+              verifySession: builtInAuth.verifySession,
+            },
+            // Listing executions reads only the database; the store is never called.
+            storage: {
+              store: createObjectStore({
+                endpoint: 'http://127.0.0.1:9',
+                region: 'test',
+                accessKeyId: 'fixture',
+                secretAccessKey: 'fixture-only',
+              }),
+              bucket: 'web-app-fixture',
+            },
+          }
+        : {}),
       verifyBuiltInApiKey: builtInAuth.verifyApiKey,
       builtInApiKeys: {
         create: builtInAuth.createOrganizationApiKey,

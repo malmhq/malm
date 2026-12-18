@@ -12,6 +12,7 @@ import { tenantScope } from './request-handling/tenant-scope.ts';
 import { createTelemetry } from './observability/telemetry.ts';
 import { observeRequests } from './observability/request-telemetry.ts';
 import { authenticateRequests } from './auth/request-auth.ts';
+import { webAppCors, type WebApp } from './auth/web-app.ts';
 import { identityRoute } from './auth/identity-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import type { PageSocial } from './auth/built-in/social-page.ts';
@@ -60,6 +61,13 @@ type ServerOptions = {
     signInOrigins?: string[];
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
+  };
+  /** Set only with a web app origin: its CORS and Origin check, and the session login on `/v1`. */
+  webApp?: WebApp & {
+    verifySession: (
+      headers: Headers,
+      orgId: string | undefined,
+    ) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
   };
   /** Built-in organization API-key management. */
   builtInApiKeys: OrganizationApiKeys;
@@ -144,6 +152,31 @@ const storageRoutes = (
   });
 };
 
+const publicAuthentication = (
+  publicApi: FastifyInstance,
+  options: ServerOptions & { cliVersionGate: ReturnType<typeof minimumCliVersionGate> },
+  context: RequestContext,
+) => {
+  const { cliVersionGate } = options;
+  if (options.webApp) {
+    webAppCors(publicApi, options.webApp);
+  }
+  if (cliVersionGate) {
+    publicApi.addHook('onRequest', cliVersionGate);
+  }
+  authenticateRequests(
+    publicApi,
+    {
+      cli: options.builtInCli.verify,
+      key: options.verifyBuiltInApiKey,
+      ...(options.webApp
+        ? { session: { ...options.webApp, verify: options.webApp.verifySession } }
+        : {}),
+    },
+    context,
+  );
+};
+
 export const buildServers = async (options: ServerOptions) => {
   const cliVersionGate = minimumCliVersionGate(options.minimumCliVersion);
   const refusedSandboxProviders = options.refusedSandboxProviders ?? [];
@@ -171,14 +204,7 @@ export const buildServers = async (options: ServerOptions) => {
   };
   const publicApi = makeServer('public');
   const privateApi = makeServer('private');
-  if (cliVersionGate) {
-    publicApi.addHook('onRequest', cliVersionGate);
-  }
-  authenticateRequests(
-    publicApi,
-    { cli: options.builtInCli.verify, key: options.verifyBuiltInApiKey },
-    context,
-  );
+  publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth);
   const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {

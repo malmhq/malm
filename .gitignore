@@ -49,3 +49,4 @@ malm-runs/
 docs/plans/
 /apps/cli/charts/
 /apps/cli/infra/
+*.tsbuildinfo

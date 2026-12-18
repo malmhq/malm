@@ -47,6 +47,11 @@ export const platformErrorCodes = {
     meaning: 'The caller is not a member of an organization or has not selected one.',
   },
   ORG_SUSPENDED: { status: 403, meaning: 'The organization is suspended.' },
+  ORIGIN_NOT_ALLOWED: {
+    status: 403,
+    meaning:
+      'A signed-in browser request that changes data came from an origin this server does not trust.',
+  },
   OUTBOUND_DESTINATION_NOT_PERMITTED: {
     status: 400,
     meaning: 'An outbound HTTPS destination is not a permitted public address.',

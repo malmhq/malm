@@ -329,9 +329,26 @@ const verifyFixtureKey = (secret: string) => {
   return Promise.resolve(principal);
 };
 
+export const webAppOrigin = 'https://app.example.test';
+export const sessionCookie = 'session=fixture-user';
+/** Stands in for Better Auth: the cookie names a user who belongs to `org` only. */
+const fixtureWebApp = {
+  origin: webAppOrigin,
+  apiOrigin: 'http://127.0.0.1:3100',
+  verifySession: (headers: Headers, orgId: string | undefined) =>
+    headers.get('cookie') === sessionCookie && orgId === org
+      ? Promise.resolve({
+          actor: { kind: 'user' as const, id: 'user_test' },
+          org_id: orgId,
+          oauth_role: 'org:admin',
+          member_role: 'owner',
+        })
+      : Promise.reject(new Error('Unknown fixture session.')),
+};
+
 // A dedicated disposable database per test file. The suite migrates it and refuses an
 // existing `malm` schema. Call this inside the `describe` block of the test file.
-export const useActionsSuite = () => {
+export const useActionsSuite = (options: { webApp?: boolean } = {}) => {
   const state: SuiteState = {};
   const connections: Database[] = [];
   const objects = new Map<string, Uint8Array>();
@@ -394,6 +411,7 @@ export const useActionsSuite = () => {
       pool: api,
       storage: { store, bucket },
       verifyBuiltInApiKey: verifyFixtureKey,
+      ...(options.webApp ? { webApp: fixtureWebApp } : {}),
     });
   });
   afterAll(async () => {
@@ -435,6 +453,15 @@ export const useActionsSuite = () => {
     },
     post,
     get,
+    get store() {
+      return ready(state.store);
+    },
+    inject: (request: {
+      method: 'GET' | 'POST';
+      url: string;
+      headers: Record<string, string>;
+      payload?: object;
+    }): Promise<InjectResponse> => ready(state.servers).publicApi.inject(request),
     insertExecution: async (seed: ExecutionSeed) => {
       const admin = ready(state.admin);
       const plan = planExecution(seed);

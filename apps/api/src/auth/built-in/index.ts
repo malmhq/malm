@@ -81,6 +81,7 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
       return rows.length > 0;
     },
     verifyApiKey: apiKeyVerifier(database, ensureProductOrganization),
+    verifySession: principals.verifySession,
     verifyCliAccessToken: principals.verifyCliAccessToken,
     cliIdentity: principals.cliIdentity,
     requireCliAdmin: principals.requireCliAdmin,
