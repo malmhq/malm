@@ -39,6 +39,7 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
           org_id: org,
           organization_name: 'Usage',
           oauth_role: 'org:member',
+          member_role: 'member',
         },
       ],
       [
@@ -48,6 +49,7 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
           org_id: other,
           organization_name: 'Other',
           oauth_role: 'org:admin',
+          member_role: 'admin',
         },
       ],
       [
@@ -57,6 +59,7 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
           org_id: org,
           organization_name: 'Usage',
           oauth_role: 'org:admin',
+          member_role: 'admin',
         },
       ],
     ]);
@@ -119,12 +122,14 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
         actor: { kind: 'user', id: 'user_shared' },
         organization: { id: org, name: 'Usage', status: 'active' },
         role: 'org:member',
+        member_role: 'member',
         email: 'shared@example.com',
       });
       expect(second.json()).toStrictEqual({
         actor: { kind: 'user', id: 'user_shared' },
         organization: { id: other, name: 'Other', status: 'active' },
         role: 'org:admin',
+        member_role: 'admin',
         email: 'shared@example.com',
       });
       const list = (organization: string) => `/v1/orgs/${organization}/evaluations`;

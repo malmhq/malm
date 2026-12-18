@@ -145,6 +145,7 @@ test.skipIf(!dbUrl)('the page calls complete a device grant end to end', async (
     org_id: organization.id,
     organization_name: organization.name,
     oauth_role: 'org:admin',
+    member_role: 'owner',
   });
 });
 
