@@ -12,7 +12,7 @@ const next =
 const authRejection =
   /(?:api_error_status"?\s*[:=]\s*|Failed to authenticate\. API Error: )(401|403)\b/u;
 const authNext =
-  'Set a valid model key with malm secrets add <provider> --use model, or ask the server operator to save the Claude plan again. Retrying will not help.';
+  'The provider refused the key or login. If the agent uses the Claude plan login, it may have expired: run malm ai-providers add claude-plan again. Otherwise set a valid model key with malm secrets add <provider> --use model. Retrying will not help.';
 const creditExhaustion = /"?api_error_status"?\s*[:=]\s*402\b/u;
 const creditNext =
   'Add credit to the provider account and run the execution again, or replace the model secret.';
