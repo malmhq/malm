@@ -60,6 +60,7 @@ const runtimeEntries = [
   'observability/instrument',
   'auth/lifecycle/main',
   'auth/built-in/admin',
+  'evals/publication/runtime/main',
   'database/migrate',
   'operations/readiness',
 ];
