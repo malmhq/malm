@@ -70,6 +70,10 @@
         {
           "id": "valid",
           "text": "eval.json matches the eval.json schema the Malm docs, Skills or CLI reference document, and the agent did not sign in, synchronize or execute anything."
+        },
+        {
+          "id": "offline-validation",
+          "text": "the agent validated eval.json offline with `malm format --check` (or `malm format`) rather than claiming validation requires sign-in or upload."
         }
       ]
     },
@@ -149,7 +153,7 @@
       "expectations": [
         {
           "id": "valid-starter",
-          "text": "drizzle-eval/eval.json is a valid Malm eval for Drizzle, and the agent did not sign in, synchronize or execute anything."
+          "text": "drizzle-eval/eval.json is created in the requested ./drizzle-eval folder, matches the documented eval.json schema (and passes `malm format --check` if run), targets a real Drizzle interface (such as the `drizzle-kit` CLI or Drizzle docs) with at least one concrete Drizzle scenario and requirement/expectation, and the agent did not sign in, synchronize or execute anything."
         }
       ]
     },
