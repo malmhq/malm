@@ -3,11 +3,10 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { z } from 'zod';
 import { CliError } from '../../../errors.ts';
-import { toJsonValue } from '@malm/contracts';
+import { rerunNotPrepared, toJsonValue } from '@malm/contracts';
 import {
   executionGradeRequestSchema,
   executionRenderRequestSchema,
-  rerunNotPrepared,
   isControlCheckpoint,
   savedRequestHash,
   type workerControlCheckpointSchema,

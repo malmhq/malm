@@ -51,7 +51,6 @@ export * from './platform/grading/capacity.ts';
 export * from './platform/saved/request.ts';
 export * from './platform/rerun/checkpoint.schema.ts';
 export * from './platform/rerun/compose.ts';
-export * from './platform/rerun/not-prepared.ts';
 export * from './platform/acceptance.schema.ts';
 export * from './platform/controller.schema.ts';
 export * from './platform/capture/manifest.schema.ts';

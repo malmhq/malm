@@ -1,6 +1,6 @@
 import type { z } from 'zod';
-import { ApiError, type Actor, type ApiErrorCode } from '@malm/contracts';
-import { rerunNotPrepared, type workRequestSchema } from '@malm/eval-contracts';
+import { ApiError, rerunNotPrepared, type Actor, type ApiErrorCode } from '@malm/contracts';
+import type { workRequestSchema } from '@malm/eval-contracts';
 import { admissionRequestSchema, admissionTrialsSchema } from './admission.schema.ts';
 import type { AdmissionWorkRow } from './admission.schema.ts';
 import { admissionCodes, refusal, type RefusalKey } from './accept.refusal.ts';
@@ -119,7 +119,11 @@ const rerunHeld = (row: AdmissionDecisionRow) =>
 // nothing to rerun; say so instead of reporting a hold.
 const refuseUnpreparedRerun = (action: AdmissionAction, row: AdmissionDecisionRow) => {
   if (action === 'rerun' && row.preparation === null && rerunFinished(row)) {
-    throw new ApiError({ status: 409, code: 'EXECUTION_RERUN_NOT_PREPARED', ...rerunNotPrepared });
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_RERUN_NOT_PREPARED',
+      message: rerunNotPrepared.message,
+    });
   }
 };
 

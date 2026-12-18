@@ -238,7 +238,14 @@ export const apiErrorResponse = (
   },
 });
 
+/** One owner for the refusal of a rerun whose execution never saved a preparation. */
+export const rerunNotPrepared = {
+  message: 'This execution ended before preparation finished, so there is nothing to rerun.',
+  hint: 'Run `malm eval execute` again to start a new execution.',
+} as const;
+
 const codeHints: Readonly<Record<string, string>> = {
+  EXECUTION_RERUN_NOT_PREPARED: rerunNotPrepared.hint,
   MODEL_GRANT_INVALID:
     'Read the current assignment and obtain a grant for that authorized attempt. Do not reuse a stale grant.',
   MODEL_SCOPE_INVALID:
