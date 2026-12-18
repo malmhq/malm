@@ -97,8 +97,8 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
       return { message: `No active sandbox secret exists for ${info.name}.`, hint: fix };
     case 'variables_missing':
       return {
-        message: `No active sandbox secret holds all of: ${info.credentials.map((credential) => credential.name).join(', ')}.`,
-        hint: `${fix}. If a secret with that name already exists, choose another name.${alreadyStored(info)}`,
+        message: `No active sandbox secret holds a valid value for all of: ${info.credentials.map((credential) => credential.name).join(', ')}. A variable is missing or holds a value of the wrong shape.`,
+        hint: `${fix}. If a secret with that name already exists, choose another name. To fix a value of the wrong shape, run malm secrets replace <name> --secret-stdin.${alreadyStored(info)}`,
       };
     case 'server_key_unavailable':
       return {
@@ -196,7 +196,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     )
     .option(
       '--secret <name>',
-      'Name of the sandbox secret holding the provider API key; store it first with malm secrets add <name> --use sandbox; never the key itself',
+      'Name of the sandbox secret holding the provider API key, left out when exactly one ready secret exists for the provider; store it first with malm secrets add <name> --use sandbox; never the key itself',
     )
     .action(async (provider: string, options: { secret?: string }) => {
       checkSecretName(options.secret);

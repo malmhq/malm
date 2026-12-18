@@ -1,6 +1,6 @@
 import { sandboxProfile } from '@malm/contracts';
 import { expect, test } from 'vitest';
-import { missingVariables, secretHolder } from './holders.ts';
+import { missingVariables, secretHolders } from './holders.ts';
 
 const e2b = sandboxProfile('e2b');
 const selectedE2b = { provider: 'e2b', secret: 'e2b' };
@@ -25,12 +25,12 @@ test('a plain value that fails the credential shape holds nothing', () => {
 
 test('a provider that takes no secret holds none, even when a stored secret would fit', () => {
   const stored = [{ name: 'e2b', text: 'e2b_key' }];
-  expect(secretHolder(sandboxProfile('docker'), stored, selectedE2b)).toBeUndefined();
-  expect(secretHolder(e2b, stored, selectedE2b)).toStrictEqual(stored[0]);
+  expect(secretHolders(sandboxProfile('docker'), stored, selectedE2b)[0]).toBeUndefined();
+  expect(secretHolders(e2b, stored, selectedE2b)[0]).toStrictEqual(stored[0]);
 });
 
 test('a plain secret selected for another provider is not the holder of e2b', () => {
   const stored = [{ name: 'e2b', text: 'e2b_key' }];
   const selectedSlashinfra = { provider: 'slashinfra', secret: 'e2b' };
-  expect(secretHolder(e2b, stored, selectedSlashinfra)).toBeUndefined();
+  expect(secretHolders(e2b, stored, selectedSlashinfra)[0]).toBeUndefined();
 });

@@ -79,11 +79,11 @@ const checkedCredentials = (provider: string, secret: string, text: string | und
   return Object.fromEntries(
     credentials.map((credential) => {
       // The Python helpers send each value as stored, so check and send on the trimmed one.
-      const value = variables[credential.name]?.trim();
+      const value = variables[credential.name]?.trim() ?? '';
       const problem = credentialProblem(provider, credential, value);
-      if (problem !== undefined || !value) {
+      if (problem !== undefined) {
         throw sandboxProviderKeyRejected(
-          `The ${provider} sandbox secret ${secret} is invalid (${problem ?? credential.name}); replace it with ${fix} before retrying.`,
+          `The ${provider} sandbox secret ${secret} is invalid (${problem}); replace it with ${fix} before retrying.`,
         );
       }
       return [credential.name, value];

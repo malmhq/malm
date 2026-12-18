@@ -71,9 +71,14 @@ Malm offers only these four providers. Any other name is refused with `SANDBOX_P
   secret is rejected with `SANDBOX_SECRET_USE_INVALID`.
 - A provider that needs several variables takes them as one JSON object on
   `malm secrets add --secret-stdin`, for example `{"VARIABLE_ONE":"…","VARIABLE_TWO":"…"}`; the provider page
-  has the command. A single-variable provider takes the plain value. A missing or
-  malformed variable fails the run with `SANDBOX_PROVIDER_KEY_REJECTED`, naming the
-  variable and the `malm secrets replace` command that fixes it.
+  has the command. A single-variable provider takes the plain value. A missing
+  variable is refused by `malm sandboxes use` with `SANDBOX_SECRET_VARIABLE_MISSING`.
+- A blank value, or one that does not match the key shape `malm sandboxes show` lists,
+  is refused by `malm sandboxes use` with `SANDBOX_SECRET_VALUE_INVALID`, naming the
+  variable and the `malm secrets replace` command that fixes it. A trial that still meets
+  such a value fails with `SANDBOX_PROVIDER_KEY_REJECTED`.
+- `--secret` can be left out when exactly one active sandbox secret is ready for the
+  provider; Malm uses it and says which. With several, the error lists their names.
 - An authenticated HTTP MCP server does not run on a hosted provider yet. Run those
   evals in local Docker.
 

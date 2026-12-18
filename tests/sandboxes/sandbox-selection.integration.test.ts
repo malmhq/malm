@@ -239,6 +239,10 @@ test.skipIf(!dbUrl)('a blank or misshapen credential is refused without echoing 
   expect(shape.cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_VALUE_INVALID' });
   expect(JSON.stringify(shape.cli)).toContain('SI_API_KEY must match ^si_');
   expect(JSON.stringify(shape.cli)).not.toContain('not-a-slashinfra-key');
+  const unnamed = await malm(['sandboxes', 'use', 'slashinfra']);
+  expect(unnamed.cli['error']).toMatchObject({ code: 'SANDBOX_NOT_READY' });
+  expect(JSON.stringify(unnamed.cli)).toContain('wrong shape');
+  expect(JSON.stringify(unnamed.cli)).toContain('malm secrets replace <name>');
 
   await putSandboxSecret('modal-blank', '{"MODAL_TOKEN_ID":" ","MODAL_TOKEN_SECRET":"  "}');
   const blank = await malm(['sandboxes', 'use', 'modal', '--secret', 'modal-blank']);

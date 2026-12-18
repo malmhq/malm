@@ -20,7 +20,7 @@ import { sandboxSelections } from '../evals/database/tables/sandbox-selections.t
 import { secrets } from '../evals/database/tables/secrets.ts';
 import { readCredentialsPayload, type SecretCipher } from '../secrets/encryption.ts';
 import { secretNotFound } from '../secrets/oauth-errors.ts';
-import { invalidVariables, missingVariables, secretHolder, secretHolders } from './holders.ts';
+import { invalidVariables, missingVariables, secretHolders } from './holders.ts';
 
 /**
  * The organization's saved sandbox, as stored. It is `docker` when nothing is stored. The provider
@@ -92,7 +92,7 @@ export const sandboxSettings = async (
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
-    const holder = secretHolder(profile, candidates, selection);
+    const [holder] = secretHolders(profile, candidates, selection);
     const ready = credentials.length === 0 || holder !== undefined;
     return {
       name: provider,
@@ -179,7 +179,8 @@ const requireHeldVariables = (
     });
   }
   const profile = sandboxProfile(provider);
-  const missing = missingVariables(profile, readCredentialsPayload(cipher, row).value);
+  const { value } = readCredentialsPayload(cipher, row);
+  const missing = missingVariables(profile, value);
   if (missing.length > 0) {
     throw new ApiError({
       status: 409,
@@ -188,7 +189,7 @@ const requireHeldVariables = (
       hint: `Run malm secrets replace ${name} --secret-stdin, sending ${missing.length === 1 && profile.credentials.length === 1 ? 'the value' : `a JSON object with ${missing.join(', ')}`}.`,
     });
   }
-  const invalid = invalidVariables(profile, readCredentialsPayload(cipher, row).value);
+  const invalid = invalidVariables(profile, value);
   if (invalid.length > 0) {
     throw new ApiError({
       status: 409,

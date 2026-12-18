@@ -65,6 +65,3 @@ export const secretHolders = (
         )
         .sort((a, b) => Number(isSelected(b.name)) - Number(isSelected(a.name)));
 };
-
-export const secretHolder = (...args: Parameters<typeof secretHolders>) =>
-  secretHolders(...args)[0];
