@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { v4 as uuid } from 'uuid';
-import { apiErrorResponseSchema } from '@malm/contracts';
+import { accountIdentitySchema, apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { parentDomain } from '../../apps/api/src/auth/built-in/web-app-origin.ts';
 import {
@@ -134,9 +134,41 @@ test.skipIf(!dbUrl)('a session reaches only the organizations its user belongs t
     status: 403,
     code: 'ORG_MEMBERSHIP_REQUIRED',
   });
-  const identity = await request('/v1/me', { cookie: member.cookie, origin: webAppOrigin });
-  expect({ status: identity.status }).toStrictEqual({ status: 401 });
 });
+
+test.skipIf(!dbUrl)(
+  '/v1/me answers for the active organization, or says to choose one',
+  async () => {
+    const { organization, cookie } = await webAppUser('me');
+    const none = await request('/v1/me', { cookie, origin: webAppOrigin });
+    expect({ status: none.status, code: await errorCode(none) }).toStrictEqual({
+      status: 403,
+      code: 'ORG_NOT_SELECTED',
+    });
+    const selected = await fetch(`${origin}/api/auth/organization/set-active`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: webAppOrigin, cookie },
+      body: JSON.stringify({ organizationId: organization.id }),
+    });
+    expect({ status: selected.status }).toStrictEqual({ status: 200 });
+    // set-active may refresh a session cookie: keep the old ones, let the new ones win.
+    const jar = new Map(
+      [cookie, cookieHeader(selected.headers.getSetCookie())]
+        .flatMap((header) => header.split('; '))
+        .filter(Boolean)
+        .map((pair) => [pair.split('=')[0], pair] as const),
+    );
+    const fresh = [...jar.values()].join('; ');
+    const me = await request('/v1/me', { cookie: fresh, origin: webAppOrigin });
+    expect({
+      status: me.status,
+      actor: accountIdentitySchema.parse(await me.json()).actor.kind,
+    }).toStrictEqual({
+      status: 200,
+      actor: 'user',
+    });
+  },
+);
 
 test.skipIf(!dbUrl)(
   'an Authorization header keeps the bearer path and ignores the cookie',

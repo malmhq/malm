@@ -64,7 +64,7 @@ type ServerOptions = {
   webApp?: WebApp & {
     verifySession: (
       headers: Headers,
-      orgId: string,
+      orgId: string | undefined,
     ) => Promise<ActorPrincipal & { oauth_role: string }>;
   };
   /** Built-in organization API-key management. */

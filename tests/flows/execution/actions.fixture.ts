@@ -335,7 +335,7 @@ export const sessionCookie = 'session=fixture-user';
 const fixtureWebApp = {
   origin: webAppOrigin,
   apiOrigin: 'http://127.0.0.1:3100',
-  verifySession: (headers: Headers, orgId: string) =>
+  verifySession: (headers: Headers, orgId: string | undefined) =>
     headers.get('cookie') === sessionCookie && orgId === org
       ? Promise.resolve({
           actor: { kind: 'user' as const, id: 'user_test' },

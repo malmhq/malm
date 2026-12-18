@@ -15,6 +15,9 @@ type SessionLookup = (headers: Headers) => Promise<{
   session: { activeOrganizationId?: string | null | undefined };
 } | null>;
 
+const orgNotSelected = (message: string) =>
+  new ApiError({ status: 403, code: 'ORG_NOT_SELECTED', message });
+
 /** Better Auth stores several roles as one comma-separated value, e.g. `admin,member`. */
 const isAdminRole = (role: string) =>
   role.split(',').some((part) => ['owner', 'admin'].includes(part.trim()));
@@ -52,11 +55,7 @@ export const builtInPrincipals = ({
       if (!(await belongsToAnyOrganization(database, session.user.id))) {
         throw noOrganization();
       }
-      throw new ApiError({
-        status: 403,
-        code: 'ORG_NOT_SELECTED',
-        message: 'Select an organization first.',
-      });
+      throw orgNotSelected('Select an organization first.');
     }
     await requireMembership(database, session.user.id, organizationId);
     const organizationName = await relinkProductOrganization(organizationId);
@@ -88,15 +87,20 @@ export const builtInPrincipals = ({
   /**
    * Principal for a browser session cookie on `/v1`. Like a CLI token, the
    * membership and its role are read on every request, for the organization in
-   * the URL, never the session's active organization.
+   * the URL. Only a route without one (`/v1/me`) falls back to the session's
+   * active organization, and says to choose one when there is none.
    */
   const verifySession = async (
     headers: Headers,
-    orgId: string,
+    pathOrgId: string | undefined,
   ): Promise<ActorPrincipal & { oauth_role: string }> => {
     const session = await getSession(headers);
     if (!session) {
       throw orgAuthRequired('Sign in to Malm.');
+    }
+    const orgId = pathOrgId ?? session.session.activeOrganizationId;
+    if (!orgId) {
+      throw orgNotSelected('Choose an organization first, then try again.');
     }
     const role = await requireMembership(database, session.user.id, orgId);
     const organizationName = await relinkProductOrganization(orgId);

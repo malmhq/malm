@@ -58,7 +58,8 @@ const sessionPrincipal = (
   session: NonNullable<Parameters<typeof authenticateRequests>[1]['session']>,
 ) => {
   const orgId = orgParamsSchema.safeParse(request.params).data?.orgId;
-  if (!orgId) {
+  // Only /v1/me has no organization in its path: it uses the session's active one.
+  if (!orgId && routeAccessSchema.parse(request.routeOptions.config).access !== 'identity') {
     throw orgAuthRequired('Sign in with a bearer credential for this route.');
   }
   requireTrustedOrigin(request.method, request.headers.origin, session);
@@ -73,7 +74,10 @@ export const authenticateRequests = (
     key: (secret: string) => Promise<ActorPrincipal>;
     /** Set only with a web app origin: the browser session, checked against the organization in the URL. */
     session?: WebApp & {
-      verify: (headers: Headers, orgId: string) => Promise<ActorPrincipal & { oauth_role: string }>;
+      verify: (
+        headers: Headers,
+        orgId: string | undefined,
+      ) => Promise<ActorPrincipal & { oauth_role: string }>;
     };
   },
   context: RequestContext,
