@@ -5,7 +5,6 @@ export const publisherConfigSchema = z
   .object({
     DATABASE_URL: z.url(),
     DATABASE_POOL_SIZE: databasePoolSize,
-    SECRET_KEYS_FILE: z.string().min(1).optional(),
     DISPATCH_DATABASE_URL: z.url(),
     S3_ENDPOINT: z.url(),
     S3_REGION: z.string().default('us-east-1'),
@@ -23,6 +22,9 @@ export const publisherConfigSchema = z
     }
   });
 
-export const publicationVaultStatusSchema = z.object({
-  store_required: z.boolean(),
+export const pendingRowSchema = z.object({
+  org_id: z.uuid(),
+  evaluation_id: z.uuid(),
+  execution_id: z.uuid(),
+  request_id: z.uuid(),
 });

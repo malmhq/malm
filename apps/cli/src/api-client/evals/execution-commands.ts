@@ -19,6 +19,7 @@ import type { downloadOptionsSchema } from './results/results.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 import { watchExecutionCommand } from './watch-command.ts';
 import { registerExecutionResults } from './results-command.ts';
+import { registerExecutionVisibility } from './visibility-command.ts';
 
 const registerExecutionList = (
   executions: Command,
@@ -45,7 +46,7 @@ const registerExecutionList = (
           title: 'Executions',
           fields: result.items.map((item) => [
             item.id,
-            `${item.status} · ${item.stage}${item.verdict ? ` · ${item.verdict}` : ''}`,
+            `${item.status} · ${item.stage}${item.verdict ? ` · ${item.verdict}` : ''} · ${item.visibility}`,
           ]),
           next: result.next_cursor
             ? `malm execution list${evaluation ? ` --evaluation ${evaluation}` : ''} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
@@ -84,6 +85,7 @@ const showStatus = async (
       fields: [
         ['Execution', read.id],
         ...stageFields(status),
+        ['Visibility', read.visibility],
         ['Created', read.created_at],
         ['Updated', read.updated_at],
         ...(details
@@ -232,4 +234,5 @@ export const registerExecutionCommands = (
   registerExecutionCancel(executions, context);
   registerExecutionResults(executions, context);
   registerExecutionDownload(executions, context);
+  registerExecutionVisibility(executions, context);
 };

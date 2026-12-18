@@ -7,10 +7,10 @@ the environment with `src/config.schema.ts` and calls `buildServers()` in
 
 ## Listeners
 
-| Listener | Default | Serves |
-| --- | --- | --- |
-| Public | `127.0.0.1:3100` (`API_HOST`, `API_PORT`) | Every product route. |
-| Private | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
+| Listener | Default                                            | Serves                           |
+| -------- | -------------------------------------------------- | -------------------------------- |
+| Public   | `127.0.0.1:3100` (`API_HOST`, `API_PORT`)          | Every product route.             |
+| Private  | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
 
 Behind a reverse proxy, every visitor shares the proxy's address, so sign-in
 limits count them together. Set `TRUSTED_PROXY` to a comma-separated list of IP
@@ -41,18 +41,21 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 - **Secrets** (`src/secrets`): `/v1/orgs/:orgId/secrets` and the
   OAuth callback. See [Secrets](customer-secrets.md).
 - **Evaluations** (`src/evals`): evaluations, input uploads, executions, trial
-  and attempt history, saved actions, results and reports, analyses and
-  publications. Sandbox selection is `src/sandboxes`.
+  and attempt history, saved actions, results, traces and reports, analyses and
+  run visibility. Sandbox selection is `src/sandboxes`.
 - **Operations** (`src/operations`): readiness behind the private
   listener.
 
 ## OpenAPI description
 
 [`docs/site/reference/openapi.json`](../site/reference/openapi.json) describes
-every `/v1` route. It is generated from the Zod schemas by
-`apps/api/src/openapi`; after changing a route, run
-`OPENAPI_WRITE=1 pnpm exec vitest run apps/api/src/openapi` to rewrite it. The
-test fails when a route is missing from the table or the file is stale.
+every `/v1` route. Each route declares its summary and Zod schemas in its
+`schema` option; `fastify-type-provider-zod` validates requests with them and
+`@fastify/swagger` generates the document (`apps/api/src/openapi`). After
+changing a route, run
+`OPENAPI_WRITE=1 pnpm exec vitest run apps/api/src/openapi` to rewrite the file.
+The test fails when the file is stale. Mintlify builds the API reference pages
+from it.
 
 ## Starting an execution
 

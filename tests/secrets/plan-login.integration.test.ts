@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { v4 as uuid } from 'uuid';
 import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
-import { checkRecordProvenance } from '../../apps/api/src/evals/publication/runtime/secrets.ts';
+import { checkRecordProvenance } from '../../apps/api/src/evals/publication/provenance.ts';
 import { ControllerOperationError } from '../../apps/api/src/evals/executions/controller/diagnostics.ts';
 import {
   deliveredPlanLogin,

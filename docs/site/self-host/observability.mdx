@@ -74,11 +74,11 @@ Tracing is off until `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACE
 
 Each process has its own service name by default (`malm-api`, `malm-execution-controller`, `malm-report-publisher`). Compose doesn't pass `OTEL_SERVICE_NAME` to the containers, so setting it has no effect.
 
-One trace covers the API requests, the controller's attempt and the publication. To join an existing trace, such as a CI job's, set `MALM_TRACEPARENT` in the form `00-<32 hex trace id>-<16 hex span id>-01`. An invalid value fails with [`TRACE_CONTEXT_INVALID`](/reference/error-codes).
+One trace covers the API requests and the controller's attempt. To join an existing trace, such as a CI job's, set `MALM_TRACEPARENT` in the form `00-<32 hex trace id>-<16 hex span id>-01`. An invalid value fails with [`TRACE_CONTEXT_INVALID`](/reference/error-codes).
 
 To sample a tenth of traces, set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1`. Parent-based means a request that joins a trace keeps that trace's sampling decision.
 
-Spans cover HTTP requests, routes, database queries (parameterised SQL, never values), storage calls, each controller attempt and publication.
+Spans cover HTTP requests, routes, database queries (parameterised SQL, never values), storage calls, and each controller attempt.
 
 ## Metrics
 

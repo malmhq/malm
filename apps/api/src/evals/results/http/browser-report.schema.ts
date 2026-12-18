@@ -15,6 +15,11 @@ export const browserOrganizationIdSchema = z.union([
   z.string().regex(/^[A-Za-z0-9]{32}$/u),
 ]);
 
+/** The organization segment alone, read before the rest of the path is trusted. */
+export const browserOrganizationParamsSchema = z.looseObject({
+  orgId: browserOrganizationIdSchema,
+});
+
 export const browserReportParamsSchema = z.object({
   orgId: browserOrganizationIdSchema,
   evaluationId: resourceIdSchema,

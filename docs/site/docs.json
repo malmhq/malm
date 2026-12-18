@@ -247,6 +247,11 @@
             ]
           },
           {
+            "group": "API",
+            "expanded": false,
+            "openapi": "reference/openapi.json"
+          },
+          {
             "group": "Sandbox providers",
             "expanded": false,
             "pages": [

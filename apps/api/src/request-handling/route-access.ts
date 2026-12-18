@@ -6,6 +6,7 @@ import {
   browserAnalysisApiPath,
   browserReportApiPath,
 } from '../evals/results/http/browser-report.ts';
+import { runResultsApiPath, runTraceApiPath } from '../evals/results/http/run-results.ts';
 import { htmlPagePaths } from '../auth/built-in/auth-routes.ts';
 
 type RouteMethod = HTTPMethods | HTTPMethods[];
@@ -20,6 +21,8 @@ const pinnedRoutes: Partial<
   oauth_callback: (route) => route.url === '/v1/secrets/oauth/callback' && route.method === 'GET',
   browser_session: (route) =>
     [browserReportApiPath, browserAnalysisApiPath].includes(route.url) && route.method === 'GET',
+  public_run: (route) =>
+    [runResultsApiPath, runTraceApiPath].includes(route.url) && route.method === 'GET',
   built_in_auth: (route) =>
     route.url === '/api/auth/*' && methodsWithin(route.method, ['GET', 'POST']),
   html_page: (route) => htmlPagePaths.has(route.url) && methodsWithin(route.method, ['GET']),

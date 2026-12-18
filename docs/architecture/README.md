@@ -8,7 +8,7 @@ Topic pages:
 - [Evaluation](evaluation.md): `eval.json`, the execution lifecycle, grades and reviews.
 - [API](api.md): listeners, routes, access levels and errors.
 - [Database](database.md): tables, organization ownership and migrations.
-- [Storage](storage.md): object storage, key layout and publication.
+- [Storage](storage.md): object storage, key layout and public runs.
 - [Secrets](customer-secrets.md): stored customer secrets and how trials use them.
 - [Observability](observability.md): logs, metrics and traces.
 - [Infrastructure](infrastructure.md): the Docker Compose project, images and `malm server up`.
@@ -52,13 +52,13 @@ publisher (`apps/api/src/evals/publication/runtime`) and database migrations.
 
 ## Packages
 
-| Package | Owns |
-| --- | --- |
-| `contracts` | Shared Zod schemas: IDs, API errors, API keys, secrets, object-store keys, telemetry. |
-| `eval-contracts` | The `eval.json` schema and execution, trial, grade and verdict records. |
-| `http-client` | Hardened HTTP client and the public-destination guard against private IPs. |
-| `object-storage` | S3 client with checked, write-once uploads and capped reads. |
-| `os-compat` | Windows, shell and npm command helpers. |
+| Package          | Owns                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `contracts`      | Shared Zod schemas: IDs, API errors, API keys, secrets, object-store keys, telemetry. |
+| `eval-contracts` | The `eval.json` schema and execution, trial, grade and verdict records.               |
+| `http-client`    | Hardened HTTP client and the public-destination guard against private IPs.            |
+| `object-storage` | S3 client with checked, write-once uploads and capped reads.                          |
+| `os-compat`      | Windows, shell and npm command helpers.                                               |
 
 ## Deployment
 
@@ -76,7 +76,7 @@ report publisher, controller, Postgres and an S3-compatible object store
   tenant row carries `org_id` and is protected by row-level security. See
   [Database](database.md).
 - **Object storage**: uploaded inputs, trial evidence, reports and analyses in
-  a private bucket; published reports in a separate public bucket. See
+  a private bucket; copies of public runs in a separate bucket. See
   [Storage](storage.md).
 
 ## Auth and trust boundaries

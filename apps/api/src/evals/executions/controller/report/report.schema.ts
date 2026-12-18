@@ -18,6 +18,8 @@ export const controllerReportRenderedSchema = controllerReportRequestedSchema
   .extend({
     html: z.string().max(128 * 1024),
     interactive: controllerReportReplySchema.shape.interactive,
+    results: controllerReportReplySchema.shape.results,
+    traces: controllerReportReplySchema.shape.traces,
     resources: controllerReportReplySchema.shape.resources,
   })
   .strict();

@@ -702,10 +702,7 @@
   "tests/flows/execution/startup-failure.test.ts": {
     "coding-agent": 3
   },
-  "tests/flows/publication/credential-provenance.test.ts": {
+  "tests/support/finished-run.fixture.ts": {
     "coding-agent": 4
-  },
-  "tests/flows/publication/results.fixture.ts": {
-    "coding-agent": 3
   }
 }

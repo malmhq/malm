@@ -1,7 +1,14 @@
 import Fastify, { LogController } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { ActorPrincipal, SandboxProvider } from '@malm/contracts';
 import type { Database } from './database/connection.ts';
-import type { FastifyInstance, FastifyRequest, FastifyServerOptions } from 'fastify';
+import type { FastifyRequest, FastifyServerOptions } from 'fastify';
+import {
+  registerOpenApi,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodApp,
+} from './openapi/openapi.ts';
 import { checkRuntimeRole } from './database/client.ts';
 import { internalRoutes } from './operations/internal-routes.ts';
 import type { RequestContext } from './request-handling/request-context.ts';
@@ -20,18 +27,18 @@ import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
 import { analysisRoutes } from './evals/analysis/routes.ts';
+import { publicationRoutes } from './evals/publication/routes.ts';
 import { resultRoutes } from './evals/results/http/routes.ts';
 import { savedActionRoutes } from './evals/executions/saved/routes.ts';
 import { attemptHistoryRoutes } from './evals/executions/history/routes.ts';
 import type { createObjectStore } from '@malm/object-storage';
-import { publicationRoutes } from './evals/publication/routes.ts';
 import { secretRoutes } from './secrets/routes.ts';
 import { sandboxRoutes } from './sandboxes/routes.ts';
 import { secretOAuthPublicRoutes } from './secrets/oauth-public-routes.ts';
 import type { SecretCipher } from './secrets/encryption.ts';
-import { publicPublicationRoutes } from './evals/publication/public.ts';
 import type { BrowserReportAccess } from './auth/built-in/browser-session.ts';
 import { browserReportRoutes } from './evals/results/http/browser-report.ts';
+import { runResultsRoutes } from './evals/results/http/run-results.ts';
 import {
   organizationApiKeyRoutes,
   type OrganizationApiKeys,
@@ -79,15 +86,13 @@ type ServerOptions = {
   trustedProxy?: string[];
   telemetry?: ReturnType<typeof createTelemetry>;
   storage?: { store: ReturnType<typeof createObjectStore>; bucket: string };
-  publication?: {
-    bucket: string;
-    resolveSecrets?: NonNullable<Parameters<typeof publicationRoutes>[2]['resolveSecrets']>;
-  };
   browserReport?: BrowserReportAccess;
+  /** Bucket holding public run copies; unset leaves every public read a 404. */
+  publicationBucket?: string;
 };
 
 const storageRoutes = (
-  publicApi: FastifyInstance,
+  publicApi: ZodApp,
   options: ServerOptions,
   routes: {
     withTenant: ReturnType<typeof tenantScope>;
@@ -96,27 +101,14 @@ const storageRoutes = (
     refusedSandboxProviders: SandboxProvider[];
   },
 ) => {
-  const { storage, publication } = options;
+  const { storage } = options;
   if (!storage) {
     return;
   }
   const { withTenant, traceparent } = routes;
-  if (publication) {
-    publicationRoutes(publicApi, withTenant, {
-      store: storage.store,
-      privateBucket: storage.bucket,
-      publicationBucket: publication.bucket,
-      ...(publication.resolveSecrets ? { resolveSecrets: publication.resolveSecrets } : {}),
-      purge: () => Promise.resolve(),
-      traceparent,
-    });
-    publicPublicationRoutes(publicApi, options.pool, {
-      store: storage.store,
-      bucket: publication.bucket,
-    });
-  }
   inputRoutes(publicApi, withTenant, storage);
   resultRoutes(publicApi, withTenant, storage);
+  publicationRoutes(publicApi, { withTenant, ...storage });
   if (options.browserReport) {
     browserReportRoutes(publicApi, {
       ...options.browserReport,
@@ -132,6 +124,14 @@ const storageRoutes = (
       },
     });
   }
+  runResultsRoutes(publicApi, {
+    pool: options.pool,
+    withTenant,
+    principalOrg: (request) => routes.principals.get(request)?.org_id,
+    store: storage.store,
+    bucket: storage.bucket,
+    publicationBucket: options.publicationBucket,
+  });
   analysisRoutes(publicApi, {
     withTenant,
     store: storage.store,
@@ -153,7 +153,7 @@ const storageRoutes = (
 };
 
 const publicAuthentication = (
-  publicApi: FastifyInstance,
+  publicApi: ZodApp,
   options: ServerOptions & { cliVersionGate: ReturnType<typeof minimumCliVersionGate> },
   context: RequestContext,
 ) => {
@@ -184,7 +184,7 @@ export const buildServers = async (options: ServerOptions) => {
   const telemetry = options.telemetry ?? createTelemetry();
   const context: RequestContext = { started: new WeakMap(), principals: new WeakMap() };
   const { principals } = context;
-  const makeServer = (listener: 'public' | 'private') => {
+  const makeServer = async (listener: 'public' | 'private') => {
     const app = Fastify({
       requestTimeout: 0,
       routerOptions: { maxParamLength: 128 },
@@ -195,15 +195,20 @@ export const buildServers = async (options: ServerOptions) => {
       }),
       trustProxy: listener === 'public' && (options.trustedProxy ?? false),
     });
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    if (listener === 'public') {
+      await registerOpenApi(app);
+    }
     app.addHook('onRoute', (route) => {
       assertRouteAccess(listener, route);
     });
     app.setErrorHandler(apiErrorHandler(context));
     observeRequests(app, context);
-    return app;
+    return app.withTypeProvider<ZodTypeProvider>();
   };
-  const publicApi = makeServer('public');
-  const privateApi = makeServer('private');
+  const publicApi = await makeServer('public');
+  const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth);
   const withTenant = tenantScope(options.pool, context);

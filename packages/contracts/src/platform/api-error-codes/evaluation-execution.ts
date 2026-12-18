@@ -49,6 +49,10 @@ export const evaluationExecutionErrorCodes = {
     status: [400, 409],
     meaning: 'The selected execution profile does not support this configuration.',
   },
+  EXECUTION_REDACTION_UNCHECKED: {
+    status: 409,
+    meaning: 'The run is not marked cleaned, so it cannot be made public.',
+  },
   EXECUTION_REPORT_CONFLICT: {
     status: 409,
     meaning: 'The original report action and its result pages must be preserved.',
@@ -87,9 +91,17 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The selected trials are not terminal attempts in the verified checkpoint.',
   },
+  EXECUTION_RESULTS_NOT_FOUND: {
+    status: 404,
+    meaning: 'The run has no stored results document.',
+  },
   EXECUTION_RESULT_CURSOR_INVALID: {
     status: 400,
     meaning: 'The cursor does not belong to this parent result index.',
   },
   EXECUTION_SELECTION_INVALID: { status: 400, meaning: 'The trial selection is invalid.' },
+  EXECUTION_TRACE_NOT_FOUND: {
+    status: 404,
+    meaning: 'The run has no stored trace for this trial.',
+  },
 } as const satisfies Record<string, { status: number | readonly number[]; meaning: string }>;

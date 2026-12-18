@@ -1,0 +1,55 @@
+import type { Command } from 'commander';
+import { printResult } from '../../presentation.ts';
+import { confirmPublish, publicAddress, setVisibility } from './execution/visibility.ts';
+import type { EvaluationCommandContext } from './command-context.ts';
+
+export const registerExecutionVisibility = (
+  executions: Command,
+  { account, mode }: EvaluationCommandContext,
+) => {
+  executions
+    .command('publish')
+    .description(
+      'Make a finished run readable by anyone and print its public address (organization admin; read it first with malm execution results)',
+    )
+    .argument('<execution-id>', 'Execution ID')
+    .option('--yes', 'Skip the confirmation prompt')
+    .action(async (execution: string, { yes }: { yes?: boolean }) => {
+      await confirmPublish(execution, yes, mode() === 'human' && process.stdin.isTTY);
+      const result = await setVisibility(account(), execution, 'public');
+      const lost = result.visibility === 'private';
+      const address = lost ? undefined : await publicAddress(account(), execution);
+      printResult(
+        { execution_id: execution, ...result, ...(address ? { public_address: address } : {}) },
+        mode(),
+        {
+          title: lost ? 'Not published: a later unpublish won' : 'Publishing requested',
+          fields: [
+            ['Execution', execution],
+            ['Visibility', result.visibility],
+            ['Public copy', result.copy_state ?? 'none'],
+            ...(address ? [['Public address', address] as const] : []),
+          ],
+          next: lost
+            ? `Run malm execution publish ${execution} again to share it.`
+            : `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
+        },
+      );
+    });
+
+  executions
+    .command('unpublish')
+    .description('Make a run readable by organization members only again (organization admin)')
+    .argument('<execution-id>', 'Execution ID')
+    .action(async (execution: string) => {
+      const result = await setVisibility(account(), execution, 'private');
+      printResult({ execution_id: execution, ...result }, mode(), {
+        title: 'Run is private',
+        fields: [
+          ['Execution', execution],
+          ['Visibility', result.visibility],
+        ],
+        next: `Run malm execution publish ${execution} to share it again.`,
+      });
+    });
+};

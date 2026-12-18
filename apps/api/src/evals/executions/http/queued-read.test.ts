@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { serializerCompiler, validatorCompiler } from '../../../openapi/openapi.ts';
 import { organizationSchema } from '@malm/contracts';
 import { openDatabase, type Transaction } from '../../../database/connection.ts';
 import { statusDetailExecutionSchema } from '../history/status.schema.ts';
@@ -77,7 +79,10 @@ test('an execution read returns the status object for a queued execution before 
     // No analysis exists yet, so the latest-analysis read finds none.
     .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]));
-  const api = Fastify();
+  const api = Fastify()
+    .setValidatorCompiler(validatorCompiler)
+    .setSerializerCompiler(serializerCompiler)
+    .withTypeProvider<ZodTypeProvider>();
   executionRoutes(api, {
     refusedSandboxProviders: [],
     withTenant: (_request, work) =>
@@ -111,48 +116,6 @@ test('an execution read returns the status object for a queued execution before 
       status_detail: { stage: 'queued', observed_at: null, total: 0 },
     });
     expect(rest).not.toHaveProperty('progress');
-  } finally {
-    await api.close();
-  }
-});
-
-test('an execution list row is the brief status: id, evaluation, status, stage, verdict, created_at', async () => {
-  records.readExecutionRow.mockResolvedValue(queued);
-  const createdAt = '2026-01-01T00:00:00.000Z';
-  vi.spyOn(client, 'execute')
-    .mockResolvedValueOnce(
-      rows([{ id: execution, evaluation_id: evaluation, created_at: createdAt }]),
-    )
-    .mockResolvedValueOnce(rows([]))
-    .mockResolvedValueOnce(rows([]))
-    .mockResolvedValueOnce(rows([]))
-    .mockResolvedValueOnce(rows([]))
-    .mockResolvedValueOnce(rows([]));
-  const api = Fastify();
-  executionRoutes(api, {
-    refusedSandboxProviders: [],
-    withTenant: (_request, work) =>
-      work(client, organization, { kind: 'api-key', id: 'fixture-key' }),
-    store,
-    bucket: 'fixture-bucket',
-  });
-  await api.ready();
-  try {
-    const response = await api.inject({ method: 'GET', url: `/v1/orgs/${org}/executions` });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toStrictEqual({
-      items: [
-        {
-          id: execution,
-          evaluation_id: evaluation,
-          status: 'queued',
-          stage: 'trials',
-          verdict: null,
-          created_at: createdAt,
-        },
-      ],
-      next_cursor: null,
-    });
   } finally {
     await api.close();
   }

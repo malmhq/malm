@@ -1,5 +1,7 @@
 import {
   executionListQuerySchema,
+  executionListSchema,
+  executionSchema,
   executionSelectionSchema,
   executionSubmissionSchema,
 } from '@malm/eval-contracts';
@@ -9,7 +11,8 @@ import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records
 import { cancelExecution, previewExecution, readExecution } from '../service.ts';
 import { submitExecution } from '../submission.ts';
 import type { SandboxProvider } from '@malm/contracts';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import type { createObjectStore } from '@malm/object-storage';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
@@ -27,42 +30,68 @@ export type ExecutionRoutesContext = {
 const root = '/v1/orgs/:orgId';
 
 const collectionRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   { withTenant, store, bucket, traceparent, refusedSandboxProviders }: ExecutionRoutesContext,
 ) => {
   api.post(
     `${root}/evaluations/:evaluationId/executions/preview`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Preview an execution.', body: executionSelectionSchema },
+    },
     async (request) => {
-      const body = executionSelectionSchema.parse(request.body);
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
       return withTenant(request, (client, org) =>
-        previewExecution(client, org, { body, evaluationId, refusedSandboxProviders }),
+        previewExecution(client, org, {
+          body: request.body,
+          evaluationId,
+          refusedSandboxProviders,
+        }),
       );
     },
   );
-  api.post(`${root}/executions`, { config: { access: 'organization' } }, async (request, reply) => {
-    const body = executionSubmissionSchema.parse(request.body);
-    const execution = await submitExecution({
-      tenant: (work) => withTenant(request, work),
-      store,
-      bucket,
-      orgId: orgParamsSchema.parse(request.params).orgId,
-      evaluationId: body.evaluation_id,
-      body,
-      acceptedTrace: traceparent?.(request),
-      refusedSandboxProviders,
-    });
-    reply.code(202);
-    return execution;
-  });
-  api.get(`${root}/executions`, { config: { access: 'organization' } }, async (request) => {
-    const query = executionListQuerySchema.parse(request.query);
-    return withTenant(request, (client, org) => listExecutions(client, org.id, query));
-  });
+  api.post(
+    `${root}/executions`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Submit an execution.',
+        body: executionSubmissionSchema,
+        response: { 202: executionSchema },
+      },
+    },
+    async (request, reply) => {
+      const { body } = request;
+      const execution = await submitExecution({
+        tenant: (work) => withTenant(request, work),
+        store,
+        bucket,
+        orgId: orgParamsSchema.parse(request.params).orgId,
+        evaluationId: body.evaluation_id,
+        body,
+        acceptedTrace: traceparent?.(request),
+        refusedSandboxProviders,
+      });
+      reply.code(202);
+      return execution;
+    },
+  );
+  api.get(
+    `${root}/executions`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'List executions.',
+        querystring: executionListQuerySchema,
+        response: { 200: executionListSchema },
+      },
+    },
+    async (request) =>
+      withTenant(request, (client, org) => listExecutions(client, org.id, request.query)),
+  );
 };
 
-const readRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
+const readRoutes = (api: ZodApp, withTenant: WithTenant) => {
   const executionParams = async (
     request: Parameters<typeof withTenant>[0],
   ): Promise<{ orgId: string; evaluationId: string; executionId: string }> => {
@@ -78,7 +107,11 @@ const readRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
   };
   api.get(
     `${root}/executions/:executionId`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      // No response schema: the service's static type is looser than `executionSchema` (`stage`).
+      schema: { summary: 'Read an execution.' },
+    },
     async (request) => {
       const params = await executionParams(request);
       return withTenant(request, (client, org) => readExecution(client, org, { params }));
@@ -86,7 +119,10 @@ const readRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
   );
   api.post(
     `${root}/executions/:executionId/cancel`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Cancel an execution.', response: { 200: executionSchema } },
+    },
     async (request) => {
       const params = await executionParams(request);
       return withTenant(request, (client, org, actor) =>
@@ -96,7 +132,7 @@ const readRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
   );
 };
 
-export const executionRoutes = (api: FastifyInstance, context: ExecutionRoutesContext) => {
+export const executionRoutes = (api: ZodApp, context: ExecutionRoutesContext) => {
   collectionRoutes(api, context);
   readRoutes(api, context.withTenant);
 };

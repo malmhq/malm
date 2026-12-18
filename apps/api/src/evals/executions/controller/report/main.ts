@@ -2,7 +2,11 @@ import { mkdir, lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
 import { InvariantError, canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
-import { controllerExecutionCheckpointSchema, nativeCheckpointLimits } from '@malm/eval-contracts';
+import {
+  controllerExecutionCheckpointSchema,
+  nativeCheckpointLimits,
+  savedCheckpointLimits,
+} from '@malm/eval-contracts';
 import { handleControllerReportFailure, controllerReportKey } from '../actions/report.ts';
 import {
   readControllerReportPage,
@@ -46,7 +50,15 @@ const assertCoordinatorDirectories = async (root: string) => {
   }
 };
 
-const publishResultPages = async ({ config, pool, store, action, signal }: ReportJob) => {
+export const publishResultPages = async ({
+  config,
+  pool,
+  store,
+  action,
+  signal,
+}: Pick<ReportJob, 'pool' | 'store' | 'action' | 'signal'> & {
+  config: Pick<ReportJob['config'], 'S3_BUCKET'>;
+}) => {
   const scope = action.scope;
   for (;;) {
     signal.throwIfAborted();
@@ -102,6 +114,22 @@ const frozenReportRequest = async ({ pool, action, root }: ReportContext) => {
   return request;
 };
 
+/** The run manifest: the frozen summary plus the rendered report, results and traces. */
+export const buildReportManifest = (
+  request: ReportRequest,
+  rendered: Pick<ReportRendered, 'html' | 'results' | 'traces'>,
+) => {
+  const html = Buffer.from(rendered.html);
+  return controllerExecutionCheckpointSchema.parse({
+    ...request.summary,
+    inline_report_html: rendered.html,
+    files: [
+      { path: 'report.html', bytes: html.length, sha256: sha256(html) },
+      ...(rendered.results ? [rendered.results, ...(rendered.traces ?? [])] : []),
+    ],
+  });
+};
+
 const publishReport = async (
   context: ReportContext,
   request: ReportRequest,
@@ -120,12 +148,7 @@ const publishReport = async (
   ) {
     throw new InvariantError('Rendered summary differs from its frozen snapshot.');
   }
-  const html = Buffer.from(rendered.html);
-  const manifest = controllerExecutionCheckpointSchema.parse({
-    ...request.summary,
-    inline_report_html: rendered.html,
-    files: [{ path: 'report.html', bytes: html.length, sha256: sha256(html) }],
-  });
+  const manifest = buildReportManifest(request, rendered);
   const body = canonicalJson(toJsonValue(manifest));
   const ref = {
     key: controllerReportKey(scope, body.hash, 'manifest'),
@@ -153,7 +176,7 @@ const publishReport = async (
   const saved = await store.putJson(
     { bucket: config.S3_BUCKET, key: ref.key },
     parseJson(Buffer.from(body.bytes).toString('utf8')),
-    { maxBytes: nativeCheckpointLimits.metadata, signal },
+    { maxBytes: savedCheckpointLimits.metadata, signal },
   );
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
     throw new InvariantError('Parent checkpoint bytes changed.');

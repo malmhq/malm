@@ -1,141 +1,51 @@
-import { and, desc, eq, lt } from 'drizzle-orm';
-import {
-  publicationListSchema,
-  publicationResourceSchema,
-  publicationStateSchema,
-} from '@malm/eval-contracts';
+import { sql } from 'drizzle-orm';
 import { ApiError } from '@malm/contracts';
-import { v7 as randomUUID } from 'uuid';
-
-import type { Actor, Organization } from '@malm/contracts';
+import { executionVisibilityResponseSchema } from '@malm/eval-contracts';
+import type { z } from 'zod';
 import type { Transaction } from '../../database/connection.ts';
-import { publications } from '../database/tables/publications.ts';
 
-const notFound = () =>
-  new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Publication resource not found.' });
+type Scope = { org: string; execution: string };
 
-export const finishWithdrawal = async (
-  client: Transaction,
-  org: Organization,
-  context: { publicationId: string; requestId: string },
-) => {
-  const { publicationId, requestId } = context;
-  const row = (
-    await client
-      .select()
-      .from(publications)
-      .where(and(eq(publications.org_id, org.id), eq(publications.id, publicationId)))
-      .for('update')
-  )[0];
-  if (!row || row.state.request_id !== requestId || row.state.phase !== 'purge_pending') {
-    return;
-  }
-  await client
-    .update(publications)
-    .set({ state: { ...row.state, phase: 'withdrawn' }, withdrawn_at: new Date() })
-    .where(eq(publications.id, row.id));
-};
-
-type PublicationRow = typeof publications.$inferSelect;
-
-const publicationResource = (row: PublicationRow) =>
-  publicationResourceSchema.parse({
-    id: row.id,
-    org_id: row.org_id,
-    subject_kind: row.subject_kind,
-    subject_id: row.subject_id,
-    visibility: row.visibility,
-    slug: row.slug,
-    state: row.state,
-    published_by: { kind: row.published_by_kind, id: row.published_by_id },
-    published_at: row.published_at?.toISOString() ?? null,
-    withdrawn_at: row.withdrawn_at?.toISOString() ?? null,
+export const redactionUnchecked = () =>
+  new ApiError({
+    status: 409,
+    code: 'EXECUTION_REDACTION_UNCHECKED',
+    message: 'The run has not passed the redaction check, so it cannot be made public.',
+    hint: 'Wait until the run and any regrade have finished and its report is rendered, which runs the redaction check, then try again.',
   });
 
-/** The organization's publications, newest first: `{ items, next_cursor }`. */
-export const listPublications = async (
-  client: Transaction,
-  org: Organization,
-  query: { limit: number; cursor?: string },
-) => {
-  const rows = await client
-    .select()
-    .from(publications)
-    .where(
-      query.cursor
-        ? and(eq(publications.org_id, org.id), lt(publications.id, query.cursor))
-        : eq(publications.org_id, org.id),
-    )
-    .orderBy(desc(publications.id))
-    .limit(query.limit + 1);
-  const page = rows.slice(0, query.limit);
-  return publicationListSchema.parse({
-    items: page.map(publicationResource),
-    next_cursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+export const resultsNotFound = () =>
+  new ApiError({
+    status: 404,
+    code: 'EXECUTION_RESULTS_NOT_FOUND',
+    message: 'The run has no stored results, so it cannot be made public.',
+    hint: 'Wait for the run to finish and its report to be rendered, or rerun the run, then try again.',
   });
-};
 
-export const readPublicationById = async (
+/**
+ * Record a switch request for a run; the request that arrived last wins. `scope.requestedAt` is the database clock
+ * when the request arrived (absent: now), so an older request that commits late changes nothing. `public`
+ * starts a pending copy (the publisher finishes it). `private` changes the row at once and
+ * deletes nothing; a run that was never published gets a private row so a late publish loses.
+ * Returns the row as it stands after the write.
+ */
+export const switchVisibility = async (
   client: Transaction,
-  org: Organization,
-  publicationId: string,
-) => {
-  const row = (
-    await client
-      .select()
-      .from(publications)
-      .where(and(eq(publications.org_id, org.id), eq(publications.id, publicationId)))
-  )[0];
-  if (!row) {
-    throw notFound();
-  }
-  return publicationResource(row);
-};
-
-export const readPublicationRowById = async (
-  client: Transaction,
-  org: Organization,
-  publicationId: string,
-) => {
-  const row = (
-    await client
-      .select()
-      .from(publications)
-      .where(and(eq(publications.org_id, org.id), eq(publications.id, publicationId)))
-      .for('update')
-  )[0];
-  if (!row) {
-    throw notFound();
-  }
-  return row;
-};
-
-/** Withdraw one publication row; the caller resolves the public purge path from its slug. */
-export const withdrawPublicationById = async (
-  client: Transaction,
-  org: Organization,
-  context: { actor: Actor; publicationId: string; traceparent?: string | undefined },
-) => {
-  const { actor, publicationId, traceparent } = context;
-  const row = await readPublicationRowById(client, org, publicationId);
-  if (row.state.phase === 'withdrawn') {
-    return publicationResource(row);
-  }
-  const state = publicationStateSchema.parse({
-    ...row.state,
-    request_id: randomUUID(),
-    phase: 'purge_pending',
-    ...(traceparent ? { traceparent } : {}),
-    approval: null,
-    approved: row.state.approved,
-    source: null,
-    published_by: actor,
-    requested_at: new Date().toISOString(),
-    published_at: row.state.published_at,
-  });
-  await client
-    .update(publications)
-    .set({ visibility: 'private', state, withdrawn_at: new Date() })
-    .where(eq(publications.id, row.id));
-  return publicationResource({ ...row, visibility: 'private', state, withdrawn_at: new Date() });
+  scope: Scope & { requestedAt?: string },
+  visibility: 'public' | 'private',
+): Promise<z.infer<typeof executionVisibilityResponseSchema>> => {
+  await client.execute(
+    sql`INSERT INTO malm.publications
+        (org_id,execution_id,visibility,request_id,copy_state,requested_at)
+        VALUES (${scope.org}::uuid,${scope.execution}::uuid,${visibility},gen_random_uuid(),'pending',COALESCE(${scope.requestedAt ?? null}::timestamptz,clock_timestamp()))
+        ON CONFLICT (org_id,execution_id) DO UPDATE SET visibility=excluded.visibility,
+          request_id=excluded.request_id,requested_at=excluded.requested_at,
+          copy_state=CASE WHEN excluded.visibility='public' THEN 'pending' ELSE publications.copy_state END
+        WHERE publications.requested_at<=excluded.requested_at`,
+  );
+  const current = await client.execute(
+    sql`SELECT visibility,CASE WHEN visibility='public' THEN copy_state END AS copy_state FROM malm.publications
+        WHERE org_id=${scope.org}::uuid AND execution_id=${scope.execution}::uuid`,
+  );
+  return executionVisibilityResponseSchema.parse(current.rows[0]);
 };

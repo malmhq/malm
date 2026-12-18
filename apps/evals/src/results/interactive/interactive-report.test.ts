@@ -128,7 +128,7 @@ test('a retained trial shows the agent feedback from its debrief trajectory', as
     result_entries: 1,
     redaction_checked: true,
   });
-  const html = await renderInteractiveControllerReport(root, summary);
+  const { html } = await renderInteractiveControllerReport(root, summary);
   expect(html).toContain('I invoked the evaluated semver CLI once.');
   expect(html).not.toContain('Experience feedback not collected.');
 });

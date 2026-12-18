@@ -1,9 +1,11 @@
 import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { parseJson, sha256 } from '@malm/contracts';
 import {
   controllerReportInvocationSchema,
   controllerReportReplySchema,
+  controllerResultsFileSchema,
+  controllerTraceFileSchema,
 } from '@malm/eval-contracts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { atomicFile } from '../../storage/io/atomic-file.ts';
@@ -36,10 +38,11 @@ try {
     throw new EvaluationError(childFailures.savedSummaryChanged);
   }
   let interactive;
+  let results;
+  let traces;
   if (input.interactive) {
-    const html = Buffer.from(
-      await renderInteractiveControllerReport(input.directory, input.summary),
-    );
+    const rendered = await renderInteractiveControllerReport(input.directory, input.summary);
+    const html = Buffer.from(rendered.html);
     interactive = {
       path: 'interactive-report.html',
       bytes: html.length,
@@ -47,6 +50,18 @@ try {
     };
     controllerReportReplySchema.shape.interactive.parse(interactive);
     await atomicFile(join(input.directory, interactive.path), html, true);
+    const saveJson = async (path: string, value: unknown) => {
+      const json = Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+      await atomicFile(join(input.directory, path), json, true);
+      return { path, bytes: json.length, sha256: sha256(json) };
+    };
+    results = controllerResultsFileSchema.parse(await saveJson('results.json', rendered.results));
+    await mkdir(join(input.directory, 'traces'), { recursive: true, mode: 0o700 });
+    traces = await Promise.all(
+      rendered.traces.map(async ({ path, trace }) =>
+        controllerTraceFileSchema.parse(await saveJson(path, trace)),
+      ),
+    );
   }
   process.stdout.write(
     JSON.stringify(
@@ -54,7 +69,7 @@ try {
         path,
         bytes: bytes.length,
         sha256: sha256(bytes),
-        ...(interactive ? { interactive } : {}),
+        ...(interactive ? { interactive, results, traces } : {}),
         resources: {
           ...limits.bounds,
           memory_peak: await limits.memoryPeak(),

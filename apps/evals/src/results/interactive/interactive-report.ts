@@ -20,6 +20,7 @@ import { harborTrajectorySchema } from '../../evidence/harbor/schemas/trajectory
 import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
 import { readDebrief } from '../../evidence/debrief/read-debrief.ts';
 import { summarizeScenarioResults } from '../../grading/shared/summarize-scenario-results.ts';
+import { toEvaluationResultsArtifact } from '../artifacts/evaluation/evaluation-results.ts';
 import { buildAnalysisTakeaway } from '../analysis/input/facts.ts';
 
 import { retainedCheckpointSchema, metricsSchema } from './interactive-report.schema.ts';
@@ -258,7 +259,7 @@ const applySelection = (collected: Collected, summary: Summary) => {
   return results;
 };
 
-/** Render only from the controller's staged, hash-verified evidence. */
+/** Render the report, the whole-run results document and one trace per trial that has one, only from the controller's staged, hash-verified evidence. */
 export const renderInteractiveControllerReport = async (directory: string, summary: Summary) => {
   const root = join(directory, 'evidence');
   const ordinals = (await readdir(root)).sort((a, b) => Number(a) - Number(b));
@@ -278,9 +279,15 @@ export const renderInteractiveControllerReport = async (directory: string, summa
     secrets: [],
     retainedTraces: collected.traces,
   });
-  return renderHtmlReport(results, generatedAt, {
+  const html = await renderHtmlReport(results, generatedAt, {
     secrets: [],
     retainedTraces: artifacts.map((entry) => entry.trace),
     retainedUsage: collected.usage,
   });
+  const document = toEvaluationResultsArtifact(
+    results,
+    generatedAt,
+    new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),
+  );
+  return { html, results: document, traces: artifacts };
 };

@@ -44,6 +44,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     id,
     evaluation_id,
     status: execution.status,
+    visibility: execution.visibility,
     stage,
     verdict,
     created_at,

@@ -114,6 +114,8 @@ export const cliErrorCodes = {
   ORIGIN_REQUIRED: 'No API origin was chosen and no local server is recorded.',
   PORT_IN_USE: 'A port the local server needs is already in use.',
   PORT_MISMATCH: 'The running local server publishes a different port than requested.',
+  PUBLISH_CANCELLED: 'Publishing was cancelled and the run stays private.',
+  PUBLISH_CONFIRMATION_REQUIRED: 'Publishing a run makes its results readable by anyone.',
   RENDERING_BASELINE_UNAVAILABLE:
     'Rendering requires a finalized execution and its verified saved native evidence.',
   RENDERING_REJECTED: 'The API rejected the rendering request.',

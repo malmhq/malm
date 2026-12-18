@@ -177,7 +177,7 @@ Options:
 
 Watch, grade, review and retrieve server executions
 
-Subcommands: `malm execution attempts`, `malm execution cancel`, `malm execution download`, `malm execution grade`, `malm execution grades`, `malm execution list`, `malm execution render`, `malm execution rerun`, `malm execution results`, `malm execution review`, `malm execution show`, `malm execution trials`.
+Subcommands: `malm execution attempts`, `malm execution cancel`, `malm execution download`, `malm execution grade`, `malm execution grades`, `malm execution list`, `malm execution publish`, `malm execution render`, `malm execution rerun`, `malm execution results`, `malm execution review`, `malm execution show`, `malm execution trials`, `malm execution unpublish`.
 
 ### `malm execution attempts`
 
@@ -260,6 +260,22 @@ Options:
 | `--evaluation <id>` | No       | Only this evaluation’s executions      |         |
 | `--limit <number>`  | No       | Page size from 1 to 100 (default: 25)  |         |
 | `--cursor <cursor>` | No       | Continue from the previous page cursor |         |
+
+### `malm execution publish`
+
+Make a finished run readable by anyone and print its public address (organization admin; read it first with malm execution results)
+
+Arguments:
+
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
+
+Options:
+
+| Option  | Required | Description                  | Default |
+| ------- | -------- | ---------------------------- | ------- |
+| `--yes` | No       | Skip the confirmation prompt |         |
 
 ### `malm execution render`
 
@@ -361,6 +377,16 @@ Options:
 | ------------------ | -------- | ------------------------------------- | ------- |
 | `--limit <number>` | No       | Page size from 1 to 100 (default: 25) |         |
 | `--cursor <id>`    | No       | Continue after this trial ID          |         |
+
+### `malm execution unpublish`
+
+Make a run readable by organization members only again (organization admin)
+
+Arguments:
+
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
 
 ## `malm format`
 
