@@ -260,7 +260,7 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
     }
     const output = join(root, 'review');
     const result = await analyzeBundleEvidence(
-      await prepareBundleAnalysis([directory], ['fixture-secret']),
+      await prepareBundleAnalysis([directory]),
       { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
       {
         credential: 'fixture-secret',
@@ -273,7 +273,7 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
       JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
     );
     expect(saved.message).toStrictEqual(
-      'Analysis failed; no source grades changed. Cause: Docker image pull failed: [REDACTED] Inspect the analysis diagnostics before retrying.',
+      'Analysis failed; no source grades changed. Cause: Docker image pull failed: [REDACTED]',
     );
   } finally {
     vi.unstubAllEnvs();

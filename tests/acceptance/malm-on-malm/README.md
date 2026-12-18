@@ -59,6 +59,6 @@ Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not
 
 ## Done means
 
-The run passes the gate only when `malm execution show <id>` reports `"analysis":{"state":"completed"}`
+The run passes the gate only when `malm execution show <id> --json` reports `"analysis":{"state":"completed"}`
 with `"error":null`. An analysis in state `error` fails the gate even when every trial and review
-passed; copy its `error` text (code, message, hint) into the issue you file.
+passed; copy its `failure` object (code, message, next) into the issue you file.

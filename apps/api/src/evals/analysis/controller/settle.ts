@@ -61,7 +61,8 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
   const { message } = savedAnalysisSchema.parse(
     parseJson(await readFile(join(output.directory, 'analysis.json'), 'utf8')),
   );
-  if (manifest.status === 'error') {
+  const status = observed.cancel_requested_at ? 'cancelled' : manifest.status;
+  if (status === 'error') {
     controllerLogger.error({
       event: 'controller_analysis',
       state: 'failed',
@@ -73,7 +74,7 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
     });
   }
   await finishAnalysis(job.pool, job.scope, {
-    status: observed.cancel_requested_at ? 'cancelled' : manifest.status,
+    status,
     output: ref,
     ...(message ? { message } : {}),
   });

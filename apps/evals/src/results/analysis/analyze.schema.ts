@@ -12,6 +12,7 @@ export const analysisStateSchema = z
 export const analysisOptionsSchema = z.custom<{
   signal?: AbortSignal;
   analysisId?: string;
+  secrets?: string[];
   executionSummary?: z.infer<typeof controllerExecutionSummarySchema>;
   execute?: typeof executeReview;
   prepareRuntime?: typeof prepareReviewRuntime;
