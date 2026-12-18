@@ -101,7 +101,7 @@ jobs:
       - name: Verify customer secrets with PostgreSQL and the packaged CLI
         run: |
           pnpm --filter @malm/eval-execution... build
-          pnpm exec vitest run apps/api/src/secrets tests/secrets apps/evals/src/preparation/docker/containers/arguments.test.ts --maxWorkers=1
+          pnpm exec vitest run apps/api/src/secrets tests/secrets tests/sandboxes apps/evals/src/preparation/docker/containers/arguments.test.ts --maxWorkers=1
           MALM_SECRET_DOCKER_CHECK=1 MALM_SECRET_TEST_IMAGE=malm-api-ci pnpm exec vitest run apps/evals/src/execution/secrets/files.integration.test.ts
 
   evals-integration:

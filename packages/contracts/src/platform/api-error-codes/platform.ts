@@ -115,6 +115,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'The selected secret is not a sandbox secret.',
   },
+  SANDBOX_SECRET_VALUE_INVALID: {
+    status: 409,
+    meaning: 'A sandbox secret variable is blank or does not match the provider key shape.',
+  },
   SANDBOX_SECRET_VARIABLE_MISSING: {
     status: 409,
     meaning: 'The sandbox secret does not hold every variable the provider needs.',

@@ -1,10 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
   ApiError,
-  credentialAcceptsValue,
-  readSandboxSecretText,
   sandboxProviderNames,
-  type SandboxProfile,
   type SandboxProviderInfo,
   sandboxSettingsSchema,
   dockerSandboxProvider,
@@ -23,6 +20,7 @@ import { sandboxSelections } from '../evals/database/tables/sandbox-selections.t
 import { secrets } from '../evals/database/tables/secrets.ts';
 import { readCredentialsPayload, type SecretCipher } from '../secrets/encryption.ts';
 import { secretNotFound } from '../secrets/oauth-errors.ts';
+import { invalidVariables, missingVariables, secretHolders } from './holders.ts';
 
 /**
  * The organization's saved sandbox, as stored. It is `docker` when nothing is stored. The provider
@@ -49,28 +47,6 @@ export const readSandboxSelection = async (
     throw new ApiError({ status: 409, ...sandboxBlocker(saved.provider, []) });
   }
   return { provider: saved.provider, secret: saved.secret };
-};
-
-/** The one variable a plain value holds: a single-credential provider's, if the value has its shape. */
-const plainVariable = (profile: SandboxProfile, plain: string | undefined): string[] => {
-  const [only, ...more] = profile.credentials;
-  const holds =
-    plain && only && more.length === 0 && credentialAcceptsValue(profile.name, only, plain);
-  return holds ? [only.name] : [];
-};
-
-/** The variable names a stored sandbox secret holds. */
-const heldVariables = (profile: SandboxProfile, text: string | undefined): string[] => {
-  const stored = readSandboxSecretText(text ?? '');
-  return stored && 'variables' in stored
-    ? Object.keys(stored.variables)
-    : plainVariable(profile, stored?.plain);
-};
-
-/** The credential variables of `profile` that the stored secret text lacks. */
-export const missingVariables = (profile: SandboxProfile, text: string | undefined) => {
-  const held = heldVariables(profile, text);
-  return profile.credentials.filter(({ name }) => !held.includes(name)).map(({ name }) => name);
 };
 
 /**
@@ -105,33 +81,6 @@ const sandboxSecretTexts = async (
     }
   });
 
-/**
- * The stored secret a provider would use. The selected secret wins, so the answer matches what a
- * trial would use. A provider that names no credentials takes no secret. A stored secret does not
- * record its provider, so a plain value without a key shape belongs only to the selected provider.
- */
-export const secretHolder = (
-  profile: SandboxProfile,
-  candidates: { name: string; text: string | undefined }[],
-  selection: { provider: string; secret: string | null },
-) => {
-  const isSelected = (name: string) =>
-    selection.provider === profile.name && name === selection.secret;
-  const unclaimedPlain = (text: string | undefined) => {
-    const stored = readSandboxSecretText(text ?? '');
-    return stored !== null && !('variables' in stored) && !profile.credentials[0]?.shape;
-  };
-  return profile.credentials.length === 0
-    ? undefined
-    : candidates
-        .filter(
-          ({ name, text }) =>
-            missingVariables(profile, text).length === 0 &&
-            (isSelected(name) || !unclaimedPlain(text)),
-        )
-        .sort((a, b) => Number(isSelected(b.name)) - Number(isSelected(a.name)))[0];
-};
-
 /** Everything `malm sandboxes list` shows, and the result of choosing a sandbox. */
 export const sandboxSettings = async (
   db: Transaction | Database,
@@ -143,7 +92,7 @@ export const sandboxSettings = async (
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
-    const holder = secretHolder(profile, candidates, selection);
+    const [holder] = secretHolders(profile, candidates, selection);
     const ready = credentials.length === 0 || holder !== undefined;
     return {
       name: provider,
@@ -230,7 +179,8 @@ const requireHeldVariables = (
     });
   }
   const profile = sandboxProfile(provider);
-  const missing = missingVariables(profile, readCredentialsPayload(cipher, row).value);
+  const { value } = readCredentialsPayload(cipher, row);
+  const missing = missingVariables(profile, value);
   if (missing.length > 0) {
     throw new ApiError({
       status: 409,
@@ -239,6 +189,45 @@ const requireHeldVariables = (
       hint: `Run malm secrets replace ${name} --secret-stdin, sending ${missing.length === 1 && profile.credentials.length === 1 ? 'the value' : `a JSON object with ${missing.join(', ')}`}.`,
     });
   }
+  const invalid = invalidVariables(profile, value);
+  if (invalid.length > 0) {
+    throw new ApiError({
+      status: 409,
+      code: 'SANDBOX_SECRET_VALUE_INVALID',
+      message: `Secret ${name} cannot be used for the ${provider} sandbox: ${invalid.join('; ')}.`,
+      hint: `Run malm secrets replace ${name} --secret-stdin with a valid value.`,
+    });
+  }
+};
+
+/** The name of the one ready sandbox secret for a provider; refuses when there are none or several. */
+const onlyReadySecretName = async (
+  db: Transaction,
+  {
+    orgId,
+    provider,
+    cipher,
+  }: { orgId: string; provider: SandboxProvider; cipher: SecretCipher | undefined },
+) => {
+  const ready = cipher
+    ? secretHolders(
+        sandboxProfile(provider),
+        await sandboxSecretTexts(db, orgId, cipher),
+        await readSavedSandbox(db, orgId),
+      )
+    : [];
+  if (ready.length === 1 && ready[0]) {
+    return ready[0].name;
+  }
+  throw new ApiError({
+    status: 409,
+    code: 'SANDBOX_SECRET_REQUIRED',
+    message: `${provider} needs the name of its sandbox secret.`,
+    hint:
+      ready.length > 1
+        ? `Several sandbox secrets are ready (${ready.map((holder) => holder.name).join(', ')}); run malm sandboxes use ${provider} --secret <name> with one of them.`
+        : `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+  });
 };
 
 /** The id of the active `sandbox` secret a hosted provider needs, or none for a local sandbox. */
@@ -247,7 +236,7 @@ const sandboxSecret = async (
   {
     orgId,
     provider,
-    name,
+    name: chosen,
     cipher,
   }: {
     orgId: string;
@@ -257,7 +246,7 @@ const sandboxSecret = async (
   },
 ) => {
   if (isLocalSandbox(provider)) {
-    if (name !== undefined) {
+    if (chosen !== undefined) {
       throw new ApiError({
         status: 400,
         code: 'SANDBOX_SECRET_UNEXPECTED',
@@ -267,14 +256,7 @@ const sandboxSecret = async (
     }
     return null;
   }
-  if (name === undefined) {
-    throw new ApiError({
-      status: 409,
-      code: 'SANDBOX_SECRET_REQUIRED',
-      message: `${provider} needs the name of its sandbox secret.`,
-      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-    });
-  }
+  const name = chosen ?? (await onlyReadySecretName(db, { orgId, provider, cipher }));
   const [row] = await db
     .select({
       id: secrets.id,

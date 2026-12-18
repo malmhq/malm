@@ -150,6 +150,26 @@ export const credentialAcceptsValue = (
         .filter((profile) => profile.name !== provider)
         .flatMap((profile) => profile.credentials)
         .some((other) => other.shape?.test(value));
+/**
+ * Why `value` cannot be this provider's `credential`, naming the variable and its expected shape,
+ * never the value; `undefined` when it is acceptable. Both `sandboxes use` and the controller ask.
+ */
+export const credentialProblem = (
+  provider: string,
+  credential: SandboxCredential,
+  value: string | undefined,
+): string | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return `${credential.name} is blank`;
+  }
+  if (credentialAcceptsValue(provider, credential, trimmed)) {
+    return undefined;
+  }
+  return credential.shape
+    ? `${credential.name} must match ${credential.shape.source}`
+    : `${credential.name} holds a key that belongs to another provider`;
+};
 /** The providers whose profile satisfies a fact, in table order. */
 export const sandboxProvidersWhere = (fact: (profile: SandboxProfile) => boolean) =>
   Object.values(sandboxProfiles)
