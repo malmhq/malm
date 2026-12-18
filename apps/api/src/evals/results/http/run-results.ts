@@ -1,0 +1,205 @@
+import { createHash } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { ApiError, ObjectStoreError, objectChunkSchema } from '@malm/contracts';
+import {
+  evaluationResultsArtifactSchema,
+  evaluationTraceArtifactSchema,
+  executionResultsParamsSchema,
+  executionTraceParamsSchema,
+} from '@malm/eval-contracts';
+import type { ObjectStore } from '@malm/object-storage';
+import { publicRunCopyRowSchema } from './run-results.schema.ts';
+import type { Database } from '../../../database/connection.ts';
+import type { evaluationRoutes } from '../../definitions/routes.ts';
+import { requestTransferSignal } from '../../transfer.ts';
+import { readExecutionEvaluationId } from '../../executions/records.ts';
+import {
+  readControllerExecutionCheckpoint,
+  readControllerExecutionResultRow,
+} from '../controller-execution.ts';
+
+const executionPath = '/v1/orgs/:orgId/executions/:executionId';
+export const runResultsApiPath = `${executionPath}/results`;
+export const runTraceApiPath = `${executionPath}/traces/:trialId`;
+
+type RunResultsOptions = {
+  pool: Database;
+  withTenant: Parameters<typeof evaluationRoutes>[1];
+  principalOrg: (request: FastifyRequest) => string | undefined;
+  store: ObjectStore;
+  bucket: string;
+  /** Unset: no public copy can be read, so the public path answers 404. */
+  publicationBucket: string | undefined;
+};
+
+/** What each route reads: the file's path inside a run and the contract it must satisfy. */
+type Document = {
+  path: string;
+  schema: z.ZodType;
+  notFound: { code: 'EXECUTION_RESULTS_NOT_FOUND' | 'EXECUTION_TRACE_NOT_FOUND'; message: string };
+};
+
+/** The validated target of one request, with what it needs to be read. */
+type Read = {
+  options: RunResultsOptions;
+  request: FastifyRequest;
+  signal: AbortSignal;
+  target: { document: Document; orgId: string; executionId: string };
+};
+
+const notFound = ({ notFound: { code, message } }: Document) =>
+  new ApiError({ status: 404, code, message });
+
+const etagMatches = (header: string | undefined, etag: string) =>
+  header !== undefined &&
+  header.split(',').some((tag) => ['*', etag].includes(tag.trim().replace(/^W\//u, '')));
+
+/** Streams nothing: both documents are bounded JSON, so the body is read whole and hashed for its ETag. */
+const sendJson = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  document: { etag: string; body: () => Promise<Buffer> },
+) => {
+  reply.header('ETag', document.etag);
+  if (etagMatches(request.headers['if-none-match'], document.etag)) {
+    return reply.code(304).send();
+  }
+  return document.body().then((body) => reply.type('application/json').send(body));
+};
+
+const etagOf = (sha256: string) => `"${sha256}"`;
+
+/** A member reads the run's own stored files, found through its result head. */
+const memberDocument = async ({ options, request, signal, target }: Read) => {
+  const { document, executionId } = target;
+  const found = await options.withTenant(request, async (client, org) => {
+    const evaluationId = await readExecutionEvaluationId(client, org.id, executionId);
+    return readControllerExecutionResultRow(client, {
+      org: org.id,
+      evaluation: evaluationId,
+      execution: executionId,
+    });
+  });
+  if (!found) {
+    throw notFound(document);
+  }
+  const manifest = await readControllerExecutionCheckpoint(options, found, signal);
+  const file = manifest.files.find((entry) => entry.path === document.path);
+  if (!file) {
+    throw notFound(document);
+  }
+  return {
+    etag: etagOf(file.sha256),
+    body: async () => {
+      const stream = await options.store.readVerified(
+        { bucket: options.bucket, key: `${found.prefix}/objects/${file.sha256}`, ...file },
+        signal,
+      );
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.from(objectChunkSchema.parse(chunk)));
+      }
+      return Buffer.concat(chunks);
+    },
+  };
+};
+
+/** Anyone else reads only the public copy; a private, missing or unfinished run is one 404. */
+const publicDocument = async ({ options, signal, target }: Read) => {
+  const { document, orgId, executionId } = target;
+  const result = await options.pool.execute(
+    sql`SELECT copy_prefix FROM malm.public_run_copy(${orgId}::uuid, ${executionId}::uuid)`,
+  );
+  const copy = publicRunCopyRowSchema.safeParse(result.rows[0]);
+  const prefix = `orgs/${orgId}/executions/${executionId}/`;
+  // The copy is read only under the run's own prefix, whatever the row says.
+  if (!options.publicationBucket || !copy.success || copy.data.copy_prefix !== prefix) {
+    throw notFound(document);
+  }
+  const value = await options.store
+    .readJson(
+      { bucket: options.publicationBucket, key: `${prefix}${document.path}` },
+      document.schema,
+      {
+        maxBytes: 2 * 1024 * 1024,
+        signal,
+      },
+    )
+    .catch((error: unknown) => {
+      throw error instanceof ObjectStoreError && error.code === 'object_not_found'
+        ? notFound(document)
+        : error;
+    });
+  const body = Buffer.from(JSON.stringify(value));
+  return {
+    etag: etagOf(createHash('sha256').update(body).digest('hex')),
+    body: () => Promise.resolve(body),
+  };
+};
+
+const route = (
+  api: FastifyInstance,
+  options: RunResultsOptions,
+  { path, load }: { path: string; load: (request: FastifyRequest) => Read['target'] },
+) => {
+  api.get(
+    path,
+    { exposeHeadRoute: false, config: { access: 'public_run' } },
+    async (request, reply) => {
+      // Headers go on before any await so an error reply is not cacheable either.
+      reply
+        .header('Cache-Control', 'private, no-cache')
+        .header('X-Content-Type-Options', 'nosniff');
+      const target = load(request);
+      const transfer = requestTransferSignal(request, reply);
+      try {
+        // Only a caller of this very organization is a member here; everyone else, signed in or not, is public.
+        const read =
+          options.principalOrg(request) === target.orgId ? memberDocument : publicDocument;
+        return await sendJson(
+          request,
+          reply,
+          await read({ options, request, signal: transfer.signal, target }),
+        );
+      } finally {
+        transfer.close();
+      }
+    },
+  );
+};
+
+export const runResultsRoutes = (api: FastifyInstance, options: RunResultsOptions) => {
+  route(api, options, {
+    path: runResultsApiPath,
+    load: (request) => ({
+      ...executionResultsParamsSchema.parse(request.params),
+      document: {
+        path: 'results.json',
+        schema: evaluationResultsArtifactSchema,
+        notFound: {
+          code: 'EXECUTION_RESULTS_NOT_FOUND',
+          message: 'The run has no stored results.',
+        },
+      },
+    }),
+  });
+  route(api, options, {
+    path: runTraceApiPath,
+    load: (request) => {
+      const { trialId, ...ids } = executionTraceParamsSchema.parse(request.params);
+      return {
+        ...ids,
+        document: {
+          path: `traces/${trialId}.json`,
+          schema: evaluationTraceArtifactSchema,
+          notFound: {
+            code: 'EXECUTION_TRACE_NOT_FOUND',
+            message: 'The run has no stored trace for this trial.',
+          },
+        },
+      };
+    },
+  });
+};

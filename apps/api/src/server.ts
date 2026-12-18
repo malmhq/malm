@@ -31,6 +31,7 @@ import { secretOAuthPublicRoutes } from './secrets/oauth-public-routes.ts';
 import type { SecretCipher } from './secrets/encryption.ts';
 import type { BrowserReportAccess } from './auth/built-in/browser-session.ts';
 import { browserReportRoutes } from './evals/results/http/browser-report.ts';
+import { runResultsRoutes } from './evals/results/http/run-results.ts';
 import {
   organizationApiKeyRoutes,
   type OrganizationApiKeys,
@@ -79,6 +80,8 @@ type ServerOptions = {
   telemetry?: ReturnType<typeof createTelemetry>;
   storage?: { store: ReturnType<typeof createObjectStore>; bucket: string };
   browserReport?: BrowserReportAccess;
+  /** Bucket holding public run copies; unset leaves every public read a 404. */
+  publicationBucket?: string;
 };
 
 const storageRoutes = (
@@ -114,6 +117,14 @@ const storageRoutes = (
       },
     });
   }
+  runResultsRoutes(publicApi, {
+    pool: options.pool,
+    withTenant,
+    principalOrg: (request) => routes.principals.get(request)?.org_id,
+    store: storage.store,
+    bucket: storage.bucket,
+    publicationBucket: options.publicationBucket,
+  });
   analysisRoutes(publicApi, {
     withTenant,
     store: storage.store,
