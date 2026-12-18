@@ -24,9 +24,13 @@ export const docsConfigSchema = z.object({
 });
 
 /** The parts of docs.json that render llms.txt. */
-export type LlmsGroup = { group: string; pages: (string | LlmsGroup)[] };
+export type LlmsGroup = { group: string; pages?: (string | LlmsGroup)[] | undefined };
 const llmsGroupSchema: z.ZodType<LlmsGroup> = z.lazy(() =>
-  z.object({ group: z.string(), pages: z.array(z.union([z.string(), llmsGroupSchema])) }),
+  z.object({
+    group: z.string(),
+    // A group built from an OpenAPI file has no pages to list.
+    pages: z.array(z.union([z.string(), llmsGroupSchema])).optional(),
+  }),
 );
 export const llmsConfigSchema = z.object({
   description: z.string(),

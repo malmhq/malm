@@ -29,6 +29,9 @@ export const renderLlmsTxt = () => {
   ];
   lines.push(...config.markdown.instructions.map((line) => `- ${line}`));
   const visit = (group: Group, depth: number) => {
+    if (group.pages === undefined) {
+      return;
+    }
     lines.push('', `${'#'.repeat(Math.min(2 + depth, 4))} ${group.group}`, '');
     for (const page of group.pages) {
       if (typeof page !== 'string') {
