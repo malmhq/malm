@@ -37,6 +37,7 @@ import {
   activeRole,
   badSignIn,
   goodSignIn,
+  withoutOwnerGuard,
 } from './built-in-auth.fixture.ts';
 
 useBuiltInAuthServer();
@@ -77,7 +78,9 @@ test.skipIf(!dbUrl)(
       `Found230c Orphan ${suffix}`,
       `found230c-orphan-${suffix}`,
     );
-    await db.execute(sql`DELETE FROM auth.member WHERE organization_id = ${organization.id}`);
+    await withoutOwnerGuard(
+      sql`DELETE FROM auth.member WHERE organization_id = ${organization.id}`,
+    );
     expectAdminError(
       await runAuthAdmin(
         [

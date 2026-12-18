@@ -28,7 +28,7 @@ import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
-import { authLogger } from './auth-logger.ts';
+import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
 import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
 
@@ -145,7 +145,7 @@ export const builtInAuthConfig = ({
     baseURL: options.baseUrl,
     secret: options.secret,
     telemetry: { enabled: false },
-    logger: authLogger,
+    ...errorHandling,
     advanced: authAdvanced,
     // The plugin's own exchange and approval endpoints mint a session token and
     // take no organization; `cli.ts` replaces them with org-bound CLI tokens.

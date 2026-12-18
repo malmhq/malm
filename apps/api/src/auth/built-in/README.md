@@ -16,9 +16,11 @@ User-facing steps are in
   admin and prints invitations, reset links and unlocks.
   Owners and admins also invite up to 20 people at once on `/members`, one
   Better Auth `invite-member` call each, and change roles with
-  `update-member-role` (Better Auth refuses an admin touching an owner and the
-  last owner's demotion); both paths share the 48-hour lifetime and replace an
-  earlier pending link for the same email.
+  `update-member-role` (Better Auth refuses an admin touching an owner; the
+  database trigger `auth.keep_one_owner()` refuses any change that would leave
+  an organization without an owner, even for two simultaneous requests, and the
+  API answers 409 `LAST_OWNER`); both paths share the 48-hour lifetime and
+  replace an earlier pending link for the same email.
 - **Email.** Optional, set by `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
   `SMTP_PASSWORD` and `SMTP_FROM` together (`mail.schema.ts`; a partial set stops
   startup). `mail.ts` sends with Nodemailer: port 465 is implicit TLS, every

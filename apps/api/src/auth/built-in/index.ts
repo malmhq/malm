@@ -9,6 +9,7 @@ import { browserSession } from './browser-session.ts';
 import { membershipRole, ORG_NOT_SELECTED } from './membership.ts';
 import { unlockAccount as unlockAccountWith } from './lockout.ts';
 import { type BuiltInAuthOptions, builtInAuthConfig } from './auth-config.ts';
+import { answerLastOwner } from './last-owner.ts';
 import { cancelSupersededInvitations } from './invitations.ts';
 import { productOrganizations } from './product-organization.ts';
 import { builtInPrincipals } from './principals.ts';
@@ -62,7 +63,7 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
 
   return {
     auth,
-    handler: (request: Request) => auth.handler(request),
+    handler: (request: Request) => answerLastOwner(() => auth.handler(request)),
     resolvePrincipal: principals.resolvePrincipal,
     /** Cookie-session identity for browser report reads. */
     browserSession: () =>

@@ -20,6 +20,7 @@ import {
   meWithKey,
   productOrganizationId,
   cliCredential,
+  withoutOwnerGuard,
 } from './built-in-auth.fixture.ts';
 
 useBuiltInAuthServer();
@@ -222,7 +223,6 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)('a removed membership refuses the CLI token in a request', async () => {
-  const { db } = fixture();
   const { user, organization, pair } = await approvedCliPair('request-removed');
   // A second organization keeps the refusal organization-specific.
   await createOrganizationFor(
@@ -232,7 +232,7 @@ test.skipIf(!dbUrl)('a removed membership refuses the CLI token in a request', a
   );
   expect((await meWithCliToken(pair.access_token)).status).toBe(200);
 
-  await db.execute(
+  await withoutOwnerGuard(
     sql`DELETE FROM auth.member WHERE user_id = ${user.user.id} AND organization_id = ${organization.id}`,
   );
   const refused = await meWithCliToken(pair.access_token);

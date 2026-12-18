@@ -28,6 +28,7 @@ import {
   pollDeviceToken,
   approveDevice,
   approvedCliPair,
+  withoutOwnerGuard,
 } from './built-in-auth.fixture.ts';
 
 useBuiltInAuthServer();
@@ -369,7 +370,7 @@ test.skipIf(!dbUrl)(
     const approved = await approveDevice(code.user_code, organization.id, user.token);
     expect({ status: approved.status }).toStrictEqual({ status: 200 });
 
-    await db.execute(
+    await withoutOwnerGuard(
       sql`DELETE FROM auth.member WHERE user_id = ${user.user.id} AND organization_id = ${organization.id}`,
     );
     const refused = await pollDeviceToken(code.device_code);
@@ -449,7 +450,7 @@ test.skipIf(!dbUrl)('eight concurrent rotations of one token issue exactly one p
 });
 
 test.skipIf(!dbUrl)('a removed membership stops verifying the CLI token', async () => {
-  const { db, builtInAuth } = fixture();
+  const { builtInAuth } = fixture();
   const { user, organization, pair } = await approvedCliPair('removed');
   await createOrganizationFor(
     user.user.id,
@@ -462,7 +463,7 @@ test.skipIf(!dbUrl)('a removed membership stops verifying the CLI token', async 
     organization_name: organization.name,
     oauth_role: 'org:admin',
   });
-  await db.execute(
+  await withoutOwnerGuard(
     sql`DELETE FROM auth.member WHERE user_id = ${user.user.id} AND organization_id = ${organization.id}`,
   );
   await expect(builtInAuth.verifyCliAccessToken(pair.access_token)).rejects.toMatchObject({
