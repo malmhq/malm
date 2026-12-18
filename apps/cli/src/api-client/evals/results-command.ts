@@ -2,6 +2,8 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { failureCauseText } from './execution/status.ts';
+import { ApiHttpError } from '../client.ts';
+import { readResultsDocument } from './execution/visibility.ts';
 import { readResults } from './results/results.ts';
 import type { resultOptionsSchema } from './results/results.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
@@ -82,7 +84,14 @@ export const registerExecutionResults = (
     .option('--timeout <seconds>', 'Optional whole-read deadline in seconds')
     .action(async (execution: string, query: z.input<typeof resultOptionsSchema>) => {
       const result = await readResults(account(), { ...query, execution });
-      printResult({ ...result.data, analysis: result.analysis }, mode(), {
+      // A run without a stored document answers 404; keep its verdict readable and say why.
+      const document = await readResultsDocument(account(), execution).catch((error: unknown) => {
+        if (error instanceof ApiHttpError && error.status === 404) {
+          return error.code;
+        }
+        throw error;
+      });
+      printResult({ ...result.data, analysis: result.analysis, results: document }, mode(), {
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
@@ -90,6 +99,12 @@ export const registerExecutionResults = (
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],
+          [
+            'Results document',
+            typeof document === 'string'
+              ? `Not available (${document})`
+              : `${String(document.execution.summary.passed)} passed of ${String(document.execution.summary.total)}`,
+          ],
           ...failureFields(result.data),
           ...sourceFields(result.data),
           ...observationFields(result.data),

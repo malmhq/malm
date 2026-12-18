@@ -7,6 +7,7 @@ import { loadAccount, saveAccount } from './api-client/account.ts';
 import type * as Definition from './api-client/evals/setup/definition.ts';
 import { readDefinition } from './api-client/evals/setup/definition.ts';
 import type * as ExecutionAccess from './api-client/evals/execution/access.ts';
+import type * as Visibility from './api-client/evals/execution/visibility.ts';
 import { createCli } from './cli.ts';
 import { printError } from './presentation.ts';
 
@@ -19,7 +20,16 @@ vi.mock('./api-client/evals/setup/definition.ts', async (original) => ({
   ...(await original<typeof Definition>()),
   readDefinition: vi.fn(),
 }));
-const boundary = vi.hoisted(() => ({ history: vi.fn(), read: vi.fn(), watch: vi.fn() }));
+const boundary = vi.hoisted(() => ({
+  history: vi.fn(),
+  read: vi.fn(),
+  watch: vi.fn(),
+  visibility: vi.fn(),
+}));
+vi.mock('./api-client/evals/execution/visibility.ts', async (original) => ({
+  ...(await original<typeof Visibility>()),
+  setVisibility: boundary.visibility,
+}));
 vi.mock('./api-client/evals/execution/access.ts', async (original) => ({
   ...(await original<typeof ExecutionAccess>()),
   executionHistory: boundary.history,
@@ -39,6 +49,7 @@ const failedExecution = {
     analysis: stage('completed', 1),
   },
   verdict: 'failed' as const,
+  visibility: 'private' as const,
   failure: null,
   created_at: '2026-12-14T10:00:00.000Z',
   updated_at: '2026-12-14T10:05:00.000Z',
@@ -204,6 +215,7 @@ test('execution show prints the status object once and exits 0 whatever the verd
       stage: 'done',
       stages: failedExecution.stages,
       verdict: 'failed',
+      visibility: 'private',
       failure: null,
       analysis: null,
       created_at: failedExecution.created_at,
@@ -211,6 +223,27 @@ test('execution show prints the status object once and exits 0 whatever the verd
     },
     next: `Run malm execution results ${executionId} to read its results.`,
   });
+});
+
+test('execution publish needs --yes without a terminal, then switches the run public', async () => {
+  const refused = await runCli(['execution', 'publish', executionId]);
+  expect(failure(refused.stdout)).toMatchObject({ code: 'PUBLISH_CONFIRMATION_REQUIRED' });
+  expect(boundary.visibility).not.toHaveBeenCalled();
+
+  boundary.visibility.mockResolvedValue({ visibility: 'public', copy_state: 'pending' });
+  const result = await runCli(['execution', 'publish', executionId, '--yes']);
+  expect(boundary.visibility).toHaveBeenCalledWith(expect.anything(), executionId, 'public');
+  expect(parse(result.stdout)).toMatchObject({
+    ok: true,
+    data: { execution_id: executionId, visibility: 'public', copy_state: 'pending' },
+  });
+});
+
+test('execution unpublish switches the run private without asking', async () => {
+  boundary.visibility.mockResolvedValue({ visibility: 'private', copy_state: 'copied' });
+  const result = await runCli(['execution', 'unpublish', executionId]);
+  expect(boundary.visibility).toHaveBeenCalledWith(expect.anything(), executionId, 'private');
+  expect(parse(result.stdout)).toMatchObject({ ok: true, data: { visibility: 'private' } });
 });
 
 test('execution show --watch prints one JSON line per change, then the result envelope last', async () => {
