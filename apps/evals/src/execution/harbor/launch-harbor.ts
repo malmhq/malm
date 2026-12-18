@@ -26,7 +26,6 @@ const harborBaselineEnvironment = {
 };
 const runtimeFiles: [string, string][] = [
   ['execution/secrets/files.mjs', 'secret-files.mjs'],
-  ['execution/proxies/mcp-forwarder.mjs', 'mcp-forwarder.mjs'],
   ['execution/proxies/http-mcp-forwarder.mjs', 'http-mcp-forwarder.mjs'],
   ['execution/harbor/harbor-launcher.py', 'harbor-launcher.py'],
   ['execution/harbor/harbor-assignment.py', 'harbor-assignment.py'],

@@ -29,6 +29,7 @@ Names start with the agent; the driver reads it from the name and expects a pass
   first: `malm secrets add slashinfra-trial --use trial --destination https://auth.slashinfra.com --from-env SI_API_KEY`.
   It runs on the Claude plan (`malm ai-providers add claude-plan`, uploaded to the server) and creates real SVMs in the key's project.
 - `mcp-http`: Microsoft Learn MCP, for each agent.
+- `claude-mcp-http-auth`: the same server with a key header (`interface.auth`), so the agent must reach the real URL with the key. Set `DEMO_TOKEN` to any dummy value when you run `malm eval setup`; the sandbox suite does not run it.
 - `mcp-stdio`: the npm `sequential-thinking` server for each agent and the PyPI `mcp-server-time`
   server for Claude. Both only compute; neither writes to its install directory.
 - Plugins, each in its own format: `claude-plugin` (`@faircopy/plugin`), `codex-plugin`

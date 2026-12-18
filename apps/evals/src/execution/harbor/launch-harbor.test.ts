@@ -8,7 +8,6 @@ import { copyRuntimeFiles } from './launch-harbor.ts';
 // The compiled programs only exist in a built runtime; the Python files are the subject.
 const compiled = [
   'execution/secrets/files.mjs',
-  'execution/proxies/mcp-forwarder.mjs',
   'execution/proxies/http-mcp-forwarder.mjs',
   'agents/codex/mcp-readiness.mjs',
 ];

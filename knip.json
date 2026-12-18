@@ -38,7 +38,7 @@
         "src/results/html/report-app/report-views.ts",
         "src/agents/codex/mcp-readiness.ts",
         "src/evidence/cli-recorder/cli-recorder.ts",
-        "src/execution/proxies/{http-mcp-forwarder,mcp-forwarder}.ts",
+        "src/execution/proxies/http-mcp-forwarder.ts",
         "src/preparation/interfaces/mcp-readiness/inspect-{http,stdio}.ts",
         "src/execution/secrets/files.ts",
         "src/**/*.browser.ts"

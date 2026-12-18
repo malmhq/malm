@@ -1,9 +1,5 @@
 [
   "interface.args",
-  "interface.auth",
-  "interface.auth.header",
-  "interface.auth.key_env",
-  "interface.auth.prefix",
   "interface.entry",
   "interface.commands",
   "settings.network",
