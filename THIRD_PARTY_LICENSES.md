@@ -43,6 +43,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @fastify/merge-json-schemas | 0.2.2 | MIT |
 | apps/api/deployment | @fastify/otel | 1.0.3 | MIT |
 | apps/api/deployment | @fastify/proxy-addr | 5.1.2 | MIT |
+| apps/api/deployment | @fastify/swagger | 9.10.0 | MIT |
 | apps/api/deployment | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | apps/api/deployment | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | apps/api/deployment | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -143,8 +144,11 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | fast-json-stringify | 7.2.0 | MIT |
 | apps/api/deployment | fast-querystring | 1.1.2 | MIT |
 | apps/api/deployment | fast-uri | 3.1.9 | BSD-3-Clause |
+| apps/api/deployment | fast-uri | 3.1.9 | BSD-3-Clause |
 | apps/api/deployment | fast-uri | 4.2.3 | BSD-3-Clause |
 | apps/api/deployment | fastify | 5.12.8 | MIT |
+| apps/api/deployment | fastify-plugin | 6.0.1 | MIT |
+| apps/api/deployment | fastify-type-provider-zod | 7.0.0 | MIT |
 | apps/api/deployment | fastq | 1.20.3 | ISC |
 | apps/api/deployment | find-my-way | 9.10.0 | MIT |
 | apps/api/deployment | follow-redirects | 1.16.2 | MIT |
@@ -166,6 +170,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | is-fullwidth-code-point | 3.0.0 | MIT |
 | apps/api/deployment | jose | 6.2.19 | MIT |
 | apps/api/deployment | json-schema-ref-resolver | 3.0.1 | MIT |
+| apps/api/deployment | json-schema-resolver | 3.0.0 | MIT |
 | apps/api/deployment | json-schema-traverse | 1.0.0 | MIT |
 | apps/api/deployment | kysely | 0.29.9 | MIT |
 | apps/api/deployment | light-my-request | 6.8.0 | BSD-3-Clause |
@@ -181,6 +186,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | nodemailer | 10.6.7 | MIT-0 |
 | apps/api/deployment | oauth4webapi | 3.8.9 | MIT |
 | apps/api/deployment | on-exit-leak-free | 2.1.2 | MIT |
+| apps/api/deployment | openapi-types | 12.1.3 | MIT |
 | apps/api/deployment | pg | 8.23.1 | MIT |
 | apps/api/deployment | pg-cloudflare | 1.4.1 | MIT |
 | apps/api/deployment | pg-connection-string | 2.14.1 | MIT |
@@ -350,6 +356,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @fastify/merge-json-schemas | 0.2.2 | MIT |
 | pnpm workspace | @fastify/otel | 1.0.3 | MIT |
 | pnpm workspace | @fastify/proxy-addr | 5.1.2 | MIT |
+| pnpm workspace | @fastify/swagger | 9.10.0 | MIT |
 | pnpm workspace | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | pnpm workspace | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | pnpm workspace | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -489,6 +496,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | fast-uri | 3.1.9 | BSD-3-Clause |
 | pnpm workspace | fast-uri | 4.2.3 | BSD-3-Clause |
 | pnpm workspace | fastify | 5.12.8 | MIT |
+| pnpm workspace | fastify-plugin | 6.0.1 | MIT |
+| pnpm workspace | fastify-type-provider-zod | 7.0.0 | MIT |
 | pnpm workspace | fastq | 1.20.3 | ISC |
 | pnpm workspace | fdir | 6.5.0 | MIT |
 | pnpm workspace | find-my-way | 9.10.0 | MIT |
@@ -516,6 +525,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | jose | 6.2.18 | MIT |
 | pnpm workspace | js-tokens | 10.0.1 | MIT |
 | pnpm workspace | json-schema-ref-resolver | 3.0.1 | MIT |
+| pnpm workspace | json-schema-resolver | 3.0.0 | MIT |
 | pnpm workspace | json-schema-traverse | 1.0.0 | MIT |
 | pnpm workspace | kysely | 0.29.9 | MIT |
 | pnpm workspace | light-my-request | 6.8.0 | BSD-3-Clause |
@@ -543,6 +553,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | oauth4webapi | 3.8.9 | MIT |
 | pnpm workspace | obug | 3.0.0 | MIT |
 | pnpm workspace | on-exit-leak-free | 2.1.2 | MIT |
+| pnpm workspace | openapi-types | 12.1.3 | MIT |
 | pnpm workspace | pg | 8.23.1 | MIT |
 | pnpm workspace | pg-cloudflare | 1.4.1 | MIT |
 | pnpm workspace | pg-connection-string | 2.14.1 | MIT |
