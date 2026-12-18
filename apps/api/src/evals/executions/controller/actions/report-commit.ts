@@ -4,7 +4,7 @@ import { canonicalJson, sameJson, toJsonValue } from '@malm/contracts';
 import {
   controllerResultEntrySchema,
   checkpointReferenceSchema,
-  nativeCheckpointLimits,
+  savedCheckpointLimits,
   controllerExecutionSummarySchema,
   controllerExecutionCheckpointSchema,
   controllerExecutionResultHeadSchema,
@@ -165,7 +165,7 @@ const manifestReferenceDiffers = (scope: Scope, ref: Reference, canonical: Canon
   ref.key !== controllerReportKey(scope, canonical.hash, 'manifest') ||
   ref.sha256 !== canonical.hash ||
   ref.bytes !== canonical.bytes.length ||
-  ref.bytes > nativeCheckpointLimits.metadata;
+  ref.bytes > savedCheckpointLimits.metadata;
 
 /** The manifest must equal the server summary apart from concurrency, inline HTML and files. */
 const manifestDiffersFromSummary = (manifest: Manifest, expected: Summary) =>
