@@ -261,7 +261,7 @@ test.skipIf(!dbUrl)('the one ready secret is used without --secret', async () =>
     ok: true,
     data: { selection: { provider: 'slashinfra', secret: 'si-ready' } },
   });
-  expect(chosen.cli['next']).toBeDefined();
+  expect.assert(chosen.cli['next'] !== undefined);
 
   await putSandboxSecret('si-ready-two', '{"SI_API_KEY":"si_xyz.uvw"}');
   const several = await malm(['sandboxes', 'use', 'slashinfra']);
