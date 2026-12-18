@@ -1,7 +1,7 @@
 import { EvaluationError } from '../../execution/errors.ts';
 import { resultsErrors } from '../errors.ts';
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
 import {
@@ -17,6 +17,8 @@ import type { RetainedTaskUsage } from '../html/components/render-trial-summary.
 import { prepareTraceArtifacts } from '../artifacts/evaluation/prepare-trace-artifacts.ts';
 import { toEvaluationTraceArtifact } from '../artifacts/evaluation/evaluation-trace.ts';
 import { harborTrajectorySchema } from '../../evidence/harbor/schemas/trajectory.schema.ts';
+import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
+import { readDebrief } from '../../evidence/debrief/read-debrief.ts';
 import { summarizeScenarioResults } from '../../grading/shared/summarize-scenario-results.ts';
 import { toEvaluationResultsArtifact } from '../artifacts/evaluation/evaluation-results.ts';
 import { buildAnalysisTakeaway } from '../analysis/input/facts.ts';
@@ -200,6 +202,24 @@ const collectTrajectory = async (
   collectUsage(trajectory, retained.attempt.trial_id, context.collected);
 };
 
+/** The retained trial record still names its capture-time directory, so read the debrief from the retained files. */
+const collectDebrief = async (retained: Retained) => {
+  const { directory, checkpoint, attempt, entry } = retained;
+  const path = join(
+    dirname(attempt.record),
+    'evidence/harbor',
+    `${attempt.trial_id}__a${String(attempt.attempt)}`,
+    harborEvidenceLayout.debriefTrajectory,
+  );
+  if (!checkpoint.files.some((file) => file.path === path)) {
+    return;
+  }
+  const trajectory = harborTrajectorySchema.safeParse(await read(join(directory, path)));
+  if (trajectory.success) {
+    entry.evidence.debrief = readDebrief({ status: 'available', path, data: trajectory.data });
+  }
+};
+
 const collectTrial = async (trialDirectory: string, summary: Summary, collected: Collected) => {
   const { checkpoint, attempt } = await readCheckpoint(trialDirectory, summary);
   const { view, execution, entry } = await readSelectedTrial(summary, trialDirectory, attempt);
@@ -212,6 +232,7 @@ const collectTrial = async (trialDirectory: string, summary: Summary, collected:
   const retained = { directory: trialDirectory, checkpoint, attempt, entry, execution };
   const traceFile = await collectTraceFile(retained, collected);
   await collectTrajectory(retained, Boolean(traceFile), { summary, collected });
+  await collectDebrief(retained);
 };
 
 const applySelection = (collected: Collected, summary: Summary) => {

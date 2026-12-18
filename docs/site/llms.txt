@@ -12,7 +12,7 @@
 - Sign-in happens in the user's browser: show the `Open <url> and enter code <code>.` line, then wait. Never ask for or handle passwords, API keys, tokens or links.
 - Never put credentials in `eval.json`, prompts, files or chat.
 - Use `--json` and follow `next_action` when a result has one, otherwise `next`. Look up error codes at https://docs.malmhq.com/reference/error-codes.
-- Preview with `--dry-run`. Start a real run or delete anything only after the user says yes.
+- Preview with `--dry-run`: `malm format --check` validates `eval.json` offline, and `malm eval execute --dry-run` checks the saved revision against the server (secrets, sandbox, model access). Start a real run or delete anything only after the user says yes.
 - If a step is missing, say so and link the page instead of guessing.
 
 ## Get started

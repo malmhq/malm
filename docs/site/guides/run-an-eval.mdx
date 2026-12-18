@@ -24,7 +24,7 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
     model key blocks the preview itself, so it fails before you submit.
 
     An `api-key` agent needs the organization's `model` secret named after its model provider; add it
-    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes
+    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes
     a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the
     one in `eval.json`; an OpenCode model must start with one of those providers.
 

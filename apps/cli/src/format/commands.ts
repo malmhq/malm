@@ -10,7 +10,7 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
   program
     .command('format')
     .description('Validate eval.json offline and rewrite it formatted in place')
-    .argument('<file>', 'Path to the file; it must be named eval.json')
+    .argument('<file>', 'Path to the eval file')
     .option('--check', 'Validate only; never write the file')
     .action(async (file: string, options: { check?: true }) => {
       const path = resolve(file);

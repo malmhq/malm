@@ -315,7 +315,7 @@ knows only the models built into its OpenCode version, so a newer OpenCode Go mo
 `auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) or `{ "kind": "opencode-go-plan" }` (opencode, an `opencode-go/...` model) instead; see [eval.json](/guides/run-an-eval#plan-logins).
 The key itself stays in the organization's `model` secret named after the provider, never in
 `eval.json`. Before the first run, add one for each provider with
-`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes a key
+`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes a key
 from the OpenCode console and bills your OpenCode Go subscription.
 See [Run an eval](/guides/run-an-eval).
 
