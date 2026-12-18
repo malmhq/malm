@@ -1,4 +1,5 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import { ApiError } from '@malm/contracts';
 import type { ActorPrincipal, Organization } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -15,7 +16,7 @@ import { inOrganization } from '../../../database/client.ts';
 import { requestTransferSignal } from '../../transfer.ts';
 import {
   browserAnalysisParamsSchema,
-  browserOrganizationIdSchema,
+  browserOrganizationParamsSchema,
   browserReportParamsSchema,
   browserReportQuerySchema,
 } from './browser-report.schema.ts';
@@ -158,15 +159,15 @@ const sendReportFailure = (request: FastifyRequest, reply: FastifyReply, error: 
  * returns the sign-in location; every other failure is a uniform denial.
  */
 const browserAccess = async <Params extends { orgId: string }>(
-  request: FastifyRequest<{ Params: { orgId: string } }>,
+  request: FastifyRequest,
   options: BrowserReportOptions,
   paramsSchema: z.ZodType<Params>,
 ) => {
-  const orgId = browserOrganizationIdSchema.safeParse(request.params.orgId);
+  const orgId = browserOrganizationParamsSchema.safeParse(request.params);
   if (!orgId.success) {
     throw notFound();
   }
-  const access = await options.authenticate(sessionRequest(request, options), orgId.data);
+  const access = await options.authenticate(sessionRequest(request, options), orgId.data.orgId);
   if (!access) {
     throw notFound();
   }
@@ -194,10 +195,11 @@ const browserAccess = async <Params extends { orgId: string }>(
  * deny/404/503. Each route supplies its own params and loader.
  */
 const browserSessionRoute = <Params extends { orgId: string }>(
-  api: FastifyInstance,
+  api: ZodApp,
   options: BrowserReportOptions,
   route: {
     path: string;
+    summary: string;
     paramsSchema: z.ZodType<Params>;
     load: (read: {
       client: Transaction;
@@ -207,9 +209,13 @@ const browserSessionRoute = <Params extends { orgId: string }>(
     }) => Promise<LoadedReport>;
   },
 ) => {
-  api.get<{ Params: { orgId: string } }>(
+  api.get(
     route.path,
-    { exposeHeadRoute: false, config: { access: 'browser_session' } },
+    {
+      exposeHeadRoute: false,
+      config: { access: 'browser_session' },
+      schema: { summary: route.summary },
+    },
     async (request, reply) => {
       const mode = reportMode(request);
       try {
@@ -253,9 +259,10 @@ const browserSessionRoute = <Params extends { orgId: string }>(
   );
 };
 
-export const browserReportRoutes = (api: FastifyInstance, options: BrowserReportOptions) => {
+export const browserReportRoutes = (api: ZodApp, options: BrowserReportOptions) => {
   browserSessionRoute(api, options, {
     path: browserReportApiPath,
+    summary: 'Open the report in a browser session.',
     paramsSchema: browserReportParamsSchema,
     load: async ({ client, org, params, signal }) => {
       const row = await readControllerExecutionResultRow(
@@ -280,6 +287,7 @@ export const browserReportRoutes = (api: FastifyInstance, options: BrowserReport
   });
   browserSessionRoute(api, options, {
     path: browserAnalysisApiPath,
+    summary: 'Open the analysis in a browser session.',
     paramsSchema: browserAnalysisParamsSchema,
     load: async ({ client, org, params, signal }) => {
       const row = await readAnalysis(client, org.id, params.analysisId);

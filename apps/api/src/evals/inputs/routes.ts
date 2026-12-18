@@ -1,6 +1,11 @@
 import { ApiError } from '@malm/contracts';
 import { sql } from 'drizzle-orm';
-import { inputManifestSchema, inputPlanRequestSchema } from '@malm/eval-contracts';
+import {
+  inputManifestSchema,
+  inputPlanRequestSchema,
+  inputReferenceSchema,
+  inputUploadPlanSchema,
+} from '@malm/eval-contracts';
 import { evaluationParamsSchema } from '../definitions/definitions.schema.ts';
 import { reserveTransfer } from './input-allocation.ts';
 import {
@@ -20,7 +25,7 @@ import {
   readCurrentInputs,
   reserveInputUpload,
 } from './service.ts';
-import type { FastifyInstance } from 'fastify';
+import type { ZodApp } from '../../openapi/openapi.ts';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { createObjectStore } from '@malm/object-storage';
@@ -30,7 +35,7 @@ import { orgParamsSchema } from '../../request-handling/request.schema.ts';
 
 type WithTenant = Parameters<typeof evaluationRoutes>[1];
 type InputRoutes = {
-  api: FastifyInstance;
+  api: ZodApp;
   withTenant: WithTenant;
   store: ReturnType<typeof createObjectStore>;
   bucket: string;
@@ -54,12 +59,21 @@ const uploadScope = async (
 };
 
 const planRoutes = ({ api, withTenant }: InputRoutes) => {
-  api.get(`${evaluationRoot}/inputs`, { config: { access: 'organization' } }, async (request) =>
-    withTenant(request, (client, org) =>
-      readCurrentInputs(client, org, {
-        evaluationId: inputParentParamsSchema.parse(request.params).evaluationId,
-      }),
-    ),
+  api.get(
+    `${evaluationRoot}/inputs`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Read the current sealed inputs of an evaluation.',
+        response: { 200: inputReferenceSchema },
+      },
+    },
+    async (request) =>
+      withTenant(request, (client, org) =>
+        readCurrentInputs(client, org, {
+          evaluationId: inputParentParamsSchema.parse(request.params).evaluationId,
+        }),
+      ),
   );
   // No bodyLimit override: Fastify's 1 MiB default is the public JSON transport limit for
   // this request. The stored input manifest is a separate artifact with its own 256 KiB cap
@@ -67,28 +81,47 @@ const planRoutes = ({ api, withTenant }: InputRoutes) => {
   // fit that manifest.
   api.post(
     `${evaluationRoot}/uploads`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Plan an input upload.',
+        body: inputPlanRequestSchema,
+        response: { 201: inputUploadPlanSchema },
+      },
+    },
     async (request, reply) => {
-      const body = inputPlanRequestSchema.parse(request.body);
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
       const plan = await withTenant(request, (client, org) =>
-        createInputPlan(client, org, { evaluationId, body }),
+        createInputPlan(client, org, { evaluationId, body: request.body }),
       );
       reply.code(201);
       return plan;
     },
   );
-  api.get(uploadsRoot, { config: { access: 'organization' } }, async (request) => {
-    const { uploadId } = uploadResourceParamsSchema.parse(request.params);
-    const scope = await uploadScope(withTenant, request, uploadId);
-    return scope.plan;
-  });
+  api.get(
+    uploadsRoot,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Read an input upload plan.',
+        response: { 200: inputUploadPlanSchema },
+      },
+    },
+    async (request) => {
+      const { uploadId } = uploadResourceParamsSchema.parse(request.params);
+      const scope = await uploadScope(withTenant, request, uploadId);
+      return scope.plan;
+    },
+  );
 };
 
 const uploadFileRoute = ({ api, withTenant, store, bucket }: InputRoutes) => {
   api.put(
     `${uploadsRoot}/files/:index`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Upload one input file as raw bytes.' },
+    },
     async (request, reply) => {
       const parsed = uploadResourceArtifactParamsSchema.parse(request.params);
       if (!(request.body instanceof Readable)) {
@@ -136,7 +169,10 @@ const uploadFileRoute = ({ api, withTenant, store, bucket }: InputRoutes) => {
 const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) => {
   api.post(
     `${uploadsRoot}/complete`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Seal an input upload.', response: { 200: inputReferenceSchema } },
+    },
     async (request, reply) => {
       const { uploadId } = uploadResourceParamsSchema.parse(request.params);
       const scope = await uploadScope(withTenant, request, uploadId);
@@ -202,7 +238,10 @@ const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) =>
 const downloadInputRoute = ({ api, withTenant, store, bucket }: InputRoutes) => {
   api.get(
     `${evaluationRoot}/inputs/files/:index`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Download one input file.' },
+    },
     async (request, reply) => {
       const params = inputDownloadParamsSchema.parse(request.params);
       const row = await withTenant(request, (client, org) =>
@@ -229,7 +268,7 @@ const downloadInputRoute = ({ api, withTenant, store, bucket }: InputRoutes) => 
 };
 
 export const inputRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   withTenant: WithTenant,
   storage: { store: InputRoutes['store']; bucket: string },
 ) => {

@@ -1,142 +1,47 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
 import { Readable } from 'node:stream';
-import { controllerResultPageQuerySchema } from '@malm/eval-contracts';
-import type { evaluationRoutes } from '../../definitions/routes.ts';
-import type { createObjectStore } from '@malm/object-storage';
+import {
+  controllerResultPageQuerySchema,
+  controllerResultPageResponseSchema,
+} from '@malm/eval-contracts';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import {
   artifactParamsSchema,
   savedResultQuerySchema,
   attemptDownloadParamsSchema,
   attemptArtifactParamsSchema,
   reportFileParamsSchema,
-  controllerSavedParamsSchema,
-  controllerSavedArtifactParamsSchema,
 } from '../results.schema.ts';
 import { requestTransferSignal } from '../../transfer.ts';
 import { sendArtifactAttachment } from '../../attachments.ts';
 import { readInteractiveReportFile, sendInteractiveReportFile } from './interactive-report.ts';
-import { ApiError } from '@malm/contracts';
 import { readControllerResultRow, readControllerResultCheckpoint } from '../controller.ts';
 import {
   readControllerExecutionResultRow,
   readControllerExecutionCheckpoint,
   readControllerResultPage,
 } from '../controller-execution.ts';
+import { savedGradeRoutes } from './saved-grade-routes.ts';
 import {
-  readControllerSavedResultRow,
-  readControllerSavedCheckpoint,
-} from '../controller-saved.ts';
-import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../../executions/records.ts';
-import { orgParamsSchema } from '../../../request-handling/request.schema.ts';
-
-type ResultRoutes = {
-  api: FastifyInstance;
-  withTenant: Parameters<typeof evaluationRoutes>[1];
-  store: ReturnType<typeof createObjectStore>;
-  bucket: string;
-};
-type ResultRequest = Parameters<ResultRoutes['withTenant']>[0];
-
-const notFound = (message: string) => new ApiError({ status: 404, code: 'NOT_FOUND', message });
-
-const base = '/v1/orgs/:orgId/executions/:executionId';
-
-const executionParams = async (routes: ResultRoutes, request: ResultRequest) => {
-  const orgId = orgParamsSchema.parse(request.params).orgId;
-  const executionId = executionOnlyParamsSchema.parse(request.params).executionId;
-  const evaluationId = await routes.withTenant(request, (client, org) =>
-    readExecutionEvaluationId(client, org.id, executionId),
-  );
-  return { orgId, evaluationId, executionId };
-};
-
-/** The finalized parent result row, pinned to `baseline` when one is given. */
-const readParentRow = (
-  routes: ResultRoutes,
-  request: ResultRequest,
-  pinned: { evaluationId: string; executionId: string; baseline: string | undefined },
-) =>
-  routes.withTenant(request, (client, org) =>
-    readControllerExecutionResultRow(
-      client,
-      { org: org.id, evaluation: pinned.evaluationId, execution: pinned.executionId },
-      pinned.baseline,
-    ),
-  );
-
-// Headers go on before any await so an error reply is not cacheable either.
-const privateJson = (reply: FastifyReply) =>
-  reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
-
-const savedGradeRoutes = (routes: ResultRoutes) => {
-  const { api, withTenant, store, bucket } = routes;
-  const savedRoot = `${base}/trials/:trialId/attempts/:attempt/grades/:gradeId`;
-  for (const artifact of [false, true]) {
-    api.get(
-      `${savedRoot}/${artifact ? 'artifacts/:index' : 'checkpoint'}`,
-      { config: { access: 'organization' } },
-      async (request, reply) => {
-        const parsed = (
-          artifact ? controllerSavedArtifactParamsSchema : controllerSavedParamsSchema
-        ).parse(request.params);
-        const scope = await executionParams(routes, request);
-        const params = {
-          ...parsed,
-          evaluationId: scope.evaluationId,
-          executionId: scope.executionId,
-        };
-        const row = await withTenant(request, (client, org) =>
-          readControllerSavedResultRow(client, {
-            org: org.id,
-            evaluation: params.evaluationId,
-            execution: params.executionId,
-            trial: params.trialId,
-            attempt: params.attempt,
-            gradeId: params.gradeId,
-          }),
-        );
-        const transfer = requestTransferSignal(request, reply);
-        const { signal } = transfer;
-        try {
-          const manifest = await readControllerSavedCheckpoint({ store, bucket, row, signal });
-          if (!artifact) {
-            return await privateJson(reply).send(manifest);
-          }
-          const index = controllerSavedArtifactParamsSchema.parse(request.params).index;
-          const file = manifest.files[index];
-          if (!file) {
-            throw notFound('Saved grade artifact not found.');
-          }
-          const body = await store.readVerified(
-            {
-              bucket,
-              key: `${row.prefix}/objects/${file.sha256}`,
-              bytes: file.bytes,
-              sha256: file.sha256,
-            },
-            transfer.signal,
-          );
-          return await sendArtifactAttachment(
-            reply,
-            { index, bytes: file.bytes, sha256: file.sha256 },
-            body,
-          );
-        } finally {
-          transfer.close();
-        }
-      },
-    );
-  }
-};
+  base,
+  executionParams,
+  notFound,
+  privateJson,
+  readParentRow,
+  type ResultRequest,
+  type ResultRoutes,
+} from './route-support.ts';
 
 /**
  * The parent result for the baseline, else the (historical) trial result.
  * The execution is resolved first so a download holds one pool connection.
  */
-const loadExecutionResult = (routes: ResultRoutes, request: ResultRequest, historical: boolean) =>
+const loadExecutionResult = (
+  routes: ResultRoutes,
+  request: ResultRequest,
+  { historical, baseline }: { historical: boolean; baseline: string | undefined },
+) =>
   executionParams(routes, request).then((params) =>
     routes.withTenant(request, async (client, org) => {
-      const baseline = savedResultQuerySchema.parse(request.query).baseline;
       if (!historical) {
         const parent = await readControllerExecutionResultRow(
           client,
@@ -180,25 +85,47 @@ const readExecutionResultCheckpoint = (
 const executionResultRoutes = (routes: ResultRoutes, historical: boolean) => {
   const { api, store, bucket } = routes;
   const root = historical ? `${base}/trials/:trialId/attempts/:attempt` : base;
-  api.get(`${root}/checkpoint`, { config: { access: 'organization' } }, async (request, reply) => {
-    const row = await loadExecutionResult(routes, request, historical);
-    const transfer = requestTransferSignal(request, reply);
-    try {
-      return await privateJson(reply).send(
-        await readExecutionResultCheckpoint(routes, row, transfer.signal),
-      );
-    } finally {
-      transfer.close();
-    }
-  });
+  api.get(
+    `${root}/checkpoint`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: historical ? 'Read the attempt checkpoint.' : 'Read the result checkpoint.',
+        querystring: savedResultQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const row = await loadExecutionResult(routes, request, {
+        historical,
+        baseline: request.query.baseline,
+      });
+      const transfer = requestTransferSignal(request, reply);
+      try {
+        return await privateJson(reply).send(
+          await readExecutionResultCheckpoint(routes, row, transfer.signal),
+        );
+      } finally {
+        transfer.close();
+      }
+    },
+  );
   api.get(
     `${root}/artifacts/:index`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: historical ? 'Download one attempt artifact.' : 'Download one result artifact.',
+        querystring: savedResultQuerySchema,
+      },
+    },
     async (request, reply) => {
       const params = (historical ? attemptArtifactParamsSchema : artifactParamsSchema).parse(
         request.params,
       );
-      const row = await loadExecutionResult(routes, request, historical);
+      const row = await loadExecutionResult(routes, request, {
+        historical,
+        baseline: request.query.baseline,
+      });
       const transfer = requestTransferSignal(request, reply);
       try {
         const manifest = await readExecutionResultCheckpoint(routes, row, transfer.signal);
@@ -234,27 +161,37 @@ const executionResultRoutes = (routes: ResultRoutes, historical: boolean) => {
 
 const reportRoutes = (routes: ResultRoutes) => {
   const { api } = routes;
-  api.get(`${base}/report`, { config: { access: 'organization' } }, async (request, reply) => {
-    const params = await executionParams(routes, request);
-    const { baseline } = savedResultQuerySchema.parse(request.query);
-    const row = baseline && (await readParentRow(routes, request, { ...params, baseline }));
-    if (!row) {
-      throw notFound('Report not found.');
-    }
-    const transfer = requestTransferSignal(request, reply);
-    try {
-      const file = await readInteractiveReportFile(routes, row, transfer.signal);
-      return await privateJson(reply).send({ file });
-    } finally {
-      transfer.close();
-    }
-  });
   api.get(
-    `${base}/report/files/*`,
-    { config: { access: 'organization' } },
+    `${base}/report`,
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Read the report pointer.', querystring: savedResultQuerySchema },
+    },
     async (request, reply) => {
       const params = await executionParams(routes, request);
-      const { baseline } = savedResultQuerySchema.parse(request.query);
+      const { baseline } = request.query;
+      const row = baseline && (await readParentRow(routes, request, { ...params, baseline }));
+      if (!row) {
+        throw notFound('Report not found.');
+      }
+      const transfer = requestTransferSignal(request, reply);
+      try {
+        const file = await readInteractiveReportFile(routes, row, transfer.signal);
+        return await privateJson(reply).send({ file });
+      } finally {
+        transfer.close();
+      }
+    },
+  );
+  api.get(
+    `${base}/report/files/*`,
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Download one report file.', querystring: savedResultQuerySchema },
+    },
+    async (request, reply) => {
+      const params = await executionParams(routes, request);
+      const { baseline } = request.query;
       const name = reportFileParamsSchema.parse(request.params)['*'];
       const row = baseline && (await readParentRow(routes, request, { ...params, baseline }));
       if (!row) {
@@ -282,10 +219,17 @@ const resultPageRoute = (routes: ResultRoutes) => {
   const { api, store, bucket } = routes;
   api.get(
     `${base}/result-pages`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Read one page of results.',
+        querystring: controllerResultPageQuerySchema,
+        response: { 200: controllerResultPageResponseSchema },
+      },
+    },
     async (request, reply) => {
       const params = await executionParams(routes, request);
-      const query = controllerResultPageQuerySchema.parse(request.query);
+      const { query } = request;
       const row = await readParentRow(routes, request, { ...params, baseline: query.baseline });
       if (!row) {
         throw notFound('Parent result index not found.');
@@ -305,7 +249,7 @@ const resultPageRoute = (routes: ResultRoutes) => {
 };
 
 export const resultRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   withTenant: ResultRoutes['withTenant'],
   storage: { store: ResultRoutes['store']; bucket: string },
 ) => {

@@ -1,6 +1,10 @@
-import type { FastifyInstance } from 'fastify';
 import { ApiError } from '@malm/contracts';
-import { analysisStatusViewSchema } from '@malm/eval-contracts';
+import {
+  analysisCheckpointSchema,
+  analysisStatusSchema,
+  analysisStatusViewSchema,
+} from '@malm/eval-contracts';
+import type { ZodApp } from '../../openapi/openapi.ts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { evaluationRoutes } from '../definitions/routes.ts';
 import { analysisResourceParamsSchema, analysisArtifactParamsSchema } from './analysis.schema.ts';
@@ -29,44 +33,67 @@ const viewUrl = async (
       })
     : null;
 
-export const analysisRoutes = (
-  api: FastifyInstance,
-  options: {
-    withTenant: Parameters<typeof evaluationRoutes>[1];
-    store: ObjectStore;
-    bucket: string;
-    browserReport?: BrowserReportAccess | undefined;
-  },
-) => {
-  const { withTenant, store, bucket, browserReport } = options;
-  const analysisBase = '/v1/orgs/:orgId/analyses/:analysisId';
+type AnalysisRoutesOptions = {
+  withTenant: Parameters<typeof evaluationRoutes>[1];
+  store: ObjectStore;
+  bucket: string;
+  browserReport?: BrowserReportAccess | undefined;
+};
+
+const statusRoute = (api: ZodApp, options: AnalysisRoutesOptions, analysisBase: string) => {
+  const { withTenant, browserReport } = options;
   const analysisParams = (request: Parameters<typeof withTenant>[0]) =>
     analysisResourceParamsSchema.parse(request.params);
-  api.get(analysisBase, { config: { access: 'organization' } }, async (request) => {
-    const params = analysisParams(request);
-    return withTenant(request, async (client, org) => {
-      const status = await publicAnalysis(
-        client,
-        await readAnalysisStatus(client, org.id, params.analysisId),
-      );
-      if (request.headers['malm-analysis-view'] !== '1') {
-        return status;
-      }
-      // The view link is opt-in: released strict parsers never receive the extra field.
-      return analysisStatusViewSchema.parse({
-        ...status,
-        view_url: await viewUrl(browserReport, {
-          orgId: org.id,
-          analysisId: params.analysisId,
-          status,
-        }),
+  api.get(
+    analysisBase,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Read an analysis.',
+        description: 'With the `malm-analysis-view: 1` header the body also carries `view_url`.',
+        response: { 200: analysisStatusSchema },
+      },
+    },
+    async (request) => {
+      const params = analysisParams(request);
+      return withTenant(request, async (client, org) => {
+        const status = await publicAnalysis(
+          client,
+          await readAnalysisStatus(client, org.id, params.analysisId),
+        );
+        if (request.headers['malm-analysis-view'] !== '1') {
+          return status;
+        }
+        // The view link is opt-in: released strict parsers never receive the extra field.
+        return analysisStatusViewSchema.parse({
+          ...status,
+          view_url: await viewUrl(browserReport, {
+            orgId: org.id,
+            analysisId: params.analysisId,
+            status,
+          }),
+        });
       });
-    });
-  });
+    },
+  );
+};
+
+export const analysisRoutes = (api: ZodApp, options: AnalysisRoutesOptions) => {
+  const { withTenant, store, bucket } = options;
+  const analysisBase = '/v1/orgs/:orgId/analyses/:analysisId';
+  statusRoute(api, options, analysisBase);
   for (const artifact of [false, true]) {
     api.get(
       `${analysisBase}/${artifact ? 'artifacts/:index' : 'checkpoint'}`,
-      { config: { access: 'organization' } },
+      {
+        config: { access: 'organization' },
+        schema: artifact
+          ? { summary: 'Download one analysis artifact.' }
+          : {
+              summary: 'Read the analysis checkpoint.',
+              response: { 200: analysisCheckpointSchema },
+            },
+      },
       async (request, reply) => {
         const params = (
           artifact ? analysisArtifactParamsSchema : analysisResourceParamsSchema

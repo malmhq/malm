@@ -1,7 +1,11 @@
 import {
-  trialAttemptHistoryQuerySchema,
-  trialGradeHistorySchema,
+  executionTrialPageSchema,
   executionTrialQuerySchema,
+  trialAttemptHistoryQuerySchema,
+  trialAttemptHistorySchema,
+  trialAttemptSummarySchema,
+  trialGradeHistorySchema,
+  trialGradeSummarySchema,
 } from '@malm/eval-contracts';
 import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records.ts';
 import { listExecutionTrials, readExecutionTrial } from './trials.ts';
@@ -12,50 +16,77 @@ import {
   trialHistoryParamsSchema,
 } from './attempts.schema.ts';
 import { readTrialGrade, readTrialGrades } from './grades.ts';
-import type { FastifyInstance } from 'fastify';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 
 type WithTenant = Parameters<typeof evaluationRoutes>[1];
 type History = {
-  api: FastifyInstance;
+  api: ZodApp;
   withTenant: WithTenant;
   base: string;
   evaluationFor: (request: Parameters<WithTenant>[0]) => Promise<string>;
 };
 
 const trialRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
-  api.get(`${base}/trials/:trialId`, { config: { access: 'organization' } }, async (request) => {
-    const params = trialHistoryParamsSchema.parse(request.params);
-    const evaluationId = await evaluationFor(request);
-    return withTenant(request, (client, org) =>
-      readExecutionTrial(
-        client,
-        { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
-        params.trialId,
-      ),
-    );
-  });
-  api.get(`${base}/trials`, { config: { access: 'organization' } }, async (request) => {
-    const params = trialHistoryParamsSchema.omit({ trialId: true }).parse(request.params);
-    const query = executionTrialQuerySchema.parse(request.query);
-    const evaluationId = await evaluationFor(request);
-    return withTenant(request, (client, org) =>
-      listExecutionTrials(
-        client,
-        { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
-        query,
-      ),
-    );
-  });
+  api.get(
+    `${base}/trials/:trialId`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'Read a trial.',
+        response: { 200: executionTrialPageSchema.shape.items.element },
+      },
+    },
+    async (request) => {
+      const params = trialHistoryParamsSchema.parse(request.params);
+      const evaluationId = await evaluationFor(request);
+      return withTenant(request, (client, org) =>
+        readExecutionTrial(
+          client,
+          { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
+          params.trialId,
+        ),
+      );
+    },
+  );
+  api.get(
+    `${base}/trials`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'List trials.',
+        querystring: executionTrialQuerySchema,
+        response: { 200: executionTrialPageSchema },
+      },
+    },
+    async (request) => {
+      const params = trialHistoryParamsSchema.omit({ trialId: true }).parse(request.params);
+      const evaluationId = await evaluationFor(request);
+      return withTenant(request, (client, org) =>
+        listExecutionTrials(
+          client,
+          { org_id: org.id, evaluation_id: evaluationId, execution_id: params.executionId },
+          request.query,
+        ),
+      );
+    },
+  );
 };
 
 const attemptRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
   api.get(
     `${base}/trials/:trialId/attempts`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'List attempts of a trial.',
+        querystring: trialAttemptHistoryQuerySchema,
+        response: { 200: trialAttemptHistorySchema },
+      },
+    },
     async (request) => {
       const params = trialHistoryParamsSchema.parse(request.params);
-      const { limit, cursor } = trialAttemptHistoryQuerySchema.parse(request.query);
+      const { limit, cursor } = request.query;
       const evaluationId = await evaluationFor(request);
       return withTenant(request, (client, org) =>
         listTrialAttempts(client, org, {
@@ -68,7 +99,10 @@ const attemptRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
   );
   api.get(
     `${base}/trials/:trialId/attempts/:attempt`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Read an attempt.', response: { 200: trialAttemptSummarySchema } },
+    },
     async (request) => {
       const params = trialGradeParamsSchema.parse(request.params);
       const evaluationId = await evaluationFor(request);
@@ -88,10 +122,17 @@ const attemptRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
 const gradeRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
   api.get(
     `${base}/trials/:trialId/attempts/:attempt/grades`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'List grades of an attempt.',
+        querystring: trialAttemptHistoryQuerySchema,
+        response: { 200: trialGradeHistorySchema },
+      },
+    },
     async (request) => {
       const params = trialGradeParamsSchema.parse(request.params);
-      const { cursor, limit } = trialAttemptHistoryQuerySchema.parse(request.query);
+      const { cursor, limit } = request.query;
       const evaluationId = await evaluationFor(request);
       return withTenant(request, async (client, org) =>
         trialGradeHistorySchema.parse({
@@ -117,7 +158,10 @@ const gradeRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
   );
   api.get(
     `${base}/trials/:trialId/attempts/:attempt/grades/:gradeId`,
-    { config: { access: 'organization' } },
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Read a grade.', response: { 200: trialGradeSummarySchema } },
+    },
     async (request) => {
       const params = trialGradeResourceParamsSchema.parse(request.params);
       const evaluationId = await evaluationFor(request);
@@ -135,7 +179,7 @@ const gradeRoutes = ({ api, withTenant, base, evaluationFor }: History) => {
   );
 };
 
-export const attemptHistoryRoutes = (api: FastifyInstance, withTenant: WithTenant) => {
+export const attemptHistoryRoutes = (api: ZodApp, withTenant: WithTenant) => {
   const evaluationFor = (request: Parameters<WithTenant>[0]) =>
     withTenant(request, (client, org) =>
       readExecutionEvaluationId(

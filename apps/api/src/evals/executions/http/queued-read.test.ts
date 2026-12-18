@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { serializerCompiler, validatorCompiler } from '../../../openapi/openapi.ts';
 import { organizationSchema } from '@malm/contracts';
 import { openDatabase, type Transaction } from '../../../database/connection.ts';
 import { statusDetailExecutionSchema } from '../history/status.schema.ts';
@@ -77,7 +79,10 @@ test('an execution read returns the status object for a queued execution before 
     // No analysis exists yet, so the latest-analysis read finds none.
     .mockResolvedValueOnce(rows([]))
     .mockResolvedValueOnce(rows([]));
-  const api = Fastify();
+  const api = Fastify()
+    .setValidatorCompiler(validatorCompiler)
+    .setSerializerCompiler(serializerCompiler)
+    .withTypeProvider<ZodTypeProvider>();
   executionRoutes(api, {
     refusedSandboxProviders: [],
     withTenant: (_request, work) =>

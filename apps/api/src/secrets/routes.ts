@@ -1,8 +1,12 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
+import type { ZodApp } from '../openapi/openapi.ts';
 import type { Transaction } from '../database/connection.ts';
 import {
   ApiError,
   secretCreateSchema,
+  secretListSchema,
+  secretMetadataSchema,
+  secretOAuthStartReceiptSchema,
   secretParamsSchema,
   secretReplaceSchema,
   secretChangeSchema,
@@ -24,7 +28,7 @@ type SecretRouteOptions = {
 const root = '/v1/orgs/:orgId/secrets';
 
 const oauthRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   tenant: Tenant,
   {
     redirectUri,
@@ -37,9 +41,19 @@ const oauthRoutes = (
   for (const action of ['authorize', 'poll'] as const) {
     api.post(
       `${root}/:secretId/oauth/${action}`,
-      { config: { access: 'organization_admin' } },
+      {
+        config: { access: 'organization_admin' },
+        schema: {
+          summary:
+            action === 'authorize'
+              ? 'Start the OAuth authorization of a secret.'
+              : 'Poll the OAuth authorization of a secret.',
+          body: secretOAuthStartSchema,
+          ...(action === 'authorize' ? { response: { 200: secretOAuthStartReceiptSchema } } : {}),
+        },
+      },
       async (request) => {
-        const { expected_revision } = secretOAuthStartSchema.parse(request.body);
+        const { expected_revision } = request.body;
         const id = secretParamsSchema.parse(request.params).secretId;
         // Read and revision-check in one short transaction, then call the
         // provider with no transaction open before persisting in a second one.
@@ -61,8 +75,45 @@ const oauthRoutes = (
   }
 };
 
+const changeRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => SecretCipher) => {
+  const changeSecretRoute = (
+    request: FastifyRequest,
+    input: Parameters<typeof changeSecret>[1]['input'],
+    replacing: boolean,
+  ) => {
+    const id = secretParamsSchema.parse(request.params).secretId;
+    return tenant(request, (db, org) =>
+      changeSecret(db, { orgId: org.id, id, input, replacing, cipher: requireCipher() }),
+    );
+  };
+  api.put(
+    `${root}/:secretId`,
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Replace a secret.',
+        body: secretReplaceSchema,
+        response: { 200: secretMetadataSchema },
+      },
+    },
+    (request) => changeSecretRoute(request, request.body, true),
+  );
+  api.delete(
+    `${root}/:secretId`,
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Disable a secret.',
+        body: secretChangeSchema,
+        response: { 200: secretMetadataSchema },
+      },
+    },
+    (request) => changeSecretRoute(request, request.body, false),
+  );
+};
+
 export const secretRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   tenant: Tenant,
   { cipher, redirectUri, actor }: SecretRouteOptions,
 ) => {
@@ -77,46 +128,45 @@ export const secretRoutes = (
     }
     return cipher;
   };
-  api.get(root, { config: { access: 'organization' } }, (request) =>
-    tenant(request, (db, org) => listSecrets(db, org.id)),
+  api.get(
+    root,
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'List secrets.', response: { 200: secretListSchema } },
+    },
+    (request) => tenant(request, (db, org) => listSecrets(db, org.id)),
   );
-  api.get(`${root}/:secretId`, { config: { access: 'organization' } }, (request) =>
-    tenant(request, async (db, org) =>
-      secretMetadata(
-        await readSecret(db, org.id, secretParamsSchema.parse(request.params).secretId),
+  api.get(
+    `${root}/:secretId`,
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'Read a secret.', response: { 200: secretMetadataSchema } },
+    },
+    (request) =>
+      tenant(request, async (db, org) =>
+        secretMetadata(
+          await readSecret(db, org.id, secretParamsSchema.parse(request.params).secretId),
+        ),
       ),
-    ),
   );
-  api.post(root, { config: { access: 'organization_admin' } }, async (request, reply) => {
-    const input = secretCreateSchema.parse(request.body);
-    const result = await tenant(request, (db, org) =>
-      createSecret(db, { orgId: org.id, input, cipher: requireCipher() }),
-    );
-    return reply.code(201).send(result);
-  });
-  const writeOptions = { config: { access: 'organization_admin' as const } };
-  const write = (method: 'PUT' | 'DELETE') =>
-    api.route({
-      method,
-      url: `${root}/:secretId`,
-      ...writeOptions,
-      handler: (request) => {
-        const input = (method === 'PUT' ? secretReplaceSchema : secretChangeSchema).parse(
-          request.body,
-        );
-        const id = secretParamsSchema.parse(request.params).secretId;
-        return tenant(request, (db, org) =>
-          changeSecret(db, {
-            orgId: org.id,
-            id,
-            input,
-            replacing: method === 'PUT',
-            cipher: requireCipher(),
-          }),
-        );
+  api.post(
+    root,
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Create a secret.',
+        body: secretCreateSchema,
+        response: { 201: secretMetadataSchema },
       },
-    });
-  write('PUT');
-  write('DELETE');
+    },
+    async (request, reply) => {
+      const input = request.body;
+      const result = await tenant(request, (db, org) =>
+        createSecret(db, { orgId: org.id, input, cipher: requireCipher() }),
+      );
+      return reply.code(201).send(result);
+    },
+  );
+  changeRoutes(api, tenant, requireCipher);
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

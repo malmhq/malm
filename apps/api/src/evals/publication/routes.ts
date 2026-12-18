@@ -1,9 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { ZodApp } from '../../openapi/openapi.ts';
 import { sql } from 'drizzle-orm';
 import { InvariantError } from '@malm/contracts';
 import {
   executionResultsParamsSchema,
   executionVisibilityRequestSchema,
+  executionVisibilityResponseSchema,
 } from '@malm/eval-contracts';
 import type { createObjectStore } from '@malm/object-storage';
 import type { evaluationRoutes } from '../definitions/routes.ts';
@@ -21,14 +22,21 @@ type Routes = {
   bucket: string;
 };
 
-export const publicationRoutes = (api: FastifyInstance, routes: Routes) => {
+export const publicationRoutes = (api: ZodApp, routes: Routes) => {
   const { withTenant, store, bucket } = routes;
   api.put(
     '/v1/orgs/:orgId/executions/:executionId/visibility',
-    { config: { access: 'organization_admin' } },
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Make an execution public or private.',
+        body: executionVisibilityRequestSchema,
+        response: { 200: executionVisibilityResponseSchema },
+      },
+    },
     async (request, reply) => {
       const { executionId } = executionResultsParamsSchema.parse(request.params);
-      const { visibility } = executionVisibilityRequestSchema.parse(request.body);
+      const { visibility } = request.body;
       let requestedAt: string | undefined;
       if (visibility === 'public') {
         // The manifest lives in object storage, so read it before the write transaction.

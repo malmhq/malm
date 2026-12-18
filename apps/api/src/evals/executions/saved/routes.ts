@@ -1,8 +1,10 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import {
   savedRequestHash,
   executionGradeRequestSchema,
   executionRenderRequestSchema,
+  executionSchema,
 } from '@malm/eval-contracts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 import type { createObjectStore } from '@malm/object-storage';
@@ -102,20 +104,28 @@ const admitSavedAction = (
   });
 
 export const savedActionRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   withTenant: SavedActionRoutes['withTenant'],
   options: Omit<SavedActionRoutes, 'withTenant'>,
 ) => {
   const routes = { withTenant, ...options };
-  for (const [action, segment] of [
-    ['grade', 'grade'],
-    ['rerun', 'rerun'],
-    ['render', 'render'],
-    ['judge', 'review'],
+  for (const [action, segment, summary] of [
+    ['grade', 'grade', 'Grade a saved execution again.'],
+    ['rerun', 'rerun', 'Rerun trials of a saved execution.'],
+    ['render', 'render', 'Render the report of a saved execution.'],
+    ['judge', 'review', 'Review a saved execution.'],
   ] as const) {
     api.post(
       `/v1/orgs/:orgId/executions/:executionId/${segment}`,
-      { config: { access: 'organization' } },
+      {
+        config: { access: 'organization' },
+        schema: {
+          summary,
+          description: 'Returns 200 when the same request is replayed.',
+          body: action === 'render' ? executionRenderRequestSchema : executionGradeRequestSchema,
+          response: { 202: executionSchema },
+        },
+      },
       async (request, reply) => {
         const orgId = orgParamsSchema.parse(request.params).orgId;
         const executionId = executionOnlyParamsSchema.parse(request.params).executionId;
@@ -123,9 +133,7 @@ export const savedActionRoutes = (
           readExecutionEvaluationId(client, org.id, executionId),
         );
         const params = { orgId, evaluationId, executionId };
-        const body = (
-          action === 'render' ? executionRenderRequestSchema : executionGradeRequestSchema
-        ).parse(request.body);
+        const { body } = request;
         const hash = savedRequestHash(action, params, body);
         let execution = await withTenant(request, (client, org) =>
           readSavedReplay(action, client, {
