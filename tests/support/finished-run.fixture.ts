@@ -1,0 +1,317 @@
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { sql } from 'drizzle-orm';
+import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import {
+  controllerActionClaimSchema,
+  controllerTrialCheckpointSchema,
+  controllerExecutionActionSchema,
+  evaluationResultsArtifactSchema,
+  evaluationTraceArtifactSchema,
+  hostedEvalConfigSchema,
+  nativeCheckpointLimits,
+  sealTrialSelection,
+  trialSelectionBatch,
+} from '@malm/eval-contracts';
+import type { ObjectStore } from '@malm/object-storage';
+import type { Database } from '../../apps/api/src/database/connection.ts';
+import { executionResourcesFor } from '../../apps/api/src/evals/executions/admission.ts';
+import {
+  claimControllerReport,
+  controllerReportKey,
+} from '../../apps/api/src/evals/executions/controller/actions/report.ts';
+import {
+  commitControllerReport,
+  readControllerReportSummary,
+} from '../../apps/api/src/evals/executions/controller/actions/report-commit.ts';
+import { grantControllerReportTransfer } from '../../apps/api/src/evals/executions/controller/actions/report-pages.ts';
+import { capturePrefix } from '../../apps/api/src/evals/execution-workers/evidence/allocation.ts';
+import {
+  buildReportManifest,
+  publishResultPages,
+} from '../../apps/api/src/evals/executions/controller/report/main.ts';
+import { controllerReportRequestedSchema } from '../../apps/api/src/evals/executions/controller/report/report.schema.ts';
+import { trialCaptureKey } from '../../apps/api/src/evals/executions/controller/capture/verify.ts';
+import {
+  candidate,
+  config as fixtureConfig,
+} from '../../apps/evals/src/execution/rerun.fixture.ts';
+import traceExample from '../../packages/eval-contracts/src/results/examples/evaluation-trace.json' with { type: 'json' };
+import { enrollOrganization } from './organizations.fixture.ts';
+
+const manifest = { key: 'inputs/manifest', sha256: 'a'.repeat(64), bytes: 100, revision: 1 };
+const createdAt = '2026-11-01T00:00:00.000Z';
+const noSignal = new AbortController().signal;
+
+const asBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+
+/** The results document for one finished run: every trial passed, each with its trace. */
+const resultsFor = (evaluationId: string, executionId: string, trialIds: string[]) =>
+  evaluationResultsArtifactSchema.parse({
+    schema_version: '0.4.0',
+    generated_at: createdAt,
+    evaluation_id: evaluationId,
+    execution: {
+      execution_id: executionId,
+      company: fixtureConfig.company,
+      status: 'completed',
+      created_at: createdAt,
+      finished_at: createdAt,
+      failure: null,
+      finalization_errors: [],
+      grading_errors: [],
+      interface: 'mcp',
+      candidate: { kind: 'mcp-http', name: 'inventory' },
+      summary: {
+        passed: trialIds.length,
+        failed: 0,
+        ungradable: 0,
+        errors: 0,
+        not_graded: 0,
+        total: trialIds.length,
+        graded: trialIds.length,
+        pass_rate: 100,
+        coverage: 100,
+      },
+      coding_agents: [],
+      scenarios: [{ id: 'scenario-0', task: 'List items.' }],
+      trials: trialIds.map((trialId) => ({
+        trial_id: trialId,
+        attempt: 1,
+        scenario_id: 'scenario-0',
+        repetition: 1,
+        execution_status: 'completed',
+        coding_agent: 'codex',
+        model: 'model-a',
+        auth_method: 'api-key',
+        result: 'passed',
+        grade_status: 'available',
+        trace: { status: 'available', path: `traces/${trialId}.json` },
+        findings: [],
+        reviews: [],
+        limitations: [],
+        feedback: null,
+      })),
+    },
+    report: 'report.html',
+  });
+
+const traceFor = (evaluationId: string, executionId: string, trialId: string) =>
+  evaluationTraceArtifactSchema.parse({
+    ...traceExample,
+    evaluation_id: evaluationId,
+    execution_id: executionId,
+    trial_id: trialId,
+  });
+
+export interface FinishedRunInput {
+  /** A superuser pool, used to seed what the product controller does not create. */
+  admin: Database;
+  /** A pool as the `malm_controller` role, used for the real report actions. */
+  controller: Database;
+  /** Object storage that accepts PUT and GET, such as `startFakeS3`. */
+  store: ObjectStore;
+  bucket: string;
+  /** The tenant to create the run in; it is enrolled when missing. */
+  orgId: string;
+}
+
+/**
+ * Creates one execution with its trials, then drives it through the real report step:
+ * the controller claims the report, publishes the result pages, and commits a manifest built
+ * by the report step's own `buildReportManifest` from the real summary. Only the rendered
+ * output (HTML, results and traces) is a stub, written as valid artifacts.
+ */
+export const createFinishedRun = async ({
+  admin,
+  controller,
+  store,
+  bucket,
+  orgId,
+}: FinishedRunInput) => {
+  const evaluationId = randomUUID();
+  const executionId = randomUUID();
+  const requestId = randomUUID();
+  const controllerId = randomUUID();
+  const config = hostedEvalConfigSchema.parse({
+    ...fixtureConfig,
+    evaluation_id: evaluationId,
+    scenarios: fixtureConfig.scenarios.slice(0, 1),
+    settings: { repetitions: 1, concurrency: 1 },
+  });
+  const selection = sealTrialSelection(config);
+  const trials = trialSelectionBatch(executionId, config, {
+    manifest: selection,
+    offset: 0,
+    limit: 64,
+  });
+  const resources = executionResourcesFor(config, selection.count);
+  const scope = controllerActionClaimSchema.parse({
+    org_id: orgId,
+    evaluation_id: evaluationId,
+    execution_id: executionId,
+    request_id: requestId,
+    controller_id: controllerId,
+    action_revision: 1,
+  });
+  const work = {
+    action: 'execute' as const,
+    action_revision: 1,
+    request_id: requestId,
+    request_hash: canonicalJson(toJsonValue({ evaluation_id: evaluationId, request_id: requestId }))
+      .hash,
+    state: 'finished' as const,
+    requested_by: { kind: 'api-key', id: 'key_test' },
+    requested_at: createdAt,
+  };
+
+  // What the controller's earlier phases leave behind: a finished trials action and released attempts.
+  await enrollOrganization(admin, orgId);
+  await admin.execute(
+    sql`INSERT INTO malm.evaluations(id,org_id,config,inputs,created_by_kind,created_by_id)
+      VALUES (${evaluationId}::uuid,${orgId}::uuid,${JSON.stringify(config)}::jsonb,${JSON.stringify(manifest)}::jsonb,'api-key','key_test')`,
+  );
+  await admin.execute(sql`INSERT INTO malm.executions
+      (id,org_id,evaluation_id,config,inputs,selection,status,current_request_id,materialized_count,
+       is_materialized,created_by_kind,created_by_id,created_at,updated_at)
+      VALUES (${executionId}::uuid,${orgId}::uuid,${evaluationId}::uuid,${JSON.stringify(config)}::jsonb,
+        ${JSON.stringify(manifest)}::jsonb,
+        ${JSON.stringify({ manifest: toJsonValue(selection), trials })}::jsonb,
+        'completed',${requestId}::uuid,${selection.count},true,'api-key','key_test',${createdAt},${createdAt})`);
+  await admin.execute(sql`INSERT INTO malm.execution_requests
+      (id,execution_id,org_id,kind,request,resources,request_sha256,created_at)
+      VALUES (${requestId}::uuid,${executionId}::uuid,${orgId}::uuid,'submit',${JSON.stringify(work)}::jsonb,
+        ${JSON.stringify(resources)}::jsonb,${work.request_hash},${createdAt})`);
+  await admin.execute(sql`INSERT INTO malm.execution_states(execution_id,org_id,preparation,action)
+      VALUES (${executionId}::uuid,${orgId}::uuid,${JSON.stringify(toJsonValue(candidate))}::jsonb,${JSON.stringify(
+        controllerExecutionActionSchema.parse({
+          protocol: 'controller_execution_action_v1',
+          scope,
+          phase: 'trials',
+          state: 'finished',
+          artifact_sha256: 'c'.repeat(64),
+          resources,
+        }),
+      )}::jsonb)`);
+  for (const { trial_id, coding_agent_index, repetition } of trials) {
+    // A started trial carries the sealed capture its controller verified.
+    const capture = controllerTrialCheckpointSchema.parse({
+      protocol: 'trial_capture_v1',
+      schema_version: 1,
+      org_id: orgId,
+      evaluation_id: evaluationId,
+      execution_id: executionId,
+      trial_id,
+      attempt: 1,
+      request_id: requestId,
+      controller_id: controllerId,
+      action_revision: 1,
+      sequence: 1,
+      status: 'completed',
+      config_sha256: canonicalJson(toJsonValue(config)).hash,
+      input_sha256: manifest.sha256,
+      preparation_sha256: canonicalJson(toJsonValue(candidate)).hash,
+      release_hash: 'd'.repeat(64),
+      redaction_checked: true,
+      attempts: [
+        {
+          trial_id,
+          attempt: 1,
+          status: 'completed',
+          record: `trials/${trial_id}/attempts/1/trial.json`,
+          grade: null,
+        },
+      ],
+      files: [
+        { path: 'execution.json', bytes: 2, sha256: 'e'.repeat(64) },
+        { path: `trials/${trial_id}/attempts/1/trial.json`, bytes: 2, sha256: 'f'.repeat(64) },
+      ],
+    });
+    const sealed = canonicalJson(toJsonValue(capture));
+    const verified = {
+      key: trialCaptureKey(capture, sealed.hash),
+      bytes: sealed.bytes.length,
+      sha256: sealed.hash,
+    };
+    await admin.execute(sql`INSERT INTO malm.attempts
+        (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
+         repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at)
+        VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
+          0,${coding_agent_index},${repetition},'completed',true,${controllerId}::uuid,'released',
+          ${JSON.stringify(verified)}::jsonb,
+          ${JSON.stringify({
+            protocol: 'trial_capture_state_v1',
+            state: 'applied',
+            reserved_bytes: 0,
+            reserved_operations: 0,
+            manifest: capture,
+            sha256: sealed.hash,
+            completed: [],
+            active: null,
+            verified,
+            release_receipt_pending: false,
+          })}::jsonb,
+          ${JSON.stringify({ kind: 'fixture', id: trial_id, labels: {}, detail: null })}::jsonb,now())`);
+  }
+
+  // The real report step, up to the point where only rendering is left.
+  const action = await claimControllerReport(controller, scope);
+  await publishResultPages({
+    config: { S3_BUCKET: bucket },
+    pool: controller,
+    store,
+    action,
+    signal: noSignal,
+  });
+  const request = controllerReportRequestedSchema.parse({
+    scope,
+    artifact_sha256: action.artifact_sha256,
+    summary: await readControllerReportSummary(controller, scope),
+  });
+
+  // The rendered output: stub HTML plus valid results and trace artifacts, stored where the
+  // report step stores them.
+  const trialIds = trials.map((trial) => trial.trial_id);
+  const prefix = capturePrefix({
+    org_id: orgId,
+    evaluation_id: evaluationId,
+    id: executionId,
+  });
+  const put = async <Path extends string>(path: Path, value: unknown) => {
+    const bytes = asBytes(value);
+    const file = { path, bytes: bytes.length, sha256: sha256(bytes) };
+    const staging = `${prefix}/staging/report/${requestId}/${file.sha256}`;
+    const verified = { bytes: file.bytes, sha256: file.sha256 };
+    await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
+    await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...verified }, staging);
+    return file;
+  };
+  const results = await put('results.json', resultsFor(evaluationId, executionId, trialIds));
+  const traces = await Promise.all(
+    trialIds.map((trialId) =>
+      put(`traces/${trialId}.json`, traceFor(evaluationId, executionId, trialId)),
+    ),
+  );
+  const html = '<!doctype html><p>Finished run.</p>';
+  const built = buildReportManifest(request, { html, results, traces });
+
+  const body = canonicalJson(toJsonValue(built));
+  const reference = {
+    key: controllerReportKey(scope, body.hash, 'manifest'),
+    sha256: body.hash,
+    bytes: body.bytes.length,
+  };
+  await grantControllerReportTransfer(controller, scope, {
+    reference,
+    kind: 'manifest',
+    nextOrdinal: 0,
+    entries: 0,
+  });
+  await store.putJson(
+    { bucket, key: reference.key },
+    parseJson(Buffer.from(body.bytes).toString('utf8')),
+    { maxBytes: nativeCheckpointLimits.metadata },
+  );
+  await commitControllerReport(controller, scope, { manifest: built, reference });
+  return { orgId, evaluationId, executionId, requestId, trialIds, prefix, manifest: reference };
+};
