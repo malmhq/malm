@@ -48,6 +48,7 @@ BUILD_TTL_SEC = 3600
 BUILD_STEP_TIMEOUT_SEC = 1800
 READY_TIMEOUT_SEC = 60
 SNAPSHOT_TIMEOUT_SEC = 300
+SNAPSHOT_TTL_SEC = 24 * 3600  # a cached snapshot expires after a day; the next run rebuilds it
 REQUEST_TRIES = 4
 RETRY_MAX_SEC = 30
 MEMORY_SIZES_MIB = (2048, 4096, 8192, 16384)
@@ -338,7 +339,7 @@ class SlashInfraEnvironment(BaseEnvironment):
             await self._replay_dockerfile()
             # Another start may have captured the same name meanwhile: reuse that one.
             captured = await self._api.request(
-                'POST', f'/svms/{build["id"]}/snapshots', json={'name': name}, ok=(409,)
+                'POST', f'/svms/{build["id"]}/snapshots', json={'name': name, 'ttl_s': SNAPSHOT_TTL_SEC}, ok=(409,)
             )
             if captured.status_code == 409 and _error(captured)[0] != 'name_taken':
                 _fail(captured)
