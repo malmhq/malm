@@ -1,13 +1,15 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { analysisCheckpointSchema } from '@malm/eval-contracts';
+import { analysisCheckpointSchema, savedAnalysisSchema } from '@malm/eval-contracts';
 import { finishAnalysis, grantAnalysisTransfer } from '../controller.ts';
 import { analysisPreparationMessage } from '../selection.ts';
 import { analysisPrefix } from '../artifacts.ts';
 import { publishAnalysisOutput } from './output.ts';
 import type { AnalystResult } from './launch.ts';
 import { currentAnalysis, type AnalysisJob, type ObservedAnalysis } from './job.ts';
-import { InvariantError } from '@malm/contracts';
+import { InvariantError, parseJson } from '@malm/contracts';
+import { controllerLogger } from '../../../observability/logger.ts';
 
 type AnalysisManifest = z.infer<typeof analysisCheckpointSchema>;
 
@@ -55,9 +57,24 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
       grantAnalysisTransfer(job.pool, job.scope, { bytes, operations, publication: true }),
     signal: job.signal,
   });
+  // The analyst saved why it ended in error; keep that cause on the row and in the log.
+  const { message } = savedAnalysisSchema.parse(
+    parseJson(await readFile(join(output.directory, 'analysis.json'), 'utf8')),
+  );
+  if (manifest.status === 'error') {
+    controllerLogger.error({
+      event: 'controller_analysis',
+      state: 'failed',
+      message,
+      analysis_id: job.row.id,
+      execution_id: job.row.execution_id,
+      organization_id: job.row.org_id,
+    });
+  }
   await finishAnalysis(job.pool, job.scope, {
     status: observed.cancel_requested_at ? 'cancelled' : manifest.status,
     output: ref,
+    ...(message ? { message } : {}),
   });
 };
 
