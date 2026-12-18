@@ -1,6 +1,7 @@
 # Malm on Malm
 
-One eval in which Malm evaluates its own CLI. Claude Code runs the scenarios listed below: product
+One eval in which Malm evaluates its own CLI. Claude Code, Codex and OpenCode run the scenarios
+listed below: product
 scenarios, user stories, and questions about docs pages. Prompts are written the way a real user asks: they name a product and its website, say "Malm" or
 "the malm CLI", and never name the command to run. The trial pod has no Malm server, so the agent
 must find that out itself. Most scenarios grade the agent's answer, not a scratch file. The
@@ -48,10 +49,12 @@ both), so it runs only once that version is published.
 
 ## Run it
 
-With a local server (`malm server up`) and an Anthropic key:
+With a local server (`malm server up`) and plan logins:
 
 ```bash
-malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
+malm ai-providers add claude-plan
+malm ai-providers add chatgpt-plan
+malm ai-providers add opencode-go-plan
 malm eval setup --config tests/acceptance/malm-on-malm/eval.json
 malm eval execute --evaluation <eval-id>
 ```
