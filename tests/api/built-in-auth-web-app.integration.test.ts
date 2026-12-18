@@ -160,12 +160,17 @@ test.skipIf(!dbUrl)(
     );
     const fresh = [...jar.values()].join('; ');
     const me = await request('/v1/me', { cookie: fresh, origin: webAppOrigin });
+    const identity = accountIdentitySchema.parse(await me.json());
     expect({
       status: me.status,
-      actor: accountIdentitySchema.parse(await me.json()).actor.kind,
+      actor: identity.actor.kind,
+      role: identity.role,
+      member_role: identity.member_role,
     }).toStrictEqual({
       status: 200,
       actor: 'user',
+      role: 'org:admin',
+      member_role: 'owner',
     });
   },
 );

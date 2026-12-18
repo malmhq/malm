@@ -3,6 +3,7 @@ import type { ActorPrincipal } from '@malm/contracts';
 
 export type RequestPrincipal = ActorPrincipal & {
   oauth_role?: string;
+  member_role?: string;
 };
 
 /** Per-request state the listeners' hooks and routes share. */

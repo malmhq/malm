@@ -1,6 +1,5 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { z } from 'zod';
-import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, sameJson, toJsonValue } from '@malm/contracts';
 import type { checkpointFileSchema, workerCheckpointSchema } from '../checkpoint.schema.ts';
 import { workerRerunCheckpointSchema } from './checkpoint.schema.ts';
 import type { workerSavedCheckpointSchema } from './checkpoint.schema.ts';
@@ -76,7 +75,7 @@ const setUnlessDifferent = (
   file: z.infer<typeof checkpointFileSchema>,
 ) => {
   const previous = files.get(file.path);
-  if (previous && !isDeepStrictEqual(previous, file)) {
+  if (previous && !sameJson(previous, file)) {
     rejectRerun();
   }
   files.set(file.path, file);

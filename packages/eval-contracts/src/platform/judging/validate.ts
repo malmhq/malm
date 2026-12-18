@@ -1,9 +1,8 @@
 import type { z } from 'zod';
-import { isDeepStrictEqual } from 'node:util';
 import type { reviewWorkRequestSchema } from '../execution.schema.ts';
 import type { workerGradeCheckpointSchema } from '../grading/checkpoint.schema.ts';
 import type { workerSavedCheckpointSchema } from '../rerun/checkpoint.schema.ts';
-import { resourceIdSchema } from '@malm/contracts';
+import { sameJson, resourceIdSchema } from '@malm/contracts';
 
 type GradeManifest = z.infer<typeof workerGradeCheckpointSchema>;
 type SavedBaseline = z.infer<typeof workerSavedCheckpointSchema>;
@@ -90,10 +89,7 @@ const assertStateWritten = (attempt: Attempt, path: string, p: Projection): void
 };
 
 const assertStateUnchanged = (attempt: Attempt, before: Attempt, path: string): void => {
-  if (
-    attempt.judge_state?.path !== path &&
-    !isDeepStrictEqual(attempt.judge_state, before.judge_state)
-  ) {
+  if (attempt.judge_state?.path !== path && !sameJson(attempt.judge_state, before.judge_state)) {
     throw invalid();
   }
 };

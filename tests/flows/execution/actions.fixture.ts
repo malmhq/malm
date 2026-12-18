@@ -341,6 +341,7 @@ const fixtureWebApp = {
           actor: { kind: 'user' as const, id: 'user_test' },
           org_id: orgId,
           oauth_role: 'org:admin',
+          member_role: 'owner',
         })
       : Promise.reject(new Error('Unknown fixture session.')),
 };

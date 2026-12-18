@@ -49,7 +49,9 @@ type ServerOptions = {
    * access prefix is verified here.
    */
   builtInCli: {
-    verify: (token: string) => Promise<ActorPrincipal & { oauth_role: string }>;
+    verify: (
+      token: string,
+    ) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
     userIdentity: (userId: string) => Promise<{ email?: string }>;
     requireAdmin: (organizationId: string, userId: string) => Promise<void>;
   };
@@ -65,7 +67,7 @@ type ServerOptions = {
     verifySession: (
       headers: Headers,
       orgId: string | undefined,
-    ) => Promise<ActorPrincipal & { oauth_role: string }>;
+    ) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
   };
   /** Built-in organization API-key management. */
   builtInApiKeys: OrganizationApiKeys;

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@malm/contracts';
 import { z } from 'zod';
 import type { EvalAgent } from '../config/eval-config.schema.ts';
 import { codexVersion, claudeVersion, opencodeVersion } from '../config/agent-versions.ts';
@@ -14,8 +14,8 @@ export const analystSettings = (
   return {
     prompt: analystPrompt,
     schema,
-    sha256: createHash('sha256')
-      .update(
+    sha256: sha256(
+      new TextEncoder().encode(
         JSON.stringify({
           prompt: analystPrompt,
           schema,
@@ -25,7 +25,7 @@ export const analystSettings = (
             reviewer.kind
           ],
         }),
-      )
-      .digest('hex'),
+      ),
+    ),
   };
 };

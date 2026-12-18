@@ -27,7 +27,7 @@ test('CLI download rejects changed result bytes and leaves the bundle incomplete
     const selection = sealTrialSelection(config, [trial.trial_id]);
     const page = canonicalJson(
       toJsonValue({
-        ...controllerResultPageSchema.parse(parseJson(fixture.page.bytes.toString())),
+        ...controllerResultPageSchema.parse(parseJson(Buffer.from(fixture.page.bytes).toString())),
         selection_sha256: selection.sha256,
       }),
     );

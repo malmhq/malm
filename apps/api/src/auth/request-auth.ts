@@ -70,14 +70,14 @@ const sessionPrincipal = (
 export const authenticateRequests = (
   publicApi: FastifyInstance,
   verifiers: {
-    cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string }>;
+    cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
     key: (secret: string) => Promise<ActorPrincipal>;
     /** Set only with a web app origin: the browser session, checked against the organization in the URL. */
     session?: WebApp & {
       verify: (
         headers: Headers,
         orgId: string | undefined,
-      ) => Promise<ActorPrincipal & { oauth_role: string }>;
+      ) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
     };
   },
   context: RequestContext,

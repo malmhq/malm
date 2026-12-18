@@ -72,6 +72,7 @@ test.skipIf(!dbUrl)(
       org_id: organization.id,
       organization_name: organization.name,
       oauth_role: 'org:admin',
+      member_role: 'owner',
     });
 
     const rows = await db.execute<{
@@ -395,6 +396,7 @@ test.skipIf(!dbUrl)(
       org_id: organization.id,
       organization_name: organization.name,
       oauth_role: 'org:admin',
+      member_role: 'owner',
     });
   },
 );
@@ -462,6 +464,7 @@ test.skipIf(!dbUrl)('a removed membership stops verifying the CLI token', async 
     org_id: organization.id,
     organization_name: organization.name,
     oauth_role: 'org:admin',
+    member_role: 'owner',
   });
   await withoutOwnerGuard(
     sql`DELETE FROM auth.member WHERE user_id = ${user.user.id} AND organization_id = ${organization.id}`,

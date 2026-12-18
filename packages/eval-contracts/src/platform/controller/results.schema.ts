@@ -132,7 +132,7 @@ export const controllerExecutionCheckpointSchema = controllerExecutionSummarySch
     files: z.array(checkpointFileSchema.extend({ path: z.literal('report.html') })).length(1),
   })
   .refine((manifest) => {
-    const bytes = Buffer.from(manifest.inline_report_html);
+    const bytes = new TextEncoder().encode(manifest.inline_report_html);
     return (
       bytes.length <= 128 * 1024 &&
       manifest.files[0]?.bytes === bytes.length &&

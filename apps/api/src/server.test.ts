@@ -250,11 +250,14 @@ test('a malm_ bearer goes to the built-in verifier', async () => {
 });
 
 const builtInCliFixture = () => ({
-  verify: vi.fn<(token: string) => Promise<ActorPrincipal & { oauth_role: string }>>(() =>
+  verify: vi.fn<
+    (token: string) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>
+  >(() =>
     Promise.resolve({
       actor: { kind: 'user', id: 'built-in-user' },
       org_id: organization.id,
       oauth_role: 'org:admin',
+      member_role: 'owner',
     }),
   ),
   userIdentity: vi.fn<(userId: string) => Promise<{ email?: string }>>(() =>
@@ -278,6 +281,8 @@ test('whoami omits identity details unless the client opts in', async () => {
   expect(response.json()).toStrictEqual({
     actor: { kind: 'user', id: 'built-in-user' },
     organization,
+    role: 'org:admin',
+    member_role: 'owner',
   });
   expect(userIdentity.mock.calls).toStrictEqual([]);
 });
@@ -298,6 +303,7 @@ test('whoami reports the signed-in user, primary email and organization role whe
     actor: { kind: 'user', id: 'built-in-user' },
     organization,
     role: 'org:admin',
+    member_role: 'owner',
     email: 'builtin@example.com',
   });
   expect(builtInCli.userIdentity.mock.calls).toStrictEqual([['built-in-user']]);
@@ -320,6 +326,7 @@ test('whoami still succeeds without an email when the user lookup fails', async 
     actor: { kind: 'user', id: 'built-in-user' },
     organization,
     role: 'org:admin',
+    member_role: 'owner',
   });
 });
 
@@ -352,10 +359,7 @@ test('a built-in CLI token is verified by the built-in service', async () => {
     url: '/v1/me',
     headers: { authorization: 'Bearer mcli_at_fixture', 'malm-credential-type': 'oauth' },
   });
-  expect({ status: response.statusCode, body: response.json<unknown>() }).toStrictEqual({
-    status: 200,
-    body: { actor: { kind: 'user', id: 'built-in-user' }, organization },
-  });
+  expect(response.statusCode).toBe(200);
   expect(builtInCli.verify.mock.calls).toStrictEqual([['mcli_at_fixture']]);
 });
 

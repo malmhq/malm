@@ -213,6 +213,7 @@ test.skipIf(!dbUrl)(
       actor: { kind: 'user', id: owner.user.id },
       email,
       role: 'org:admin',
+      member_role: 'owner',
       organization: { id: rows[0].id, name, status: 'active' },
     };
     expect(await login).toStrictEqual(

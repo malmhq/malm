@@ -29,6 +29,12 @@ const isAdminRole = (role: string) =>
  */
 const oauthRole = (role: string) => (isAdminRole(role) ? 'org:admin' : 'org:member');
 
+/** The highest stored role: owner, then admin, then member (also for unexpected roles). */
+const storedRole = (role: string) => {
+  const parts = new Set(role.split(',').map((part) => part.trim()));
+  return (['owner', 'admin'] as const).find((name) => parts.has(name)) ?? 'member';
+};
+
 /** The principals the product API reads from built-in sessions and CLI tokens. */
 export const builtInPrincipals = ({
   database,
@@ -73,7 +79,7 @@ export const builtInPrincipals = ({
    */
   const verifyCliAccessToken = async (
     token: string,
-  ): Promise<ActorPrincipal & { oauth_role: string }> => {
+  ): Promise<ActorPrincipal & { oauth_role: string; member_role: string }> => {
     const principal = await cliTokens.verifyAccessToken(token);
     const organizationName = await relinkProductOrganization(principal.org_id);
     return {
@@ -81,19 +87,12 @@ export const builtInPrincipals = ({
       org_id: principal.org_id,
       ...(organizationName ? { organization_name: organizationName } : {}),
       oauth_role: oauthRole(principal.role),
+      member_role: storedRole(principal.role),
     };
   };
 
-  /**
-   * Principal for a browser session cookie on `/v1`. Like a CLI token, the
-   * membership and its role are read on every request, for the organization in
-   * the URL. Only a route without one (`/v1/me`) falls back to the session's
-   * active organization, and says to choose one when there is none.
-   */
-  const verifySession = async (
-    headers: Headers,
-    pathOrgId: string | undefined,
-  ): Promise<ActorPrincipal & { oauth_role: string }> => {
+  /** Browser session on `/v1`: membership is read per request for the URL's organization (`/v1/me`: the active one). */
+  const verifySession = async (headers: Headers, pathOrgId: string | undefined) => {
     const session = await getSession(headers);
     if (!session) {
       throw orgAuthRequired('Sign in to Malm.');
@@ -105,10 +104,11 @@ export const builtInPrincipals = ({
     const role = await requireMembership(database, session.user.id, orgId);
     const organizationName = await relinkProductOrganization(orgId);
     return {
-      actor: { kind: 'user', id: session.user.id },
+      actor: { kind: 'user' as const, id: session.user.id },
       org_id: orgId,
       ...(organizationName ? { organization_name: organizationName } : {}),
       oauth_role: oauthRole(role),
+      member_role: storedRole(role),
     };
   };
 
