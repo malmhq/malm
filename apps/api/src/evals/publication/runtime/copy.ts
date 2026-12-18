@@ -1,4 +1,3 @@
-import type { Readable } from 'node:stream';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ObjectStoreError } from '@malm/contracts';
@@ -42,28 +41,6 @@ const readPendingRows = async (operator: Database) =>
     ).rows,
   );
 
-/** Overwrite semantics on top of the store's create-only seal: a differing object is replaced. */
-const sealOver = async (
-  { store, publicationBucket }: Copier,
-  file: { key: string; bytes: number; sha256: string },
-  body: Readable,
-) => {
-  const staging = `${file.key.replace(/\/[^/]*$/u, '')}/staging/${file.sha256}`;
-  const target = { bucket: publicationBucket, ...file };
-  await store.writeStaging({ ...target, key: staging }, body);
-  try {
-    await store.seal(target, staging).catch(async (error: unknown) => {
-      if (!(error instanceof ObjectStoreError) || error.code !== 'object_conflict') {
-        throw error;
-      }
-      await store.deleteObjects({ bucket: publicationBucket, keys: [file.key] });
-      await store.seal(target, staging);
-    });
-  } finally {
-    await store.deleteStaging({ bucket: publicationBucket, key: staging });
-  }
-};
-
 /** Copy the run's stored results.json and traces/*.json; returns the run revision copied. */
 const copyRun = async (copier: Copier, row: PendingRow) => {
   const { store, apiPool, privateBucket } = copier;
@@ -88,9 +65,14 @@ const copyRun = async (copier: Copier, row: PendingRow) => {
   const prefix = `orgs/${row.org_id}/executions/${row.execution_id}`;
   // The first file is the report itself; only results and traces are public.
   for (const file of stored.manifest.files.slice(1)) {
-    await sealOver(
-      copier,
-      { key: `${prefix}/${file.path}`, bytes: file.bytes, sha256: file.sha256 },
+    // A rerun or a republish after a regrade replaces the previous copy.
+    await store.replace(
+      {
+        bucket: copier.publicationBucket,
+        key: `${prefix}/${file.path}`,
+        bytes: file.bytes,
+        sha256: file.sha256,
+      },
       await store.readVerified(
         {
           bucket: privateBucket,

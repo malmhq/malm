@@ -9,7 +9,7 @@ import type {
 } from './objects.schema.ts';
 import { createObjectContext } from './object-context.ts';
 import { readVerified, verify } from './object-reads.ts';
-import { seal, writeStaging } from './object-writes.ts';
+import { replace, seal, writeStaging } from './object-writes.ts';
 import { putJson, readJson, type JsonOptions } from './object-json.ts';
 export type { JsonOptions } from './object-json.ts';
 import { deleteObjects, deleteStaging, listPrefix } from './staged-objects.ts';
@@ -50,6 +50,8 @@ export const createObjectStore = (
       deleteStaging(context, input, caller),
     writeStaging: (input: Verified, source: Readable, signal?: AbortSignal) =>
       writeStaging(context, input, { source, signal }),
+    replace: (input: Verified, source: Readable, signal?: AbortSignal) =>
+      replace(context, input, { source, signal }),
     verify: (input: Verified, caller?: AbortSignal) => verify(context, input, { signal: caller }),
     seal: (input: Verified, stagingKey: string, signal?: AbortSignal) =>
       seal(context, input, { stagingKey, signal }),

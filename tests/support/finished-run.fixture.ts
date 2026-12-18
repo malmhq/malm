@@ -46,10 +46,14 @@ const noSignal = new AbortController().signal;
 const asBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
 /** The results document for one finished run: every trial passed, each with its trace. */
-const resultsFor = (evaluationId: string, executionId: string, trialIds: string[]) =>
-  evaluationResultsArtifactSchema.parse({
+const resultsFor = (
+  run: { evaluationId: string; executionId: string; trialIds: string[] },
+  generatedAt: string,
+) => {
+  const { evaluationId, executionId, trialIds } = run;
+  return evaluationResultsArtifactSchema.parse({
     schema_version: '0.4.0',
-    generated_at: createdAt,
+    generated_at: generatedAt,
     evaluation_id: evaluationId,
     execution: {
       execution_id: executionId,
@@ -95,6 +99,7 @@ const resultsFor = (evaluationId: string, executionId: string, trialIds: string[
     },
     report: 'report.html',
   });
+};
 
 const traceFor = (evaluationId: string, executionId: string, trialId: string) =>
   evaluationTraceArtifactSchema.parse({
@@ -114,6 +119,8 @@ export interface FinishedRunInput {
   bucket: string;
   /** The tenant to create the run in; it is enrolled when missing. */
   orgId: string;
+  /** Whether the trial captures passed redaction; defaults to true. */
+  redactionChecked?: boolean;
 }
 
 /**
@@ -128,6 +135,7 @@ export const createFinishedRun = async ({
   store,
   bucket,
   orgId,
+  redactionChecked = true,
 }: FinishedRunInput) => {
   const evaluationId = randomUUID();
   const executionId = randomUUID();
@@ -195,7 +203,7 @@ export const createFinishedRun = async ({
       )}::jsonb)`);
   for (const { trial_id, coding_agent_index, repetition } of trials) {
     // A started trial carries the sealed capture its controller verified.
-    const capture = controllerTrialCheckpointSchema.parse({
+    const valid = controllerTrialCheckpointSchema.parse({
       protocol: 'trial_capture_v1',
       schema_version: 1,
       org_id: orgId,
@@ -227,6 +235,7 @@ export const createFinishedRun = async ({
         { path: `trials/${trial_id}/attempts/1/trial.json`, bytes: 2, sha256: 'f'.repeat(64) },
       ],
     });
+    const capture = valid;
     const sealed = canonicalJson(toJsonValue(capture));
     const verified = {
       key: trialCaptureKey(capture, sealed.hash),
@@ -237,14 +246,16 @@ export const createFinishedRun = async ({
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
          repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at)
         VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
-          0,${coding_agent_index},${repetition},'completed',true,${controllerId}::uuid,'released',
-          ${JSON.stringify(verified)}::jsonb,
+          0,${coding_agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
+          ${redactionChecked ? JSON.stringify(verified) : null}::jsonb,
           ${JSON.stringify({
             protocol: 'trial_capture_state_v1',
             state: 'applied',
             reserved_bytes: 0,
             reserved_operations: 0,
-            manifest: capture,
+            // A capture schema only accepts a cleaned capture; a lost one (evidence never
+            // verified) is stored as the report reads it, so the run is not marked cleaned.
+            manifest: { ...capture, redaction_checked: redactionChecked },
             sha256: sealed.hash,
             completed: [],
             active: null,
@@ -254,64 +265,87 @@ export const createFinishedRun = async ({
           ${JSON.stringify({ kind: 'fixture', id: trial_id, labels: {}, detail: null })}::jsonb,now())`);
   }
 
-  // The real report step, up to the point where only rendering is left.
-  const action = await claimControllerReport(controller, scope);
-  await publishResultPages({
-    config: { S3_BUCKET: bucket },
-    pool: controller,
-    store,
-    action,
-    signal: noSignal,
-  });
-  const request = controllerReportRequestedSchema.parse({
-    scope,
-    artifact_sha256: action.artifact_sha256,
-    summary: await readControllerReportSummary(controller, scope),
-  });
-
-  // The rendered output: stub HTML plus valid results and trace artifacts, stored where the
-  // report step stores them.
   const trialIds = trials.map((trial) => trial.trial_id);
-  const prefix = capturePrefix({
-    org_id: orgId,
-    evaluation_id: evaluationId,
-    id: executionId,
-  });
-  const put = async <Path extends string>(path: Path, value: unknown) => {
-    const bytes = asBytes(value);
-    const file = { path, bytes: bytes.length, sha256: sha256(bytes) };
-    const staging = `${prefix}/staging/report/${requestId}/${file.sha256}`;
-    const verified = { bytes: file.bytes, sha256: file.sha256 };
-    await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
-    await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...verified }, staging);
-    return file;
-  };
-  const results = await put('results.json', resultsFor(evaluationId, executionId, trialIds));
-  const traces = await Promise.all(
-    trialIds.map((trialId) =>
-      put(`traces/${trialId}.json`, traceFor(evaluationId, executionId, trialId)),
-    ),
-  );
-  const html = '<!doctype html><p>Finished run.</p>';
-  const built = buildReportManifest(request, { html, results, traces });
+  const prefix = capturePrefix({ org_id: orgId, evaluation_id: evaluationId, id: executionId });
+  const report = async (generatedAt: string) => {
+    // The real report step, up to the point where only rendering is left.
+    const action = await claimControllerReport(controller, scope);
+    await publishResultPages({
+      config: { S3_BUCKET: bucket },
+      pool: controller,
+      store,
+      action,
+      signal: noSignal,
+    });
+    const request = controllerReportRequestedSchema.parse({
+      scope,
+      artifact_sha256: action.artifact_sha256,
+      summary: await readControllerReportSummary(controller, scope),
+    });
 
-  const body = canonicalJson(toJsonValue(built));
-  const reference = {
-    key: controllerReportKey(scope, body.hash, 'manifest'),
-    sha256: body.hash,
-    bytes: body.bytes.length,
+    // The rendered output: stub HTML plus valid results and trace artifacts, stored where the
+    // report step stores them.
+    const put = async <Path extends string>(path: Path, value: unknown) => {
+      const bytes = asBytes(value);
+      const file = { path, bytes: bytes.length, sha256: sha256(bytes) };
+      const staging = `${prefix}/staging/report/${requestId}/${file.sha256}`;
+      const verified = { bytes: file.bytes, sha256: file.sha256 };
+      await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
+      await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...verified }, staging);
+      return file;
+    };
+    const results = await put(
+      'results.json',
+      resultsFor({ evaluationId, executionId, trialIds }, generatedAt),
+    );
+    const traces = await Promise.all(
+      trialIds.map((trialId) =>
+        put(`traces/${trialId}.json`, traceFor(evaluationId, executionId, trialId)),
+      ),
+    );
+    const html = '<!doctype html><p>Finished run.</p>';
+    const built = buildReportManifest(request, { html, results, traces });
+
+    const body = canonicalJson(toJsonValue(built));
+    const reference = {
+      key: controllerReportKey(scope, body.hash, 'manifest'),
+      sha256: body.hash,
+      bytes: body.bytes.length,
+    };
+    await grantControllerReportTransfer(controller, scope, {
+      reference,
+      kind: 'manifest',
+      nextOrdinal: 0,
+      entries: 0,
+    });
+    await store.putJson(
+      { bucket, key: reference.key },
+      parseJson(Buffer.from(body.bytes).toString('utf8')),
+      { maxBytes: nativeCheckpointLimits.metadata },
+    );
+    await commitControllerReport(controller, scope, { manifest: built, reference });
+    return reference;
   };
-  await grantControllerReportTransfer(controller, scope, {
-    reference,
-    kind: 'manifest',
-    nextOrdinal: 0,
-    entries: 0,
-  });
-  await store.putJson(
-    { bucket, key: reference.key },
-    parseJson(Buffer.from(body.bytes).toString('utf8')),
-    { maxBytes: nativeCheckpointLimits.metadata },
-  );
-  await commitControllerReport(controller, scope, { manifest: built, reference });
-  return { orgId, evaluationId, executionId, requestId, trialIds, prefix, manifest: reference };
+  const manifestReference = await report(createdAt);
+  return {
+    orgId,
+    evaluationId,
+    executionId,
+    requestId,
+    trialIds,
+    prefix,
+    manifest: manifestReference,
+    /**
+     * A regrade: reopens the finished report and commits a second one through the same real
+     * report path, with new result content, so the run's `result_head` moves.
+     */
+    regrade: async () => {
+      await admin.execute(sql`UPDATE malm.execution_states SET action=jsonb_set(action,'{phase}','"trials"')
+        WHERE execution_id=${executionId}::uuid`);
+      await admin.execute(
+        sql`UPDATE malm.executions SET status='completed' WHERE id=${executionId}::uuid`,
+      );
+      return report('2026-11-02T00:00:00.000Z');
+    },
+  };
 };

@@ -100,7 +100,7 @@ export const usePublicationServer = () => {
   };
 
   /** A member of a fresh organization with an API key, and a finished run in it. */
-  const newRun = async () => {
+  const newRun = async (options: { redactionChecked?: boolean } = {}) => {
     const { auth, admin, controller, s3, origin } = server();
     const context = await auth.auth.$context;
     const user = await context.internalAdapter.createUser(
@@ -117,6 +117,7 @@ export const usePublicationServer = () => {
       store: s3.store,
       bucket: privateBucket,
       orgId: org.id,
+      ...options,
     });
     const base = `${origin}/v1/orgs/${org.id}/executions/${run.executionId}`;
     const member = { authorization: `Bearer ${key}` };
@@ -150,8 +151,12 @@ export const usePublicationServer = () => {
     );
   };
 
-  const publications = async () =>
-    (await server().admin.execute(sql`SELECT visibility,copy_state FROM malm.publications`)).rows;
+  const publications = async (executionId: string) =>
+    (
+      await server().admin.execute(
+        sql`SELECT visibility,copy_state FROM malm.publications WHERE execution_id=${executionId}::uuid`,
+      )
+    ).rows;
 
   return { newRun, publish, publications };
 };

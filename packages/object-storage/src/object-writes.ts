@@ -23,6 +23,9 @@ const uploadBody = (source: Readable, ref: Verified, signal: AbortSignal) => {
   return { body, aborted: controller.signal, failure };
 };
 
+/** A write creates its object unless it may overwrite one. */
+const createOnly = (overwrite?: boolean) => (overwrite ? {} : { IfNoneMatch: '*' });
+
 /** A conditional PUT lost to an existing object succeeds only when that object matches. */
 const verifyExisting = async (context: ObjectContext, ref: Verified, signal: AbortSignal) => {
   try {
@@ -41,7 +44,7 @@ const verifyExisting = async (context: ObjectContext, ref: Verified, signal: Abo
 const putUnobserved = async (
   context: ObjectContext,
   input: Verified,
-  options: { source: Readable; signal?: AbortSignal | undefined },
+  options: { source: Readable; signal?: AbortSignal | undefined; overwrite?: boolean },
 ) => {
   const { source } = options;
   const signal = scope(context, options.signal);
@@ -58,7 +61,7 @@ const putUnobserved = async (
         Key: ref.key,
         Body: upload.body,
         ContentLength: ref.bytes,
-        IfNoneMatch: '*',
+        ...createOnly(options.overwrite),
         ContentType: 'application/octet-stream',
       }),
       { abortSignal: AbortSignal.any([signal, upload.aborted]) },
@@ -84,11 +87,18 @@ const putUnobserved = async (
 export const put = (
   context: ObjectContext,
   input: Verified,
-  options: { source: Readable; signal?: AbortSignal | undefined },
+  options: { source: Readable; signal?: AbortSignal | undefined; overwrite?: boolean },
 ) =>
   context.observations
     ? context.observations.run('storage.put', () => putUnobserved(context, input, options))
     : putUnobserved(context, input, options);
+
+/** A verified write that replaces any object already at the key. */
+export const replace = (
+  context: ObjectContext,
+  input: Verified,
+  options: { source: Readable; signal?: AbortSignal | undefined },
+) => put(context, input, { ...options, overwrite: true });
 
 export const writeStaging = async (
   context: ObjectContext,
