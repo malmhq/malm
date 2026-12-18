@@ -22,11 +22,13 @@ import type { createCliTokens } from './cli-token.ts';
 import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
 import { invitationLifetimeSeconds } from './admin-shared.ts';
+import { invitationMail } from './invitation-mail.ts';
+import type { Mailer } from './mail.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
 import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
-import { authLogger } from './auth-logger.ts';
+import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
 import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
 
@@ -44,11 +46,13 @@ export type BuiltInAuthOptions = {
   baseUrl: string;
   /**
    * Receives password-reset tokens. Only the operator CLI sets it; without it the
-   * browser reset endpoint is disabled, because there is no mail transport.
+   * browser reset endpoint is disabled, because it would let anyone trigger mail.
    */
   resetPassword?: ResetPasswordDelivery;
   /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
   social?: SocialOptions;
+  /** Optional outgoing mail for invitations. The operator commands mail their own links. */
+  mail?: Mailer;
 };
 
 /**
@@ -65,6 +69,7 @@ export const authAdvanced = {
 const organizationPlugin = (
   database: AuthDatabase,
   linkOrganization: (organization: { id: string }) => Promise<void>,
+  sendInvitationEmail: (data: unknown) => Promise<void>,
 ) =>
   organization({
     // Only the operator CLI creates organizations. A public caller gets 403;
@@ -78,13 +83,13 @@ const organizationPlugin = (
     // The defaults plus `apiKey`: owners and admins manage organization keys.
     ac: organizationAccess,
     roles: organizationRoles,
-    // There is no mail transport. The hook exists but deliberately does
-    // nothing: it must never log the invitation or its link.
+    // With mail configured the hook emails the invitation; without it the hook does nothing.
+    // It must never log the invitation or its link.
     // The members page invites through Better Auth; the operator command applies
     // the same two rules: 48 hours, and a re-invite cancels the old link.
     invitationExpiresIn: invitationLifetimeSeconds,
     cancelPendingInvitationsOnReInvite: true,
-    sendInvitationEmail: () => Promise.resolve(),
+    sendInvitationEmail,
     schema: {
       organization: { fields: organizationFields },
       member: { fields: memberFields },
@@ -134,12 +139,13 @@ export const builtInAuthConfig = ({
 }) => {
   const social = socialAuthOptions(database, options.social);
   const hasProviders = socialProviderNames(options.social).length > 0;
+  const invitations = invitationMail(options.mail, options.baseUrl);
   return {
     appName: 'Malm',
     baseURL: options.baseUrl,
     secret: options.secret,
     telemetry: { enabled: false },
-    logger: authLogger,
+    ...errorHandling,
     advanced: authAdvanced,
     // The plugin's own exchange and approval endpoints mint a session token and
     // take no organization; `cli.ts` replaces them with org-bound CLI tokens.
@@ -209,7 +215,8 @@ export const builtInAuthConfig = ({
     ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),
     plugins: [
-      organizationPlugin(database, linkOrganization),
+      organizationPlugin(database, linkOrganization, invitations.send),
+      invitations.plugin,
       pendingInvitations({ database }),
       bearer(),
       deviceFlow(),

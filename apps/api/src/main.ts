@@ -3,6 +3,8 @@ import { openDatabase } from './database/client.ts';
 import { apiConfigSchema } from './config.schema.ts';
 import { errorCode } from '@malm/os-compat';
 import { createBuiltInAuth } from './auth/built-in/index.ts';
+import { apiMailer } from './auth/built-in/invitation-mail.ts';
+import { mailSettings } from './auth/built-in/mail.schema.ts';
 import { socialProviderNames } from './auth/built-in/social.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
 import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
@@ -25,12 +27,14 @@ const social = {
   signUpOpen: config.SIGN_UP_OPEN === '1',
 };
 const socialProviders = socialProviderNames(social);
+const smtp = mailSettings(config);
 const builtInAuth = await createBuiltInAuth({
   databaseUrl: config.AUTH_DATABASE_URL,
   databasePoolSize: config.DATABASE_POOL_SIZE,
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
   social,
+  ...(smtp ? { mail: apiMailer(smtp) } : {}),
 });
 const browserReport = reportBrowserAccess({
   baseUrl: config.BETTER_AUTH_URL,

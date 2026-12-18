@@ -2,13 +2,14 @@ import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
 import { membersScript } from './members-page-script.ts';
 import { inviteScript } from './members-invite-script.ts';
+import { rolesScript } from './members-roles-script.ts';
 import { type PageSocial, withOrganizationForm } from './social-page.ts';
 
 /**
  * The signed-in member view: the organizations the user belongs to, the active
  * one's members and its pending invitations. Owners and admins get Remove on the
- * rows the server allows, a form that creates an invitation link and Cancel on
- * pending invitations; members see the same list read-only. The page never
+ * rows the server allows, a role selector, a form that invites up to 20 people
+ * (emailing them when the server has mail) and Cancel on pending invitations; members see the same list read-only. The page never
  * decides authority alone: every action still runs the plugin's permission check.
  */
 const membersPage: HtmlPage = {
@@ -54,20 +55,19 @@ const membersPage: HtmlPage = {
         <div id="invite-wrap" hidden>
           <h3 id="invite-heading">Invite someone</h3>
           <form id="invite-form" method="post" aria-labelledby="invite-heading">
-            <label for="invite-email">Email</label>
-            <input id="invite-email" name="email" type="email" autocomplete="off" required />
-            <label for="invite-role">Role</label>
+            <label for="invite-emails">Emails</label>
+            <textarea id="invite-emails" name="emails" rows="3" autocomplete="off" required></textarea>
+            <p class="hint">One per line or separated by commas. Up to 20.</p>
+            <label for="invite-role">Role for everyone</label>
             <select id="invite-role" name="role">
               <option value="member">member</option>
               <option value="admin">admin</option>
             </select>
-            <button type="submit" id="invite-button">Create invitation link</button>
+            <button type="submit" id="invite-button">Invite</button>
           </form>
           <div id="invite-result" hidden>
-            <p class="hint">Copy this link and send it to the person. It works for 48 hours. This page does not show it again. Nothing is emailed.</p>
-            <label for="invite-link">Invitation link</label>
-            <input id="invite-link" type="text" readonly />
-            <button type="button" id="invite-copy" class="secondary">Copy</button>
+            <p class="hint">Links work for 48 hours. This page does not show them again.</p>
+            <ul id="invite-items"></ul>
           </div>
         </div>
         <div id="invitations-wrap" hidden>
@@ -76,7 +76,7 @@ const membersPage: HtmlPage = {
         </div>
         <button type="button" id="sign-out-button" class="secondary">Sign out</button>
       </section>`,
-  script: membersScript + '\n' + inviteScript,
+  script: [membersScript, inviteScript, rolesScript].join('\n'),
 };
 
 /** Shown once, after a person creates their organization on an open server. */

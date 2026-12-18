@@ -13,10 +13,24 @@ User-facing steps are in
 - **Accounts.** Password sign-in is invite-only. There is no password sign-up
   and no public organization creation (`index.ts`). The operator
   command in `admin.ts` (`pnpm --filter @malm/api auth:admin`) creates the first
-  admin and prints invitations, reset links and unlocks; there is no email.
-  Owners and admins also create invitation links on `/members`, through Better
-  Auth's `invite-member`; both paths share the 48-hour lifetime and replace an
-  earlier pending link for the same email.
+  admin and prints invitations, reset links and unlocks.
+  Owners and admins also invite up to 20 people at once on `/members`, one
+  Better Auth `invite-member` call each, and change roles with
+  `update-member-role` (Better Auth refuses an admin touching an owner; the
+  database trigger `auth.keep_one_owner()` refuses any change that would leave
+  an organization without an owner, even for two simultaneous requests, and the
+  API answers 409 `LAST_OWNER`); both paths share the 48-hour lifetime and
+  replace an earlier pending link for the same email.
+- **Email.** Optional, set by `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+  `SMTP_PASSWORD` and `SMTP_FROM` together (`mail.schema.ts`; a partial set stops
+  startup). `mail.ts` sends with Nodemailer: port 465 is implicit TLS, every
+  other port needs STARTTLS, and the password never goes out in clear text.
+  It fills Better Auth's `sendInvitationEmail` (`invitation-mail.ts`, which
+  adds `mail: "sent" | "failed"` to the `invite-member` response so the page
+  can say what happened). A failed send never loses the invitation, and only its
+  error code is logged. The operator `invite` and `reset-link` send their own
+  links too and print `mail`; the browser reset endpoint stays off. Without the
+  settings nothing is sent.
 - **Google and GitHub.** Optional, set by a client ID and secret pair each
   (`social.ts`, `config.schema.ts`); a half-set pair stops startup and with none
   set nothing changes. Only a provider-verified email is accepted. A provider

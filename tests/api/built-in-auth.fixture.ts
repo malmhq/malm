@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import type { z } from 'zod';
 import {
@@ -19,6 +19,7 @@ import {
   type SocialOptions,
   socialProviderNames,
 } from '../../apps/api/src/auth/built-in/social.ts';
+import type { Mailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
 import {
   dbUrl,
@@ -96,6 +97,13 @@ export const cookieHeader = (cookies: string[]) =>
   cookies.map((cookie) => cookie.split(';')[0]).join('; ');
 
 /** The sign-in limiter allows 3 requests per 10 s; tests clear it instead of sleeping. */
+/** Runs setup SQL that leaves an organization ownerless, which the owner trigger refuses otherwise. */
+export const withoutOwnerGuard = (statement: SQL) =>
+  fixture().db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+    await tx.execute(statement);
+  });
+
 export const resetRateLimits = async () => {
   const { db } = fixture();
   await db.execute(sql`DELETE FROM auth.rate_limit`);
@@ -374,7 +382,7 @@ const setRolePasswords = async (database: NonNullable<typeof db>) => {
 };
 
 /** Starts the isolated database and servers the built-in auth suites share. */
-export const useBuiltInAuthServer = (options: { social?: SocialOptions } = {}) => {
+export const useBuiltInAuthServer = (options: { social?: SocialOptions; mail?: Mailer } = {}) => {
   beforeAll(async () => {
     if (!dbUrl) {
       return;
@@ -395,6 +403,7 @@ export const useBuiltInAuthServer = (options: { social?: SocialOptions } = {}) =
       secret,
       baseUrl,
       ...(options.social ? { social: options.social } : {}),
+      ...(options.mail ? { mail: options.mail } : {}),
     });
     const providers = socialProviderNames(options.social);
     servers = await buildServers({

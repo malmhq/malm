@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sandboxProviderSchema } from '@malm/contracts';
 import { cliVersionSchema } from './cli-version.schema.ts';
 import { blankIsUnset, databasePoolSize } from './env.schema.ts';
+import { checkSmtp, smtpShape } from './auth/built-in/mail.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
   ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
@@ -40,6 +41,8 @@ export const apiConfigShape = z.object({
   GITHUB_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
   /** 1 lets a new Google or GitHub user without an invitation sign up and create one organization. */
   SIGN_UP_OPEN: z.enum(['0', '1']).default('0'),
+  /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */
+  ...smtpShape,
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
   /** Comma-separated sandbox providers this server does not offer; empty offers all. */
   REFUSED_SANDBOX_PROVIDERS: z.preprocess(
@@ -81,6 +84,7 @@ export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
       message: 'SECRET_OAUTH_REDIRECT_URI may use http only on the local server.',
     });
   }
+  checkSmtp(config, context);
   for (const provider of ['GOOGLE', 'GITHUB'] as const) {
     const id = config[`${provider}_CLIENT_ID`];
     const secret = config[`${provider}_CLIENT_SECRET`];

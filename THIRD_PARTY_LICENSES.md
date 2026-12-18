@@ -178,6 +178,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | module-details-from-path | 1.0.4 | MIT |
 | apps/api/deployment | ms | 2.1.3 | MIT |
 | apps/api/deployment | nanostores | 1.5.5 | MIT |
+| apps/api/deployment | nodemailer | 10.6.7 | MIT-0 |
 | apps/api/deployment | oauth4webapi | 3.8.9 | MIT |
 | apps/api/deployment | on-exit-leak-free | 2.1.2 | MIT |
 | apps/api/deployment | pg | 8.23.1 | MIT |
@@ -537,6 +538,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | nanostores | 1.5.5 | MIT |
 | pnpm workspace | node-addon-api | 8.9.2 | MIT |
 | pnpm workspace | node-gyp-build | 4.8.4 | MIT |
+| pnpm workspace | nodemailer | 10.6.7 | MIT-0 |
 | pnpm workspace | oauth4webapi | 3.8.9 | MIT |
 | pnpm workspace | obug | 3.0.0 | MIT |
 | pnpm workspace | on-exit-leak-free | 2.1.2 | MIT |
@@ -583,7 +585,6 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | set-cookie-parser | 3.2.1 | MIT |
 | pnpm workspace | sonic-boom | 4.2.1 | MIT |
 | pnpm workspace | source-map | 0.6.1 | BSD-3-Clause |
-| pnpm workspace | source-map-js | 1.2.2 | BSD-3-Clause |
 | pnpm workspace | source-map-js | 1.3.0 | BSD-3-Clause |
 | pnpm workspace | source-map-support | 0.5.21 | MIT |
 | pnpm workspace | split2 | 4.2.0 | ISC |

@@ -169,6 +169,13 @@
       "when": 1797545865698,
       "tag": "0023_brave_norman_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797551938610,
+      "tag": "0024_keep_one_owner",
+      "breakpoints": true
     }
   ]
 }

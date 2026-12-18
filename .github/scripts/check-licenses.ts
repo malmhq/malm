@@ -65,7 +65,12 @@ const manual: Manual[] = [
 
 // Decided exceptions, keyed `source:name@version` so a new version is decided again.
 // Each value names who decided and where.
-const exceptions = new Map<string, string>();
+const exceptions = new Map<string, string>([
+  ...['apps/api/deployment', 'pnpm workspace'].map((source): [string, string] => [
+    `${source}:nodemailer@10.6.7`,
+    'Maintainer decision, pull request #592: MIT-0 is MIT without the attribution notice; Nodemailer sends the optional invitation email.',
+  ]),
+]);
 
 const isAllowed = (expression: string): boolean => {
   // shortcut: no SPDX precedence parser; an expression mixing AND and OR needs a decision instead.

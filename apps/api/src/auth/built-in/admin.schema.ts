@@ -1,11 +1,15 @@
 import { z } from 'zod';
+import { checkSmtp, smtpShape } from './mail.schema.ts';
 
-/** The three settings the operator entrypoint requires; no other API config. */
-export const authAdminConfigSchema = z.object({
-  AUTH_DATABASE_URL: z.url(),
-  BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.url(),
-});
+/** The three settings the operator entrypoint requires, plus the optional mail settings. */
+export const authAdminConfigSchema = z
+  .object({
+    AUTH_DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_URL: z.url(),
+    ...smtpShape,
+  })
+  .superRefine(checkSmtp);
 
 export const operatorEmailSchema = z.email();
 /** An organization reference is either its UUID id or its slug. */

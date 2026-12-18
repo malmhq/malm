@@ -57,7 +57,7 @@ const pageStyle = `
       .hint { font-size: 0.875rem; }
       form { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
       label { font-weight: 600; }
-      input, select {
+      input, select, textarea {
         width: 100%;
         padding: 0.625rem 0.75rem;
         border: 1px solid #8a909c;
@@ -82,7 +82,7 @@ const pageStyle = `
         color: #16181d;
       }
       button:disabled { opacity: 0.55; cursor: not-allowed; }
-      input:focus-visible, select:focus-visible, button:focus-visible {
+      input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
         outline: 3px solid #1f4fd1;
         outline-offset: 2px;
       }
