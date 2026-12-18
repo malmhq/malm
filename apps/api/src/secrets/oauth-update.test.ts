@@ -5,6 +5,8 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import Fastify, { type FastifyRequest } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { serializerCompiler, validatorCompiler } from '../openapi/openapi.ts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { secretCipher, readCredentialsPayload } from './encryption.ts';
 import { secretRoutes } from './routes.ts';
@@ -106,7 +108,10 @@ const fixture = (race?: 'state' | 'replacement' | 'database') => {
     return Promise.resolve({ rows: [[id]] });
   });
   Object.defineProperty(pool.$client, 'query', { value: query });
-  const api = Fastify();
+  const api = Fastify()
+    .setValidatorCompiler(validatorCompiler)
+    .setSerializerCompiler(serializerCompiler)
+    .withTypeProvider<ZodTypeProvider>();
   const errors: Error[] = [];
   api.addHook('onError', async (_request, _reply, error) => {
     errors.push(error);

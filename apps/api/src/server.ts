@@ -1,7 +1,14 @@
 import Fastify, { LogController } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { ActorPrincipal, SandboxProvider } from '@malm/contracts';
 import type { Database } from './database/connection.ts';
-import type { FastifyInstance, FastifyRequest, FastifyServerOptions } from 'fastify';
+import type { FastifyRequest, FastifyServerOptions } from 'fastify';
+import {
+  registerOpenApi,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodApp,
+} from './openapi/openapi.ts';
 import { checkRuntimeRole } from './database/client.ts';
 import { internalRoutes } from './operations/internal-routes.ts';
 import type { RequestContext } from './request-handling/request-context.ts';
@@ -85,7 +92,7 @@ type ServerOptions = {
 };
 
 const storageRoutes = (
-  publicApi: FastifyInstance,
+  publicApi: ZodApp,
   options: ServerOptions,
   routes: {
     withTenant: ReturnType<typeof tenantScope>;
@@ -146,7 +153,7 @@ const storageRoutes = (
 };
 
 const publicAuthentication = (
-  publicApi: FastifyInstance,
+  publicApi: ZodApp,
   options: ServerOptions & { cliVersionGate: ReturnType<typeof minimumCliVersionGate> },
   context: RequestContext,
 ) => {
@@ -177,7 +184,7 @@ export const buildServers = async (options: ServerOptions) => {
   const telemetry = options.telemetry ?? createTelemetry();
   const context: RequestContext = { started: new WeakMap(), principals: new WeakMap() };
   const { principals } = context;
-  const makeServer = (listener: 'public' | 'private') => {
+  const makeServer = async (listener: 'public' | 'private') => {
     const app = Fastify({
       requestTimeout: 0,
       routerOptions: { maxParamLength: 128 },
@@ -188,15 +195,20 @@ export const buildServers = async (options: ServerOptions) => {
       }),
       trustProxy: listener === 'public' && (options.trustedProxy ?? false),
     });
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    if (listener === 'public') {
+      await registerOpenApi(app);
+    }
     app.addHook('onRoute', (route) => {
       assertRouteAccess(listener, route);
     });
     app.setErrorHandler(apiErrorHandler(context));
     observeRequests(app, context);
-    return app;
+    return app.withTypeProvider<ZodTypeProvider>();
   };
-  const publicApi = makeServer('public');
-  const privateApi = makeServer('private');
+  const publicApi = await makeServer('public');
+  const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth);
   const withTenant = tenantScope(options.pool, context);

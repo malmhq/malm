@@ -1,5 +1,10 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { apiKeyCreateSchema, apiKeyParamsSchema } from '@malm/contracts';
+import type { FastifyRequest } from 'fastify';
+import {
+  apiKeyCreateSchema,
+  apiKeyCreatedSchema,
+  apiKeyListSchema,
+  apiKeyParamsSchema,
+} from '@malm/contracts';
 import type {
   Actor,
   ActorPrincipal,
@@ -8,6 +13,8 @@ import type {
   Organization,
 } from '@malm/contracts';
 import type { Transaction } from '../../database/connection.ts';
+import type { ZodApp } from '../../openapi/openapi.ts';
+import { emptyResponseSchema } from '../../openapi/openapi.schema.ts';
 import { orgAdminRequired } from '../auth-errors.ts';
 
 /** The request principal fields the guard needs to tell a user from a key. */
@@ -29,7 +36,7 @@ export type OrganizationApiKeys = {
  * key principal carries no `oauth_role`, so it cannot mint or revoke keys.
  */
 export const organizationApiKeyRoutes = (
-  api: FastifyInstance,
+  api: ZodApp,
   options: {
     withTenant: <T>(
       request: FastifyRequest,
@@ -54,23 +61,46 @@ export const organizationApiKeyRoutes = (
     return principal.actor.id;
   };
 
-  api.post(root, { config: { access: 'organization_admin' } }, async (request, reply) => {
-    const userId = requireBuiltInAdmin(request);
-    const input = apiKeyCreateSchema.parse(request.body);
-    const created = await withTenant(request, (_client, org) =>
-      manage.create(org.id, userId, input.name),
-    );
-    return reply.code(201).send(created);
-  });
+  api.post(
+    root,
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Create an organization API key.',
+        body: apiKeyCreateSchema,
+        response: { 201: apiKeyCreatedSchema },
+      },
+    },
+    async (request, reply) => {
+      const userId = requireBuiltInAdmin(request);
+      const created = await withTenant(request, (_client, org) =>
+        manage.create(org.id, userId, request.body.name),
+      );
+      return reply.code(201).send(created);
+    },
+  );
 
-  api.get(root, { config: { access: 'organization_admin' } }, async (request) => {
-    requireBuiltInAdmin(request);
-    return withTenant(request, (_client, org) => manage.list(org.id));
-  });
+  api.get(
+    root,
+    {
+      config: { access: 'organization_admin' },
+      schema: { summary: 'List organization API keys.', response: { 200: apiKeyListSchema } },
+    },
+    async (request) => {
+      requireBuiltInAdmin(request);
+      return withTenant(request, (_client, org) => manage.list(org.id));
+    },
+  );
 
   api.delete(
     `${root}/:keyId`,
-    { config: { access: 'organization_admin' } },
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Revoke an organization API key.',
+        response: { 204: emptyResponseSchema },
+      },
+    },
     async (request, reply) => {
       requireBuiltInAdmin(request);
       const { keyId } = apiKeyParamsSchema.parse(request.params);

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { ZodApp } from '../../../openapi/openapi.ts';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError, ObjectStoreError, objectChunkSchema } from '@malm/contracts';
@@ -7,7 +8,9 @@ import {
   evaluationResultsArtifactSchema,
   evaluationTraceArtifactSchema,
   executionResultsParamsSchema,
+  executionResultsResponseSchema,
   executionTraceParamsSchema,
+  executionTraceResponseSchema,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import { publicExecutionCopyRowSchema } from './run-results.schema.ts';
@@ -140,13 +143,27 @@ const publicDocument = async ({ options, signal, target }: Read) => {
 };
 
 const route = (
-  api: FastifyInstance,
+  api: ZodApp,
   options: ExecutionResultsOptions,
-  { path, load }: { path: string; load: (request: FastifyRequest) => Read['target'] },
+  {
+    path,
+    summary,
+    response,
+    load,
+  }: {
+    path: string;
+    summary: string;
+    response: z.ZodType;
+    load: (request: FastifyRequest) => Read['target'];
+  },
 ) => {
   api.get(
     path,
-    { exposeHeadRoute: false, config: { access: 'public_run' } },
+    {
+      exposeHeadRoute: false,
+      config: { access: 'public_run' },
+      schema: { summary, response: { 200: response } },
+    },
     async (request, reply) => {
       // Headers go on before any await so an error reply is not cacheable either.
       reply
@@ -170,9 +187,12 @@ const route = (
   );
 };
 
-export const runResultsRoutes = (api: FastifyInstance, options: ExecutionResultsOptions) => {
+export const runResultsRoutes = (api: ZodApp, options: ExecutionResultsOptions) => {
   route(api, options, {
     path: runResultsApiPath,
+    summary:
+      "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy.",
+    response: executionResultsResponseSchema,
     load: (request) => ({
       ...executionResultsParamsSchema.parse(request.params),
       document: {
@@ -187,6 +207,9 @@ export const runResultsRoutes = (api: FastifyInstance, options: ExecutionResults
   });
   route(api, options, {
     path: runTraceApiPath,
+    summary:
+      "Read one trial's trace. A member of the organization reads the stored file; anyone else reads the public copy.",
+    response: executionTraceResponseSchema,
     load: (request) => {
       const { trialId, ...ids } = executionTraceParamsSchema.parse(request.params);
       return {

@@ -49,10 +49,13 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 ## OpenAPI description
 
 [`docs/site/reference/openapi.json`](../site/reference/openapi.json) describes
-every `/v1` route. It is generated from the Zod schemas by
-`apps/api/src/openapi`; after changing a route, run
-`OPENAPI_WRITE=1 pnpm exec vitest run apps/api/src/openapi` to rewrite it. The
-test fails when a route is missing from the table or the file is stale.
+every `/v1` route. Each route declares its summary and Zod schemas in its
+`schema` option; `fastify-type-provider-zod` validates requests with them and
+`@fastify/swagger` generates the document (`apps/api/src/openapi`). After
+changing a route, run
+`OPENAPI_WRITE=1 pnpm exec vitest run apps/api/src/openapi` to rewrite the file.
+The test fails when the file is stale. Mintlify builds the API reference pages
+from it.
 
 ## Starting an execution
 
