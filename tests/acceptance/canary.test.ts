@@ -114,6 +114,8 @@ test('the malm-on-malm eval runs Claude Code on the published CLI', async () => 
       'secrets-for-mcp-api-key',
       'troubleshoot-origin-required',
       'choose-sandbox',
+      'share-run-publicly',
+      'public-vs-private-runs',
     ],
   });
   // The docs own the setup prompt; the eval must paste it word for word.
