@@ -11,7 +11,6 @@
     "src/agents/codex/mcp-readiness.ts",
     "src/evidence/cli-recorder/cli-recorder.ts",
     "src/execution/proxies/http-mcp-forwarder.ts",
-    "src/execution/proxies/mcp-forwarder.ts",
     "src/preparation/interfaces/mcp-readiness/inspect-http.ts",
     "src/preparation/interfaces/mcp-readiness/inspect-stdio.ts",
     "src/results/html/report.ts",

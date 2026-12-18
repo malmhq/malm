@@ -15,18 +15,6 @@ vi.doMock('../runtime-file.ts', () => ({
 }));
 const { writeJobConfig } = await import('./harbor/write-job-config.ts');
 
-/** The docker environment a direct run writes, refused if it claims a provider. */
-const directDockerEnvironment = (job: ReturnType<typeof harborEvaluationJobSchema.parse>) => {
-  const environment = job.environment;
-  if (!('type' in environment) || environment.type !== 'docker' || !environment.kwargs) {
-    throw new Error('The direct execution writes a docker job.');
-  }
-  if ('malm_provider' in environment.kwargs) {
-    throw new Error('A direct docker run never claims a provider.');
-  }
-  return environment.kwargs;
-};
-
 test('all agents use native provider configuration', () => {
   expect(evalConfigSchema.parse(config)).toStrictEqual(config);
   for (const kind of ['claude', 'codex', 'opencode'] as const) {
@@ -77,13 +65,6 @@ test('direct execution omits the model sidecar but retains MCP-only authenticati
         JSON.parse(await readFile(join(directory, 'harbor-job.json'), 'utf8')),
       );
       expect(Object.keys(compose.services)).toStrictEqual(['main']);
-      if (authenticated) {
-        expect(directDockerEnvironment(job).malm_mcp_route).toStrictEqual({
-          url: candidate.url,
-          header: 'Authorization',
-          key_env: 'CRM_KEY',
-        });
-      }
       expect(job.agents.map((agent) => agent.kwargs['direct_credential'])).toStrictEqual([
         { source: 'FIRST_KEY', target: 'OPENAI_API_KEY' },
         { source: 'SECOND_KEY', target: 'ANTHROPIC_API_KEY' },

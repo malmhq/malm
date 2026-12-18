@@ -63,7 +63,7 @@ const taskToml = ({
   );
   const httpMcp =
     candidate.kind === 'mcp-http'
-      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.auth ? 'http://127.0.0.1:8788/mcp' : candidate.url)}\n`
+      ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.url)}\n`
       : '';
   const providerEnvironment = providerEnvironmentToml(provider, environmentNames);
   return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;

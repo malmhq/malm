@@ -158,7 +158,6 @@ const dockerJobEnvironment = (
   shape: {
     profile: TaskEnforcement | undefined;
     securityProfile: SecurityProfile;
-    mcpRoute: MccpRoute | undefined;
   },
 ) => {
   return {
@@ -171,12 +170,7 @@ const dockerJobEnvironment = (
       ...(shape.profile
         ? { malm_task_enforcement: shape.profile, malm_security_profile: shape.securityProfile }
         : {}),
-      ...(input.candidate.kind === 'mcp-http'
-        ? {
-            malm_http_probe: shape.mcpRoute ? 'http://127.0.0.1:8788/mcp' : input.candidate.url,
-          }
-        : {}),
-      ...(shape.mcpRoute ? { malm_mcp_route: shape.mcpRoute } : {}),
+      ...(input.candidate.kind === 'mcp-http' ? { malm_http_probe: input.candidate.url } : {}),
       ...(input.candidate.kind === 'mcp-stdio'
         ? {
             malm_stdio_probe: {
@@ -202,8 +196,6 @@ const jobEnvironment = (
   shape: {
     profile: TaskEnforcement | undefined;
     securityProfile: SecurityProfile;
-    mcpRoute: MccpRoute | undefined;
-    environment: Record<string, string>;
   },
 ) => {
   if (providerJob(input)) {
@@ -316,7 +308,7 @@ export const writeJobConfig = async (input: WriteJobInput): Promise<void> => {
     n_concurrent_trials: input.concurrency ?? input.config.settings.concurrency,
     quiet: true,
     retry: { max_retries: 0 },
-    environment: jobEnvironment(input, { profile, securityProfile, mcpRoute, environment }),
+    environment: jobEnvironment(input, { profile, securityProfile }),
     verifier: { disable: true },
     agents: agents.map(({ agent }) => agent),
     tasks: input.taskDirectories.map((path) => ({ path })),

@@ -47,16 +47,6 @@ export const evalMcpForwarderComposeSchema = z
     services: z
       .object({
         main: z.union([main, boundedMain]),
-        'mcp-forwarder': z
-          .object({
-            labels,
-            image: text,
-            command: z.tuple([z.literal('node'), z.literal('/malm/mcp-forwarder.mjs')]),
-            volumes: z.array(text).min(1),
-            environment: z.object({ MALM_MCP_ROUTE: text }).catchall(text),
-          })
-          .strict()
-          .optional(),
       })
       .strict(),
   })

@@ -147,7 +147,6 @@ for (const file of [
   'agents/codex/mcp-readiness',
   'execution/secrets/files',
   'execution/proxies/http-mcp-forwarder',
-  'execution/proxies/mcp-forwarder',
   'preparation/interfaces/mcp-readiness/inspect-http',
   'preparation/interfaces/mcp-readiness/inspect-stdio',
   'preparation/projects/snapshot-public-git-main',

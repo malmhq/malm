@@ -67,12 +67,6 @@ export const executionFailures = {
     message: `Scenario ${scenarioId}: preparation inputs could not be read (${code}). Check preparation.directory/script relative to eval.json and their read permissions. No script was executed.`,
     hint: 'Check preparation.directory/script relative to eval.json and their read permissions.',
   }),
-  mcpRouteMissing: {
-    code: 'EVAL_MCP_ROUTE_MISSING',
-    stage: 'execution',
-    message: 'No MCP route configured.',
-    hint: 'Configure the MCP route for this forwarder, then start a new execution.',
-  } satisfies FailureDetail,
   providerAssignmentOversized: {
     code: 'EVAL_PROVIDER_ASSIGNMENT_OVERSIZED',
     stage: 'execution',

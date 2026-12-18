@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { httpMcpForwarderSchema } from '../../proxies/http-mcp-forwarder-route.schema.ts';
 import {
   taskEnforcementSchema,
   providerSandboxSettingsSchema,
@@ -41,7 +40,6 @@ export const harborEvaluationJobSchema = z
               malm_task_enforcement: taskEnforcementSchema.optional(),
               malm_security_profile: nativeSecurityProfileSchema.optional(),
               malm_http_probe: z.url().optional(),
-              malm_mcp_route: httpMcpForwarderSchema.optional(),
               malm_stdio_probe: z
                 .strictObject({ command: text, args: z.array(z.string()) })
                 .optional(),
