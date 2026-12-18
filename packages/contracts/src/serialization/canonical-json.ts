@@ -1,10 +1,13 @@
+import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import canonicalizePackage from 'canonicalize';
 import type { z } from 'zod';
 import { ApiError } from '../platform/api-error.ts';
-import { sha256 } from './sha256.ts';
 import type { canonicalJsonSchema, runtimeValueSchema } from './canonical-json.schema.ts';
 import {
   canonicalizerSchema,
+  unknownListSchema,
+  unknownRecordSchema,
   jsonInputSchema,
   jsonObjectSchema,
   jsonValueSchema,
@@ -55,12 +58,42 @@ export function canonicalJson(value: JsonValue): CanonicalJson {
   return { bytes, hash: sha256(bytes) };
 }
 
-/** Whether two loose values canonicalize to the same JSON; `undefined` equals only `undefined`. */
-export function sameJson(left: JsonInput, right: JsonInput): boolean {
-  if (left === undefined || right === undefined) {
-    return left === right;
+function sameList(left: unknown, right: unknown): boolean | undefined {
+  const leftList = unknownListSchema.safeParse(left);
+  const rightList = unknownListSchema.safeParse(right);
+  if (!leftList.success && !rightList.success) {
+    return undefined;
   }
-  return canonicalJson(toJsonValue(left)).hash === canonicalJson(toJsonValue(right)).hash;
+  return (
+    leftList.success &&
+    rightList.success &&
+    leftList.data.length === rightList.data.length &&
+    leftList.data.every((item, index) => sameJson(item, rightList.data[index]))
+  );
+}
+
+function sameRecord(left: unknown, right: unknown): boolean {
+  const leftRecord = unknownRecordSchema.safeParse(left);
+  const rightRecord = unknownRecordSchema.safeParse(right);
+  return (
+    leftRecord.success &&
+    rightRecord.success &&
+    Object.keys(leftRecord.data).length === Object.keys(rightRecord.data).length &&
+    Object.entries(leftRecord.data).every(
+      ([key, value]) =>
+        Object.hasOwn(rightRecord.data, key) && sameJson(value, rightRecord.data[key]),
+    )
+  );
+}
+
+/** Whether two values are deeply equal, like `isDeepStrictEqual`: key order is ignored, `{a: undefined}` differs from `{}`, arrays differ from objects. */
+export function sameJson(left: unknown, right: unknown): boolean {
+  return Object.is(left, right) || (sameList(left, right) ?? sameRecord(left, right));
+}
+
+/** Lowercase hex SHA-256 of the given bytes. */
+export function sha256(bytes: Uint8Array): string {
+  return bytesToHex(nobleSha256(bytes));
 }
 
 /** Parse text as JSON, rejecting anything that is not a JSON value. */

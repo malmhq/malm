@@ -1,6 +1,5 @@
 export * from './serialization/canonical-json.schema.ts';
 export * from './serialization/canonical-json.ts';
-export * from './serialization/sha256.ts';
 export * from './observability/trace-context.schema.ts';
 export * from './ids.schema.ts';
 export * from './ids.ts';

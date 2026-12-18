@@ -95,3 +95,7 @@ export const canonicalizerSchema = z.function({
   input: z.tuple([z.json()]),
   output: canonicalizedJsonSchema,
 });
+
+/** Narrowing schemas for the structural comparison in `sameJson`. */
+export const unknownListSchema = z.array(z.unknown());
+export const unknownRecordSchema = z.record(z.string(), z.unknown());

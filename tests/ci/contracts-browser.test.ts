@@ -28,6 +28,8 @@ test('sha256 matches node:crypto across padding boundaries', () => {
 test('sameJson treats undefined as equal only to undefined', () => {
   expect(sameJson(undefined, undefined)).toBe(true);
   expect(sameJson(undefined, [])).toBe(false);
+  expect(sameJson({ a: undefined }, {})).toBe(false);
+  expect(sameJson([], {})).toBe(false);
   expect(sameJson({ a: [1], b: 'x' }, { b: 'x', a: [1] })).toBe(true);
   expect(sameJson([1, 2], [1, 2, 3])).toBe(false);
 });
