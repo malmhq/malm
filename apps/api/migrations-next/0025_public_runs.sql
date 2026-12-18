@@ -8,7 +8,6 @@ ALTER TABLE "malm"."publications" DROP CONSTRAINT "publications_org_id_evaluatio
 ALTER TABLE "malm"."publications" DROP CONSTRAINT "publications_org_id_execution_subject_id_fkey";
 --> statement-breakpoint
 DROP INDEX "malm"."publications_subject";--> statement-breakpoint
-ALTER TABLE "malm"."publications" ADD CONSTRAINT "publications_pkey" PRIMARY KEY("org_id","execution_id");--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD COLUMN "execution_id" uuid NOT NULL;--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD COLUMN "request_id" uuid NOT NULL;--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD COLUMN "copy_state" text NOT NULL;--> statement-breakpoint
@@ -16,12 +15,13 @@ ALTER TABLE "malm"."publications" ADD COLUMN "requested_at" timestamp (3) with t
 ALTER TABLE "malm"."publications" ADD COLUMN "copy_finished_at" timestamp (3) with time zone;--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD COLUMN "copy_prefix" text;--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD COLUMN "copy_revision" text;--> statement-breakpoint
+ALTER TABLE "malm"."publications" ADD CONSTRAINT "publications_pkey" PRIMARY KEY("org_id","execution_id");--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD CONSTRAINT "publications_org_id_execution_id_fkey" FOREIGN KEY ("org_id","execution_id") REFERENCES "malm"."executions"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "malm"."publications" DROP COLUMN "evaluation_subject_id";--> statement-breakpoint
+ALTER TABLE "malm"."publications" DROP COLUMN "execution_subject_id";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "id";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "subject_kind";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "subject_id";--> statement-breakpoint
-ALTER TABLE "malm"."publications" DROP COLUMN "evaluation_subject_id";--> statement-breakpoint
-ALTER TABLE "malm"."publications" DROP COLUMN "execution_subject_id";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "slug";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "state";--> statement-breakpoint
 ALTER TABLE "malm"."publications" DROP COLUMN "published_by_kind";--> statement-breakpoint
