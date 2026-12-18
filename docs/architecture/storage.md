@@ -22,11 +22,13 @@ Two buckets, which must differ (the API refuses the same name):
   under `orgs/{org}/evaluations/{evaluation}/`:
   - `inputs/{upload}/…`: uploaded inputs, sealed after upload completes.
   - `executions/{execution}/objects/{sha256}`: content-addressed trial evidence.
-  - `executions/{execution}/controller-results/…`: rendered reports.
+  - `executions/{execution}/controller-results/…`: rendered reports, `results.json` and one
+    `traces/{trial}.json` per trial, listed in the run manifest.
   - `executions/{execution}/controller-saved/…`: saved-action checkpoints.
   - `executions/{execution}/manifests/{hash}`: analysis manifests.
 - **Publication** (`S3_PUBLICATION_BUCKET`, default `malm-publications`):
-  `publications/{report|definition}/{slug}/{revision}/files/{name}`.
+  `orgs/{org}/executions/{execution}/results.json` and
+  `traces/{trial}.json`.
 
 Other settings: `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`,
 `S3_SECRET_ACCESS_KEY`. Only the API, controller and report publisher hold them.
@@ -39,16 +41,22 @@ three-minute transfer window, and abort if the client disconnects
 always sent as attachments with `nosniff`, a sandboxing CSP, `no-store` and an
 `X-Content-SHA256` header.
 
-## Publication
+## Public runs
 
-An organization admin publishes a report with
-`POST /v1/orgs/:orgId/publications`, sending the exact files and their hash.
-Before promotion, the content is checked against every live secret value
-and its redaction hashes. The report publisher
-(`apps/api/src/evals/publication/runtime`) copies approved files into the
-publication bucket and handles withdrawals. Readers use
-`/v1/public/publications/:slug`, which re-checks the approved revision on each
-request.
+An organization admin switches a run with
+`PUT /v1/orgs/:orgId/executions/:executionId/visibility`. `public` is refused
+unless the run is marked cleaned (`redaction_checked`). Otherwise the report
+publisher (`apps/api/src/evals/publication/runtime`) copies the run's stored
+`results.json` and traces into the publication bucket, and the run becomes
+public when the copy finishes. `private` takes effect at once and deletes
+nothing. The last request wins. There is no second secret check: publishing
+relies on the cleanup done when a trial is captured.
+
+`GET /v1/orgs/:orgId/executions/:executionId/results` and
+`.../traces/:trialId` answer members from the private bucket. Without sign-in
+they answer only for a public run, from the copy; a private or missing run
+gives `404`. A regrade or rerun leaves the copy as published until the run is
+published again.
 
 ## Controller and trial disk
 

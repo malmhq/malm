@@ -52,7 +52,7 @@ not a regular file, is over 16 KiB, or is readable by group or others. With no
 key file, secret routes return `503 SECRET_UNAVAILABLE`.
 
 The stored payload keeps up to 128 earlier values so that old values are still
-redacted from reports and publications.
+redacted from reports and public runs.
 
 ## Use in a trial
 
