@@ -186,7 +186,7 @@ test('execution list takes no evaluation, show takes one positional id, and the 
     ['execution', 'show', executionId, '--once'],
     ['execution', 'trials', '--evaluation', executionId, '--execution', executionId],
   ]) {
-    expect(failure((await runCli(argv)).stdout)).toBeDefined();
+    expect.assert(failure((await runCli(argv)).stdout) !== undefined);
   }
 });
 

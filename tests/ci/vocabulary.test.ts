@@ -267,10 +267,7 @@ test('the message names the file, line, word, replacement and the glossary', () 
     patterns,
     {},
   );
-  expect(violation).toBeDefined();
-  if (violation === undefined) {
-    throw new Error('expected one violation');
-  }
+  expect.assert(violation !== undefined);
   const [match] = violation.matches;
   if (match === undefined) {
     throw new Error('expected one match');

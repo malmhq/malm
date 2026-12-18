@@ -19,6 +19,13 @@ export default defineConfig({
       // Test files are already excluded through test.include; this drops test support kept in src.
       exclude: ['**/tests/**', '**/fixtures/**', '**/*.fixture.ts', '**/*.fixture.schema.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
+      // Non-regression floor based on the default CI suite; raise as coverage improves.
+      thresholds: {
+        lines: 55,
+        statements: 55,
+        functions: 53,
+        branches: 42,
+      },
     },
   },
 });

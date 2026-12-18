@@ -244,7 +244,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         const resumed = await get(`/v1/orgs/${org}/executions/${claimedExecution}`);
         expect(resumed.statusCode, resumed.body).toBe(200);
         const resumedRead = executionSchema.parse(resumed.json());
-        expect(resumedRead.status_detail).toBeDefined();
+        expect.assert(resumedRead.status_detail !== undefined);
         expect(resumedRead).toStrictEqual({
           ...(await stored(claimedExecution)),
           status_detail: resumedRead.status_detail,

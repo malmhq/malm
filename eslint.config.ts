@@ -248,6 +248,19 @@ export default tseslint.config(
       zod,
     },
     rules: {
+      ...zod.configs.strict.rules,
+      // Malm does not use zod-compiler, intentionally uses z.unknown() at trust boundaries,
+      // and allows short local helper schema names without a *Schema suffix.
+      'zod/no-dynamic-schema-value': 'off',
+      'zod/no-unknown-schema': 'off',
+      'zod/consistent-schema-var-name': 'off',
+      // Queued for a dedicated schema cleanup PR (pre-existing violations across legacy schemas).
+      'zod/consistent-import': 'off',
+      'zod/no-empty-custom-schema': 'off',
+      'zod/no-function-scoped-schema': 'off',
+      'zod/no-number-schema-with-int': 'off',
+      'zod/no-promise-schema': 'off',
+      'zod/require-error-message': 'off',
       '@typescript-eslint/consistent-type-imports': [
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
@@ -300,6 +313,7 @@ export default tseslint.config(
         'error',
         restrictedTypePredicate,
         systemErrorGuardRule,
+        reflectRule,
         reportCopyRule,
       ],
     },
@@ -312,6 +326,7 @@ export default tseslint.config(
         'error',
         restrictedTypePredicate,
         systemErrorGuardRule,
+        reflectRule,
         reportCopyRule,
         {
           selector:
@@ -423,6 +438,16 @@ export default tseslint.config(
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/prefer-strict-equal': 'error',
+      'vitest/no-restricted-matchers': [
+        'error',
+        {
+          toBeDefined: 'Assert the concrete value with toStrictEqual/toBe instead of toBeDefined.',
+          toBeTruthy:
+            'Assert the concrete value (for example toBe(true) or toStrictEqual) instead of toBeTruthy.',
+          toBeFalsy:
+            'Assert the concrete value (for example toBe(false) or toBeNull) instead of toBeFalsy.',
+        },
+      ],
       // A skipped or unfinished test passes CI without checking anything: open a GitHub issue instead.
       'vitest/no-disabled-tests': 'error',
       'vitest/warn-todo': 'error',

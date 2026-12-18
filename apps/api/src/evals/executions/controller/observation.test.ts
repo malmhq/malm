@@ -296,8 +296,8 @@ test('the request is durable before the child starts', async () => {
   const request = requestFor();
   host.runBoundedChild.mockImplementation(() => {
     const text = store.facts.get(observationRequestPath(attemptDirectory, 'before', 1));
-    expect(text).toBeDefined();
-    expect(linearObservationRequestSchema.parse(parseJson(text ?? ''))).toStrictEqual(request);
+    expect.assert(text !== undefined);
+    expect(linearObservationRequestSchema.parse(parseJson(text))).toStrictEqual(request);
     return Promise.resolve({ code: 0, stdout: JSON.stringify(reply()), stderr: '' });
   });
 

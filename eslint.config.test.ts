@@ -30,6 +30,56 @@ test('tests use Vitest assertions instead of Node assert imports', async () => {
   ]);
 });
 
+test('tests reject weak matchers like toBeDefined, toBeTruthy, and toBeFalsy', async () => {
+  const eslint = new ESLint({ flags: ['unstable_native_nodejs_ts_config'] });
+  const sources = [
+    "import { expect, test } from 'vitest'; test('a', () => { expect(1).toBeDefined(); });",
+    "import { expect, test } from 'vitest'; test('a', () => { expect(true).toBeTruthy(); });",
+    "import { expect, test } from 'vitest'; test('a', () => { expect(false).toBeFalsy(); });",
+    "import { expect, test } from 'vitest'; test('a', () => { expect(1).toBe(1); });",
+  ];
+  const violations = await Promise.all(
+    sources.map(async (source) => {
+      const [result] = await eslint.lintText(source, {
+        filePath: 'packages/contracts/src/serialization/canonical-json.test.ts',
+      });
+      return result.messages
+        .filter((message) => message.ruleId === 'vitest/no-restricted-matchers')
+        .map((message) => message.message);
+    }),
+  );
+  expect(violations).toStrictEqual([
+    ['Assert the concrete value with toStrictEqual/toBe instead of toBeDefined.'],
+    ['Assert the concrete value (for example toBe(true) or toStrictEqual) instead of toBeTruthy.'],
+    ['Assert the concrete value (for example toBe(false) or toBeNull) instead of toBeFalsy.'],
+    [],
+  ]);
+});
+
+test('Zod strict preset rejects z.any() and legacy z.string().uuid()', async () => {
+  const eslint = new ESLint({ flags: ['unstable_native_nodejs_ts_config'] });
+  const sources = [
+    "import { z } from 'zod'; export const badSchema = z.any();",
+    "import { z } from 'zod'; export const legacySchema = z.string().uuid();",
+    "import { z } from 'zod'; export const okSchema = z.uuid();",
+  ];
+  const violations = await Promise.all(
+    sources.map(async (source) => {
+      const [result] = await eslint.lintText(source, {
+        filePath: 'packages/contracts/src/serialization/canonical-json.schema.ts',
+      });
+      return result.messages
+        .filter((message) => message.ruleId?.startsWith('zod/') === true)
+        .map((message) => message.ruleId);
+    }),
+  );
+  expect(violations).toStrictEqual([
+    ['zod/no-any-schema'],
+    ['zod/prefer-top-level-string-formats'],
+    [],
+  ]);
+});
+
 test('report renderers reject includes classification but allow array membership and UI search', async () => {
   const eslint = new ESLint({ flags: ['unstable_native_nodejs_ts_config'] });
   const sources = [
