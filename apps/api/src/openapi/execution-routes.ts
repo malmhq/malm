@@ -8,6 +8,8 @@ import {
   executionListSchema,
   executionRenderRequestSchema,
   executionSchema,
+  executionVisibilityRequestSchema,
+  executionVisibilityResponseSchema,
   executionSelectionSchema,
   executionSubmissionSchema,
   executionTrialPageSchema,
@@ -55,6 +57,11 @@ export const executionRouteDescriptions: Record<string, RouteDescription> = {
   [`GET ${execution}`]: {
     summary: 'Read an execution.',
     response: { status: 200, schema: executionSchema },
+  },
+  [`PUT ${execution}/visibility`]: {
+    summary: 'Make an execution public or private.',
+    body: executionVisibilityRequestSchema,
+    response: { status: 200, schema: executionVisibilityResponseSchema },
   },
   [`POST ${execution}/cancel`]: {
     summary: 'Cancel an execution.',

@@ -2436,6 +2436,67 @@
         }
       }
     },
+    "/v1/orgs/{orgId}/executions/{executionId}/visibility": {
+      "put": {
+        "summary": "Make an execution public or private.",
+        "x-malm-access": "organization_admin",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/executionVisibilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/executionVisibilityResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orgs/{orgId}/sandbox": {
       "get": {
         "summary": "Read the sandbox settings.",
@@ -7169,6 +7230,24 @@
           "expected_revision",
           "baseline_sha256",
           "trials"
+        ],
+        "additionalProperties": false
+      },
+      "executionVisibilityRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "#/components/schemas/executionVisibilityRequest",
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ]
+          }
+        },
+        "required": [
+          "visibility"
         ],
         "additionalProperties": false
       },
@@ -15461,6 +15540,40 @@
           "status",
           "created_at",
           "checkpoint"
+        ],
+        "additionalProperties": false
+      },
+      "executionVisibilityResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "#/components/schemas/executionVisibilityResponse",
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ]
+          },
+          "copy_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "copied",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "visibility",
+          "copy_state"
         ],
         "additionalProperties": false
       },
