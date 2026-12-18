@@ -14,7 +14,7 @@ import {
   controllerExecutionCheckpointSchema,
   controllerResultPageSchema,
   checkpointReferenceSchema,
-  nativeCheckpointLimits,
+  savedCheckpointLimits,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import {
@@ -171,7 +171,7 @@ const readMetadata = async <S extends z.ZodType<object>>(
   ref: z.infer<typeof checkpointReferenceSchema>,
   schema: S,
 ): Promise<z.infer<S>> => {
-  if (ref.bytes > nativeCheckpointLimits.metadata) {
+  if (ref.bytes > savedCheckpointLimits.metadata) {
     throw unavailable();
   }
   const body = await read.store.readVerified({ bucket: read.bucket, ...ref }, read.signal);
@@ -181,7 +181,7 @@ const readMetadata = async <S extends z.ZodType<object>>(
     for await (const part of body) {
       const chunk = Buffer.from(objectChunkSchema.parse(part));
       bytes += chunk.length;
-      if (bytes > nativeCheckpointLimits.metadata) {
+      if (bytes > savedCheckpointLimits.metadata) {
         throw unavailable();
       }
       chunks.push(chunk);
