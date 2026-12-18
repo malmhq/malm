@@ -126,17 +126,34 @@ export const controllerExecutionSummarySchema = controllerActionClaimSchema
     'Parent results require a closed selection and complete bounded result pages.',
   );
 
+export const controllerResultsFileSchema = checkpointFileSchema.extend({
+  path: z.literal('results.json'),
+});
+
+export const controllerTraceFileSchema = checkpointFileSchema.extend({
+  path: z.string().regex(/^traces\/[\w.-]{1,128}\.json$/),
+});
+
+/** `report.html` first; a run the report step could stage then lists `results.json` and its traces. */
 export const controllerExecutionCheckpointSchema = controllerExecutionSummarySchema
   .safeExtend({
     inline_report_html: z.string().max(128 * 1024),
-    files: z.array(checkpointFileSchema.extend({ path: z.literal('report.html') })).length(1),
+    files: z.tuple(
+      [checkpointFileSchema.extend({ path: z.literal('report.html') })],
+      z.union([controllerResultsFileSchema, controllerTraceFileSchema]),
+    ),
   })
   .refine((manifest) => {
     const bytes = new TextEncoder().encode(manifest.inline_report_html);
+    const [, ...rest] = manifest.files;
+    const paths = rest.map((file) => file.path);
     return (
       bytes.length <= 128 * 1024 &&
-      manifest.files[0]?.bytes === bytes.length &&
-      manifest.files[0].sha256 === sha256(bytes)
+      manifest.files[0].bytes === bytes.length &&
+      manifest.files[0].sha256 === sha256(bytes) &&
+      new Set(paths).size === paths.length &&
+      (rest.length === 0 ||
+        (paths[0] === 'results.json' && paths.slice(1).every((path) => path !== 'results.json')))
     );
   }, 'The bounded inline report must match its acknowledged file inventory.');
 
@@ -171,6 +188,8 @@ export const controllerReportReplySchema = z
       .max(128 * 1024),
     sha256: sha256Schema,
     interactive: controllerInteractiveReportFileSchema.optional(),
+    results: controllerResultsFileSchema.optional(),
+    traces: z.array(controllerTraceFileSchema).optional(),
     resources: controllerRuntimeResultSchema.shape.resources,
   })
   .strict();

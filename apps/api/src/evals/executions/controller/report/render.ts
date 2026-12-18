@@ -77,6 +77,26 @@ const readRenderedReport = async (directory: string, stdout: string) => {
   return { output, bytes };
 };
 
+const uploadInteractiveFiles = async (
+  { config, pool, store, action, signal }: ReportContext,
+  directory: string,
+  output: z.infer<typeof controllerReportReplySchema>,
+) => {
+  if (!output.interactive || !output.results || !output.traces) {
+    throw new InvariantError('The runtime did not return the interactive report.');
+  }
+  for (const file of [output.interactive, output.results, ...output.traces]) {
+    await uploadCapturedFile({
+      store,
+      bucket: config.S3_BUCKET,
+      transfer: controllerReportTransfer(pool, action.scope),
+      directory,
+      file,
+      signal,
+    });
+  }
+};
+
 export const renderReport = async (context: ReportContext, request: ReportRequest) => {
   const { config, pool, store, action, signal, runtime, root, unit } = context;
   const directory = join(root, 'runtime');
@@ -120,20 +140,15 @@ export const renderReport = async (context: ReportContext, request: ReportReques
     throw new InvariantError('The runtime did not return the interactive report.');
   }
   if (output.interactive) {
-    await uploadCapturedFile({
-      store,
-      bucket: config.S3_BUCKET,
-      transfer: controllerReportTransfer(pool, action.scope),
-      directory,
-      file: output.interactive,
-      signal,
-    });
+    await uploadInteractiveFiles(context, directory, output);
   }
   const rendered = renderedSchema.parse({
     ...request,
     html: bytes.toString('utf8'),
     resources: output.resources,
     interactive: output.interactive,
+    results: output.results,
+    traces: output.traces,
   });
   await saveControllerFact(join(root, 'summary-rendered.json'), rendered);
   await rm(evidence, { recursive: true, force: true });
