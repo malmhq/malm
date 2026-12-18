@@ -125,6 +125,12 @@ const organizationPlugin = (
     },
   });
 
+const rateLimitRules = {
+  '/sign-in/email': { window: 60, max: 30 },
+  // Open sign-up lets any new user send mail from the server's address.
+  '/organization/invite-member': { window: 86400, max: 50 },
+};
+
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
   options,
@@ -210,7 +216,7 @@ export const builtInAuthConfig = ({
       enabled: true,
       storage: 'database',
       fields: { lastRequest: 'last_request' },
-      customRules: { '/sign-in/email': { window: 60, max: 30 } },
+      customRules: rateLimitRules,
     },
     ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
     hooks: authHooks(database),

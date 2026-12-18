@@ -253,3 +253,18 @@ test.skipIf(!dbUrl)(
     });
   },
 );
+
+test.skipIf(!dbUrl)('the 51st invitation in a day is refused with 429', async () => {
+  const { organization, ownerCookie } = await team('cap');
+  await resetRateLimits();
+  const statuses: number[] = [];
+  for (let n = 0; n < 51; n++) {
+    const sent = await invite(ownerCookie, organization.id, {
+      email: `invite-cap-${String(n)}-${suffix}@example.test`,
+      role: 'member',
+    });
+    statuses.push(sent.status);
+  }
+  expect(statuses.slice(0, 50)).toStrictEqual(Array(50).fill(200));
+  expect(statuses[50]).toBe(429);
+});
