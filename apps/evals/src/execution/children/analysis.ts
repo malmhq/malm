@@ -128,6 +128,7 @@ try {
       ...('kind' in input.source
         ? {}
         : { executionSummary: controllerExecutionSummarySchema.strip().parse(input.source) }),
+      secrets: await readPlanLoginSecrets(input.plan_login_file),
       signal: stop.signal,
       prepareRuntime: async () => {
         if (input.provider) {

@@ -234,3 +234,49 @@ test('historical exports preserve unknown attempt numbers and original source ve
     await rm(root, { recursive: true });
   }
 });
+
+test('a failed analyst saves its redacted cause in the analysis message', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'malm-failed-analysis-'));
+  vi.stubEnv('MALM_HOME', join(root, 'home'));
+  try {
+    const fixture = await createReviewFixture(join(root, 'home'));
+    const results = await readResults(fixture.config.evaluation_id, {
+      execution_id: fixture.executionId,
+    });
+    const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
+    const artifact = toEvaluationResultsArtifact(
+      results,
+      '2026-10-30T00:00:00Z',
+      new Map(traces.map((item) => [item.trace.trial_id, item.path])),
+    );
+    const directory = join(root, 'source');
+    await mkdir(join(directory, 'traces'), { recursive: true });
+    await writeFile(
+      join(directory, 'results.json'),
+      JSON.stringify({ ...artifact, schema_version: '0.4.0' }),
+    );
+    for (const trace of traces) {
+      await writeFile(join(directory, trace.path), JSON.stringify(trace.trace));
+    }
+    const output = join(root, 'review');
+    const result = await analyzeBundleEvidence(
+      await prepareBundleAnalysis([directory]),
+      { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+      {
+        credential: 'fixture-secret',
+        outputDirectory: output,
+        prepareRuntime: () => Promise.reject(new Error('Docker image pull failed: fixture-secret')),
+      },
+    );
+    expect(result.status).toStrictEqual('error');
+    const saved = savedAnalysisSchema.parse(
+      JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
+    );
+    expect(saved.message).toStrictEqual(
+      'Analysis failed; no source grades changed. Cause: Docker image pull failed: [REDACTED]',
+    );
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(root, { recursive: true, force: true });
+  }
+});

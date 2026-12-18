@@ -13,6 +13,7 @@ import { validateMeasurementReferences } from '../input/measurements.ts';
 import { saveAnalysisRecord, writeAnalysisFile } from '../storage.ts';
 import { executeReview } from '../../../execution/review/execute-review.ts';
 import { prepareReviewRuntime } from '../../../execution/review/runtime/prepare-runtime.ts';
+import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
 import { renderBundleAnalysis } from './report.ts';
 
 export const bundleEvidenceFiles = (
@@ -137,6 +138,13 @@ const completedRecord = (
   };
 };
 
+/** The saved message carries the redacted cause so a failed row says why, not only that it failed. */
+const withCause = (context: AnalysisContext, summary: string, cause: string | null | undefined) => {
+  // The analysis credential and plan-login values are not known to the prepared redactor.
+  const redact = createDiagnosticRedactor([context.credential, ...(context.options.secrets ?? [])]);
+  return `${summary}${cause ? ` Cause: ${redact(context.prepared.redact(cause)).slice(0, 500)}` : ''}`;
+};
+
 const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   const { prepared, options } = context;
   const response = await callReviewer(context, attempt.record);
@@ -152,7 +160,7 @@ const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   } else if (response.status !== 'completed' || options.signal?.aborted) {
     attempt.record.status =
       response.status === 'cancelled' || options.signal?.aborted ? 'cancelled' : 'error';
-    attempt.record.message = 'The analyst did not finish. Inspect private attempt diagnostics.';
+    attempt.record.message = withCause(context, 'The analyst did not finish.', response.error);
   } else {
     attempt.record = completedRecord(prepared, attempt.record, response);
   }
@@ -161,12 +169,9 @@ const runReview = async (context: AnalysisContext, attempt: Attempt) => {
 const recordFailure = async (context: AnalysisContext, attempt: Attempt, error: unknown) => {
   attempt.record.status =
     context.options.signal?.aborted && !attempt.unsafe ? 'cancelled' : 'error';
-  attempt.record.message =
-    'Analysis failed. Inspect private attempt diagnostics; no source grades changed.';
-  await writeAnalysisFile(
-    join(context.directory, 'error.txt'),
-    context.prepared.redact(error instanceof Error ? error.message : 'Analysis failed.'),
-  );
+  const cause = error instanceof Error ? error.message : 'Analysis failed.';
+  attempt.record.message = withCause(context, 'Analysis failed; no source grades changed.', cause);
+  await writeAnalysisFile(join(context.directory, 'error.txt'), context.prepared.redact(cause));
 };
 
 const publishReport = async (
