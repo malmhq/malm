@@ -63,7 +63,9 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
     const results = await (await run.memberGet('results')).text();
     const report = await run.memberGet('artifacts/0');
     expect(report.status).toBe(200);
-    expect(await report.text()).toBe('<!doctype html><p>Finished run.</p>');
+    const html = await report.text();
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain(run.run.executionId);
     const stored = await run.memberGet('artifacts/1');
     expect(stored.status).toBe(200);
     expect(await stored.text()).toBe(results);

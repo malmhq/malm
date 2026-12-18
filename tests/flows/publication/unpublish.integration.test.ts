@@ -31,4 +31,39 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
     expect((await run.get('results')).status).toBe(404);
     expect((await run.memberGet('results')).status).toBe(200);
   });
+
+  test('an unpublish that arrives while the copy is running wins', async () => {
+    const run = await flow.newExecution();
+    expect((await run.setVisibility('public')).status).toBe(200);
+    const copying = flow.publish();
+    const unpublished = await run.setVisibility('private');
+    await copying;
+    expect(unpublished.status).toBe(200);
+    expect(await unpublished.json()).toStrictEqual({ visibility: 'private', copy_state: null });
+    // The copy may or may not have finished first; either way the run is private.
+    expect(
+      (await flow.publications(run.run.executionId)).map((row) => row['visibility']),
+    ).toStrictEqual(['private']);
+    expect((await run.get('results')).status).toBe(404);
+    expect((await run.memberGet('results')).status).toBe(200);
+  });
+
+  test('a publish that arrives after an unpublish during a copy wins', async () => {
+    const run = await flow.newExecution();
+    expect((await run.setVisibility('public')).status).toBe(200);
+    const copying = flow.publish();
+    expect(await (await run.setVisibility('private')).json()).toStrictEqual({
+      visibility: 'private',
+      copy_state: null,
+    });
+    const published = await run.setVisibility('public');
+    await copying;
+    expect(published.status).toBe(200);
+    expect(await published.json()).toStrictEqual({ visibility: 'public', copy_state: 'pending' });
+    expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
+    expect(await flow.publications(run.run.executionId)).toStrictEqual([
+      { visibility: 'public', copy_state: 'copied' },
+    ]);
+    expect((await run.get('results')).status).toBe(200);
+  });
 });
