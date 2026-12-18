@@ -23,7 +23,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           members: []
         };
         var messages = {
-          rateLimited: 'Too many attempts. Wait, then try again. Invitations are limited to 50 a day.',
+          rateLimited: 'Too many attempts. Wait a few minutes, then try again.',
           sessionExpired: 'Your session expired. Sign in again.',
           noOrganization:
             'You are not a member of any organization. Ask your organization admin for an invitation.',

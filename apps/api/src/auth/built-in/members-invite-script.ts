@@ -172,7 +172,8 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
           inviteResult.hidden = inviteItems.children.length === 0;
           await loadInvitations();
           if (stop) {
-            failure(stop);
+            if (stop.status === 429) setStatus('Too many invitations. A server allows 50 a day from one IP address.', 'error');
+            else failure(stop);
             return;
           }
           // Only failed and unprocessed addresses stay in the box, so a retry never re-invites the others.
