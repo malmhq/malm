@@ -97,6 +97,7 @@ const servers = await buildServers({
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
   browserReport,
+  publicationBucket: config.S3_PUBLICATION_BUCKET,
 });
 const close = async () => {
   await Promise.all([servers.publicApi.close(), servers.privateApi.close()]);

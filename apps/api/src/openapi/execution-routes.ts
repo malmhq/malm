@@ -7,10 +7,12 @@ import {
   executionListQuerySchema,
   executionListSchema,
   executionRenderRequestSchema,
+  executionResultsResponseSchema,
   executionSchema,
   executionSelectionSchema,
   executionSubmissionSchema,
   executionTrialPageSchema,
+  executionTraceResponseSchema,
   executionTrialQuerySchema,
   trialAttemptHistoryQuerySchema,
   trialAttemptHistorySchema,
@@ -103,6 +105,16 @@ export const executionRouteDescriptions: Record<string, RouteDescription> = {
     query: pinned,
     summary: 'Download one report file.',
     response: bytes(),
+  },
+  [`GET ${execution}/results`]: {
+    summary:
+      "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy.",
+    response: { status: 200, schema: executionResultsResponseSchema },
+  },
+  [`GET ${execution}/traces/:trialId`]: {
+    summary:
+      "Read one trial's trace. A member of the organization reads the stored file; anyone else reads the public copy.",
+    response: { status: 200, schema: executionTraceResponseSchema },
   },
   [`GET ${execution}/result-pages`]: {
     summary: 'Read one page of results.',

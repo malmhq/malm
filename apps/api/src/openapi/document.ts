@@ -99,9 +99,11 @@ const openApiPath = (url: string) =>
   url.replaceAll(/:(\w+)/g, '{$1}').replaceAll('*', '{wildcard}');
 
 const security = (access: string) =>
-  access === 'organization' || access === 'organization_admin' || access === 'identity'
-    ? [{ bearer: [] }]
-    : [];
+  access === 'public_run'
+    ? [{ bearer: [] }, {}]
+    : access === 'organization' || access === 'organization_admin' || access === 'identity'
+      ? [{ bearer: [] }]
+      : [];
 
 const operation = (route: Route) => {
   const key = `${route.method} ${route.url}`;

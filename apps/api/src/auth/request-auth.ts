@@ -16,6 +16,14 @@ const unauthenticatedAccess = new Set([
   'html_page',
 ]);
 
+/** A public run read takes a bearer credential when one is sent and none otherwise; the route then sets its own caching. */
+const needsNoCredential = (request: FastifyRequest) => {
+  const { access } = routeAccessSchema.parse(request.routeOptions.config);
+  return (
+    unauthenticatedAccess.has(access) || (access === 'public_run' && !request.headers.authorization)
+  );
+};
+
 /** Whether an accepted credential is a built-in CLI access token; refuse every other presentation. */
 const isCliToken = (secret: string, oauth: boolean) => {
   // An access token with the OAuth header is the only built-in CLI credential a
@@ -86,7 +94,7 @@ export const authenticateRequests = (
     if (!request.routeOptions.url) {
       throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
     }
-    if (unauthenticatedAccess.has(routeAccessSchema.parse(request.routeOptions.config).access)) {
+    if (needsNoCredential(request)) {
       reply.header('Cache-Control', 'no-store');
       return;
     }

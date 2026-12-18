@@ -9,6 +9,7 @@ const exemptAccess = new Set([
   'public',
   'oauth_callback',
   'browser_session',
+  'public_run',
   'built_in_auth',
   'html_page',
 ]);
