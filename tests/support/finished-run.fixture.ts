@@ -77,7 +77,7 @@ const resultsFor = (
         pass_rate: 100,
         coverage: 100,
       },
-      agents: [],
+      coding_agents: [],
       scenarios: [{ id: 'scenario-0', task: 'List items.' }],
       trials: trialIds.map((trialId) => ({
         trial_id: trialId,
@@ -85,7 +85,7 @@ const resultsFor = (
         scenario_id: 'scenario-0',
         repetition: 1,
         execution_status: 'completed',
-        agent: 'codex',
+        coding_agent: 'codex',
         model: 'model-a',
         auth_method: 'api-key',
         result: 'passed',
@@ -204,7 +204,7 @@ export const createFinishedExecution = async ({
           resources,
         }),
       )}::jsonb)`);
-  for (const { trial_id, agent_index, repetition } of trials) {
+  for (const { trial_id, coding_agent_index, repetition } of trials) {
     // A started trial carries the sealed capture its controller verified.
     const valid = controllerTrialCheckpointSchema.parse({
       protocol: 'trial_capture_v1',
@@ -249,7 +249,7 @@ export const createFinishedExecution = async ({
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
          repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at)
         VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
-          0,${agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
+          0,${coding_agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
           ${redactionChecked ? JSON.stringify(verified) : null}::jsonb,
           ${JSON.stringify({
             protocol: 'trial_capture_state_v1',
