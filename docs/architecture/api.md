@@ -38,6 +38,14 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 - **Operations** (`src/operations`): readiness behind the private
   listener.
 
+## OpenAPI description
+
+[`docs/site/reference/openapi.json`](../site/reference/openapi.json) describes
+every `/v1` route. It is generated from the Zod schemas by
+`apps/api/src/openapi`; after changing a route, run
+`OPENAPI_WRITE=1 pnpm exec vitest run apps/api/src/openapi` to rewrite it. The
+test fails when a route is missing from the table or the file is stale.
+
 ## Starting an execution
 
 `POST /v1/orgs/:orgId/executions` calls `submitExecution`

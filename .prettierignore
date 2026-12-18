@@ -18,3 +18,5 @@ plugins/malm/skills
 docs/site/project/changelog.mdx
 # Release Please rewrites its version and reflows its arrays on every release.
 tests/acceptance/malm-on-malm/eval.json
+# Generated from the route table by apps/api/src/openapi; the test rewrites it with OPENAPI_WRITE=1.
+docs/site/reference/openapi.json
