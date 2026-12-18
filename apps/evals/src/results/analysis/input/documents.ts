@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, open, readdir, type FileHandle } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
+import { TextDecoder } from 'node:util';
 import type { TrialRecord } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../../../evidence/utils/read-evidence-file.ts';
 import { credentialFile } from '../../../evidence/review/package-evidence.ts';
