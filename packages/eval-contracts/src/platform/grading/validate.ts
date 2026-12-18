@@ -1,7 +1,6 @@
 import { reviewBaselineProjection } from '../judging/validate.ts';
-import { isDeepStrictEqual } from 'node:util';
 import type { z } from 'zod';
-import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, sameJson, toJsonValue } from '@malm/contracts';
 import type { workerSavedCheckpointSchema } from '../rerun/checkpoint.schema.ts';
 import type {
   gradeWorkRequestSchema,
@@ -28,10 +27,10 @@ const sameIdentity = (manifest: GradeManifest, baseline: SavedBaseline) =>
   manifest.input_sha256 === baseline.input_sha256 &&
   manifest.preparation_sha256 === baseline.preparation_sha256 &&
   manifest.redaction_checked === baseline.redaction_checked &&
-  isDeepStrictEqual(manifest.ephemeral_redaction_sha256, baseline.ephemeral_redaction_sha256);
+  sameJson(manifest.ephemeral_redaction_sha256, baseline.ephemeral_redaction_sha256);
 
 const sameRequest = (manifest: GradeManifest, baseline: SavedBaseline, request: GradeRequest) =>
-  isDeepStrictEqual(manifest.baseline, request.baseline) &&
+  sameJson(manifest.baseline, request.baseline) &&
   canonicalJson(toJsonValue(baseline)).hash === request.baseline.manifest_sha256 &&
   manifest.request_id === request.request_id &&
   manifest.action_revision === request.action_revision &&
@@ -81,7 +80,7 @@ const attemptKeepsEvidence = (
   const current = manifest.attempts.find((attempt) => attempt.trial_id === original.trial_id);
   return (
     current !== undefined &&
-    isDeepStrictEqual({ ...current, grade: original.grade }, original) &&
+    sameJson({ ...current, grade: original.grade }, original) &&
     !(manifest.status === 'completed' && revision && current.grade !== revisedGradePath(revision))
   );
 };
@@ -172,7 +171,7 @@ const fileClaimed = (
     return expected.added.delete(file.path) || expected.reportFiles.delete(file.path);
   }
   originalFiles.delete(file.path);
-  return isDeepStrictEqual(file, original) && !expected.added.has(file.path);
+  return sameJson(file, original) && !expected.added.has(file.path);
 };
 
 /** Every manifest file is either an unchanged baseline file or exactly one added grade or report file. */

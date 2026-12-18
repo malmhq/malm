@@ -1,5 +1,4 @@
-import { isDeepStrictEqual } from 'node:util';
-import { sha256 } from '@malm/contracts';
+import { sameJson, sha256 } from '@malm/contracts';
 import {
   MTEST_LINEAR_DOCUMENT_SHA256,
   MTEST_LINEAR_QUERY_VERSION,
@@ -68,7 +67,7 @@ const protectedValue = (issue: MtestObservedIssue, field: MtestProtectedField) =
   field === 'labels' ? issue.labels.map((label) => label.id) : issue[field];
 
 const descriptionDigest = (description: string | null) =>
-  description === null ? null : sha256(Buffer.from(description, 'utf8'));
+  description === null ? null : sha256(new TextEncoder().encode(description));
 
 export type MtestObservationGrade =
   | {
@@ -125,8 +124,7 @@ const sameProvenance = (before: BeforeReceipt, after: AfterReceipt) =>
   Date.parse(before.observed_at) < Date.parse(after.observed_at);
 
 const onFixture = (receipt: LinearObservationReceipt) =>
-  isDeepStrictEqual(receipt.issue.team, MTEST_TEAM) &&
-  isDeepStrictEqual(receipt.issue.project, MTEST_PROJECT);
+  sameJson(receipt.issue.team, MTEST_TEAM) && sameJson(receipt.issue.project, MTEST_PROJECT);
 
 const onIssue = (receipt: LinearObservationReceipt, issue_id: string) =>
   receipt.issue_id === issue_id && receipt.issue.id === issue_id;
@@ -194,8 +192,7 @@ export const gradeMtestObservation = (input: ReceiptPair): MtestObservationGrade
   }
   const { issue_id, before, after } = input;
   const changed = MTEST_PROTECTED_FIELDS.filter(
-    (field) =>
-      !isDeepStrictEqual(protectedValue(before.issue, field), protectedValue(after.issue, field)),
+    (field) => !sameJson(protectedValue(before.issue, field), protectedValue(after.issue, field)),
   );
   return {
     status: 'graded',

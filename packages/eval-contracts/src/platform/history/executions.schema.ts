@@ -16,13 +16,17 @@ export const executionListQuerySchema = evaluationListQuerySchema
     const rejectCursor = () => {
       context.addIssue({ code: 'custom', path: ['cursor'], message: 'Invalid execution cursor.' });
     };
-    const bytes = Buffer.from(value.cursor, 'base64url');
-    if (bytes.toString('base64url') !== value.cursor) {
-      rejectCursor();
-      return;
-    }
     try {
-      executionCursorSchema.parse(parseJson(bytes.toString('utf8')));
+      const binary = atob(value.cursor.replaceAll('-', '+').replaceAll('_', '/'));
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const reencoded = btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
+      if (reencoded !== value.cursor) {
+        rejectCursor();
+        return;
+      }
+      executionCursorSchema.parse(
+        parseJson(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
+      );
     } catch {
       rejectCursor();
     }

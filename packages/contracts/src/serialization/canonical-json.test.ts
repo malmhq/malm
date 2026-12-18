@@ -110,7 +110,7 @@ test.each(cases)('$name', (item) => {
   const result = canonicalJson(item.input);
   expect(Buffer.from(result.bytes).toString('utf8')).toBe(item.canonical);
   expect(result).toStrictEqual({
-    bytes: Buffer.from(item.canonical, 'utf8'),
+    bytes: new TextEncoder().encode(item.canonical),
     hash: item.hash,
   });
 });

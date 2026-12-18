@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto';
-
 import canonicalizePackage from 'canonicalize';
 import type { z } from 'zod';
 import { ApiError } from '../platform/api-error.ts';
+import { sha256 } from './sha256.ts';
 import type { canonicalJsonSchema, runtimeValueSchema } from './canonical-json.schema.ts';
 import {
   canonicalizerSchema,
@@ -52,21 +51,16 @@ export function canonicalJson(value: JsonValue): CanonicalJson {
     throw new TypeError('Value is not valid I-JSON');
   }
 
-  const bytes = Buffer.from(serialized, 'utf8');
-  return {
-    bytes,
-    hash: createHash('sha256').update(bytes).digest('hex'),
-  };
+  const bytes = new TextEncoder().encode(serialized);
+  return { bytes, hash: sha256(bytes) };
 }
 
-/** Whether two loose values canonicalize to the same JSON. */
+/** Whether two loose values canonicalize to the same JSON; `undefined` equals only `undefined`. */
 export function sameJson(left: JsonInput, right: JsonInput): boolean {
+  if (left === undefined || right === undefined) {
+    return left === right;
+  }
   return canonicalJson(toJsonValue(left)).hash === canonicalJson(toJsonValue(right)).hash;
-}
-
-/** Lowercase hex SHA-256 of the given bytes. */
-export function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
 }
 
 /** Parse text as JSON, rejecting anything that is not a JSON value. */
