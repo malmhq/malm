@@ -23,7 +23,7 @@ export const deviceScript = `        var codeSection = document.getElementById('
           invalidCode: 'That code is not valid. Check the code in your terminal and try again.',
           expired: 'That code has expired. Run malm login again to get a new code.',
           alreadyUsed: 'That code was already used or is no longer valid. Run malm login again.',
-          rateLimited: 'Too many attempts. Wait a few minutes, then try again.',
+          rateLimited: 'Too many attempts. Wait up to 30 minutes, then try again.',
           noOrganization:
             'You are not a member of any organization. Ask your organization admin for an invitation.',
           locked: 'Too many failed sign-in attempts. Wait and try again.',
