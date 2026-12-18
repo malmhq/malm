@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { secretOriginSchema } from '@malm/contracts';
 import type { executionStatusSchema } from '@malm/eval-contracts';
 import {
+  executionVisibilitySchema,
   sandboxProofSchema,
   controllerNoStartProofSchema,
   controllerTrialExecutionFailureSchema,
@@ -35,10 +36,10 @@ export type SecretCheckStatus = z.infer<typeof secretCheckStatusSchema>;
 export const actorKindSchema = z.enum(['api-key', 'user']);
 export type ActorKind = z.infer<typeof actorKindSchema>;
 
-export const publicationSubjectKindSchema = z.enum(['evaluation', 'execution']);
-export type PublicationSubjectKind = z.infer<typeof publicationSubjectKindSchema>;
-export const publicationVisibilitySchema = z.enum(['private', 'public']);
+export const publicationVisibilitySchema = executionVisibilitySchema;
 export type PublicationVisibility = z.infer<typeof publicationVisibilitySchema>;
+export const publicationCopyStateSchema = z.enum(['pending', 'copied', 'failed']);
+export type PublicationCopyState = z.infer<typeof publicationCopyStateSchema>;
 
 export const executionRequestKindSchema = z.enum(['submit', 'rerun', 'grade', 'review', 'render']);
 export type ExecutionRequestKind = z.infer<typeof executionRequestKindSchema>;

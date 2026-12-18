@@ -24,12 +24,10 @@ import { resultRoutes } from './evals/results/http/routes.ts';
 import { savedActionRoutes } from './evals/executions/saved/routes.ts';
 import { attemptHistoryRoutes } from './evals/executions/history/routes.ts';
 import type { createObjectStore } from '@malm/object-storage';
-import { publicationRoutes } from './evals/publication/routes.ts';
 import { secretRoutes } from './secrets/routes.ts';
 import { sandboxRoutes } from './sandboxes/routes.ts';
 import { secretOAuthPublicRoutes } from './secrets/oauth-public-routes.ts';
 import type { SecretCipher } from './secrets/encryption.ts';
-import { publicPublicationRoutes } from './evals/publication/public.ts';
 import type { BrowserReportAccess } from './auth/built-in/browser-session.ts';
 import { browserReportRoutes } from './evals/results/http/browser-report.ts';
 import {
@@ -79,10 +77,6 @@ type ServerOptions = {
   trustedProxy?: string[];
   telemetry?: ReturnType<typeof createTelemetry>;
   storage?: { store: ReturnType<typeof createObjectStore>; bucket: string };
-  publication?: {
-    bucket: string;
-    resolveSecrets?: NonNullable<Parameters<typeof publicationRoutes>[2]['resolveSecrets']>;
-  };
   browserReport?: BrowserReportAccess;
 };
 
@@ -96,25 +90,11 @@ const storageRoutes = (
     refusedSandboxProviders: SandboxProvider[];
   },
 ) => {
-  const { storage, publication } = options;
+  const { storage } = options;
   if (!storage) {
     return;
   }
   const { withTenant, traceparent } = routes;
-  if (publication) {
-    publicationRoutes(publicApi, withTenant, {
-      store: storage.store,
-      privateBucket: storage.bucket,
-      publicationBucket: publication.bucket,
-      ...(publication.resolveSecrets ? { resolveSecrets: publication.resolveSecrets } : {}),
-      purge: () => Promise.resolve(),
-      traceparent,
-    });
-    publicPublicationRoutes(publicApi, options.pool, {
-      store: storage.store,
-      bucket: publication.bucket,
-    });
-  }
   inputRoutes(publicApi, withTenant, storage);
   resultRoutes(publicApi, withTenant, storage);
   if (options.browserReport) {

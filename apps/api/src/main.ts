@@ -96,7 +96,6 @@ const servers = await buildServers({
   refusedSandboxProviders: config.REFUSED_SANDBOX_PROVIDERS,
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },
-  publication: { bucket: config.S3_PUBLICATION_BUCKET },
   browserReport,
 });
 const close = async () => {

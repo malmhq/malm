@@ -24,11 +24,6 @@ import {
   inputPlanRequestSchema,
   inputReferenceSchema,
   inputUploadPlanSchema,
-  publicPublicationSchema,
-  publicationCreateSchema,
-  publicationListQuerySchema,
-  publicationListSchema,
-  publicationResourceSchema,
 } from '@malm/eval-contracts';
 
 import { executionRouteDescriptions } from './execution-routes.ts';
@@ -174,33 +169,6 @@ const accountRoutes: Record<string, RouteDescription> = {
   [`POST ${orgs}/uploads/:uploadId/complete`]: {
     summary: 'Seal an input upload.',
     response: { status: 200, schema: inputReferenceSchema },
-  },
-
-  [`GET ${orgs}/publications`]: {
-    summary: 'List publications.',
-    query: publicationListQuerySchema,
-    response: { status: 200, schema: publicationListSchema },
-  },
-  [`POST ${orgs}/publications`]: {
-    summary: 'Publish a definition or report.',
-    body: publicationCreateSchema,
-    response: { status: 200, note: '{ request_id, phase }; no shared schema.' },
-  },
-  [`GET ${orgs}/publications/:publicationId`]: {
-    summary: 'Read a publication.',
-    response: { status: 200, schema: publicationResourceSchema },
-  },
-  [`DELETE ${orgs}/publications/:publicationId`]: {
-    summary: 'Withdraw a publication.',
-    response: { status: 200, schema: publicationResourceSchema },
-  },
-  'GET /v1/public/publications/:slug': {
-    summary: 'Read a public publication.',
-    response: { status: 200, schema: publicPublicationSchema },
-  },
-  'GET /v1/public/publications/:slug/files/*': {
-    summary: 'Download one public publication file.',
-    response: bytes(),
   },
 };
 
