@@ -14,7 +14,8 @@ import { scopeControllerSecrets } from '../credential-gates.ts';
  * the scenario declares review expectations, otherwise a grade-only row for a
  * sealed observation. The controller enqueues it once under the release lock.
  * A finished task whose trace is missing gets the same row, already failed,
- * so it is counted as a failed review rather than dropped.
+ * so it is counted as a failed review rather than dropped. Only a report of this
+ * same request closes the door: an earlier request's report is history.
  */
 export const enqueueAutomaticTrialAction = (client: Transaction, scope: ControllerScope) =>
   client.execute(sql`
@@ -35,7 +36,7 @@ export const enqueueAutomaticTrialAction = (client: Transaction, scope: Controll
       AND a.capture->>'release_receipt_pending'='false' AND a.capture->'verified'=a.checkpoint
       AND a.capture->'manifest'->'redaction_checked'='true'::jsonb
       AND e.current_request_id=a.request_id
-      AND (s.action->>'phase' IS DISTINCT FROM 'report')
+      AND (s.action->>'phase' IS DISTINCT FROM 'report' OR s.action->'scope'->>'request_id' IS DISTINCT FROM a.request_id::text)
       AND EXISTS(SELECT 1 FROM malm.execution_requests r WHERE r.org_id=a.org_id AND r.id=a.request_id AND r.id=e.current_request_id AND r.kind IN ('submit','rerun'))
       AND (COALESCE(jsonb_array_length(e.config->'scenarios'->a.scenario_index->'expectations'),0)>0
         OR EXISTS(SELECT 1 FROM jsonb_array_elements(COALESCE(e.config->'scenarios'->a.scenario_index->'requirements','[]'::jsonb)) r WHERE r->>'kind'='linear-observation'))
