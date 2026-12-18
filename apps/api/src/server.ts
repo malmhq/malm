@@ -20,6 +20,7 @@ import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
 import { analysisRoutes } from './evals/analysis/routes.ts';
+import { publicationRoutes } from './evals/publication/routes.ts';
 import { resultRoutes } from './evals/results/http/routes.ts';
 import { savedActionRoutes } from './evals/executions/saved/routes.ts';
 import { attemptHistoryRoutes } from './evals/executions/history/routes.ts';
@@ -97,6 +98,7 @@ const storageRoutes = (
   const { withTenant, traceparent } = routes;
   inputRoutes(publicApi, withTenant, storage);
   resultRoutes(publicApi, withTenant, storage);
+  publicationRoutes(publicApi, { withTenant, ...storage });
   if (options.browserReport) {
     browserReportRoutes(publicApi, {
       ...options.browserReport,
