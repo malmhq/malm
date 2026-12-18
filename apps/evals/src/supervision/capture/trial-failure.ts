@@ -16,6 +16,11 @@ const authNext =
 const creditExhaustion = /"?api_error_status"?\s*[:=]\s*402\b/u;
 const creditNext =
   'Add credit to the provider account and run the execution again, or replace the model secret.';
+// Codex embeds the provider's JSON error, possibly escaped, in its `turn.failed` line.
+const modelRejection =
+  /(?:code|subreason)\W{1,12}(?:model_not_found|model_not_in_accessible_catalog)\b/u;
+const modelRejectionNext =
+  'Choose a model the agent’s login can use in eval.json, or give the agent an API key with malm secrets add <provider> --use model, then start a new execution. Retrying will not help.';
 const commandEcho = /^Command failed \(exit \d+\): /u;
 
 /** Keep one bounded, control-free line so recorded driver text cannot forge a log line. */
@@ -82,6 +87,20 @@ const creditExhaustionCause = (
   };
 };
 
+/** The provider refuses a model the trial's login cannot use, such as one a ChatGPT plan lacks. */
+const modelRejectionCause = (
+  exception: HarborException,
+  redact: Redact,
+): ControllerFailureCause | undefined =>
+  modelRejection.test(redact(exception.exception_message ?? ''))
+    ? {
+        code: 'MODEL_UNAVAILABLE_FOR_AUTH',
+        message:
+          'The model provider does not offer the requested model to the trial’s login, for example a model the ChatGPT plan does not include.',
+        next: modelRejectionNext,
+      }
+    : undefined;
+
 const setupExit = /setup\.sh exited with code (\d+)/u;
 const setupExitHints: Record<string, string> = {
   '126':
@@ -137,6 +156,7 @@ export const trialExecutionFailureCause = (input: {
     return (
       authRejectionCause(exception.data, redact) ??
       creditExhaustionCause(exception.data, redact) ??
+      modelRejectionCause(exception.data, redact) ??
       taskExceptionCause(exception.data, redact)
     );
   }
