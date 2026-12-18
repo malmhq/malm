@@ -439,12 +439,6 @@ describe('rerun admission guards', () => {
     ).toStrictEqual({ code: 'EXECUTION_RERUN_ACTION_HELD', status: 409 });
   });
 
-  test('refuses a rerun without prepared evidence', () => {
-    expect(
-      failure(() => admissionDecision(rerunInput({ row: row({ preparation: null }) }))),
-    ).toStrictEqual({ code: 'EXECUTION_RERUN_ACTION_HELD', status: 409 });
-  });
-
   test('refuses a rerun while an attempt is retained', () => {
     expect(
       failure(() =>

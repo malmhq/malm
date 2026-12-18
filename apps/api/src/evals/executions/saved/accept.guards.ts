@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { Actor, ApiErrorCode } from '@malm/contracts';
+import { ApiError, rerunNotPrepared, type Actor, type ApiErrorCode } from '@malm/contracts';
 import type { workRequestSchema } from '@malm/eval-contracts';
 import { admissionRequestSchema, admissionTrialsSchema } from './admission.schema.ts';
 import type { AdmissionWorkRow } from './admission.schema.ts';
@@ -105,13 +105,27 @@ const reportFinishedAtCheckpoint = (row: AdmissionDecisionRow) => {
 // The deleted `malm.accept_controller_rerun` held a rerun on the execution's live attempts,
 // not on saved actions: its guard never read `malm.controller_saved_trials`. Keep that
 // behavior, so a queued grade or review does not block an explicit rerun.
+const rerunFinished = (row: AdmissionDecisionRow) =>
+  ['completed', 'failed', 'cancelled', 'unknown'].includes(row.status);
+
 const rerunHeld = (row: AdmissionDecisionRow) =>
-  !['completed', 'failed', 'cancelled', 'unknown'].includes(row.status) ||
+  !rerunFinished(row) ||
   row.selection.manifest === null ||
   !row.is_materialized ||
-  row.preparation === null ||
   row.output_reserved ||
   row.live_attempt;
+
+// A finished execution with no saved preparation (cancelled or failed while preparing) has
+// nothing to rerun; say so instead of reporting a hold.
+const refuseUnpreparedRerun = (action: AdmissionAction, row: AdmissionDecisionRow) => {
+  if (action === 'rerun' && row.preparation === null && rerunFinished(row)) {
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_RERUN_NOT_PREPARED',
+      message: rerunNotPrepared.message,
+    });
+  }
+};
 
 const savedStatusHeld = (action: AdmissionAction, row: AdmissionDecisionRow) =>
   !(terminal.has(row.status) || (row.status === 'unknown' && action === 'judge')) ||
@@ -144,6 +158,7 @@ export const admissionDecision = (input: DecisionInput): AdmissionOutcome => {
   if (!baselineCurrent || row.request.action_revision !== input.action_revision) {
     throw refusal(codes, 'stale');
   }
+  refuseUnpreparedRerun(action, row);
   if (action === 'rerun' ? rerunHeld(row) : savedHeld(action, row)) {
     throw refusal(codes, 'held');
   }
