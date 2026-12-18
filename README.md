@@ -31,6 +31,8 @@ Open source under Apache 2.0. Runs on your own machine.
 
 ## Get started
 
+No server of your own? Try [Malm Cloud](https://docs.malmhq.com/guides/malm-cloud). To run your own server:
+
 You need:
 
 - macOS or glibc Linux

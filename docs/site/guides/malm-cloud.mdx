@@ -1,0 +1,102 @@
+---
+title: 'Use Malm Cloud'
+description: 'Run Malm evals on the hosted Malm Cloud, with no server of your own.'
+sidebarTitle: 'Use Malm Cloud'
+---
+
+import { AgentPrompt } from '/snippets/agent-prompt.jsx';
+
+<AgentPrompt
+  page="/guides/malm-cloud"
+  prompt="Help me use Malm Cloud at https://api.malmhq.com. Run malm whoami, malm sandboxes list and malm ai-providers list, and tell me what is ready and what is missing. Never run malm login yourself and never handle keys or passwords."
+/>
+
+Malm Cloud is Malm run for you by the Malm team, at `https://api.malmhq.com`. You don't start a server or install Docker. To run your own server instead, see the [Quickstart](/getting-started).
+
+An eval is a set of tasks you give an AI agent. Each task runs as a trial in a sandbox, a throwaway environment. An organization is the group that shares one setup.
+
+## 1. Sign up
+
+Open `https://api.malmhq.com` and choose **Continue with Google** or **Continue with GitHub**. Your provider must have verified your email address. If it has not, verify it there and try again.
+
+If you have no organization yet, you see **Create your organization**. Type a name and choose **Create organization**. You should land on the **Organization members** page, which lists you. Go on to step 2.
+
+## 2. Sign in from the CLI
+
+Install the CLI (it needs Node.js 22.14 or newer), then sign in:
+
+```bash
+npm install -g @malmhq/malm
+malm login --api-origin https://api.malmhq.com
+```
+
+The CLI prints `Open <url> and enter code <code>.` Open the address in your browser, enter the code and approve the sign-in.
+
+Check it:
+
+```bash
+malm whoami
+```
+
+You should see your organization and the server address. Later commands use Malm Cloud, so you don't repeat `--api-origin`. `malm logout` forgets it.
+
+## 3. Choose a sandbox
+
+Trials run in a hosted sandbox. Local Docker is not offered on Malm Cloud. Get an API key from the sandbox provider's website and put it in an environment variable. `malm sandboxes show e2b` prints the exact commands. In short:
+
+```bash
+malm secrets add e2b --use sandbox --from-env E2B_API_KEY
+malm sandboxes use e2b --secret e2b
+malm sandboxes list
+```
+
+`Selected` should say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
+
+## 4. Add a model key or plan login
+
+Get an API key from your model provider's website and put it in an environment variable. Then add it for the provider of the model your eval uses (`anthropic` for Claude Code, `openai` for Codex, `deepseek` or `opencode-go` for OpenCode; your `eval.json` names the agent and model):
+
+```bash
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
+```
+
+Or pay with a Claude, ChatGPT or OpenCode Go plan: run `malm ai-providers add claude-plan` (or `chatgpt-plan`, `opencode-go-plan`) in your own terminal. See [Plan logins](/guides/run-an-eval#plan-logins).
+
+Check it:
+
+```bash
+malm ai-providers list
+```
+
+You should see the provider you added. The list never shows a value.
+
+## 5. Run your first eval
+
+Make an eval with the [Quickstart's first eval](/getting-started#or-do-it-yourself), or write your own with [Set up an eval](/guides/set-up-an-eval). Skip the quickstart's `malm server up` step: you already have a server. Then upload it, preview the run and start it:
+
+```bash
+malm eval setup --config ./eval.json
+malm eval execute --evaluation EVAL_ID --dry-run
+malm eval execute --evaluation EVAL_ID
+malm execution show EXECUTION_ID --watch
+```
+
+`setup` prints `EVAL_ID`. The preview shows how many trials will run and starts nothing. `execute` prints `EXECUTION_ID`, and the last command waits until every trial is graded. To read the report, see [Results and insights](/guides/results-and-insights).
+
+## 6. Invite teammates
+
+An owner or admin opens `https://api.malmhq.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Create invitation link**. Copy the link and send it to them yourself: Malm sends no email, and the page shows the link only once. It works for 48 hours. The same page lists the members and lets an admin remove one.
+
+## What your organization shares
+
+Everyone in the organization uses the same sandbox, the same model keys and plan logins, and the same evaluations and reports.
+
+## What Malm Cloud stores
+
+- your evaluations and executions,
+- the evidence and reports from your trials,
+- your secrets, encrypted.
+
+To ask for your data to be deleted, [contact us](/project/support).
+
+Stuck? See [Troubleshooting](/reference/troubleshooting).
