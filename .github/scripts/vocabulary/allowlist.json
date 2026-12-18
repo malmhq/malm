@@ -682,6 +682,9 @@
   "tests/flows/analysis/inventory.fixture.ts": {
     "coding-agent": 1
   },
+  "tests/flows/execution/actions-rerun-review.integration.test.ts": {
+    "judge": 1
+  },
   "tests/flows/execution/actions-saved.integration.test.ts": {
     "judge": 1
   },
