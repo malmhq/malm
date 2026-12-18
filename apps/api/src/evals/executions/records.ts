@@ -39,7 +39,7 @@ const workRequestStateSql = sql`CASE e.status ${sql.join(
  * is the source of the work request and its resources.
  */
 export const executionRowProjection: SQL = sql`e.id,e.org_id,e.evaluation_id,
-  COALESCE((SELECT p.visibility FROM malm.publications p WHERE p.org_id=e.org_id AND p.execution_id=e.id),'private') AS visibility,
+  COALESCE((SELECT p.visibility FROM malm.publications p WHERE p.org_id=e.org_id AND p.execution_id=e.id AND p.copy_state='copied'),'private') AS visibility,
   e.config AS config_snapshot,e.inputs AS input_manifest,
   e.selection->'trials' AS selected_trials,e.selection->'manifest' AS selection_manifest,
   e.status,jsonb_set(r.request,'{state}',to_jsonb((${workRequestStateSql})::text)) AS work_request,

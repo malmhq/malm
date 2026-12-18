@@ -207,7 +207,9 @@ const executionResultRoutes = (routes: ResultRoutes, historical: boolean) => {
           throw notFound('Execution artifact not found.');
         }
         const body =
-          'protocol' in manifest && manifest.protocol === 'controller_execution_checkpoint_v1'
+          'protocol' in manifest &&
+          manifest.protocol === 'controller_execution_checkpoint_v1' &&
+          file.path === 'report.html'
             ? Readable.from(Buffer.from(manifest.inline_report_html))
             : await store.readVerified(
                 {

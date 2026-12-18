@@ -121,6 +121,8 @@ export interface FinishedRunInput {
   orgId: string;
   /** Whether the trial captures passed redaction; defaults to true. */
   redactionChecked?: boolean;
+  /** Whether the report step stored results and traces; defaults to true. */
+  withResults?: boolean;
 }
 
 /**
@@ -136,6 +138,7 @@ export const createFinishedRun = async ({
   bucket,
   orgId,
   redactionChecked = true,
+  withResults = true,
 }: FinishedRunInput) => {
   const evaluationId = randomUUID();
   const executionId = randomUUID();
@@ -294,12 +297,11 @@ export const createFinishedRun = async ({
       await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...verified }, staging);
       return file;
     };
-    const results = await put(
-      'results.json',
-      resultsFor({ evaluationId, executionId, trialIds }, generatedAt),
-    );
+    const results = withResults
+      ? await put('results.json', resultsFor({ evaluationId, executionId, trialIds }, generatedAt))
+      : undefined;
     const traces = await Promise.all(
-      trialIds.map((trialId) =>
+      (withResults ? trialIds : []).map((trialId) =>
         put(`traces/${trialId}.json`, traceFor(evaluationId, executionId, trialId)),
       ),
     );

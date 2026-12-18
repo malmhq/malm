@@ -11,32 +11,41 @@ export const redactionUnchecked = () =>
     status: 409,
     code: 'EXECUTION_REDACTION_UNCHECKED',
     message: 'The run has not passed the redaction check, so it cannot be made public.',
-    hint: 'Render the report of the run, which runs the redaction check, then try again.',
+    hint: 'Wait until the run and any regrade have finished and its report is rendered, which runs the redaction check, then try again.',
+  });
+
+export const resultsNotFound = () =>
+  new ApiError({
+    status: 404,
+    code: 'EXECUTION_RESULTS_NOT_FOUND',
+    message: 'The run has no stored results, so it cannot be made public.',
   });
 
 /**
- * Record the newest switch request for a run in one statement; the last request to commit wins.
- * `public` starts a pending copy (the publisher finishes it). `private` changes the row at once
- * and deletes nothing; a run that was never published has no row, so it stays private.
+ * Record a switch request for a run; the request that arrived last wins. `scope.requestedAt` is taken
+ * when the request arrives, so an older request that commits late changes nothing. `public`
+ * starts a pending copy (the publisher finishes it). `private` changes the row at once and
+ * deletes nothing; a run that was never published gets a private row so a late publish loses.
+ * Returns the row as it stands after the write.
  */
 export const switchVisibility = async (
   client: Transaction,
-  scope: Scope,
+  scope: Scope & { requestedAt: Date },
   visibility: 'public' | 'private',
 ): Promise<z.infer<typeof executionVisibilityResponseSchema>> => {
-  const result = await client.execute(
-    visibility === 'public'
-      ? sql`INSERT INTO malm.publications
-          (org_id,execution_id,visibility,request_id,copy_state,requested_at)
-          VALUES (${scope.org}::uuid,${scope.execution}::uuid,'public',gen_random_uuid(),'pending',now())
-          ON CONFLICT (org_id,execution_id) DO UPDATE SET visibility='public',
-            request_id=excluded.request_id,copy_state='pending',requested_at=excluded.requested_at
-          RETURNING visibility,copy_state`
-      : sql`UPDATE malm.publications SET visibility='private',request_id=gen_random_uuid(),requested_at=now()
-          WHERE org_id=${scope.org}::uuid AND execution_id=${scope.execution}::uuid
-          RETURNING visibility,copy_state`,
+  const at = scope.requestedAt.toISOString();
+  await client.execute(
+    sql`INSERT INTO malm.publications
+        (org_id,execution_id,visibility,request_id,copy_state,requested_at)
+        VALUES (${scope.org}::uuid,${scope.execution}::uuid,${visibility},gen_random_uuid(),'pending',${at}::timestamptz)
+        ON CONFLICT (org_id,execution_id) DO UPDATE SET visibility=excluded.visibility,
+          request_id=excluded.request_id,requested_at=excluded.requested_at,
+          copy_state=CASE WHEN excluded.visibility='public' THEN 'pending' ELSE publications.copy_state END
+        WHERE publications.requested_at<=excluded.requested_at`,
   );
-  return executionVisibilityResponseSchema.parse(
-    result.rows[0] ?? { visibility: 'private', copy_state: null },
+  const current = await client.execute(
+    sql`SELECT visibility,copy_state FROM malm.publications
+        WHERE org_id=${scope.org}::uuid AND execution_id=${scope.execution}::uuid`,
   );
+  return executionVisibilityResponseSchema.parse(current.rows[0]);
 };

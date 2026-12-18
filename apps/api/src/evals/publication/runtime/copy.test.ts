@@ -19,6 +19,7 @@ const bodies = {
   'traces/t2.json': '{"trace":2}',
 };
 const manifest = {
+  redaction_checked: true,
   files: Object.entries(bodies).map(([path, body]) => ({
     path,
     bytes: Buffer.byteLength(body),

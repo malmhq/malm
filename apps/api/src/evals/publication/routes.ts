@@ -11,7 +11,7 @@ import {
   readControllerExecutionResultRow,
 } from '../results/controller-execution.ts';
 import { requestTransferSignal } from '../transfer.ts';
-import { redactionUnchecked, switchVisibility } from './service.ts';
+import { redactionUnchecked, resultsNotFound, switchVisibility } from './service.ts';
 
 type Routes = {
   withTenant: Parameters<typeof evaluationRoutes>[1];
@@ -27,6 +27,7 @@ export const publicationRoutes = (api: FastifyInstance, routes: Routes) => {
     async (request, reply) => {
       const { executionId } = executionResultsParamsSchema.parse(request.params);
       const { visibility } = executionVisibilityRequestSchema.parse(request.body);
+      const requestedAt = new Date();
       if (visibility === 'public') {
         // The manifest lives in object storage, so read it before the write transaction.
         const row = await withTenant(request, async (client, org) =>
@@ -50,10 +51,17 @@ export const publicationRoutes = (api: FastifyInstance, routes: Routes) => {
         if (!manifest?.redaction_checked) {
           throw redactionUnchecked();
         }
+        if (!manifest.files.some((file) => file.path === 'results.json')) {
+          throw resultsNotFound();
+        }
       }
       return withTenant(request, async (client, org) => {
         await readExecutionEvaluationId(client, org.id, executionId);
-        return switchVisibility(client, { org: org.id, execution: executionId }, visibility);
+        return switchVisibility(
+          client,
+          { org: org.id, execution: executionId, requestedAt },
+          visibility,
+        );
       });
     },
   );

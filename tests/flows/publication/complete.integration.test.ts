@@ -30,7 +30,7 @@ test('a run not marked cleaned is refused at once and nothing is recorded or cop
       message: 'The run has not passed the redaction check, so it cannot be made public.',
       retryable: false,
       request_id: body.error.request_id,
-      hint: 'Render the report of the run, which runs the redaction check, then try again.',
+      hint: 'Wait until the run and any regrade have finished and its report is rendered, which runs the redaction check, then try again.',
     },
   });
   expect(await flow.publications(run.run.executionId)).toStrictEqual([]);
@@ -54,4 +54,25 @@ test('a regrade changes the public copy only when the run is published again', a
   expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
   expect(await (await run.get('results')).json()).toStrictEqual(after);
   expect(await (await run.memberGet('results')).json()).toStrictEqual(after);
+});
+
+test('a member downloads every stored file with the bytes the manifest names', async () => {
+  const run = await flow.newRun();
+  const results = await (await run.memberGet('results')).text();
+  const report = await run.memberGet('artifacts/0');
+  expect(report.status).toBe(200);
+  expect(await report.text()).toBe('<!doctype html><p>Finished run.</p>');
+  const stored = await run.memberGet('artifacts/1');
+  expect(stored.status).toBe(200);
+  expect(await stored.text()).toBe(results);
+});
+
+test('a run with no stored results cannot be made public', async () => {
+  const run = await flow.newRun({ withResults: false });
+  const refused = await run.setVisibility('public');
+  expect(refused.status).toBe(404);
+  expect(apiErrorResponseSchema.parse(await refused.json()).error.code).toBe(
+    'EXECUTION_RESULTS_NOT_FOUND',
+  );
+  expect(await flow.publications(run.run.executionId)).toStrictEqual([]);
 });
