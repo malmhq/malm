@@ -124,7 +124,10 @@ const publishReport = async (
   const manifest = controllerExecutionCheckpointSchema.parse({
     ...request.summary,
     inline_report_html: rendered.html,
-    files: [{ path: 'report.html', bytes: html.length, sha256: sha256(html) }],
+    files: [
+      { path: 'report.html', bytes: html.length, sha256: sha256(html) },
+      ...(rendered.results ? [rendered.results, ...(rendered.traces ?? [])] : []),
+    ],
   });
   const body = canonicalJson(toJsonValue(manifest));
   const ref = {
