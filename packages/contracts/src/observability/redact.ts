@@ -10,13 +10,16 @@ export const minimumRedactedKnownValueLength = 8;
  * Every textual form a known credential value takes in captured evidence:
  * the value itself, its JSON and URL encodings, and its Base64 encodings.
  */
-export const secretValueForms = (value: string): string[] => [
-  value,
-  JSON.stringify(value).slice(1, -1),
-  encodeURIComponent(value),
-  Buffer.from(value).toString('base64'),
-  Buffer.from(value).toString('base64url'),
-];
+export const secretValueForms = (value: string): string[] => {
+  const base64 = btoa(String.fromCodePoint(...new TextEncoder().encode(value)));
+  return [
+    value,
+    JSON.stringify(value).slice(1, -1),
+    encodeURIComponent(value),
+    base64,
+    base64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, ''),
+  ];
+};
 
 /**
  * Replace known secrets, Bearer tokens, and key=value-shaped credentials

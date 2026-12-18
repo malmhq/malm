@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { expect, test } from 'vitest';
-import { sameJson, sha256 } from '@malm/contracts';
+import { secretValueForms, sameJson, sha256 } from '@malm/contracts';
 
 test.each(['contracts', 'eval-contracts'])(
   '@malm/%s bundles for a browser with no Node built-in',
@@ -30,4 +30,12 @@ test('sameJson treats undefined as equal only to undefined', () => {
   expect(sameJson(undefined, [])).toBe(false);
   expect(sameJson({ a: [1], b: 'x' }, { b: 'x', a: [1] })).toBe(true);
   expect(sameJson([1, 2], [1, 2, 3])).toBe(false);
+});
+
+test('secretValueForms encodes Base64 like Buffer', () => {
+  const value = 'pä?>~ü€ key/+=';
+  expect(secretValueForms(value).slice(3)).toStrictEqual([
+    Buffer.from(value).toString('base64'),
+    Buffer.from(value).toString('base64url'),
+  ]);
 });
