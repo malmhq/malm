@@ -11,7 +11,11 @@ export const minimumRedactedKnownValueLength = 8;
  * the value itself, its JSON and URL encodings, and its Base64 encodings.
  */
 export const secretValueForms = (value: string): string[] => {
-  const base64 = btoa(String.fromCodePoint(...new TextEncoder().encode(value)));
+  const base64 = btoa(
+    new TextEncoder()
+      .encode(value)
+      .reduce((binary, byte) => binary + String.fromCharCode(byte), ''),
+  );
   return [
     value,
     JSON.stringify(value).slice(1, -1),

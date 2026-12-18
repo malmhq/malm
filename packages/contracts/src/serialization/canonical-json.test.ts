@@ -278,6 +278,7 @@ test('sameJson ignores key order but not undefined entries or array-versus-objec
   expect(sameJson({ a: 1, b: [2] }, { b: [2], a: 1 })).toBe(true);
   expect(sameJson({ a: undefined }, {})).toBe(false);
   expect(sameJson([], {})).toBe(false);
+  expect(sameJson(JSON.parse('{"__proto__":{"a":1},"b":2}'), { b: 2 })).toBe(false);
   expect(sameJson({ a: 1 }, { a: 2 })).toBe(false);
 });
 

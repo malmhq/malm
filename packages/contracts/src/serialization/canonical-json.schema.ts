@@ -98,4 +98,7 @@ export const canonicalizerSchema = z.function({
 
 /** Narrowing schemas for the structural comparison in `sameJson`. */
 export const unknownListSchema = z.array(z.unknown());
-export const unknownRecordSchema = z.record(z.string(), z.unknown());
+// z.record drops an own `__proto__` key, so accept any non-null object instead.
+export const unknownRecordSchema = z.custom<Record<string, unknown>>(
+  (value) => typeof value === 'object' && value !== null,
+);
