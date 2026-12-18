@@ -126,6 +126,8 @@ export const cliErrorCodes = {
   REQUEST_INVALID: 'The API request path or body is invalid.',
   RERUN_BASELINE_UNAVAILABLE:
     'A rerun requires a finalized execution and its verified saved native evidence.',
+  RERUN_NOT_PREPARED:
+    'This execution ended before preparation finished, so there is nothing to rerun.',
   RERUN_REJECTED: 'The API rejected the rerun request.',
   RERUN_SCOPE_INVALID: 'The rerun response does not match the saved account, execution or request.',
   RERUN_SELECTION_INVALID: 'The selected rerun trials are not valid for the verified checkpoint.',

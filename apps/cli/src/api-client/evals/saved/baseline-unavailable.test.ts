@@ -51,3 +51,27 @@ test('other saved actions keep the generic refusal hint', async () => {
     'malm eval execute',
   );
 });
+
+test.each([{ dryRun: true }, { dryRun: false }])(
+  'a rerun of an execution with no saved preparation refuses with its own code (dry run $dryRun)',
+  async ({ dryRun }) => {
+    boundary.evidence.mockResolvedValue({
+      ...(await boundary.evidence()),
+      current: true,
+      execution: { status: 'cancelled' },
+      manifest: {
+        protocol: 'controller_execution_checkpoint_v1',
+        status: 'cancelled',
+        preparation_sha256: null,
+      },
+      hash: 'a'.repeat(64),
+    });
+    await expect(
+      requestSavedEvaluation('rerun', account, { ...options, dryRun }),
+    ).rejects.toMatchObject({
+      code: 'RERUN_NOT_PREPARED',
+      message: 'This execution ended before preparation finished, so there is nothing to rerun.',
+      hint: 'Run `malm eval execute` again to start a new execution.',
+    });
+  },
+);

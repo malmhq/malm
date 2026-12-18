@@ -71,6 +71,10 @@ export const evaluationExecutionErrorCodes = {
     status: 404,
     meaning: 'The execution was not found in this organization.',
   },
+  EXECUTION_RERUN_NOT_PREPARED: {
+    status: 409,
+    meaning: 'The execution ended before preparation finished, so there is nothing to rerun.',
+  },
   EXECUTION_RERUN_ORG_DENIED: {
     status: 404,
     meaning: 'The organization may not perform this saved rerun action.',

@@ -7,6 +7,7 @@ import { toJsonValue } from '@malm/contracts';
 import {
   executionGradeRequestSchema,
   executionRenderRequestSchema,
+  rerunNotPrepared,
   isControlCheckpoint,
   savedRequestHash,
   type workerControlCheckpointSchema,
@@ -124,6 +125,17 @@ const baselineFinalized = (
   selectsUnknownTrials(saved, context) ||
   (finalized(context.execution.status) && finalized(manifest.status));
 
+/** The server refuses the same rerun with the same text: a checkpoint saved no preparation. */
+const refuseUnpreparedRerun = (saved: SavedRequest, manifest: Manifest) => {
+  if (
+    saved.action === 'rerun' &&
+    isControllerCheckpoint(manifest) &&
+    !manifest.preparation_sha256
+  ) {
+    throw new CliError({ code: 'RERUN_NOT_PREPARED', ...rerunNotPrepared });
+  }
+};
+
 const savedBaseline = (saved: SavedRequest, context: Evidence | null): SavedBaseline => {
   const manifest = context?.manifest;
   if (
@@ -136,6 +148,7 @@ const savedBaseline = (saved: SavedRequest, context: Evidence | null): SavedBase
   ) {
     throw baselineUnavailable(saved);
   }
+  refuseUnpreparedRerun(saved, manifest);
   return { context, manifest, hash: context.hash };
 };
 

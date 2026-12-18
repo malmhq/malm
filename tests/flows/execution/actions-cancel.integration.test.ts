@@ -116,6 +116,32 @@ describe.skipIf(!dbUrl)('execution cancel through HTTP and PostgreSQL', () => {
       expect(row).toStrictEqual({ cancel_requested: true });
     });
 
+    test('a rerun of an execution cancelled before preparation finished says there is nothing to rerun', async () => {
+      const execution = id(17);
+      const report = await insertExecution({
+        execution,
+        request: id(117),
+        status: 'cancelled',
+        report: true,
+        state: 'finished',
+      });
+      expect.assert(report);
+      const before = await stored(execution);
+      const response = await post(`/v1/orgs/${org}/executions/${execution}/rerun`, {
+        request_id: id(217),
+        expected_revision: 1,
+        baseline_sha256: report.ref.sha256,
+        trials: [{ trial_id: trial.trial_id, attempt: 1 }],
+      });
+      expectError(response, {
+        status: 409,
+        code: 'EXECUTION_RERUN_NOT_PREPARED',
+        message: 'This execution ended before preparation finished, so there is nothing to rerun.',
+        hint: 'Run `malm eval execute` again to start a new execution.',
+      });
+      expect(await stored(execution)).toStrictEqual(before);
+    });
+
     test('a cancel without held work cancels the execution and its queued attempts', async () => {
       const execution = id(16);
       const request = id(116);
