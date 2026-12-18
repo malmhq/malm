@@ -8,7 +8,7 @@ import {
 } from '@malm/eval-contracts';
 import { dbUrl, openDisposablePostgres } from './disposable-postgres.fixture.ts';
 import { startFakeS3 } from './object-storage.fixture.ts';
-import { createFinishedRun } from './finished-run.fixture.ts';
+import { createFinishedExecution } from './finished-run.fixture.ts';
 
 const bucket = 'finished-run';
 describe.skipIf(!dbUrl)('finished run fixture on disposable PostgreSQL', () => {
@@ -25,7 +25,7 @@ describe.skipIf(!dbUrl)('finished run fixture on disposable PostgreSQL', () => {
   });
 
   test('the real report step leaves a finished run with its manifest, results and traces', async () => {
-    const run = await createFinishedRun({
+    const run = await createFinishedExecution({
       admin: database.admin,
       controller: await database.connect('malm_controller'),
       store: s3.store,

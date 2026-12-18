@@ -36,7 +36,7 @@ const org = '20000000-0000-4000-8000-000000000001';
 const otherOrg = '20000000-0000-4000-8000-000000000009';
 const evaluation = '20000000-0000-4000-8000-000000000002';
 const execution = '20000000-0000-4000-8000-000000000003';
-const trial = 'scenario-0-coding-agent-0-repeat-1';
+const trial = 'scenario-0-agent-0-repeat-1';
 const prefix = `orgs/${org}/executions/${execution}/`;
 const sha = 'd'.repeat(64);
 const etag = `"${sha}"`;
@@ -97,7 +97,7 @@ beforeAll(async () => {
         new ApiError({ status: 401, code: 'ORG_API_KEY_INVALID', message: 'Invalid.' }),
       );
     },
-    storage: { store, bucket: 'runs' },
+    storage: { store, bucket: 'executions' },
     publicationBucket: 'copies',
   });
 });

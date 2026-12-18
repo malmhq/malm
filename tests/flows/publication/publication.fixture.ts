@@ -12,7 +12,7 @@ import {
   type SuiteDatabase,
 } from '../../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../../support/object-storage.fixture.ts';
-import { createFinishedRun } from '../../support/finished-run.fixture.ts';
+import { createFinishedExecution } from '../../support/finished-run.fixture.ts';
 
 // Equal lengths: the loopback S3 fixture strips the bucket from the path by length.
 export const privateBucket = 'run-private';
@@ -100,7 +100,9 @@ export const usePublicationServer = () => {
   };
 
   /** A member of a fresh organization with an API key, and a finished run in it. */
-  const newRun = async (options: { redactionChecked?: boolean; withResults?: boolean } = {}) => {
+  const newExecution = async (
+    options: { redactionChecked?: boolean; withResults?: boolean } = {},
+  ) => {
     const { auth, admin, controller, s3, origin } = server();
     const context = await auth.auth.$context;
     const user = await context.internalAdapter.createUser(
@@ -111,7 +113,7 @@ export const usePublicationServer = () => {
       body: { name: 'Publication', slug: randomUUID(), userId: user.id },
     });
     const { key } = await auth.createOrganizationApiKey(org.id, user.id, 'flow test');
-    const run = await createFinishedRun({
+    const run = await createFinishedExecution({
       admin,
       controller,
       store: s3.store,
@@ -158,5 +160,5 @@ export const usePublicationServer = () => {
       )
     ).rows;
 
-  return { newRun, publish, publications };
+  return { newExecution, publish, publications };
 };

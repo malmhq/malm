@@ -14,7 +14,7 @@ import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/co
 import { dbUrl, openDisposablePostgres } from '../../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../../support/object-storage.fixture.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
-import { createFinishedRun } from '../../support/finished-run.fixture.ts';
+import { createFinishedExecution } from '../../support/finished-run.fixture.ts';
 
 // One fake S3 serves both buckets; the names have the same length so its key parsing works for each.
 const privateBucket = 'flows-private';
@@ -34,15 +34,15 @@ const principals = new Map([
   [outsiderKey, { actor: { kind: 'api-key' as const, id: 'key_outsider' }, org_id: otherOrgId }],
 ]);
 
-const finishedRun = async () =>
-  createFinishedRun({
+const finishedExecution = async () =>
+  createFinishedExecution({
     admin: database.admin,
     controller: await database.connect('malm_controller'),
     store: s3.store,
     bucket: privateBucket,
     orgId,
   });
-type Run = Awaited<ReturnType<typeof finishedRun>>;
+type Run = Awaited<ReturnType<typeof finishedExecution>>;
 
 const get = (path: string, headers: Record<string, string> = {}) =>
   servers.publicApi.inject({ method: 'GET', url: path, headers });
@@ -143,7 +143,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
   });
 
   test('a member reads the results and every trace as stored, with an ETag and a 304', async () => {
-    const run = await finishedRun();
+    const run = await finishedExecution();
     const stored = await storedDocuments(run);
 
     const results = await get(resultsPath(run), asKey(memberKey));
@@ -172,7 +172,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
   });
 
   test('publishing makes the same addresses answer without sign-in with the same content', async () => {
-    const run = await finishedRun();
+    const run = await finishedExecution();
     const memberResults: unknown = (await get(resultsPath(run), asKey(memberKey))).json();
     const memberTraces = await Promise.all(
       run.trialIds.map(async (trialId): Promise<unknown> =>
@@ -212,7 +212,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
   });
 
   test('a private run is a 404 without sign-in, and another organization can neither read nor switch it', async () => {
-    const run = await finishedRun();
+    const run = await finishedExecution();
     const [trialId] = run.trialIds;
     expect.assert(trialId);
 

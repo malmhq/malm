@@ -8,19 +8,9 @@ import {
   type Span,
 } from '@opentelemetry/api';
 import { pino, type Logger } from 'pino';
-import { traceparentSchema, type OperationTelemetry } from '@malm/contracts';
+import { traceparentSchema } from '@malm/contracts';
 import { proxyProviderSchema, sdkProviderSchema } from './telemetry.schema.ts';
 import { createOperationTelemetry } from './operations.ts';
-
-/** Capabilities consumed by background services; the exporter is started by the `instrument.ts` loader. */
-export type ServiceTelemetry = {
-  operations: OperationTelemetry;
-  consumer(name: string, parent?: string, startTime?: Date): Span;
-  traceparent(span?: Span): string | undefined;
-  run<T>(span: Span, work: () => Promise<T>): Promise<T>;
-  flush(): Promise<void>;
-  shutdown(): Promise<void>;
-};
 
 const parentContext = (parent?: string | string[]) => {
   let parentContext = ROOT_CONTEXT;

@@ -42,7 +42,7 @@ const readPendingRows = async (operator: Database) =>
   );
 
 /** Copy the run's stored results.json and traces/*.json; returns the run revision copied. */
-const copyRun = async (copier: Copier, row: PendingRow) => {
+const copyExecution = async (copier: Copier, row: PendingRow) => {
   const { store, apiPool, privateBucket } = copier;
   const signal = AbortSignal.timeout(300_000);
   const stored = await inOrganization(apiPool, principal(row.org_id), async (client) => {
@@ -119,7 +119,7 @@ export const finishCopies = async (copier: Copier, rows: PendingRow[]) => {
   let failed = 0;
   for (const row of rows) {
     try {
-      const done = await copyRun(copier, row);
+      const done = await copyExecution(copier, row);
       await settle(copier, row, { state: 'copied', ...done });
       copied++;
     } catch (error) {

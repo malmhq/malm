@@ -77,7 +77,7 @@ const resultsFor = (
         pass_rate: 100,
         coverage: 100,
       },
-      coding_agents: [],
+      agents: [],
       scenarios: [{ id: 'scenario-0', task: 'List items.' }],
       trials: trialIds.map((trialId) => ({
         trial_id: trialId,
@@ -85,7 +85,7 @@ const resultsFor = (
         scenario_id: 'scenario-0',
         repetition: 1,
         execution_status: 'completed',
-        coding_agent: 'codex',
+        agent: 'codex',
         model: 'model-a',
         auth_method: 'api-key',
         result: 'passed',
@@ -109,7 +109,7 @@ const traceFor = (evaluationId: string, executionId: string, trialId: string) =>
     trial_id: trialId,
   });
 
-export interface FinishedRunInput {
+export interface FinishedExecutionInput {
   /** A superuser pool, used to seed what the product controller does not create. */
   admin: Database;
   /** A pool as the `malm_controller` role, used for the real report actions. */
@@ -131,7 +131,7 @@ export interface FinishedRunInput {
  * by the report step's own `buildReportManifest` from the real summary. Only the rendered
  * output (HTML, results and traces) is a stub, written as valid artifacts.
  */
-export const createFinishedRun = async ({
+export const createFinishedExecution = async ({
   admin,
   controller,
   store,
@@ -139,7 +139,7 @@ export const createFinishedRun = async ({
   orgId,
   redactionChecked = true,
   withResults = true,
-}: FinishedRunInput) => {
+}: FinishedExecutionInput) => {
   const evaluationId = randomUUID();
   const executionId = randomUUID();
   const requestId = randomUUID();
@@ -204,7 +204,7 @@ export const createFinishedRun = async ({
           resources,
         }),
       )}::jsonb)`);
-  for (const { trial_id, coding_agent_index, repetition } of trials) {
+  for (const { trial_id, agent_index, repetition } of trials) {
     // A started trial carries the sealed capture its controller verified.
     const valid = controllerTrialCheckpointSchema.parse({
       protocol: 'trial_capture_v1',
@@ -249,7 +249,7 @@ export const createFinishedRun = async ({
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
          repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at)
         VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
-          0,${coding_agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
+          0,${agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
           ${redactionChecked ? JSON.stringify(verified) : null}::jsonb,
           ${JSON.stringify({
             protocol: 'trial_capture_state_v1',

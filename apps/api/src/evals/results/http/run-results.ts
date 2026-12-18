@@ -10,7 +10,7 @@ import {
   executionTraceParamsSchema,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { publicRunCopyRowSchema } from './run-results.schema.ts';
+import { publicExecutionCopyRowSchema } from './run-results.schema.ts';
 import type { Database } from '../../../database/connection.ts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 import { requestTransferSignal } from '../../transfer.ts';
@@ -24,7 +24,7 @@ const executionPath = '/v1/orgs/:orgId/executions/:executionId';
 export const runResultsApiPath = `${executionPath}/results`;
 export const runTraceApiPath = `${executionPath}/traces/:trialId`;
 
-type RunResultsOptions = {
+type ExecutionResultsOptions = {
   pool: Database;
   withTenant: Parameters<typeof evaluationRoutes>[1];
   principalOrg: (request: FastifyRequest) => string | undefined;
@@ -43,7 +43,7 @@ type Document = {
 
 /** The validated target of one request, with what it needs to be read. */
 type Read = {
-  options: RunResultsOptions;
+  options: ExecutionResultsOptions;
   request: FastifyRequest;
   signal: AbortSignal;
   target: { document: Document; orgId: string; executionId: string };
@@ -112,7 +112,7 @@ const publicDocument = async ({ options, signal, target }: Read) => {
   const result = await options.pool.execute(
     sql`SELECT copy_prefix FROM malm.public_run_copy(${orgId}::uuid, ${executionId}::uuid)`,
   );
-  const copy = publicRunCopyRowSchema.safeParse(result.rows[0]);
+  const copy = publicExecutionCopyRowSchema.safeParse(result.rows[0]);
   const prefix = `orgs/${orgId}/executions/${executionId}/`;
   // The copy is read only under the run's own prefix, whatever the row says.
   if (!options.publicationBucket || !copy.success || copy.data.copy_prefix !== prefix) {
@@ -141,7 +141,7 @@ const publicDocument = async ({ options, signal, target }: Read) => {
 
 const route = (
   api: FastifyInstance,
-  options: RunResultsOptions,
+  options: ExecutionResultsOptions,
   { path, load }: { path: string; load: (request: FastifyRequest) => Read['target'] },
 ) => {
   api.get(
@@ -170,7 +170,7 @@ const route = (
   );
 };
 
-export const runResultsRoutes = (api: FastifyInstance, options: RunResultsOptions) => {
+export const runResultsRoutes = (api: FastifyInstance, options: ExecutionResultsOptions) => {
   route(api, options, {
     path: runResultsApiPath,
     load: (request) => ({

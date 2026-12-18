@@ -7,7 +7,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   const flow = usePublicationServer();
 
   test('a public read carries a private, no-cache policy and an ETag that answers 304', async () => {
-    const run = await flow.newRun();
+    const run = await flow.newExecution();
     expect((await run.setVisibility('public')).status).toBe(200);
     expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
 
@@ -22,7 +22,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   });
 
   test('a run not marked cleaned is refused at once and nothing is recorded or copied', async () => {
-    const run = await flow.newRun({ redactionChecked: false });
+    const run = await flow.newExecution({ redactionChecked: false });
     const refused = await run.setVisibility('public');
     expect(refused.status).toBe(409);
     const body = apiErrorResponseSchema.parse(await refused.json());
@@ -41,7 +41,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   });
 
   test('a regrade changes the public copy only when the run is published again', async () => {
-    const run = await flow.newRun();
+    const run = await flow.newExecution();
     const before = await (await run.memberGet('results')).json();
     expect((await run.setVisibility('public')).status).toBe(200);
     expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
@@ -59,7 +59,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   });
 
   test('a member downloads every stored file with the bytes the manifest names', async () => {
-    const run = await flow.newRun();
+    const run = await flow.newExecution();
     const results = await (await run.memberGet('results')).text();
     const report = await run.memberGet('artifacts/0');
     expect(report.status).toBe(200);
@@ -70,7 +70,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   });
 
   test('a run with no stored results cannot be made public', async () => {
-    const run = await flow.newRun({ withResults: false });
+    const run = await flow.newExecution({ withResults: false });
     const refused = await run.setVisibility('public');
     expect(refused.status).toBe(404);
     expect(apiErrorResponseSchema.parse(await refused.json()).error.code).toBe(
