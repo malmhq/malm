@@ -4,8 +4,8 @@ import { printResult, shellArgument } from '../../presentation.ts';
 import { failureCauseText } from './execution/status.ts';
 import { ApiHttpError } from '../client.ts';
 import { readResultsDocument } from './execution/visibility.ts';
-import { readResults } from './results/results.ts';
-import type { resultOptionsSchema } from './results/results.schema.ts';
+import { readResults, resultDeadline } from './results/results.ts';
+import { resultOptionsSchema } from './results/results.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
 type ResultData = Awaited<ReturnType<typeof readResults>>['data'];
@@ -83,14 +83,19 @@ export const registerExecutionResults = (
     .option('--check', 'CI verdict: 0 passed, 2 failed checks, 3 incomplete or failed execution')
     .option('--timeout <seconds>', 'Optional whole-read deadline in seconds')
     .action(async (execution: string, query: z.input<typeof resultOptionsSchema>) => {
-      const result = await readResults(account(), { ...query, execution });
-      // A run without a stored document answers 404; keep its verdict readable and say why.
-      const document = await readResultsDocument(account(), execution).catch((error: unknown) => {
-        if (error instanceof ApiHttpError && error.status === 404) {
-          return error.code;
-        }
-        throw error;
-      });
+      // One deadline bounds both reads; invalid options fail in readResults.
+      const parsed = resultOptionsSchema.safeParse({ ...query, execution });
+      const deadline = resultDeadline(parsed.success ? parsed.data.timeout : undefined, undefined);
+      const result = await readResults(account(), { ...query, execution }, { signal: deadline });
+      // The document is optional evidence: any API error keeps the verdict readable and says why.
+      const document = await readResultsDocument(account(), execution, deadline).catch(
+        (error: unknown) => {
+          if (error instanceof ApiHttpError) {
+            return error.code;
+          }
+          throw error;
+        },
+      );
       printResult({ ...result.data, analysis: result.analysis, results: document }, mode(), {
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action

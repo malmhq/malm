@@ -2,7 +2,11 @@ import { mkdir, lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
 import { InvariantError, canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
-import { controllerExecutionCheckpointSchema, nativeCheckpointLimits } from '@malm/eval-contracts';
+import {
+  controllerExecutionCheckpointSchema,
+  nativeCheckpointLimits,
+  savedCheckpointLimits,
+} from '@malm/eval-contracts';
 import { handleControllerReportFailure, controllerReportKey } from '../actions/report.ts';
 import {
   readControllerReportPage,
@@ -172,7 +176,7 @@ const publishReport = async (
   const saved = await store.putJson(
     { bucket: config.S3_BUCKET, key: ref.key },
     parseJson(Buffer.from(body.bytes).toString('utf8')),
-    { maxBytes: nativeCheckpointLimits.metadata, signal },
+    { maxBytes: savedCheckpointLimits.metadata, signal },
   );
   if (saved.sha256 !== ref.sha256 || saved.bytes !== ref.bytes) {
     throw new InvariantError('Parent checkpoint bytes changed.');

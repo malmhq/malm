@@ -16,7 +16,7 @@ client.
 
 ## Buckets and keys
 
-Two buckets, which must differ (the API refuses the same name):
+Two buckets, which must differ (the report publisher refuses the same name):
 
 - **Private** (`S3_BUCKET`, default `malm-local-evidence`). Everything sits
   under `orgs/{org}/evaluations/{evaluation}/`:

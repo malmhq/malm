@@ -38,10 +38,10 @@ the SDK. The sampler is parent-based always-on, and the service name defaults
 per process (`malm-api`, `malm-execution-controller`, `malm-report-publisher`).
 
 Spans: HTTP server, Fastify route, `pg` queries (parameterised SQL, never
-values), storage operations, `controller.attempt` and the public-run copy. The CLI sends `MALM_TRACEPARENT` as W3C trace context. The API
-stores the request's `traceparent` on execution and copy work, and the
-controller and publisher continue it, so one trace covers the command, the
-request, the attempt and the copy.
+values), storage operations and `controller.attempt`. The CLI sends `MALM_TRACEPARENT` as W3C trace context. The API
+stores the request's `traceparent` on execution work, and the
+controller continues it, so one trace covers the command, the
+request and the attempt.
 
 ## Metrics
 
