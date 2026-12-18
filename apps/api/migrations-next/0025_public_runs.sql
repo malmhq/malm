@@ -30,6 +30,8 @@ ALTER TABLE "malm"."publications" DROP COLUMN "published_at";--> statement-break
 ALTER TABLE "malm"."publications" DROP COLUMN "withdrawn_at";--> statement-breakpoint
 ALTER TABLE "malm"."publications" ADD CONSTRAINT "publications_copy_state_check" CHECK (copy_state IN ('pending', 'copied', 'failed'));
 --> statement-breakpoint
+DROP FUNCTION malm.publication_secrets_present();
+--> statement-breakpoint
 CREATE FUNCTION malm.public_run_copy(wanted_org uuid, wanted_execution uuid)
 RETURNS TABLE(copy_prefix text, copy_revision text)
 LANGUAGE sql STABLE SECURITY DEFINER

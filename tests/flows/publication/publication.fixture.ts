@@ -100,7 +100,7 @@ export const usePublicationServer = () => {
   };
 
   /** A member of a fresh organization with an API key, and a finished run in it. */
-  const newRun = async (options: { redactionChecked?: boolean } = {}) => {
+  const newRun = async (options: { redactionChecked?: boolean; withResults?: boolean } = {}) => {
     const { auth, admin, controller, s3, origin } = server();
     const context = await auth.auth.$context;
     const user = await context.internalAdapter.createUser(

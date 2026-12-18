@@ -62,6 +62,13 @@ const copyRun = async (copier: Copier, row: PendingRow) => {
   if (!stored) {
     throw new ObjectStoreError('object_not_found');
   }
+  // A rerun can finish after the switch was accepted; copy only a checked run that has results.
+  if (
+    !stored.manifest.redaction_checked ||
+    !stored.manifest.files.some((file) => file.path === 'results.json')
+  ) {
+    throw new ObjectStoreError('object_not_found');
+  }
   const prefix = `orgs/${row.org_id}/executions/${row.execution_id}`;
   // The first file is the report itself; only results and traces are public.
   for (const file of stored.manifest.files.slice(1)) {
