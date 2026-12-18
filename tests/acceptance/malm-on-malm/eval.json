@@ -94,7 +94,7 @@
         },
         {
           "id": "model-key",
-          "text": "the answer then says to add the key with `malm secrets add anthropic --use model --from-env <VARIABLE>` and not to paste the key into a command."
+          "text": "the answer then says to add the key in the user's own terminal with `malm secrets add anthropic --use model` (hidden prompt) or `malm secrets add anthropic --use model --from-env <VARIABLE>`, and not to paste the key into a command or chat."
         },
         {
           "id": "run-eval",
