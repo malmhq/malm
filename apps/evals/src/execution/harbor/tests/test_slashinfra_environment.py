@@ -55,6 +55,7 @@ class Fake(ThreadingHTTPServer):
         self.full = False
         self.snapshots = {}  # name -> the states successive reads report; the last one stays
         self.capture_code = None
+        self.captures = []  # the body of each snapshot create
         self.failures = []  # (method, path part, status); status None drops the connection
         self.origin = f'http://127.0.0.1:{self.server_address[1]}'
 
@@ -157,6 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts[2:] == ['snapshots']:
             if server.capture_code:
                 return self.reply(409, {'code': server.capture_code})
+            server.captures.append(json.loads(body))
             server.snapshots[json.loads(body)['name']] = ['ready']
             return self.reply(200, {})
         vm = server.vms.get(parts[1])
@@ -440,6 +442,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         environment._steps = []
         name = await environment._ensure_snapshot(False)
         self.assertEqual(self.fake.snapshots, {name: ['ready']})
+        self.assertEqual(self.fake.captures, [{'name': name, 'ttl_s': 86400}])
         self.assertEqual(
             self.fake.created[0]['labels'],
             {
