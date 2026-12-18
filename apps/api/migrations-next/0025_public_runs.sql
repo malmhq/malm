@@ -49,3 +49,5 @@ $$;
 REVOKE ALL ON FUNCTION malm.public_run_copy(uuid, uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION malm.public_run_copy(uuid, uuid) TO malm_api;
+--> statement-breakpoint
+GRANT INSERT (execution_id, request_id, copy_state, requested_at), UPDATE (request_id, copy_state, requested_at, copy_finished_at, copy_prefix, copy_revision) ON malm.publications TO malm_api;
