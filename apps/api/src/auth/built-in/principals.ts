@@ -26,6 +26,12 @@ const isAdminRole = (role: string) =>
  */
 const oauthRole = (role: string) => (isAdminRole(role) ? 'org:admin' : 'org:member');
 
+/** The highest stored role: owner, then admin, then member (also for unexpected roles). */
+const storedRole = (role: string) => {
+  const parts = new Set(role.split(',').map((part) => part.trim()));
+  return (['owner', 'admin'] as const).find((name) => parts.has(name)) ?? 'member';
+};
+
 /** The principals the product API reads from built-in sessions and CLI tokens. */
 export const builtInPrincipals = ({
   database,
@@ -74,7 +80,7 @@ export const builtInPrincipals = ({
    */
   const verifyCliAccessToken = async (
     token: string,
-  ): Promise<ActorPrincipal & { oauth_role: string }> => {
+  ): Promise<ActorPrincipal & { oauth_role: string; member_role: string }> => {
     const principal = await cliTokens.verifyAccessToken(token);
     const organizationName = await relinkProductOrganization(principal.org_id);
     return {
@@ -82,6 +88,7 @@ export const builtInPrincipals = ({
       org_id: principal.org_id,
       ...(organizationName ? { organization_name: organizationName } : {}),
       oauth_role: oauthRole(principal.role),
+      member_role: storedRole(principal.role),
     };
   };
 
