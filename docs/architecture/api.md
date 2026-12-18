@@ -7,10 +7,10 @@ the environment with `src/config.schema.ts` and calls `buildServers()` in
 
 ## Listeners
 
-| Listener | Default | Serves |
-| --- | --- | --- |
-| Public | `127.0.0.1:3100` (`API_HOST`, `API_PORT`) | Every product route. |
-| Private | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
+| Listener | Default                                            | Serves                           |
+| -------- | -------------------------------------------------- | -------------------------------- |
+| Public   | `127.0.0.1:3100` (`API_HOST`, `API_PORT`)          | Every product route.             |
+| Private  | port 3101 (`API_PRIVATE_HOST`, `API_PRIVATE_PORT`) | `/health/live`, `/health/ready`. |
 
 Behind a reverse proxy, every visitor shares the proxy's address, so sign-in
 limits count them together. Set `TRUSTED_PROXY` to a comma-separated list of IP
@@ -41,8 +41,8 @@ does not fit its listener or path. For example, `public` routes must be `GET` or
 - **Secrets** (`src/secrets`): `/v1/orgs/:orgId/secrets` and the
   OAuth callback. See [Secrets](customer-secrets.md).
 - **Evaluations** (`src/evals`): evaluations, input uploads, executions, trial
-  and attempt history, saved actions, results and reports, analyses and
-  publications. Sandbox selection is `src/sandboxes`.
+  and attempt history, saved actions, results, traces and reports, analyses and
+  run visibility. Sandbox selection is `src/sandboxes`.
 - **Operations** (`src/operations`): readiness behind the private
   listener.
 

@@ -7,15 +7,15 @@ for product data and `auth` for Better Auth.
 
 ## Tables
 
-| Area | Tables |
-| --- | --- |
-| Organizations and auth | `malm.organizations`; `auth.user`, `session`, `account`, `organization`, `member`, `invitation`, `device_code`, `cli_token`, `apikey`, `rate_limit` and others |
-| Evaluations | `evaluations`, `uploads`, `publications` |
-| Executions | `executions`, `execution_requests`, `execution_states` |
-| Trials | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table |
-| Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings` |
-| Secrets | `secrets` |
-| Sandboxes | `sandbox_selections` |
+| Area                     | Tables                                                                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Organizations and auth   | `malm.organizations`; `auth.user`, `session`, `account`, `organization`, `member`, `invitation`, `device_code`, `cli_token`, `apikey`, `rate_limit` and others |
+| Evaluations              | `evaluations`, `uploads`, `publications` (one row per run: visibility and copy state)                                                                          |
+| Executions               | `executions`, `execution_requests`, `execution_states`                                                                                                         |
+| Trials                   | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table                                                                    |
+| Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings`                                                                                                                  |
+| Secrets                  | `secrets`                                                                                                                                                      |
+| Sandboxes                | `sandbox_selections`                                                                                                                                           |
 
 ## Organization ownership
 
@@ -30,16 +30,21 @@ race. Controller transactions hold the organization row `FOR SHARE`: suspension
 still waits for them, but executions of one organization never wait for each
 other on that row. They serialize on their own execution and attempt rows.
 
+The one read that skips this scope is the public run lookup,
+`malm.public_run_copy(org, execution)`, a `SECURITY DEFINER` function. It
+returns the copy only for a public, copied run, so a private run and a missing
+run look the same.
+
 ## Roles and writers
 
 Each process connects with its own role (`apps/api/src/evals/database/tables/roles.ts`):
 
-| Role | Writes |
-| --- | --- |
-| `malm_api` | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses |
-| `malm_auth` | the `auth` schema |
-| `malm_operator` | organizations; reads executions and publications |
+| Role              | Writes                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `malm_api`        | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
+| `malm_controller` | execution states, attempts, trial actions, analyses                                      |
+| `malm_auth`       | the `auth` schema                                                                        |
+| `malm_operator`   | organizations; reads executions and publications                                         |
 
 The controller marks a trial attempt, a preparation, a saved action, a report
 or an analysis as taken with its `controller_id` (or the action's scope) under
@@ -62,11 +67,11 @@ holds can't finish, so after an upgrade the controller ends it as `failed` with
 Trial and reviewer sandboxes are stored opaquely, so a new sandbox kind needs
 no column changes:
 
-| Record | Shape | Stored in |
-| --- | --- | --- |
-| Launch intent | `{kind, name, labels, created_at, spec}` | `attempts.launch_intent`, reviewer `intent` |
-| Sandbox | `{kind, id, labels, detail}` | `attempts.sandbox`, reviewer `identity` |
-| Proof | `{kind, observed_at, detail}` | `attempts.capture` release proof, `attempts.failure`, reviewer `release_proof` |
+| Record        | Shape                                    | Stored in                                                                      |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| Launch intent | `{kind, name, labels, created_at, spec}` | `attempts.launch_intent`, reviewer `intent`                                    |
+| Sandbox       | `{kind, id, labels, detail}`             | `attempts.sandbox`, reviewer `identity`                                        |
+| Proof         | `{kind, observed_at, detail}`            | `attempts.capture` release proof, `attempts.failure`, reviewer `release_proof` |
 
 Reviewer records live in `trial_actions.reviewer` and `analyses.reviewer`.
 Generic code reads only `kind`, `id`, `labels` and `observed_at`. Only the
