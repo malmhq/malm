@@ -1,6 +1,6 @@
 import { sandboxProfile } from '@malm/contracts';
 import { expect, test } from 'vitest';
-import { missingVariables, secretHolder } from './service.ts';
+import { missingVariables, secretHolder } from './holders.ts';
 
 const e2b = sandboxProfile('e2b');
 const selectedE2b = { provider: 'e2b', secret: 'e2b' };

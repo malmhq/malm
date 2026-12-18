@@ -210,7 +210,12 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
       const result = await chooseSandbox(account, provider, options.secret);
       const fields: [string, string][] = [['Provider', result.selection.provider]];
       if (result.selection.secret !== null) {
-        fields.push(['Secret', result.selection.secret]);
+        fields.push([
+          'Secret',
+          options.secret === undefined
+            ? `${result.selection.secret} (the only ready sandbox secret)`
+            : result.selection.secret,
+        ]);
       }
       const warnings = sandboxFactWarnings(info.name, true);
       if (warnings.length > 0) {

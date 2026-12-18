@@ -7,7 +7,7 @@ import {
   isSandboxProvider,
   readSandboxSecretText,
   sandboxProfile,
-  credentialAcceptsValue,
+  credentialProblem,
   sandboxProviderList,
   type SandboxProfile,
   type SandboxSelection,
@@ -80,14 +80,10 @@ const checkedCredentials = (provider: string, secret: string, text: string | und
     credentials.map((credential) => {
       // The Python helpers send each value as stored, so check and send on the trimmed one.
       const value = variables[credential.name]?.trim();
-      if (!value) {
+      const problem = credentialProblem(provider, credential, value);
+      if (problem !== undefined || !value) {
         throw sandboxProviderKeyRejected(
-          `The ${provider} sandbox secret ${secret} holds no ${credential.name}; replace it with ${fix} before retrying.`,
-        );
-      }
-      if (!credentialAcceptsValue(provider, credential, value)) {
-        throw sandboxProviderKeyRejected(
-          `The sandbox secret ${secret} does not hold a ${provider} ${credential.name}, so Malm did not send it there; store a ${provider} ${credential.name} under that name with ${fix}.`,
+          `The ${provider} sandbox secret ${secret} is invalid (${problem ?? credential.name}); replace it with ${fix} before retrying.`,
         );
       }
       return [credential.name, value];

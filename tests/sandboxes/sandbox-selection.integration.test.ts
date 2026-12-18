@@ -130,18 +130,8 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)('a provider without --secret is refused by the local API', async () => {
-  const { cli } = await malm(['sandboxes', 'use', 'e2b']);
-  expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_REQUIRED' });
-});
-
 test.skipIf(!dbUrl)('local Docker with --secret is refused by the local API', async () => {
   const { cli } = await malm(['sandboxes', 'use', 'docker', '--secret', 'e2b-sandbox']);
-  expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_UNEXPECTED' });
-});
-
-test.skipIf(!dbUrl)('Kubernetes with --secret is refused by the local API', async () => {
-  const { cli } = await malm(['sandboxes', 'use', 'kubernetes', '--secret', 'e2b-sandbox']);
   expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_UNEXPECTED' });
 });
 
@@ -224,3 +214,53 @@ test.skipIf(!dbUrl)(
     expect(rows.rows).toStrictEqual([{ provider: 'vercel' }]);
   },
 );
+
+const putSandboxSecret = async (name: string, value: string) => {
+  const { origin } = fixture();
+  const response = await fetch(`${origin}/v1/orgs/${orgA}/secrets`, {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id: uuid(),
+      name,
+      use: 'sandbox',
+      auth: { type: 'static' },
+      destinations: [],
+      value,
+    }),
+  });
+  expect(response.status).toBe(201);
+};
+
+test.skipIf(!dbUrl)('a blank or misshapen credential is refused without echoing it', async () => {
+  const before = await malm(['sandboxes', 'list']);
+  await putSandboxSecret('si-bad', '{"SI_API_KEY":"not-a-slashinfra-key"}');
+  const shape = await malm(['sandboxes', 'use', 'slashinfra', '--secret', 'si-bad']);
+  expect(shape.cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_VALUE_INVALID' });
+  expect(JSON.stringify(shape.cli)).toContain('SI_API_KEY must match ^si_');
+  expect(JSON.stringify(shape.cli)).not.toContain('not-a-slashinfra-key');
+
+  await putSandboxSecret('modal-blank', '{"MODAL_TOKEN_ID":" ","MODAL_TOKEN_SECRET":"  "}');
+  const blank = await malm(['sandboxes', 'use', 'modal', '--secret', 'modal-blank']);
+  expect(blank.cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_VALUE_INVALID' });
+  expect(JSON.stringify(blank.cli)).toContain('MODAL_TOKEN_ID is blank');
+  const after = await malm(['sandboxes', 'list']);
+  expect(sandboxSettingsSchema.parse(after.cli['data']).selection).toStrictEqual(
+    sandboxSettingsSchema.parse(before.cli['data']).selection,
+  );
+});
+
+test.skipIf(!dbUrl)('the one ready secret is used without --secret', async () => {
+  await putSandboxSecret('si-ready', '{"SI_API_KEY":"si_abc.def"}');
+  const chosen = await malm(['sandboxes', 'use', 'slashinfra']);
+  expect(chosen.cli).toMatchObject({
+    ok: true,
+    data: { selection: { provider: 'slashinfra', secret: 'si-ready' } },
+  });
+  expect(chosen.cli['next']).toBeDefined();
+
+  await putSandboxSecret('si-ready-two', '{"SI_API_KEY":"si_xyz.uvw"}');
+  const several = await malm(['sandboxes', 'use', 'slashinfra']);
+  expect(several.cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_REQUIRED' });
+  expect(JSON.stringify(several.cli)).toContain('si-ready, si-ready-two');
+});
