@@ -66,6 +66,29 @@ Good to know:
 - A rerun, grading again, rendering or any new report starts a new analysis, which uses model tokens, and replaces the old one. That is also how you retry a failed one. A report marked as from an earlier report is not current evidence.
 - `malm execution cancel` also stops an analysis that is still running.
 
+## Share a run
+
+A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in.
+
+```bash
+malm execution results EXECUTION_ID
+malm execution publish EXECUTION_ID
+malm execution unpublish EXECUTION_ID
+```
+
+Read the run first: publishing makes its results and traces public, and `publish` asks you to confirm. Add `--yes` to skip the question, which a script or agent must do. The run becomes public when its copy is ready; `publish` reports the copy state. A run that has not been marked cleaned of secrets is refused. `unpublish` makes the run private again at once.
+
+A public run is served at the same API addresses members use:
+
+```text
+GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results
+GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/traces/TRIAL_ID
+```
+
+Without sign-in, a private run answers `404`.
+
+`malm execution show EXECUTION_ID` and `malm execution list` display each run's visibility, `private` or `public`.
+
 ## Common problems
 
 | Problem                | Fix                                                                          |
