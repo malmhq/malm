@@ -138,8 +138,12 @@ const completedRecord = (
 };
 
 /** The saved message carries the redacted cause so a failed row says why, not only that it failed. */
-const withCause = (summary: string, cause: string | null | undefined) =>
-  cause ? `${summary} Cause: ${cause.slice(0, 500)}` : summary;
+const withCause = (
+  summary: string,
+  cause: string | null | undefined,
+  redact: (text: string) => string,
+) =>
+  `${summary}${cause ? ` Cause: ${redact(cause).slice(0, 500)}` : ''} Inspect the analysis diagnostics before retrying.`;
 
 const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   const { prepared, options } = context;
@@ -156,7 +160,11 @@ const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   } else if (response.status !== 'completed' || options.signal?.aborted) {
     attempt.record.status =
       response.status === 'cancelled' || options.signal?.aborted ? 'cancelled' : 'error';
-    attempt.record.message = withCause('The analyst did not finish.', response.error);
+    attempt.record.message = withCause(
+      'The analyst did not finish.',
+      response.error,
+      prepared.redact,
+    );
   } else {
     attempt.record = completedRecord(prepared, attempt.record, response);
   }
@@ -165,11 +173,10 @@ const runReview = async (context: AnalysisContext, attempt: Attempt) => {
 const recordFailure = async (context: AnalysisContext, attempt: Attempt, error: unknown) => {
   attempt.record.status =
     context.options.signal?.aborted && !attempt.unsafe ? 'cancelled' : 'error';
-  const cause = context.prepared.redact(
-    error instanceof Error ? error.message : 'Analysis failed.',
-  );
-  attempt.record.message = withCause('Analysis failed; no source grades changed.', cause);
-  await writeAnalysisFile(join(context.directory, 'error.txt'), cause);
+  const { redact } = context.prepared;
+  const cause = error instanceof Error ? error.message : 'Analysis failed.';
+  attempt.record.message = withCause('Analysis failed; no source grades changed.', cause, redact);
+  await writeAnalysisFile(join(context.directory, 'error.txt'), redact(cause));
 };
 
 const publishReport = async (

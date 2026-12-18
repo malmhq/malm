@@ -272,8 +272,9 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
     const saved = savedAnalysisSchema.parse(
       JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
     );
-    expect(saved.message?.includes('Docker image pull failed')).toStrictEqual(true);
-    expect(saved.message?.includes('fixture-secret')).toStrictEqual(false);
+    expect(saved.message).toStrictEqual(
+      'Analysis failed; no source grades changed. Cause: Docker image pull failed: [REDACTED] Inspect the analysis diagnostics before retrying.',
+    );
   } finally {
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });

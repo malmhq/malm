@@ -57,7 +57,7 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
       grantAnalysisTransfer(job.pool, job.scope, { bytes, operations, publication: true }),
     signal: job.signal,
   });
-  // The analyst saved why it ended in error; keep that cause on the row and in the log.
+  // The analyst saved why it ended in error; keep that cause on the row. The log stays free of it.
   const { message } = savedAnalysisSchema.parse(
     parseJson(await readFile(join(output.directory, 'analysis.json'), 'utf8')),
   );
@@ -65,7 +65,8 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
     controllerLogger.error({
       event: 'controller_analysis',
       state: 'failed',
-      message,
+      code: 'ANALYSIS_FAILED',
+      hint: 'Read the analysis message on the execution status; private diagnostics hold the analyst log.',
       analysis_id: job.row.id,
       execution_id: job.row.execution_id,
       organization_id: job.row.org_id,
