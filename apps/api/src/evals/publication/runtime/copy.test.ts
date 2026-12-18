@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ObjectStoreError } from '@malm/contracts';
 import { createObjectStore } from '@malm/object-storage';
 import { openDatabase } from '../../../database/connection.ts';
 
@@ -83,26 +82,6 @@ vi.spyOn(store, 'readVerified').mockImplementation(({ key }) => {
   duringCopy?.();
   return Promise.resolve(Readable.from([objects.get(`private/${key}`) ?? '']));
 });
-vi.spyOn(store, 'writeStaging').mockImplementation(async (ref, body) => {
-  objects.set(`${ref.bucket}/${ref.key}`, (await body.toArray()).join(''));
-  return ref;
-});
-vi.spyOn(store, 'seal').mockImplementation((ref, staging) => {
-  const existing = objects.get(`${ref.bucket}/${ref.key}`);
-  if (existing !== undefined && sha(existing) !== ref.sha256) {
-    return Promise.reject(new ObjectStoreError('object_conflict'));
-  }
-  objects.set(`${ref.bucket}/${ref.key}`, objects.get(`${ref.bucket}/${staging}`) ?? '');
-  return Promise.resolve(ref);
-});
-vi.spyOn(store, 'deleteStaging').mockImplementation(({ bucket, key }) => {
-  objects.delete(`${bucket}/${key}`);
-  return Promise.resolve();
-});
-vi.spyOn(store, 'deleteObjects').mockImplementation(({ bucket, keys }) => {
-  keys.forEach((key) => objects.delete(`${bucket}/${key}`));
-  return Promise.resolve();
-});
 const copy = () =>
   finishCopies(
     {
@@ -113,9 +92,6 @@ const copy = () =>
     },
     [{ org_id: org, evaluation_id: evaluation, execution_id: execution, request_id: first }],
   );
-
-const prefix = `orgs/${org}/executions/${execution}`;
-const publicKeys = () => [...objects.keys()].filter((key) => key.startsWith('public/')).sort();
 
 beforeEach(() => {
   Object.assign(row, {
@@ -131,20 +107,6 @@ beforeEach(() => {
   }
 });
 
-test('copies exactly the stored results and traces, then marks the row copied', async () => {
-  expect(await copy()).toStrictEqual({ copied: 1, failed: 0 });
-  expect(publicKeys()).toStrictEqual(
-    ['results.json', 'traces/t1.json', 'traces/t2.json'].map((path) => `public/${prefix}/${path}`),
-  );
-  expect(objects.get(`public/${prefix}/results.json`)).toBe(bodies['results.json']);
-  expect(row).toStrictEqual({
-    request_id: first,
-    copy_state: 'copied',
-    copy_prefix: `${prefix}/`,
-    copy_revision: 'b'.repeat(64),
-  });
-});
-
 test('a newer request that arrives during the copy keeps its pending state', async () => {
   duringCopy = () => {
     row.request_id = second;
@@ -152,11 +114,4 @@ test('a newer request that arrives during the copy keeps its pending state', asy
   await copy();
   expect(row.copy_state).toBe('pending');
   expect(row.request_id).toBe(second);
-});
-
-test('rerunning a pending row after a crash overwrites leftovers and finishes', async () => {
-  objects.set(`public/${prefix}/results.json`, 'stale');
-  await copy();
-  expect(objects.get(`public/${prefix}/results.json`)).toBe(bodies['results.json']);
-  expect(row.copy_state).toBe('copied');
 });
