@@ -53,6 +53,10 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The original report action and its result pages must be preserved.',
   },
+  EXECUTION_REDACTION_UNCHECKED: {
+    status: 409,
+    meaning: 'The run is not marked cleaned, so it cannot be made public.',
+  },
   EXECUTION_REQUEST_CONFLICT: {
     status: 409,
     meaning: 'The request ID was already used with different inputs.',
@@ -87,5 +91,13 @@ export const evaluationExecutionErrorCodes = {
     status: 400,
     meaning: 'The cursor does not belong to this parent result index.',
   },
+  EXECUTION_RESULTS_NOT_FOUND: {
+    status: 404,
+    meaning: 'The run has no stored results document.',
+  },
   EXECUTION_SELECTION_INVALID: { status: 400, meaning: 'The trial selection is invalid.' },
+  EXECUTION_TRACE_NOT_FOUND: {
+    status: 404,
+    meaning: 'The run has no stored trace for this trial.',
+  },
 } as const satisfies Record<string, { status: number | readonly number[]; meaning: string }>;

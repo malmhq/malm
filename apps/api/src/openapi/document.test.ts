@@ -37,7 +37,6 @@ test('docs/site/reference/openapi.json describes every /v1 route', async () => {
       }),
       bucket: 'private',
     },
-    publication: { bucket: 'public' },
     browserReport: {
       authenticate: () => Promise.resolve(undefined),
       canLinkToOrganization: () => Promise.resolve(false),

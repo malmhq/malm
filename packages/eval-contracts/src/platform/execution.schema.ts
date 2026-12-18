@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { actorSchema, resourceIdSchema, traceparentSchema } from '@malm/contracts';
 import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
+import { executionVisibilitySchema } from './publication/publication.schema.ts';
 import { executionIssues } from './execution-issues.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
 import {
@@ -204,6 +205,7 @@ export const executionSchema = z
     analysis_cancel_requested: z.boolean().optional(),
     org_id: resourceIdSchema,
     evaluation_id: resourceIdSchema,
+    visibility: executionVisibilitySchema,
     config_snapshot: hostedEvalConfigSchema,
     input_manifest: inputReferenceSchema,
     selected_trials: z.array(trialSelectionSchema),

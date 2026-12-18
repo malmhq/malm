@@ -74,10 +74,6 @@ const seedStatements = ({ org, base }: { org: string; base: number }) => [
       VALUES (${id(base + 2)}::uuid, ${org}::uuid, ${configJson}::jsonb, 'api-key', 'key_baseline')`,
   sql`INSERT INTO malm.uploads (id, org_id, evaluation_id)
       VALUES (${id(base + 3)}::uuid, ${org}::uuid, ${id(base + 2)}::uuid)`,
-  sql`INSERT INTO malm.publications (id, org_id, subject_kind, subject_id, slug, state,
-        published_by_kind, published_by_id)
-      VALUES (${id(base + 4)}::uuid, ${org}::uuid, 'evaluation', ${id(base + 2)}::uuid,
-        ${`publication-${String(base)}`}, ${'{"phase":"pending"}'}::jsonb, 'api-key', 'key_baseline')`,
   sql`INSERT INTO malm.executions (id, org_id, evaluation_id, config, selection, status,
         created_by_kind, created_by_id)
       VALUES (${id(base + 5)}::uuid, ${org}::uuid, ${id(base + 2)}::uuid, ${configJson}::jsonb,

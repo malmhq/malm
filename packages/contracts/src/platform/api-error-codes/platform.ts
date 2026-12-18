@@ -57,23 +57,9 @@ export const platformErrorCodes = {
     meaning: 'An outbound HTTPS destination is not a permitted public address.',
   },
   PAYLOAD_TOO_LARGE: { status: 413, meaning: 'The request body exceeds the size the API accepts.' },
-  PUBLICATION_APPROVAL_CONFLICT: {
-    status: 409,
-    meaning: 'The publication request changed or was withdrawn.',
-  },
-  PUBLICATION_APPROVAL_MISMATCH: {
-    status: 409,
-    meaning: 'Approval must name the exact projection and file inventory.',
-  },
   PUBLICATION_SECRETS_UNAVAILABLE: {
     status: 409,
     meaning: 'Publication secret checks are unavailable.',
-  },
-  PUBLICATION_SLUG_IMMUTABLE: { status: 409, meaning: 'The existing share slug must be retained.' },
-  PUBLICATION_SUPERSEDED: { status: 409, meaning: 'The publication was withdrawn or replaced.' },
-  PUBLICATION_UNSAFE: {
-    status: 409,
-    meaning: 'Publication content must be reviewed and secret checked.',
   },
   RATE_LIMITED: {
     status: 429,

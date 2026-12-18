@@ -176,6 +176,13 @@
       "when": 1797551938610,
       "tag": "0024_keep_one_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797605788020,
+      "tag": "0025_public_runs",
+      "breakpoints": true
     }
   ]
 }

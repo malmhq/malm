@@ -37,6 +37,7 @@ export const executionListItemSchema = z
     id: true,
     evaluation_id: true,
     status: true,
+    visibility: true,
     created_at: true,
   })
   .extend({
