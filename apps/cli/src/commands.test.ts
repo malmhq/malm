@@ -235,7 +235,12 @@ test('execution publish needs --yes without a terminal, then switches the run pu
   expect(boundary.visibility).toHaveBeenCalledWith(expect.anything(), executionId, 'public');
   expect(parse(result.stdout)).toMatchObject({
     ok: true,
-    data: { execution_id: executionId, visibility: 'public', copy_state: 'pending' },
+    data: {
+      execution_id: executionId,
+      visibility: 'public',
+      copy_state: 'pending',
+      public_address: `https://api.malmhq.com/v1/orgs/${account.identity.organization.id}/executions/${executionId}/results`,
+    },
   });
 });
 

@@ -50,6 +50,15 @@ export const setVisibility = async (
   );
 };
 
+/** Where anyone can read a published run's results. */
+export const publicAddress = async (
+  options: z.infer<typeof accountOptionsSchema>,
+  execution: string,
+) => {
+  const { account, path } = await executionPath(options, execution);
+  return `${account.origin}${path}/results`;
+};
+
 /** Ask once, unless `--yes`; a caller that cannot answer a prompt must pass `--yes`. */
 export const confirmPublish = async (
   execution: string,

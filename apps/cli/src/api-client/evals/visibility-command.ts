@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { printResult } from '../../presentation.ts';
-import { confirmPublish, setVisibility } from './execution/visibility.ts';
+import { confirmPublish, publicAddress, setVisibility } from './execution/visibility.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
 export const registerExecutionVisibility = (
@@ -18,17 +18,23 @@ export const registerExecutionVisibility = (
       await confirmPublish(execution, yes, mode() === 'human' && process.stdin.isTTY);
       const result = await setVisibility(account(), execution, 'public');
       const lost = result.visibility === 'private';
-      printResult({ execution_id: execution, ...result }, mode(), {
-        title: lost ? 'Not published: a later unpublish won' : 'Publishing requested',
-        fields: [
-          ['Execution', execution],
-          ['Visibility', result.visibility],
-          ['Public copy', result.copy_state ?? 'none'],
-        ],
-        next: lost
-          ? `Run malm execution publish ${execution} again to share it.`
-          : `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
-      });
+      const address = lost ? undefined : await publicAddress(account(), execution);
+      printResult(
+        { execution_id: execution, ...result, ...(address ? { public_address: address } : {}) },
+        mode(),
+        {
+          title: lost ? 'Not published: a later unpublish won' : 'Publishing requested',
+          fields: [
+            ['Execution', execution],
+            ['Visibility', result.visibility],
+            ['Public copy', result.copy_state ?? 'none'],
+            ...(address ? [['Public address', address] as const] : []),
+          ],
+          next: lost
+            ? `Run malm execution publish ${execution} again to share it.`
+            : `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
+        },
+      );
     });
 
   executions

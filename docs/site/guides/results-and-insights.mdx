@@ -76,7 +76,7 @@ malm execution publish EXECUTION_ID
 malm execution unpublish EXECUTION_ID
 ```
 
-Read the run first: publishing makes its results and traces public, and `publish` asks you to confirm. Add `--yes` to skip the question, which a script or agent must do. The run becomes public when its copy is ready; `publish` reports the copy state. A run that has not passed the redaction check is refused. `unpublish` makes the run private again at once.
+Read the run first: publishing makes its results and traces public, and `publish` asks you to confirm. Add `--yes` to skip the question, which a script or agent must do. The run becomes public when its copy is ready; `publish` reports the copy state and prints the public address (`public_address` in `--json`). A run that has not passed the redaction check is refused. `unpublish` makes the run private again at once.
 
 A public run is served at the same API addresses members use:
 
