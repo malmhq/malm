@@ -100,7 +100,7 @@ const layoutManifest = (
 ) => {
   const original = fixture.source.manifest;
   const page = controllerResultPageSchema.parse({
-    ...JSON.parse(fixture.page.bytes.toString()),
+    ...JSON.parse(Buffer.from(fixture.page.bytes).toString()),
     entries,
   });
   const pageBytes = canonicalJson(toJsonValue(page));

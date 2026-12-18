@@ -234,6 +234,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | yargs | 17.7.3 | MIT |
 | apps/api/deployment | yargs-parser | 21.1.1 | ISC |
 | apps/api/deployment | zod | 4.6.7 | MIT |
+| apps/evals/deployment | @noble/hashes | 2.4.0 | MIT |
 | apps/evals/deployment | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
 | apps/evals/deployment | @visulima/redact | 5.0.0 | MIT |
 | apps/evals/deployment | agent-base | 6.0.2 | MIT |

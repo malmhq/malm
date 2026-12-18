@@ -53,7 +53,8 @@ export const workerPreparationRequestSchema = z
       .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u), z.string().min(1).max(65536))
       .refine(
         (value) =>
-          Object.keys(value).length <= 64 && Buffer.byteLength(JSON.stringify(value)) <= 262144,
+          Object.keys(value).length <= 64 &&
+          new TextEncoder().encode(JSON.stringify(value)).length <= 262144,
       )
       .optional(),
     frozen_baseline: rerunWorkRequestSchema.shape.baseline.optional(),
