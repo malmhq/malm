@@ -455,8 +455,12 @@ export const useActionsSuite = (options: { webApp?: boolean } = {}) => {
     get store() {
       return ready(state.store);
     },
-    inject: (request: Parameters<Servers['publicApi']['inject']>[0]): Promise<InjectResponse> =>
-      ready(state.servers).publicApi.inject(request),
+    inject: (request: {
+      method: 'GET' | 'POST';
+      url: string;
+      headers: Record<string, string>;
+      payload?: object;
+    }): Promise<InjectResponse> => ready(state.servers).publicApi.inject(request),
     insertExecution: async (seed: ExecutionSeed) => {
       const admin = ready(state.admin);
       const plan = planExecution(seed);

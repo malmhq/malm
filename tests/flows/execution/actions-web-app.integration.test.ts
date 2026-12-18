@@ -35,7 +35,12 @@ describe.skipIf(!dbUrl)(
       });
 
     test('the same session lists, creates, lists again and cancels', async () => {
-      vi.spyOn(suite.store, 'verify').mockResolvedValue(undefined);
+      vi.spyOn(suite.store, 'verify').mockResolvedValue({
+        bucket: 'fixture',
+        key: manifest.key,
+        bytes: manifest.bytes,
+        sha256: manifest.sha256,
+      });
       vi.spyOn(suite.store, 'readJson').mockResolvedValue({
         schema_version: 1,
         org_id: org,
