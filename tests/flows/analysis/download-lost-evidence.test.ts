@@ -44,7 +44,7 @@ test('downloads a run whose started trial lost its evidence (#207)', async () =>
       checkpoint: null,
     };
     const page = controllerResultPageSchema.parse({
-      ...JSON.parse(fixture.page.bytes.toString()),
+      ...JSON.parse(Buffer.from(fixture.page.bytes).toString()),
       entries: [lost],
     });
     const pageBytes = canonicalJson(toJsonValue(page));
