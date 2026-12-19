@@ -60,9 +60,10 @@ Never run them in CI.
 - **Canary:** committed evals with one trial each, except `claude-cli-slashinfra` (three). Run one by hand against a
   local server, or three of them through the shared sandbox suite. See the
   [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code runs 15 scenarios against the
-  Malm CLI: product questions, five user stories on real open-source products
-  and two docs-page questions. With a local server running:
+- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode each run 15 scenarios
+  against the Malm CLI: product questions, five user stories on real open-source products
+  and two docs-page questions. With a Malm server signed in and the three plan
+  logins added:
 
   ```sh
   malm eval setup --config tests/acceptance/malm-on-malm/eval.json

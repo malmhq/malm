@@ -1,6 +1,6 @@
 # Malm on Malm
 
-One eval in which Malm evaluates its own CLI. Claude Code runs the scenarios listed below: product
+One eval in which Malm evaluates its own CLI. Claude Code, Codex and OpenCode each run the scenarios listed below, on plan logins: product
 scenarios, user stories, and questions about docs pages. Prompts are written the way a real user asks: they name a product and its website, say "Malm" or
 "the malm CLI", and never name the command to run. The trial pod has no Malm server, so the agent
 must find that out itself. Most scenarios grade the agent's answer, not a scratch file. The one
@@ -51,13 +51,28 @@ both), so it runs only once that version is published.
 
 ## Run it
 
-With a local server (`malm server up`) and an Anthropic key:
+Every scenario runs once per agent, so the trial count is scenarios x 3 agents.
 
-```bash
-malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY   # Claude Code
-malm eval setup --config tests/acceptance/malm-on-malm/eval.json
-malm eval execute --evaluation <eval-id>
-```
+1. Sign in to a Malm server: `malm login --api-origin <server>`. Malm Cloud is the usual target; see
+   [Malm Cloud](../../../docs/site/guides/malm-cloud.mdx).
+2. Add the three plan logins once:
+
+   ```bash
+   malm ai-providers add claude-plan
+   malm ai-providers add chatgpt-plan
+   malm ai-providers add opencode-go-plan
+   malm ai-providers list
+   ```
+
+   The ChatGPT login lasts about 10 days and the OpenCode Go login about 30. Add them again when
+   they expire.
+
+3. Set up and run:
+
+   ```bash
+   malm eval setup --config tests/acceptance/malm-on-malm/eval.json
+   malm eval execute --evaluation <eval-id>
+   ```
 
 Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not commit them.
 
