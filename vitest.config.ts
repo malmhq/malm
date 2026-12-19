@@ -12,6 +12,7 @@ export default defineConfig({
       'infra/**/*.test.ts',
       'apps/**/*.browser.ts',
     ],
+    setupFiles: ['./vitest.setup.ts'],
     testTimeout: 60_000,
     coverage: {
       provider: 'v8',

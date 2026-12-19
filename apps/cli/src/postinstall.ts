@@ -1,18 +1,30 @@
+import { homedir } from 'node:os';
+import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repairSkills } from './api-client/management/lifecycle.ts';
-import { hasManagedSkills } from './skills/skill-lifecycle.ts';
+import { hasManagedSkills, setupLifecycle } from './skills/skill-lifecycle.ts';
+const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const workspace = process.env['INIT_CWD'];
 if (workspace && hasManagedSkills(workspace)) {
   try {
-    await repairSkills(workspace, fileURLToPath(new URL('../', import.meta.url)));
+    await repairSkills(workspace, packageRoot);
     process.stderr.write('Malm: project Skills repaired. Restart your agent to reload them.\n');
   } catch {
     process.stderr.write(
       'Malm: CLI installed, but project Skills were not repaired. Run malm eval setup --config ./eval.json in that project to inspect the conflict.\n',
     );
   }
-} else {
-  process.stderr.write(
-    'Malm: run malm skills install --global to add the Malm Skills for all projects, or malm eval setup --init to add them to one project.\n',
-  );
+}
+// The workspace's own `pnpm install` runs this script from the checkout, not from node_modules.
+if (packageRoot.includes(`${sep}node_modules${sep}`)) {
+  try {
+    await setupLifecycle(homedir(), packageRoot, 'global');
+    process.stderr.write(
+      'Malm: Skills installed for your account. Restart your agent to load them.\n',
+    );
+  } catch {
+    process.stderr.write(
+      'Malm: CLI installed, but the Skills were not. Run malm skills install --global to retry.\n',
+    );
+  }
 }

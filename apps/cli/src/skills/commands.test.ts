@@ -127,3 +127,10 @@ test('skills install without --global names the missing option and writes nothin
   expect(await readdir(home)).toStrictEqual([]);
   expect(await readdir(cwd)).toStrictEqual([]);
 });
+
+test('the first command installs the Skills under HOME and keeps stdout one JSON envelope', async () => {
+  const stdout = await malm('format', 'missing.json', '--json');
+  expect(stdout.trimEnd().split('\n')).toHaveLength(1);
+  jsonObjectSchema.parse(JSON.parse(stdout));
+  expect(await readdir(join(home, '.agents/skills'))).toContain('.malm-managed.json');
+});

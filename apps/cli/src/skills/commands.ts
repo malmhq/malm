@@ -1,20 +1,38 @@
 import type { Command } from 'commander';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
-import { printResult, startWorkflow, type OutputMode } from '../presentation.ts';
-import { setupLifecycle } from './skill-lifecycle.ts';
+import { printProgress, printResult, startWorkflow, type OutputMode } from '../presentation.ts';
+import { hasManagedSkills, setupLifecycle } from './skill-lifecycle.ts';
 
 export const registerSkillsCommands = (
   program: Command,
   mode: () => OutputMode,
   packageRoot: string,
 ): void => {
+  // First use: npm runs the postinstall script, but pnpm and bun skip it, so install the Skills here.
+  program.hook('preAction', async (_program, action) => {
+    if (action === program || (action.parent?.name() === 'skills' && action.name() === 'install')) {
+      return;
+    }
+    if (hasManagedSkills(homedir())) {
+      return;
+    }
+    try {
+      await setupLifecycle(homedir(), packageRoot, 'global');
+      printProgress(
+        mode(),
+        'Installed the Malm Skills for your account. Restart your agent to load them.',
+      );
+    } catch {
+      // A conflict or write error must never block the command; malm skills install --global reports it.
+    }
+  });
   program
     .command('skills')
     .description('Manage the Malm Skills for your agent')
     .command('install')
     .description(
-      'Install the Malm Skills for your whole user account (malm eval setup --init adds them to one project)',
+      'Install the Malm Skills for your whole user account. The CLI already does this at install and at the first command; run this to repair them (malm eval setup --init adds them to one project)',
     )
     .requiredOption('--global', 'Install for every project of this user account')
     .action(async () => {

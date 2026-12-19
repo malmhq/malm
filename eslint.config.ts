@@ -31,6 +31,7 @@ const toolingTypeScriptFiles = [
   'eslint.config.ts',
   'eslint.config.test.ts',
   'vitest.config.ts',
+  'vitest.setup.ts',
   'eslint/rules/**/*.ts',
 ];
 const testFiles = [
