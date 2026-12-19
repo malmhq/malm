@@ -150,7 +150,9 @@ const removeComposeServer = async (
   // Only the Compose call stops a server; a record without a project file is a
   // failed install whose files still go.
   const removed = stopped;
-  await removeRunLeftovers(run, warnings);
+  if (stopped) {
+    await removeRunLeftovers(run, warnings);
+  }
   const profileRemoved = await removeServerApiKey();
   const images = options.removeImages ? await removeImages(run, record, warnings) : undefined;
   await removeServerFilesQuietly(warnings);

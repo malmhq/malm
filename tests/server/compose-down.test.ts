@@ -92,9 +92,10 @@ describe('server down on Docker Compose', () => {
   });
 
   test('reports nothing to remove when this machine records no server', async () => {
-    const { run } = runner(() => ({}));
+    const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
     expect(result).toMatchObject({ runtime: 'compose', removed: false });
+    expect(calls).toStrictEqual([]);
   });
 
   test('stops a project whose values file is gone', async () => {
