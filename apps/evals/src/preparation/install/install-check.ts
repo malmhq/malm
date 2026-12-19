@@ -1,4 +1,4 @@
-import { InvariantError } from '@malm/contracts';
+import { InvariantError, redactKnownValues } from '@malm/contracts';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -54,15 +54,12 @@ const streamText = (value: string | Buffer | undefined) =>
   typeof value === 'string' ? value : (value?.toString('utf8') ?? '');
 
 /** Keep the selected trial secret values out of the log the caller carries. */
-const redactValues = (text: string, secrets: Iterable<string>) => {
-  let redacted = text;
-  for (const value of secrets) {
-    if (value.length >= 4) {
-      redacted = redacted.replaceAll(value, '[redacted]');
-    }
-  }
-  return redacted;
-};
+const redactValues = (text: string, secrets: Iterable<string>) =>
+  redactKnownValues(
+    text,
+    [...secrets].filter((value) => value.length >= 4),
+    '[redacted]',
+  );
 
 const diagnostic = (error: unknown) => {
   if (error instanceof Error) {
