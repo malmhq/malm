@@ -147,7 +147,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm -r --filter "./packages/*" build
-      - run: pnpm exec vitest run tests/docs
+      - run: pnpm exec vitest run tests/docs tests/acceptance/canary.test.ts
       - run: pnpm format:check
       - run: pnpm lint:vocabulary
 
