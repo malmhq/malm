@@ -136,6 +136,10 @@ const controllerVerdict = (
   manifest: ControllerManifest,
   grading: { failed: number; incomplete: number },
 ): Verdict => {
+  // A failed trial wins over incomplete, like the server verdict in `execution show`.
+  if (grading.failed) {
+    return 'failed';
+  }
   if (
     !context.current ||
     context.execution.status !== 'completed' ||
@@ -144,7 +148,7 @@ const controllerVerdict = (
   ) {
     return 'incomplete';
   }
-  return grading.failed ? 'failed' : 'passed';
+  return 'passed';
 };
 
 const settledExecuteAction = (context: Evidence) =>
@@ -159,8 +163,7 @@ const reviewableCheckpoint = (manifest: ControllerManifest) =>
   manifest.progress.completed === manifest.progress.total;
 
 /** Only a settled, fully captured execution with a frozen selection gets a review hint. */
-const reviewRecoverable = (context: Evidence, manifest: ControllerManifest, verdict: Verdict) =>
-  verdict === 'incomplete' &&
+const reviewRecoverable = (context: Evidence, manifest: ControllerManifest) =>
   settledExecuteAction(context) &&
   reviewableCheckpoint(manifest) &&
   context.execution.selection_manifest;
@@ -179,7 +182,7 @@ export const controllerResults = async (
   };
   const verdict = controllerVerdict(context, manifest, grading);
   let reviewTrial: string | undefined;
-  if (reviewRecoverable(context, manifest, verdict)) {
+  if (reviewRecoverable(context, manifest)) {
     reviewTrial = await firstIncompleteTrial(context, manifest, deadline);
   }
   await unchanged(context, deadline);
@@ -212,10 +215,10 @@ const readManifestTrials = async (
     : { trials: [], pendingReviewTrial: undefined, complete: true };
 
 const trialsVerdict = (complete: boolean, trials: { failed: boolean }[]): Verdict => {
-  if (!complete) {
-    return 'incomplete';
+  if (trials.some((trial) => trial.failed)) {
+    return 'failed';
   }
-  return trials.some((trial) => trial.failed) ? 'failed' : 'passed';
+  return complete ? 'passed' : 'incomplete';
 };
 
 export const nativeResults = async (
