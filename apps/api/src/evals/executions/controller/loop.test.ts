@@ -115,7 +115,6 @@ const stoppedLoop = (
     capacityWaitOn: undefined,
     counts: [],
     analysisOldestWaitingSeconds: 0,
-    reviewOldestWaitingSeconds: 0,
     observedAt: 0,
     countRetryAt: 0,
     countsHealthy: false,

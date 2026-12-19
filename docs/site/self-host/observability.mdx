@@ -105,7 +105,6 @@ Names are as the Prometheus scrape shows them. Other backends may format them di
 | `malm_controller_attempts`                | gauge     | `status`                       | Failed attempts rising: filter controller logs on `event` `controller_attempt_failed` for the code.  |
 | `malm_controller_active_runtime_trials`   | gauge     | none                           | Stuck high: trials are not finishing.                                                                |
 | `malm_controller_analysis_oldest_waiting` | gauge     | none                           | Growing: analysis work is queued and not being picked up.                                            |
-| `malm_controller_review_oldest_waiting`   | gauge     | none                           | Growing: automatic reviews are queued and not being picked up.                                       |
 | `malm_controller_phase_duration`          | histogram | `phase`, `outcome`             | One phase getting slower: filter controller logs on `event` `controller_phase_finished` for details. |
 
 Labels never carry organization, evaluation or execution IDs; use logs and traces for those.

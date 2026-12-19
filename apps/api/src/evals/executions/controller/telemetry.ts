@@ -163,14 +163,4 @@ export const observeControllerLoop = (loop: ControllerLoop) => {
         result.observe(loop.analysisOldestWaitingSeconds);
       }
     });
-  meter
-    .createObservableGauge('malm.controller.review.oldest_waiting', {
-      unit: 's',
-      description: 'Age of the oldest automatic review waiting to start.',
-    })
-    .addCallback((result) => {
-      if (fresh()) {
-        result.observe(loop.reviewOldestWaitingSeconds);
-      }
-    });
 };

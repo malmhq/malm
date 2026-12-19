@@ -11,11 +11,7 @@ import {
   materializeControllerExecution,
   pendingControllerMaterializations,
 } from './materialization.ts';
-import {
-  readControllerAnalysisWaiting,
-  readControllerCounts,
-  readControllerReviewWaiting,
-} from './monitoring.ts';
+import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { activeModelSecretNames, modelSecretActive } from './model-secret.ts';
 import { claimNewParentAction } from './parent-claims.ts';
@@ -63,12 +59,10 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
           .map((value) => value.scope),
       ),
       readControllerAnalysisWaiting(pool),
-      readControllerReviewWaiting(pool),
     ])
-      .then(([value, oldestWaitingSeconds, reviewOldestWaitingSeconds]) => {
+      .then(([value, oldestWaitingSeconds]) => {
         loop.counts = value;
         loop.analysisOldestWaitingSeconds = oldestWaitingSeconds;
-        loop.reviewOldestWaitingSeconds = reviewOldestWaitingSeconds;
         loop.observedAt = Date.now();
         loop.countsHealthy = true;
       })

@@ -37,7 +37,6 @@ metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
 const { automaticReviewResources } = await import('./actions/automatic-judge.ts');
 const { launchParentAction } = await import('./parent-jobs.ts');
 const { startNextAnalysis } = await import('./analysis-jobs.ts');
-const { observeControllerLoop } = await import('./telemetry.ts');
 
 const collected = async (name: string) => {
   await reader.forceFlush();
@@ -91,7 +90,6 @@ const loopFor = (overrides: Partial<ControllerLoop> = {}): ControllerLoop => ({
   capacityWaitOn: undefined,
   counts: [],
   analysisOldestWaitingSeconds: 0,
-  reviewOldestWaitingSeconds: 0,
   observedAt: 0,
   countRetryAt: 0,
   countsHealthy: false,
@@ -169,17 +167,4 @@ test('an analysis that settled in error records the analysis phase as failed', a
 test('an analysis that publishes or is cancelled records the analysis phase as completed', async () => {
   runners.analysis.mockResolvedValueOnce(false);
   expect(await recordedOutcome('analysis', runAnalysis)).toStrictEqual(['completed']);
-});
-
-test('the oldest waiting review renders as its own gauge', async () => {
-  observeControllerLoop(
-    loopFor({
-      countsHealthy: true,
-      observedAt: Date.now(),
-      analysisOldestWaitingSeconds: 7,
-      reviewOldestWaitingSeconds: 42,
-    }),
-  );
-  const points = await collected('malm.controller.review.oldest_waiting');
-  expect(points.map((point) => point.value)).toStrictEqual([42]);
 });
