@@ -77,7 +77,11 @@ export const savedOutput = (directory: string) =>
     return null;
   });
 
-export const closeSavedTrial = (run: SavedActionContext, trial: string, cancelled: boolean) => {
+export const closeSavedTrial = (
+  run: Pick<SavedActionContext, 'pool' | 'scope' | 'failedTrials'>,
+  trial: string,
+  cancelled: boolean,
+) => {
   if (!cancelled) {
     run.failedTrials.add(trial);
   }
