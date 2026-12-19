@@ -84,7 +84,6 @@ const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
   return {
     base_url: config.CONTROLLER_REHEARSAL_MODEL_URL.replace(/\/$/u, ''),
     nonce: config.CONTROLLER_REHEARSAL_MODEL_KEY,
-    network: {},
   };
 };
 
@@ -147,6 +146,5 @@ export const controllerModelCredential = async (request: ModelCredentialRequest)
       request.config.CONTROLLER_LOCAL_MODEL_URL ??
       (secret ? modelProviderOrigin[secret.provider] : modelProviderOrigin.anthropic),
     nonce,
-    network: {},
   };
 };

@@ -101,6 +101,31 @@ const stopProject = async (run: Run, warnings: string[], recorded: boolean): Pro
   return true;
 };
 
+const evaluationLabel = 'label=com.malm.evaluation-run';
+
+/**
+ * Remove the containers and networks the controller labeled for an evaluation run. A killed
+ * run leaves them behind, and Compose does not know them.
+ */
+const removeExecutionLeftovers = async (run: Run, warnings: string[]): Promise<void> => {
+  for (const [list, remove, kind] of [
+    [['ps', '--all'], ['rm', '--force'], 'containers'],
+    [['network', 'ls'], ['network', 'rm'], 'networks'],
+  ] as const) {
+    const listed = await run(['docker', ...list, '--quiet', '--filter', evaluationLabel]);
+    const ids = listed.stdout.split('\n').filter(Boolean);
+    if (listed.code !== 0 || ids.length === 0) {
+      continue;
+    }
+    const removed = await run(['docker', ...remove, ...ids]);
+    if (removed.code !== 0) {
+      warnings.push(
+        `Some leftover run ${kind} could not be removed${redactToolOutput(removed.stderr) ? `: ${redactToolOutput(removed.stderr)}` : ''}. Remove them with docker ${remove.join(' ')} ${ids.join(' ')}.`,
+      );
+    }
+  }
+};
+
 /** The controller's state can be root-owned when Docker runs natively; name it instead of failing. */
 const removeServerFilesQuietly = async (warnings: string[]): Promise<void> => {
   try {
@@ -125,6 +150,9 @@ const removeComposeServer = async (
   // Only the Compose call stops a server; a record without a project file is a
   // failed install whose files still go.
   const removed = stopped;
+  if (stopped) {
+    await removeExecutionLeftovers(run, warnings);
+  }
   const profileRemoved = await removeServerApiKey();
   const images = options.removeImages ? await removeImages(run, record, warnings) : undefined;
   await removeServerFilesQuietly(warnings);

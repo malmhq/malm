@@ -177,10 +177,12 @@ export const executionTrialProgressSchema = z
 
 const stageProgressSchema = z
   .object({
-    state: z.enum(['not_started', 'running', 'completed', 'failed', 'cancelled']),
+    state: z.enum(['not_started', 'running', 'completed', 'failed', 'cancelled', 'not_run']),
     done: executionCount,
     total: executionCount,
     failed: executionCount,
+    /** Why a `not_run` stage did not run. */
+    reason: z.string().optional(),
   })
   .strict();
 /** The three stages of one execution, in order. */

@@ -23,7 +23,7 @@ type Failure = z.infer<typeof executionFailureSchema>;
 type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
 const stageNames = ['trials', 'review', 'analysis'] as const;
-const ended = new Set(['completed', 'failed', 'cancelled']);
+const ended = new Set(['completed', 'failed', 'cancelled', 'not_run']);
 const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
 /** The latest analysis per reviewer, read with one query. */
@@ -90,6 +90,24 @@ const stageState = (execution: Execution, tally: Tally): StageState => {
   return unfinishedState(execution.status);
 };
 
+const reviewStage = (
+  execution: Execution,
+  { automatic_reviews: reviews, total }: Detail,
+  open: number,
+): Stages['review'] => {
+  const progress = { done: reviews.verified, total, failed: reviews.failed };
+  // A completed run whose reviewable trials never got a review did not grade them.
+  if (execution.status === 'completed' && reviews.total === 0 && open > 0) {
+    return {
+      state: 'not_run',
+      ...progress,
+      reason: `The execution completed but none of its ${String(open)} reviewable trials was reviewed, so they have no verdict. Rerun the execution to review them.`,
+    };
+  }
+  const tally = { open, started: reviews.total > 0, ...reviews, total: reviews.total };
+  return { state: stageState(execution, tally), ...progress };
+};
+
 const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow[]): Stages => {
   const { trials, automatic_reviews: reviews, total } = detail;
   const trialsOpen = total - trials.completed - trials.failed - trials.cancelled;
@@ -133,18 +151,7 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
       total,
       failed: trials.failed,
     },
-    review: {
-      state: stageState(execution, {
-        open: reviewsOpen,
-        started: reviews.total > 0,
-        failed: reviews.failed,
-        cancelled: reviews.cancelled,
-        total: reviews.total,
-      }),
-      done: reviews.verified,
-      total,
-      failed: reviews.failed,
-    },
+    review: reviewStage(execution, detail, reviewsOpen),
     analysis: {
       state: analysisState,
       done: shown.filter((row) => row.status === 'completed').length,

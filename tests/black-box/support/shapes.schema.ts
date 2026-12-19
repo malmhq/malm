@@ -129,6 +129,7 @@ const stageSchema = z.strictObject({
   done: z.number().int(),
   total: z.number().int(),
   failed: z.number().int(),
+  reason: z.string().optional(),
 });
 const stagesSchema = z.strictObject({
   trials: stageSchema,

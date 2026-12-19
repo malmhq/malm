@@ -33,7 +33,13 @@ const reviewModelHosts = (reviewer: EvalAgent) => {
 export const openReviewNetwork = async (
   runtime: ReviewRuntime,
   reviewer: EvalAgent,
-  forwarded?: z.infer<typeof forwardedReviewModelSchema>,
+  {
+    forwarded,
+    executionId,
+  }: {
+    forwarded?: z.infer<typeof forwardedReviewModelSchema> | undefined;
+    executionId?: string | undefined;
+  } = {},
 ) => {
   if (forwarded) {
     forwardedReviewModelSchema.parse(forwarded);
@@ -43,6 +49,8 @@ export const openReviewNetwork = async (
   const network = `malm-review-${suffix}`;
   const proxy = `malm-review-proxy-${suffix}`;
   const hosts = reviewModelHosts(reviewer);
+  // The label lets `malm server down` find what a killed run left behind.
+  const label = executionId ? ['--label', `com.malm.evaluation-run=${executionId}`] : [];
   let networkCreated = false;
   let proxyCreated = false;
   const close = async (preserveNetwork = false) => {
@@ -67,12 +75,13 @@ export const openReviewNetwork = async (
     }
   };
   try {
-    await execute('docker', ['network', 'create', '--internal', network]);
+    await execute('docker', ['network', 'create', '--internal', ...label, network]);
     networkCreated = true;
     await execute('docker', [
       'create',
       '--name',
       proxy,
+      ...label,
       '--network',
       network,
       '--network-alias',

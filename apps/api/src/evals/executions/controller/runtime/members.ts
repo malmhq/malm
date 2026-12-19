@@ -149,7 +149,6 @@ const sharedFingerprint = (member: RuntimeMember) => {
         resources,
       },
       targets: { environment, candidate_env, secrets, policy },
-      network: member.model.network,
     }),
   ).hash;
 };

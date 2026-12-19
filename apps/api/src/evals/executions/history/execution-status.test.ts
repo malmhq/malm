@@ -275,3 +275,24 @@ test.each(['failed', 'cancelled'])(
     expect(withAnalysis('completed')).toMatchObject({ stage: 'done' });
   },
 );
+
+test('a completed run whose reviewable trials were never reviewed reports review as not run', () => {
+  expect(
+    buildExecutionStatus(
+      execution('completed'),
+      detail({
+        total: 2,
+        trials: { completed: 2 },
+        verdicts: { passed: 0, failed: 0, incomplete: 2 },
+      }),
+      [],
+    ).stages.review,
+  ).toStrictEqual({
+    state: 'not_run',
+    done: 0,
+    total: 2,
+    failed: 0,
+    reason:
+      'The execution completed but none of its 2 reviewable trials was reviewed, so they have no verdict. Rerun the execution to review them.',
+  });
+});

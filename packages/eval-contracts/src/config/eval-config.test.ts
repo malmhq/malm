@@ -374,16 +374,14 @@ test('a scenario requires at least one requirement or expectation', () => {
   ]);
 });
 
-test('settings.network accepts public or sealed and rejects anything else', () => {
-  for (const network of ['public', 'sealed']) {
-    expect(
-      evalConfigSchema.parse({ ...config, settings: { ...config.settings, network } }).settings,
-    ).toStrictEqual({ repetitions: 1, concurrency: 1, network });
-  }
-  expect(
-    evalConfigSchema.safeParse({ ...config, settings: { ...config.settings, network: 'open' } })
-      .success,
-  ).toBe(false);
+test('settings.network is rejected with a message that the network is open', () => {
+  const result = evalConfigSchema.safeParse({
+    ...config,
+    settings: { ...config.settings, network: 'sealed' },
+  });
+  expect(result.success ? [] : result.error.issues.map((issue) => issue.message)).toStrictEqual([
+    'settings.network is not supported: every sandbox has an open network and Malm cannot restrict it. Remove settings.network from eval.json.',
+  ]);
 });
 
 test('a stored hosted config naming another provider credential still parses', () => {

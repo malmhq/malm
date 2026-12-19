@@ -82,13 +82,12 @@ print(json.dumps({'status':'timed_out','output':'','usage':{'requests':1},'logs'
                   '--format',
                   '{{.Names}}',
                 ]);
-                expect(active.stdout.trim().split('\n').filter(Boolean).length).toStrictEqual(1);
-                await execute('docker', [
-                  'exec',
-                  active.stdout.trim(),
-                  'touch',
-                  '/review/observed',
-                ]);
+                // The labeled egress proxy runs beside the reviewer; only the reviewer is observed.
+                const reviewers = active.stdout
+                  .split('\n')
+                  .filter((name) => name && !name.startsWith('malm-review-proxy-'));
+                expect(reviewers.length).toStrictEqual(1);
+                await execute('docker', ['exec', reviewers[0] ?? '', 'touch', '/review/observed']);
               }
               submitted.push({ index, output });
             },

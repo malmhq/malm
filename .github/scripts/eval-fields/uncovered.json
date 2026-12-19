@@ -2,7 +2,6 @@
   "interface.args",
   "interface.entry",
   "interface.commands",
-  "settings.network",
   "scenarios[].preparation",
   "scenarios[].preparation.directory",
   "scenarios[].preparation.script",

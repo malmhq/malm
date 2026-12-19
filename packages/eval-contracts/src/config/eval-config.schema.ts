@@ -120,32 +120,36 @@ export const evalAgentsSchema = z
     'Who runs the trials, reviews them and analyzes the results. Each agent names its own credential in auth.',
   );
 
+const networkNotSupported =
+  'settings.network is not supported: every sandbox has an open network and Malm cannot restrict it. Remove settings.network from eval.json.';
+
 export const evalSettingsSchema = z
-  .object({
-    repetitions: z
-      .number()
-      .int()
-      .positive()
-      .default(1)
-      .describe('Times each scenario runs for every agent. Each repetition is a separate trial.'),
-    concurrency: z
-      .number()
-      .int()
-      .positive()
-      .default(1)
-      .describe(
-        'Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.',
-      ),
-    network: z
-      .enum(['public', 'sealed'])
-      .optional()
-      .describe(
-        'Not enforced yet: every trial sandbox has an open network, whatever this is set to.',
-      ),
-  })
-  .strict()
+  .strictObject(
+    {
+      repetitions: z
+        .number()
+        .int()
+        .positive()
+        .default(1)
+        .describe('Times each scenario runs for every agent. Each repetition is a separate trial.'),
+      concurrency: z
+        .number()
+        .int()
+        .positive()
+        .default(1)
+        .describe(
+          'Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.',
+        ),
+    },
+    {
+      error: (issue) =>
+        issue.code === 'unrecognized_keys' && issue.keys.includes('network')
+          ? networkNotSupported
+          : undefined,
+    },
+  )
   .describe(
-    'Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet.',
+    'Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected.',
   );
 
 const evalConfigBaseSchema = z

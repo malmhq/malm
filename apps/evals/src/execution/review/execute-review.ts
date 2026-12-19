@@ -162,7 +162,10 @@ const runAttempt = async (
   credentials.secrets.push(...(await readPlanLoginSecrets(input.planLogin)));
   input.signal?.throwIfAborted();
   await writeRequestFiles(input, attempt.scratch);
-  attempt.network = await openReviewNetwork(input.runtime, input.reviewer, attempt.forwarded);
+  attempt.network = await openReviewNetwork(input.runtime, input.reviewer, {
+    forwarded: attempt.forwarded,
+    executionId: input.executionId,
+  });
   await createContainer(input, attempt);
   return startAndCollect(input, attempt, credentials);
 };
