@@ -204,3 +204,7 @@ export const executionRecordSchema = z.looseObject({
     env: z.record(z.string(), z.looseObject({ secret: z.string().optional() })),
   }),
 });
+
+/** The part of an installed Skills marker and of the CLI package.json the install tests read. */
+export const skillsMarkerSchema = z.object({ version: z.string() }).loose();
+export const packageVersionSchema = z.object({ version: z.string() });
