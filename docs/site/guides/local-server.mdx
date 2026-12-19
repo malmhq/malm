@@ -7,7 +7,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/local-server"
-  prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server up or down, because down deletes all data."
+  prompt="Check my local Malm server. Run malm server status and, if something is wrong, malm server logs api. Explain the problem and propose the fix. Ask me before running malm server down, because it deletes all data."
 />
 
 `malm server up` runs Malm on your machine with Docker Compose. It starts the API, the controller (the service that runs trials), the report publisher, Postgres and the object store.

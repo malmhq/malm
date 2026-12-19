@@ -21,7 +21,7 @@ test('generated reference docs are current', async () => {
 test('every committed eval schema copy is byte-identical and served by the docs site', async () => {
   const docs = await readFile('docs/site/schemas/eval/v1.json', 'utf8');
   const plugin = await readFile(
-    'plugins/malm/skills/malm-eval-setup/references/eval-config.schema.json',
+    'plugins/malm/skills/malm-run-eval/references/eval-config.schema.json',
     'utf8',
   );
   expect(plugin).toStrictEqual(docs);

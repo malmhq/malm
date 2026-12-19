@@ -11,7 +11,7 @@ import { inspectPlugin } from '../../apps/evals/src/preparation/plugins/inspect-
 
 const root = join(import.meta.dirname, '../..');
 const plugin = join(root, 'plugins/malm');
-const schemaPath = 'malm-eval-setup/references/eval-config.schema.json';
+const schemaPath = 'malm-run-eval/references/eval-config.schema.json';
 const stale = 'The Malm plugin is stale. Run pnpm plugin:sync.';
 
 const readTree = async (dir: string) => {
@@ -79,7 +79,12 @@ test.each(['claude', 'codex', 'agent-plugins'] as const)(
       format,
       inspection: {
         kind: 'plugin',
-        skills: ['malm-cli-management', 'malm-eval-setup', 'malm-evaluation'],
+        skills: [
+          'malm-design-eval',
+          'malm-get-started',
+          'malm-improve-from-results',
+          'malm-run-eval',
+        ],
         mcp_servers: [],
         extensions: [],
       },
@@ -99,7 +104,12 @@ test.each(['claude', 'codex'] as const)(
       format,
       inspection: {
         kind: 'plugin',
-        skills: ['malm-cli-management', 'malm-eval-setup', 'malm-evaluation'],
+        skills: [
+          'malm-design-eval',
+          'malm-get-started',
+          'malm-improve-from-results',
+          'malm-run-eval',
+        ],
         mcp_servers: [],
         extensions: [],
       },

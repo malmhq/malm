@@ -32,9 +32,10 @@ test('initialization installs the Skills under .agents/skills', async () => {
   await initializeEvaluation(packageRoot);
   expect((await readdir(join(directory, '.agents/skills'))).sort()).toStrictEqual([
     '.malm-managed.json',
-    'malm-cli-management',
-    'malm-eval-setup',
-    'malm-evaluation',
+    'malm-design-eval',
+    'malm-get-started',
+    'malm-improve-from-results',
+    'malm-run-eval',
   ]);
 });
 
@@ -42,14 +43,14 @@ test('initialization installs the Skills under .agents/skills', async () => {
 // OpenCode read .agents/skills at project scope, so only Claude Code needs a link.
 test('initialization links the Skills for Claude Code and no other agent', async () => {
   await initializeEvaluation(packageRoot);
-  const link = join(directory, '.claude/skills/malm-evaluation');
-  expect(await realpath(link)).toBe(join(directory, '.agents/skills/malm-evaluation'));
+  const link = join(directory, '.claude/skills/malm-run-eval');
+  expect(await realpath(link)).toBe(join(directory, '.agents/skills/malm-run-eval'));
   expect(await readdir(directory)).not.toContain('.cursor');
   expect(await readdir(directory)).not.toContain('.opencode');
 });
 
 test('initialization refuses to overwrite an unmanaged Claude Code Skill', async () => {
-  const own = join(directory, '.claude/skills/malm-evaluation');
+  const own = join(directory, '.claude/skills/malm-run-eval');
   await mkdir(own, { recursive: true });
   await writeFile(join(own, 'SKILL.md'), 'mine');
   await expect(initializeEvaluation(packageRoot)).rejects.toMatchObject({ code: 'SKILL_CONFLICT' });
@@ -63,9 +64,10 @@ test('initialization leaves a .claude/skills that already links to .agents/skill
   expect(await readlink(join(directory, '.claude/skills'))).toBe('../.agents/skills');
   expect((await readdir(join(directory, '.agents/skills'))).sort()).toStrictEqual([
     '.malm-managed.json',
-    'malm-cli-management',
-    'malm-eval-setup',
-    'malm-evaluation',
+    'malm-design-eval',
+    'malm-get-started',
+    'malm-improve-from-results',
+    'malm-run-eval',
   ]);
 });
 
@@ -77,11 +79,12 @@ test('initialization leaves the Skills intact when .claude itself links to .agen
   await initializeEvaluation(packageRoot);
   expect((await readdir(join(directory, '.agents/skills'))).sort()).toStrictEqual([
     '.malm-managed.json',
-    'malm-cli-management',
-    'malm-eval-setup',
-    'malm-evaluation',
+    'malm-design-eval',
+    'malm-get-started',
+    'malm-improve-from-results',
+    'malm-run-eval',
   ]);
-  expect((await lstat(join(directory, '.agents/skills/malm-evaluation'))).isDirectory()).toBe(true);
+  expect((await lstat(join(directory, '.agents/skills/malm-run-eval'))).isDirectory()).toBe(true);
 });
 
 test('initialization recognises an absolute link from .claude/skills to .agents/skills', async () => {
@@ -89,5 +92,5 @@ test('initialization recognises an absolute link from .claude/skills to .agents/
   await mkdir(join(directory, '.claude'));
   await symlink(join(directory, '.agents/skills'), join(directory, '.claude/skills'), 'dir');
   await initializeEvaluation(packageRoot);
-  expect((await lstat(join(directory, '.agents/skills/malm-evaluation'))).isDirectory()).toBe(true);
+  expect((await lstat(join(directory, '.agents/skills/malm-run-eval'))).isDirectory()).toBe(true);
 });

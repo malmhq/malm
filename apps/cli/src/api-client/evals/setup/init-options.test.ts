@@ -51,7 +51,7 @@ test('--interface cli --source writes a valid CLI starter and names the next ste
     requirements: ['cli', 'call-limit'],
   });
   expect(out.next).toMatch(
-    /restart your agent.*malm-eval-setup Skill.*https:\/\/docs\.malmhq\.com\/reference\/eval-json\.md/su,
+    /restart your agent.*malm-design-eval Skill.*https:\/\/docs\.malmhq\.com\/reference\/eval-json\.md/su,
   );
 });
 

@@ -3,7 +3,7 @@ export const AgentPrompt = ({ prompt, page, label = 'Copy prompt' }) => {
 - Never read, print or ask me for passwords, API keys, tokens or one-time links.
 - Never open, fill in or approve a sign-in or password page. I do that in my own browser.
 - Never put a secret in eval.json, a prompt, a file or this chat.
-- Ask me before anything that costs model tokens, changes a server, or deletes data.`;
+- Ask me before anything that deletes data.`;
   const full = `${prompt.trim()}
 
 Read https://docs.malmhq.com${page}.md for the exact commands. Use \`--json\` and follow next_action when a result has one, otherwise next. If a command fails, look up its error code at https://docs.malmhq.com/reference/error-codes, tell me what it means, and stop.

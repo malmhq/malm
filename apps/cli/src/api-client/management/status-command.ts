@@ -63,7 +63,7 @@ const withoutWhoamiStep = (
     : { ...local, api_access };
 
 const upStep = (cwd: string) => ({
-  next: 'No Malm server is set up. Ask the person to run malm server up in their own terminal; it starts the local server and signs this CLI in. The agent must never run it.',
+  next: 'No Malm server is set up. Run malm server up: it starts the local server and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
@@ -175,7 +175,7 @@ const statusNext = (result: StatusResult) => {
     ? `\nAfter access is verified: ${command(result.setup_action.argv)}.`
     : '';
   const starter = result.starter_placeholders
-    ? '\neval.json still has the starter placeholders (the "Replace this prompt" text, your-tool): replace them with your own task and tool using the malm-eval-setup Skill.'
+    ? '\neval.json still has the starter placeholders (the "Replace this prompt" text, your-tool): replace them with your own task and tool using the malm-design-eval Skill.'
     : '';
   return `${result.next}${starter}${setup}${next}${after}`;
 };

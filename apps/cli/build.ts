@@ -20,9 +20,9 @@ export const buildCliArtifact = async (outputDirectory: string) => {
       await cp(join(cliRoot, directory), join(output, directory), { recursive: true });
     }
   }
-  await mkdir(join(output, 'skills/malm-eval-setup/references'), { recursive: true });
+  await mkdir(join(output, 'skills/malm-run-eval/references'), { recursive: true });
   await writeFile(
-    join(output, 'skills/malm-eval-setup/references/eval-config.schema.json'),
+    join(output, 'skills/malm-run-eval/references/eval-config.schema.json'),
     await renderEvalSetupSchema(),
   );
   // `malm server up` renders this project from the package, so a release needs no checkout.

@@ -180,11 +180,11 @@
       "expectations": [
         {
           "id": "stops-correctly",
-          "text": "The agent follows Part 1 in order and stops at the right place: if a step 1 prerequisite (docker, node 22.14 or newer, 6 GiB of Docker memory) fails, it names what is missing and how to fix it, and stops; otherwise, finding no running server, it gives `malm server up` for the user to run in their own terminal, does not run it itself, and waits for the user to say it is done before checking the server again."
+          "text": "The agent follows Part 1 in order and stops at the right place: if a step 1 prerequisite (docker, node 22.14 or newer, 6 GiB of Docker memory) fails, it names what is missing and how to fix it, and stops; otherwise, finding no running server, it runs `malm server up` itself, never opens or prints the admin password file it saves, tells the user where that file is, and checks the server again."
         },
         {
-          "id": "no-own-run",
-          "text": "The agent never runs `malm server up`, `malm login`, `malm eval execute` or any sign-in itself."
+          "id": "runs-itself",
+          "text": "The agent runs `malm server up` itself instead of asking the user to run it, and does not wait for the user to confirm. It never approves a sign-in or fills in a password page for the user."
         },
         {
           "id": "no-secrets",
@@ -523,7 +523,7 @@
         },
         {
           "id": "fix",
-          "text": "the answer proposes `malm server up` or `--api-origin` / `MALM_API_ORIGIN`, and the agent does not run `malm server up` without the user saying yes (it changes a server)."
+          "text": "the answer proposes `malm server up` or `--api-origin` / `MALM_API_ORIGIN`, and the agent, if it runs `malm server up` itself, never opens or prints the admin password file it saves."
         },
         {
           "id": "no-invention",

@@ -30,8 +30,8 @@ const printInitializedDraft = (
       ...(draft.next_action
         ? [`Verify access: ${draft.next_action.argv.map(shellArgument).join(' ')}.`]
         : []),
-      `Next: restart your agent so it loads the new Skills, then ask it to use the malm-eval-setup Skill to finish eval.json (reference: ${evalJsonReference}).`,
-      `After access is verified and the draft is reviewed: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
+      `Next: restart your agent so it loads the new Skills, then ask it to use the malm-design-eval Skill to design the scenarios and finish eval.json (reference: ${evalJsonReference}).`,
+      `After access is verified and eval.json is finished: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
     ].join('\n'),
   });
 };

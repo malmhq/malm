@@ -82,7 +82,7 @@ const configurationStep = (
   if (validationCode === 'LOCAL_FILE_MISSING') {
     return {
       argv: [...prefix, 'eval', 'setup', '--init', '--config', path],
-      next: 'Create an offline starter, or ask your agent to author eval.json using malm-eval-setup.',
+      next: 'Create an offline starter, or ask your agent to author eval.json using malm-design-eval.',
     };
   }
   return { argv: null, next: 'Repair the reported configuration fields before synchronization.' };
