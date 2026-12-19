@@ -183,6 +183,13 @@
       "when": 1797605788020,
       "tag": "0025_public_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797702516945,
+      "tag": "0026_drop_capacity_wait",
+      "breakpoints": true
     }
   ]
 }

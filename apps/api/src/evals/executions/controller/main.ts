@@ -126,7 +126,6 @@ const loop: ControllerLoop = {
   ownAttemptsRequeued: false,
   recoveryAfter: undefined,
   replacedReleasesSettled: false,
-  capacityWaitOn: undefined,
   counts: [],
   analysisOldestWaitingSeconds: 0,
   observedAt: 0,

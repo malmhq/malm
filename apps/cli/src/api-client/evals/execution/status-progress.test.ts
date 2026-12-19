@@ -234,12 +234,3 @@ test('Status detail fields name a failed preparation with its code, reason and n
     'PREPARATION_INTERFACE_UNSUPPORTED: Plugin evals cannot run here yet. Next: Use a CLI eval.',
   ]);
 });
-
-test('a capacity wait renders its server explanation once, without a duplicate trial count', () => {
-  const message =
-    'waiting for machine capacity: 1 of 5 trials running; each trial reserves ~1.8 GiB of memory; memory is the limit — free memory or lower settings.concurrency.';
-  const held = { ...status, wait: { code: 'machine_capacity' as const, message, trials: 4 } };
-  expect(statusProgressLine(held)).toContain(` · ${message}`);
-  expect(statusProgressLine(held).endsWith('concurrency.')).toBe(true);
-  expect(statusDetailFields(held).at(-1)).toStrictEqual(['Waiting', message]);
-});

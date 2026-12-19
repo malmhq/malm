@@ -30,8 +30,6 @@ export const executionControllerConfigSchema = z
     CONTROLLER_RUNTIME_DIRECTORY: absolute,
     CONTROLLER_RUNTIME_SHA256: sha256Schema,
     CONTROLLER_PYTHON: absolute,
-    /** The most sandboxes one organization may have live at once on a provider. */
-    CONTROLLER_SANDBOXES_PER_ORG: z.coerce.number().int().min(1).max(64).default(4),
     /** The provider sandbox lifetime: a stop backstop, never the primary stop. */
     CONTROLLER_SANDBOX_TIMEOUT_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
     /** How long a provider launch may take before the controller stops it and fails. */

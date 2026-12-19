@@ -39,5 +39,4 @@ export const definitionRowSchema = z.object({
   revision: z.number().int().positive(),
   input_manifest: inputReferenceSchema.nullable(),
 });
-export const countRowSchema = z.object({ count: z.coerce.number().int().nonnegative() });
 export const inputVersionRowSchema = definitionRowSchema.omit({ config: true });

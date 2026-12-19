@@ -1,0 +1,1 @@
+ALTER TABLE "malm"."execution_states" DROP COLUMN "capacity_wait";
