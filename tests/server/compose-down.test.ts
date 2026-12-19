@@ -42,7 +42,6 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
 
-    expect(calls).toHaveLength(1);
     const stopped = calls[0] ?? [];
     expect(stopped.slice(0, 2)).toStrictEqual(['docker', 'compose']);
     expect(stopped).toContain('down');
@@ -52,6 +51,21 @@ describe('server down on Docker Compose', () => {
     expect(await pathExists(serverStatePath())).toBe(false);
     expect(await pathExists(composeFile())).toBe(false);
     expect(await pathExists(composeEnvFile())).toBe(false);
+  });
+
+  test('removes labeled run containers and networks a killed run left behind', async () => {
+    await installed();
+    const { calls, run } = runner((argv) =>
+      argv[1] === 'ps' || argv[1] === 'network' ? { stdout: 'abc123\ndef456\n' } : {},
+    );
+    await serverDown({}, { run });
+    const label = ['--quiet', '--filter', 'label=com.malm.evaluation-run'];
+    expect(calls.slice(1)).toStrictEqual([
+      ['docker', 'ps', '--all', ...label],
+      ['docker', 'rm', '--force', 'abc123', 'def456'],
+      ['docker', 'network', 'ls', ...label],
+      ['docker', 'network', 'rm', 'abc123', 'def456'],
+    ]);
   });
 
   test('deletes the recorded Malm images and counts only what is gone', async () => {
