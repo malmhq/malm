@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { secretValueForms } from '@malm/contracts';
 import { evalConfigSchema } from '@malm/eval-contracts';
 import { expect, test, vi } from 'vitest';
-import { candidate, config } from '../../execution/rerun.fixture.ts';
-import { executePreparationDocker } from '../docker/runner.ts';
-import { checkInstallPlan } from './install-check.ts';
+import { candidate, config } from '../../../execution/rerun.fixture.ts';
+import { executePreparationDocker } from '../../docker/runner.ts';
+import { checkInstallPlan } from '../install-check.ts';
 
-vi.mock('../docker/runner.ts', () => ({ executePreparationDocker: vi.fn() }));
-vi.mock('../docker/context.ts', () => ({ currentPreparationDocker: () => undefined }));
+vi.mock('../../docker/runner.ts', () => ({ executePreparationDocker: vi.fn() }));
+vi.mock('../../docker/context.ts', () => ({ currentPreparationDocker: () => undefined }));
 
 const checkLog = async (secrets: Record<string, string>, log: string) => {
   vi.mocked(executePreparationDocker).mockResolvedValue({ stdout: log, stderr: '' });
