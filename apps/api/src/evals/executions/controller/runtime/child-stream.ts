@@ -211,9 +211,10 @@ const afterSkippedLine = (stream: ChildStream, value: string) => {
   return value.slice(end + 1);
 };
 
-/** The last part of `kept` that fits, starting on a line boundary; `skipLine` when its line goes on. */
+/** The last half-limit of `kept`, starting on a line boundary; `skipLine` when its line goes on. */
 const cutAtLine = (kept: string) => {
-  const tail = kept.slice(-(STDERR_TAIL_LIMIT - STDERR_CUT_MARKER.length));
+  // Cutting to half leaves room to grow, so a flood of small writes does not re-slice every chunk.
+  const tail = kept.slice(-(STDERR_TAIL_LIMIT / 2 - STDERR_CUT_MARKER.length));
   const dropped = kept.length - tail.length;
   if (dropped === 0 || kept[dropped - 1] === '\n') {
     return { text: tail, skipLine: false };
@@ -232,8 +233,9 @@ const acceptStderr = (stream: ChildStream, chunk: string) => {
   }
   const body = stream.stderrCut ? stream.stderr.slice(STDERR_CUT_MARKER.length) : stream.stderr;
   const kept = body + value;
-  if (!stream.stderrCut && kept.length <= STDERR_TAIL_LIMIT) {
-    stream.stderr = kept;
+  const next = (stream.stderrCut ? STDERR_CUT_MARKER : '') + kept;
+  if (next.length <= STDERR_TAIL_LIMIT) {
+    stream.stderr = next;
     return;
   }
   const cut = cutAtLine(kept);

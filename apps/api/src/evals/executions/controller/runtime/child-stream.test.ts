@@ -36,7 +36,7 @@ const stderrScript = (lines: number, text: string) =>
   `for (let i = 0; i < ${String(lines)}; i++) process.stderr.write('line-' + i + ' ${text}\\n'); process.stderr.write('last-line\\n');`;
 
 test('stderr beyond the limit keeps only the tail, cut on a line boundary, with a marker', async () => {
-  // Four-byte characters (two UTF-16 units) so chunk and cut edges can land inside one.
+  // Four-byte characters so chunk edges can land inside one; the decoder must keep them whole.
   const { stream, outcome } = await run(stderrScript(40_000, '😀😀😀😀😀😀😀😀'), true);
   expect(outcome).toStrictEqual({ code: 0 });
   expect(stream.stderr.length).toBeLessThanOrEqual(STDERR_TAIL_LIMIT);
