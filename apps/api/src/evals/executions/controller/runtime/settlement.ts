@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { InvariantError, parseJson } from '@malm/contracts';
+import { InvariantError, parseJson, redactKnownValues } from '@malm/contracts';
 import { controllerRuntimeResultSchema } from '@malm/eval-contracts';
 import type { ControllerRuntimeResult } from '@malm/eval-contracts';
 import { ControllerLaunchSkippedError, controlStrippedText } from '../diagnostics.ts';
@@ -162,8 +162,7 @@ export const settleRuntime = async (session: RuntimeSession, child: ChildExit) =
     ...(session.provider.deliveredModelKey ? [session.provider.deliveredModelKey] : []),
     ...delivered.flat(),
   ];
-  const redact = (output: string) =>
-    secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), output);
+  const redact = (output: string) => redactKnownValues(output, secrets, '[REDACTED]');
   const outcome = readRuntimeOutcome(session, child);
   const settlements = await Promise.allSettled(
     members.map((member) => settleMember(session, member, { child, outcome, redact })),

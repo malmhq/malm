@@ -25,17 +25,27 @@ export const secretValueForms = (value: string): string[] => {
   ];
 };
 
+/** Replace every form of each known secret, longest secret first; empty secrets are skipped. */
+export const redactKnownValues = (
+  value: string,
+  secrets: Iterable<string>,
+  placeholder: string,
+): string => {
+  let result = value;
+  for (const secret of [...secrets].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    for (const form of secretValueForms(secret)) {
+      result = result.replaceAll(form, placeholder);
+    }
+  }
+  return result;
+};
+
 /**
  * Replace known secrets, Bearer tokens, and key=value-shaped credentials
  * (api_key=..., token: ..., etc.) in free text with a placeholder.
  */
 export const redactSecrets = (value: string, secrets: readonly string[]): string => {
-  let result = value;
-  for (const secret of secrets.filter(Boolean).sort((a, b) => b.length - a.length)) {
-    for (const form of secretValueForms(secret)) {
-      result = result.replaceAll(form, '[redacted]');
-    }
-  }
+  const result = redactKnownValues(value, secrets, '[redacted]');
   return result
     .replaceAll(/Bearer\s+[^\s"']+/giu, 'Bearer [redacted]')
     .replaceAll(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu, '$1[redacted]@')
