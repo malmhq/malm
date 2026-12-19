@@ -76,6 +76,15 @@ export const registerEvaluationSetup = (
   evaluations
     .command('setup')
     .description('Create a local starter or synchronize reviewed configuration and explicit inputs')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Check eval.json offline, with no sign-in: malm format --check ./eval.json',
+        'Preview a saved evaluation: malm eval execute --evaluation <id> --dry-run',
+        'Model key: add it once with `malm secrets add <provider> --use model --from-env <VARIABLE>`.',
+      ].join('\n'),
+    )
     .option(
       '--init',
       'Create an offline starter template and project Skills; never overwrite or upload',
