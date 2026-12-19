@@ -29,6 +29,20 @@
         "auth": {
           "kind": "claude-plan"
         }
+      },
+      {
+        "kind": "codex",
+        "model": "gpt-6-luna",
+        "auth": {
+          "kind": "chatgpt-plan"
+        }
+      },
+      {
+        "kind": "opencode",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "auth": {
+          "kind": "opencode-go-plan"
+        }
       }
     ],
     "reviewer": {
