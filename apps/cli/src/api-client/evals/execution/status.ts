@@ -96,10 +96,12 @@ type StatusObject = {
 };
 type StageProgress = NonNullable<Status['stages']>['trials'];
 
-const stageText = ({ state, done, total, failed }: StageProgress): string =>
+const stageText = ({ state, done, total, failed, reason }: StageProgress): string =>
   state === 'not_started'
     ? 'not started'
-    : `${state} · ${String(done)}/${String(total)} done${failed ? ` · ${String(failed)} failed` : ''}`;
+    : state === 'not_run'
+      ? `not run · ${reason ?? 'the stage did not run'}`
+      : `${state} · ${String(done)}/${String(total)} done${failed ? ` · ${String(failed)} failed` : ''}`;
 
 const analysisFields = (analysis: StatusObject['analysis']): Array<readonly [string, string]> =>
   analysis

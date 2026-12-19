@@ -1898,18 +1898,10 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
@@ -4065,18 +4057,10 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
@@ -6206,18 +6190,10 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
@@ -10848,7 +10824,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -10865,6 +10842,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -10885,7 +10865,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -10902,6 +10883,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -10922,7 +10906,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -10939,6 +10924,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -12393,18 +12381,10 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
@@ -16674,14 +16654,6 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "required": [
@@ -16689,7 +16661,7 @@
                   "concurrency"
                 ],
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
@@ -21550,7 +21522,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -21567,6 +21540,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -21587,7 +21563,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -21604,6 +21581,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -21624,7 +21604,8 @@
                       "running",
                       "completed",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "not_run"
                     ]
                   },
                   "done": {
@@ -21641,6 +21622,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -23095,14 +23079,6 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
-                  },
-                  "network": {
-                    "description": "Not enforced yet: every trial sandbox has an open network, whatever this is set to.",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "sealed"
-                    ]
                   }
                 },
                 "required": [
@@ -23110,7 +23086,7 @@
                   "concurrency"
                 ],
                 "additionalProperties": false,
-                "description": "Trial execution settings. repetitions and concurrency default to 1; network defaults to public internet."
+                "description": "Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected."
               },
               "scenarios": {
                 "minItems": 1,
