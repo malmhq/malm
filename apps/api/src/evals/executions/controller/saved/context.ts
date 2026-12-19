@@ -30,6 +30,8 @@ export type SavedActionContext = SavedHost & {
   /** Aborts on shutdown or when the lease is lost. */
   workSignal: AbortSignal;
   trialUnit: (trial: string) => string;
+  /** Trials closed as failed (not cancelled) without a grade; the action still finishes. */
+  failedTrials: Set<string>;
   /** The organization's sandbox route captured when the action started. */
   sandboxMode: ControllerSandboxMode;
   /** The provider a review runs in; null when its sandbox has no header proxy. */
@@ -75,12 +77,16 @@ export const savedOutput = (directory: string) =>
     return null;
   });
 
-export const closeSavedTrial = (run: SavedActionContext, trial: string, cancelled: boolean) =>
-  closeControllerSavedGrade(
+export const closeSavedTrial = (run: SavedActionContext, trial: string, cancelled: boolean) => {
+  if (!cancelled) {
+    run.failedTrials.add(trial);
+  }
+  return closeControllerSavedGrade(
     run.pool,
     { scope: run.scope, trial },
     cancelled ? 'cancelled' : 'failed',
   );
+};
 
 export const recordSavedGrade = (
   base: SavedTrialBase,

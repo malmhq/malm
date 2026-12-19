@@ -52,27 +52,30 @@ const driveAnalysis = async (job: AnalysisJob) => {
       status: 'cancelled',
       message: 'Analysis cancelled before model launch.',
     });
-    return;
+    return false;
   }
   controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
   // A shutdown before the analyst launches must not prepare or start a model session; the next
   // start reruns the claimed row.
   if (job.shutdown.aborted) {
-    return;
+    return false;
   }
   const prepared = await prepareAnalysis(job, observed);
   if (await readyAnalysisCancelled(job, prepared)) {
-    return;
+    return false;
   }
-  await publishAnalysis(job, await runAnalyst(job, prepared));
+  return (await publishAnalysis(job, await runAnalyst(job, prepared))) === 'error';
 };
 
-/** Analysis owns its queue, nonce and output; source execution heads and grades are read-only. */
+/**
+ * Analysis owns its queue, nonce and output; source execution heads and grades are read-only.
+ * Resolves true when the analysis settled in error; a cancelled or shut-down run is not a failure.
+ */
 export const runControllerAnalysis = async (request: AnalysisRequest) => {
   const job = await openAnalysisJob(request);
   const heartbeat = watchAnalysis(job);
   try {
-    await driveAnalysis(job);
+    return await driveAnalysis(job);
   } catch (error) {
     await settleAnalysisFailure(job, error);
     throw error;

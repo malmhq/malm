@@ -5,7 +5,7 @@ import {
   PeriodicExportingMetricReader,
   AggregationTemporality,
 } from '@opentelemetry/sdk-metrics';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { controllerExecutionActionSchema, evaluationRuntimeNode } from '@malm/eval-contracts';
 import { createObjectStore } from '@malm/object-storage';
 import { openDatabase } from '../../../database/connection.ts';
@@ -101,44 +101,74 @@ const loopFor = (overrides: Partial<ControllerLoop> = {}): ControllerLoop => ({
   ...overrides,
 });
 
-beforeAll(() => {
-  runners.saved.mockRejectedValue(new Error('review failed'));
-  runners.analysis.mockRejectedValue(new Error('analysis failed'));
-});
+const histogramCount = (value: Awaited<ReturnType<typeof collected>>[number]['value']) =>
+  typeof value === 'number' ? value : value.count;
 
-test('a failed automatic review records the review phase as failed', async () => {
-  const loop = loopFor();
-  launchParentAction(
-    loop,
-    controllerExecutionActionSchema.parse({
-      protocol: 'controller_execution_action_v1',
-      scope,
-      phase: 'saved',
-      state: 'claimed',
-      artifact_sha256: sha,
-      automatic_trial_id: 'trial-1',
-      resources: automaticReviewResources,
-    }),
+/** Run one job and return the outcome its phase recorded since the last call. */
+const seen: Record<string, Record<string, number>> = {};
+const recordedOutcome = async (phase: string, run: () => Promise<unknown>) => {
+  await run();
+  const counts = Object.fromEntries(
+    (await collected('malm.controller.phase.duration'))
+      .filter((point) => point.attributes['phase'] === phase)
+      .map((point) => [String(point.attributes['outcome']), histogramCount(point.value)]),
   );
-  await loop.parentJobs.get(`review:${scope.execution_id}:trial-1`);
-  const points = await collected('malm.controller.phase.duration');
-  expect(
-    points
-      .filter((point) => point.attributes['phase'] === 'review')
-      .map((point) => point.attributes),
-  ).toStrictEqual([{ phase: 'review', outcome: 'failed' }]);
+  const before = (seen[phase] ??= {});
+  const changed = Object.keys(counts).filter((outcome) => counts[outcome] !== before[outcome]);
+  seen[phase] = counts;
+  return changed;
+};
+
+const reviewAction = controllerExecutionActionSchema.parse({
+  protocol: 'controller_execution_action_v1',
+  scope,
+  phase: 'saved',
+  state: 'claimed',
+  artifact_sha256: sha,
+  automatic_trial_id: 'trial-1',
+  resources: automaticReviewResources,
 });
 
-test('a failed analysis records the analysis phase as failed', async () => {
+const runReview = async () => {
+  const loop = loopFor();
+  launchParentAction(loop, reviewAction);
+  await loop.parentJobs.get(`review:${scope.execution_id}:trial-1`);
+};
+
+const runAnalysis = async () => {
   const loop = loopFor();
   await startNextAnalysis(loop);
   await loop.parentJobs.get('analysis:analysis-1');
-  const points = await collected('malm.controller.phase.duration');
-  expect(
-    points
-      .filter((point) => point.attributes['phase'] === 'analysis')
-      .map((point) => point.attributes),
-  ).toStrictEqual([{ phase: 'analysis', outcome: 'failed' }]);
+};
+
+test('a review that throws records the review phase as failed', async () => {
+  runners.saved.mockRejectedValueOnce(new Error('review failed'));
+  expect(await recordedOutcome('review', runReview)).toStrictEqual(['failed']);
+});
+
+test('a review whose trial was closed failed records the review phase as failed', async () => {
+  runners.saved.mockResolvedValueOnce(true);
+  expect(await recordedOutcome('review', runReview)).toStrictEqual(['failed']);
+});
+
+test('a review that grades every trial records the review phase as completed', async () => {
+  runners.saved.mockResolvedValueOnce(false);
+  expect(await recordedOutcome('review', runReview)).toStrictEqual(['completed']);
+});
+
+test('an analysis that throws records the analysis phase as failed', async () => {
+  runners.analysis.mockRejectedValueOnce(new Error('analysis failed'));
+  expect(await recordedOutcome('analysis', runAnalysis)).toStrictEqual(['failed']);
+});
+
+test('an analysis that settled in error records the analysis phase as failed', async () => {
+  runners.analysis.mockResolvedValueOnce(true);
+  expect(await recordedOutcome('analysis', runAnalysis)).toStrictEqual(['failed']);
+});
+
+test('an analysis that publishes or is cancelled records the analysis phase as completed', async () => {
+  runners.analysis.mockResolvedValueOnce(false);
+  expect(await recordedOutcome('analysis', runAnalysis)).toStrictEqual(['completed']);
 });
 
 test('the oldest waiting review renders as its own gauge', async () => {
