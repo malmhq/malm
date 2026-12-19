@@ -75,17 +75,12 @@ const postinstall = async (managed: boolean) => {
   const { stderr: output } = await promisify(execFile)(
     process.execPath,
     ['--import', 'tsx', join(import.meta.dirname, '../postinstall.ts')],
-    { env: { ...process.env, INIT_CWD: directory } },
+    { env: { ...process.env, INIT_CWD: directory, HOME: directory } },
   );
   return output;
 };
 
-test('postinstall tells a project without Skills how to add them', async () => {
-  expect(await postinstall(false)).toBe(
-    'Malm: run malm skills install --global to add the Malm Skills for all projects, or malm eval setup --init to add them to one project.\n',
-  );
-});
-
-test('postinstall keeps the repair path and prints no hint when Skills are managed', async () => {
+test('postinstall run from a checkout installs nothing; the project repair stays', async () => {
+  expect(await postinstall(false)).toBe('');
   expect(await postinstall(true)).toContain('project Skills were not repaired');
 });
