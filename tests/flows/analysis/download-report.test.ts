@@ -214,7 +214,6 @@ test.each(['single', 'batch', 'never started', 'interactive batch'] as const)(
       const result = await downloadEvidence(
         { profile: 'fixture', allowLoopbackHttp: false },
         {
-          evaluation: fixture.evaluation,
           execution: fixture.execution,
           output: join(linkedParent, 'download'),
         },
@@ -394,7 +393,7 @@ test('downloads only the current grade of a reviewed trial (#462)', async () => 
     const output = join(directory, 'download');
     await downloadEvidence(
       { profile: 'fixture', allowLoopbackHttp: false },
-      { evaluation: fixture.evaluation, execution: fixture.execution, output },
+      { execution: fixture.execution, output },
     );
     const report = await readFile(join(output, 'report.html'), 'utf8');
     expect(report).toContain(

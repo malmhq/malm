@@ -173,9 +173,6 @@ describe('keyless end-to-end run', () => {
     const again = await malm(stack.account, [
       'execution',
       'download',
-      '--evaluation',
-      passing.evaluation.id,
-      '--execution',
       passing.execution,
       '--output',
       passingDownload,

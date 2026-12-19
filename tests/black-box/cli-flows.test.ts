@@ -246,7 +246,7 @@ describe('one execution ID, followed with show --watch', () => {
       download: await malm(stack.account, [
         'execution',
         'download',
-        ...evaluation,
+        main.execution,
         '--output',
         output,
       ]),
