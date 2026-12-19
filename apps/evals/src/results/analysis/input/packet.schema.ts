@@ -32,7 +32,7 @@ const sourceAgent =
     ]),
   });
 export const analysisSourceSchema = evaluationResultsArtifactSchema.shape.execution
-  .omit({ analysis: true, takeaway: true })
+  .omit({ takeaway: true })
   .extend({
     coding_agents: z.array(sourceAgent),
     trials: z.array(

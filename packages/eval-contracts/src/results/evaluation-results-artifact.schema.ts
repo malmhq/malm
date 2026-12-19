@@ -7,10 +7,7 @@ import { evalSourceSchema } from '../config/eval-source.schema.ts';
 import { pluginInspectionSchema } from '../preparation/prepared-eval-candidate.schema.ts';
 import { independentReviewingSummarySchema } from './automatic-judgment.schema.ts';
 import { gradingPolicySchema } from './grading-policy.schema.ts';
-import {
-  evaluationAnalysisSchema,
-  evaluationTakeawaySchema,
-} from './evaluation-analysis.schema.ts';
+import { evaluationTakeawaySchema } from './evaluation-analysis.schema.ts';
 
 export const evaluationArtifactSchemaVersion = '0.2.0' as const;
 export const evaluationResultsArtifactSchemaVersion = '0.4.0' as const;
@@ -179,7 +176,6 @@ export const evaluationResultsArtifactSchema = z
         candidate: candidateSchema,
         summary: evaluationSummarySchema,
         takeaway: evaluationTakeawaySchema.optional(),
-        analysis: evaluationAnalysisSchema.optional(),
         coding_agents: z.array(
           z
             .object({
