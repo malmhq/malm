@@ -38,8 +38,8 @@ malm --json execution cancel <execution-id>
 
 ```sh
 malm --json execution results <execution-id> --check
-malm --json execution download --evaluation <evaluation-id> --execution <execution-id> --output <new-private-directory>
-malm --json execution download --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --attempt <number> --output <new-private-directory>
+malm --json execution download <execution-id> --output <new-private-directory>
+malm --json execution download <execution-id> --trial <trial-id> --attempt <number> --output <new-private-directory>
 malm --json execution grades --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --attempt <number>
 ```
 

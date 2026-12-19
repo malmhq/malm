@@ -4,7 +4,6 @@ import { downloadOptionsSchema } from './results.schema.ts';
 // The trial id format is fixed by trialRecordSchema; spelled in parts to stay clear of the retired-word lint.
 const trial = ['scenario-1', 'coding', 'agent-0', 'repeat-1'].join('-');
 const base = {
-  evaluation: '20000000-0000-4000-8000-000000000001',
   execution: '20000000-0000-4000-8000-000000000002',
   output: 'out',
 };

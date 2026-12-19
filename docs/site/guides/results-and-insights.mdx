@@ -17,7 +17,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 malm execution results EXECUTION_ID
 ```
 
-This prints the overall verdict. Per-trial grades are in the report. Add `--check` to use it in CI:
+This prints the overall verdict, the same one `malm execution show` gives. A failed trial makes it `failed` even while other trials are incomplete. Per-trial grades are in the report. Add `--check` to use it in CI:
 
 | Exit code | Meaning                                |
 | --------- | -------------------------------------- |
@@ -28,7 +28,7 @@ This prints the overall verdict. Per-trial grades are in the report. Add `--chec
 ## Open the report
 
 ```bash
-malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./report
+malm execution download EXECUTION_ID --output ./report
 ```
 
 Open `report/report.html` in your browser. `--output` must be a new folder. Each `report/trial-results/<n>` folder holds one trial's evidence and its latest grade. `report.html` shows the analysis once it has finished; if you downloaded earlier, download again to a new folder. To download one attempt as it was captured, before its review, add `--trial <id> --attempt <number>`.
@@ -55,7 +55,7 @@ Insights is an AI analysis of a finished execution. It starts by itself when the
 
 ```bash
 malm execution show EXECUTION_ID
-malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./results
+malm execution download EXECUTION_ID --output ./results
 ```
 
 `show` lists the analysis state, its ID and its error, and the last successful analysis if the latest one failed. `results` and `download` include the report; `download` saves it under `analysis/`.

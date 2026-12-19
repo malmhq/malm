@@ -206,8 +206,7 @@ const registerExecutionDownload = (
     .description(
       'Download verified evidence into a new private directory; never overwrites or publishes',
     )
-    .requiredOption('--evaluation <id>', 'Evaluation ID')
-    .requiredOption('--execution <id>', 'Execution ID')
+    .argument('<execution-id>', 'Execution ID')
     .option('--trial <id>', 'Historical trial ID; requires --attempt')
     .option('--attempt <number>', 'Finalized historical attempt number; requires --trial')
     .requiredOption(
@@ -215,8 +214,8 @@ const registerExecutionDownload = (
       'New private directory beneath an existing parent. Parent links are allowed. The destination must be unused.',
     )
     .option('--timeout <seconds>', 'Optional whole-download deadline in seconds')
-    .action(async (query: z.input<typeof downloadOptionsSchema>) => {
-      const result = await downloadEvidence(account(), query);
+    .action(async (execution: string, query: z.input<typeof downloadOptionsSchema>) => {
+      const result = await downloadEvidence(account(), { ...query, execution });
       printResult(result, mode(), {
         title: 'Verified evidence downloaded',
         fields: downloadFields(result),

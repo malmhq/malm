@@ -361,13 +361,6 @@ export const executeEvaluation = async (loop: MalmLoop, evaluation: string): Pro
     .execution_id;
 };
 
-const executionArguments = (trial: TrialIds): readonly string[] => [
-  '--evaluation',
-  trial.evaluation,
-  '--execution',
-  trial.execution,
-];
-
 export const executionStatus = async (loop: MalmLoop, trial: TrialIds): Promise<string> => {
   const outcome = await malmCommand(loop, {
     label: 'execution-status',
@@ -456,14 +449,7 @@ export const downloadEvidence = async (
 ): Promise<{ readonly files: number }> => {
   const outcome = await malmCommand(loop, {
     label: 'execution-download',
-    args: [
-      ...accountArguments(),
-      'execution',
-      'download',
-      ...executionArguments(trial),
-      '--output',
-      output,
-    ],
+    args: [...accountArguments(), 'execution', 'download', trial.execution, '--output', output],
     cwd: loop.repoRoot,
     useApiKey: true,
   });

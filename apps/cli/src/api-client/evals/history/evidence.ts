@@ -5,7 +5,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
-import type { executionIdsSchema } from '../execution/execution.schema.ts';
+import type { executionIdSchema } from '../execution/execution.schema.ts';
 import { loadAccount } from '../../account.ts';
 import { readExecution } from '../execution/access.ts';
 import { jsonHash } from '../setup/definition.ts';
@@ -70,7 +70,7 @@ const outOfScope = (
 
 export const loadAttemptEvidence = async (
   options: z.infer<typeof accountOptionsSchema>,
-  ids: z.infer<typeof executionIdsSchema> & { trial: string; attempt: number },
+  ids: z.infer<typeof executionIdSchema> & { evaluation?: string; trial: string; attempt: number },
   signal: AbortSignal,
 ) => {
   const account = await loadAccount(options, signal);
