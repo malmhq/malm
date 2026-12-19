@@ -226,7 +226,7 @@ export const downloadEvidence = async (
   if (!parsed.success) {
     throw apiClientError(
       'DOWNLOAD_OPTIONS_INVALID',
-      'Select valid execution IDs, a new output directory and timeout; use --trial and --attempt together.',
+      'Select a valid execution ID, a new output directory and timeout; use --trial and --attempt together.',
     );
   }
   const query = parsed.data,
@@ -252,7 +252,7 @@ export const downloadEvidence = async (
       schema_version: 1,
       origin: context.account.origin,
       organization_id: context.execution.org_id,
-      evaluation_id: query.evaluation,
+      evaluation_id: context.execution.evaluation_id,
       execution_id: query.execution,
       checkpoint_sha256: context.hash,
       manifest,
@@ -274,7 +274,7 @@ export const downloadEvidence = async (
       toJsonValue({ ...state, ...reportReceiptFields(summaryPath, interactive), complete: true }),
     );
     return {
-      evaluation_id: query.evaluation,
+      evaluation_id: context.execution.evaluation_id,
       execution_id: query.execution,
       output,
       receipt_path: receipt,

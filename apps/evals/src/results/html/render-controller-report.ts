@@ -36,7 +36,7 @@ export const renderControllerSummary = (
 ${summary.grading ? `<p>Verified grades: ${html(summary.grading.passed)} passed, ${html(summary.grading.failed)} failed, ${html(summary.grading.incomplete)} incomplete. An incomplete grade does not establish a passing evaluation.</p>` : '<p>Grade totals are unavailable in this retained report. Read the native evidence before deciding whether the evaluation passed.</p>'}
 ${summary.result_entries ? `<p>${html(summary.result_entries)} selected attempts are indexed. Each entry states whether native evidence is available. Read every page and download exact attempts through the Malm CLI.</p>` : '<p>No trial process started. This execution has no native task evidence.</p>'}
 <p><code>${html(command)}</code></p>
-<p>Use the returned trial ID and attempt number with <code>malm execution download --evaluation ${html(summary.evaluation_id)} --execution ${html(summary.execution_id)} --trial &lt;trial-id&gt; --attempt &lt;number&gt; --output &lt;new-directory&gt;</code>.</p>
+<p>Use the returned trial ID and attempt number with <code>malm execution download ${html(summary.execution_id)} --trial &lt;trial-id&gt; --attempt &lt;number&gt; --output &lt;new-directory&gt;</code>.</p>
 ${summary.status === 'unknown' ? '<p class="notice">Some outcomes remain uncertain. Retained evidence does not authorize another task execution.</p>' : ''}
 </section>`;
 };

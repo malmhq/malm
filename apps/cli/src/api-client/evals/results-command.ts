@@ -95,7 +95,7 @@ export const registerExecutionResults = (
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
-          : `Run malm execution download --evaluation ${result.data.evaluation_id} --execution ${execution} --output <new-directory> to save the evidence and the analysis report.`,
+          : `Run malm execution download ${execution} --output <new-directory> to save the evidence and the analysis report.`,
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],

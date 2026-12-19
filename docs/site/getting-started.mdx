@@ -169,7 +169,7 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
   </Step>
   <Step title="Read the report">
     ```bash
-    malm execution download --evaluation EVAL_ID --execution EXECUTION_ID --output ./report
+    malm execution download EXECUTION_ID --output ./report
     ```
 
     Open `report/report.html`. You should see one trial, `call-semver`, that passed. Its **Trace** tab shows the `semver 1.2.3` call. See [Results and insights](/guides/results-and-insights).

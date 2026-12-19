@@ -520,7 +520,7 @@ describe('3.17 the envelope of every command', () => {
         'NOT_FOUND',
       ],
       'execution download': [
-        await malm(stack.account, ['execution', 'download', ...evaluation, '--output', output]),
+        await malm(stack.account, ['execution', 'download', noExecution, '--output', output]),
         'NOT_FOUND',
       ],
     };
