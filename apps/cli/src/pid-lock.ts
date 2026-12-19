@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { link, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { z } from 'zod';
 import { tryParseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { pidLockSchema } from './pid-lock.schema.ts';
 
-type PidLock = ReturnType<typeof pidLockSchema.parse>;
+type PidLock = z.infer<typeof pidLockSchema>;
 
 const WAIT_MILLISECONDS = 50;
 
@@ -14,14 +15,9 @@ const processIsAlive = (pid: number): boolean => {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    if (errorCode(error) === 'ESRCH') {
-      return false;
-    }
-    // A process this user cannot signal is still running.
-    if (errorCode(error) === 'EPERM') {
-      return true;
-    }
-    throw error;
+    // A process this user cannot signal is still running; any other failure (including a pid
+    // too large to signal, from a corrupt record) means there is no such process.
+    return errorCode(error) === 'EPERM';
   }
 };
 
@@ -71,17 +67,26 @@ const createLock = async (path: string, token: string) => {
   }
 };
 
-const isStale = (record: PidLock, maxAgeMilliseconds: number): boolean =>
-  !processIsAlive(record.pid) || !(Date.now() - Date.parse(record.created_at) < maxAgeMilliseconds);
+const isStale = (record: PidLock, maxAgeMilliseconds: number | undefined): boolean =>
+  !processIsAlive(record.pid) ||
+  (maxAgeMilliseconds !== undefined &&
+    !(Date.now() - Date.parse(record.created_at) < maxAgeMilliseconds));
 
 /** True when the lock is gone or was just reclaimed, so the caller should try again at once. */
-const clearedHolder = async (path: string, token: string, maxAgeMilliseconds: number) => {
+const clearedHolder = async (
+  path: string,
+  token: string,
+  maxAgeMilliseconds: number | undefined,
+) => {
   const record = await readLock(path);
-  const stale = record ? isStale(record, maxAgeMilliseconds) : false;
-  if (record && stale) {
-    await reclaim(path, record.token, token);
+  if (record === null) {
+    return true;
   }
-  return stale || record === null;
+  if (record === undefined || !isStale(record, maxAgeMilliseconds)) {
+    return false;
+  }
+  await reclaim(path, record.token, token);
+  return true;
 };
 
 /** True once this process holds the lock; false when another holder has it. */
@@ -123,7 +128,7 @@ export const acquirePidLock = async (
         },
       };
     }
-    if (await clearedHolder(path, token, options.maxAgeMilliseconds ?? Infinity)) {
+    if (await clearedHolder(path, token, options.maxAgeMilliseconds)) {
       continue;
     }
     if (Date.now() >= deadline) {

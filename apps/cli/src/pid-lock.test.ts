@@ -26,6 +26,18 @@ describe('acquirePidLock', () => {
     await lock.release();
   });
 
+  it('reclaims a corrupt record whose pid is too large to signal', async () => {
+    await record(2 ** 40, 'huge');
+    const lock = await acquirePidLock(path, { waitMilliseconds: 0, busy });
+    expect((await readRecord()).pid).toBe(process.pid);
+    await lock.release();
+  });
+
+  it('refuses a live pid with an unreadable created_at when there is no age limit', async () => {
+    await record(process.pid, 'live', 'not a date');
+    await expect(acquirePidLock(path, { waitMilliseconds: 0, busy })).rejects.toThrow('busy');
+  });
+
   it('refuses a live lock', async () => {
     await record(process.pid, 'live');
     await expect(acquirePidLock(path, { waitMilliseconds: 0, busy })).rejects.toThrow('busy');
