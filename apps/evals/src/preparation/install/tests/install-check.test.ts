@@ -1,7 +1,6 @@
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { secretValueForms } from '@malm/contracts';
 import { evalConfigSchema } from '@malm/eval-contracts';
 import { expect, test, vi } from 'vitest';
 import { candidate, config } from '../../../execution/rerun.fixture.ts';
@@ -32,12 +31,17 @@ const checkLog = async (secrets: Record<string, string>, log: string) => {
 
 test('the install log drops every encoded form of a setup secret', async () => {
   const secret = 'syn/thetic+secret"value=';
-  const log = secretValueForms(secret)
-    .map((form) => `saw ${form}`)
-    .join('\n');
-  expect(await checkLog({ SETUP_SECRET: secret }, log)).toBe(
-    Array(5).fill('saw [redacted]').join('\n'),
-  );
+  // Hand-written raw, JSON, URL, Base64 and Base64url forms of the secret.
+  const forms = [
+    secret,
+    String.raw`syn/thetic+secret\"value=`,
+    'syn%2Fthetic%2Bsecret%22value%3D',
+    'c3luL3RoZXRpYytzZWNyZXQidmFsdWU9',
+    'c3luL3RoZXRpYytzZWNyZXQidmFsdWU9',
+  ];
+  expect(
+    await checkLog({ SETUP_SECRET: secret }, forms.map((form) => `saw ${form}`).join('\n')),
+  ).toBe(Array(5).fill('saw [redacted]').join('\n'));
 });
 
 test('a secret that prefixes another is fully removed', async () => {
