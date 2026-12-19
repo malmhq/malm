@@ -6,6 +6,22 @@ import { controllerChildEnvironment } from '../control.ts';
 import type { BoundedChildInput } from './child-input.ts';
 import { InvariantError } from '@malm/contracts';
 
+/** Same size as Node's `execFile` maxBuffer; the tail of stderr is all a failure message needs. */
+export const STDERR_TAIL_LIMIT = 1024 * 1024;
+/** Left at the start of a cut stderr so a reader knows earlier output is gone. */
+export const STDERR_CUT_MARKER = '[earlier stderr output dropped]\n';
+/**
+ * Longest framed runtime line: the largest legitimate frame is a request
+ * (65,536 bytes, checked in `runtimeFrameKind`); the result frame is a few hundred.
+ */
+const FRAME_LINE_LIMIT = 128 * 1024;
+/**
+ * Longest pod line and total pod stdout. A pod prints one JSON reply that the
+ * controller parses (capture and report manifests of at most 2 MiB, prepared
+ * candidates); a cut reply must never parse as complete, so overflow fails the child.
+ */
+const POD_STDOUT_LIMIT = 8 * 1024 * 1024;
+
 /** The live stream of one bounded child and what it has framed so far. */
 export type ChildStream = {
   child: ChildProcessWithoutNullStreams;
@@ -13,6 +29,7 @@ export type ChildStream = {
   stopping: boolean;
   stdout: string;
   stderr: string;
+  stderrCut: boolean;
   partial: string;
   ready: boolean;
   handlers: Set<Promise<void>>;
@@ -50,6 +67,7 @@ export const spawnProcessStream = (
     stopping: false,
     stdout: '',
     stderr: '',
+    stderrCut: false,
     partial: '',
     ready: options.ready,
     handlers: new Set<Promise<void>>(),
@@ -147,6 +165,9 @@ const acceptLine = (stream: ChildStream, framing: ChildFraming, line: string) =>
   if (!stream.ready) {
     acceptGreeting(stream, framing, line);
   } else if (framing.pod) {
+    if (stream.stdout.length + line.length + 1 > POD_STDOUT_LIMIT) {
+      throw new InvariantError(`Child output exceeded ${String(POD_STDOUT_LIMIT)} characters.`);
+    }
     stream.stdout += line + '\n';
   } else {
     acceptRuntimeFrame(stream, framing, line);
@@ -163,6 +184,29 @@ const acceptOutput = (stream: ChildStream, framing: ChildFraming, value: string)
     stream.partial = stream.partial.slice(newline + 1);
     acceptLine(stream, framing, line);
   }
+  const lineLimit = framing.pod ? POD_STDOUT_LIMIT : FRAME_LINE_LIMIT;
+  if (stream.partial.length > lineLimit) {
+    // Nothing is left half-framed, so the wait reports this error, not an incomplete frame.
+    stream.partial = '';
+    throw new InvariantError(`Child output line exceeded ${String(lineLimit)} characters.`);
+  }
+};
+
+/** Keeps the end of stderr, cut on a line boundary so redaction never sees half a line. */
+const acceptStderr = (stream: ChildStream, value: string) => {
+  const body = stream.stderrCut ? stream.stderr.slice(STDERR_CUT_MARKER.length) : stream.stderr;
+  const kept = body + value;
+  if (!stream.stderrCut && kept.length <= STDERR_TAIL_LIMIT) {
+    stream.stderr = kept;
+    return;
+  }
+  const tail = kept.slice(-(STDERR_TAIL_LIMIT - STDERR_CUT_MARKER.length));
+  const dropped = kept.length - tail.length;
+  const newline = tail.indexOf('\n');
+  const onBoundary = dropped === 0 || kept[dropped - 1] === '\n';
+  stream.stderrCut = true;
+  stream.stderr =
+    STDERR_CUT_MARKER + (onBoundary ? tail : newline < 0 ? '' : tail.slice(newline + 1));
 };
 
 /** Frames stdout, collects stderr and stops the child on the first invalid output. */
@@ -177,7 +221,7 @@ export const attachChildFraming = (stream: ChildStream, framing: ChildFraming) =
     [
       stream.child.stderr,
       (value: string) => {
-        stream.stderr += value;
+        acceptStderr(stream, value);
       },
     ],
   ] as const) {
