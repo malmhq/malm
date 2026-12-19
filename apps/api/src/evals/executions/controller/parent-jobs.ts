@@ -8,7 +8,7 @@ import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { failExhaustedSavedAction, runControllerSaved } from './saved/main.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
-import { measureControllerRun } from './telemetry.ts';
+import { measureControllerExecution } from './telemetry.ts';
 
 const automaticReviewAttempts = 3;
 
@@ -123,7 +123,7 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
       : action.phase === 'saved'
         ? runSaved()
         : runControllerReport({ config, pool, store, action, signal: shutdown.signal });
-  const job = (reviewTrial ? measureControllerRun('review', runSaved) : run())
+  const job = (reviewTrial ? measureControllerExecution('review', runSaved) : run())
     .then(() => {
       automaticReviewFailures.delete(key);
     })

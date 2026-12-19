@@ -34,7 +34,6 @@ const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
 const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
 metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
 
-const { automaticReviewResources } = await import('./actions/automatic-judge.ts');
 const { launchParentAction } = await import('./parent-jobs.ts');
 const { startNextAnalysis } = await import('./analysis-jobs.ts');
 
@@ -124,7 +123,14 @@ const reviewAction = controllerExecutionActionSchema.parse({
   state: 'claimed',
   artifact_sha256: sha,
   automatic_trial_id: 'trial-1',
-  resources: automaticReviewResources,
+  resources: {
+    concurrency: 1,
+    cpu_millis: 2500,
+    memory_mib: 2816,
+    disk_mib: 256,
+    pids: 256,
+    timeout_seconds: 0,
+  },
 });
 
 const runReview = async () => {

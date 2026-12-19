@@ -7,7 +7,7 @@ import {
 } from '../../analysis/controller.ts';
 import { runControllerAnalysis } from '../../analysis/controller/main.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import { measureControllerRun } from './telemetry.ts';
+import { measureControllerExecution } from './telemetry.ts';
 
 /** Claim one pending analysis and start its job; false when it is busy, backing off or taken. */
 const claimAndStartAnalysis = async (
@@ -28,7 +28,7 @@ const claimAndStartAnalysis = async (
   }
   const scope = analysisControllerScope(claimed, config.CONTROLLER_ID);
   parentActions.add(key);
-  const job = measureControllerRun(
+  const job = measureControllerExecution(
     'analysis',
     () =>
       runControllerAnalysis({

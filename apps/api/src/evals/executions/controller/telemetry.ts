@@ -80,7 +80,7 @@ export const measureControllerPhase = <T>(
 ) => measure({ phase, work, scope, failed: () => false });
 
 /** Like measureControllerPhase for work that settles its own failure and resolves true for it. */
-export const measureControllerRun = (
+export const measureControllerExecution = (
   phase: Phase,
   work: () => Promise<boolean>,
   scope?: PhaseScope,
