@@ -58,8 +58,9 @@ Malm offers only these four providers. Any other name is refused with `SANDBOX_P
   running. The trial, review and analysis still finish and say so.
 - **Lifetime.** On E2B and SlashInfra a sandbox is stopped after 1 hour, so a longer
   trial is cut off. On Modal it lives as long as the provider's default allows.
-- **Network.** Every sandbox has an open network. `settings.network` in
-  `eval.json` is accepted but not enforced yet.
+- **Network.** Every sandbox has an open network and Malm cannot restrict it.
+  An `eval.json` that sets `settings.network` is rejected by `malm format --check`
+  and when you save it.
 - **Installing the tool under test.** Malm installs your tool at the version recorded
   during setup, plus the eval's [`setup`](/reference/eval-json) commands, inside every
   trial's sandbox. A tool built from source is built again each time, so expect a slower start.
