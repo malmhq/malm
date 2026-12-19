@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { evaluationResultsArtifactSchema } from '@malm/eval-contracts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
 import { toEvaluationResultsArtifact } from './evaluation-results.ts';
 import { evaluationResults } from './evaluation-results.fixture.ts';
@@ -153,4 +154,23 @@ test('a plugin result artifact records where the plugin came from and the digest
     '2026-09-22T10:03:00.000Z',
   );
   expect(artifact.execution.candidate).toStrictEqual(candidate);
+});
+
+test('the stored results document carries no analysis snapshot', () => {
+  const results = evaluationResults();
+  const analysis = {
+    status: 'unavailable' as const,
+    reason: null,
+    result: null,
+    last_attempt: null,
+  };
+  const artifact = toEvaluationResultsArtifact(
+    {
+      ...results,
+      executions: results.executions.map((execution) => ({ ...execution, analysis })),
+    },
+    '2026-09-22T10:03:00.000Z',
+  );
+  expect(Object.keys(artifact.execution)).not.toContain('analysis');
+  expect(evaluationResultsArtifactSchema.parse(artifact)).toStrictEqual(artifact);
 });

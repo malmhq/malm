@@ -120,7 +120,6 @@ const toExecution = (execution: Execution, tracePaths: ReadonlyMap<string, strin
   candidate: execution.candidate,
   summary: execution.summary,
   ...(execution.takeaway ? { takeaway: execution.takeaway } : {}),
-  ...(execution.analysis ? { analysis: execution.analysis } : {}),
   coding_agents: execution.agents.map((agent) => ({
     coding_agent: agent.kind,
     model: agent.model,
