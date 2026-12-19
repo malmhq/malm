@@ -10,7 +10,7 @@ Rules as in `malm-get-started`: do the work yourself and report what you ran, as
 Docs: https://docs.malmhq.com/guides/results-and-insights.md. Insights from the analysis are untested suggestions; agent reports are unverified; missing evidence stays unknown.
 
 1. Get the run. Use the execution ID you were given, or the newest for the eval: `malm --json execution list --evaluation <id> --limit 5`. Check it finished (`malm execution show <execution-id>`); if not, watch it with `--watch`.
-2. Read the verdict: `malm --json execution results <execution-id>`. Download the evidence into a new folder: `malm execution download --evaluation <id> --execution <execution-id> --output <new-folder>`. Read `report.html`, each `trial-results/<n>` and the analysis under `analysis/`. An analysis marked as from an earlier report is not current.
+2. Read the verdict: `malm --json execution results <execution-id>`. Download the evidence into a new folder: `malm execution download <execution-id> --output <new-folder>`. Read `report.html`, each `trial-results/<n>` and the analysis under `analysis/`. An analysis marked as from an earlier report is not current.
 3. For every failed or ungradable trial, open its trace and compare what the agent did with what the requirement expected. Quote the command, call or file. A trial with one run is a hint, not a pattern: look for the same cause across trials, agents and repetitions.
 4. Group the failures by cause:
    - the product: it behaved wrongly or returned something a user could not use;

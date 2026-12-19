@@ -1,10 +1,6 @@
 import { resourceIdSchema } from '@malm/contracts';
 import { z } from 'zod';
-import {
-  executionIdSchema,
-  executionIdsSchema,
-  optionalTimeoutSecondsSchema,
-} from '../execution/execution.schema.ts';
+import { executionIdSchema, optionalTimeoutSecondsSchema } from '../execution/execution.schema.ts';
 import { controllerInteractiveReportFileSchema, trialRecordSchema } from '@malm/eval-contracts';
 export const interactiveReportResponseSchema = z
   .object({ file: controllerInteractiveReportFileSchema.nullable() })
@@ -15,7 +11,7 @@ export const resultOptionsSchema = executionIdSchema
     timeout: optionalTimeoutSecondsSchema,
   })
   .strict();
-export const downloadOptionsSchema = executionIdsSchema
+export const downloadOptionsSchema = executionIdSchema
   .extend({
     output: z.string().min(1),
     trial: trialRecordSchema.shape.trial_id.max(120).optional(),

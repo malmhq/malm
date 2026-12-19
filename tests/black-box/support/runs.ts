@@ -122,16 +122,7 @@ type Target = { readonly evaluation: Eval; readonly execution: string };
 /** Download an execution's evidence into a fresh directory named `name`. */
 export const downloadEvidence = async (account: Account, target: Target, name: string) => {
   const output = join(await scratchDirectory('malm-black-box-download-'), name);
-  const run = await malm(account, [
-    'execution',
-    'download',
-    '--evaluation',
-    target.evaluation.id,
-    '--execution',
-    target.execution,
-    '--output',
-    output,
-  ]);
+  const run = await malm(account, ['execution', 'download', target.execution, '--output', output]);
   return { run, output };
 };
 

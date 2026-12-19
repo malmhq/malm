@@ -207,12 +207,16 @@ Arguments:
 
 Download verified evidence into a new private directory; never overwrites or publishes
 
+Arguments:
+
+| Argument         | Required | Description  |
+| ---------------- | -------- | ------------ |
+| `<execution-id>` | Yes      | Execution ID |
+
 Options:
 
 | Option                 | Required | Description                                                                                                 | Default |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------- | ------- |
-| `--evaluation <id>`    | Yes      | Evaluation ID                                                                                               |         |
-| `--execution <id>`     | Yes      | Execution ID                                                                                                |         |
 | `--trial <id>`         | No       | Historical trial ID; requires --attempt                                                                     |         |
 | `--attempt <number>`   | No       | Finalized historical attempt number; requires --trial                                                       |         |
 | `--output <directory>` | Yes      | New private directory beneath an existing parent. Parent links are allowed. The destination must be unused. |         |

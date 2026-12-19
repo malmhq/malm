@@ -77,7 +77,7 @@ test('downloads a run whose started trial lost its evidence (#207)', async () =>
 
     await downloadEvidence(
       { profile: 'fixture', allowLoopbackHttp: false },
-      { evaluation: fixture.evaluation, execution: fixture.execution, output },
+      { execution: fixture.execution, output },
     );
 
     // Only the run's own summary is fetched; the lost trial has no evidence to request.
