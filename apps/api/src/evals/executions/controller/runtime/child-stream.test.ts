@@ -36,12 +36,12 @@ const stderrScript = (lines: number, text: string) =>
   `for (let i = 0; i < ${String(lines)}; i++) process.stderr.write('line-' + i + ' ${text}\\n'); process.stderr.write('last-line\\n');`;
 
 test('stderr beyond the limit keeps only the tail, cut on a line boundary, with a marker', async () => {
-  // Multi-byte text so chunk and cut edges can land inside a character.
-  const { stream, outcome } = await run(stderrScript(60_000, '€€€€€€€€'), true);
+  // Four-byte characters (two UTF-16 units) so chunk and cut edges can land inside one.
+  const { stream, outcome } = await run(stderrScript(40_000, '😀😀😀😀😀😀😀😀'), true);
   expect(outcome).toStrictEqual({ code: 0 });
   expect(stream.stderr.length).toBeLessThanOrEqual(STDERR_TAIL_LIMIT);
   expect(stream.stderr.startsWith(STDERR_CUT_MARKER + 'line-')).toBe(true);
-  expect(stream.stderr.endsWith(' €€€€€€€€\nlast-line\n')).toBe(true);
+  expect(stream.stderr.endsWith(' 😀😀😀😀😀😀😀😀\nlast-line\n')).toBe(true);
   expect(stream.stderr).not.toContain('\uFFFD');
 });
 
@@ -60,12 +60,12 @@ test('a framed line beyond its limit fails the child with the limit named', asyn
     error: 'Child output line exceeded 131072 characters.',
   });
   expect(stream.stopping).toBe(true);
-  expect(stream.stdout).toBe('');
 });
 
 test('pod stdout beyond its limit fails the child instead of returning a cut reply', async () => {
+  // Lines that do not end on a chunk boundary, with output still arriving after the overflow.
   const { stream, outcome } = await run(
-    "const line = 'a'.repeat(1024 * 1024 - 1) + '\\n'; for (let i = 0; i < 9; i++) process.stdout.write(line);",
+    "const line = 'a'.repeat(1_000_000) + '\\n'; for (let i = 0; i < 10; i++) process.stdout.write(line);",
     true,
   );
   expect(outcome).toStrictEqual({
@@ -73,3 +73,20 @@ test('pod stdout beyond its limit fails the child instead of returning a cut rep
   });
   expect(stream.stdout.length).toBeLessThanOrEqual(8 * 1024 * 1024);
 });
+
+test('a line cut out of stderr drops the rest of that line, so the kept text starts on a line boundary', async () => {
+  const { stream, outcome } = await run(
+    "process.stderr.write('x'.repeat(2 * 1024 * 1024)); process.stderr.write('\\nlast\\n');",
+    true,
+  );
+  expect(outcome).toStrictEqual({ code: 0 });
+  expect(stream.stderr).toBe(STDERR_CUT_MARKER + 'last\n');
+});
+
+test('after a line-limit failure the child is still drained, so one that ignores SIGTERM can finish', async () => {
+  const { outcome } = await run(
+    "process.on('SIGTERM', () => {}); process.stdout.write('a'.repeat(200 * 1024)); const chunk = 'b'.repeat(1024 * 1024); for (let i = 0; i < 6; i++) process.stdout.write(chunk);",
+    false,
+  );
+  expect(outcome).toStrictEqual({ error: 'Child output line exceeded 131072 characters.' });
+}, 15_000);

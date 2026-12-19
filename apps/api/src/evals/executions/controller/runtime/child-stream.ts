@@ -17,8 +17,9 @@ export const STDERR_CUT_MARKER = '[earlier stderr output dropped]\n';
 const FRAME_LINE_LIMIT = 128 * 1024;
 /**
  * Longest pod line and total pod stdout. A pod prints one JSON reply that the
- * controller parses (capture and report manifests of at most 2 MiB, prepared
- * candidates); a cut reply must never parse as complete, so overflow fails the child.
+ * controller parses (capture manifests, prepared candidates, and a report reply
+ * with one trace entry per trial and no schema cap: 8 MiB holds about 33,000 trials);
+ * a cut reply must never parse as complete, so overflow fails the child.
  */
 const POD_STDOUT_LIMIT = 8 * 1024 * 1024;
 
@@ -30,6 +31,8 @@ export type ChildStream = {
   stdout: string;
   stderr: string;
   stderrCut: boolean;
+  /** The cut left the middle of a line; drop the rest of it up to the next newline. */
+  stderrSkipLine: boolean;
   partial: string;
   ready: boolean;
   handlers: Set<Promise<void>>;
@@ -68,6 +71,7 @@ export const spawnProcessStream = (
     stdout: '',
     stderr: '',
     stderrCut: false,
+    stderrSkipLine: false,
     partial: '',
     ready: options.ready,
     handlers: new Set<Promise<void>>(),
@@ -166,6 +170,8 @@ const acceptLine = (stream: ChildStream, framing: ChildFraming, line: string) =>
     acceptGreeting(stream, framing, line);
   } else if (framing.pod) {
     if (stream.stdout.length + line.length + 1 > POD_STDOUT_LIMIT) {
+      // Nothing is left half-framed, so the wait reports this error, not an incomplete frame.
+      stream.partial = '';
       throw new InvariantError(`Child output exceeded ${String(POD_STDOUT_LIMIT)} characters.`);
     }
     stream.stdout += line + '\n';
@@ -192,21 +198,48 @@ const acceptOutput = (stream: ChildStream, framing: ChildFraming, value: string)
   }
 };
 
+/** What is left of a chunk once the dropped line's end is behind it; undefined while still inside it. */
+const afterSkippedLine = (stream: ChildStream, value: string) => {
+  if (!stream.stderrSkipLine) {
+    return value;
+  }
+  const end = value.indexOf('\n');
+  if (end < 0) {
+    return undefined;
+  }
+  stream.stderrSkipLine = false;
+  return value.slice(end + 1);
+};
+
+/** The last part of `kept` that fits, starting on a line boundary; `skipLine` when its line goes on. */
+const cutAtLine = (kept: string) => {
+  const tail = kept.slice(-(STDERR_TAIL_LIMIT - STDERR_CUT_MARKER.length));
+  const dropped = kept.length - tail.length;
+  if (dropped === 0 || kept[dropped - 1] === '\n') {
+    return { text: tail, skipLine: false };
+  }
+  const newline = tail.indexOf('\n');
+  return newline < 0
+    ? { text: '', skipLine: true }
+    : { text: tail.slice(newline + 1), skipLine: false };
+};
+
 /** Keeps the end of stderr, cut on a line boundary so redaction never sees half a line. */
-const acceptStderr = (stream: ChildStream, value: string) => {
+const acceptStderr = (stream: ChildStream, chunk: string) => {
+  const value = afterSkippedLine(stream, chunk);
+  if (value === undefined) {
+    return;
+  }
   const body = stream.stderrCut ? stream.stderr.slice(STDERR_CUT_MARKER.length) : stream.stderr;
   const kept = body + value;
   if (!stream.stderrCut && kept.length <= STDERR_TAIL_LIMIT) {
     stream.stderr = kept;
     return;
   }
-  const tail = kept.slice(-(STDERR_TAIL_LIMIT - STDERR_CUT_MARKER.length));
-  const dropped = kept.length - tail.length;
-  const newline = tail.indexOf('\n');
-  const onBoundary = dropped === 0 || kept[dropped - 1] === '\n';
+  const cut = cutAtLine(kept);
   stream.stderrCut = true;
-  stream.stderr =
-    STDERR_CUT_MARKER + (onBoundary ? tail : newline < 0 ? '' : tail.slice(newline + 1));
+  stream.stderrSkipLine = cut.skipLine;
+  stream.stderr = STDERR_CUT_MARKER + cut.text;
 };
 
 /** Frames stdout, collects stderr and stops the child on the first invalid output. */
