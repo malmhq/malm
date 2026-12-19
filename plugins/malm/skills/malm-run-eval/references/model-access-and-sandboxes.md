@@ -14,12 +14,12 @@ An OpenCode `model` must start with `anthropic/`, `openai/`, `deepseek/` or `ope
 
 ## Make the credential available
 
-Check what exists with `malm ai-providers list` (kinds, names and status, never a value). Add what is missing:
+Check what exists with `malm ai-providers list` (kinds, names and status, never a value). Add what is missing by the Secrets rule in `malm-get-started`:
 
-- Key: `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. If the variable is set in your environment, run it yourself without printing it; otherwise the user runs it in their own terminal (a hidden prompt). `opencode-go` takes a key from the OpenCode console and bills the user's OpenCode Go subscription.
-- Claude plan: `malm ai-providers add claude-plan` (opens `claude setup-token`; the user pastes the token at the hidden prompt, or pass `--from-env`). ChatGPT plan: run `malm ai-providers add chatgpt-plan` yourself; it uploads the Codex login from this machine and the user approves in their browser if `codex login` is needed. OpenCode Go: `malm ai-providers add opencode-go-plan` needs OpenCode installed and an interactive terminal, so the user runs it. Claude and OpenCode Go plans need an organization admin. ChatGPT logins last about 10 days, OpenCode Go about 30: add again then.
+- Key: `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes a key from the OpenCode console and bills the user's OpenCode Go subscription.
+- Plans: `malm ai-providers add claude-plan` (needs an admin; the user pastes the token from `claude setup-token`), `chatgpt-plan` (you run it) or `opencode-go-plan` (the user runs it). ChatGPT logins last about 10 days, OpenCode Go about 30: add again then.
 - A plan login is delivered into the sandbox, so the agent can read it; `eval execute --dry-run` warns. See https://docs.malmhq.com/guides/run-an-eval.md#plan-logins.
 
 ## Sandboxes
 
-Trials run in local Docker by default and need nothing. To use a hosted provider: `malm sandboxes list` (each provider has `ready` and a `blocker`), then `malm sandboxes show <name>` for the variables it needs and its exact commands. Store its key with `malm secrets add <name> --use sandbox` (same rule: run it yourself only if the value is already in an environment variable; otherwise the user types it), then run `malm sandboxes use <name> --secret <secret>` and confirm with `malm sandboxes list`. Trials have an open network on every sandbox. Pages: https://docs.malmhq.com/reference/sandbox-providers/<name>.md.
+Trials run in local Docker by default and need nothing. To use a hosted provider: `malm sandboxes list` (each provider has `ready` and a `blocker`), then `malm sandboxes show <name>` for the variables it needs and its exact commands. Store its key with `malm secrets add <name> --use sandbox` (Secrets rule), then run `malm sandboxes use <name> --secret <secret>` and confirm with `malm sandboxes list`. Trials have an open network on every sandbox. Pages: https://docs.malmhq.com/reference/sandbox-providers/<name>.md.

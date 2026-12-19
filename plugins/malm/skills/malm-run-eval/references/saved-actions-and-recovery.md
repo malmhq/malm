@@ -10,25 +10,17 @@ An uncertain setup leaves a `.malm/<config>.lock.pending` file beside the config
 
 `eval execute`, `grade`, `rerun`, `review` and `render` save a private receipt (`receipt_path` in the result). After an uncertain response resume the same receipt, for example `malm eval execute --evaluation <id> --resume <receipt.json>`; never create a replacement request or edit a receipt. A receipt of one action cannot submit another. Watch the returned request ID: a watch refuses a different current request (`action_changed`, exit 3). Unknown means uncertain, not failed. Queued work may wait for the organization's trial limit or the sandbox cap: do not raise limits or submit replacements to get around that. Never substitute SSH, direct database or bucket access for a missing command.
 
-## Grade saved evidence
+## Saved actions
 
 ```sh
-malm --json execution grade --evaluation <evaluation-id> --execution <execution-id> --dry-run
-malm --json execution grade --evaluation <evaluation-id> --execution <execution-id> --receipt <private-new-receipt.json>
-malm --json execution grade --evaluation <evaluation-id> --execution <execution-id> --resume <saved-grading-receipt.json>
+malm --json execution <grade|rerun|review> --evaluation <id> --execution <id> [--trial <trial-id>] --dry-run
+malm --json execution <grade|rerun|review> --evaluation <id> --execution <id> [--trial <trial-id>]
+malm --json execution render --evaluation <id> --execution <id> --dry-run
 ```
 
-This repeats deterministic grading of saved evidence with no task reruns. Grading calls no model itself, but the new report starts one analysis that does. Repeat `--trial <id>` to select saved trials; the default selects all. Preview makes no changes. Follow its request ID with watch. This command does not run an AI review.
-
-## Rerun selected trials
-
-```sh
-malm --json execution rerun --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --dry-run
-malm --json execution rerun --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --receipt <private-new-receipt.json>
-malm --json execution rerun --evaluation <evaluation-id> --execution <execution-id> --resume <saved-rerun-receipt.json>
-```
-
-Rerun starts new task attempts and may spend model or API credits or repeat external effects. Run the exact selection you intend; a failure alone is not a reason to rerun, so read why it failed first. Repeat `--trial` to select more; omitting it selects all saved trials. Preview writes no receipt. Unselected trials and old evidence remain intact.
+- `grade` repeats deterministic grading of saved evidence; `review` reviews unresolved expectations (`--baseline <sha256>` only there); `render` regenerates only the report. None reruns tasks, and each new report starts an analysis that calls a model.
+- `rerun` starts new task attempts and may spend model or API credits or repeat external effects. Read why a trial failed before rerunning it. Repeat `--trial` to select more; omitting it selects all saved trials.
+- Preview with `--dry-run` writes nothing. Follow the request ID with watch.
 
 ## Observe and cancel
 
@@ -52,15 +44,3 @@ malm --json execution grades --evaluation <evaluation-id> --execution <execution
 ```
 
 `--check` returns 0 for passed required grades, 2 for failed checks and 3 for failed, cancelled or incomplete work. Download verifies file sizes and hashes without opening the files; the output directory must be new. Keep `.malm-download.json`: only `complete: true` identifies a verified bundle. To fetch one finalized historical attempt, choose it with `execution attempts`, then pass `--trial` and `--attempt` together. `execution grades` lists one attempt's grading history; a request status or grade ID is not a verdict.
-
-To regenerate only the report, run `malm execution render --evaluation <id> --execution <id>`; preview with `--dry-run` and recover an uncertain response with `--resume`. It calls no model itself, but the new report starts one analysis that does. It does not change grades.
-
-## Review unresolved expectations
-
-```sh
-malm --json execution review --evaluation <id> --execution <id> --trial <trial-id> --dry-run
-malm --json execution review --evaluation <id> --execution <id> --trial <trial-id> --receipt <private-new-receipt.json>
-malm --json execution review --evaluation <id> --execution <id> --resume <same-receipt.json>
-```
-
-This reviews unresolved expectations on saved evidence and never reruns tasks. `--baseline <sha256>` is accepted only by `execution review`.

@@ -69,7 +69,7 @@ const upStep = (cwd: string) => ({
 
 /** A Compose server keeps model keys as `model` secrets. */
 const modelSecretStep = (cwd: string) => ({
-  next: 'Signed in, but no model key is set up. Ask the person to run malm secrets add <provider> --use model --from-env <VARIABLE>: they supply the key, and the agent must never handle it. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
+  next: 'Signed in, but no model key is set up. Run malm secrets add <provider> --use model --from-env <VARIABLE> yourself if that variable is already set in your environment; otherwise give the person this exact command for their own terminal and wait. Never read or print the key. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
   next_action: {
     argv: ['malm', 'secrets', 'add', '<provider>', '--use', 'model', '--from-env', '<VARIABLE>'],
     cwd,
