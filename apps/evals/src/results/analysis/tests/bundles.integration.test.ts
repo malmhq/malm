@@ -280,3 +280,76 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+const failedAnalystMessage = async (error: string, logs: string[]) => {
+  const root = await mkdtemp(join(tmpdir(), 'malm-failed-analyst-'));
+  vi.stubEnv('MALM_HOME', join(root, 'home'));
+  try {
+    const fixture = await createReviewFixture(join(root, 'home'));
+    const results = await readResults(fixture.config.evaluation_id, {
+      execution_id: fixture.executionId,
+    });
+    const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
+    const artifact = toEvaluationResultsArtifact(
+      results,
+      '2026-10-30T00:00:00Z',
+      new Map(traces.map((item) => [item.trace.trial_id, item.path])),
+    );
+    const directory = join(root, 'source');
+    await mkdir(join(directory, 'traces'), { recursive: true });
+    await writeFile(
+      join(directory, 'results.json'),
+      JSON.stringify({ ...artifact, schema_version: '0.4.0' }),
+    );
+    for (const trace of traces) {
+      await writeFile(join(directory, trace.path), JSON.stringify(trace.trace));
+    }
+    const output = join(root, 'review');
+    await analyzeBundleEvidence(
+      await prepareBundleAnalysis([directory]),
+      { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+      {
+        credential: 'fixture-secret',
+        outputDirectory: output,
+        prepareRuntime: () =>
+          Promise.resolve({
+            image_id: 'fixture',
+            client_version: 'fixture',
+            rewardkit_version: '0.2.3',
+          }),
+        execute: () => Promise.resolve({ status: 'error', output: '', error, usage: {}, logs }),
+      },
+    );
+    return savedAnalysisSchema.parse(
+      JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
+    ).message;
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(root, { recursive: true, force: true });
+  }
+};
+
+const cut = `Agent CLI 'claude' exited with code 1: {"is_error":true,"duration_api_ms":44889,"num_turns":10,"stop_reason":"tool_use",`;
+
+test('a failed Claude analyst saves the error text from its process log, not the cut-off JSON', async () => {
+  const stdout = JSON.stringify({
+    is_error: true,
+    subtype: 'error_during_execution',
+    duration_api_ms: 44889,
+    num_turns: 10,
+    stop_reason: 'tool_use',
+    result: 'Credit balance is too low. fixture-secret',
+    session_id: 'session-1',
+  });
+  expect(await failedAnalystMessage(cut, [`stdout:\n${stdout}\nstderr:\n`])).toStrictEqual(
+    "The analyst did not finish. Cause: Agent CLI 'claude' exited with code 1: Credit balance is too low. [REDACTED] (subtype: error_during_execution, stop_reason: tool_use, num_turns: 10)",
+  );
+});
+
+test('a failed Claude analyst with a missing or malformed process log keeps the original message', async () => {
+  const expected = `The analyst did not finish. Cause: ${cut}`;
+  expect(await failedAnalystMessage(cut, [])).toStrictEqual(expected);
+  expect(
+    await failedAnalystMessage(cut, ['stdout:\n{"is_error":true,"res\nstderr:\n']),
+  ).toStrictEqual(expected);
+});
