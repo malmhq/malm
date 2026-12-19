@@ -35,6 +35,7 @@ export type ControllerLoop = {
   capacityWaitOn: { org_id: string; execution_id: string } | undefined;
   counts: Awaited<ReturnType<typeof readControllerCounts>>;
   analysisOldestWaitingSeconds: number;
+  reviewOldestWaitingSeconds: number;
   observedAt: number;
   /** When the last coordination pass finished without error; the health check reads it. */
   lastPassAt?: number;

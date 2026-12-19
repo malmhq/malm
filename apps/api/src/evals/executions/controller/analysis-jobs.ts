@@ -7,6 +7,7 @@ import {
 } from '../../analysis/controller.ts';
 import { runControllerAnalysis } from '../../analysis/controller/main.ts';
 import type { ControllerLoop } from './loop-state.ts';
+import { measureControllerPhase } from './telemetry.ts';
 
 /** Claim one pending analysis and start its job; false when it is busy, backing off or taken. */
 const claimAndStartAnalysis = async (
@@ -27,14 +28,19 @@ const claimAndStartAnalysis = async (
   }
   const scope = analysisControllerScope(claimed, config.CONTROLLER_ID);
   parentActions.add(key);
-  const job = runControllerAnalysis({
-    config,
-    pool,
-    store,
-    row: claimed,
-    signal: shutdown.signal,
-    shutdown: shutdown.signal,
-  })
+  const job = measureControllerPhase(
+    'analysis',
+    () =>
+      runControllerAnalysis({
+        config,
+        pool,
+        store,
+        row: claimed,
+        signal: shutdown.signal,
+        shutdown: shutdown.signal,
+      }),
+    scope,
+  )
     .catch((error: unknown) => report(error, scope))
     .finally(() => {
       parentJobs.delete(key);

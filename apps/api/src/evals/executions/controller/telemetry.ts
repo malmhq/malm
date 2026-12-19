@@ -9,7 +9,15 @@ export const controllerTelemetry = createTelemetry({
   logger: controllerLogger,
 });
 type Phase =
-  'runtime' | 'stop' | 'capture_queue' | 'collection' | 'upload' | 'verification' | 'release';
+  | 'runtime'
+  | 'stop'
+  | 'capture_queue'
+  | 'collection'
+  | 'upload'
+  | 'verification'
+  | 'release'
+  | 'review'
+  | 'analysis';
 const agents = new Map<string, 'task' | 'debrief'>();
 
 export const observeControllerPhase = (
@@ -132,6 +140,16 @@ export const observeControllerLoop = (loop: ControllerLoop) => {
     .addCallback((result) => {
       if (fresh()) {
         result.observe(loop.analysisOldestWaitingSeconds);
+      }
+    });
+  meter
+    .createObservableGauge('malm.controller.review.oldest_waiting', {
+      unit: 's',
+      description: 'Age of the oldest automatic review waiting to start.',
+    })
+    .addCallback((result) => {
+      if (fresh()) {
+        result.observe(loop.reviewOldestWaitingSeconds);
       }
     });
 };

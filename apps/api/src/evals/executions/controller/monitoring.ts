@@ -30,6 +30,16 @@ export const readControllerCounts = async (
   );
 
 /**
+ * Age of the oldest automatic review waiting to start. Cross-org aggregate with
+ * no identifiers; `0` when nothing is waiting.
+ */
+export const readControllerReviewWaiting = async (pool: AggregateReader) =>
+  controllerAnalysisWaitingSchema.parse(
+    (await pool.execute(sql`SELECT malm.controller_review_waiting() AS oldest_waiting_seconds`))
+      .rows[0],
+  ).oldest_waiting_seconds;
+
+/**
  * Age of the oldest unreleased analysis still waiting to start. Cross-org
  * aggregate with no identifiers; `0` when nothing is waiting.
  */
