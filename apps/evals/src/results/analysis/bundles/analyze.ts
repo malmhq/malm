@@ -14,6 +14,7 @@ import { saveAnalysisRecord, writeAnalysisFile } from '../storage.ts';
 import { executeReview } from '../../../execution/review/execute-review.ts';
 import { prepareReviewRuntime } from '../../../execution/review/runtime/prepare-runtime.ts';
 import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
+import { readableCause } from './claude-failure.ts';
 import { renderBundleAnalysis } from './report.ts';
 
 export const bundleEvidenceFiles = (
@@ -160,7 +161,8 @@ const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   } else if (response.status !== 'completed' || options.signal?.aborted) {
     attempt.record.status =
       response.status === 'cancelled' || options.signal?.aborted ? 'cancelled' : 'error';
-    attempt.record.message = withCause(context, 'The analyst did not finish.', response.error);
+    const cause = readableCause(response.error, response.logs);
+    attempt.record.message = withCause(context, 'The analyst did not finish.', cause);
   } else {
     attempt.record = completedRecord(prepared, attempt.record, response);
   }
