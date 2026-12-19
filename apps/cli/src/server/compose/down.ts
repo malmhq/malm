@@ -107,7 +107,7 @@ const evaluationLabel = 'label=com.malm.evaluation-run';
  * Remove the containers and networks the controller labeled for an evaluation run. A killed
  * run leaves them behind, and Compose does not know them.
  */
-const removeRunLeftovers = async (run: Run, warnings: string[]): Promise<void> => {
+const removeExecutionLeftovers = async (run: Run, warnings: string[]): Promise<void> => {
   for (const [list, remove, kind] of [
     [['ps', '--all'], ['rm', '--force'], 'containers'],
     [['network', 'ls'], ['network', 'rm'], 'networks'],
@@ -151,7 +151,7 @@ const removeComposeServer = async (
   // failed install whose files still go.
   const removed = stopped;
   if (stopped) {
-    await removeRunLeftovers(run, warnings);
+    await removeExecutionLeftovers(run, warnings);
   }
   const profileRemoved = await removeServerApiKey();
   const images = options.removeImages ? await removeImages(run, record, warnings) : undefined;
