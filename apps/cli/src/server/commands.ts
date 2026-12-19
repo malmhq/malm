@@ -52,6 +52,10 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
   const up = server
     .command('up')
     .description('Start Malm’s services on Docker Compose and expose the API on 127.0.0.1')
+    .addHelpText(
+      'after',
+      '\nNext: add the model key with `malm secrets add <provider> --use model --from-env <VARIABLE>`.',
+    )
     .option('--source <directory>', 'Malm source checkout to build images from')
     .option(
       '--port <port>',

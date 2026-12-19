@@ -157,6 +157,10 @@ export const registerEvaluationExecute = (
   evaluations
     .command('execute')
     .description('Submit one durable server execution; does not wait or run locally')
+    .addHelpText(
+      'after',
+      '\nModel key: add it once with `malm secrets add <provider> --use model --from-env <VARIABLE>`.',
+    )
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .option('--dry-run', 'Preview the saved revision without creating an execution or receipt')
     .option(
