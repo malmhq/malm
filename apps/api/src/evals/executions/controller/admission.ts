@@ -1,8 +1,4 @@
-import { sql } from 'drizzle-orm';
 import type { ControllerScope } from '@malm/eval-contracts';
-import type { Database } from '../../../database/connection.ts';
-import { countRowSchema } from '../records.schema.ts';
-import { scopeControllerSecrets } from './credential-gates.ts';
 import { readControllerSandboxSelection } from './sandbox/selection.ts';
 import { ControllerLaunchSkippedError } from './diagnostics.ts';
 import { startControllerJob } from './jobs.ts';
@@ -10,25 +6,8 @@ import { recordControllerLaunchFailure } from './launch-failure.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { claimTrialWithinBudget } from './execution-budget.ts';
 import { runControllerTrials } from './runtime.ts';
-import { recordCapacityWait } from './runtime/capacity.ts';
 import { controllerTelemetry, measureControllerPhase } from './telemetry.ts';
 import { controllerTraceparent, pendingControllerAttempts } from './work.ts';
-import { controllerLogger } from '../../../observability/logger.ts';
-
-/**
- * The sandboxes one organization holds, counted from claimed attempts that are not released;
- * queued attempts hold none.
- * The controller role is tenant-scoped, so this count sets `malm.org_id` first.
- */
-export const controllerOrgSandboxCount = async (pool: Database, orgId: string) =>
-  pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, orgId);
-    const rows = await client.execute(
-      sql`SELECT count(*) AS count FROM malm.attempts
-        WHERE org_id=${orgId}::uuid AND controller_id IS NOT NULL AND released_at IS NULL`,
-    );
-    return countRowSchema.parse(rows.rows[0]).count;
-  });
 
 type Selection = Awaited<ReturnType<typeof readControllerSandboxSelection>>;
 const selections = new Map<string, Selection>();
@@ -46,33 +25,6 @@ const selectionFor = async (loop: ControllerLoop, orgId: string) => {
 
 export const resetSandboxSelections = () => {
   selections.clear();
-};
-
-/** True while this organization already holds its allowed sandboxes. */
-const organizationAtSandboxCap = async (
-  loop: ControllerLoop,
-  pending: { org_id: string; execution_id: string },
-) => {
-  const { config, pool } = loop;
-  if (
-    (await controllerOrgSandboxCount(pool, pending.org_id)) < config.CONTROLLER_SANDBOXES_PER_ORG
-  ) {
-    return false;
-  }
-  await recordCapacityWait(pool, pending, {
-    limit: 'sandboxes',
-    limit_count: config.CONTROLLER_SANDBOXES_PER_ORG,
-  });
-  if (loop.capacityWaitOn?.execution_id !== pending.execution_id) {
-    controllerLogger.info({
-      event: 'controller_admission_waiting',
-      reason: 'sandbox_limit',
-      organization_id: pending.org_id,
-      execution_id: pending.execution_id,
-    });
-  }
-  loop.capacityWaitOn = pending;
-  return true;
 };
 
 const startTrialRuntime = (
@@ -139,12 +91,9 @@ const admitPending = async (
   loop: ControllerLoop,
   pending: Awaited<ReturnType<typeof pendingControllerAttempts>>[number],
   pass: AdmissionPass,
-): Promise<'admitted' | 'skipped' | 'waiting'> => {
+): Promise<'admitted' | 'skipped'> => {
   const { admission } = pass;
   await selectionFor(loop, pending.org_id);
-  if (await organizationAtSandboxCap(loop, pending)) {
-    return 'waiting';
-  }
   const scope = await claimTrialWithinBudget(loop.pool, pending);
   if (!scope) {
     return 'skipped';
@@ -154,29 +103,18 @@ const admitPending = async (
   return 'admitted';
 };
 
-const clearStaleCapacityWait = async (loop: ControllerLoop, waiting: boolean) => {
-  if (waiting || !loop.capacityWaitOn) {
-    return;
-  }
-  await recordCapacityWait(loop.pool, loop.capacityWaitOn, null);
-  loop.capacityWaitOn = undefined;
-};
-
 /** One pass over pending attempts; returns whether any attempt was admitted. */
 const admitTrialRound = async (loop: ControllerLoop, pass: AdmissionPass) => {
   const { config, pool, shutdown } = loop;
   let progress = false;
-  let waiting = false;
   for (const pending of await pendingControllerAttempts(pool, config.CONTROLLER_ID)) {
     shutdown.signal.throwIfAborted();
     const action = await admitPending(loop, pending, pass);
-    waiting ||= action === 'waiting';
     progress ||= action === 'admitted';
     if (pass.admission.admitted >= 32) {
       break;
     }
   }
-  await clearStaleCapacityWait(loop, waiting);
   return progress;
 };
 

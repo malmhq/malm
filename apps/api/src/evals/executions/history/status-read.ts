@@ -68,7 +68,6 @@ const noStatusMetadata = {
   checkpoint: null,
   preparation_failure: null,
   execution_failure: null,
-  capacity_wait: null,
 };
 
 const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
@@ -77,8 +76,7 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
     await client.execute(sql`SELECT
       s.result_head,s.checkpoint,
       CASE WHEN s.action->>'failure'='preparation_failed' THEN s.action->'failure_cause' END AS preparation_failure,
-      CASE WHEN s.action->>'failure'='release_replaced' THEN s.action->'failure_cause' END AS execution_failure,
-      s.capacity_wait
+      CASE WHEN s.action->>'failure'='release_replaced' THEN s.action->'failure_cause' END AS execution_failure
       FROM malm.execution_states s
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org} AND e.evaluation_id=${evaluation} AND s.execution_id=${execution.id}`)
@@ -103,7 +101,6 @@ export const readStatusDetail = async (client: Transaction, scope: StatusScope) 
     unmaterialized,
     preparation_failure: metadata.preparation_failure,
     execution_failure: metadata.execution_failure,
-    capacity_wait: metadata.capacity_wait,
     report: {
       head: metadata.result_head ?? null,
       checkpoint: metadata.checkpoint ?? null,

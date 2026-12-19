@@ -46,8 +46,7 @@ Colima with at least 6 GiB of memory.
 
 The controller mounts the Docker socket the CLI resolved and `MALM_HOME` at the
 same absolute path, because the daemon resolves bind sources on its own host. It
-needs no cluster: admission uses the per-organization sandbox cap
-(`CONTROLLER_SANDBOXES_PER_ORG`) and every attempt starts through Harbor.
+needs no cluster: every attempt starts through Harbor.
 
 Related commands: `malm server down|status|logs|reset`.
 

@@ -31,8 +31,6 @@ export type ControllerLoop = {
   recoveryAfter: Pick<ControllerScope, 'execution_id' | 'trial_id' | 'attempt'> | undefined;
   /** Set once a pass finds no execution pinned to a release this image lacks. */
   replacedReleasesSettled: boolean;
-  // The execution whose status currently says it waits for machine capacity.
-  capacityWaitOn: { org_id: string; execution_id: string } | undefined;
   counts: Awaited<ReturnType<typeof readControllerCounts>>;
   analysisOldestWaitingSeconds: number;
   observedAt: number;

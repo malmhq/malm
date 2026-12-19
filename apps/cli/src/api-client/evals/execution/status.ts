@@ -43,11 +43,8 @@ const reviewCounts = (status: StatusDetail): string | null => {
     .join(', ');
 };
 
-// The capacity message already counts its trials; other waits name theirs after the message.
 const waitText = (wait: NonNullable<StatusDetail['wait']>): string =>
-  wait.code === 'machine_capacity'
-    ? wait.message
-    : `${wait.message} (${String(wait.trials)} trials)`;
+  `${wait.message} (${String(wait.trials)} trials)`;
 
 const reportState = (report: StatusDetail['report']): string =>
   !report.ready

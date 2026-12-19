@@ -24,36 +24,8 @@ export const executionWaitSchema = z
   })
   .strict();
 const executionDetailWaitSchema = executionWaitSchema.extend({
-  code: z.enum([...executionWaitCodes, 'awaiting_receipt', 'machine_capacity'] as const),
+  code: z.enum([...executionWaitCodes, 'awaiting_receipt'] as const),
 });
-/** Why the controller holds queued trials: the binding resource and one trial's reservation. */
-export const executionCapacityWaitSchema = z
-  .object({
-    limit: z.enum(['memory', 'disk', 'sandboxes']),
-    per_trial_mib: z.number().int().positive().optional(),
-    /** The organization's concurrent sandbox limit, when that is the binding resource. */
-    limit_count: z.number().int().positive().optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.limit === 'sandboxes') {
-      if (value.limit_count === undefined) {
-        context.addIssue({
-          code: 'custom',
-          path: ['limit_count'],
-          message: 'A sandbox capacity wait names the organization limit.',
-        });
-      }
-      return;
-    }
-    if (value.per_trial_mib === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['per_trial_mib'],
-        message: 'A memory or disk capacity wait names one trial reservation.',
-      });
-    }
-  });
 const executionCount = z.number().int().nonnegative();
 const countTotal = (counts: Record<string, number>) =>
   Object.values(counts).reduce((sum, value) => sum + value, 0);

@@ -4,7 +4,6 @@ import {
   controllerExecutionResultHeadSchema,
   controllerResultHeadSchema,
   executionStatusDetailSchema,
-  type executionCapacityWaitSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type {
@@ -27,7 +26,6 @@ type StatusDetailInput = {
   unmaterialized: 'failed' | 'cancelled' | null;
   preparation_failure: Status['preparation_failure'];
   execution_failure: Status['execution_failure'];
-  capacity_wait: z.infer<typeof executionCapacityWaitSchema> | null;
   report: {
     head: unknown;
     checkpoint: unknown;
@@ -68,28 +66,6 @@ const cleanupWaitExplanation = (wait: AttemptCounts['wait'], release: AttemptCou
         trials: release.pending_receipt,
       }
     : null);
-
-// Only queued trials wait on capacity; a recorded wait on a stopped execution is stale.
-const capacityExplanation = (
-  input: StatusDetailInput,
-  trials: Status['trials'],
-  total: number,
-): Status['wait'] =>
-  input.capacity_wait &&
-  trials.queued > 0 &&
-  ['queued', 'preparing', 'running'].includes(input.execution.status)
-    ? {
-        code: 'machine_capacity',
-        message: `waiting for machine capacity: ${String(trials.running)} of ${String(total)} trials running; ${
-          input.capacity_wait.limit === 'sandboxes'
-            ? `this organization already holds ${String(input.capacity_wait.limit_count ?? 0)} sandboxes; wait for one to finish`
-            : input.capacity_wait.limit === 'memory'
-              ? `each trial reserves ~${String(Math.round(((input.capacity_wait.per_trial_mib ?? 0) / 1024) * 10) / 10)} GiB of memory; memory is the limit — free memory`
-              : 'disk is the limit — free disk'
-        } or lower settings.concurrency.`,
-        trials: trials.queued,
-      }
-    : null;
 
 const resultHead = (value: unknown): ResultHead | null => {
   const reportHead = controllerExecutionResultHeadSchema.safeParse(value);
@@ -206,7 +182,7 @@ export const buildStatusDetail = (input: StatusDetailInput): Status => {
     ]),
     stage: executionStage(execution, { trials, release }, activeFinalization),
     total,
-    wait: waitExplanation ?? capacityExplanation(input, trials, total),
+    wait: waitExplanation,
     preparation_failure: input.preparation_failure,
     execution_failure: input.execution_failure,
     trial_failures: attempts.flatMap((attempt) => {

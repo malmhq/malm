@@ -10334,8 +10334,7 @@
                         "enum": [
                           "awaiting_capture",
                           "awaiting_release",
-                          "awaiting_receipt",
-                          "machine_capacity"
+                          "awaiting_receipt"
                         ]
                       },
                       "message": {
@@ -21030,8 +21029,7 @@
                         "enum": [
                           "awaiting_capture",
                           "awaiting_release",
-                          "awaiting_receipt",
-                          "machine_capacity"
+                          "awaiting_receipt"
                         ]
                       },
                       "message": {

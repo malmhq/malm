@@ -1,7 +1,6 @@
 import {
   analysisStatusSchema,
   controllerFailureCauseSchema,
-  executionCapacityWaitSchema,
   executionSchema,
 } from '@malm/eval-contracts';
 import { z } from 'zod';
@@ -74,7 +73,6 @@ export const executionStatusMetadataRowSchema = z.object({
   checkpoint: z.unknown(),
   preparation_failure: controllerFailureCauseSchema.nullable(),
   execution_failure: controllerFailureCauseSchema.nullable(),
-  capacity_wait: executionCapacityWaitSchema.nullable(),
 });
 
 export type ExecutionAttemptStatusRow = z.infer<typeof executionAttemptStatusRowSchema>;
