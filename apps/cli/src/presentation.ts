@@ -26,8 +26,8 @@ export const progressHeartbeatMessage = (stage: string, elapsedMs: number): stri
   return `Still working · ${stage} · ${String(minutes)}m ${String(seconds % 60)}s elapsed`;
 };
 
-/** Steps that need a person's consent (browser approval) or secret; an agent runs every other step. */
-const personSteps = ['login', 'secrets add', 'secrets authorize', 'server up'];
+/** Steps that read a secret from a hidden prompt; an agent runs every other step, including login, where the person only approves in the browser. */
+const personSteps = ['secrets add'];
 const globalValueOptions = new Set(['--api-origin', '--profile', '--org']);
 
 /** The first two command words of a `malm ...` argv, past the global options. */

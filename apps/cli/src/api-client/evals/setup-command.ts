@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
@@ -30,8 +31,10 @@ const printInitializedDraft = (
       ...(draft.next_action
         ? [`Verify access: ${draft.next_action.argv.map(shellArgument).join(' ')}.`]
         : []),
-      `Next: restart your agent so it loads the new Skills, then ask it to use the malm-eval-setup Skill to finish eval.json (reference: ${evalJsonReference}).`,
-      `After access is verified and the draft is reviewed: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
+      existsSync(join(dirname(draft.config_path), 'eval-cases.md'))
+        ? `Next: finish eval.json from eval-cases.md (reference: ${evalJsonReference}).`
+        : `Next: ask your agent to use the malm-design-eval Skill to design the scenarios and finish eval.json (reference: ${evalJsonReference}).`,
+      `After access is verified and eval.json is finished: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
     ].join('\n'),
   });
 };

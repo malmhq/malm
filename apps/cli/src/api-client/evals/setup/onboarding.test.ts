@@ -298,7 +298,7 @@ test('status reports an invalid lock file without silently treating the project 
 });
 
 test('a Skill conflict reports the draft that was created and preserves unmanaged content', async () => {
-  const skill = join(directory, '.agents/skills/malm-eval-setup');
+  const skill = join(directory, '.agents/skills/malm-run-eval');
   await mkdir(skill, { recursive: true });
   await writeFile(join(skill, 'SKILL.md'), 'unmanaged instructions');
   await expect(initializeEvaluation(packageRoot)).rejects.toMatchObject({

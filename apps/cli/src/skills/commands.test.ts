@@ -78,16 +78,16 @@ test('skills install --global writes the Skills under HOME and nothing in the di
     data: { ready: true, skills: { status: 'installed' } },
     next: 'Restart your agent so it loads the Skills.',
   });
-  expect(await readdir(join(home, '.agents/skills'))).toContain('malm-eval-setup');
+  expect(await readdir(join(home, '.agents/skills'))).toContain('malm-run-eval');
   expect(await readdir(cwd)).toStrictEqual([]);
 });
 
 test('skills install --global refuses a same-named Skill it does not manage', async () => {
-  await mkdir(join(home, '.agents/skills/malm-eval-setup'), { recursive: true });
-  await writeFile(join(home, '.agents/skills/malm-eval-setup/SKILL.md'), 'mine');
+  await mkdir(join(home, '.agents/skills/malm-run-eval'), { recursive: true });
+  await writeFile(join(home, '.agents/skills/malm-run-eval/SKILL.md'), 'mine');
   const result: unknown = JSON.parse(await malm('skills', 'install', '--global', '--json'));
   expect(result).toMatchObject({ ok: false, error: { code: 'SKILL_CONFLICT' } });
-  expect(await readdir(join(home, '.agents/skills'))).toStrictEqual(['malm-eval-setup']);
+  expect(await readdir(join(home, '.agents/skills'))).toStrictEqual(['malm-run-eval']);
 });
 
 test('skills install --global in a terminal prints the absolute install paths', async () => {
@@ -115,7 +115,7 @@ test('skills install --global installs Claude Skills through a linked ~/.claude'
       },
     },
   });
-  expect(await readdir(join(home, 'dotfiles/claude/skills'))).toContain('malm-eval-setup');
+  expect(await readdir(join(home, 'dotfiles/claude/skills'))).toContain('malm-run-eval');
 });
 
 test('skills install without --global names the missing option and writes nothing', async () => {

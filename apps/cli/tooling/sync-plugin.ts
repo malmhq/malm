@@ -33,9 +33,9 @@ const writeManifest = async (path: string, value: Record<string, unknown>) => {
 // The plugin ships the same Skills the CLI installs, plus the schema the CLI build generates.
 await rm(skills, { recursive: true, force: true });
 await cp(join(root, 'apps/cli/skills'), skills, { recursive: true });
-await mkdir(join(skills, 'malm-eval-setup/references'), { recursive: true });
+await mkdir(join(skills, 'malm-run-eval/references'), { recursive: true });
 await writeFile(
-  join(skills, 'malm-eval-setup/references/eval-config.schema.json'),
+  join(skills, 'malm-run-eval/references/eval-config.schema.json'),
   await renderEvalSetupSchema(),
 );
 

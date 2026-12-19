@@ -28,7 +28,7 @@ You need:
 
 <CopyAgentPrompt />
 
-The agent installs the CLI, starts the local server with `malm server up`, interviews you about your product, writes `eval.json` and runs it after you approve. You run `malm secrets add <provider> --use model` yourself, and the agent never sees your API keys or tokens.
+The agent installs the CLI, starts the local server with `malm server up`, studies your product and docs, proposes scenarios, writes `eval.json`, runs it and reads the results. It asks you only for what it cannot find out. You type any API key at a hidden prompt and approve sign-ins in your own browser; the agent never sees your keys or tokens.
 
 The CLI installs the Malm Skills for your whole account by itself, so your agent knows how to use Malm. npm does it at install; pnpm and bun skip install scripts by default, so with them it happens at the first `malm` command. `malm eval setup --init` also installs them into your project for Claude Code, Codex and OpenCode.
 

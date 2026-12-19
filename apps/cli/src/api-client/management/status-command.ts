@@ -63,13 +63,13 @@ const withoutWhoamiStep = (
     : { ...local, api_access };
 
 const upStep = (cwd: string) => ({
-  next: 'No Malm server is set up. Ask the person to run malm server up in their own terminal; it starts the local server and signs this CLI in. The agent must never run it.',
+  next: 'No Malm server is set up. Run malm server up: it starts the local server and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
 /** A Compose server keeps model keys as `model` secrets. */
 const modelSecretStep = (cwd: string) => ({
-  next: 'Signed in, but no model key is set up. Ask the person to run malm secrets add <provider> --use model --from-env <VARIABLE>: they supply the key, and the agent must never handle it. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
+  next: 'Signed in, but no model key is set up. Run malm secrets add <provider> --use model --from-env <VARIABLE> yourself if that variable is already set in your environment; otherwise give the person this exact command for their own terminal and wait. Never read or print the key. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
   next_action: {
     argv: ['malm', 'secrets', 'add', '<provider>', '--use', 'model', '--from-env', '<VARIABLE>'],
     cwd,
@@ -175,7 +175,7 @@ const statusNext = (result: StatusResult) => {
     ? `\nAfter access is verified: ${command(result.setup_action.argv)}.`
     : '';
   const starter = result.starter_placeholders
-    ? '\neval.json still has the starter placeholders (the "Replace this prompt" text, your-tool): replace them with your own task and tool using the malm-eval-setup Skill.'
+    ? '\neval.json still has the starter placeholders (the "Replace this prompt" text, your-tool): replace them with your own task and tool using the malm-design-eval Skill.'
     : '';
   return `${result.next}${starter}${setup}${next}${after}`;
 };

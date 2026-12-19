@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Run malm sandboxes list to see which sandbox my organization uses and which providers are ready. Local Docker is the default. If I ask to move trials to a provider, run malm sandboxes show <name> and give me its commands in order, to run in my own terminal. Never handle the provider's keys yourself."
+  prompt="Run malm sandboxes list to see which sandbox my organization uses and which providers are ready. Local Docker is the default. If I ask to move trials to a provider, run malm sandboxes show <name> and follow its commands in order. Ask me to run only the commands that handle the provider's keys, in my own terminal. Never handle the keys yourself."
 />
 
 A sandbox is where one trial runs. The choice is one setting per organization,

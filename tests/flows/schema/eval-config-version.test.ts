@@ -33,7 +33,7 @@ test('setup strips schema markers and accepts a local editor schema reference', 
   expect(
     evaluationSetupConfigSchema.parse({
       ...evaluationStarter,
-      $schema: './.agents/skills/malm-eval-setup/references/eval-config.schema.json',
+      $schema: './.agents/skills/malm-run-eval/references/eval-config.schema.json',
     }),
   ).toStrictEqual(stored);
 });

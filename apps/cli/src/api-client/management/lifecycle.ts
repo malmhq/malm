@@ -87,7 +87,7 @@ export const setupAfterSkillRepair = async <T>(
       throw new CliError({
         code: 'EVAL_CONFIG_MISSING',
         message: 'The evaluation configuration does not exist.',
-        hint: `Create a local starter with ${['malm', ...optionArguments, 'eval', 'setup', '--init', '--config', configuration].map(shellArgument).join(' ')}, or ask your agent to author this file using malm-eval-setup. No cloud request was made.`,
+        hint: `Create a local starter with ${['malm', ...optionArguments, 'eval', 'setup', '--init', '--config', configuration].map(shellArgument).join(' ')}, or ask your agent to author this file using malm-design-eval. No cloud request was made.`,
         details: {
           config_path: configuration,
           next_action: {

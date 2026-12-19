@@ -1,4 +1,4 @@
-import { lstat, readlink, rm, symlink } from 'node:fs/promises';
+import { lstat, readdir, readlink, rm, symlink } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import {
   CompatibilitySkillError,
@@ -89,38 +89,25 @@ async function planSuiteSkill(
   return planExistingDirectory(paths, previous?.skills[name]);
 }
 
-async function assertObsoleteUntouched(
-  paths: SkillPaths,
-  recordedHash: string | undefined,
-): Promise<void> {
-  if (!(await lstat(paths.target)).isSymbolicLink()) {
-    if ((await hashSkillDirectory(paths.target)) !== recordedHash) {
-      throw skillConflict(
-        'An obsolete managed compatibility Skill was modified',
-        'Review the modified Skill before retrying setup.',
-      );
-    }
-    return;
-  }
-  if (resolve(dirname(paths.target), await readlink(paths.target)) !== paths.source) {
-    throw skillConflict(
-      'An obsolete compatibility Skill links to another location',
-      'Review the conflicting link before retrying setup.',
-    );
-  }
-}
-
-async function planObsoleteSkill(
+/** Links to Skills an upgrade removed from the source root: they are left dangling. */
+async function planDanglingLinks(
+  suite: BundledSuite,
   roots: Roots,
-  previous: PreviousManifest,
-  name: string,
-): Promise<CompatibilityLinkAction | undefined> {
-  const paths = skillPaths(roots, name);
-  if (!(await pathExists(paths.target))) {
-    return undefined;
+): Promise<CompatibilityLinkAction[]> {
+  const actions: CompatibilityLinkAction[] = [];
+  const names = await readdir(roots.target).catch(() => []);
+  for (const name of names.filter((name) => suite.skills[name] === undefined)) {
+    const paths = skillPaths(roots, name);
+    const info = await lstat(paths.target);
+    if (
+      info.isSymbolicLink() &&
+      resolve(dirname(paths.target), await readlink(paths.target)) === paths.source &&
+      !(await pathExists(paths.source))
+    ) {
+      actions.push({ action: 'remove', ...paths });
+    }
   }
-  await assertObsoleteUntouched(paths, previous?.skills[name]);
-  return { action: 'remove', ...paths };
+  return actions;
 }
 
 async function planActions(
@@ -132,15 +119,7 @@ async function planActions(
   for (const name of Object.keys(suite.skills)) {
     actions.push(await planSuiteSkill(roots, previous, name));
   }
-  for (const name of Object.keys(previous?.skills ?? {}).filter(
-    (name) => suite.skills[name] === undefined,
-  )) {
-    const action = await planObsoleteSkill(roots, previous, name);
-    if (action) {
-      actions.push(action);
-    }
-  }
-  return actions;
+  return [...actions, ...(await planDanglingLinks(suite, roots))];
 }
 
 async function inspectCompatibilityRoot(

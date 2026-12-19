@@ -16,7 +16,7 @@ const allowed = [
   'package/.codex-plugin/plugin.json',
   'package/infra/compose/compose.yaml',
   'package/skills/',
-  'package/skills/malm-eval-setup/SKILL.md',
+  'package/skills/malm-run-eval/SKILL.md',
 ];
 
 test('the allowlisted release tarball passes', () => {

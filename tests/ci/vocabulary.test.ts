@@ -32,7 +32,7 @@ test.each([
   ['packages/eval-contracts/src/index.ts', true],
   ['fixtures/docs-agent/discovery/eval.json', true],
   ['plugins/malm/plugin.json', true],
-  ['plugins/malm/skills/malm-evaluation/SKILL.md', false],
+  ['plugins/malm/skills/malm-run-eval/SKILL.md', false],
   ['apps/api/migrations/0001_init.sql', false],
   ['docs/site/reference/cli.mdx', false],
   ['docs/site/schemas/eval/v1.json', false],

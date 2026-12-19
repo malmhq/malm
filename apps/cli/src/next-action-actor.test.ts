@@ -49,7 +49,7 @@ test('every next_action says whether the agent or the user acts', async () => {
         next_action: {
           argv: ['malm', '--api-origin', 'https://api.malmhq.com', '--profile', 'default', 'login'],
           cwd: process.cwd(),
-          actor: 'user',
+          actor: 'agent',
         },
       },
     },

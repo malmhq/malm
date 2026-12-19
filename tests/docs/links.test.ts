@@ -184,7 +184,7 @@ const isExcluded = (file: string) =>
 
 // Generated at CLI build time and shipped inside the installed skill bundle.
 const generatedSkillReferences = new Set([
-  'apps/cli/skills/malm-eval-setup/references/eval-config.schema.json',
+  'apps/cli/skills/malm-run-eval/references/eval-config.schema.json',
 ]);
 
 const publicMarkdown = trackedFiles.filter(

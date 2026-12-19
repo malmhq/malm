@@ -98,7 +98,7 @@ test('malm status reports sign-in with its next step and the Node.js runtime', a
         hint: 'Sign in with: malm --api-origin https://api.malmhq.com --profile default login\nAgents: supply MALM_API_KEY through an approved secret environment.',
         next_action: {
           argv: ['malm', '--api-origin', 'https://api.malmhq.com', '--profile', 'default', 'login'],
-          actor: 'user',
+          actor: 'agent',
         },
       },
       runtime: { node: process.versions.node, required: '>=22.14', supported: true },
