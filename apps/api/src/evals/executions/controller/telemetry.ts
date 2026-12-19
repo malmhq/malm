@@ -9,7 +9,18 @@ export const controllerTelemetry = createTelemetry({
   logger: controllerLogger,
 });
 type Phase =
-  'runtime' | 'stop' | 'capture_queue' | 'collection' | 'upload' | 'verification' | 'release';
+  | 'runtime'
+  | 'stop'
+  | 'capture_queue'
+  | 'collection'
+  | 'upload'
+  | 'verification'
+  | 'release'
+  | 'review'
+  | 'analysis';
+/** A trial scope, or an analysis claim, which has no trial or attempt. */
+type PhaseScope = Pick<ControllerScope, 'org_id' | 'execution_id' | 'request_id'> &
+  Partial<Pick<ControllerScope, 'trial_id' | 'attempt'>>;
 const agents = new Map<string, 'task' | 'debrief'>();
 
 export const observeControllerPhase = (
@@ -18,7 +29,7 @@ export const observeControllerPhase = (
   {
     scope,
     outcome = 'completed',
-  }: { scope?: ControllerScope | undefined; outcome?: 'completed' | 'failed' } = {},
+  }: { scope?: PhaseScope | undefined; outcome?: 'completed' | 'failed' } = {},
 ) => {
   controllerPhaseDuration.record(seconds, { phase, outcome });
   controllerLogger.info({
@@ -38,15 +49,20 @@ export const observeControllerPhase = (
   });
 };
 
-export const measureControllerPhase = async <T>(
-  phase: Phase,
-  work: () => Promise<T>,
-  scope?: ControllerScope,
-) => {
+const measure = async <T>(run: {
+  phase: Phase;
+  work: () => Promise<T>;
+  scope?: PhaseScope | undefined;
+  failed: (result: T) => boolean;
+}) => {
+  const { phase, work, scope, failed } = run;
   const started = performance.now();
   try {
     const result = await work();
-    observeControllerPhase(phase, (performance.now() - started) / 1000, { scope });
+    observeControllerPhase(phase, (performance.now() - started) / 1000, {
+      scope,
+      ...(failed(result) ? { outcome: 'failed' as const } : {}),
+    });
     return result;
   } catch (error) {
     observeControllerPhase(phase, (performance.now() - started) / 1000, {
@@ -56,6 +72,19 @@ export const measureControllerPhase = async <T>(
     throw error;
   }
 };
+
+export const measureControllerPhase = <T>(
+  phase: Phase,
+  work: () => Promise<T>,
+  scope?: PhaseScope,
+) => measure({ phase, work, scope, failed: () => false });
+
+/** Like measureControllerPhase for work that settles its own failure and resolves true for it. */
+export const measureControllerExecution = (
+  phase: Phase,
+  work: () => Promise<boolean>,
+  scope?: PhaseScope,
+) => measure({ phase, work, scope, failed: (failed) => failed });
 
 export const observeControllerAgent = (
   scope: ControllerScope,

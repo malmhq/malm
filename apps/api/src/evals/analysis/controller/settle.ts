@@ -78,6 +78,7 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
     output: ref,
     ...(message ? { message } : {}),
   });
+  return status;
 };
 
 /**

@@ -86,7 +86,10 @@ const runSavedTrials = async (run: SavedActionContext, work: SavedWork, concurre
   });
 };
 
-/** Grade or review the action's queued trials from the start; a restart reruns them. */
+/**
+ * Grade or review the action's queued trials from the start; a restart reruns them.
+ * Resolves true when a trial was closed as failed instead of graded.
+ */
 export const runControllerSaved = async (
   host: SavedHost,
   action: SavedAction,
@@ -125,6 +128,7 @@ export const runControllerSaved = async (
     signal: control.signal,
     workSignal: AbortSignal.any([control.signal, lifetime.signal]),
     trialUnit: savedTrialUnit(action),
+    failedTrials: new Set<string>(),
     sandboxMode,
     sandboxProvider: route.provider,
     sandboxHeaderProxy: route.headerProxy,
@@ -137,10 +141,11 @@ export const runControllerSaved = async (
       throw new InvariantError('Saved judging requires its original sealed reviewer runtime.');
     }
     if (work.controller_action.state === 'finished') {
-      return;
+      return false;
     }
     const concurrency = control.concurrency ?? action.resources.concurrency;
     await runSavedTrials({ ...run, reviewing: work.judging }, work, concurrency);
+    return run.failedTrials.size > 0;
   } finally {
     lifetime.abort();
     await heartbeat;
