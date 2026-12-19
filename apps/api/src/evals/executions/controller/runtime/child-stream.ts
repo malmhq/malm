@@ -216,7 +216,7 @@ const cutAtLine = (kept: string) => {
   // Cutting to half leaves room to grow, so a flood of small writes does not re-slice every chunk.
   const tail = kept.slice(-(STDERR_TAIL_LIMIT / 2 - STDERR_CUT_MARKER.length));
   const dropped = kept.length - tail.length;
-  if (dropped === 0 || kept[dropped - 1] === '\n') {
+  if (kept[dropped - 1] === '\n') {
     return { text: tail, skipLine: false };
   }
   const newline = tail.indexOf('\n');
@@ -231,13 +231,12 @@ const acceptStderr = (stream: ChildStream, chunk: string) => {
   if (value === undefined) {
     return;
   }
-  const body = stream.stderrCut ? stream.stderr.slice(STDERR_CUT_MARKER.length) : stream.stderr;
-  const kept = body + value;
-  const next = (stream.stderrCut ? STDERR_CUT_MARKER : '') + kept;
-  if (next.length <= STDERR_TAIL_LIMIT) {
-    stream.stderr = next;
+  if (stream.stderr.length + value.length <= STDERR_TAIL_LIMIT) {
+    stream.stderr += value;
     return;
   }
+  const body = stream.stderrCut ? stream.stderr.slice(STDERR_CUT_MARKER.length) : stream.stderr;
+  const kept = body + value;
   const cut = cutAtLine(kept);
   stream.stderrCut = true;
   stream.stderrSkipLine = cut.skipLine;
