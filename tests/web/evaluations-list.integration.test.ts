@@ -76,7 +76,7 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
   await expect.poll(() => page.getByRole('link', { name: 'Checkout agent' }).count()).toBe(1);
   expect(await page.getByRole('link', { name: 'Billing agent' }).count()).toBe(1);
   expect(await page.getByText('Never run').count()).toBe(2);
-  expect(await page.getByRole('tab', { name: 'Executions' }).count()).toBe(1);
+  expect(await page.getByRole('tablist').getByRole('tab', { name: 'Executions' }).count()).toBe(1);
 
   await page.getByRole('searchbox', { name: 'Search evaluations' }).fill('checkout');
   await page.keyboard.press('Enter');
@@ -103,7 +103,9 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
   const member = await stack.createMember();
   const page = await signedInPage(member.email);
   await page.goto(`${appOrigin}/evaluations`);
-  await expect.poll(() => page.getByText('No evaluations yet.').count()).toBe(1);
+  await expect
+    .poll(() => page.getByText('Hill climbing your product experience for agents').count())
+    .toBe(1);
   await page.context().close();
 });
 

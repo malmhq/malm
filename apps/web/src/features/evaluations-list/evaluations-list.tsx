@@ -1,14 +1,13 @@
-import { Button, DataTable, InputGroup, InputGroupInput } from '@malmhq/design-system';
+import { Button, InputGroup, InputGroupAddon, InputGroupInput } from '@malmhq/design-system';
+import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback } from 'react';
 import type { FormEvent } from 'react';
+import { useCallback } from 'react';
 
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
-import { columns } from '#/features/evaluations-list/columns';
-import type { Evaluation } from '#/features/evaluations-list/columns';
+import { EmptyState } from '#/features/evaluations-list/empty-state';
+import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';
-
-const getRowId = (row: Evaluation) => row.id;
 
 export const EvaluationsList = ({
   organizationId,
@@ -37,32 +36,45 @@ export const EvaluationsList = ({
     navigate({ search: {} });
   }, [navigate]);
 
+  if (evaluations.data?.length === 0 && query === '') {
+    return <EmptyState />;
+  }
+
   return (
     <div className="flex flex-col gap-6 px-4 pt-2 pb-6 md:px-8 md:pt-8 md:pb-12">
-      <EvaluationsPageHeader />
-      <search>
-        <form key={query} onSubmit={submit}>
-          <InputGroup>
-            <InputGroupInput
-              aria-label="Search evaluations"
-              defaultValue={query}
-              name="q"
-              placeholder="Search evaluations"
-              type="search"
-            />
-          </InputGroup>
-        </form>
-      </search>
+      <EvaluationsPageHeader>
+        <search className="flex-1">
+          <form key={query} onSubmit={submit}>
+            <InputGroup>
+              <InputGroupAddon>
+                <MagnifyingGlassIcon aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
+                aria-label="Search evaluations"
+                defaultValue={query}
+                name="q"
+                placeholder="Search evaluations"
+                type="search"
+              />
+            </InputGroup>
+          </form>
+        </search>
+      </EvaluationsPageHeader>
       {evaluations.isError ? <p role="alert">Could not load evaluations.</p> : null}
       {evaluations.isPending ? <p>Loading evaluations…</p> : null}
-      {evaluations.data === undefined ? null : (
-        <DataTable
-          columns={columns}
-          data={evaluations.data}
-          empty={<Empty clearSearch={clearSearch} query={query} />}
-          getRowId={getRowId}
-          layout="responsive"
-        />
+      {evaluations.data?.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 py-6 text-sm">
+          <p>No evaluations match “{query}”.</p>
+          <Button onClick={clearSearch} variant="secondary">
+            <XIcon aria-hidden /> Clear search
+          </Button>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {evaluations.data?.map((evaluation) => (
+            <EvaluationRow evaluation={evaluation} key={evaluation.id} />
+          ))}
+        </ul>
       )}
       {evaluations.hasNextPage ? (
         <Button disabled={evaluations.isFetchingNextPage} onClick={loadMore} variant="outline">
@@ -72,15 +84,3 @@ export const EvaluationsList = ({
     </div>
   );
 };
-
-const Empty = ({ clearSearch, query }: { clearSearch: () => void; query: string }) =>
-  query === '' ? (
-    <p>No evaluations yet.</p>
-  ) : (
-    <div className="flex flex-col items-center gap-3 py-6">
-      <p>No evaluations match “{query}”.</p>
-      <Button onClick={clearSearch} size="sm" variant="secondary">
-        Clear search
-      </Button>
-    </div>
-  );

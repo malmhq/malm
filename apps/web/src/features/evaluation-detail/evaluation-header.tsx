@@ -1,23 +1,11 @@
-import {
-  BrandAsset,
-  claudeColorAsset,
-  codexColorAsset,
-  opencodeAsset,
-} from '@malmhq/design-system';
-import type { BrandAssetData } from '@malmhq/design-system';
 import { Clock, Terminal, TreeStructure } from '@phosphor-icons/react';
 
+import { agentName, AgentIcons } from '#/components/agent-icons';
 import { ExecutionStatus } from '#/components/executions/execution-status';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
 import { formatDate } from '#/lib/format';
-
-const agents: Record<string, { name: string; asset: BrandAssetData }> = {
-  claude: { name: 'Claude Code', asset: claudeColorAsset },
-  codex: { name: 'Codex', asset: codexColorAsset },
-  opencode: { name: 'OpenCode', asset: opencodeAsset },
-};
 
 const leadingV = /^v/u;
 
@@ -44,14 +32,6 @@ const agentKinds = ({ config }: Evaluation) => [
   ...new Set(config.agents.trials.map(({ kind }) => kind)),
 ];
 
-const AgentIcons = ({ evaluation }: { evaluation: Evaluation }) =>
-  agentKinds(evaluation).map((kind) => {
-    const agent = agents[kind];
-    return agent === undefined ? null : (
-      <BrandAsset asset={agent.asset} className="size-3.5" decorative key={kind} />
-    );
-  });
-
 export const EvaluationHeader = ({
   evaluation,
   lastExecution,
@@ -65,10 +45,8 @@ export const EvaluationHeader = ({
     status={lastExecution === null ? null : <ExecutionStatus item={lastExecution} />}
     title={evaluation.name}
   >
-    <HeaderChip icon={<AgentIcons evaluation={evaluation} />}>
-      {agentKinds(evaluation)
-        .map((kind) => agents[kind]?.name ?? kind)
-        .join(', ')}
+    <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>
+      {agentKinds(evaluation).map(agentName).join(', ')}
     </HeaderChip>
     <HeaderChip icon={<Terminal />}>{interfaceLabel(evaluation)}</HeaderChip>
     <HeaderChip icon={<TreeStructure />}>{evaluation.config.scenarios.length} scenarios</HeaderChip>
