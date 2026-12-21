@@ -12,6 +12,7 @@ const exemptAccess = new Set([
   'public_run',
   'built_in_auth',
   'html_page',
+  'web_app',
 ]);
 
 /**

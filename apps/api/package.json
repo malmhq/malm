@@ -18,6 +18,7 @@
     "@better-auth/api-key": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@fastify/otel": "1.0.3",
+    "@fastify/static": "11.0.0",
     "@fastify/swagger": "9.10.0",
     "@malm/contracts": "workspace:*",
     "@malm/eval-contracts": "workspace:*",

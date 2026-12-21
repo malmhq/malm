@@ -26,6 +26,9 @@ const pinnedRoutes: Partial<
   built_in_auth: (route) =>
     route.url === '/api/auth/*' && methodsWithin(route.method, ['GET', 'POST']),
   html_page: (route) => htmlPagePaths.has(route.url) && methodsWithin(route.method, ['GET']),
+  web_app: (route) =>
+    (route.url === '/*' || route.url === '/config.json') &&
+    methodsWithin(route.method, ['GET', 'HEAD']),
   public: (route) =>
     route.url.startsWith('/v1/public/') && methodsWithin(route.method, ['GET', 'HEAD']),
 };

@@ -7,5 +7,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=http
 COPY --chown=node:node dist ./dist
 COPY --chown=node:node migrations-next ./migrations-next
+COPY --chown=node:node web ./web
 USER node
 CMD ["node", "--import", "./dist/observability/instrument.js", "dist/main.js"]

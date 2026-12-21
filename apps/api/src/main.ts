@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { InvariantError } from '@malm/contracts';
 import { openDatabase } from './database/client.ts';
 import { apiConfigSchema } from './config.schema.ts';
@@ -13,6 +15,8 @@ import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { loadSecretCipher } from './secrets/encryption.ts';
 const config = apiConfigSchema.parse(process.env);
+// The image holds the built web app next to dist/; a source run without a build has none.
+const webAppDirectory = resolve(import.meta.dirname, '../web');
 const pool = openDatabase(config.DATABASE_URL, {
   poolSize: config.DATABASE_POOL_SIZE,
   service: 'api',
@@ -81,6 +85,7 @@ const servers = await buildServers({
         },
       }
     : {}),
+  ...(existsSync(webAppDirectory) ? { webAppDirectory } : {}),
   verifyBuiltInApiKey: builtInAuth.verifyApiKey,
   builtInApiKeys: {
     create: builtInAuth.createOrganizationApiKey,
