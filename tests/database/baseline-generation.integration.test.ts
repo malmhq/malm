@@ -96,17 +96,18 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
       // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
       // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
-      // Migration 0023 adds organization.created_by_user_id and the unique account provider index. Migration 0027 makes auth.verification.id text. Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
+      // Migration 0023 adds organization.created_by_user_id and the unique account provider index. Migration 0027 makes auth.verification.id text. Migration 0028 adds organization.domain. Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
+          .replace('\t"domain" text,\n', '')
           .replace('\t"created_by_user_id" uuid,\n', '')
           .replace(
             'CREATE TABLE "auth"."verification" (\n\t"id" text PRIMARY KEY NOT NULL,',
             'CREATE TABLE "auth"."verification" (\n\t"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,',
           )
           .replace(
-            '\tCONSTRAINT "organization_slug_unique" UNIQUE("slug"),\n\tCONSTRAINT "organization_created_by_user_id_unique" UNIQUE("created_by_user_id")\n',
+            '\tCONSTRAINT "organization_slug_unique" UNIQUE("slug"),\n\tCONSTRAINT "organization_domain_unique" UNIQUE("domain"),\n\tCONSTRAINT "organization_created_by_user_id_unique" UNIQUE("created_by_user_id")\n',
             '\tCONSTRAINT "organization_slug_unique" UNIQUE("slug")\n',
           )
           .replace(
