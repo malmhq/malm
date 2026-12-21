@@ -1,0 +1,65 @@
+{
+  "jsPlugins": ["@shadcn/lint", "./oxlint-plugins/no-use-effect.js"],
+  "plugins": ["react-perf"],
+  "settings": {
+    "shadcn": {
+      "ui": "@themalmicompany/design-system",
+      "mergeFunctions": ["navigationMenuTriggerStyle"],
+      "note": "Use design-system tokens and public component variants."
+    }
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["./*", "../*", ".", ".."],
+            "message": "Use the #/ subpath import alias from this workspace's package.json instead of a relative path."
+          }
+        ]
+      }
+    ],
+    "react-perf/jsx-no-new-array-as-prop": "warn",
+    "react-perf/jsx-no-new-object-as-prop": [
+      "warn",
+      {
+        "nativeAllowList": ["style"]
+      }
+    ],
+    "react-perf/jsx-no-new-function-as-prop": "error",
+    "malm/no-use-effect": "error",
+    "shadcn/no-arbitrary-values": [
+      "warn",
+      {
+        "allow": ["transition-[*]"]
+      }
+    ],
+    "shadcn/no-inline-styles": "warn",
+    "shadcn/no-raw-colors": "warn",
+    "shadcn/no-restyle": [
+      "warn",
+      {
+        "allow": ["layout"]
+      }
+    ],
+    "shadcn/no-unknown-classes": [
+      "warn",
+      {
+        "allow": ["not-prose"]
+      }
+    ],
+    "shadcn/require-static-classes": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.tsx"],
+      "rules": {
+        "react-perf/jsx-no-new-array-as-prop": "off",
+        "react-perf/jsx-no-new-function-as-prop": "off",
+        "react-perf/jsx-no-new-object-as-prop": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["src/routeTree.gen.ts", "src/lib/api-schema.gen.ts", "dist"]
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["ultracite/core", "ultracite/react"],
+  "vcs": { "root": "../.." },
+  "plugins": [
+    "./biome-plugins/use-phosphor-icons.grit",
+    "./biome-plugins/no-abbreviations.grit",
+    "./biome-plugins/no-scroll-listener.grit",
+    "./biome-plugins/no-browser-dialogs.grit",
+    "./biome-plugins/no-arbitrary-tailwind-values.grit",
+    "./biome-plugins/no-reflect.grit",
+    "./biome-plugins/no-includes.grit",
+    "./biome-plugins/no-copy-separators.grit",
+    "./biome-plugins/no-inline-schema-values.grit",
+    "./biome-plugins/use-oklch-colors.grit",
+    "./biome-plugins/no-use-effect.grit",
+  ],
+  "linter": {
+    "rules": {
+      "performance": {
+        "noBarrelFile": "off",
+        "noImgElement": "off",
+        "noJsxPropsBind": "error",
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+      },
+      "style": {
+        "useImportType": {
+          "level": "warn",
+          "options": {
+            "style": "separatedType",
+          },
+        },
+        "useBlockStatements": "error",
+        "useFilenamingConvention": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 300,
+          },
+        },
+        "noRestrictedTypes": {
+          "level": "error",
+          "options": {
+            "types": {
+              "unknown": "Use a concrete type or validate a domain schema.",
+            },
+          },
+        },
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["./**", "../**", ".", ".."],
+                "message": "Use the #/ subpath import alias from this workspace's package.json instead of a relative path.",
+              },
+            ],
+          },
+        },
+      },
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedFunctionParameters": "error",
+      },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": "error",
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": {
+            "maxLines": 50,
+          },
+        },
+        "useMaxParams": "error",
+      },
+      "nursery": {
+        "noUnsafeTypeAssertion": "error",
+        "useConsistentFunctionStyle": {
+          "level": "error",
+          "options": {
+            "style": "expression",
+          },
+        },
+        "useExhaustiveSwitchCases": "error",
+      },
+    },
+  },
+  "files": {
+    "includes": ["**/*", "!biome-plugins", "!**/*.gen.*", "!dist"],
+  },
+  "overrides": [
+    {
+      "includes": ["**/constants.ts", "**/constants/*.ts"],
+      "plugins": ["./biome-plugins/use-immutable-constant-maps.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "conventions": [
+                  {
+                    "selector": { "kind": "const", "scope": "global" },
+                    "formats": ["CONSTANT_CASE"],
+                  },
+                  {
+                    "selector": { "kind": "objectLiteralMember" },
+                    "formats": ["CONSTANT_CASE"],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  ],
+}
