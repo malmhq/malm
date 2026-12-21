@@ -19,6 +19,7 @@ import { Route as AuthenticatedEvaluationsEvaluationRouteImport } from './routes
 import { Route as AuthenticatedExecutionsIndexRouteImport } from './routes/_authenticated/executions/index'
 import { Route as AuthenticatedEvaluationsEvaluationIndexRouteImport } from './routes/_authenticated/evaluations/$evaluation/index'
 import { Route as AuthenticatedEvaluationsEvaluationExecutionsRouteImport } from './routes/_authenticated/evaluations/$evaluation/executions'
+import { Route as AuthenticatedExecutionsExecutionIndexRouteImport } from './routes/_authenticated/executions/$execution/index'
 import { Route as AuthenticatedExecutionsExecutionTrialsTrialRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial'
 import { Route as AuthenticatedExecutionsExecutionTrialsTrialIndexRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.index'
 import { Route as AuthenticatedExecutionsExecutionTrialsTrialReviewsRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.reviews'
@@ -78,6 +79,12 @@ const AuthenticatedEvaluationsEvaluationExecutionsRoute =
     path: '/executions',
     getParentRoute: () => AuthenticatedEvaluationsEvaluationRoute,
   } as any)
+const AuthenticatedExecutionsExecutionIndexRoute =
+  AuthenticatedExecutionsExecutionIndexRouteImport.update({
+    id: '/executions/$execution/',
+    path: '/executions/$execution/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedExecutionsExecutionTrialsTrialRoute =
   AuthenticatedExecutionsExecutionTrialsTrialRouteImport.update({
     id: '/executions/$execution/trials/$trial',
@@ -113,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/executions/': typeof AuthenticatedExecutionsIndexRoute
   '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
   '/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
   '/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
   '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
@@ -127,6 +135,7 @@ export interface FileRoutesByTo {
   '/executions': typeof AuthenticatedExecutionsIndexRoute
   '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/executions/$execution': typeof AuthenticatedExecutionsExecutionIndexRoute
   '/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
   '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
   '/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRoute
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/_authenticated/executions/': typeof AuthenticatedExecutionsIndexRoute
   '/_authenticated/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/_authenticated/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/_authenticated/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
   '/_authenticated/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
   '/_authenticated/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
   '/_authenticated/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/executions/'
     | '/evaluations/$evaluation/executions'
     | '/evaluations/$evaluation/'
+    | '/executions/$execution/'
     | '/executions/$execution/trials/$trial'
     | '/executions/$execution/trials/$trial/reviews'
     | '/executions/$execution/trials/$trial/trace'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/executions'
     | '/evaluations/$evaluation/executions'
     | '/evaluations/$evaluation'
+    | '/executions/$execution'
     | '/executions/$execution/trials/$trial/reviews'
     | '/executions/$execution/trials/$trial/trace'
     | '/executions/$execution/trials/$trial'
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/_authenticated/executions/'
     | '/_authenticated/evaluations/$evaluation/executions'
     | '/_authenticated/evaluations/$evaluation/'
+    | '/_authenticated/executions/$execution/'
     | '/_authenticated/executions/$execution/trials/$trial'
     | '/_authenticated/executions/$execution/trials/$trial/reviews'
     | '/_authenticated/executions/$execution/trials/$trial/trace'
@@ -274,6 +287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEvaluationsEvaluationExecutionsRouteImport
       parentRoute: typeof AuthenticatedEvaluationsEvaluationRoute
     }
+    '/_authenticated/executions/$execution/': {
+      id: '/_authenticated/executions/$execution/'
+      path: '/executions/$execution'
+      fullPath: '/executions/$execution/'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/executions/$execution/trials/$trial': {
       id: '/_authenticated/executions/$execution/trials/$trial'
       path: '/executions/$execution/trials/$trial'
@@ -349,6 +369,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedEvaluationsEvaluationRoute: typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
   AuthenticatedEvaluationsIndexRoute: typeof AuthenticatedEvaluationsIndexRoute
   AuthenticatedExecutionsIndexRoute: typeof AuthenticatedExecutionsIndexRoute
+  AuthenticatedExecutionsExecutionIndexRoute: typeof AuthenticatedExecutionsExecutionIndexRoute
   AuthenticatedExecutionsExecutionTrialsTrialRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
 }
 
@@ -358,6 +379,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedEvaluationsEvaluationRouteWithChildren,
   AuthenticatedEvaluationsIndexRoute: AuthenticatedEvaluationsIndexRoute,
   AuthenticatedExecutionsIndexRoute: AuthenticatedExecutionsIndexRoute,
+  AuthenticatedExecutionsExecutionIndexRoute:
+    AuthenticatedExecutionsExecutionIndexRoute,
   AuthenticatedExecutionsExecutionTrialsTrialRoute:
     AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren,
 }

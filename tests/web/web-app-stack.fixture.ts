@@ -222,11 +222,44 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
-    /** A finished run with its stored trace, made by the real report step. */
-    createFinishedExecution: (
+    /**
+     * A finished run with its stored trace, made by the real report step. `state: 'done'` also
+     * finishes its analysis, which is what the API needs to call the run done; `state: 'running'`
+     * turns it into a run with no results yet.
+     */
+    createFinishedExecution: async (
       orgId: string,
-      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews'>,
-    ) => createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId, ...options }),
+      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews'> & {
+        state?: 'done' | 'running';
+      },
+    ) => {
+      const { state, ...seed } = options ?? {};
+      const run = await createFinishedExecution({
+        admin,
+        controller,
+        store: s3.store,
+        bucket,
+        orgId,
+        ...seed,
+      });
+      const id = sql`${run.executionId}::uuid`;
+      if (state === 'done') {
+        await admin.execute(
+          sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,status)
+            VALUES (${orgId}::uuid,${id},${run.requestId}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'completed')`,
+        );
+      }
+      if (state === 'running') {
+        await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
+        await admin.execute(
+          sql`UPDATE malm.attempts SET status='running' WHERE execution_id=${id}`,
+        );
+        await admin.execute(
+          sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
+        );
+      }
+      return run;
+    },
     createInvitation,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,

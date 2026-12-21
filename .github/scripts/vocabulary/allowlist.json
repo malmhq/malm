@@ -1,7 +1,4 @@
 {
-  "apps/api/src/body-limit.test.ts": {
-    "coding-agent": 2
-  },
   "apps/api/src/evals/analysis/admission.ts": {
     "coding-agent": 1
   },
@@ -576,6 +573,9 @@
   "apps/evals/src/supervision/capture/scope.ts": {
     "runs-path": 2
   },
+  "apps/web/src/features/execution-detail/grid.ts": {
+    "coding-agent": 7
+  },
   "docs/site/docs.json": {
     "coding-agent": 1
   },
@@ -703,7 +703,7 @@
     "coding-agent": 3
   },
   "tests/support/finished-run.fixture.ts": {
-    "coding-agent": 4,
+    "coding-agent": 2,
     "judge": 2
   }
 }
