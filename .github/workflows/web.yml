@@ -46,6 +46,8 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Typecheck
+        run: pnpm --filter @malm/web typecheck
       - name: Lint
         run: pnpm --filter @malm/web run --if-present lint
       - name: Build
