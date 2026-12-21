@@ -23,7 +23,7 @@ const ranges = [
   { value: '30', label: 'Past 30 days', days: 30 },
 ] as const;
 const whitespace = /\s+/u;
-const tokenPattern = /^(?<key>status|agent|scenario):(?<value>.+)$/u;
+const tokenPattern = /^(?<key>status|agent|scenario):(?<value>.{1,120})$/u;
 
 /** `status:failed agent:codex` becomes those params. The API has no free-text filter, so other words are ignored. */
 const parseQuery = (text: string): ExecutionsSearch => {
@@ -42,9 +42,10 @@ const showQuery = ({ status, agent, scenario }: ExecutionsSearch) =>
     .filter(Boolean)
     .join(' ');
 
-/** The option whose window is closest to how far back `created_after` reaches. */
+/** shortcut: only the nearest preset is shown for a bookmarked `created_after`, add a range param to show it exactly.
+ * The option whose window is closest to how far back `created_after` reaches. */
 const rangeOf = (createdAfter: string | undefined) => {
-  if (!createdAfter) {
+  if (!createdAfter || Number.isNaN(Date.parse(createdAfter))) {
     return 'all';
   }
   const days = (Date.now() - Date.parse(createdAfter)) / dayMs;
@@ -95,7 +96,6 @@ export const ExecutionsFilters = () => {
         <CommandInput
           aria-label="Search or filter"
           defaultValue={query}
-          key={query}
           name="query"
           placeholder="Search or filter, e.g. agent:codex scenario:login"
           mode="search"
