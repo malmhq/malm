@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.select.outputs.backend }}
+      web: ${{ steps.select.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +33,7 @@ jobs:
   files:
     # Every flow file gets its own runner, so a new file is picked up without editing this workflow.
     needs: select
-    if: needs.select.outputs.backend == 'true'
+    if: needs.select.outputs.backend == 'true' || needs.select.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -49,7 +50,7 @@ jobs:
     # Real server, real Docker sandboxes and a fake model: no model key is used.
     # One file per runner: each starts its own server, and two servers on one host collide.
     needs: [select, files]
-    if: needs.select.outputs.backend == 'true'
+    if: needs.select.outputs.backend == 'true' || needs.select.outputs.web == 'true'
     name: flows (${{ matrix.file }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -77,6 +78,8 @@ jobs:
           pnpm rebuild esbuild
       - name: Build the CLI
         run: pnpm --filter @malmhq/malm... build
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
       - name: Run the black-box flows
         # Below the job limit, so a hang fails this step and the logs still upload.
         timeout-minutes: 45

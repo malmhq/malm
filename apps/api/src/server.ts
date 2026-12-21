@@ -23,6 +23,7 @@ import { webAppCors, type WebApp } from './auth/web-app.ts';
 import { identityRoute } from './auth/identity-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import type { PageSocial } from './auth/built-in/social-page.ts';
+import { serveWebApp } from './web-app/serve-web-app.ts';
 import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
@@ -69,6 +70,8 @@ type ServerOptions = {
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
   };
+  /** Directory of the built web app to serve; unset serves none. */
+  webAppDirectory?: string;
   /** Set only with a web app origin: its CORS and Origin check, and the session login on `/v1`. */
   webApp?: WebApp & {
     verifySession: (
@@ -252,6 +255,7 @@ export const buildServers = async (options: ServerOptions) => {
     principals,
     refusedSandboxProviders,
   });
+  await serveWebApp(publicApi, options.webAppDirectory);
   internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

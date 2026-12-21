@@ -14,6 +14,7 @@ const unauthenticatedAccess = new Set([
   'oauth_callback',
   'built_in_auth',
   'html_page',
+  'web_app',
 ]);
 
 /** A public run read takes a bearer credential when one is sent and none otherwise; the route then sets its own caching. */

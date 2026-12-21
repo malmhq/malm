@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { artifactManifestSchema, artifactLockSchema } from './build.schema.ts';
 import { bundleOptions, controllerEntries } from './esbuild.ts';
+import { execFileSync } from 'node:child_process';
 import { mkdir, copyFile, cp, rm, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '../..');
@@ -80,6 +81,9 @@ await build({
 await cp(resolve(root, 'apps/api/migrations-next'), resolve(output, 'migrations-next'), {
   recursive: true,
 });
+// The API image serves the web app's static files.
+execFileSync('pnpm', ['--filter', '@malm/web', 'build'], { cwd: root, stdio: 'inherit' });
+await cp(resolve(root, 'apps/web/dist'), resolve(output, 'web'), { recursive: true });
 for (const file of ['package.json', 'package-lock.json']) {
   await copyFile(resolve(root, `apps/api/deployment/${file}`), resolve(output, file));
   await copyFile(resolve(root, `apps/api/deployment/${file}`), resolve(controllerOutput, file));

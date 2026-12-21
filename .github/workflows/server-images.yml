@@ -18,6 +18,7 @@ on:
       - apps/cli/src/server/server-images.schema.ts
       - apps/cli/tooling/merge-server-images.ts
       - apps/evals/**
+      - apps/web/**
       - infra/images/**
   workflow_call:
     inputs:
