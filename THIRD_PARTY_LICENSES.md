@@ -416,6 +416,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @smithy/signature-v4 | 5.7.5 | Apache-2.0 |
 | pnpm workspace | @smithy/types | 4.20.0 | Apache-2.0 |
 | pnpm workspace | @standard-schema/spec | 1.1.0 | MIT |
+| pnpm workspace | @tanstack/history | 1.162.5 | MIT |
+| pnpm workspace | @tanstack/query-core | 5.108.9 | MIT |
+| pnpm workspace | @tanstack/react-query | 5.108.9 | MIT |
+| pnpm workspace | @tanstack/react-router | 1.171.0 | MIT |
+| pnpm workspace | @tanstack/react-store | 0.11.4 | MIT |
+| pnpm workspace | @tanstack/router-core | 1.172.0 | MIT |
+| pnpm workspace | @tanstack/store | 0.11.3 | MIT |
 | pnpm workspace | @types/chai | 5.2.3 | MIT |
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.9 | MIT |
@@ -423,6 +430,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @types/pg | 8.15.6 | MIT |
 | pnpm workspace | @types/pg | 8.23.1 | MIT |
 | pnpm workspace | @types/pg-pool | 2.0.7 | MIT |
+| pnpm workspace | @types/react | 19.3.4 | MIT |
 | pnpm workspace | @visulima/redact | 5.0.0 | MIT |
 | pnpm workspace | @vitest/coverage-v8 | 5.1.2 | MIT |
 | pnpm workspace | @vitest/istanbul-lib-coverage | 2.1.1 | MIT |
@@ -463,6 +471,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | color-name | 1.1.4 | MIT |
 | pnpm workspace | combined-stream | 1.0.8 | MIT |
 | pnpm workspace | cookie | 2.0.1 | MIT |
+| pnpm workspace | cookie-es | 3.1.1 | MIT |
+| pnpm workspace | csstype | 3.2.4 | MIT |
 | pnpm workspace | debug | 4.4.3 | MIT |
 | pnpm workspace | defu | 6.1.7 | MIT |
 | pnpm workspace | delayed-stream | 1.0.0 | MIT |
@@ -521,6 +531,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | inherits | 2.0.4 | ISC |
 | pnpm workspace | ipaddr.js | 2.5.0 | MIT |
 | pnpm workspace | is-fullwidth-code-point | 3.0.0 | MIT |
+| pnpm workspace | isbot | 5.2.6 | Unlicense |
 | pnpm workspace | jiti | 2.7.0 | MIT |
 | pnpm workspace | jose | 6.2.18 | MIT |
 | pnpm workspace | js-tokens | 10.0.1 | MIT |
@@ -578,6 +589,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | punycode.js | 2.3.1 | MIT |
 | pnpm workspace | puppeteer-core | 25.19.0 | Apache-2.0 |
 | pnpm workspace | quick-format-unescaped | 4.0.4 | MIT |
+| pnpm workspace | react | 19.3.1 | MIT |
+| pnpm workspace | react-dom | 19.3.1 | MIT |
 | pnpm workspace | readable-stream | 3.6.2 | MIT |
 | pnpm workspace | real-require | 1.0.0 | MIT |
 | pnpm workspace | require-directory | 2.1.1 | MIT |
@@ -592,8 +605,11 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | safe-buffer | 5.2.1 | MIT |
 | pnpm workspace | safe-regex2 | 5.1.2 | MIT |
 | pnpm workspace | safe-stable-stringify | 2.5.0 | MIT |
+| pnpm workspace | scheduler | 0.28.0 | MIT |
 | pnpm workspace | secure-json-parse | 4.1.1 | BSD-3-Clause |
 | pnpm workspace | semver | 7.8.5 | ISC |
+| pnpm workspace | seroval | 1.9.4 | MIT |
+| pnpm workspace | seroval-plugins | 1.9.1 | MIT |
 | pnpm workspace | set-cookie-parser | 3.2.1 | MIT |
 | pnpm workspace | sonic-boom | 4.2.1 | MIT |
 | pnpm workspace | source-map | 0.6.1 | BSD-3-Clause |
@@ -622,6 +638,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | typed-query-selector | 2.12.4 | MIT |
 | pnpm workspace | uc.micro | 3.0.0 | MIT |
 | pnpm workspace | undici-types | 6.21.0 | MIT |
+| pnpm workspace | use-sync-external-store | 1.7.0 | MIT |
 | pnpm workspace | util-deprecate | 1.0.2 | MIT |
 | pnpm workspace | uuid | 14.0.3 | MIT |
 | pnpm workspace | vite | 8.3.7 | MIT |
