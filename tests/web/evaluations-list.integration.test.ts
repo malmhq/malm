@@ -85,7 +85,12 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
   await page.getByRole('searchbox', { name: 'Search evaluations' }).fill('checkout');
   await page.keyboard.press('Enter');
   await page.waitForURL(`${appOrigin}/evaluations?q=checkout`);
-  await expect.poll(() => page.getByRole('link').allInnerTexts()).toStrictEqual(['Checkout agent']);
+  await expect
+    .poll(async () => [
+      await page.getByRole('link', { name: 'Checkout agent' }).count(),
+      await page.getByRole('link', { name: 'Billing agent' }).count(),
+    ])
+    .toStrictEqual([1, 0]);
 
   await page.getByRole('searchbox', { name: 'Search evaluations' }).fill('nothing like it');
   await page.keyboard.press('Enter');
@@ -93,7 +98,7 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
     .poll(() => page.getByText('No evaluations match “nothing like it”.').count())
     .toBe(1);
   await page.getByRole('button', { name: 'Clear search' }).click();
-  await expect.poll(() => page.getByRole('link').count()).toBe(2);
+  await expect.poll(() => page.getByRole('link', { name: /agent/ }).count()).toBe(2);
   await page.context().close();
 });
 
@@ -103,5 +108,23 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
   const page = await signedInPage(member.email, member.organizationId);
   await page.goto(`${appOrigin}/evaluations`);
   await expect.poll(() => page.getByText('No evaluations yet.').count()).toBe(1);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('Load more shows the next page of evaluations', async () => {
+  expect.assert(stack);
+  const member = await stack.createMember();
+  const page = await signedInPage(member.email, member.organizationId);
+  // The API returns 25 evaluations per page by default.
+  for (let index = 0; index < 26; index += 1) {
+    expect(await createEvaluation(page, member.organizationId, `Evaluation ${String(index)}`)).toBe(
+      201,
+    );
+  }
+  await page.goto(`${appOrigin}/evaluations`);
+  await expect.poll(() => page.getByRole('link', { name: /^Evaluation / }).count()).toBe(25);
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect.poll(() => page.getByRole('link', { name: /^Evaluation / }).count()).toBe(26);
+  expect(await page.getByRole('button', { name: 'Load more' }).count()).toBe(0);
   await page.context().close();
 });

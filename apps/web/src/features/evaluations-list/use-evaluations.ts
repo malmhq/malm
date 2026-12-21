@@ -20,9 +20,10 @@ export const useEvaluations = (organizationId: string, query: string) => {
     initialPageParam: firstPage,
     getNextPageParam: (page: Page) => page.next_cursor ?? undefined,
     select: (data) => data.pages.flatMap((page: Page) => page.items),
-    queryFn: async ({ pageParam }): Promise<Page> => {
+    queryFn: async ({ pageParam, signal }): Promise<Page> => {
       const client = createFetchClient<paths>({ baseUrl: apiAddress, credentials: 'include' });
       const { data, error } = await client.GET('/v1/orgs/{orgId}/evaluations', {
+        signal,
         params: {
           path: { orgId: organizationId },
           query: {

@@ -27,9 +27,10 @@ export const EvaluationsList = ({
     },
     [navigate],
   );
+  const { fetchNextPage } = evaluations;
   const loadMore = useCallback(() => {
-    evaluations.fetchNextPage();
-  }, [evaluations]);
+    fetchNextPage();
+  }, [fetchNextPage]);
 
   const clearSearch = useCallback(() => {
     navigate({ search: {} });
@@ -55,9 +56,8 @@ export const EvaluationsList = ({
         </form>
       </search>
       {evaluations.isError ? <p role="alert">Could not load evaluations.</p> : null}
-      {evaluations.data === undefined ? (
-        <p>Loading evaluations…</p>
-      ) : (
+      {evaluations.isPending ? <p>Loading evaluations…</p> : null}
+      {evaluations.data === undefined ? null : (
         <DataTable
           columns={columns}
           data={evaluations.data}
