@@ -11,7 +11,11 @@ import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
-import { createSuiteDatabase } from '../support/disposable-postgres.fixture.ts';
+import {
+  createSuiteDatabase,
+  enableRoleLogin,
+  rolePassword as sharedRolePassword,
+} from '../support/disposable-postgres.fixture.ts';
 import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
 import { createFinishedExecution } from '../support/finished-run.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
@@ -87,7 +91,7 @@ export const startWebAppStack = async () => {
     sql`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='malm_api') THEN CREATE ROLE malm_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END $$`,
   );
   await migrate(database.url);
-  for (const role of ['malm_api', 'malm_auth', 'malm_controller']) {
+  for (const role of ['malm_api', 'malm_auth']) {
     await admin.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD '${rolePassword}'`));
   }
   const roleUrl = (role: string) => {
@@ -97,7 +101,12 @@ export const startWebAppStack = async () => {
     return value.href;
   };
   const runtime = openDatabase(roleUrl('malm_api'));
-  const controller = openDatabase(roleUrl('malm_controller'));
+  // The controller role is shared with other suites: take their lock and password.
+  await enableRoleLogin('malm_controller');
+  const controllerUrl = new URL(database.url);
+  controllerUrl.username = 'malm_controller';
+  controllerUrl.password = sharedRolePassword;
+  const controller = openDatabase(controllerUrl.href);
   const bucket = 'web-app-fixture';
   const s3 = await startFakeS3(bucket);
   const smtp = await startFakeSmtp();

@@ -16,7 +16,7 @@ import {
   TreeStructureIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { components } from '#/lib/api-schema.gen';
 
@@ -43,9 +43,19 @@ const timestamp = (step: Step) =>
 const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step: Step }) => {
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((value) => !value), []);
-  const outputs = call.outputs.flatMap((output) =>
-    output.content === null ? [] : [output.content],
-  );
+  // One block per call: output values can repeat, so they have no stable key of their own.
+  const response = useMemo<Text | undefined>(() => {
+    const contents = call.outputs.flatMap((output) =>
+      output.content === null ? [] : [output.content],
+    );
+    return (
+      contents[0] && {
+        kind: contents[0].kind,
+        value: contents.map((content) => content.value).join('\n\n'),
+        truncated: contents.some((content) => content.truncated),
+      }
+    );
+  }, [call.outputs]);
   return (
     <TimelineEntry
       label={call.label}
@@ -54,13 +64,13 @@ const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step:
     >
       <div className="flex flex-col items-start gap-2">
         <TextBlock text={call.input} />
-        {outputs.length === 0 ? null : (
+        {response === undefined ? null : (
           <Button variant="ghost" size="sm" onClick={toggle} aria-expanded={open}>
             {open ? 'Hide response' : 'Show response'}
             {open ? <CaretUpIcon aria-hidden /> : <CaretDownIcon aria-hidden />}
           </Button>
         )}
-        {open ? outputs.map((output) => <TextBlock key={output.value} text={output} />) : null}
+        {open && response !== undefined ? <TextBlock text={response} /> : null}
       </div>
     </TimelineEntry>
   );
@@ -84,7 +94,7 @@ const StepEntries = ({ step }: { step: Step }) => (
       </TimelineEntry>
     )}
     {step.tool_calls.map((call) => (
-      <ToolCallEntry key={call.id ?? call.input.value} call={call} step={step} />
+      <ToolCallEntry key={`${step.step_id}-${call.id ?? call.name}`} call={call} step={step} />
     ))}
   </>
 );
