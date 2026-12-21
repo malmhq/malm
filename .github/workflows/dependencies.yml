@@ -56,6 +56,7 @@ jobs:
           # The target is 10: lower this cap after a bump.
           MAX_BEHIND: '45'
         run: |
+          set -o pipefail
           behind=$(pnpm --silent outdated:check | jq -r '[.[] | to_entries[].key] | unique | .[]')
           echo "$behind"
           count=$(echo "$behind" | grep -c . || true)
