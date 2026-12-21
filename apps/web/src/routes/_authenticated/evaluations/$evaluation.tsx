@@ -8,9 +8,9 @@ import { EvaluationHeader } from '#/features/evaluation-detail/evaluation-header
 export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')({
   loader: ({ context, params }) => loadEvaluationDetail(context, params.evaluation),
   errorComponent: () => (
-    <main className="text-muted-foreground p-8 text-sm">
+    <div className="text-muted-foreground p-8 text-sm">
       This evaluation could not be loaded. Check the link and that your organization is selected.
-    </main>
+    </div>
   ),
   component: () => {
     const { evaluation, lastExecution } = Route.useLoaderData();
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')(
       select: (state) => state.location.pathname.endsWith('/executions'),
     });
     return (
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         <EvaluationHeader evaluation={evaluation} lastExecution={lastExecution} />
         <nav aria-label="Evaluation" className="flex gap-1">
           <LinkButton asChild size="sm" variant={onExecutions ? 'ghost' : 'secondary'}>
@@ -38,7 +38,7 @@ export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')(
           </LinkButton>
         </nav>
         <Outlet />
-      </main>
+      </div>
     );
   },
 });

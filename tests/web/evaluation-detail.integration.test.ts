@@ -63,7 +63,7 @@ const evaluationConfig = {
   ],
 };
 
-/** The app has no sign-in form yet: sign in with the Better Auth call, select the organization and create the evaluation as the member does. */
+/** The app has no sign-in form yet: sign in with the Better Auth call, create the evaluation as the member does. */
 const signInAndCreateEvaluation = (page: Page, email: string, organizationId: string) =>
   page.evaluate(
     async ({ api, email, password, organizationId, config }) => {
@@ -72,12 +72,6 @@ const signInAndCreateEvaluation = (page: Page, email: string, organizationId: st
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email, password }),
-      });
-      await fetch(`${api}/api/auth/organization/set-active`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ organizationId }),
       });
       const response = await fetch(`${api}/v1/orgs/${organizationId}/evaluations`, {
         method: 'POST',
@@ -107,7 +101,12 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
   expect(await page.getByText('2 scenarios').count()).toBe(1);
   expect(await page.getByText('inventory v0.3.2').count()).toBe(1);
   expect(await page.getByText('Codex, Claude Code').count()).toBe(1);
-  expect(await page.getByRole('link', { name: 'Executions' }).count()).toBe(1);
+  expect(
+    await page
+      .getByRole('navigation', { name: 'Evaluation', exact: true })
+      .getByRole('link', { name: 'Executions' })
+      .count(),
+  ).toBe(1);
   await page.getByText('List the items in stock.').waitFor();
   expect(await page.getByText('Gives the list of items.').count()).toBe(1);
 
