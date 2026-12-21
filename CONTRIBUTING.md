@@ -53,6 +53,8 @@ editor. Don't set typescript-eslint's `tsgo` backend: it needs TypeScript 7.1.
 Drop the alias once TypeScript 7.1 is stable and typescript-eslint and
 dependency-cruiser support it (typescript-eslint#10940).
 
+CI fails when more direct dependencies than the `MAX_BEHIND` cap in `.github/workflows/dependencies.yml` are behind a newer version published at least 3 days ago; list them locally with `pnpm outdated:check`.
+
 Keep changes focused and preserve the boundaries between the CLI, control plane, and eval runner. Update relevant documentation and tests with behavior changes.
 Group related files in named folders by feature or responsibility. Keep feature-specific helpers with their owning module, and put code shared across modules in `packages/`. The [contributor overview](docs/site/contribute/index.mdx) lists what each application and package owns.
 
