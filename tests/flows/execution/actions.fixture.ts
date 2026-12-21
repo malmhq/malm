@@ -453,6 +453,7 @@ export const useActionsSuite = (options: { webApp?: boolean } = {}) => {
     },
     post,
     get,
+    listen: () => ready(state.servers).publicApi.listen({ host: '127.0.0.1', port: 0 }),
     get store() {
       return ready(state.store);
     },

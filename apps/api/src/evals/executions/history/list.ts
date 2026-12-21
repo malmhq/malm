@@ -55,7 +55,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     evaluation_version: source && 'version' in source ? source.version : null,
     agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
     trials_total: total,
-    trials_done: trials.completed + trials.failed + trials.cancelled,
+    trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
     trials_passed: verdict === null ? null : verdicts.passed,
     duration_ms:
       started_at && released_at ? Date.parse(released_at) - Date.parse(started_at) : null,

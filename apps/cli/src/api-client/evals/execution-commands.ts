@@ -21,6 +21,19 @@ import { watchExecutionCommand } from './watch-command.ts';
 import { registerExecutionResults } from './results-command.ts';
 import { registerExecutionVisibility } from './visibility-command.ts';
 
+// A date or offset time is accepted; the API takes millisecond UTC only.
+const utcTime = (flag: string, value: string) => {
+  const time = new Date(value);
+  if (Number.isNaN(time.getTime())) {
+    throw new CliError({
+      code: 'EXECUTION_OPTIONS_INVALID',
+      message: `${flag} is not a valid time: ${value}`,
+      hint: 'Use an ISO 8601 time such as 2026-12-01, 2026-12-01T10:00:00Z or 2026-12-01T10:00:00+02:00.',
+    });
+  }
+  return time.toISOString();
+};
+
 const registerExecutionList = (
   executions: Command,
   { account, mode }: EvaluationCommandContext,
@@ -34,8 +47,14 @@ const registerExecutionList = (
     .option('--status <status>', 'Only executions with this status')
     .option('--agent <kind>', 'Only executions that ran this agent kind')
     .option('--scenario <id>', 'Only executions that ran this scenario')
-    .option('--created-after <time>', 'Only executions created after this ISO 8601 time')
-    .option('--created-before <time>', 'Only executions created before this ISO 8601 time')
+    .option(
+      '--created-after <time>',
+      'Only executions created after this time (ISO 8601: 2026-12-01 or 2026-12-01T10:00:00+02:00)',
+    )
+    .option(
+      '--created-before <time>',
+      'Only executions created before this time (ISO 8601: 2026-12-01 or 2026-12-01T10:00:00+02:00)',
+    )
     .option('--limit <number>', 'Page size from 1 to 100 (default: 25)')
     .option('--cursor <cursor>', 'Continue from the previous page cursor')
     .action(
@@ -52,8 +71,8 @@ const registerExecutionList = (
         const query = {
           ...rest,
           ...(evaluation ? { evaluation_id: evaluation } : {}),
-          ...(createdAfter ? { created_after: createdAfter } : {}),
-          ...(createdBefore ? { created_before: createdBefore } : {}),
+          ...(createdAfter ? { created_after: utcTime('--created-after', createdAfter) } : {}),
+          ...(createdBefore ? { created_before: utcTime('--created-before', createdBefore) } : {}),
         };
         const result = await executionHistory(account(), query);
         const filters = (
