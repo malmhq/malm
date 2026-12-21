@@ -2394,6 +2394,11 @@ export interface paths {
                     limit?: number;
                     cursor?: string;
                     evaluation_id?: string;
+                    status?: "queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown";
+                    agent?: string;
+                    scenario?: string;
+                    created_after?: string;
+                    created_before?: string;
                 };
                 header?: never;
                 path: {
@@ -2486,13 +2491,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Success. */
+                /** @description Default Response */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": components["schemas"]["execution"];
                     };
                 };
                 /** @description Default Response */
@@ -6282,6 +6287,16 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                evaluation_name: string;
+                evaluation_version: string | null;
+                agents: {
+                    kind: string;
+                    model: string;
+                }[];
+                trials_total: number;
+                trials_done: number;
+                trials_passed: number | null;
+                duration_ms: number | null;
             }[];
             next_cursor: string | null;
         };
@@ -8762,6 +8777,16 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                evaluation_name: string;
+                evaluation_version: string | null;
+                agents: {
+                    kind: string;
+                    model: string;
+                }[];
+                trials_total: number;
+                trials_done: number;
+                trials_passed: number | null;
+                duration_ms: number | null;
             }[];
             next_cursor: string | null;
         };

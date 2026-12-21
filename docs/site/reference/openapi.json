@@ -14428,6 +14428,68 @@
                       "type": "null"
                     }
                   ]
+                },
+                "evaluation_name": {
+                  "type": "string"
+                },
+                "evaluation_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "model"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "trials_total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "trials_done": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "trials_passed": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -14437,7 +14499,14 @@
                 "visibility",
                 "created_at",
                 "stage",
-                "verdict"
+                "verdict",
+                "evaluation_name",
+                "evaluation_version",
+                "agents",
+                "trials_total",
+                "trials_done",
+                "trials_passed",
+                "duration_ms"
               ],
               "additionalProperties": false
             }
@@ -25195,6 +25264,68 @@
                       "type": "null"
                     }
                   ]
+                },
+                "evaluation_name": {
+                  "type": "string"
+                },
+                "evaluation_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "model"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "trials_total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "trials_done": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "trials_passed": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -25204,7 +25335,14 @@
                 "visibility",
                 "created_at",
                 "stage",
-                "verdict"
+                "verdict",
+                "evaluation_name",
+                "evaluation_version",
+                "agents",
+                "trials_total",
+                "trials_done",
+                "trials_passed",
+                "duration_ms"
               ],
               "additionalProperties": false
             }
@@ -28574,6 +28712,65 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "preparing",
+                "running",
+                "finalizing",
+                "completed",
+                "failed",
+                "stopping",
+                "cancelled",
+                "unknown"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "in": "query",
+            "name": "agent",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "in": "query",
+            "name": "scenario",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+            },
+            "in": "query",
+            "name": "created_after",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+            },
+            "in": "query",
+            "name": "created_before",
+            "required": false
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "in": "path",
@@ -28646,11 +28843,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Success.",
+            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Success."
+                  "$ref": "#/components/schemas/execution"
                 }
               }
             }
