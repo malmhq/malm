@@ -1,10 +1,9 @@
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   apiOrigin,
   appOrigin,
-  password,
   startWebAppStack,
   type WebAppStack,
 } from './web-app-stack.fixture.ts';
@@ -25,29 +24,11 @@ afterAll(async () => {
   await stack?.close();
 });
 
-/** There is no sign-in form yet: sign in with the Better Auth call, from the app's own origin. */
-const signIn = (page: Page, email: string) =>
-  page.evaluate(
-    async ({ api, email, password }) =>
-      (
-        await fetch(`${api}/api/auth/sign-in/email`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        })
-      ).status,
-    { api: apiOrigin, email, password },
-  );
-
 test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', async () => {
   expect.assert(stack);
   expect.assert(browser);
   const member = await stack.createMember();
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  const page = await context.newPage();
-  await page.goto(`${appOrigin}/`);
-  expect(await signIn(page, member.email)).toBe(200);
+  const page = await stack.signedInPage(browser, member.email);
   await page.goto(`${appOrigin}/`);
   await page.waitForURL(`${appOrigin}/evaluations`);
   await expect.poll(() => page.getByRole('heading', { name: 'Evaluations' }).count()).toBe(1);
@@ -63,7 +44,7 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   // The session is gone: the app sends the visitor back to sign-in.
   await page.goto(`${appOrigin}/evaluations`);
   await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fevaluations`);
-  await context.close();
+  await page.context().close();
 });
 
 test.skipIf(!dbUrl)(
@@ -72,12 +53,9 @@ test.skipIf(!dbUrl)(
     expect.assert(stack);
     expect.assert(browser);
     const user = await stack.createUser();
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
-    const page = await context.newPage();
-    await page.goto(`${appOrigin}/`);
-    expect(await signIn(page, user.email)).toBe(200);
+    const page = await stack.signedInPage(browser, user.email);
     await page.goto(`${appOrigin}/evaluations`);
     await page.waitForURL(`${apiOrigin}/members`);
-    await context.close();
+    await page.context().close();
   },
 );

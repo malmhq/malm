@@ -33,7 +33,7 @@ export const useEvaluations = (organizationId: string, query: string) => {
         },
       });
       if (data === undefined) {
-        throw new Error(error?.error.message ?? 'Could not load evaluations.');
+        throw error;
       }
       return data;
     },

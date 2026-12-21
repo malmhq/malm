@@ -5,7 +5,6 @@ import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   apiOrigin,
   appOrigin,
-  password,
   startWebAppStack,
   type WebAppStack,
 } from './web-app-stack.fixture.ts';
@@ -25,27 +24,6 @@ afterAll(async () => {
   await browser?.close();
   await stack?.close();
 });
-
-/** Sign in with the Better Auth call, from the app's own origin: v0 has no sign-in form. */
-const signedInPage = async (email: string) => {
-  expect.assert(browser);
-  const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
-  await page.goto(`${appOrigin}/sign-in`);
-  const status = await page.evaluate(
-    async ({ api, email, password }) =>
-      (
-        await fetch(`${api}/api/auth/sign-in/email`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        })
-      ).status,
-    { api: apiOrigin, email, password },
-  );
-  expect(status).toBe(200);
-  return page;
-};
 
 /** Creates an evaluation through the real API with the signed-in session. */
 const createEvaluation = (page: Page, organizationId: string, name: string) =>
@@ -67,9 +45,9 @@ const createEvaluation = (page: Page, organizationId: string, name: string) =>
   );
 
 test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', async () => {
-  expect.assert(stack);
+  expect.assert(stack && browser);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email);
+  const page = await stack.signedInPage(browser, member.email);
   expect(await createEvaluation(page, member.organizationId, 'Checkout agent')).toBe(201);
   expect(await createEvaluation(page, member.organizationId, 'Billing agent')).toBe(201);
   await page.goto(`${appOrigin}/evaluations`);
@@ -99,9 +77,9 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
 });
 
 test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
-  expect.assert(stack);
+  expect.assert(stack && browser);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email);
+  const page = await stack.signedInPage(browser, member.email);
   await page.goto(`${appOrigin}/evaluations`);
   await expect
     .poll(() => page.getByText('Hill climbing your product experience for agents').count())
@@ -110,9 +88,9 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
 });
 
 test.skipIf(!dbUrl)('Load more shows the next page of evaluations', async () => {
-  expect.assert(stack);
+  expect.assert(stack && browser);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email);
+  const page = await stack.signedInPage(browser, member.email);
   // The API returns 25 evaluations per page by default.
   for (let index = 0; index < 26; index += 1) {
     expect(await createEvaluation(page, member.organizationId, `Evaluation ${String(index)}`)).toBe(

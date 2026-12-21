@@ -2,7 +2,6 @@ import {
   Button,
   CodeBlock,
   MarkdownRenderer,
-  Skeleton,
   Timeline,
   TimelineEntry,
 } from '@malmhq/design-system';
@@ -18,6 +17,8 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useMemo, useState } from 'react';
 
+import { PageLoading } from '#/components/page-container';
+import { errorMessage } from '#/lib/error-message';
 import type { components } from '#/lib/api-schema.gen';
 import { formatTime } from '#/lib/format';
 
@@ -118,16 +119,14 @@ export const TrialTrace = ({
   const retry = useCallback(() => refetch(), [refetch]);
 
   if (trace.isPending) {
-    return <Skeleton className="h-48 w-full" />;
+    return <PageLoading />;
   }
   if (trace.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center">
         <WarningCircleIcon aria-hidden className="text-muted-foreground size-6" />
         <p className="text-sm font-medium">Trace didn&apos;t load</p>
-        <p className="text-muted-foreground text-sm">
-          The trace for this trial is saved but couldn&apos;t be shown.
-        </p>
+        <p className="text-muted-foreground text-sm">{errorMessage(trace.error)}</p>
         <Button variant="secondary" size="sm" onClick={retry}>
           <ArrowClockwiseIcon aria-hidden />
           Try again

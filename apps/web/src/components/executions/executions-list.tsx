@@ -1,12 +1,14 @@
 import type { DataTableColumn } from '@malmhq/design-system';
-import { Button, buttonVariants, DataTable, Skeleton } from '@malmhq/design-system';
+import { Button, buttonVariants, DataTable } from '@malmhq/design-system';
 import { ClockIcon, XIcon } from '@phosphor-icons/react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { PageLoading } from '#/components/page-container';
 import { AgentIcons } from '#/components/agent-icons';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { ExecutionStatus } from '#/components/executions/execution-status';
+import { errorMessage } from '#/lib/error-message';
 import type { paths } from '#/lib/api-schema.gen';
 import { formatDate, formatDuration } from '#/lib/format';
 
@@ -32,6 +34,8 @@ interface Paging {
 }
 
 const root = getRouteApi('__root__');
+
+const executionParams = (execution: string) => ({ execution });
 
 const noFilters = {};
 const dayMs = 86_400_000;
@@ -78,9 +82,9 @@ const ExecutionRow = ({ item }: { item: Item }) => {
   const time = formatDuration(item.duration_ms);
   return (
     <li className="md:hidden">
-      {/* A plain anchor until D8 adds the typed /executions/$execution route. */}
-      <a
-        href={`/executions/${item.id}`}
+      <Link
+        to="/executions/$execution"
+        params={executionParams(item.id)}
         className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3"
       >
         <ExecutionStatus item={item} />
@@ -96,7 +100,7 @@ const ExecutionRow = ({ item }: { item: Item }) => {
             <span>{formatDate(item.created_at)}</span>
           </div>
         </div>
-      </a>
+      </Link>
     </li>
   );
 };
@@ -111,13 +115,14 @@ const CellLink = ({
   name?: boolean;
   children: ReactNode;
 }) => (
-  <a
-    href={`/executions/${item.id}`}
+  <Link
+    to="/executions/$execution"
+    params={executionParams(item.id)}
     className="flex h-full items-center"
     {...(name ? {} : { tabIndex: -1, 'aria-hidden': true })}
   >
     {children}
-  </a>
+  </Link>
 );
 
 const columns: DataTableColumn<Item, unknown>[] = [
@@ -256,10 +261,10 @@ const ExecutionsPage = ({
   });
 
   if (query.isPending) {
-    return <Skeleton className="m-8 h-48" />;
+    return <PageLoading />;
   }
   if (query.isError) {
-    return <p className="p-8">Could not load executions.</p>;
+    return <p role="alert">{errorMessage(query.error)}</p>;
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {

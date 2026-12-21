@@ -1,10 +1,9 @@
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   apiOrigin,
   appOrigin,
-  password,
   startWebAppStack,
   type WebAppStack,
 } from './web-app-stack.fixture.ts';
@@ -33,26 +32,10 @@ const open = async () => {
   return page;
 };
 
-/** There is no sign-in form in v0: sign in with the Better Auth call, from the app's own origin. */
-const signIn = (page: Page, email: string) =>
-  page.evaluate(
-    async ({ api, email, password }) =>
-      (
-        await fetch(`${api}/api/auth/sign-in/email`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        })
-      ).status,
-    { api: apiOrigin, email, password },
-  );
-
 test.skipIf(!dbUrl)('an invited user accepts and lands in the organization', async () => {
-  expect.assert(stack);
+  expect.assert(stack && browser);
   const invite = await stack.createInvitation();
-  const page = await open();
-  expect(await signIn(page, invite.inviteeEmail)).toBe(200);
+  const page = await stack.signedInPage(browser, invite.inviteeEmail);
   await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
   await expect.poll(() => page.getByText(invite.inviterEmail).count()).toBeGreaterThan(0);
   await expect.poll(() => page.getByText(/invited you as a Member\./).count()).toBe(1);
@@ -77,10 +60,9 @@ test.skipIf(!dbUrl)('signed out, the invitation page sends the invitee to sign i
 });
 
 test.skipIf(!dbUrl)('an unknown invitation shows that it was not found', async () => {
-  expect.assert(stack);
+  expect.assert(stack && browser);
   const invite = await stack.createInvitation();
-  const page = await open();
-  expect(await signIn(page, invite.inviteeEmail)).toBe(200);
+  const page = await stack.signedInPage(browser, invite.inviteeEmail);
   await page.goto(`${appOrigin}/accept-invitation?id=00000000-0000-4000-8000-000000000000`);
   await expect
     .poll(() => page.getByRole('heading', { name: 'Invitation not found' }).count())

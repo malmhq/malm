@@ -4,7 +4,6 @@ import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   apiOrigin,
   appOrigin,
-  password,
   startWebAppStack,
   type WebAppStack,
 } from './web-app-stack.fixture.ts';
@@ -63,24 +62,8 @@ const evaluationConfig = {
   ],
 };
 
-/** The app has no sign-in form yet: sign in with the Better Auth call, create the evaluation as the member does. */
-const signIn = (page: Page, email: string) =>
+const createEvaluation = (page: Page, organizationId: string) =>
   page.evaluate(
-    async ({ api, email, password }) =>
-      (
-        await fetch(`${api}/api/auth/sign-in/email`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        })
-      ).status,
-    { api: apiOrigin, email, password },
-  );
-
-const signInAndCreateEvaluation = async (page: Page, email: string, organizationId: string) => {
-  await signIn(page, email);
-  return page.evaluate(
     async ({ api, organizationId, config }) => {
       const response = await fetch(`${api}/v1/orgs/${organizationId}/evaluations`, {
         method: 'POST',
@@ -92,16 +75,13 @@ const signInAndCreateEvaluation = async (page: Page, email: string, organization
     },
     { api: apiOrigin, organizationId, config: evaluationConfig },
   );
-};
 
 test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', async () => {
   expect.assert(stack);
   expect.assert(browser);
   const member = await stack.createMember();
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  const page = await context.newPage();
-  await page.goto(`${appOrigin}/sign-in`);
-  const created = await signInAndCreateEvaluation(page, member.email, member.organizationId);
+  const page = await stack.signedInPage(browser, member.email);
+  const created = await createEvaluation(page, member.organizationId);
   expect(created.status, created.body).toBe(201);
   const id = /"id":"([0-9a-f-]{36})"/u.exec(created.body)?.[1];
   expect.assert(id);
@@ -133,7 +113,7 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
   ).toBe(1);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await page.getByRole('dialog', { name: 'Scenario canvas' }).waitFor({ state: 'detached' });
-  await context.close();
+  await page.context().close();
 });
 
 test.skipIf(!dbUrl)(
@@ -143,10 +123,7 @@ test.skipIf(!dbUrl)(
     expect.assert(browser);
     const member = await stack.createMember();
     const run = await stack.createFinishedExecution(member.organizationId);
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
-    const page = await context.newPage();
-    await page.goto(`${appOrigin}/sign-in`);
-    await signIn(page, member.email);
+    const page = await stack.signedInPage(browser, member.email);
     await page.goto(`${appOrigin}/evaluations/${run.evaluationId}`);
     await page.getByText(/^Last executed /u).waitFor();
     expect(
@@ -156,6 +133,6 @@ test.skipIf(!dbUrl)(
         })
         .count(),
     ).toBe(1);
-    await context.close();
+    await page.context().close();
   },
 );
