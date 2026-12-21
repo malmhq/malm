@@ -14,7 +14,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
-import { sendDecision } from '#/features/device/device-api';
+import { sendDecision, signInHref } from '#/features/device/device-api';
 import { CODE_LIFETIME_MINUTES, StatusCard } from '#/features/device/status-card';
 
 export interface ApproveProps {
@@ -35,10 +35,7 @@ export const ApproveCard = (props: ApproveProps) => {
   const { apiAddress, authClient } = router.options.context;
   const [organizationId, setOrganizationId] = useState(props.organizations[0]?.id ?? '');
   const signInAgain = useCallback(
-    () =>
-      router.navigate({
-        href: `/sign-in?${new URLSearchParams({ redirect: `/device?${new URLSearchParams({ user_code: props.code })}` })}`,
-      }),
+    () => router.navigate({ href: signInHref(props.code) }),
     [router, props.code],
   );
   const decide = useMutation({

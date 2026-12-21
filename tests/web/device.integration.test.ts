@@ -89,5 +89,11 @@ test.skipIf(!dbUrl)(
       status: token.status,
       hasToken: tokenSchema.safeParse(token.body).success,
     }).toStrictEqual({ status: 200, hasToken: true });
+
+    // An all-digit code is not parsed as a number, and no code shows the entry form.
+    await page.goto(`${appOrigin}/device?user_code=23456789`);
+    await page.getByRole('heading', { name: 'Code not valid' }).waitFor();
+    await page.goto(`${appOrigin}/device`);
+    await page.getByRole('button', { name: 'Continue' }).waitFor();
   },
 );

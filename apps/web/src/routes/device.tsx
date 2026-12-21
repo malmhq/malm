@@ -1,62 +1,59 @@
 import { MalmLogo } from '@malmhq/design-system';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { z } from 'zod';
 
 import { ApproveCard } from '#/features/device/approve-card';
-import { claimDeviceCode, listOrganizations } from '#/features/device/device-api';
+import { CodeCard } from '#/features/device/code-card';
+import { claimDeviceCode, listOrganizations, signInHref } from '#/features/device/device-api';
+import { normalizeCode } from '#/features/device/device-code';
 import { StatusCard } from '#/features/device/status-card';
 
-const searchSchema = z.object({ user_code: z.string().optional() });
-
-const normalizeCode = (value: string) => value.replaceAll(/[^a-zA-Z0-9]/g, '').toUpperCase();
-
-/** Signed out, or the session ended: sign in, then come back to `/device` with the code. */
-const signInRedirect = (code: string) =>
-  redirect({
-    href: `/sign-in?${new URLSearchParams({ redirect: `/device?${new URLSearchParams({ user_code: code })}` })}`,
-  });
-
 export const Route = createFileRoute('/device')({
-  validateSearch: searchSchema,
-  loaderDeps: ({ search }) => ({ code: normalizeCode(search.user_code ?? '') }),
-  beforeLoad: async ({ context, search }) => {
+  // The code comes from the raw query string: the router's search parser would turn "2345E678" into a number.
+  beforeLoad: async ({ context, location }) => {
+    const code = normalizeCode(new URLSearchParams(location.searchStr).get('user_code') ?? '');
     const { data: session } = await context.authClient.getSession();
     if (session === null) {
-      throw signInRedirect(normalizeCode(search.user_code ?? ''));
+      throw redirect({ href: signInHref(code) });
     }
-    return { email: session.user.email };
-  },
-  loader: async ({ context, deps }) => {
-    if (deps.code === '') {
-      return { screen: 'invalid' } as const;
+    const email = session.user.email;
+    if (code === '') {
+      return { code, email, screen: 'enterCode' } as const;
     }
-    const claim = await claimDeviceCode(context.apiAddress, deps.code);
+    const claim = await claimDeviceCode(context.apiAddress, code);
     if (claim === 'signedOut') {
-      throw signInRedirect(deps.code);
+      throw redirect({ href: signInHref(code) });
     }
     if (claim !== 'approve') {
-      return { screen: claim } as const;
+      return { code, email, screen: claim } as const;
     }
     const organizations = await listOrganizations(context.apiAddress);
-    return organizations.length === 0
-      ? ({ screen: 'noOrganization' } as const)
-      : ({ screen: 'approve', organizations } as const);
+    if (organizations === 'signedOut') {
+      throw redirect({ href: signInHref(code) });
+    }
+    if (typeof organizations === 'string') {
+      return { code, email, screen: organizations } as const;
+    }
+    if (organizations.length === 0) {
+      return { code, email, screen: 'noOrganization' } as const;
+    }
+    return { code, email, screen: 'approve', organizations } as const;
   },
+  errorComponent: () => <StatusCard screen="failed" />,
   component: () => <DevicePage />,
 });
 
 const DevicePage = () => {
-  const { email } = Route.useRouteContext();
-  const { code } = Route.useLoaderDeps();
-  const data = Route.useLoaderData();
+  const data = Route.useRouteContext();
   return (
     <main className="flex min-h-screen flex-col items-center gap-6 bg-background px-4 pt-28">
       <MalmLogo size={32} />
       {data.screen === 'approve' ? (
-        <ApproveCard code={code} email={email} organizations={data.organizations} />
-      ) : (
+        <ApproveCard code={data.code} email={data.email} organizations={data.organizations} />
+      ) : null}
+      {data.screen === 'enterCode' ? <CodeCard /> : null}
+      {data.screen !== 'approve' && data.screen !== 'enterCode' ? (
         <StatusCard screen={data.screen} />
-      )}
+      ) : null}
     </main>
   );
 };

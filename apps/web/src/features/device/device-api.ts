@@ -33,6 +33,7 @@ const organizationListSchema = z.array(z.object({ id: z.string(), name: z.string
 
 const ERROR_EXPIRED = 'expired_token';
 const ERROR_ACCESS_DENIED = 'access_denied';
+const ERROR_INVALID_REQUEST = 'invalid_request';
 const ERROR_NO_ORGANIZATION = ['ORG_NOT_SELECTED', 'ORG_MEMBERSHIP_REQUIRED'];
 
 const readJson = async (response: Response) => {
@@ -76,12 +77,24 @@ export const claimDeviceCode = async (
   return device.client_id === undefined ? 'otherAccount' : 'approve';
 };
 
-export const listOrganizations = async (apiAddress: string): Promise<DeviceOrganization[]> => {
+export const listOrganizations = async (
+  apiAddress: string,
+): Promise<DeviceOrganization[] | 'signedOut' | DeviceScreen> => {
   const response = await fetch(`${apiAddress}/api/auth/organization/list`, {
     credentials: 'include',
   });
-  return response.ok ? organizationListSchema.parse(await readJson(response)) : [];
+  if (response.status === HTTP_UNAUTHORIZED) {
+    return 'signedOut';
+  }
+  if (response.status === HTTP_TOO_MANY_REQUESTS) {
+    return 'rateLimited';
+  }
+  return response.ok ? organizationListSchema.parse(await readJson(response)) : 'failed';
 };
+
+/** Where `/device` sends a signed-out user: sign-in, then back here with the code kept. */
+export const signInHref = (code: string) =>
+  `/sign-in?${new URLSearchParams({ redirect: `/device?${new URLSearchParams({ user_code: code })}` })}`;
 
 const decisionScreen = async (response: Response, decision: DeviceDecision) => {
   if (response.ok) {
@@ -96,6 +109,9 @@ const decisionScreen = async (response: Response, decision: DeviceDecision) => {
   }
   if (error === ERROR_ACCESS_DENIED) {
     return 'otherAccount';
+  }
+  if (error === ERROR_INVALID_REQUEST) {
+    return 'invalid';
   }
   if (error !== undefined && ERROR_NO_ORGANIZATION.some((item) => item === error)) {
     return 'noOrganization';
