@@ -29,7 +29,7 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   expect.assert(stack);
   expect.assert(browser);
   const member = await stack.createMember();
-  await stack.seedExecution(member.organizationId, 'Checkout flow');
+  const run = await stack.createFinishedExecution(member.organizationId);
   const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   await page.goto(`${appOrigin}/`);
   const statuses = await page.evaluate(
@@ -49,6 +49,7 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   );
   expect(statuses).toStrictEqual([200]);
   await page.goto(`${appOrigin}/executions`);
-  await expect.poll(() => page.getByText('Checkout flow').count()).toBe(1);
-  await expect.poll(() => page.getByText('Queued').count()).toBe(1);
+  const row = page.getByRole('link', { name: /Inventory MCP/ });
+  await expect.poll(() => row.count()).toBe(1);
+  expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);
 });
