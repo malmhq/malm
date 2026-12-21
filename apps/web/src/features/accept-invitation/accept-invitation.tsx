@@ -1,8 +1,8 @@
 import { Button } from '@malmhq/design-system';
 import { useCallback, useState } from 'react';
 
-import { AuthCard, AuthPage } from '#/components/auth-page';
-import { SignedInAs } from '#/components/signed-in-as';
+import { AuthCard, AuthPage } from '#/components/auth/auth-page';
+import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { createAuthClient } from '#/lib/auth-client';
 import { CreateAccount } from '#/features/accept-invitation/create-account';
 import type { InvitationState } from '#/features/accept-invitation/load-invitation';

@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { AuthPage } from '#/components/auth-page';
+import { AuthPage } from '#/components/auth/auth-page';
 import { ApproveCard } from '#/features/device/approve-card';
 import { CodeCard } from '#/features/device/code-card';
 import { claimDeviceCode, listOrganizations, signInHref } from '#/features/device/device-api';

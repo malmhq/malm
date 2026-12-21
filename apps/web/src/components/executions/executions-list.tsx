@@ -3,8 +3,8 @@ import { Button, buttonVariants, DataTable, Skeleton } from '@malmhq/design-syst
 import { getRouteApi, Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import type { ExecutionListItem } from '#/components/execution-status';
-import { ExecutionStatus } from '#/components/execution-status';
+import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { ExecutionStatus } from '#/components/executions/execution-status';
 import type { paths } from '#/lib/api-schema.gen';
 import { formatDate, formatDuration } from '#/lib/format';
 

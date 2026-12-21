@@ -2,7 +2,7 @@ import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { AuthCard, AuthPage } from '#/components/auth-page';
+import { AuthCard, AuthPage } from '#/components/auth/auth-page';
 
 const MIN_PASSWORD_LENGTH = 8;
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { ExecutionsList } from '#/components/executions-list';
+import { ExecutionsList } from '#/components/executions/executions-list';
 
 const noFilters = {};
 
