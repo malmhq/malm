@@ -205,20 +205,34 @@ const rateLimitRules = {
  */
 const withDomainRule = (
   hooks: BetterAuthOptions['databaseHooks'],
-  signUpOpen: boolean,
-  joinOrganization: ReturnType<typeof joinDomainOrganization>,
+  rules: {
+    signUpOpen: boolean;
+    joinOrganization: ReturnType<typeof joinDomainOrganization>;
+    cliTokens: ReturnType<typeof createCliTokens>;
+  },
 ): BetterAuthOptions['databaseHooks'] => ({
   ...hooks,
   user: {
+    update: {
+      ...hooks?.user?.update,
+      // Better Auth 1.7.29 revokeUnprovenAccountAccess (db/revoke-unproven-account-access.mjs) calls
+      // updateUser(id, { emailVerified: true }) only after atomicVerifyOTP accepted the code and only
+      // for a user whose emailVerified was false. It deletes accounts and sessions but not CLI logins.
+      after: async (updated, context) => {
+        if (context?.path === '/sign-in/email-otp' && updated.emailVerified) {
+          await rules.cliTokens.revokeUser(updated.id);
+        }
+      },
+    },
     create: {
       ...hooks?.user?.create,
       after: async (created, context) => {
         if (
-          signUpOpen &&
+          rules.signUpOpen &&
           created.emailVerified &&
           (context?.path === '/sign-in/email-otp' || isProviderRequest(context?.path))
         ) {
-          await joinOrganization(created);
+          await rules.joinOrganization(created);
         }
       },
     },
@@ -295,7 +309,11 @@ export const builtInAuthConfig = ({
       fields: { lastRequest: 'last_request' },
       customRules: rateLimitRules,
     },
-    databaseHooks: withDomainRule(social.databaseHooks, signUpOpen, joinOrganization),
+    databaseHooks: withDomainRule(social.databaseHooks, {
+      signUpOpen,
+      joinOrganization,
+      cliTokens,
+    }),
     hooks: authHooks(database),
     plugins: [
       organizationPlugin(database, linkOrganization, invitations.send),
