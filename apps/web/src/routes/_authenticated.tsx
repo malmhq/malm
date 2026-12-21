@@ -1,5 +1,5 @@
 import { createFileRoute, getRouteApi, Outlet, redirect } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { AppNavigation } from '#/components/app-navigation';
 import { resolveActiveOrganization } from '#/lib/active-organization';
@@ -9,10 +9,12 @@ const routeApi = getRouteApi('/_authenticated');
 const AuthenticatedLayout = () => {
   const { authClient, queryClient, organizationName, userEmail } = routeApi.useRouteContext();
   const navigate = routeApi.useNavigate();
+  const [signOutError, setSignOutError] = useState<string>();
   const signOut = useCallback(async () => {
     const { error } = await authClient.signOut();
     if (error) {
-      throw new Error(error.message);
+      setSignOutError(error.message ?? 'Could not sign out.');
+      return;
     }
     queryClient.clear();
     await navigate({ to: '/sign-in' });
@@ -25,6 +27,7 @@ const AuthenticatedLayout = () => {
         onSignOut={signOut}
       />
       <main className="bg-background min-w-0 flex-1 md:m-2 md:ml-0 md:rounded-xl">
+        {signOutError === undefined ? null : <p role="alert">{signOutError}</p>}
         <Outlet />
       </main>
     </div>

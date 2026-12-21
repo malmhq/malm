@@ -48,6 +48,9 @@ test.skipIf(!dbUrl)(
     expect(await signInTo('https://evil.test/v1/orgs/x/reports/y')).toBe(
       `${appOrigin}/evaluations`,
     );
+    for (const redirect of ['//evil.test/x', '/\\evil.test/x']) {
+      expect(await signInTo(redirect)).toBe(`${appOrigin}/evaluations`);
+    }
     expect(await signInTo(`${apiOrigin}/v1/orgs/x/reports/y`)).toBe(
       `${apiOrigin}/v1/orgs/x/reports/y`,
     );

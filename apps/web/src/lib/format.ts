@@ -6,6 +6,8 @@ export const formatDate = (iso: string) =>
     minute: '2-digit',
   });
 
+export const formatTime = (iso: string) => new Date(iso).toLocaleTimeString();
+
 export const formatDuration = (ms: number | null) => {
   if (ms === null) {
     return null;

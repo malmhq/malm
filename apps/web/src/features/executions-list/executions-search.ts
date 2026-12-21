@@ -12,11 +12,20 @@ const statuses = [
   'unknown',
 ] as const;
 
+// The API's date rule; a bad bookmark drops the value instead of failing the list.
+const isoDate = z.iso.datetime({ precision: 3 });
+
 /** The executions list filters, as URL search params. D7b adds the controls that set them. */
-export const executionsSearchSchema = z.object({
-  status: z.exactOptional(z.enum(statuses)),
-  agent: z.exactOptional(z.string()),
-  scenario: z.exactOptional(z.string()),
-  created_after: z.exactOptional(z.string()),
-  created_before: z.exactOptional(z.string()),
-});
+export const executionsSearchSchema = z
+  .object({
+    status: z.exactOptional(z.enum(statuses)),
+    agent: z.exactOptional(z.string()),
+    scenario: z.exactOptional(z.string()),
+    created_after: isoDate.optional().catch(undefined),
+    created_before: isoDate.optional().catch(undefined),
+  })
+  .transform(({ created_after, created_before, ...rest }) => ({
+    ...rest,
+    ...(created_after === undefined ? {} : { created_after }),
+    ...(created_before === undefined ? {} : { created_before }),
+  }));
