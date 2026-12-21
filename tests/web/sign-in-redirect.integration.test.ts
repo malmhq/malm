@@ -48,11 +48,13 @@ test.skipIf(!dbUrl)(
     expect(await signInTo('https://evil.test/v1/orgs/x/reports/y')).toBe(
       `${appOrigin}/evaluations`,
     );
-    for (const redirect of ['//evil.test/x', '/\\evil.test/x']) {
-      expect(await signInTo(redirect)).toBe(`${appOrigin}/evaluations`);
-    }
+    expect(await signInTo('//evil.test/x')).toBe(`${appOrigin}/evaluations`);
+    expect(await signInTo('/\\evil.test/x')).toBe(`${appOrigin}/evaluations`);
+    // The code-send rate limit is 3 per minute per address; wait for the window to reset.
+    await new Promise((resolve) => setTimeout(resolve, 61_000));
     expect(await signInTo(`${apiOrigin}/v1/orgs/x/reports/y`)).toBe(
       `${apiOrigin}/v1/orgs/x/reports/y`,
     );
   },
+  120_000,
 );
