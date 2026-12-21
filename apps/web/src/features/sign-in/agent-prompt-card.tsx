@@ -2,7 +2,7 @@ import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 
-const agentPrompt =
+export const agentPrompt =
   'Onboard me onto Malm: fetch https://malmhq.com/onboarding.md and follow it. If you can run commands, use curl so you get the text verbatim.';
 
 export const AgentPromptCard = () => {
