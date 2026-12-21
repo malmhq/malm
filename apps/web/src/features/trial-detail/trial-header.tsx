@@ -48,7 +48,20 @@ const StepButton = ({
   );
 };
 
-export const TrialHeader = ({
+export const TrialHeader = ({ trial }: { trial: ResultTrial }) => (
+  <PageHeader
+    backTo="/executions"
+    backLabel="Executions"
+    status={<StatusMark status={marks[trial.result]} size={20} />}
+    title={trial.scenario_id}
+  >
+    <HeaderChip>{trial.model}</HeaderChip>
+    <HeaderChip>{`Repetition ${String(trial.repetition)}`}</HeaderChip>
+  </PageHeader>
+);
+
+/** Previous and next trial around "Trial N of M" with the open trial's result mark. */
+export const TrialSwitcher = ({
   executionId,
   trial,
   trials,
@@ -59,25 +72,16 @@ export const TrialHeader = ({
 }) => {
   const index = trials.findIndex((item) => item.trial_id === trial.trial_id);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <PageHeader
-        backTo="/executions"
-        backLabel="Executions"
-        status={<StatusMark status={marks[trial.result]} size={20} />}
-        title={trial.scenario_id}
-      >
-        <HeaderChip>{trial.model}</HeaderChip>
-        <HeaderChip>{`Repetition ${String(trial.repetition)}`}</HeaderChip>
-      </PageHeader>
-      <div className="flex items-center gap-2">
-        <StepButton executionId={executionId} target={trials[index - 1]} label="Previous trial">
-          <CaretLeft />
-        </StepButton>
-        <span>{`Trial ${String(index + 1)} of ${String(trials.length)}`}</span>
-        <StepButton executionId={executionId} target={trials[index + 1]} label="Next trial">
-          <CaretRight />
-        </StepButton>
-      </div>
+    <div className="flex items-center justify-between gap-2">
+      <StepButton executionId={executionId} target={trials[index - 1]} label="Previous trial">
+        <CaretLeft />
+      </StepButton>
+      <StatusMark status={marks[trial.result]} size={16}>
+        <span className="text-sm font-medium">{`Trial ${String(index + 1)} of ${String(trials.length)}`}</span>
+      </StatusMark>
+      <StepButton executionId={executionId} target={trials[index + 1]} label="Next trial">
+        <CaretRight />
+      </StepButton>
     </div>
   );
 };
