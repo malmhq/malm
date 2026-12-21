@@ -52,6 +52,12 @@ jobs:
         run: pnpm --filter @malm/web run --if-present check:api
       - name: Lint
         run: pnpm --filter @malm/web run --if-present lint
+      - name: Unused code
+        run: pnpm lint:unused
+      - name: Structure
+        run: pnpm lint:structure
+      - name: Architecture
+        run: pnpm lint:architecture
       - name: Build
         run: pnpm --filter @malm/web... build
       - name: Unit tests

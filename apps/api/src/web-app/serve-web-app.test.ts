@@ -29,15 +29,20 @@ test('serves the web app for page routes and leaves API paths to the API', async
     await pool.$client.end();
   });
   const get = async (url: string) => {
-    const { statusCode, body } = await publicApi.inject({ url });
-    return { statusCode, body };
+    const { statusCode, body, headers } = await publicApi.inject({ url });
+    return { statusCode, body, headers };
   };
-  expect(await get('/assets/app.js')).toStrictEqual({ statusCode: 200, body: 'console.log(1)' });
-  expect(await get('/evaluations/1/trace')).toStrictEqual({
-    statusCode: 200,
-    body: '<div id="root"></div>',
-  });
-  expect(await get('/config.json')).toStrictEqual({ statusCode: 200, body: '{}' });
+  const framing = {
+    'x-frame-options': 'DENY',
+    'content-security-policy': "frame-ancestors 'none'",
+    'x-content-type-options': 'nosniff',
+  };
+  for (const url of ['/assets/app.js', '/evaluations/1/trace']) {
+    expect((await get(url)).headers).toMatchObject(framing);
+  }
+  expect((await get('/assets/app.js')).body).toBe('console.log(1)');
+  expect((await get('/evaluations/1/trace')).body).toBe('<div id="root"></div>');
+  expect((await get('/config.json')).body).toBe('{}');
   expect((await get('/assets/missing.js')).statusCode).toBe(404);
   const unknown = await get('/v1/unknown');
   expect(unknown.statusCode).toBe(404);

@@ -3,7 +3,7 @@
   "plugins": ["react-perf"],
   "settings": {
     "shadcn": {
-      "ui": "@themalmicompany/design-system",
+      "ui": "@malmhq/design-system",
       "mergeFunctions": ["navigationMenuTriggerStyle"],
       "note": "Use design-system tokens and public component variants."
     }
