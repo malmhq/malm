@@ -1,31 +1,16 @@
-import { StatusMark } from '@malmhq/design-system';
-import type { AggregateStatus } from '@malmhq/design-system';
 import { Clock, Terminal, TreeStructure } from '@phosphor-icons/react';
 
+import { ExecutionStatus } from '#/components/execution-status';
+import type { ExecutionListItem } from '#/components/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
-import type { components } from '#/lib/api-schema.gen';
-
-type Execution = components['schemas']['executionList']['items'][number];
+import { formatDate } from '#/lib/format';
 
 const agentNames: Record<string, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
 };
-
-const verdictStatus: Record<NonNullable<Execution['verdict']>, AggregateStatus> = {
-  passed: 'passed',
-  failed: 'failed',
-  incomplete: 'mixed',
-};
-
-const timeFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-});
 
 const leadingV = /^v/u;
 
@@ -53,7 +38,7 @@ export const EvaluationHeader = ({
   lastExecution,
 }: {
   evaluation: Evaluation;
-  lastExecution: Execution | null;
+  lastExecution: ExecutionListItem | null;
 }) => {
   const agents = [
     ...new Set(evaluation.config.agents.trials.map(({ kind }) => agentNames[kind] ?? kind)),
@@ -63,16 +48,7 @@ export const EvaluationHeader = ({
     <PageHeader
       backHref="/evaluations"
       backLabel="Evaluations"
-      status={
-        lastExecution === null ? null : (
-          <StatusMark
-            label={lastExecution.status}
-            status={
-              lastExecution.verdict === null ? 'unavailable' : verdictStatus[lastExecution.verdict]
-            }
-          />
-        )
-      }
+      status={lastExecution === null ? null : <ExecutionStatus item={lastExecution} />}
       title={evaluation.name}
     >
       <HeaderChip>{agents.join(', ')}</HeaderChip>
@@ -82,7 +58,7 @@ export const EvaluationHeader = ({
       </HeaderChip>
       {lastExecution === null ? null : (
         <HeaderChip icon={<Clock />}>
-          Last executed {timeFormat.format(new Date(lastExecution.created_at))}
+          Last executed {formatDate(lastExecution.created_at)}
         </HeaderChip>
       )}
     </PageHeader>
