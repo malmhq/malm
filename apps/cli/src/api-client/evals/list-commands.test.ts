@@ -143,6 +143,12 @@ test.each([
     ['--created-before', '2026-12-05T00:00:00.000Z'],
     { created_before: '2026-12-05T00:00:00.000Z' },
   ],
+  [['--created-after', '2026-12-01T00:00:00Z'], { created_after: '2026-12-01T00:00:00.000Z' }],
+  [['--created-after', '2026-12-01'], { created_after: '2026-12-01T00:00:00.000Z' }],
+  [
+    ['--created-before', '2026-12-05T10:00:00+02:00'],
+    { created_before: '2026-12-05T08:00:00.000Z' },
+  ],
 ])('execution list %j reaches the request query', async (flags, expected) => {
   api.request.mockResolvedValue({ items: [], next_cursor: null });
   await run(['execution', 'list', ...flags]);

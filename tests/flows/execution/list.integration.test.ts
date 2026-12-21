@@ -62,6 +62,21 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     });
   });
 
+  test('a finished execution whose trial ended unknown counts it as done', async () => {
+    const lost = id(23);
+    await suite.insertExecution({
+      execution: lost,
+      request: id(123),
+      status: 'unknown',
+      queuedAttempt: true,
+    });
+    await suite.admin.execute(
+      sql`UPDATE malm.attempts SET status='unknown' WHERE execution_id=${lost}::uuid`,
+    );
+    const item = (await list()).items.find(({ id: found }) => found === lost);
+    expect(item).toMatchObject({ status: 'unknown', trials_total: 1, trials_done: 1 });
+  });
+
   test.each([
     { query: 'status=running', expected: [running] },
     { query: 'status=queued', expected: [queued] },
