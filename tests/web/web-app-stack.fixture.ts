@@ -164,7 +164,11 @@ export const startWebAppStack = async () => {
     const organization = await builtInAuth.auth.api.createOrganization({
       body: { name: `Web ${id}`, slug: `web-${id}`, userId: user.id },
     });
-    return { email: user.email, organizationId: organization.id };
+    return {
+      email: user.email,
+      organizationId: organization.id,
+      organizationName: organization.name,
+    };
   };
 
   return {

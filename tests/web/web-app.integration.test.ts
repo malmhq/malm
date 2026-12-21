@@ -75,9 +75,29 @@ test.skipIf(!dbUrl)(
     const page = await open();
     expect(await signIn(page, member.email)).toBe(200);
     await page.goto(`${appOrigin}/`);
-    await expect.poll(() => page.getByRole('heading', { name: 'Malm' }).count()).toBe(1);
+    await page.waitForURL(`${appOrigin}/evaluations`);
     expect(await listExecutions(page, member.organizationId)).toStrictEqual({ status: 200 });
     const cookies = await page.context().cookies(apiOrigin);
     expect(cookies.map((cookie) => cookie.domain)).toStrictEqual(['api.malm-web.test']);
   },
 );
+
+test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', async () => {
+  expect.assert(stack);
+  const member = await stack.createMember();
+  const page = await open();
+  expect(await signIn(page, member.email)).toBe(200);
+  await page.goto(`${appOrigin}/`);
+  await page.waitForURL(`${appOrigin}/evaluations`);
+  await expect.poll(() => page.getByRole('heading', { name: 'Evaluations' }).count()).toBe(1);
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  await expect.poll(() => navigation.getByText('Evaluations').count()).toBe(1);
+  await expect
+    .poll(() =>
+      page.getByText(member.organizationName, { exact: true }).filter({ visible: true }).count(),
+    )
+    .toBe(1);
+  await expect.poll(() => page.getByText(member.email, { exact: true }).count()).toBe(1);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.waitForURL(`${appOrigin}/sign-in`);
+});
