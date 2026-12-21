@@ -1,8 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
+import { jsonObjectSchema } from '@malm/contracts';
 import { executionListSchema, executionSchema } from '@malm/eval-contracts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
-import { config, id, org, other, otherKey, useActionsSuite } from './actions.fixture.ts';
+import { printError } from '../../../apps/cli/src/presentation.ts';
+import { createCli } from '../../../apps/cli/src/cli.ts';
+import { apiKey, config, id, org, other, otherKey, useActionsSuite } from './actions.fixture.ts';
 
 describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
   const suite = useActionsSuite();
@@ -62,19 +65,46 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     });
   });
 
-  test('a finished execution whose trial ended unknown counts it as done', async () => {
-    const lost = id(23);
-    await suite.insertExecution({
-      execution: lost,
-      request: id(123),
-      status: 'unknown',
-      queuedAttempt: true,
-    });
-    await suite.admin.execute(
-      sql`UPDATE malm.attempts SET status='unknown' WHERE execution_id=${lost}::uuid`,
+  let origin: string | undefined;
+  const cli = async (...argv: string[]) => {
+    origin ??= await suite.listen();
+    vi.stubEnv('MALM_API_ORIGIN', origin);
+    vi.stubEnv('MALM_API_KEY', apiKey);
+    vi.stubGlobal('MALM_CLI_VERSION', 'fixture');
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation(
+      (chunk: string | Uint8Array) => (out.push(String(chunk)), true),
     );
-    const item = (await list()).items.find(({ id: found }) => found === lost);
-    expect(item).toMatchObject({ status: 'unknown', trials_total: 1, trials_done: 1 });
+    try {
+      await createCli('/unused').parseAsync(['--json', 'execution', 'list', ...argv], {
+        from: 'user',
+      });
+    } catch (error) {
+      printError(error instanceof Error ? error : new Error('failed'), 'json');
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      process.exitCode = undefined;
+    }
+    return jsonObjectSchema.parse(JSON.parse(out.join('').trim().split('\n').at(-1) ?? ''));
+  };
+
+  test.each([
+    { flag: '--created-after', value: '2026-11-02T00:00:00Z' },
+    { flag: '--created-after', value: '2026-11-02' },
+    { flag: '--created-after', value: '2026-11-02T02:00:00+02:00' },
+  ])('the CLI $flag $value filters like the millisecond UTC form', async ({ flag, value }) => {
+    const output = await cli(flag, value);
+    expect(output['ok']).toBe(true);
+    expect(output['data']).toMatchObject({
+      items: [{ id: cancelled }, { id: running }],
+    });
+  });
+
+  test('the CLI refuses a bad time before any request', async () => {
+    const output = await cli('--created-after', 'yesterday');
+    expect(output['error']).toMatchObject({ code: 'EXECUTION_OPTIONS_INVALID' });
   });
 
   test.each([
@@ -118,5 +148,20 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     const response = await suite.get(`/v1/orgs/${org}/executions/${queued}`);
     expect(response.statusCode, response.body).toBe(200);
     expect(executionSchema.parse(response.json()).id).toBe(queued);
+  });
+
+  test('a finished execution whose trial ended unknown counts it as done', async () => {
+    const lost = id(23);
+    await suite.insertExecution({
+      execution: lost,
+      request: id(123),
+      status: 'unknown',
+      queuedAttempt: true,
+    });
+    await suite.admin.execute(
+      sql`UPDATE malm.attempts SET status='unknown' WHERE execution_id=${lost}::uuid`,
+    );
+    const item = (await list()).items.find(({ id: found }) => found === lost);
+    expect(item).toMatchObject({ status: 'unknown', trials_total: 1, trials_done: 1 });
   });
 });
