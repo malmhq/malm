@@ -75,6 +75,34 @@ const sessionPrincipal = (
   return session.verify(new Headers({ cookie: request.headers.cookie ?? '' }), orgId);
 };
 
+/**
+ * A public run read with a session cookie is the member's own read. A cookie that does not
+ * verify for this organization (signed out, expired, not a member) leaves the read public.
+ */
+const publicRunPrincipal = async (
+  request: FastifyRequest,
+  session: Parameters<typeof authenticateRequests>[1]['session'],
+  context: RequestContext,
+) => {
+  const { access } = routeAccessSchema.parse(request.routeOptions.config);
+  if (
+    !session ||
+    access !== 'public_run' ||
+    request.headers.authorization ||
+    !request.headers.cookie
+  ) {
+    return;
+  }
+  await sessionPrincipal(request, session).then(
+    (principal) => context.principals.set(request, principal),
+    (error: unknown) => {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+    },
+  );
+};
+
 /** Verify the credential on every public request whose route requires one. */
 export const authenticateRequests = (
   publicApi: FastifyInstance,
@@ -97,6 +125,7 @@ export const authenticateRequests = (
     }
     if (needsNoCredential(request)) {
       reply.header('Cache-Control', 'no-store');
+      await publicRunPrincipal(request, verifiers.session, context);
       return;
     }
     // A request with an Authorization header keeps the bearer path; a cookie alone is the session login.
