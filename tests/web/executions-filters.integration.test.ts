@@ -58,6 +58,7 @@ test.skipIf(!dbUrl)('search tokens and the time range narrow the executions list
   await search.fill('status:completed agent:gemini');
   await search.press('Enter');
   await expect.poll(() => row.count()).toBe(0);
+  await page.getByText('No executions match “status:completed agent:gemini”.').waitFor();
 
   await search.fill('status:completed');
   await search.press('Enter');
