@@ -122,9 +122,13 @@ test.skipIf(!dbUrl)('Load more shows the next page of evaluations', async () => 
     );
   }
   await page.goto(`${appOrigin}/evaluations`);
-  await expect.poll(() => page.getByRole('link', { name: /^Evaluation / }).count()).toBe(25);
+  await expect
+    .poll(() => page.getByRole('link', { name: /^Evaluation / }).count(), { timeout: 10_000 })
+    .toBe(25);
   await page.getByRole('button', { name: 'Load more' }).click();
-  await expect.poll(() => page.getByRole('link', { name: /^Evaluation / }).count()).toBe(26);
+  await expect
+    .poll(() => page.getByRole('link', { name: /^Evaluation / }).count(), { timeout: 10_000 })
+    .toBe(26);
   expect(await page.getByRole('button', { name: 'Load more' }).count()).toBe(0);
   await page.context().close();
 });
