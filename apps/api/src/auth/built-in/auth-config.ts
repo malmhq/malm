@@ -1,5 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth';
-import { bearer, organization } from 'better-auth/plugins';
+import { bearer, emailOTP, organization } from 'better-auth/plugins';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { newId } from '@malm/contracts';
@@ -133,6 +133,58 @@ const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
   trustedOrigins: [new URL(baseUrl).origin, ...(webAppOrigin ? [webAppOrigin] : [])],
 });
 
+/**
+ * Email one-time-code sign-in, only with a mail server. The plugin's other routes (verify email,
+ * reset password, change email) stay off. Defaults relied on, from the Better Auth email-otp docs
+ * and 1.7.29 types: `expiresIn` "Expiry time of the OTP in seconds, @default 300 (5 minutes)";
+ * `allowedAttempts` "Allowed attempts for the OTP code, @default 3"; `otpLength` 6; rate limit
+ * "window: 60, max: 3" on `/sign-in/email-otp` and `/email-otp/send-verification-otp`. The code is
+ * stored per email, so a code for one email cannot sign in another.
+ */
+const signInCodeLifetimeSeconds = 300;
+const signInCodePlugin = (mail: Mailer) =>
+  emailOTP({
+    // An email with no account gets no code and no account: sign-in only.
+    disableSignUp: true,
+    expiresIn: signInCodeLifetimeSeconds,
+    sendVerificationOTP: async ({ email, otp, type }) => {
+      if (type === 'sign-in') {
+        await mail.signInCode({ to: email, code: otp, lifetimeSeconds: signInCodeLifetimeSeconds });
+      }
+    },
+  });
+
+const signInCodeDisabledPaths = [
+  '/email-otp/check-verification-otp',
+  '/email-otp/verify-email',
+  '/email-otp/request-password-reset',
+  '/email-otp/reset-password',
+  '/forget-password/email-otp',
+  '/email-otp/request-email-change',
+  '/email-otp/change-email',
+];
+
+// The plugin's own exchange and approval endpoints mint a session token and
+// take no organization; `cli.ts` replaces them with org-bound CLI tokens.
+// The api-key plugin's HTTP routes are off too: key management is CLI-only,
+// through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
+// list, get, delete or update a key over HTTP. The server-side
+// `auth.api.createApiKey` still runs for the product API.
+// Organization deletion is off too: every tenant row cascades from the
+// organization, so no session may delete one over HTTP.
+const authDisabledPaths = (mail: Mailer | undefined) => [
+  '/device/token',
+  '/device/approve',
+  '/device/deny',
+  '/organization/delete',
+  '/api-key/create',
+  '/api-key/list',
+  '/api-key/get',
+  '/api-key/delete',
+  '/api-key/update',
+  ...(mail ? signInCodeDisabledPaths : []),
+];
+
 const rateLimitRules = {
   '/sign-in/email': { window: 60, max: 30 },
   // Open sign-up lets any new user send mail from the server's address.
@@ -161,25 +213,7 @@ export const builtInAuthConfig = ({
     telemetry: { enabled: false },
     ...errorHandling,
     ...webAppAuthOptions(options),
-    // The plugin's own exchange and approval endpoints mint a session token and
-    // take no organization; `cli.ts` replaces them with org-bound CLI tokens.
-    // The api-key plugin's HTTP routes are off too: key management is CLI-only,
-    // through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
-    // list, get, delete or update a key over HTTP. The server-side
-    // `auth.api.createApiKey` still runs for the product API.
-    // Organization deletion is off too: every tenant row cascades from the
-    // organization, so no session may delete one over HTTP.
-    disabledPaths: [
-      '/device/token',
-      '/device/approve',
-      '/device/deny',
-      '/organization/delete',
-      '/api-key/create',
-      '/api-key/list',
-      '/api-key/get',
-      '/api-key/delete',
-      '/api-key/update',
-    ],
+    disabledPaths: authDisabledPaths(options.mail),
     database: drizzleAdapter(database, { provider: 'pg', schema: authTables }),
     emailAndPassword: {
       enabled: true,
@@ -236,6 +270,7 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
+      ...(options.mail ? [signInCodePlugin(options.mail)] : []),
       ...(options.social?.signUpOpen && hasProviders
         ? [selfServeOrganization({ database, linkOrganization })]
         : []),

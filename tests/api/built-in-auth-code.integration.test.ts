@@ -1,0 +1,105 @@
+import { afterAll, expect, test } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
+import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
+import { dbUrl } from '../support/disposable-postgres.fixture.ts';
+import { signedInSchema } from './built-in-auth.schema.ts';
+import {
+  useBuiltInAuthServer,
+  suffix,
+  fixture,
+  signUpAs,
+  pageRequest,
+  resetRateLimits,
+} from './built-in-auth.fixture.ts';
+
+const smtp = await startFakeSmtp();
+useBuiltInAuthServer({
+  mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
+});
+afterAll(() => smtp.close());
+
+const requestCode = async (email: string) => {
+  await resetRateLimits();
+  smtp.received.length = 0;
+  const response = await pageRequest('/api/auth/email-otp/send-verification-otp', {
+    method: 'POST',
+    body: { email, type: 'sign-in' },
+  });
+  return {
+    status: response.status,
+    code: /sign-in code is (\d{6})/u.exec(smtp.received[0]?.text ?? '')?.[1],
+  };
+};
+
+const signInWith = async (email: string, otp: string) => {
+  await resetRateLimits();
+  return pageRequest('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp } });
+};
+
+test.skipIf(!dbUrl)(
+  'a code from the mail server signs in once, and only for its own email',
+  async () => {
+    const email = `code-a-${suffix}@example.test`;
+    const other = `code-b-${suffix}@example.test`;
+    await signUpAs(email, 'code-a');
+    await signUpAs(other, 'code-b');
+    const issued = await requestCode(email);
+    expect(issued.status).toBe(200);
+    expect(smtp.received.map((mail) => mail.to)).toStrictEqual([[email]]);
+    expect(smtp.received[0]?.subject).toBe('Your Malm sign-in code');
+    expect(smtp.received[0]?.text).toContain('expires in 5 minutes');
+    expect(issued.code).toMatch(/^\d{6}$/u);
+    const code = issued.code ?? '';
+
+    expect((await signInWith(other, code)).status).toBe(400);
+    const signedIn = await signInWith(email, code);
+    expect({
+      status: signedIn.status,
+      user: signedInSchema.parse(signedIn.body).user.email,
+    }).toStrictEqual({
+      status: 200,
+      user: email,
+    });
+    expect((await signInWith(email, code)).status).toBe(400);
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'a code stops working after three wrong tries and after it expires',
+  async () => {
+    const { db } = fixture();
+    const email = `code-limit-${suffix}@example.test`;
+    await signUpAs(email, 'code-limit');
+    const { code } = await requestCode(email);
+    expect.assert(code);
+    const wrong = code === '000000' ? '111111' : '000000';
+    await resetRateLimits();
+    const tries = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      tries.push((await signInWith(email, wrong)).status);
+    }
+    expect(tries).toStrictEqual([400, 400, 400]);
+    expect((await signInWith(email, code)).status).toBe(403);
+
+    const expired = await requestCode(email);
+    await db.execute(
+      sql`UPDATE auth.verification SET expires_at = now() - interval '1 minute' WHERE identifier LIKE ${`%${email}%`}`,
+    );
+    await resetRateLimits();
+    expect((await signInWith(email, expired.code ?? '')).status).toBe(400);
+  },
+);
+
+test.skipIf(!dbUrl)('an email with no account gets no code and no account', async () => {
+  const { db } = fixture();
+  const email = `code-nobody-${suffix}@example.test`;
+  const issued = await requestCode(email);
+  expect({ code: issued.code, sent: smtp.received.length }).toStrictEqual({
+    code: undefined,
+    sent: 0,
+  });
+  expect((await signInWith(email, '123456')).status).toBe(400);
+  const rows = await db.execute(sql`SELECT 1 FROM auth."user" WHERE email = ${email}`);
+  expect(rows.rows).toStrictEqual([]);
+});
