@@ -9,6 +9,7 @@
     "./biome-plugins/no-browser-dialogs.grit",
     "./biome-plugins/no-arbitrary-tailwind-values.grit",
     "./biome-plugins/no-reflect.grit",
+    "./biome-plugins/no-includes.grit",
     "./biome-plugins/no-copy-separators.grit",
     "./biome-plugins/no-inline-schema-values.grit",
     "./biome-plugins/use-oklch-colors.grit",
