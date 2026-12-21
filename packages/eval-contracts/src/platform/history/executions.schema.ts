@@ -12,6 +12,7 @@ export const executionCursorSchema = z
   .object({ created_at: z.iso.datetime({ precision: 3 }), id: resourceIdSchema })
   .strict();
 export const executionListQuerySchema = evaluationListQuerySchema
+  .omit({ q: true })
   .extend({
     evaluation_id: resourceIdSchema.optional(),
     status: executionStatusSchema.optional(),
