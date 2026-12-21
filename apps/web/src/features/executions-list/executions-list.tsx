@@ -45,7 +45,7 @@ const ExecutionRow = ({ item }: { item: Item }) => (
     {/* A plain anchor until D8 adds the typed /executions/$executionId route. */}
     <a
       href={`/executions/${item.id}`}
-      className="flex flex-wrap items-center justify-between gap-2 border-b p-4 hover:bg-muted"
+      className="hover:bg-muted flex flex-wrap items-center justify-between gap-2 border-b p-4"
     >
       <div>
         <div className="font-medium">
@@ -86,7 +86,7 @@ const ExecutionsPage = ({ cursor }: { cursor?: string }) => {
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {
-    return <p className="p-8 text-muted-foreground">No executions found.</p>;
+    return <p className="text-muted-foreground p-8">No executions found.</p>;
   }
   return (
     <>
