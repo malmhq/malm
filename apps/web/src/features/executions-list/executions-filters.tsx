@@ -1,11 +1,4 @@
-import {
-  CommandInput,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@malmhq/design-system';
+import { CommandInput, OptionSelect } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
 import type { FormEvent } from 'react';
 import { useCallback } from 'react';
@@ -22,6 +15,7 @@ const ranges = [
   { value: '7', label: 'Past 7 days', days: 7 },
   { value: '30', label: 'Past 30 days', days: 30 },
 ] as const;
+const rangeOptions = ranges.map(({ value, label }) => ({ value, label }));
 const whitespace = /\s+/u;
 const tokenPattern = /^(?<key>status|agent|scenario):(?<value>.{1,120})$/u;
 
@@ -80,7 +74,10 @@ export const ExecutionsFilters = () => {
       navigate({
         search: executionsSearchSchema.parse(
           days > 0
-            ? { ...rest, created_after: new Date(Date.now() - days * dayMs).toISOString() }
+            ? {
+                ...rest,
+                created_after: new Date(Date.now() - days * dayMs).toISOString(),
+              }
             : rest,
         ),
         replace: true,
@@ -91,28 +88,24 @@ export const ExecutionsFilters = () => {
   const query = showQuery(search);
 
   return (
-    <search className="flex items-center gap-2 pb-4 md:gap-3">
-      <form className="flex-1" onSubmit={submit}>
+    <search className="flex items-center gap-2 md:gap-3">
+      <form className="bg-muted flex-1 rounded-md" onSubmit={submit}>
         <CommandInput
           aria-label="Search or filter"
           defaultValue={query}
           name="query"
-          placeholder="Search or filter, e.g. agent:codex scenario:login"
+          placeholder="Search or filter"
           mode="search"
+          variant="plain"
         />
       </form>
-      <Select onValueChange={changeRange} value={rangeOf(search.created_after)}>
-        <SelectTrigger aria-label="Time range" className="w-36">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {ranges.map((range) => (
-            <SelectItem key={range.value} value={range.value}>
-              {range.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <OptionSelect
+        ariaLabel="Time range"
+        value={rangeOf(search.created_after)}
+        onValueChange={changeRange}
+        options={rangeOptions}
+        variant="subtle"
+      />
     </search>
   );
 };

@@ -1,5 +1,6 @@
 import type { AggregateStatus } from '@malmhq/design-system';
 import { StatusMark } from '@malmhq/design-system';
+import { CircleNotchIcon, ClockIcon } from '@phosphor-icons/react';
 
 import type { components } from '#/lib/api-schema.gen';
 
@@ -12,7 +13,13 @@ const markFor = (verdict: ExecutionListItem['verdict']): AggregateStatus => {
   return verdict ?? 'unavailable';
 };
 
-/** The status mark of an execution: its verdict once there is one, else the unavailable mark. */
-export const ExecutionStatus = ({ item }: { item: ExecutionListItem }) => (
-  <StatusMark status={markFor(item.verdict)} size={20} />
-);
+/** The status mark of an execution: queued and running show a clock and a ring until there is a verdict. */
+export const ExecutionStatus = ({ item }: { item: ExecutionListItem }) => {
+  if (item.verdict === null && item.status === 'queued') {
+    return <ClockIcon aria-label="Queued" className="text-muted-foreground size-5" />;
+  }
+  if (item.verdict === null && item.status === 'running') {
+    return <CircleNotchIcon aria-label="Running" className="text-muted-foreground size-5" />;
+  }
+  return <StatusMark status={markFor(item.verdict)} size={20} />;
+};
