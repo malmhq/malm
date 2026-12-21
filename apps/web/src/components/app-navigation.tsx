@@ -123,7 +123,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
       </header>
       {isOpen ? (
         <div className="bg-background fixed inset-0 z-50 flex flex-col md:hidden">
-          <div className="flex h-26 items-center justify-between pr-2 pl-4">
+          <div className="flex h-14 items-center justify-between pr-2 pl-4">
             <Brand organizationName={props.organizationName} />
             {toggleButton}
           </div>
