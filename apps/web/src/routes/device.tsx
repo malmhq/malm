@@ -1,6 +1,6 @@
-import { MalmLogo } from '@malmhq/design-system';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
+import { AuthPage } from '#/components/auth-page';
 import { ApproveCard } from '#/features/device/approve-card';
 import { CodeCard } from '#/features/device/code-card';
 import { claimDeviceCode, listOrganizations, signInHref } from '#/features/device/device-api';
@@ -47,8 +47,7 @@ export const Route = createFileRoute('/device')({
 const DevicePage = () => {
   const data = Route.useRouteContext();
   return (
-    <main className="bg-background flex min-h-screen flex-col items-center gap-6 px-4 pt-28">
-      <MalmLogo size={32} />
+    <AuthPage>
       {data.screen === 'approve' ? (
         <ApproveCard code={data.code} email={data.email} organizations={data.organizations} />
       ) : null}
@@ -56,6 +55,6 @@ const DevicePage = () => {
       {data.screen !== 'approve' && data.screen !== 'enterCode' ? (
         <StatusCard screen={data.screen} />
       ) : null}
-    </main>
+    </AuthPage>
   );
 };

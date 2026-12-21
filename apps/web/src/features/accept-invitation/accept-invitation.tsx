@@ -1,6 +1,7 @@
-import { Button, Card, CardContent, CardHeader, MalmLogo } from '@malmhq/design-system';
+import { Button } from '@malmhq/design-system';
 import { useCallback, useState } from 'react';
 
+import { AuthCard, AuthPage } from '#/components/auth-page';
 import type { createAuthClient } from '#/lib/auth-client';
 import type { InvitationState } from '#/features/accept-invitation/load-invitation';
 
@@ -12,23 +13,14 @@ const Shell = ({
   children,
 }: {
   title: string;
-  description?: string;
+  description?: string | undefined;
   children: React.ReactNode;
 }) => (
-  <main className="bg-background flex min-h-screen flex-col items-center gap-6 p-8 pt-28">
-    <MalmLogo />
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <h1 className="text-2xl">{title}</h1>
-        {description === undefined ? null : (
-          <p className="text-muted-foreground text-sm">{description}</p>
-        )}
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-6">{children}</div>
-      </CardContent>
-    </Card>
-  </main>
+  <AuthPage>
+    <AuthCard title={title} description={description}>
+      {children}
+    </AuthCard>
+  </AuthPage>
 );
 
 const SignOutButton = ({
