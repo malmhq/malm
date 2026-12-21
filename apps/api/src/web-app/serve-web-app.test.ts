@@ -33,7 +33,7 @@ test('serves the web app for page routes and leaves API paths to the API', async
     return { statusCode, body };
   };
   expect(await get('/assets/app.js')).toStrictEqual({ statusCode: 200, body: 'console.log(1)' });
-  expect(await get('/runs/1/trace')).toStrictEqual({
+  expect(await get('/evaluations/1/trace')).toStrictEqual({
     statusCode: 200,
     body: '<div id="root"></div>',
   });
