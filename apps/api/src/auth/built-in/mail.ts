@@ -15,6 +15,7 @@ export type Mailer = {
     link: string;
   }) => Promise<boolean>;
   reset: (input: { to: string; link: string }) => Promise<boolean>;
+  signInCode: (input: { to: string; code: string; lifetimeSeconds: number }) => Promise<boolean>;
 };
 
 const entities: Record<string, string> = {
@@ -39,12 +40,12 @@ type Message = {
   subject: string;
   intro: string;
   outro: string;
-  link: string;
-  action: string;
+  /** The sign-in code email has no link; the code is in the intro. */
+  link?: { url: string; action: string };
 };
 
-const html = ({ intro, outro, link, action }: Message) =>
-  `<p>${escapeHtml(intro)}</p><p><a href="${escapeHtml(link)}">${escapeHtml(action)}</a></p><p>${escapeHtml(link)}</p><p>${escapeHtml(outro)}</p>`;
+const html = ({ intro, outro, link }: Message) =>
+  `<p>${escapeHtml(intro)}</p>${link ? `<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.action)}</a></p><p>${escapeHtml(link.url)}</p>` : ''}<p>${escapeHtml(outro)}</p>`;
 
 /**
  * Port 465 is implicit TLS. Every other port must upgrade with STARTTLS, so the
@@ -77,7 +78,7 @@ export const createMailer = (
         from: settings.from,
         to: message.to,
         subject: message.subject,
-        text: `${message.intro}\n\n${message.action}: ${message.link}\n\n${message.outro}\n`,
+        text: `${message.intro}\n\n${message.link ? `${message.link.action}: ${message.link.url}\n\n` : ''}${message.outro}\n`,
         html: html(message),
       });
       return true;
@@ -93,8 +94,7 @@ export const createMailer = (
         subject: `${oneLine(inviter)} invited you to ${oneLine(organization)} on Malm`,
         intro: `${oneLine(inviter)} invited you to join ${oneLine(organization)} on Malm.`,
         outro: `The link expires in ${lifetime(invitationLifetimeSeconds)}. If you did not expect this, ignore this email.`,
-        link,
-        action: 'Accept the invitation',
+        link: { url: link, action: 'Accept the invitation' },
       }),
     reset: ({ to, link }) =>
       deliver({
@@ -102,8 +102,14 @@ export const createMailer = (
         subject: 'Reset your Malm password',
         intro: 'Someone asked to reset your Malm password.',
         outro: `The link expires in ${lifetime(resetTokenLifetimeSeconds)} and works once. If it was not you, ignore this email.`,
-        link,
-        action: 'Reset your password',
+        link: { url: link, action: 'Reset your password' },
+      }),
+    signInCode: ({ to, code, lifetimeSeconds }) =>
+      deliver({
+        to,
+        subject: 'Your Malm sign-in code',
+        intro: `Your Malm sign-in code is ${code}.`,
+        outro: `The code expires in ${String(lifetimeSeconds / 60)} minutes and works once. If it was not you, ignore this email.`,
       }),
   };
 };

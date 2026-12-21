@@ -102,9 +102,8 @@ export const account = auth.table(
 export const verification = auth.table(
   'verification',
   {
-    id: uuid('id')
-      .default(sql`uuidv7()`)
-      .primaryKey(),
+    // Better Auth writes non-UUID ids here (single-use locks) unless `generateId` is "uuid".
+    id: text('id').primaryKey(),
     identifier: text('identifier').notNull(),
     value: text('value').notNull(),
     expires_at: timestamp('expires_at', { withTimezone: true, precision: 3 }).notNull(),
