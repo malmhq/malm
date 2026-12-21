@@ -1,13 +1,14 @@
 // Port of Biome's noApproximativeNumericConstant (oxlint JS plugin).
-const CONSTANTS = ['E', 'LN10', 'LN2', 'LOG10E', 'LOG2E', 'PI', 'SQRT1_2', 'SQRT2'];
+import { defineRule } from '@oxlint/plugins';
+const CONSTANTS = ['E', 'LN10', 'LN2', 'LOG10E', 'LOG2E', 'PI', 'SQRT1_2', 'SQRT2'] as const;
 
-function approximated(raw) {
-  const match = /^\d*\.(\d{3,})$/u.exec(raw.replaceAll('_', ''));
-  if (!match) {
+function approximated(raw: string) {
+  const digits = /^\d*\.(\d{3,})$/u.exec(raw.replaceAll('_', ''))?.[1];
+  if (!digits) {
     return undefined;
   }
   const value = Number(raw.replaceAll('_', ''));
-  const scale = 10 ** match[1].length;
+  const scale = 10 ** digits.length;
   return CONSTANTS.find((name) => {
     const scaled = Math[name] * scale;
     return (
@@ -17,7 +18,7 @@ function approximated(raw) {
   });
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -26,7 +27,7 @@ export default {
   create(context) {
     return {
       Literal(node) {
-        if (typeof node.value !== 'number') {
+        if (typeof node.value !== 'number' || node.raw === null) {
           return;
         }
         const name = approximated(node.raw);
@@ -36,4 +37,4 @@ export default {
       },
     };
   },
-};
+});

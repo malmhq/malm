@@ -1,28 +1,32 @@
 // Port of Biome's noUselessContinue (oxlint JS plugin).
-const LOOPS = new Set([
-  'ForStatement',
-  'ForInStatement',
-  'ForOfStatement',
-  'WhileStatement',
-  'DoWhileStatement',
-]);
-
-function isUseless(node) {
-  let current = node;
-  for (let parent = node.parent; parent; current = parent, parent = parent.parent) {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+function isUseless(node: ESTree.ContinueStatement) {
+  let current: ESTree.Node = node;
+  for (
+    let parent: ESTree.Node | null = node.parent;
+    parent;
+    current = parent, parent = parent.parent
+  ) {
     if (parent.type === 'BlockStatement') {
       if (parent.body.at(-1) !== current) {
         return false;
       }
     } else if (parent.type === 'IfStatement') {
-      if (parent.test === current) {
+      // `current` is a child of `parent`, so this means it is the test.
+      if (parent.consequent !== current && parent.alternate !== current) {
         return false;
       }
     } else if (parent.type === 'TryStatement') {
       if (parent.finalizer === current) {
         return false;
       }
-    } else if (LOOPS.has(parent.type)) {
+    } else if (
+      parent.type === 'ForStatement' ||
+      parent.type === 'ForInStatement' ||
+      parent.type === 'ForOfStatement' ||
+      parent.type === 'WhileStatement' ||
+      parent.type === 'DoWhileStatement'
+    ) {
       if (parent.body !== current) {
         return false;
       }
@@ -39,7 +43,7 @@ function isUseless(node) {
   return false;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -54,4 +58,4 @@ export default {
       },
     };
   },
-};
+});

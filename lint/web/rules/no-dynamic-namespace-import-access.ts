@@ -1,5 +1,6 @@
 // Port of Biome's noDynamicNamespaceImportAccess (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -26,4 +27,4 @@ export default {
       },
     };
   },
-};
+});

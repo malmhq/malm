@@ -44,7 +44,12 @@ const testFiles = [
 ];
 // Generated data, not hand-written code.
 const generatedTypeScriptFiles: string[] = [];
-const sizeLimit = (max: number) => ['error', { max, skipBlankLines: true, skipComments: true }];
+const sizeLimit = (
+  max: number,
+): ['error', { max: number; skipBlankLines: boolean; skipComments: boolean }] => [
+  'error',
+  { max, skipBlankLines: true, skipComments: true },
+];
 
 const restrictedTypePredicate = {
   selector:

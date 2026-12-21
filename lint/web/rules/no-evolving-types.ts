@@ -1,5 +1,6 @@
 // Port of Biome's noEvolvingTypes (oxlint JS plugin).
-function evolves(init) {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+function evolves(init: ESTree.Expression | null) {
   if (!init) {
     return true;
   }
@@ -9,7 +10,7 @@ function evolves(init) {
   return init.type === 'ArrayExpression' && init.elements.length === 0;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -28,9 +29,10 @@ export default {
         if (node.id.type !== 'Identifier' || node.id.typeAnnotation) {
           return;
         }
+        const loop = declaration.parent;
         if (
-          ['ForInStatement', 'ForOfStatement'].includes(declaration.parent.type) &&
-          declaration.parent.left === declaration
+          (loop?.type === 'ForInStatement' || loop?.type === 'ForOfStatement') &&
+          loop.left === declaration
         ) {
           return;
         }
@@ -40,4 +42,4 @@ export default {
       },
     };
   },
-};
+});

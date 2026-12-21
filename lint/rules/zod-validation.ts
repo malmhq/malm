@@ -1,5 +1,6 @@
 // Project-specific lint rule (ESLint rule API, run by oxlint as a JS plugin).
-export default {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -9,16 +10,16 @@ export default {
     },
   },
   create(context) {
-    const isRuntimeValue = (type) =>
+    const isRuntimeValue = (type: ESTree.TSType | undefined) =>
       type?.type === 'TSUnknownKeyword' ||
       (type?.type === 'TSTypeReference' &&
         type.typeName.type === 'Identifier' &&
         type.typeName.name === 'RuntimeValue');
-    const isUntrustedParameter = (node) => {
-      if (node.type !== 'Identifier') {
+    const isUntrustedParameter = (node: ESTree.Node | undefined) => {
+      if (node?.type !== 'Identifier') {
         return false;
       }
-      let parent = node.parent;
+      let parent: ESTree.Node | null = node.parent;
       while (parent) {
         if (
           (parent.type === 'ArrowFunctionExpression' ||
@@ -37,8 +38,8 @@ export default {
       }
       return false;
     };
-    const reportIfUntrusted = (node) => {
-      if (isUntrustedParameter(node)) {
+    const reportIfUntrusted = (node: ESTree.Node | undefined) => {
+      if (node && isUntrustedParameter(node)) {
         context.report({ node, messageId: 'validation' });
       }
     };
@@ -67,4 +68,4 @@ export default {
       },
     };
   },
-};
+});

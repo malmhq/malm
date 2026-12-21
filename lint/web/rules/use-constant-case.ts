@@ -1,8 +1,14 @@
 // Web app rule (oxlint JS plugin). Biome's useNamingConvention as apps/web configured it for
 // constants files: module-level const names and object literal member names are CONSTANT_CASE.
+import { defineRule, type ESTree } from '@oxlint/plugins';
 const constantCase = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
 
-const declaredNames = (pattern) => {
+type Name =
+  ESTree.BindingIdentifier | Extract<ESTree.PropertyKey, { type: 'Identifier' | 'Literal' }>;
+
+const declaredNames = (
+  pattern: ESTree.BindingPattern | ESTree.BindingRestElement | null,
+): ESTree.BindingIdentifier[] => {
   switch (pattern?.type) {
     case 'Identifier':
       return [pattern];
@@ -21,14 +27,14 @@ const declaredNames = (pattern) => {
   }
 };
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
     messages: { constantCase: 'This name should be in CONSTANT_CASE.' },
   },
   create(context) {
-    const check = (node) => {
+    const check = (node: Name) => {
       const name = node.type === 'Literal' ? String(node.value) : node.name;
       if (!constantCase.test(name)) {
         context.report({ node, messageId: 'constantCase' });
@@ -36,15 +42,16 @@ export default {
     };
     return {
       "Program > VariableDeclaration[kind='const'] > VariableDeclarator, Program > ExportNamedDeclaration > VariableDeclaration[kind='const'] > VariableDeclarator"(
-        node,
+        node: ESTree.VariableDeclarator,
       ) {
         declaredNames(node.id).forEach(check);
       },
-      'ObjectExpression > Property'(node) {
-        if (!node.computed && (node.key.type === 'Identifier' || node.key.type === 'Literal')) {
-          check(node.key);
+      'ObjectExpression > Property'(node: ESTree.ObjectProperty | ESTree.ObjectMethodProperty) {
+        const { key } = node;
+        if (!node.computed && (key.type === 'Identifier' || key.type === 'Literal')) {
+          check(key);
         }
       },
     };
   },
-};
+});

@@ -1,5 +1,6 @@
 // Port of Biome's noMisrefactoredShorthandAssign (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -23,4 +24,4 @@ export default {
       },
     };
   },
-};
+});

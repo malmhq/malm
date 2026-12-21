@@ -1,5 +1,6 @@
 // Port of Biome's useImageSize (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -20,4 +21,4 @@ export default {
       },
     };
   },
-};
+});

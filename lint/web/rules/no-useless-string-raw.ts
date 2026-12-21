@@ -1,5 +1,6 @@
 // Port of Biome's noUselessStringRaw (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -27,4 +28,4 @@ export default {
       },
     };
   },
-};
+});

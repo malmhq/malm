@@ -1,5 +1,6 @@
 // Project-specific lint rule (ESLint rule API, run by oxlint as a JS plugin).
-export default {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -8,8 +9,8 @@ export default {
     },
   },
   create(context) {
-    const zodNamespaces = new Set();
-    const isZodCall = (node) =>
+    const zodNamespaces = new Set<string>();
+    const isZodCall = (node: ESTree.Node) =>
       node.type === 'CallExpression' &&
       node.callee.type === 'MemberExpression' &&
       !node.callee.computed &&
@@ -17,8 +18,8 @@ export default {
       zodNamespaces.has(node.callee.object.name) &&
       node.callee.property.type === 'Identifier' &&
       !['fromJSONSchema', 'toJSONSchema'].includes(node.callee.property.name);
-    const hasZodCallAncestor = (node) => {
-      let parent = node.parent;
+    const hasZodCallAncestor = (node: ESTree.CallExpression) => {
+      let parent: ESTree.Node | null = node.parent;
       while (parent) {
         if (isZodCall(parent)) {
           return true;
@@ -36,7 +37,9 @@ export default {
         for (const specifier of node.specifiers) {
           if (
             (specifier.type === 'ImportNamespaceSpecifier' ||
-              (specifier.type === 'ImportSpecifier' && specifier.imported.name === 'z')) &&
+              (specifier.type === 'ImportSpecifier' &&
+                specifier.imported.type === 'Identifier' &&
+                specifier.imported.name === 'z')) &&
             specifier.local.name
           ) {
             zodNamespaces.add(specifier.local.name);
@@ -50,4 +53,4 @@ export default {
       },
     };
   },
-};
+});

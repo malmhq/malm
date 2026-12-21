@@ -1,13 +1,10 @@
 // Web app rule (oxlint JS plugin). Port of Biome's noComponentHookFactories: components and hooks
 // defined inside another function are new types on every call, so React drops their state.
+import { defineRule, type ESTree } from '@oxlint/plugins';
 const componentOrHook = /^(?:[A-Z]|use[A-Z0-9])/u;
-const functionTypes = new Set([
-  'FunctionDeclaration',
-  'FunctionExpression',
-  'ArrowFunctionExpression',
-]);
+type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
-const definedName = (node) => {
+const definedName = (node: FunctionNode) => {
   if (node.type === 'FunctionDeclaration') {
     return node.id?.name;
   }
@@ -18,12 +15,16 @@ const definedName = (node) => {
 };
 
 // A higher-order component takes a component, so the factory itself is the intended pattern.
-const takesComponent = (node) =>
+const takesComponent = (node: FunctionNode) =>
   node.params.some((param) => param.type === 'Identifier' && /^[A-Z]/u.test(param.name));
 
-const enclosingFactory = (node) => {
-  for (let current = node.parent; current; current = current.parent) {
-    if (functionTypes.has(current.type)) {
+const enclosingFactory = (node: FunctionNode) => {
+  for (let current: ESTree.Node | null = node.parent; current; current = current.parent) {
+    if (
+      current.type === 'FunctionDeclaration' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'ArrowFunctionExpression'
+    ) {
       const name = definedName(current);
       return name !== undefined && componentOrHook.test(name) ? undefined : current;
     }
@@ -31,7 +32,7 @@ const enclosingFactory = (node) => {
   return undefined;
 };
 
-export default {
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -41,7 +42,7 @@ export default {
     },
   },
   create(context) {
-    const check = (node) => {
+    const check = (node: FunctionNode) => {
       const name = definedName(node);
       if (name === undefined || !componentOrHook.test(name)) {
         return;
@@ -57,4 +58,4 @@ export default {
       ArrowFunctionExpression: check,
     };
   },
-};
+});

@@ -1,12 +1,14 @@
 // Port of Biome's noSvgWithoutTitle (oxlint JS plugin).
-function attribute(node, name) {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+function attribute(node: ESTree.JSXOpeningElement, name: string) {
   return node.attributes.find(
-    (a) => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' && a.name.name === name,
+    (a): a is ESTree.JSXAttribute =>
+      a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' && a.name.name === name,
   );
 }
 
 // Returns the attribute's static string value, true for a bare attribute, or undefined when unknown.
-function staticValue(attr) {
+function staticValue(attr: ESTree.JSXAttribute) {
   if (!attr.value) {
     return true;
   }
@@ -19,15 +21,15 @@ function staticValue(attr) {
       return String(expression.value);
     }
     if (expression.type === 'TemplateLiteral' && expression.expressions.length === 0) {
-      return expression.quasis[0].value.cooked;
+      return expression.quasis[0]?.value.cooked;
     }
   }
   return undefined;
 }
 
-function hasTitle(element) {
+function hasTitle(element: ESTree.JSXElement) {
   const title = element.children.find(
-    (c) =>
+    (c): c is ESTree.JSXElement =>
       c.type === 'JSXElement' &&
       c.openingElement.name.type === 'JSXIdentifier' &&
       c.openingElement.name.name === 'title',
@@ -35,7 +37,7 @@ function hasTitle(element) {
   return title !== undefined && title.children.length > 0;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -75,4 +77,4 @@ export default {
       },
     };
   },
-};
+});

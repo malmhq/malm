@@ -1,10 +1,13 @@
 // Port of Biome's useStaticResponseMethods (oxlint JS plugin).
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+import { defineRule, type ESTree } from '@oxlint/plugins';
+const REDIRECT_STATUSES = new Set<unknown>([301, 302, 303, 307, 308]);
 
-function isJsonStringify(node) {
+function isJsonStringify(node: ESTree.Argument) {
+  if (node.type !== 'CallExpression') {
+    return false;
+  }
   const { callee } = node;
   return (
-    node.type === 'CallExpression' &&
     node.arguments.length === 1 &&
     callee.type === 'MemberExpression' &&
     !callee.computed &&
@@ -14,18 +17,26 @@ function isJsonStringify(node) {
   );
 }
 
-function propertyName(property) {
+function propertyName(property: ESTree.ObjectPropertyKind) {
   if (property.type !== 'Property' || property.computed) {
     return undefined;
   }
-  return property.key.type === 'Identifier' ? property.key.name : property.key.value;
+  if (property.key.type === 'Identifier') {
+    return property.key.name;
+  }
+  return property.key.type === 'Literal' ? property.key.value : undefined;
 }
 
-function isRedirect(body, init) {
+function isRedirect(body: ESTree.Argument, init: ESTree.Argument | undefined) {
   if (body.type !== 'Literal' || body.raw !== 'null' || init?.type !== 'ObjectExpression') {
     return false;
   }
-  const props = new Map(init.properties.map((p) => [propertyName(p), p.value]));
+  const props = new Map(
+    init.properties.map((p): [unknown, ESTree.Node | undefined] => [
+      propertyName(p),
+      p.type === 'Property' ? p.value : undefined,
+    ]),
+  );
   if (props.size !== 2 || props.has(undefined)) {
     return false;
   }
@@ -38,7 +49,10 @@ function isRedirect(body, init) {
     return false;
   }
   const [location] = headers.properties;
-  if (String(propertyName(location)).toLowerCase() !== 'location') {
+  if (
+    location?.type !== 'Property' ||
+    String(propertyName(location)).toLowerCase() !== 'location'
+  ) {
     return false;
   }
   const url = location.value;
@@ -49,7 +63,7 @@ function isRedirect(body, init) {
   );
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -73,4 +87,4 @@ export default {
       },
     };
   },
-};
+});

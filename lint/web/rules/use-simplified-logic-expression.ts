@@ -1,14 +1,15 @@
 // Port of Biome's useSimplifiedLogicExpression (oxlint JS plugin).
-function isBoolean(node, value) {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+function isBoolean(node: ESTree.Expression, value: boolean) {
   return node.type === 'Literal' && node.value === value;
 }
 
-function isNegation(node) {
+function isNegation(node: ESTree.Node) {
   return node.type === 'UnaryExpression' && node.operator === '!';
 }
 
 // Only the truthiness of the result matters: a condition, the operand of `!`, or a logical operand there.
-function inBooleanContext(node) {
+function inBooleanContext(node: ESTree.Node): boolean {
   const { parent } = node;
   if (!parent) {
     return false;
@@ -17,13 +18,11 @@ function inBooleanContext(node) {
     return true;
   }
   if (
-    [
-      'IfStatement',
-      'WhileStatement',
-      'DoWhileStatement',
-      'ForStatement',
-      'ConditionalExpression',
-    ].includes(parent.type)
+    parent.type === 'IfStatement' ||
+    parent.type === 'WhileStatement' ||
+    parent.type === 'DoWhileStatement' ||
+    parent.type === 'ForStatement' ||
+    parent.type === 'ConditionalExpression'
   ) {
     return parent.test === node;
   }
@@ -33,7 +32,7 @@ function inBooleanContext(node) {
   return false;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -59,4 +58,4 @@ export default {
       },
     };
   },
-};
+});

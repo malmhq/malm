@@ -1,5 +1,6 @@
 // Project-specific lint rule (ESLint rule API, run by oxlint as a JS plugin).
-export default {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -9,7 +10,7 @@ export default {
     },
   },
   create(context) {
-    const isZodInfer = (type) =>
+    const isZodInfer = (type: ESTree.TSType) =>
       type.type === 'TSTypeReference' &&
       type.typeName.type === 'TSQualifiedName' &&
       type.typeName.left.type === 'Identifier' &&
@@ -27,4 +28,4 @@ export default {
       },
     };
   },
-};
+});

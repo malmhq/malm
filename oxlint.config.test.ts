@@ -138,7 +138,7 @@ test('Zod strict preset rejects z.any() and legacy z.string().uuid()', async () 
 });
 
 test('report renderers reject includes classification but allow array membership and UI search', async () => {
-  const sources = [
+  const sources: [file: string, source: string][] = [
     ['render-trace.ts', "const message = 'text'; message.includes('<environment_context>');"],
     ['render-trace.ts', "const message = 'text'; message['includes']('marker');"],
     ['render-trace.ts', "['user', 'system'].includes('user');"],
@@ -203,7 +203,7 @@ test('JavaScript source files are rejected everywhere outside generated output',
 });
 
 test('boundary schemas infer data types while internal code can use ordinary types', async () => {
-  const sources = [
+  const sources: [file: string, source: string][] = [
     [
       'agent-target.schema.ts',
       "import { z } from 'zod'; const agentTargetSchema = z.enum(['codex']); type AgentTarget = z.infer<typeof agentTargetSchema>;",
@@ -232,7 +232,7 @@ test('boundary schemas infer data types while internal code can use ordinary typ
 });
 
 test('Zod schemas stay in schema files and validate untrusted input', async () => {
-  const sources = [
+  const sources: [file: string, source: string][] = [
     [
       'agent-target.schema.ts',
       "import { z } from 'zod'; export const agentTargetSchema = z.enum(['codex']);",
@@ -271,7 +271,7 @@ test('Zod schemas stay in schema files and validate untrusted input', async () =
 });
 
 test('type-only imports, z.infer, and non-reflective property access are required', async () => {
-  const sources = [
+  const sources: [file: string, source: string][] = [
     [
       'agent-target.schema.ts',
       "import { z } from 'zod'; type AgentTarget = z.output<typeof agentTargetSchema>; const agentTargetSchema = z.enum(['codex']);",

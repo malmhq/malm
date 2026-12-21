@@ -1,7 +1,11 @@
 // Port of Biome's noStringCaseMismatch (oxlint JS plugin).
-const CASES = { toUpperCase: (s) => s.toUpperCase(), toLowerCase: (s) => s.toLowerCase() };
+import { defineRule, type ESTree } from '@oxlint/plugins';
+const CASES = {
+  toUpperCase: (s: string) => s.toUpperCase(),
+  toLowerCase: (s: string) => s.toLowerCase(),
+};
 
-function caseMethod(node) {
+function caseMethod(node: ESTree.Node) {
   if (node.type !== 'CallExpression' || node.arguments.length !== 0) {
     return undefined;
   }
@@ -9,20 +13,21 @@ function caseMethod(node) {
   if (callee.type !== 'MemberExpression' || callee.computed) {
     return undefined;
   }
-  return Object.hasOwn(CASES, callee.property.name) ? callee.property.name : undefined;
+  const { name } = callee.property;
+  return name === 'toUpperCase' || name === 'toLowerCase' ? name : undefined;
 }
 
-function stringValue(node) {
+function stringValue(node: ESTree.Node) {
   if (node.type === 'Literal' && typeof node.value === 'string') {
     return node.value;
   }
   if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis[0].value.cooked;
+    return node.quasis[0]?.value.cooked;
   }
   return undefined;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -32,9 +37,9 @@ export default {
     },
   },
   create(context) {
-    function check(method, valueNode) {
+    function check(method: keyof typeof CASES | undefined, valueNode: ESTree.Node) {
       const value = stringValue(valueNode);
-      if (method && value !== undefined && CASES[method](value) !== value) {
+      if (method && typeof value === 'string' && CASES[method](value) !== value) {
         context.report({ node: valueNode, messageId: 'mismatch' });
       }
     }
@@ -56,4 +61,4 @@ export default {
       },
     };
   },
-};
+});

@@ -3,14 +3,16 @@
 // TypeScript resolver the ESLint config used is injected here instead.
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import { rules } from 'eslint-plugin-import-x';
+import type { Context } from '@oxlint/plugins';
 
 const settings = {
   'import-x/resolver-next': [createTypeScriptImportResolver({ project: './tsconfig.base.json' })],
 };
 
-const withResolver = (rule) => ({
+const withResolver = (rule: (typeof rules)['no-unresolved' | 'no-extraneous-dependencies']) => ({
   ...rule,
-  create: (context) => rule.create(Object.create(context, { settings: { value: settings } })),
+  create: (context: Context) =>
+    rule.create(Object.create(context, { settings: { value: settings } })),
 });
 
 export default {

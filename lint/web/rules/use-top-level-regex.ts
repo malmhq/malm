@@ -1,7 +1,8 @@
 // Port of Biome's useTopLevelRegex (oxlint JS plugin).
+import { defineRule, type ESTree } from '@oxlint/plugins';
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -13,10 +14,10 @@ export default {
   create(context) {
     return {
       'Literal[regex]'(node) {
-        if (/[gy]/u.test(node.regex.flags)) {
+        if (!('regex' in node) || /[gy]/u.test(node.regex.flags)) {
           return;
         }
-        for (let parent = node.parent; parent; parent = parent.parent) {
+        for (let parent: ESTree.Node | null = node.parent; parent; parent = parent.parent) {
           if (FUNCTIONS.has(parent.type)) {
             context.report({ node, messageId: 'topLevel' });
             return;
@@ -25,4 +26,4 @@ export default {
       },
     };
   },
-};
+});

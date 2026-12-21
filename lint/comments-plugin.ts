@@ -3,11 +3,12 @@
 // oxlint rejects negative columns, so the reports start at column 0 instead. The directive rules are on
 // the no-restricted-disable list, so no directive can switch them off.
 import plugin from '@eslint-community/eslint-plugin-eslint-comments';
+import type { Context, Diagnostic, LineColumn } from '@oxlint/plugins';
 
-const atLineStart = (position) =>
+const atLineStart = <Position extends LineColumn | null | undefined>(position: Position) =>
   position && position.column < 0 ? { ...position, column: 0 } : position;
 
-const clampedReport = (descriptor) =>
+const clampedReport = (descriptor: Diagnostic): Diagnostic =>
   descriptor.loc && 'start' in descriptor.loc
     ? {
         ...descriptor,
@@ -22,10 +23,12 @@ export default {
       name,
       {
         ...rule,
-        create: (context) =>
+        create: (context: Context) =>
           rule.create(
             Object.create(context, {
-              report: { value: (descriptor) => context.report(clampedReport(descriptor)) },
+              report: {
+                value: (descriptor: Diagnostic) => context.report(clampedReport(descriptor)),
+              },
             }),
           ),
       },

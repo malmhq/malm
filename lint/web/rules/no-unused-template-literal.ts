@@ -1,5 +1,6 @@
 // Port of Biome's noUnusedTemplateLiteral (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -14,10 +15,11 @@ export default {
         if (node.expressions.length > 0 || node.parent.type === 'TaggedTemplateExpression') {
           return;
         }
-        if (!/[\n\r'"]/u.test(node.quasis[0].value.raw)) {
+        const [quasi] = node.quasis;
+        if (quasi && !/[\n\r'"]/u.test(quasi.value.raw)) {
           context.report({ node, messageId: 'unused' });
         }
       },
     };
   },
-};
+});

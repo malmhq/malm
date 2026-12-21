@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxlint';
 import core from 'ultracite/oxlint/core';
 import react from 'ultracite/oxlint/react';
-import { biomeRules } from '../../lint/web/biome-rules.ts';
+import { biomeRules } from '../../lint/web/biome-equivalents.ts';
 
 const separatorMessage =
   'Do not use em-dash or middle-dot separators in copy. Rewrite the sentence.';
@@ -100,7 +100,6 @@ export default defineConfig({
   jsPlugins: [
     '@shadcn/lint',
     '../../lint/web/plugin.ts',
-    '../../lint/web/biome-plugin.ts',
     '../../lint/import-plugin.ts',
     '../../lint/eslint-core.ts',
     { name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
@@ -239,7 +238,10 @@ export default defineConfig({
           },
         ],
         'malm-web/use-constant-case': 'error',
-        'biome/use-naming-convention': ['error', { skip: ['globalConst', 'objectLiteralMember'] }],
+        'malm-web/use-naming-convention': [
+          'error',
+          { skip: ['globalConst', 'objectLiteralMember'] },
+        ],
       },
     },
     {

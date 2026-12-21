@@ -1,18 +1,23 @@
 // Port of Biome's useNamingConvention (oxlint JS plugin).
 // Default conventions only, with Biome's defaults `strictCase: true` and `requireAscii: true`.
 // Option `skip`: declaration kinds whose default check is off, among `globalConst` and `objectLiteralMember`.
+import { defineRule } from '@oxlint/plugins';
+import type { ESTree } from '@oxlint/plugins';
 const LOOSE = { camelCase: /^[a-z][a-zA-Z0-9]*$/u, PascalCase: /^[A-Z][a-zA-Z0-9]*$/u };
 const CASES = {
-  camelCase: (name) => LOOSE.camelCase.test(name) && !/[A-Z]{2}/u.test(name),
-  PascalCase: (name) => LOOSE.PascalCase.test(name) && !/[A-Z]{2}/u.test(name),
-  CONSTANT_CASE: (name) => /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u.test(name),
-  UPPERCASE: (name) => /^[A-Z][A-Z0-9]*$/u.test(name),
+  camelCase: (name: string) => LOOSE.camelCase.test(name) && !/[A-Z]{2}/u.test(name),
+  PascalCase: (name: string) => LOOSE.PascalCase.test(name) && !/[A-Z]{2}/u.test(name),
+  CONSTANT_CASE: (name: string) => /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u.test(name),
+  UPPERCASE: (name: string) => /^[A-Z][A-Z0-9]*$/u.test(name),
 };
-const CAMEL = ['camelCase'];
-const CAMEL_PASCAL = ['camelCase', 'PascalCase'];
-const CAMEL_CONSTANT = ['camelCase', 'CONSTANT_CASE'];
-const CAMEL_PASCAL_CONSTANT = ['camelCase', 'PascalCase', 'CONSTANT_CASE'];
-const PASCAL = ['PascalCase'];
+type Format = keyof typeof CASES;
+// A name to check: an identifier, or a string or numeric key carrying its text as `name`.
+type Named = ESTree.Span & { name: string; parent: ESTree.Node };
+const CAMEL: Format[] = ['camelCase'];
+const CAMEL_PASCAL: Format[] = ['camelCase', 'PascalCase'];
+const CAMEL_CONSTANT: Format[] = ['camelCase', 'CONSTANT_CASE'];
+const CAMEL_PASCAL_CONSTANT: Format[] = ['camelCase', 'PascalCase', 'CONSTANT_CASE'];
+const PASCAL: Format[] = ['PascalCase'];
 const LOOP_HEADS = new Set([
   'ForStatement',
   'ForInStatement',
@@ -21,17 +26,17 @@ const LOOP_HEADS = new Set([
 ]);
 
 // Module, script and namespace level; Biome also counts declarations in the head of a loop at that level.
-function isGlobal(declaration) {
-  let { parent } = declaration;
-  while (LOOP_HEADS.has(parent.type)) {
+function isGlobal(declaration: ESTree.Node) {
+  let parent: ESTree.Node | null = declaration.parent;
+  while (parent && LOOP_HEADS.has(parent.type)) {
     parent = parent.parent;
   }
-  return parent.type === 'Program' || parent.type === 'TSModuleBlock';
+  return parent?.type === 'Program' || parent?.type === 'TSModuleBlock';
 }
 
 // Declarations inside `declare module "name"` and `declare global`, including nested namespaces, are ignored.
-function inExternalModule(node) {
-  for (let current = node.parent; current; current = current.parent) {
+function inExternalModule(node: Named) {
+  for (let current: ESTree.Node | null = node.parent; current; current = current.parent) {
     if (
       current.type === 'TSModuleDeclaration' &&
       (current.id.type === 'Literal' || current.kind === 'global')
@@ -43,7 +48,9 @@ function inExternalModule(node) {
 }
 
 // Binding identifiers of a pattern; shorthand destructured properties are ignored.
-function bindings(pattern) {
+function bindings(
+  pattern: ESTree.ParamPattern | ESTree.BindingRestElement | null,
+): ESTree.BindingIdentifier[] {
   switch (pattern?.type) {
     case 'Identifier':
       return [pattern];
@@ -65,7 +72,7 @@ function bindings(pattern) {
 }
 
 // Identifier names, and string or numeric keys that Biome treats as names; other keys are ignored.
-function memberName(node) {
+function memberName(node: Pick<ESTree.MethodDefinition, 'key' | 'computed'>): Named | undefined {
   const { key } = node;
   if (node.computed) {
     return undefined;
@@ -82,12 +89,12 @@ function memberName(node) {
   ) {
     return { ...key, name: key.value };
   }
-  return typeof key.value === 'number' && key.raw.includes('.')
+  return typeof key.value === 'number' && key.raw !== null && key.raw.includes('.')
     ? { ...key, name: key.raw }
     : undefined;
 }
 
-export default {
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [
@@ -107,17 +114,27 @@ export default {
     },
   },
   create(context) {
-    const skip = new Set(context.options[0]?.skip ?? []);
+    const [options] = context.options;
+    const skipOption =
+      options && typeof options === 'object' && !Array.isArray(options)
+        ? options['skip']
+        : undefined;
+    const skip = new Set(Array.isArray(skipOption) ? skipOption : []);
     const { sourceCode } = context;
 
-    function isUnused(identifier, declaration) {
+    function isUnused(identifier: Named, declaration: ESTree.Node) {
       const variable = sourceCode
         .getDeclaredVariables(declaration)
         .find((v) => v.name === identifier.name);
       return variable !== undefined && variable.references.every((r) => r.init);
     }
 
-    function check(identifier, kind, formats, declaration) {
+    function check(
+      identifier: Named | undefined,
+      kind: string,
+      formats: Format[],
+      declaration?: ESTree.Node,
+    ) {
       if (!identifier || inExternalModule(identifier)) {
         return;
       }
@@ -136,7 +153,9 @@ export default {
       if (formats.some((f) => CASES[f](trimmed))) {
         return;
       }
-      const loose = /[a-z]/u.test(trimmed) && formats.find((f) => LOOSE[f]?.test(trimmed));
+      const loose =
+        /[a-z]/u.test(trimmed) &&
+        formats.find((f) => (f === 'camelCase' || f === 'PascalCase') && LOOSE[f].test(trimmed));
       if (loose) {
         context.report({ node: identifier, messageId: 'strictCase', data: { format: loose } });
       } else {
@@ -148,7 +167,7 @@ export default {
       }
     }
 
-    function checkParams(fn) {
+    function checkParams(fn: ESTree.Function | ESTree.ArrowFunctionExpression) {
       for (const param of fn.params) {
         if (param.type === 'TSParameterProperty') {
           if (!param.override) {
@@ -183,7 +202,9 @@ export default {
           }
         }
       },
-      'FunctionDeclaration, FunctionExpression, ArrowFunctionExpression, TSDeclareFunction'(node) {
+      'FunctionDeclaration, FunctionExpression, ArrowFunctionExpression, TSDeclareFunction'(
+        node: ESTree.Function | ESTree.ArrowFunctionExpression,
+      ) {
         if (node.id) {
           const global = node.type !== 'FunctionExpression' && isGlobal(node);
           check(
@@ -200,25 +221,32 @@ export default {
           check(id, 'catch parameter', CAMEL, node);
         }
       },
-      'ClassDeclaration, ClassExpression'(node) {
+      'ClassDeclaration, ClassExpression'(node: ESTree.Class) {
         if (node.id) {
           check(node.id, 'class', PASCAL, node);
         }
       },
       'MethodDefinition, PropertyDefinition, AccessorProperty, TSAbstractMethodDefinition, TSAbstractPropertyDefinition'(
-        node,
+        node: ESTree.MethodDefinition | ESTree.PropertyDefinition | ESTree.AccessorProperty,
       ) {
-        if (node.override || node.kind === 'constructor') {
+        const methodKind =
+          node.type === 'MethodDefinition' || node.type === 'TSAbstractMethodDefinition'
+            ? node.kind
+            : undefined;
+        if (node.override || methodKind === 'constructor') {
           return;
         }
         const isStaticValue =
-          node.static && (node.type !== 'MethodDefinition' || node.kind === 'get');
-        const kind =
-          { get: 'class getter', set: 'class setter', method: 'class method' }[node.kind] ??
-          'class property';
+          node.static && (node.type !== 'MethodDefinition' || methodKind === 'get');
+        const kind = methodKind
+          ? { get: 'class getter', set: 'class setter', method: 'class method' }[methodKind]
+          : 'class property';
         check(memberName(node), kind, isStaticValue ? CAMEL_CONSTANT : CAMEL);
       },
-      'TSInterfaceDeclaration, TSTypeAliasDeclaration, TSEnumDeclaration'(node) {
+      'TSInterfaceDeclaration, TSTypeAliasDeclaration, TSEnumDeclaration'(
+        node:
+          ESTree.TSInterfaceDeclaration | ESTree.TSTypeAliasDeclaration | ESTree.TSEnumDeclaration,
+      ) {
         const kind = {
           TSInterfaceDeclaration: 'interface',
           TSTypeAliasDeclaration: 'type alias',
@@ -238,7 +266,8 @@ export default {
         check(memberName(node), 'property', node.readonly ? CAMEL_CONSTANT : CAMEL);
       },
       TSMethodSignature(node) {
-        const kind = { get: 'getter', set: 'setter' }[node.kind] ?? 'method';
+        const kinds: Partial<Record<string, string>> = { get: 'getter', set: 'setter' };
+        const kind = kinds[node.kind] ?? 'method';
         check(memberName(node), kind, node.kind === 'get' ? CAMEL_CONSTANT : CAMEL);
       },
       TSIndexSignature(node) {
@@ -247,7 +276,13 @@ export default {
         }
       },
       'TSFunctionType, TSConstructorType, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSMethodSignature, TSEmptyBodyFunctionExpression'(
-        node,
+        node:
+          | ESTree.TSFunctionType
+          | ESTree.TSConstructorType
+          | ESTree.TSCallSignatureDeclaration
+          | ESTree.TSConstructSignatureDeclaration
+          | ESTree.TSMethodSignature
+          | ESTree.Function,
       ) {
         for (const param of node.params) {
           for (const id of bindings(param)) {
@@ -259,9 +294,11 @@ export default {
         if (node.parent.type !== 'ObjectExpression' || skip.has('objectLiteralMember')) {
           return;
         }
-        const kind =
-          { get: 'object getter', set: 'object setter' }[node.kind] ??
-          (node.method ? 'object method' : 'object property');
+        const kinds: Partial<Record<string, string>> = {
+          get: 'object getter',
+          set: 'object setter',
+        };
+        const kind = kinds[node.kind] ?? (node.method ? 'object method' : 'object property');
         check(memberName(node), kind, CAMEL);
       },
       ImportNamespaceSpecifier(node) {
@@ -278,7 +315,7 @@ export default {
       ExportSpecifier(node) {
         if (
           node.exported.type === 'Identifier' &&
-          node.exported.name !== node.local.name &&
+          node.exported.name !== (node.local.type === 'Identifier' ? node.local.name : undefined) &&
           node.exported.name !== 'default'
         ) {
           check(node.exported, 'export alias', CAMEL_PASCAL_CONSTANT);
@@ -296,4 +333,4 @@ export default {
       },
     };
   },
-};
+});

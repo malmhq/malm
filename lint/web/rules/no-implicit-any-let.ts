@@ -1,5 +1,6 @@
 // Port of Biome's noImplicitAnyLet (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -12,12 +13,18 @@ export default {
     return {
       VariableDeclarator(node) {
         const declaration = node.parent;
-        if (declaration.kind === 'const' || node.init || node.id.typeAnnotation) {
+        if (
+          declaration.type !== 'VariableDeclaration' ||
+          declaration.kind === 'const' ||
+          node.init ||
+          node.id.typeAnnotation
+        ) {
           return;
         }
+        const loop = declaration.parent;
         if (
-          ['ForInStatement', 'ForOfStatement'].includes(declaration.parent.type) &&
-          declaration.parent.left === declaration
+          (loop.type === 'ForInStatement' || loop.type === 'ForOfStatement') &&
+          loop.left === declaration
         ) {
           return;
         }
@@ -25,4 +32,4 @@ export default {
       },
     };
   },
-};
+});

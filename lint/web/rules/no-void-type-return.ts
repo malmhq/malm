@@ -1,7 +1,6 @@
 // Port of Biome's noVoidTypeReturn (oxlint JS plugin).
-const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
-
-export default {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -18,8 +17,13 @@ export default {
         ) {
           return;
         }
-        let fn = node.parent;
-        while (fn && !FUNCTIONS.has(fn.type)) {
+        let fn: ESTree.Node | null = node.parent;
+        while (
+          fn &&
+          fn.type !== 'FunctionDeclaration' &&
+          fn.type !== 'FunctionExpression' &&
+          fn.type !== 'ArrowFunctionExpression'
+        ) {
           fn = fn.parent;
         }
         if (fn?.returnType?.typeAnnotation.type === 'TSVoidKeyword') {
@@ -28,4 +32,4 @@ export default {
       },
     };
   },
-};
+});

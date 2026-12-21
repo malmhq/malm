@@ -1,5 +1,6 @@
 // Port of Biome's useSingleJsDocAsterisk (oxlint JS plugin).
-export default {
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -9,7 +10,7 @@ export default {
     },
   },
   create(context) {
-    function report(comment, index, text, messageId) {
+    function report(comment: ESTree.Comment, index: number, text: string, messageId: string) {
       const line = comment.loc.start.line + index;
       const column = index === 0 ? comment.loc.start.column : 0;
       context.report({
@@ -42,4 +43,4 @@ export default {
       },
     };
   },
-};
+});

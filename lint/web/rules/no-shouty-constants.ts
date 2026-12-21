@@ -1,5 +1,6 @@
 // Port of Biome's noShoutyConstants (oxlint JS plugin).
-export default {
+import { defineRule } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'suggestion',
     schema: [],
@@ -9,7 +10,12 @@ export default {
     return {
       VariableDeclarator(node) {
         const { id, init } = node;
-        if (node.parent.kind !== 'const' || node.parent.parent.type === 'ExportNamedDeclaration') {
+        const declaration = node.parent;
+        if (
+          declaration.type !== 'VariableDeclaration' ||
+          declaration.kind !== 'const' ||
+          declaration.parent.type === 'ExportNamedDeclaration'
+        ) {
           return;
         }
         if (id.type !== 'Identifier' || init?.type !== 'Literal' || init.value !== id.name) {
@@ -19,6 +25,9 @@ export default {
           return;
         }
         const [variable] = context.sourceCode.getDeclaredVariables(node);
+        if (variable === undefined) {
+          return;
+        }
         const references = variable.references.filter((r) => !r.init);
         if (
           references.length !== 1 ||
@@ -30,4 +39,4 @@ export default {
       },
     };
   },
-};
+});
