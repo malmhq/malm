@@ -251,7 +251,9 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       }
       if (state === 'running') {
         await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
-        await admin.execute(sql`UPDATE malm.attempts SET status='running' WHERE execution_id=${id}`);
+        await admin.execute(
+          sql`UPDATE malm.attempts SET status='running' WHERE execution_id=${id}`,
+        );
         await admin.execute(
           sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
         );

@@ -1,5 +1,7 @@
 import { StatusMark } from '@malmhq/design-system';
 
+import { agentName, AgentIcons } from '#/components/agent-icons';
+
 import type { Grid } from '#/features/execution-detail/grid';
 
 export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid: Grid }) => {
@@ -10,8 +12,10 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
         <div className="text-muted-foreground grid auto-cols-fr grid-flow-col px-2 pb-1 text-xs font-medium max-md:hidden">
           <span>Scenario</span>
           {grid.columns.map((column) => (
-            <span className="pl-2" key={column.key}>
-              <span className="text-foreground text-sm">{column.name}</span> {column.model}
+            <span className="flex items-center gap-1 pl-2" key={column.key}>
+              <AgentIcons decorative kinds={column.kinds} />
+              <span className="text-foreground text-sm">{agentName(column.kind)}</span>{' '}
+              {column.model}
             </span>
           ))}
         </div>
@@ -27,7 +31,7 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
               const column = grid.columns[index];
               const content = (
                 <>
-                  <span className="text-sm md:hidden">{column?.name}</span>
+                  <span className="text-sm md:hidden">{agentName(column?.kind ?? '')}</span>
                   <span className="text-muted-foreground text-xs md:hidden">{column?.model}</span>
                   <span className="flex flex-1 items-center gap-2 max-md:justify-end">
                     {cell.status ? <StatusMark status={cell.status} /> : null}

@@ -9,7 +9,9 @@ type TrialSummary = Schemas['executionTrialSummary'];
 
 export interface Column {
   key: string;
-  name: string;
+  kind: string;
+  /** The kind as a list, for AgentIcons. */
+  kinds: string[];
   model: string;
 }
 interface Cell {
@@ -35,14 +37,14 @@ export const aggregate = (passed: number, total: number): AggregateStatus => {
 };
 
 /** A finished run: every cell counts its passed trials; the cell is passed, failed or mixed. */
-// The raw kind until components/agent-icons.tsx (PR 704) lands; swap it in then.
 export const finishedGrid = (results: Results): Grid => {
   const key = (agent: { coding_agent: string; model: string; auth_method: string }) =>
     `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
   return {
     columns: results.coding_agents.map((agent) => ({
       key: key(agent),
-      name: agent.coding_agent,
+      kind: agent.coding_agent,
+      kinds: [agent.coding_agent],
       model: agent.model,
     })),
     rows: results.scenarios.map(({ id }) => ({
@@ -70,7 +72,8 @@ export const runningGrid = (execution: Execution, trials: TrialSummary[]): Grid 
   return {
     columns: agents.trials.map((agent, index) => ({
       key: String(index),
-      name: agent.kind,
+      kind: agent.kind,
+      kinds: [agent.kind],
       model: agent.model,
     })),
     rows: scenarios.map(({ id }) => ({
