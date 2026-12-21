@@ -6,6 +6,7 @@ import { dbUrl, openDisposablePostgres } from '../support/disposable-postgres.fi
 import { buildServers } from '../../apps/api/src/server.ts';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { enrollOrganization } from '../support/organizations.fixture.ts';
+import { config } from '../../apps/evals/src/execution/rerun.fixture.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
 
 const id = (n: number) => `61000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -24,7 +25,7 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
     await enrollOrganization(database.admin, other, 'Other');
     await database.admin
       .execute(sql`INSERT INTO malm.evaluations(id,org_id,config,created_by_kind,created_by_id)
-      VALUES (${evaluation},${org},${JSON.stringify({ evaluation_id: evaluation, name: 'Usage' })}::jsonb,'api-key','test')`);
+      VALUES (${evaluation},${org},${JSON.stringify({ ...config, evaluation_id: evaluation, name: 'Usage' })}::jsonb,'api-key','test')`);
   });
   afterAll(async () => {
     await closeDatabase?.();

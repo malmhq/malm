@@ -57,9 +57,11 @@ export const evaluationRoutes = (
       },
     },
     (request) => {
-      const { limit, cursor } = request.query;
+      const { limit, cursor, q } = request.query;
       const after = cursor ? encodedCursorSchema.parse(cursor) : null;
-      return withTenant(request, (client, org) => listEvals(client, org.id, { limit, after }));
+      return withTenant(request, (client, org) =>
+        listEvals(client, org.id, { limit, after, q: q || undefined }),
+      );
     },
   );
   api.get(

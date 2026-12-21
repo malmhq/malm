@@ -710,6 +710,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    q?: string;
                     limit?: number;
                     cursor?: string;
                 };
@@ -2389,6 +2390,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    q?: string;
                     limit?: number;
                     cursor?: string;
                     evaluation_id?: string;
@@ -4128,6 +4130,13 @@ export interface components {
                 created_at: string;
                 /** Format: date-time */
                 updated_at: string;
+                scenario_count: number;
+                agents: {
+                    kind: string;
+                    model: string;
+                }[];
+                last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
+                last_executed_at: string | null;
             }[];
             next_cursor: string | null;
         };
@@ -7132,6 +7141,13 @@ export interface components {
                 created_at: string;
                 /** Format: date-time */
                 updated_at: string;
+                scenario_count: number;
+                agents: {
+                    kind: string;
+                    model: string;
+                }[];
+                last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
+                last_executed_at: string | null;
             }[];
             next_cursor: string | null;
         };
