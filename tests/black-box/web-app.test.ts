@@ -33,7 +33,7 @@ afterAll(async () => {
 test('5.1 the server URL opens the web app, which sends a signed-out visitor to its sign-in route', async () => {
   const page = await browser.newPage();
   await page.goto(stack.account.origin);
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+  await page.getByRole('heading', { name: 'Log in to Malm' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/sign-in');
 });
 
