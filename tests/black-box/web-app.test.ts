@@ -41,6 +41,9 @@ test('5.2 a deep page route returns the app, not a 404', async () => {
   const response = await fetch(`${stack.account.origin}/evaluations/anything`);
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toContain('text/html');
+  expect(response.headers.get('x-frame-options')).toBe('DENY');
+  expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   expect(await response.text()).toContain('<div id="root"></div>');
 });
 
