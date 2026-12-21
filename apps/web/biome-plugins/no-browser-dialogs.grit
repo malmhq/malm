@@ -1,0 +1,11 @@
+language js
+
+// Native dialogs block the event loop and cannot be styled or made accessible.
+// Use the design-system AlertDialog/Dialog, or `sonner` for transient messages.
+`$fn($args)` where {
+    $fn <: or { `window.alert`, `window.confirm`, `window.prompt`, `alert`, `confirm` },
+    register_diagnostic(
+        span = $fn,
+        message = "Native browser dialogs are banned. Use the design-system Dialog/AlertDialog, or `toast` from sonner (rule/no-native-dialogs)."
+    )
+}

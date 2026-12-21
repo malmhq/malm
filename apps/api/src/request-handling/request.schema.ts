@@ -13,6 +13,7 @@ export const accessClassSchema = z.enum([
   'public_run',
   'built_in_auth',
   'html_page',
+  'web_app',
 ]);
 export const routeAccessSchema = z.object({ access: accessClassSchema });
 export const httpStatusSchema = z.object({ statusCode: z.number() });

@@ -30,7 +30,6 @@ import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
 import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
-import { parentDomain } from './web-app-origin.ts';
 import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
 
 /** One reset token, as the operator CLI captures it instead of sending mail. */
@@ -128,14 +127,9 @@ const organizationPlugin = (
     },
   });
 
-/** Trusted origins and the cookie scope: the web app origin, when set, shares the session across the parent domain. */
+/** Trusted origins: the web app origin, when set, may sign in. The session cookie stays on the API host. */
 const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
-  advanced: {
-    ...authAdvanced,
-    ...(webAppOrigin
-      ? { crossSubDomainCookies: { enabled: true, domain: parentDomain(baseUrl) } }
-      : {}),
-  },
+  advanced: authAdvanced,
   trustedOrigins: [new URL(baseUrl).origin, ...(webAppOrigin ? [webAppOrigin] : [])],
 });
 

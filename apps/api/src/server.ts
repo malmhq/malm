@@ -23,6 +23,7 @@ import { webAppCors, type WebApp } from './auth/web-app.ts';
 import { identityRoute } from './auth/identity-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import type { PageSocial } from './auth/built-in/social-page.ts';
+import { serveWebApp } from './web-app/serve-web-app.ts';
 import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
@@ -69,8 +70,14 @@ type ServerOptions = {
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
   };
-  /** Set only with a web app origin: its CORS and Origin check, and the session login on `/v1`. */
-  webApp?: WebApp & {
+  /** Directory of the built web app to serve; unset serves none. */
+  webAppDirectory?: string;
+  /**
+   * The session login on `/v1`, on only with a web app origin (also CORS for it) or a
+   * served web app (the API's own origin); otherwise a cookie is ignored there.
+   */
+  webApp?: Omit<WebApp, 'origin'> & {
+    origin?: string;
     verifySession: (
       headers: Headers,
       orgId: string | undefined,
@@ -158,8 +165,9 @@ const publicAuthentication = (
   context: RequestContext,
 ) => {
   const { cliVersionGate } = options;
-  if (options.webApp) {
-    webAppCors(publicApi, options.webApp);
+  const { webApp } = options;
+  if (webApp?.origin) {
+    webAppCors(publicApi, { ...webApp, origin: webApp.origin });
   }
   if (cliVersionGate) {
     publicApi.addHook('onRequest', cliVersionGate);
@@ -169,8 +177,14 @@ const publicAuthentication = (
     {
       cli: options.builtInCli.verify,
       key: options.verifyBuiltInApiKey,
-      ...(options.webApp
-        ? { session: { ...options.webApp, verify: options.webApp.verifySession } }
+      ...(webApp && (webApp.origin || options.webAppDirectory)
+        ? {
+            session: {
+              origin: webApp.origin ?? webApp.apiOrigin,
+              apiOrigin: webApp.apiOrigin,
+              verify: webApp.verifySession,
+            },
+          }
         : {}),
     },
     context,
@@ -252,6 +266,7 @@ export const buildServers = async (options: ServerOptions) => {
     principals,
     refusedSandboxProviders,
   });
+  await serveWebApp(publicApi, options.webAppDirectory);
   internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

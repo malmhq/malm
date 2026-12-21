@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
+      web: ${{ steps.select.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +34,7 @@ jobs:
 
   api-tests:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -106,7 +107,7 @@ jobs:
 
   evals-integration:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -187,7 +188,7 @@ jobs:
   # The judge suites get their own runner: the judge images and their containers need the memory.
   judge-integration:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -246,7 +247,7 @@ jobs:
 
   harbor-python:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -264,8 +265,51 @@ jobs:
           "$RUNNER_TEMP/harbor/bin/python" -m unittest discover
           -s apps/evals/src/execution/harbor/tests -p 'test_*.py'
 
+  web-integration:
+    needs: select
+    if: needs.select.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MALM_TEST_DATABASE_URL: postgresql://postgres:integration-test@127.0.0.1:5432/postgres
+      # The test setup moves HOME to a temp folder, so the browser lives outside it.
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+        env:
+          POSTGRES_PASSWORD: integration-test
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - name: Install locked dependencies
+        run: |
+          npm install --global npm@11.5.1
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild esbuild
+      - name: Build the API and the web app
+        run: |
+          pnpm --filter @malm/api... build
+          pnpm --filter @malm/web... build
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Verify the web app against a real API with PostgreSQL
+        run: pnpm exec vitest run --no-file-parallelism tests/web
+
   api:
-    needs: [select, api-tests, evals-integration, judge-integration, harbor-python]
+    needs: [select, web-integration, api-tests, evals-integration, judge-integration, harbor-python]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -273,7 +317,9 @@ jobs:
       - name: Decide the integration check
         env:
           SELECT: ${{ needs.select.result }}
-          RUN: ${{ needs.select.outputs.run }}
+          RUN: ${{ needs.select.outputs.backend }}
+          RUN_WEB: ${{ needs.select.outputs.web }}
+          WEB_RESULT: ${{ needs.web-integration.result }}
           RESULTS: >-
             api-tests=${{ needs.api-tests.result }}
             evals-integration=${{ needs.evals-integration.result }}
@@ -293,4 +339,12 @@ jobs:
               status=1
             fi
           done
+          want=skipped
+          [ "$RUN_WEB" = true ] && want=success
+          if [ "$WEB_RESULT" = "$want" ]; then
+            echo "PASS: web-integration $WEB_RESULT"
+          else
+            echo "FAIL: web-integration is $WEB_RESULT, expected $want"
+            status=1
+          fi
           exit "$status"

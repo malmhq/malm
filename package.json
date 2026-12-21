@@ -10,12 +10,13 @@
     "pnpm": "11.21.0"
   },
   "scripts": {
+    "outdated:check": "ncu --workspaces --root --cooldown 3 --dep prod,dev --jsonUpgraded",
     "dev:cli:install": "node --experimental-strip-types apps/cli/tooling/reinstall-local.ts",
     "acceptance:sync-prompts": "node --experimental-strip-types tests/acceptance/malm-on-malm/sync-docs-prompts.ts && prettier --write tests/acceptance/malm-on-malm/eval.json",
     "docs:reference": "tsx apps/cli/tooling/generate-reference.ts",
     "plugin:sync": "tsx apps/cli/tooling/sync-plugin.ts",
     "build": "pnpm --recursive --if-present build",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:architecture && pnpm lint:structure && pnpm lint:unused && pnpm lint:vocabulary && pnpm lint:eval-fields && pnpm format:check",
+    "check": "pnpm typecheck && pnpm --filter @malm/web check:api && pnpm lint && pnpm --filter @malm/web lint && pnpm lint:architecture && pnpm lint:structure && pnpm lint:unused && pnpm lint:vocabulary && pnpm lint:eval-fields && pnpm format:check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "vitest run eslint.config.test.ts && base=$(git merge-base HEAD \"${LINT_BASE:-origin/main}\") && git diff --name-only --diff-filter=ACMR -z \"$base\" -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r pnpm lint:eslint --no-warn-ignored",
@@ -60,6 +61,8 @@
     "globals": "17.15.0",
     "knip": "6.50.0",
     "mailparser": "3.15.5",
+    "npm-check-updates": "23.1.1",
+    "playwright": "1.66.1",
     "prettier": "3.10.1",
     "smtp-server": "3.22.0",
     "tsx": "4.23.15",

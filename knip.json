@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["codex", "where.exe"],
+  "ignoreBinaries": ["codex", "openssl", "where.exe"],
   "workspaces": {
     ".": {
       "entry": [

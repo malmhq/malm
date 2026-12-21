@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +29,7 @@ jobs:
     needs: select
     # A docs-only pull request skips this job, which a required check counts as
     # passed; if selection itself fails, the audit still runs.
-    if: ${{ !cancelled() && needs.select.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.select.outputs.backend != 'false' }}
     # Needs the public npm advisory and registry APIs.
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -50,6 +50,18 @@ jobs:
         run: pnpm --filter @malm/contracts build
       - name: Check dependency licenses and the committed report
         run: node --experimental-strip-types .github/scripts/check-licenses.ts
+      - name: Fail when too many packages are behind their latest version
+        env:
+          # Packages allowed behind their latest version (releases under 3 days old never count).
+          # The target is 10: lower this cap after a bump.
+          MAX_BEHIND: '45'
+        run: |
+          set -o pipefail
+          behind=$(pnpm --silent outdated:check | jq -r '[.[] | to_entries[].key] | unique | .[]')
+          echo "$behind"
+          count=$(echo "$behind" | grep -c . || true)
+          echo "$count packages behind (cap $MAX_BEHIND)"
+          [ "$count" -le "$MAX_BEHIND" ] || { echo "More than $MAX_BEHIND packages are behind. Bump packages until the count is at or below the cap."; exit 1; }
       - name: Fail on high or critical advisories in shipped workspace dependencies
         run: pnpm audit --prod --audit-level high
       - name: Fail on high or critical advisories in the deployment lockfiles

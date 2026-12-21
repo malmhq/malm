@@ -2,7 +2,7 @@
 export const parentDomain = (baseUrl: string) =>
   new URL(baseUrl).hostname.split('.').slice(1).join('.');
 
-/** Refuse a web app origin this API cannot share a session cookie with. */
+/** Refuse a web app origin that is not a same-site subdomain of the API's parent domain. */
 export const checkWebAppOrigin = (
   config: { WEB_APP_ORIGIN?: string | undefined; BETTER_AUTH_URL: string },
   context: { addIssue: (issue: { code: 'custom'; path: string[]; message: string }) => void },

@@ -209,3 +209,6 @@ export const executionRecordSchema = z.looseObject({
 /** The part of an installed Skills marker and of the CLI package.json the install tests read. */
 export const skillsMarkerSchema = z.object({ version: z.string() }).loose();
 export const packageVersionSchema = z.object({ version: z.string() });
+
+/** `GET /v1/me`: the organization a credential acts in. */
+export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });

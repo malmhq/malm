@@ -1,0 +1,62 @@
+name: Web
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.select.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select changed files
+        id: select
+        run: |
+          .github/scripts/select-code-changes.sh "${{ github.event_name }}" \
+            "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+
+  # A pull request that does not touch the web app skips this job, which a required check counts as passed.
+  web:
+    needs: select
+    if: needs.select.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Typecheck
+        run: pnpm --filter @malm/web typecheck
+      - name: Check generated API types
+        run: pnpm --filter @malm/web run --if-present check:api
+      - name: Lint
+        run: pnpm --filter @malm/web run --if-present lint
+      - name: Unused code
+        run: pnpm lint:unused
+      - name: Structure
+        run: pnpm lint:structure
+      - name: Architecture
+        run: pnpm lint:architecture
+      - name: Build
+        run: pnpm --filter @malm/web... build

@@ -80,7 +80,7 @@ list_tracked_files() {
     package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json "$dockerfile" \
     ':(glob)apps/*/package.json' ':(glob)packages/*/package.json' \
     ':(glob)packages/*/tsconfig.json' ':(glob)packages/*/src/**' \
-    ':(glob)apps/api/build*.ts' apps/api/esbuild.ts apps/api/tsconfig.json apps/api/Dockerfile \
+    ':(glob)apps/api/build*.ts' apps/api/esbuild.ts apps/api/tsconfig.json apps/api/Dockerfile apps/web \
     apps/api/deployment/package.json apps/api/deployment/package-lock.json \
     ':(glob)apps/api/migrations-next/*.sql' ':(glob)apps/api/migrations-next/meta/*.json' apps/api/src \
     ':(glob)apps/evals/build*.ts' ':(glob)apps/evals/tsconfig*.json' \

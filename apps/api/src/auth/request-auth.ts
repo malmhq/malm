@@ -14,6 +14,7 @@ const unauthenticatedAccess = new Set([
   'oauth_callback',
   'built_in_auth',
   'html_page',
+  'web_app',
 ]);
 
 /** A public run read takes a bearer credential when one is sent and none otherwise; the route then sets its own caching. */
@@ -80,7 +81,7 @@ export const authenticateRequests = (
   verifiers: {
     cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
     key: (secret: string) => Promise<ActorPrincipal>;
-    /** Set only with a web app origin: the browser session, checked against the organization in the URL. */
+    /** Set only when the browser session login is on: the session, checked against the organization in the URL. */
     session?: WebApp & {
       verify: (
         headers: Headers,

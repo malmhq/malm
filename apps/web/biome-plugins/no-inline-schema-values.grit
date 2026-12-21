@@ -1,0 +1,26 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+    `$schema.literal($value, $...)` where {
+        $value <: contains or {
+            JsStringLiteralExpression(),
+            JsNumberLiteralExpression(),
+            JsBooleanLiteralExpression(),
+            JsNullLiteralExpression(),
+            JsTemplateExpression(),
+            JsArrayExpression()
+        },
+        register_diagnostic(
+            span = $value,
+            message = "Use a named constant for schema literal values."
+        )
+    },
+    `$schema.enum($values, $...)` where {
+        $values <: contains or { JsArrayExpression(), JsObjectExpression() },
+        register_diagnostic(
+            span = $values,
+            message = "Use a named constant for schema enum values."
+        )
+    }
+}

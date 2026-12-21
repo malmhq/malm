@@ -35,6 +35,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @better-auth/telemetry | 1.7.29 | MIT |
 | apps/api/deployment | @better-auth/utils | 0.5.1 | MIT |
 | apps/api/deployment | @better-fetch/fetch | 1.3.3 | MIT |
+| apps/api/deployment | @fastify/accept-negotiator | 2.1.3 | MIT |
 | apps/api/deployment | @fastify/ajv-compiler | 4.0.7 | MIT |
 | apps/api/deployment | @fastify/deepmerge | 3.2.4 | MIT |
 | apps/api/deployment | @fastify/error | 4.2.1 | MIT |
@@ -43,11 +44,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @fastify/merge-json-schemas | 0.2.2 | MIT |
 | apps/api/deployment | @fastify/otel | 1.0.3 | MIT |
 | apps/api/deployment | @fastify/proxy-addr | 5.1.2 | MIT |
+| apps/api/deployment | @fastify/send | 4.2.1 | MIT |
+| apps/api/deployment | @fastify/static | 11.0.0 | MIT |
 | apps/api/deployment | @fastify/swagger | 9.10.0 | MIT |
 | apps/api/deployment | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | apps/api/deployment | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | apps/api/deployment | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | apps/api/deployment | @js-sdsl/ordered-map | 4.4.2 | MIT |
+| apps/api/deployment | @lukeed/ms | 2.0.2 | MIT |
 | apps/api/deployment | @noble/ciphers | 2.4.0 | MIT |
 | apps/api/deployment | @noble/hashes | 2.4.0 | MIT |
 | apps/api/deployment | @opentelemetry/api | 1.10.0 | Apache-2.0 |
@@ -123,10 +127,12 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | color-convert | 2.0.1 | MIT |
 | apps/api/deployment | color-name | 1.1.4 | MIT |
 | apps/api/deployment | combined-stream | 1.0.8 | MIT |
+| apps/api/deployment | content-disposition | 3.1.0 | MIT |
 | apps/api/deployment | cookie | 2.0.1 | MIT |
 | apps/api/deployment | debug | 4.4.3 | MIT |
 | apps/api/deployment | defu | 6.1.7 | MIT |
 | apps/api/deployment | delayed-stream | 1.0.0 | MIT |
+| apps/api/deployment | depd | 2.0.0 | MIT |
 | apps/api/deployment | dequal | 2.0.3 | MIT |
 | apps/api/deployment | drizzle-orm | 0.45.4 | Apache-2.0 |
 | apps/api/deployment | drizzle-zod | 0.8.3 | Apache-2.0 |
@@ -138,6 +144,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | es-object-atoms | 1.1.2 | MIT |
 | apps/api/deployment | es-set-tostringtag | 2.1.0 | MIT |
 | apps/api/deployment | escalade | 3.2.0 | MIT |
+| apps/api/deployment | escape-html | 1.0.3 | MIT |
 | apps/api/deployment | events | 3.3.0 | MIT |
 | apps/api/deployment | fast-decode-uri-component | 1.0.1 | MIT |
 | apps/api/deployment | fast-deep-equal | 3.1.3 | MIT |
@@ -158,10 +165,12 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | get-caller-file | 2.0.5 | ISC |
 | apps/api/deployment | get-intrinsic | 1.3.0 | MIT |
 | apps/api/deployment | get-proto | 1.0.1 | MIT |
+| apps/api/deployment | glob | 14.0.9 | BlueOak-1.0.0 |
 | apps/api/deployment | gopd | 1.2.0 | MIT |
 | apps/api/deployment | has-symbols | 1.1.0 | MIT |
 | apps/api/deployment | has-tostringtag | 1.0.2 | MIT |
 | apps/api/deployment | hasown | 2.0.4 | MIT |
+| apps/api/deployment | http-errors | 2.0.1 | MIT |
 | apps/api/deployment | https-proxy-agent | 5.0.1 | MIT |
 | apps/api/deployment | ieee754 | 1.2.1 | BSD-3-Clause |
 | apps/api/deployment | import-in-the-middle | 3.7.2 | Apache-2.0 |
@@ -176,10 +185,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | light-my-request | 6.8.0 | BSD-3-Clause |
 | apps/api/deployment | lodash.camelcase | 4.3.0 | MIT |
 | apps/api/deployment | long | 5.3.2 | Apache-2.0 |
+| apps/api/deployment | lru-cache | 11.6.4 | BlueOak-1.0.0 |
 | apps/api/deployment | math-intrinsics | 1.1.0 | MIT |
+| apps/api/deployment | mime | 3.0.0 | MIT |
 | apps/api/deployment | mime-db | 1.52.0 | MIT |
 | apps/api/deployment | mime-types | 2.1.35 | MIT |
 | apps/api/deployment | minimatch | 11.0.13 | BlueOak-1.0.0 |
+| apps/api/deployment | minipass | 7.1.3 | BlueOak-1.0.0 |
 | apps/api/deployment | module-details-from-path | 1.0.4 | MIT |
 | apps/api/deployment | ms | 2.1.3 | MIT |
 | apps/api/deployment | nanostores | 1.5.5 | MIT |
@@ -187,6 +199,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | oauth4webapi | 3.8.9 | MIT |
 | apps/api/deployment | on-exit-leak-free | 2.1.2 | MIT |
 | apps/api/deployment | openapi-types | 12.1.3 | MIT |
+| apps/api/deployment | path-scurry | 3.0.3 | BlueOak-1.0.0 |
 | apps/api/deployment | pg | 8.23.1 | MIT |
 | apps/api/deployment | pg-cloudflare | 1.4.1 | MIT |
 | apps/api/deployment | pg-connection-string | 2.14.1 | MIT |
@@ -221,14 +234,17 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | secure-json-parse | 4.1.1 | BSD-3-Clause |
 | apps/api/deployment | semver | 7.8.6 | ISC |
 | apps/api/deployment | set-cookie-parser | 3.2.1 | MIT |
+| apps/api/deployment | setprototypeof | 1.2.0 | ISC |
 | apps/api/deployment | sonic-boom | 4.2.1 | MIT |
 | apps/api/deployment | split2 | 4.2.0 | ISC |
+| apps/api/deployment | statuses | 2.0.2 | MIT |
 | apps/api/deployment | stream-browserify | 3.0.0 | MIT |
 | apps/api/deployment | string_decoder | 1.3.0 | MIT |
 | apps/api/deployment | string-width | 4.2.3 | MIT |
 | apps/api/deployment | strip-ansi | 6.0.1 | MIT |
 | apps/api/deployment | thread-stream | 4.2.0 | MIT |
 | apps/api/deployment | toad-cache | 3.7.4 | MIT |
+| apps/api/deployment | toidentifier | 1.0.1 | MIT |
 | apps/api/deployment | tslib | 2.9.1 | 0BSD |
 | apps/api/deployment | undici-types | 8.9.0 | MIT |
 | apps/api/deployment | util-deprecate | 1.0.2 | MIT |
@@ -330,10 +346,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @aws-sdk/types | 3.975.1 | Apache-2.0 |
 | pnpm workspace | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 |
 | pnpm workspace | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 |
-| pnpm workspace | @babel/helper-string-parser | 7.29.15 | MIT |
-| pnpm workspace | @babel/helper-validator-identifier | 7.29.7 | MIT |
-| pnpm workspace | @babel/parser | 7.29.15 | MIT |
-| pnpm workspace | @babel/types | 7.29.15 | MIT |
+| pnpm workspace | @babel/helper-string-parser | 7.29.20 | MIT |
+| pnpm workspace | @babel/helper-validator-identifier | 7.29.20 | MIT |
+| pnpm workspace | @babel/parser | 7.29.21 | MIT |
+| pnpm workspace | @babel/runtime | 7.29.20 | MIT |
+| pnpm workspace | @babel/types | 7.29.20 | MIT |
+| pnpm workspace | @base-ui/react | 1.7.0 | MIT |
+| pnpm workspace | @base-ui/utils | 0.3.2 | MIT |
 | pnpm workspace | @bcoe/v8-coverage | 1.0.2 | MIT |
 | pnpm workspace | @better-auth/api-key | 1.7.29 | MIT |
 | pnpm workspace | @better-auth/core | 1.7.29 | MIT |
@@ -348,6 +367,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @drizzle-team/brocli | 0.10.2 | Apache-2.0 |
 | pnpm workspace | @esbuild-kit/core-utils | 3.3.2 | MIT |
 | pnpm workspace | @esbuild-kit/esm-loader | 2.6.5 | MIT |
+| pnpm workspace | @fastify/accept-negotiator | 2.1.3 | MIT |
 | pnpm workspace | @fastify/ajv-compiler | 4.0.7 | MIT |
 | pnpm workspace | @fastify/deepmerge | 3.2.4 | MIT |
 | pnpm workspace | @fastify/error | 4.2.1 | MIT |
@@ -356,7 +376,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @fastify/merge-json-schemas | 0.2.2 | MIT |
 | pnpm workspace | @fastify/otel | 1.0.3 | MIT |
 | pnpm workspace | @fastify/proxy-addr | 5.1.2 | MIT |
+| pnpm workspace | @fastify/send | 4.2.1 | MIT |
+| pnpm workspace | @fastify/static | 11.0.0 | MIT |
 | pnpm workspace | @fastify/swagger | 9.10.0 | MIT |
+| pnpm workspace | @floating-ui/core | 1.8.1 | MIT |
+| pnpm workspace | @floating-ui/dom | 1.8.1 | MIT |
+| pnpm workspace | @floating-ui/react-dom | 2.1.10 | MIT |
+| pnpm workspace | @floating-ui/utils | 0.2.13 | MIT |
+| pnpm workspace | @fontsource-variable/geist-mono | 5.3.1 | OFL-1.1 |
 | pnpm workspace | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | pnpm workspace | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | pnpm workspace | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -364,6 +391,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | pnpm workspace | @jridgewell/trace-mapping | 0.3.31 | MIT |
 | pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
+| pnpm workspace | @lukeed/ms | 2.0.2 | MIT |
+| pnpm workspace | @malmhq/design-system | 0.4.0 | Apache-2.0 |
 | pnpm workspace | @napi-rs/keyring | 2.1.2 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
@@ -397,6 +426,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/sql-common | 0.43.1 | Apache-2.0 |
 | pnpm workspace | @oxc-project/types | 0.156.0 | MIT |
+| pnpm workspace | @phosphor-icons/react | 2.1.10 | MIT |
 | pnpm workspace | @pinojs/redact | 0.4.0 | MIT |
 | pnpm workspace | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause |
 | pnpm workspace | @protobufjs/base64 | 1.1.2 | BSD-3-Clause |
@@ -408,7 +438,83 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
 | pnpm workspace | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
 | pnpm workspace | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
-| pnpm workspace | @rolldown/pluginutils | 1.0.1 | MIT |
+| pnpm workspace | @radix-ui/number | 1.1.3 | MIT |
+| pnpm workspace | @radix-ui/primitive | 1.1.7 | MIT |
+| pnpm workspace | @radix-ui/react-accessible-icon | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-accordion | 1.2.20 | MIT |
+| pnpm workspace | @radix-ui/react-alert-dialog | 1.1.23 | MIT |
+| pnpm workspace | @radix-ui/react-arrow | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-aspect-ratio | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-avatar | 1.2.6 | MIT |
+| pnpm workspace | @radix-ui/react-checkbox | 1.3.11 | MIT |
+| pnpm workspace | @radix-ui/react-collapsible | 1.1.20 | MIT |
+| pnpm workspace | @radix-ui/react-collection | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-compose-refs | 1.1.5 | MIT |
+| pnpm workspace | @radix-ui/react-compose-refs | 1.1.7 | MIT |
+| pnpm workspace | @radix-ui/react-context | 1.2.2 | MIT |
+| pnpm workspace | @radix-ui/react-context | 1.3.2 | MIT |
+| pnpm workspace | @radix-ui/react-context-menu | 2.3.7 | MIT |
+| pnpm workspace | @radix-ui/react-dialog | 1.1.23 | MIT |
+| pnpm workspace | @radix-ui/react-dialog | 1.3.6 | MIT |
+| pnpm workspace | @radix-ui/react-direction | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-dismissable-layer | 1.1.19 | MIT |
+| pnpm workspace | @radix-ui/react-dismissable-layer | 1.2.5 | MIT |
+| pnpm workspace | @radix-ui/react-dropdown-menu | 2.1.24 | MIT |
+| pnpm workspace | @radix-ui/react-focus-guards | 1.1.6 | MIT |
+| pnpm workspace | @radix-ui/react-focus-guards | 1.2.2 | MIT |
+| pnpm workspace | @radix-ui/react-focus-scope | 1.1.16 | MIT |
+| pnpm workspace | @radix-ui/react-focus-scope | 1.3.5 | MIT |
+| pnpm workspace | @radix-ui/react-form | 0.1.16 | MIT |
+| pnpm workspace | @radix-ui/react-hover-card | 1.1.23 | MIT |
+| pnpm workspace | @radix-ui/react-id | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-id | 1.1.7 | MIT |
+| pnpm workspace | @radix-ui/react-label | 2.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-menu | 2.1.24 | MIT |
+| pnpm workspace | @radix-ui/react-menubar | 1.1.24 | MIT |
+| pnpm workspace | @radix-ui/react-navigation-menu | 1.2.22 | MIT |
+| pnpm workspace | @radix-ui/react-one-time-password-field | 0.1.16 | MIT |
+| pnpm workspace | @radix-ui/react-password-toggle-field | 0.1.11 | MIT |
+| pnpm workspace | @radix-ui/react-popover | 1.1.23 | MIT |
+| pnpm workspace | @radix-ui/react-popper | 1.3.7 | MIT |
+| pnpm workspace | @radix-ui/react-portal | 1.1.17 | MIT |
+| pnpm workspace | @radix-ui/react-portal | 1.3.1 | MIT |
+| pnpm workspace | @radix-ui/react-presence | 1.1.10 | MIT |
+| pnpm workspace | @radix-ui/react-presence | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-primitive | 2.1.10 | MIT |
+| pnpm workspace | @radix-ui/react-primitive | 2.2.4 | MIT |
+| pnpm workspace | @radix-ui/react-progress | 1.1.16 | MIT |
+| pnpm workspace | @radix-ui/react-radio-group | 1.4.7 | MIT |
+| pnpm workspace | @radix-ui/react-roving-focus | 1.1.19 | MIT |
+| pnpm workspace | @radix-ui/react-scroll-area | 1.2.18 | MIT |
+| pnpm workspace | @radix-ui/react-select | 2.3.7 | MIT |
+| pnpm workspace | @radix-ui/react-separator | 1.1.15 | MIT |
+| pnpm workspace | @radix-ui/react-slider | 1.4.7 | MIT |
+| pnpm workspace | @radix-ui/react-slot | 1.3.3 | MIT |
+| pnpm workspace | @radix-ui/react-slot | 1.5.4 | MIT |
+| pnpm workspace | @radix-ui/react-switch | 1.3.7 | MIT |
+| pnpm workspace | @radix-ui/react-tabs | 1.1.21 | MIT |
+| pnpm workspace | @radix-ui/react-toast | 1.2.23 | MIT |
+| pnpm workspace | @radix-ui/react-toggle | 1.1.18 | MIT |
+| pnpm workspace | @radix-ui/react-toggle-group | 1.1.19 | MIT |
+| pnpm workspace | @radix-ui/react-toolbar | 1.1.19 | MIT |
+| pnpm workspace | @radix-ui/react-tooltip | 1.2.16 | MIT |
+| pnpm workspace | @radix-ui/react-use-callback-ref | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-use-callback-ref | 1.1.7 | MIT |
+| pnpm workspace | @radix-ui/react-use-controllable-state | 1.2.6 | MIT |
+| pnpm workspace | @radix-ui/react-use-controllable-state | 1.3.4 | MIT |
+| pnpm workspace | @radix-ui/react-use-effect-event | 0.0.5 | MIT |
+| pnpm workspace | @radix-ui/react-use-effect-event | 0.0.7 | MIT |
+| pnpm workspace | @radix-ui/react-use-escape-keydown | 1.1.5 | MIT |
+| pnpm workspace | @radix-ui/react-use-is-hydrated | 0.1.3 | MIT |
+| pnpm workspace | @radix-ui/react-use-layout-effect | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-use-layout-effect | 1.1.6 | MIT |
+| pnpm workspace | @radix-ui/react-use-previous | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-use-rect | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-use-size | 1.1.4 | MIT |
+| pnpm workspace | @radix-ui/react-visually-hidden | 1.2.11 | MIT |
+| pnpm workspace | @radix-ui/rect | 1.1.3 | MIT |
+| pnpm workspace | @radix-ui/utils | 0.0.6 | MIT |
+| pnpm workspace | @rolldown/pluginutils | 1.1.2 | MIT |
 | pnpm workspace | @smithy/core | 3.41.1 | Apache-2.0 |
 | pnpm workspace | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 |
 | pnpm workspace | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 |
@@ -416,13 +522,32 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @smithy/signature-v4 | 5.7.5 | Apache-2.0 |
 | pnpm workspace | @smithy/types | 4.20.0 | Apache-2.0 |
 | pnpm workspace | @standard-schema/spec | 1.1.0 | MIT |
+| pnpm workspace | @tanstack/history | 1.162.5 | MIT |
+| pnpm workspace | @tanstack/query-core | 5.108.9 | MIT |
+| pnpm workspace | @tanstack/react-query | 5.108.9 | MIT |
+| pnpm workspace | @tanstack/react-router | 1.171.0 | MIT |
+| pnpm workspace | @tanstack/react-store | 0.11.4 | MIT |
+| pnpm workspace | @tanstack/react-table | 9.2.4 | MIT |
+| pnpm workspace | @tanstack/router-core | 1.172.0 | MIT |
+| pnpm workspace | @tanstack/store | 0.11.3 | MIT |
+| pnpm workspace | @tanstack/table-core | 9.2.4 | MIT |
 | pnpm workspace | @types/chai | 5.2.3 | MIT |
+| pnpm workspace | @types/debug | 4.1.13 | MIT |
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.9 | MIT |
+| pnpm workspace | @types/estree-jsx | 1.0.5 | MIT |
+| pnpm workspace | @types/hast | 3.0.5 | MIT |
+| pnpm workspace | @types/mdast | 4.0.4 | MIT |
+| pnpm workspace | @types/ms | 2.1.0 | MIT |
 | pnpm workspace | @types/node | 22.20.7 | MIT |
 | pnpm workspace | @types/pg | 8.15.6 | MIT |
 | pnpm workspace | @types/pg | 8.23.1 | MIT |
 | pnpm workspace | @types/pg-pool | 2.0.7 | MIT |
+| pnpm workspace | @types/react | 19.3.4 | MIT |
+| pnpm workspace | @types/react-dom | 19.3.0 | MIT |
+| pnpm workspace | @types/unist | 2.0.11 | MIT |
+| pnpm workspace | @types/unist | 3.0.3 | MIT |
+| pnpm workspace | @ungap/structured-clone | 1.4.0 | ISC |
 | pnpm workspace | @visulima/redact | 5.0.0 | MIT |
 | pnpm workspace | @vitest/coverage-v8 | 5.1.2 | MIT |
 | pnpm workspace | @vitest/istanbul-lib-coverage | 2.1.1 | MIT |
@@ -438,12 +563,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | ansi-styles | 4.3.0 | MIT |
 | pnpm workspace | ansi-styles | 6.2.3 | MIT |
 | pnpm workspace | argparse | 3.0.4 | PSF-2.0 |
+| pnpm workspace | aria-hidden | 1.2.6 | MIT |
 | pnpm workspace | assertion-error | 2.0.1 | MIT |
 | pnpm workspace | ast-v8-to-istanbul | 1.0.8 | MIT |
 | pnpm workspace | asynckit | 0.4.0 | MIT |
 | pnpm workspace | atomic-sleep | 1.0.0 | MIT |
 | pnpm workspace | avvio | 9.3.1 | MIT |
 | pnpm workspace | axios | 1.21.1 | MIT |
+| pnpm workspace | bail | 2.0.2 | MIT |
 | pnpm workspace | balanced-match | 4.0.4 | MIT |
 | pnpm workspace | base64-js | 1.5.1 | MIT |
 | pnpm workspace | better-auth | 1.7.29 | MIT |
@@ -454,28 +581,50 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | buffer-from | 1.1.2 | MIT |
 | pnpm workspace | call-bind-apply-helpers | 1.0.2 | MIT |
 | pnpm workspace | canonicalize | 5.1.0 | Apache-2.0 |
+| pnpm workspace | ccount | 2.0.1 | MIT |
 | pnpm workspace | chai | 6.3.0 | MIT |
+| pnpm workspace | character-entities | 2.0.2 | MIT |
+| pnpm workspace | character-entities-html4 | 2.1.0 | MIT |
+| pnpm workspace | character-entities-legacy | 3.0.0 | MIT |
+| pnpm workspace | character-reference-invalid | 2.0.1 | MIT |
 | pnpm workspace | chromium-bidi | 157.0.8090-0 | Apache-2.0 |
 | pnpm workspace | cjs-module-lexer | 2.3.0 | MIT |
+| pnpm workspace | class-variance-authority | 0.7.1 | Apache-2.0 |
 | pnpm workspace | cliui | 8.0.1 | ISC |
 | pnpm workspace | cliui | 9.0.1 | ISC |
+| pnpm workspace | clsx | 2.1.1 | MIT |
+| pnpm workspace | cmdk | 1.1.1 | MIT |
 | pnpm workspace | color-convert | 2.0.1 | MIT |
 | pnpm workspace | color-name | 1.1.4 | MIT |
 | pnpm workspace | combined-stream | 1.0.8 | MIT |
+| pnpm workspace | comma-separated-tokens | 2.0.3 | MIT |
+| pnpm workspace | content-disposition | 3.1.0 | MIT |
 | pnpm workspace | cookie | 2.0.1 | MIT |
+| pnpm workspace | cookie-es | 3.1.1 | MIT |
+| pnpm workspace | csstype | 3.2.4 | MIT |
 | pnpm workspace | debug | 4.4.3 | MIT |
+| pnpm workspace | decode-named-character-reference | 1.3.0 | MIT |
 | pnpm workspace | defu | 6.1.7 | MIT |
 | pnpm workspace | delayed-stream | 1.0.0 | MIT |
+| pnpm workspace | depd | 2.0.0 | MIT |
 | pnpm workspace | dequal | 2.0.3 | MIT |
 | pnpm workspace | detect-libc | 2.1.2 | Apache-2.0 |
+| pnpm workspace | detect-node-es | 1.1.0 | MIT |
+| pnpm workspace | devlop | 1.1.0 | MIT |
 | pnpm workspace | devtools-protocol | 0.0.1724436 | BSD-3-Clause |
 | pnpm workspace | drizzle-kit | 0.31.11 | MIT |
 | pnpm workspace | drizzle-orm | 0.45.4 | Apache-2.0 |
 | pnpm workspace | drizzle-zod | 0.8.3 | Apache-2.0 |
 | pnpm workspace | dunder-proto | 1.0.1 | MIT |
+| pnpm workspace | echarts | 6.0.0 | Apache-2.0 |
+| pnpm workspace | embla-carousel | 8.6.0 | MIT |
+| pnpm workspace | embla-carousel-auto-scroll | 8.6.0 | MIT |
+| pnpm workspace | embla-carousel-react | 8.6.0 | MIT |
+| pnpm workspace | embla-carousel-reactive-utils | 8.6.0 | MIT |
 | pnpm workspace | emoji-regex | 10.6.0 | MIT |
 | pnpm workspace | emoji-regex | 8.0.0 | MIT |
 | pnpm workspace | entities | 8.1.0 | BSD-2-Clause |
+| pnpm workspace | entities | 9.0.0 | BSD-2-Clause |
 | pnpm workspace | es-define-property | 1.0.1 | MIT |
 | pnpm workspace | es-errors | 1.3.0 | MIT |
 | pnpm workspace | es-module-lexer | 2.3.2 | MIT |
@@ -486,9 +635,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | esbuild | 0.25.12 | MIT |
 | pnpm workspace | esbuild | 0.28.2 | MIT |
 | pnpm workspace | escalade | 3.2.0 | MIT |
+| pnpm workspace | escape-html | 1.0.3 | MIT |
+| pnpm workspace | escape-string-regexp | 5.0.0 | MIT |
+| pnpm workspace | estree-util-is-identifier-name | 3.0.0 | MIT |
 | pnpm workspace | estree-walker | 3.0.3 | MIT |
 | pnpm workspace | events | 3.3.0 | MIT |
 | pnpm workspace | expect-type | 1.4.0 | Apache-2.0 |
+| pnpm workspace | extend | 3.0.2 | MIT |
 | pnpm workspace | fast-decode-uri-component | 1.0.1 | MIT |
 | pnpm workspace | fast-deep-equal | 3.1.3 | MIT |
 | pnpm workspace | fast-json-stringify | 7.2.0 | MIT |
@@ -508,19 +661,38 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | get-caller-file | 2.0.5 | ISC |
 | pnpm workspace | get-east-asian-width | 1.7.0 | MIT |
 | pnpm workspace | get-intrinsic | 1.3.0 | MIT |
+| pnpm workspace | get-nonce | 1.0.1 | MIT |
 | pnpm workspace | get-proto | 1.0.1 | MIT |
 | pnpm workspace | get-tsconfig | 4.14.3 | MIT |
+| pnpm workspace | glob | 14.0.9 | BlueOak-1.0.0 |
 | pnpm workspace | gopd | 1.2.0 | MIT |
-| pnpm workspace | has-flag | 4.0.0 | MIT |
 | pnpm workspace | has-symbols | 1.1.0 | MIT |
 | pnpm workspace | has-tostringtag | 1.0.2 | MIT |
 | pnpm workspace | hasown | 2.0.4 | MIT |
+| pnpm workspace | hast-util-from-parse5 | 8.0.4 | MIT |
+| pnpm workspace | hast-util-parse-selector | 4.0.0 | MIT |
+| pnpm workspace | hast-util-raw | 9.2.2 | MIT |
+| pnpm workspace | hast-util-sanitize | 5.0.2 | MIT |
+| pnpm workspace | hast-util-to-jsx-runtime | 2.3.7 | MIT |
+| pnpm workspace | hast-util-to-parse5 | 8.0.2 | MIT |
+| pnpm workspace | hast-util-whitespace | 3.0.0 | MIT |
+| pnpm workspace | hastscript | 9.0.3 | MIT |
+| pnpm workspace | html-url-attributes | 3.0.1 | MIT |
+| pnpm workspace | html-void-elements | 3.0.0 | MIT |
+| pnpm workspace | http-errors | 2.0.1 | MIT |
 | pnpm workspace | https-proxy-agent | 5.0.1 | MIT |
 | pnpm workspace | ieee754 | 1.2.1 | BSD-3-Clause |
 | pnpm workspace | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | pnpm workspace | inherits | 2.0.4 | ISC |
+| pnpm workspace | inline-style-parser | 0.2.9 | MIT |
 | pnpm workspace | ipaddr.js | 2.5.0 | MIT |
+| pnpm workspace | is-alphabetical | 2.0.1 | MIT |
+| pnpm workspace | is-alphanumerical | 2.0.1 | MIT |
+| pnpm workspace | is-decimal | 2.0.1 | MIT |
 | pnpm workspace | is-fullwidth-code-point | 3.0.0 | MIT |
+| pnpm workspace | is-hexadecimal | 2.0.1 | MIT |
+| pnpm workspace | is-plain-obj | 4.1.0 | MIT |
+| pnpm workspace | isbot | 5.2.6 | Unlicense |
 | pnpm workspace | jiti | 2.7.0 | MIT |
 | pnpm workspace | jose | 6.2.18 | MIT |
 | pnpm workspace | js-tokens | 10.0.1 | MIT |
@@ -533,27 +705,85 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | linkify-it | 6.1.0 | MIT |
 | pnpm workspace | lodash.camelcase | 4.3.0 | MIT |
 | pnpm workspace | long | 5.3.2 | Apache-2.0 |
+| pnpm workspace | longest-streak | 3.1.0 | MIT |
+| pnpm workspace | lru-cache | 11.6.0 | BlueOak-1.0.0 |
+| pnpm workspace | lucide-react | 0.577.0 | ISC |
 | pnpm workspace | magic-string | 1.4.5 | MIT |
 | pnpm workspace | magicast | 0.5.5 | MIT |
 | pnpm workspace | markdown-it | 15.0.3 | MIT |
+| pnpm workspace | markdown-table | 3.1.0 | MIT |
+| pnpm workspace | marked | 17.0.6 | MIT |
 | pnpm workspace | math-intrinsics | 1.1.0 | MIT |
+| pnpm workspace | mdast-util-find-and-replace | 3.0.5 | MIT |
+| pnpm workspace | mdast-util-from-markdown | 2.1.0 | MIT |
+| pnpm workspace | mdast-util-gfm | 3.1.0 | MIT |
+| pnpm workspace | mdast-util-gfm-autolink-literal | 2.1.2 | MIT |
+| pnpm workspace | mdast-util-gfm-footnote | 2.1.0 | MIT |
+| pnpm workspace | mdast-util-gfm-strikethrough | 2.0.1 | MIT |
+| pnpm workspace | mdast-util-gfm-table | 2.0.1 | MIT |
+| pnpm workspace | mdast-util-gfm-task-list-item | 2.0.1 | MIT |
+| pnpm workspace | mdast-util-mdx-expression | 2.0.1 | MIT |
+| pnpm workspace | mdast-util-mdx-jsx | 3.2.2 | MIT |
+| pnpm workspace | mdast-util-mdxjs-esm | 2.0.1 | MIT |
+| pnpm workspace | mdast-util-phrasing | 4.1.0 | MIT |
+| pnpm workspace | mdast-util-to-hast | 13.2.2 | MIT |
+| pnpm workspace | mdast-util-to-markdown | 2.2.6 | MIT |
+| pnpm workspace | mdast-util-to-string | 4.0.0 | MIT |
 | pnpm workspace | mdurl | 2.1.0 | MIT |
+| pnpm workspace | micromark | 4.0.3 | MIT |
+| pnpm workspace | micromark-core-commonmark | 2.0.4 | MIT |
+| pnpm workspace | micromark-extension-gfm | 3.0.0 | MIT |
+| pnpm workspace | micromark-extension-gfm-autolink-literal | 2.1.0 | MIT |
+| pnpm workspace | micromark-extension-gfm-footnote | 2.1.0 | MIT |
+| pnpm workspace | micromark-extension-gfm-strikethrough | 2.1.0 | MIT |
+| pnpm workspace | micromark-extension-gfm-table | 2.1.2 | MIT |
+| pnpm workspace | micromark-extension-gfm-tagfilter | 2.0.0 | MIT |
+| pnpm workspace | micromark-extension-gfm-task-list-item | 2.1.0 | MIT |
+| pnpm workspace | micromark-factory-destination | 2.0.1 | MIT |
+| pnpm workspace | micromark-factory-label | 2.0.1 | MIT |
+| pnpm workspace | micromark-factory-space | 2.1.0 | MIT |
+| pnpm workspace | micromark-factory-title | 2.0.1 | MIT |
+| pnpm workspace | micromark-factory-whitespace | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-character | 2.1.1 | MIT |
+| pnpm workspace | micromark-util-chunked | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-classify-character | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-combine-extensions | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-decode-numeric-character-reference | 2.0.2 | MIT |
+| pnpm workspace | micromark-util-decode-string | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-edit-map | 1.0.0 | MIT |
+| pnpm workspace | micromark-util-encode | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-html-tag-name | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-normalize-identifier | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-resolve-all | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-sanitize-uri | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-subtokenize | 2.1.0 | MIT |
+| pnpm workspace | micromark-util-symbol | 2.0.1 | MIT |
+| pnpm workspace | micromark-util-types | 2.0.3 | MIT |
+| pnpm workspace | mime | 3.0.0 | MIT |
 | pnpm workspace | mime-db | 1.52.0 | MIT |
 | pnpm workspace | mime-types | 2.1.35 | MIT |
 | pnpm workspace | minimatch | 11.0.10 | BlueOak-1.0.0 |
+| pnpm workspace | minipass | 7.1.3 | BlueOak-1.0.0 |
 | pnpm workspace | mitt | 3.0.1 | MIT |
 | pnpm workspace | modern-tar | 0.8.6 | MIT |
 | pnpm workspace | module-details-from-path | 1.0.4 | MIT |
 | pnpm workspace | ms | 2.1.3 | MIT |
 | pnpm workspace | nanoid | 3.3.20 | MIT |
 | pnpm workspace | nanostores | 1.5.5 | MIT |
+| pnpm workspace | next-themes | 0.4.6 | MIT |
 | pnpm workspace | node-addon-api | 8.9.2 | MIT |
 | pnpm workspace | node-gyp-build | 4.8.4 | MIT |
 | pnpm workspace | nodemailer | 10.6.7 | MIT-0 |
 | pnpm workspace | oauth4webapi | 3.8.9 | MIT |
 | pnpm workspace | obug | 3.0.0 | MIT |
 | pnpm workspace | on-exit-leak-free | 2.1.2 | MIT |
+| pnpm workspace | openapi-fetch | 0.17.0 | MIT |
+| pnpm workspace | openapi-react-query | 0.5.4 | MIT |
 | pnpm workspace | openapi-types | 12.1.3 | MIT |
+| pnpm workspace | openapi-typescript-helpers | 0.1.0 | MIT |
+| pnpm workspace | parse-entities | 4.0.2 | MIT |
+| pnpm workspace | parse5 | 8.1.1 | MIT |
+| pnpm workspace | path-scurry | 3.0.3 | BlueOak-1.0.0 |
 | pnpm workspace | pg | 8.23.1 | MIT |
 | pnpm workspace | pg-cloudflare | 1.4.1 | MIT |
 | pnpm workspace | pg-connection-string | 2.14.1 | MIT |
@@ -573,16 +803,32 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | postgres-date | 1.0.7 | MIT |
 | pnpm workspace | postgres-interval | 1.2.0 | MIT |
 | pnpm workspace | process-warning | 5.1.1 | MIT |
+| pnpm workspace | property-information | 7.2.0 | MIT |
 | pnpm workspace | protobufjs | 7.6.6 | BSD-3-Clause |
 | pnpm workspace | proxy-from-env | 2.1.0 | MIT |
 | pnpm workspace | punycode.js | 2.3.1 | MIT |
 | pnpm workspace | puppeteer-core | 25.19.0 | Apache-2.0 |
 | pnpm workspace | quick-format-unescaped | 4.0.4 | MIT |
+| pnpm workspace | radix-ui | 1.6.7 | MIT |
+| pnpm workspace | react | 19.3.1 | MIT |
+| pnpm workspace | react-dom | 19.3.1 | MIT |
+| pnpm workspace | react-remove-scroll | 2.7.2 | MIT |
+| pnpm workspace | react-remove-scroll-bar | 2.3.9 | MIT |
+| pnpm workspace | react-style-singleton | 2.2.3 | MIT |
 | pnpm workspace | readable-stream | 3.6.2 | MIT |
 | pnpm workspace | real-require | 1.0.0 | MIT |
+| pnpm workspace | rehype-harden | 1.1.12 | MIT |
+| pnpm workspace | rehype-raw | 7.0.0 | MIT |
+| pnpm workspace | rehype-sanitize | 6.0.0 | MIT |
+| pnpm workspace | remark-gfm | 4.0.1 | MIT |
+| pnpm workspace | remark-parse | 11.0.0 | MIT |
+| pnpm workspace | remark-rehype | 11.1.2 | MIT |
+| pnpm workspace | remark-stringify | 11.0.0 | MIT |
+| pnpm workspace | remend | 1.2.2 | Apache-2.0 |
 | pnpm workspace | require-directory | 2.1.1 | MIT |
 | pnpm workspace | require-from-string | 2.0.2 | MIT |
 | pnpm workspace | require-in-the-middle | 8.0.1 | MIT |
+| pnpm workspace | reselect | 5.3.0 | MIT |
 | pnpm workspace | resolve-pkg-maps | 1.0.0 | MIT |
 | pnpm workspace | ret | 0.5.1 | MIT |
 | pnpm workspace | reusify | 1.1.0 | MIT |
@@ -592,23 +838,34 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | safe-buffer | 5.2.1 | MIT |
 | pnpm workspace | safe-regex2 | 5.1.2 | MIT |
 | pnpm workspace | safe-stable-stringify | 2.5.0 | MIT |
+| pnpm workspace | scheduler | 0.28.0 | MIT |
 | pnpm workspace | secure-json-parse | 4.1.1 | BSD-3-Clause |
 | pnpm workspace | semver | 7.8.5 | ISC |
+| pnpm workspace | seroval | 1.9.4 | MIT |
+| pnpm workspace | seroval-plugins | 1.9.1 | MIT |
 | pnpm workspace | set-cookie-parser | 3.2.1 | MIT |
+| pnpm workspace | setprototypeof | 1.2.0 | ISC |
 | pnpm workspace | sonic-boom | 4.2.1 | MIT |
+| pnpm workspace | sonner | 2.0.7 | MIT |
 | pnpm workspace | source-map | 0.6.1 | BSD-3-Clause |
 | pnpm workspace | source-map-js | 1.3.0 | BSD-3-Clause |
 | pnpm workspace | source-map-support | 0.5.21 | MIT |
+| pnpm workspace | space-separated-tokens | 2.0.2 | MIT |
 | pnpm workspace | split2 | 4.2.0 | ISC |
+| pnpm workspace | statuses | 2.0.2 | MIT |
 | pnpm workspace | std-env | 4.3.0 | MIT |
 | pnpm workspace | stream-browserify | 3.0.0 | MIT |
+| pnpm workspace | streamdown | 2.4.0 | Apache-2.0 |
 | pnpm workspace | string_decoder | 1.3.0 | MIT |
 | pnpm workspace | string-width | 4.2.3 | MIT |
 | pnpm workspace | string-width | 7.2.0 | MIT |
 | pnpm workspace | string-width | 8.2.2 | MIT |
+| pnpm workspace | stringify-entities | 4.0.5 | MIT |
 | pnpm workspace | strip-ansi | 6.0.1 | MIT |
 | pnpm workspace | strip-ansi | 7.2.0 | MIT |
-| pnpm workspace | supports-color | 7.2.0 | MIT |
+| pnpm workspace | style-to-object | 2.0.2 | MIT |
+| pnpm workspace | supports-color | 10.2.2 | MIT |
+| pnpm workspace | tailwind-merge | 3.5.0 | MIT |
 | pnpm workspace | tar | 8.0.4 | BlueOak-1.0.0 |
 | pnpm workspace | thread-stream | 4.2.0 | MIT |
 | pnpm workspace | tinybench | 6.2.5 | MIT |
@@ -616,16 +873,33 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | tinyglobby | 0.2.17 | MIT |
 | pnpm workspace | tinyrainbow | 3.2.0 | MIT |
 | pnpm workspace | toad-cache | 3.7.4 | MIT |
+| pnpm workspace | toidentifier | 1.0.1 | MIT |
 | pnpm workspace | tree-sitter-bash | 0.25.1 | MIT |
+| pnpm workspace | trim-lines | 3.0.1 | MIT |
+| pnpm workspace | trough | 2.2.0 | MIT |
+| pnpm workspace | tslib | 2.3.0 | 0BSD |
 | pnpm workspace | tslib | 2.9.1 | 0BSD |
 | pnpm workspace | tsx | 4.23.15 | MIT |
 | pnpm workspace | typed-query-selector | 2.12.4 | MIT |
 | pnpm workspace | uc.micro | 3.0.0 | MIT |
 | pnpm workspace | undici-types | 6.21.0 | MIT |
+| pnpm workspace | unified | 11.0.5 | MIT |
+| pnpm workspace | unist-util-is | 6.0.1 | MIT |
+| pnpm workspace | unist-util-position | 5.0.0 | MIT |
+| pnpm workspace | unist-util-stringify-position | 4.0.0 | MIT |
+| pnpm workspace | unist-util-visit | 5.2.0 | MIT |
+| pnpm workspace | unist-util-visit-parents | 6.1.0 | MIT |
+| pnpm workspace | use-callback-ref | 1.3.3 | MIT |
+| pnpm workspace | use-sidecar | 1.1.3 | MIT |
+| pnpm workspace | use-sync-external-store | 1.7.0 | MIT |
 | pnpm workspace | util-deprecate | 1.0.2 | MIT |
 | pnpm workspace | uuid | 14.0.3 | MIT |
+| pnpm workspace | vfile | 6.0.3 | MIT |
+| pnpm workspace | vfile-location | 5.0.4 | MIT |
+| pnpm workspace | vfile-message | 4.0.4 | MIT |
 | pnpm workspace | vite | 8.3.7 | MIT |
 | pnpm workspace | vitest | 5.1.2 | MIT |
+| pnpm workspace | web-namespaces | 2.0.1 | MIT |
 | pnpm workspace | web-tree-sitter | 0.27.2 | MIT |
 | pnpm workspace | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
 | pnpm workspace | why-is-node-running | 3.2.1 | MIT |
@@ -640,6 +914,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | yargs-parser | 21.1.1 | ISC |
 | pnpm workspace | yargs-parser | 22.0.0 | ISC |
 | pnpm workspace | zod | 4.6.7 | MIT |
+| pnpm workspace | zrender | 6.0.0 | BSD-3-Clause |
+| pnpm workspace | zwitch | 2.0.4 | MIT |
 | python | dockerfile-parse | 2.0.1 | BSD-3-Clause |
 | python | e2b | 2.67.1 | MIT |
 | python | harbor | 0.22.0 | Apache-2.0 |

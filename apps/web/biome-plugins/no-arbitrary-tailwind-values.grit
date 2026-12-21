@@ -1,0 +1,19 @@
+language js
+
+// Every visual value resolves through a design token. Arbitrary Tailwind values
+// (text-[19px], rounded-[7px], bg-[#181818], duration-[350ms]) invent a value that
+// exists nowhere else and drifts on the next edit. Add the token to
+// packages/design-system/styles/globals.css and use its utility instead.
+//
+// Referencing an existing custom property is not inventing a value, so a class
+// list whose only arbitrary values are `[--custom-prop]` or `[var(...)]` passes.
+//
+// See rule/resolve-through-tokens.
+$value where {
+    $value <: r"[\"'`][^\"'`]*\b(?:text|bg|border|rounded|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|w|h|size|min-w|min-h|max-w|max-h|top|right|bottom|left|inset|z|duration|delay|ease|leading|tracking|shadow|opacity|translate-x|translate-y|scale|rotate)-\[[^\]]+\][^\"'`]*[\"'`]",
+    not $value <: r"[^\[]*\[(?:--|var\()[^\]]*\][^\[]*",
+    register_diagnostic(
+        span = $value,
+        message = "Arbitrary Tailwind value. Every visual value must resolve through a design token (rule/resolve-through-tokens). Add the token to packages/design-system/styles/globals.css instead."
+    )
+}

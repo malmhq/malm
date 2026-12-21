@@ -83,6 +83,8 @@ export default tseslint.config(
       'output/**',
       'outputs/**',
       'coverage/**',
+      // Biome and oxlint lint the web app.
+      'apps/web/**',
       'fixtures/local-eval-run/*/project/**',
       'experiments/plan-09/runs/**',
       // Mintlify renders these JSX snippets; the repo has no JSX parser.

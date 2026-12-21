@@ -66,9 +66,9 @@ const nameSchema = (schema: unknown) => {
 
 const security = (access: string) =>
   access === 'public_run'
-    ? [{ bearer: [] }, {}]
+    ? [{ bearer: [] }, { sessionCookie: [] }, {}]
     : access === 'organization' || access === 'organization_admin' || access === 'identity'
-      ? [{ bearer: [] }]
+      ? [{ bearer: [] }, { sessionCookie: [] }]
       : [];
 
 /** Swagger expands query schemas into parameters and cannot follow a named schema's `$ref`. */
@@ -152,6 +152,13 @@ export const registerOpenApi = async (app: FastifyInstance) => {
             scheme: 'bearer',
             description:
               'A CLI access token (with `malm-credential-type: oauth`) or an organization API key.',
+          },
+          sessionCookie: {
+            type: 'apiKey',
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            description:
+              "The Better Auth browser session cookie, set by signing in at `/api/auth/*`. Over HTTPS the cookie name has a `__Secure-` prefix. Accepted only from the configured web app origin, or from the API's own origin when it serves the web app.",
           },
         },
       },
