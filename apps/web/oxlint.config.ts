@@ -3,6 +3,80 @@ import core from 'ultracite/oxlint/core';
 import react from 'ultracite/oxlint/react';
 import { biomeRules } from '../../lint/web/biome-rules.ts';
 
+const separatorMessage =
+  'Do not use em-dash or middle-dot separators in copy. Rewrite the sentence.';
+const includesMessage =
+  'Do not classify content with includes(). Use structured domain fields instead.';
+const useEffectMessage =
+  'useEffect and useLayoutEffect are banned. Derive during render, use useSyncExternalStore, or attach work to a ref callback or an event handler.';
+const literalMessage = 'Use a named constant for schema literal values.';
+const enumMessage = 'Use a named constant for schema enum values.';
+const schemaCall = (method: string) =>
+  `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='${method}']`;
+const iconMessage = 'Use Phosphor icons (@phosphor-icons/react) for every icon.';
+
+// The web app's own bans, as ESLint's no-restricted-syntax selectors (were Biome GritQL plugins).
+const restrictedSyntax = [
+  { selector: 'Literal[value=/[\\u2014\\u00B7]/u]', message: separatorMessage },
+  { selector: 'TemplateElement[value.raw=/[\\u2014\\u00B7]/u]', message: separatorMessage },
+  { selector: 'JSXText[value=/[\\u2014\\u00B7]/u]', message: separatorMessage },
+  {
+    selector:
+      "CallExpression[arguments.length=1] > MemberExpression.callee[property.name='includes']",
+    message: includesMessage,
+  },
+  {
+    selector:
+      "CallExpression[arguments.length=1] > MemberExpression.callee[property.value='includes']",
+    message: includesMessage,
+  },
+  {
+    selector:
+      "UnaryExpression[operator='delete'][argument.type=/^(?:MemberExpression|ChainExpression)$/]",
+    message: 'Do not use `delete`. Build a new object without the property, or use a Map.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='addEventListener'][arguments.0.value='scroll']",
+    message:
+      'Do not listen to scroll events. Use IntersectionObserver or CSS scroll-driven animations.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='addEventListener'][arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked='scroll']",
+    message:
+      'Do not listen to scroll events. Use IntersectionObserver or CSS scroll-driven animations.',
+  },
+  {
+    selector: 'CallExpression > Identifier.callee[name=/^use(?:Layout)?Effect$/]',
+    message: useEffectMessage,
+  },
+  {
+    selector:
+      'CallExpression > MemberExpression.callee[computed=false] > Identifier.property[name=/^use(?:Layout)?Effect$/]',
+    message: useEffectMessage,
+  },
+  {
+    selector: `${schemaCall('literal')} > :matches(Literal, TemplateLiteral, ArrayExpression).arguments:first-child`,
+    message: literalMessage,
+  },
+  {
+    selector: `${schemaCall('literal')} > .arguments:first-child :matches(Literal, TemplateLiteral, ArrayExpression)`,
+    message: literalMessage,
+  },
+  {
+    selector: `${schemaCall('enum')} > :matches(ArrayExpression, ObjectExpression).arguments:first-child`,
+    message: enumMessage,
+  },
+  {
+    selector: `${schemaCall('enum')} > .arguments:first-child :matches(ArrayExpression, ObjectExpression)`,
+    message: enumMessage,
+  },
+  {
+    selector: 'TSEnumDeclaration:not([declare=true])',
+    message: 'Use a union of string literals or an `as const` object instead of an enum.',
+  },
+];
+
 const relativeImportMessage =
   "Use the #/ subpath import alias from this workspace's package.json instead of a relative path.";
 
@@ -27,8 +101,11 @@ export default defineConfig({
     '@shadcn/lint',
     '../../lint/web/plugin.ts',
     '../../lint/web/biome-plugin.ts',
-    '../../lint/plugin.ts',
     '../../lint/import-plugin.ts',
+    '../../lint/eslint-core.ts',
+    { name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
+    { name: 'n-js', specifier: 'eslint-plugin-n' },
+    { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
     'eslint-plugin-sonarjs',
     'eslint-plugin-better-tailwindcss',
     { name: 'react-hooks-js', specifier: 'eslint-plugin-react-hooks' },
@@ -70,6 +147,9 @@ export default defineConfig({
         patterns: [
           { group: ['./*', '../*', './**', '../**', '.', '..'], message: relativeImportMessage },
         ],
+        paths: ['lucide-react', '@radix-ui/react-icons', 'react-icons', '@heroicons/react'].map(
+          (name) => ({ name, message: iconMessage }),
+        ),
       },
     ],
     // Biome ignores unused names that start with an underscore.
@@ -92,6 +172,10 @@ export default defineConfig({
       'error',
       { name: 'event', message: 'Use the event passed to the handler.' },
       { name: 'error', message: 'Use the error passed to the catch block or callback.' },
+      {
+        name: 'Reflect',
+        message: 'Do not use Reflect. Validate untrusted values with a domain schema.',
+      },
     ],
     'typescript/only-throw-error': [
       'error',
@@ -113,17 +197,14 @@ export default defineConfig({
     ],
     'jsx-a11y/aria-role': ['error', { ignoreNonDOM: true }],
     // The web app's own rules (the Biome GritQL plugins and the earlier oxlint plugin).
+    // Arbitrary Tailwind values: shadcn/no-arbitrary-values below. Native dialogs: no-alert.
     'malm-web/no-abbreviations': 'error',
-    'malm-web/no-arbitrary-tailwind-values': 'error',
-    'malm-web/no-browser-dialogs': 'error',
-    'malm-web/no-copy-separators': 'error',
-    'malm-web/no-includes': 'error',
-    'malm-web/no-inline-schema-values': 'error',
-    'malm-web/no-reflect': 'error',
-    'malm-web/no-scroll-listener': 'error',
-    'malm-web/no-use-effect': 'error',
-    'malm-web/use-phosphor-icons': 'error',
-    'malm/no-oxlint-directives': 'error',
+    'eslint-js/no-restricted-syntax': ['error', ...restrictedSyntax],
+    // An oxlint-* directive would skip the eslint-comments checks; write eslint-disable with a reason.
+    'no-warning-comments': [
+      'error',
+      { terms: ['oxlint-disable', 'oxlint-enable'], location: 'start' },
+    ],
     // The rules apps/web/.oxlintrc.json set before.
     'react-perf/jsx-no-new-array-as-prop': 'error',
     'react-perf/jsx-no-new-object-as-prop': ['error', { nativeAllowList: ['style'] }],
@@ -144,7 +225,19 @@ export default defineConfig({
     {
       files: ['**/constants.ts', '**/constants/*.ts'],
       rules: {
-        'malm-web/use-immutable-constant-maps': 'error',
+        'eslint-js/no-restricted-syntax': [
+          'error',
+          ...restrictedSyntax,
+          {
+            selector: 'VariableDeclarator > ObjectExpression.init',
+            message: 'Constant maps must use as const.',
+          },
+          {
+            selector:
+              'VariableDeclarator > TSSatisfiesExpression.init > ObjectExpression.expression',
+            message: 'Constant maps must use as const.',
+          },
+        ],
         'malm-web/use-constant-case': 'error',
         'biome/use-naming-convention': ['error', { skip: ['globalConst', 'objectLiteralMember'] }],
       },

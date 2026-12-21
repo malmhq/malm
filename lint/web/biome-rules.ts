@@ -5,7 +5,8 @@ import type { OxlintConfig } from 'oxlint';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
 
-/** Biome rule -> the oxlint rules that replace it. An empty list: oxlint's parser already rejects that code. */
+/** Biome rule -> the oxlint rules that replace it. An empty list: oxlint's parser already rejects that code.
+ * eslint-js/no-restricted-syntax gets its selectors in apps/web/oxlint.config.ts. */
 export const biomeEquivalents: Record<string, string[]> = {
   'a11y/noAccessKey': ['jsx-a11y/no-access-key'],
   'a11y/noAmbiguousAnchorText': ['jsx-a11y/anchor-ambiguous-text'],
@@ -58,7 +59,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'complexity/noBannedTypes': ['typescript/ban-types'],
   'complexity/noCommaOperator': ['no-sequences'],
   'complexity/noDivRegex': ['no-div-regex'],
-  'complexity/noEmptyTypeParameters': ['biome/no-empty-type-parameters'],
+  'complexity/noEmptyTypeParameters': [],
   'complexity/noExcessiveCognitiveComplexity': ['complexity', 'sonarjs/cognitive-complexity'],
   'complexity/noExcessiveLinesPerFunction': ['max-lines-per-function'],
   'complexity/noExcessiveNestedCallbacks': ['max-nested-callbacks'],
@@ -158,7 +159,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'correctness/useIsNan': ['use-isnan'],
   'correctness/useJsxKeyInIterable': ['react/jsx-key'],
   'correctness/useParseIntRadix': ['radix'],
-  'correctness/useReactAsyncServerFunction': ['biome/use-react-async-server-function'],
+  'correctness/useReactAsyncServerFunction': ['react-x/rsc-function-definition'],
   'correctness/useSingleJsDocAsterisk': ['biome/use-single-js-doc-asterisk'],
   'correctness/useValidForDirection': ['for-direction'],
   'correctness/useValidTypeof': ['valid-typeof'],
@@ -169,7 +170,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'nursery/useTailwindSortedClasses': ['better-tailwindcss/enforce-consistent-class-order'],
   'performance/noAccumulatingSpread': ['oxc/no-accumulating-spread'],
   'performance/noAwaitInLoops': ['no-await-in-loop'],
-  'performance/noDelete': ['no-delete-var', 'malm-web/no-delete'],
+  'performance/noDelete': ['no-delete-var', 'eslint-js/no-restricted-syntax'],
   'performance/noDynamicNamespaceImportAccess': ['biome/no-dynamic-namespace-import-access'],
   'performance/noJsxPropsBind': ['react-perf/jsx-no-new-function-as-prop'],
   'performance/noSyncScripts': ['nextjs/no-sync-scripts'],
@@ -183,7 +184,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'security/noGlobalEval': ['no-eval'],
   'security/noScriptUrl': ['no-script-url', 'react/jsx-no-script-url'],
   'security/useIframeSandbox': ['react/iframe-missing-sandbox'],
-  'style/noEnum': ['biome/no-enum'],
+  'style/noEnum': ['eslint-js/no-restricted-syntax'],
   'style/noExcessiveClassesPerFile': ['max-classes-per-file'],
   'style/noExcessiveLinesPerFile': ['max-lines'],
   'style/noExportedImports': ['biome/no-exported-imports'],
@@ -239,7 +240,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'style/useImportsFirst': ['import/first'],
   'style/useLiteralEnumMembers': ['typescript/prefer-literal-enum-member'],
   'style/useNamedCaptureGroup': ['prefer-named-capture-group'],
-  'style/useNodeAssertStrict': ['biome/use-node-assert-strict'],
+  'style/useNodeAssertStrict': ['n-js/prefer-import/assert-strict'],
   'style/useNodejsImportProtocol': ['unicorn/prefer-node-protocol'],
   'style/useNumberNamespace': ['unicorn/prefer-number-properties'],
   'style/useNumericSeparators': ['unicorn/numeric-separators-style'],
@@ -284,7 +285,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'suspicious/noDuplicateEnumValues': ['typescript/no-duplicate-enum-values'],
   'suspicious/noDuplicateJsxProps': ['react/jsx-no-duplicate-props'],
   'suspicious/noDuplicateObjectKeys': ['no-dupe-keys'],
-  'suspicious/noDuplicateParameters': ['malm/no-dupe-args'],
+  'suspicious/noDuplicateParameters': ['eslint-js/no-dupe-args'],
   'suspicious/noDuplicatedSpreadProps': ['react/jsx-props-no-spread-multi'],
   'suspicious/noEmptyBlockStatements': ['no-empty', 'no-empty-function', 'no-empty-static-block'],
   'suspicious/noEmptyInterface': ['typescript/no-empty-interface'],
@@ -303,7 +304,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'suspicious/noImportAssign': ['no-import-assign'],
   'suspicious/noImportCycles': ['import/no-cycle'],
   'suspicious/noIrregularWhitespace': ['no-irregular-whitespace'],
-  'suspicious/noJsxLeakedDollar': ['biome/no-jsx-leaked-dollar'],
+  'suspicious/noJsxLeakedDollar': ['react-x/jsx-no-leaked-dollar'],
   'suspicious/noLabelVar': ['no-label-var'],
   'suspicious/noLeakedRender': ['react-js/jsx-no-leaked-render'],
   'suspicious/noLoopFunc': ['no-loop-func'],
@@ -316,16 +317,16 @@ export const biomeEquivalents: Record<string, string[]> = {
   'suspicious/noParametersOnlyUsedInRecursion': ['oxc/only-used-in-recursion'],
   'suspicious/noProto': ['no-proto'],
   'suspicious/noPrototypeBuiltins': ['no-prototype-builtins', 'prefer-object-has-own'],
-  'suspicious/noReactForwardRef': ['biome/no-react-forward-ref'],
+  'suspicious/noReactForwardRef': ['react-x/no-forward-ref'],
   'suspicious/noReactStringRefs': ['react/no-string-refs'],
   'suspicious/noRedeclare': ['no-redeclare'],
-  'suspicious/noRedundantUseStrict': ['biome/no-redundant-use-strict'],
+  'suspicious/noRedundantUseStrict': ['eslint-js/strict'],
   'suspicious/noReturnAssign': ['no-return-assign'],
   'suspicious/noSelfCompare': ['no-self-compare'],
   'suspicious/noShadow': ['no-shadow'],
   'suspicious/noShadowRestrictedNames': ['no-shadow-restricted-names'],
   'suspicious/noSparseArray': ['no-sparse-arrays'],
-  'suspicious/noSuspiciousSemicolonInJsx': ['biome/no-suspicious-semicolon-in-jsx'],
+  'suspicious/noSuspiciousSemicolonInJsx': ['react-x/jsx-no-leaked-semicolon'],
   'suspicious/noTemplateCurlyInString': ['no-template-curly-in-string'],
   'suspicious/noThenProperty': ['unicorn/no-thenable'],
   'suspicious/noTsIgnore': ['typescript/ban-ts-comment'],
@@ -351,7 +352,7 @@ export const biomeEquivalents: Record<string, string[]> = {
   'suspicious/useNamespaceKeyword': ['typescript/prefer-namespace-keyword'],
   'suspicious/useNumberToFixedDigitsArgument': ['unicorn/require-number-to-fixed-digits-argument'],
   'suspicious/useStaticResponseMethods': ['biome/use-static-response-methods'],
-  'suspicious/useStrictMode': ['biome/use-strict-mode'],
+  'suspicious/useStrictMode': ['eslint-js/strict'],
 };
 
 /** The oxlint rules above, all at error. */

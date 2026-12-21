@@ -89,6 +89,9 @@ const restrictedDisables = [
   'malm/*',
   'zod/*',
   'no-restricted-syntax',
+  'eslint-js/no-restricted-syntax',
+  'no-warning-comments',
+  'eslint/no-warning-comments',
   'no-restricted-properties',
   'eslint/no-restricted-properties',
   'complexity',
@@ -144,6 +147,7 @@ export default defineConfig({
   plugins: ['eslint', 'typescript', 'unicorn', 'import', 'vitest', 'oxc'],
   jsPlugins: [
     './lint/plugin.ts',
+    './lint/eslint-core.ts',
     './lint/import-plugin.ts',
     'eslint-plugin-zod',
     './lint/comments-plugin.ts',
@@ -181,7 +185,11 @@ export default defineConfig({
       },
     ],
     '@eslint-community/eslint-comments/no-restricted-disable': ['error', ...restrictedDisables],
-    'malm/no-oxlint-directives': 'error',
+    // An oxlint-* directive would skip the eslint-comments checks; write eslint-disable with a reason.
+    'no-warning-comments': [
+      'error',
+      { terms: ['oxlint-disable', 'oxlint-enable'], location: 'start' },
+    ],
   },
   overrides: [
     { files: typescriptFiles, rules: eslintRecommended },
@@ -206,7 +214,7 @@ export default defineConfig({
         'typescript/no-explicit-any': 'error',
         'typescript/use-unknown-in-catch-callback-variable': 'off',
         'typescript/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -219,7 +227,7 @@ export default defineConfig({
       files: ['apps/cli/src/**/*.ts'],
       excludeFiles: [...testFiles, '**/*.fixture.ts'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -239,7 +247,7 @@ export default defineConfig({
       ],
       excludeFiles: [...testFiles, '**/*.fixture.ts'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -255,7 +263,7 @@ export default defineConfig({
       files: ['apps/evals/src/**/*.ts'],
       excludeFiles: [...testFiles, '**/*.fixture.ts'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -322,7 +330,7 @@ export default defineConfig({
       files: ['apps/evals/src/results/html/**/*.{ts,tsx,js}'],
       excludeFiles: ['**/*.test.*', '**/*.spec.*'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -335,7 +343,7 @@ export default defineConfig({
       files: ['apps/evals/src/results/html/**/render-*.ts'],
       excludeFiles: ['**/*.test.*'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           restrictedTypePredicate,
           systemErrorGuardRule,
@@ -353,7 +361,7 @@ export default defineConfig({
     {
       files: ['**/*.{js,jsx,mjs,cjs}'],
       rules: {
-        'malm/restricted-syntax': [
+        'eslint-js/no-restricted-syntax': [
           'error',
           { selector: 'Program', message: 'Project runtime source must be written in TypeScript.' },
         ],

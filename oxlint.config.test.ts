@@ -146,7 +146,11 @@ test('report renderers reject includes classification but allow array membership
   ];
   const violations = await Promise.all(
     sources.map(async ([file, source]) =>
-      messagesFrom('malm/restricted-syntax', source, `apps/evals/src/results/html/trace/${file}`),
+      messagesFrom(
+        'eslint-js/no-restricted-syntax',
+        source,
+        `apps/evals/src/results/html/trace/${file}`,
+      ),
     ),
   );
   const message =
@@ -167,7 +171,11 @@ test('report copy rejects middle-dot separators without rejecting recorded data'
   ];
   const violations = await Promise.all(
     sources.map(async (source) =>
-      messagesFrom('malm/restricted-syntax', source, 'apps/evals/src/results/html/report.ts'),
+      messagesFrom(
+        'eslint-js/no-restricted-syntax',
+        source,
+        'apps/evals/src/results/html/report.ts',
+      ),
     ),
   );
   const message =
@@ -248,8 +256,7 @@ test('Zod schemas stay in schema files and validate untrusted input', async () =
             : 'apps/cli/src/errors.ts',
         )
       )
-        // malm/restricted-syntax is ESLint's no-restricted-syntax, which this case did not collect.
-        .filter(({ rule }) => rule.startsWith('malm/') && rule !== 'malm/restricted-syntax')
+        .filter(({ rule }) => rule.startsWith('malm/'))
         .map(({ message }) => message),
     ),
   );
@@ -277,7 +284,7 @@ test('type-only imports, z.infer, and non-reflective property access are require
   ];
   const rules = new Set([
     'zod/consistent-schema-output-type-style',
-    'malm/restricted-syntax',
+    'eslint-js/no-restricted-syntax',
     'typescript/consistent-type-imports',
   ]);
   const violations = await Promise.all(
@@ -296,7 +303,7 @@ test('type-only imports, z.infer, and non-reflective property access are require
   );
   expect(violations).toStrictEqual([
     ['zod/consistent-schema-output-type-style'],
-    ['malm/restricted-syntax'],
+    ['eslint-js/no-restricted-syntax'],
     ['typescript/consistent-type-imports'],
   ]);
 });
@@ -348,7 +355,11 @@ test('system error codes are read through errorCode instead of hand-written guar
   ];
   const violations = await Promise.all(
     sources.map(async (source) =>
-      messagesFrom('malm/restricted-syntax', source, 'apps/cli/src/workspace/workspace-layout.ts'),
+      messagesFrom(
+        'eslint-js/no-restricted-syntax',
+        source,
+        'apps/cli/src/workspace/workspace-layout.ts',
+      ),
     ),
   );
   expect(violations).toStrictEqual([
@@ -373,7 +384,7 @@ test('guardrail rules cannot be disabled inline and every disable needs a reason
       (await rulesFor(source, 'packages/os-compat/src/errors.ts')).filter(
         (rule) =>
           rule.startsWith('@eslint-community/eslint-comments/') ||
-          rule === 'malm/no-oxlint-directives',
+          rule === 'eslint/no-warning-comments',
       ),
     ),
   );
@@ -383,7 +394,7 @@ test('guardrail rules cannot be disabled inline and every disable needs a reason
     ['@eslint-community/eslint-comments/require-description'],
     [],
     ['@eslint-community/eslint-comments/no-restricted-disable'],
-    ['malm/no-oxlint-directives'],
+    ['eslint/no-warning-comments'],
   ]);
 });
 
@@ -393,13 +404,13 @@ test('inline rule configuration cannot switch off guardrails', async () => {
     'packages/os-compat/src/errors.ts',
   );
   expect(rules).toContain('@eslint-community/eslint-comments/no-use');
-  expect(rules).toContain('malm/restricted-syntax');
+  expect(rules).toContain('eslint-js/no-restricted-syntax');
 });
 
 test('report renderers keep the errno guard ban', async () => {
   expect(
     await messagesFrom(
-      'malm/restricted-syntax',
+      'eslint-js/no-restricted-syntax',
       "export const read = (error: Error) => 'code' in error;",
       'apps/evals/src/results/html/render-markdown.ts',
     ),
@@ -452,7 +463,7 @@ test('tests cannot be skipped, focused, left unfinished or run without an assert
 
 test('CLI code throws CliError instead of a bare Error', async () => {
   const lint = async (filePath: string, source: string) =>
-    messagesFrom('malm/restricted-syntax', source, filePath);
+    messagesFrom('eslint-js/no-restricted-syntax', source, filePath);
   const message =
     'Throw a CliError (or a cliErrors helper) with a declared code and a hint, not a bare Error.';
   const apiMessage =
@@ -475,7 +486,7 @@ test('CLI code throws CliError instead of a bare Error', async () => {
 
 test('evaluation code throws coded errors instead of a bare Error', async () => {
   const lint = async (filePath: string, source: string) =>
-    messagesFrom('malm/restricted-syntax', source, filePath);
+    messagesFrom('eslint-js/no-restricted-syntax', source, filePath);
   const message =
     'Throw an EvaluationError (from a catalogue entry) for a failure the user can fix, or an InvariantError for a bug in Malm, not a bare Error.';
   expect(
