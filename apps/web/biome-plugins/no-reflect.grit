@@ -1,8 +1,0 @@
-language js
-
-`Reflect.$method($args)` where {
-    register_diagnostic(
-        span = $method,
-        message = "Do not use Reflect. Validate untrusted values with a domain schema."
-    )
-}

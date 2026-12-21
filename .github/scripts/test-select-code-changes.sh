@@ -40,7 +40,7 @@ expect 'test support is shared' 'backend=true web=true' "$(change_and_select pul
 expect 'web and backend' 'backend=true web=true' "$(change_and_select pull_request apps/web/src/main.tsx apps/cli/index.ts)"
 expect 'mixed docs and code' 'backend=true web=false' "$(change_and_select pull_request docs/site/a.mdx apps/cli/index.ts)"
 expect 'non-site docs file' 'backend=true web=false' "$(change_and_select pull_request docs/architecture/diagram.png)"
-for shared in package.json pnpm-lock.yaml pnpm-workspace.yaml eslint.config.ts .prettierrc.json .github/workflows/web.yml .github/scripts/x.sh; do
+for shared in package.json pnpm-lock.yaml pnpm-workspace.yaml oxlint.config.ts lint/rules/x.ts .prettierrc.json .github/workflows/web.yml .github/scripts/x.sh; do
   expect "shared $shared" 'backend=true web=true' "$(change_and_select pull_request "$shared")"
 done
 expect 'push runs all' 'backend=true web=true' "$(change_and_select push README.md)"

@@ -25,7 +25,7 @@ A web app for Malm at `app.malmhq.com`, built like the landing frontend in the p
 | Hosting config | Stays in the private `malm-ops` repo. |
 | Local development | The API only accepts a web app origin that is https and a subdomain of the API's parent domain, so a local app cannot call a local API cross-origin. Vite's dev proxy puts the app and the API on one origin locally. |
 | Self-host packaging | The API's Docker build also builds `apps/web` and copies the static files into the image. The API serves them, and returns the app for page routes that are not `/v1` or `/api/auth`. So `malm server up` gives self-hosters the app on the same origin with no extra container. `server-images.yml` also rebuilds when `apps/web/**` changes. On cloud the app is its own static site at `app.malmhq.com`. `apps/web` builds to plain static files and knows nothing about the API server. |
-| Lint for `apps/web` | Biome (lint only, formatter off) and oxlint, with the product-applications rules copied over. Prettier still formats the whole repo. |
+| Lint for `apps/web` | Oxlint, with every Biome rule from product-applications ported over (22 Dec 2026). Biome still checks the app's CSS, HTML and JSON files, which oxlint can't read. Prettier still formats the whole repo. |
 | API-served pages | The web app replaces the HTML pages the API serves today: `/sign-in`, `/device`, `/reset-password`, `/accept-invitation` and `/members`. Each API page is removed in the same change that ships its replacement. |
 | Tests | Integration and end-to-end tests from the start, split the way the backend splits them. |
 | API address | The app fetches a small `config.json` on start to learn the API address, so one build serves cloud and self-hosted. The API writes it for self-hosters and the cloud deploy writes its own. |
@@ -33,7 +33,7 @@ A web app for Malm at `app.malmhq.com`, built like the landing frontend in the p
 | Package manager | pnpm, like the rest of this repo. The workspace pins Vite for every package. |
 | Bundle size | Use the design system as it is. No work to drop its heavy dependencies. |
 | Scope of v0 | Set up `apps/web`: tooling, lint, test harness, CI, the design system wired in, and self-host packaging (the API image builds and serves the app). No product screens. Replacing the API's pages comes after v0, and the eval report pages move to the web app later still. |
-| Lint for the whole repo | In v0 the new rules apply to `apps/web` only: Biome and oxlint there. Backend ESLint stays as it is, so no backend pull request is blocked. Bringing the backend up to the same rules (no `unknown`, no abbreviations, the filename convention, no relative imports, the 50-line function limit) is a future task. Measured 21 Dec 2026: 217 of 1,032 backend source files use `unknown` and 782 use relative imports. The relative-import ban needs the `#/` alias in every backend package. |
+| Lint for the whole repo | Oxlint lints the whole repo since 22 Dec 2026; ESLint is gone. The web rules apply to `apps/web` only (`apps/web/oxlint.config.ts`); the backend keeps its own rule set (`oxlint.config.ts`). Bringing the backend up to the same rules (no `unknown`, no abbreviations, the filename convention, no relative imports, the 50-line function limit) is a future task. Measured 21 Dec 2026: 217 of 1,032 backend source files use `unknown` and 782 use relative imports. The relative-import ban needs the `#/` alias in every backend package. |
 
 ## Design system package
 
@@ -103,16 +103,16 @@ Pick one by trying both in `apps/web`. Tailwind versions: design system 4.2.1, l
 Source: https://tanstack.com/router/latest/docs/framework/react/installation/with-vite
 
 - Install `@tanstack/router-plugin` and add `tanstackRouter({ target: 'react', autoCodeSplitting: true })` from `@tanstack/router-plugin/vite` to `vite.config.ts`, before the React plugin. It reads routes from `src/routes` and writes `src/routeTree.gen.ts`.
-- Exclude `src/routeTree.gen.ts` from Biome, oxlint, Prettier and the unused-code check.
+- Exclude `src/routeTree.gen.ts` from oxlint, Prettier and the unused-code check.
 - Page routes on cloud: a single-page app needs its static host to return `index.html` for any path that is not a file. The cloud hosting config in `malm-ops` must set that rewrite. The self-host packaging already covers it for the API.
 - Sign-in guard: protected routes sit under one pathless layout route (for example `_authenticated`). Its `beforeLoad` checks the session from router context and throws `redirect()` to the sign-in route. This needs no `useEffect`. The guard is not a security boundary: the API authorizes every request. Source: https://tanstack.com/router/latest/docs/framework/react/guide/authenticated-routes
 - Data loading: the `QueryClient` goes in router context. Route loaders load the query, and components read it with `useSuspenseQuery`. The docs' error-reset example calls `useQueryErrorResetBoundary` inside an effect, which our `useEffect` ban forbids, so reset in the retry handler instead. Unverified until built. Source: https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading
 
 ## Lint rules for `apps/web`
 
-Copied from product-applications at commit `bc45c7b` (20 Dec 2026): `biome.jsonc`, `biome-plugins/*.grit`, `.oxlintrc.json` and `oxlint-plugins/no-use-effect.js`.
+Copied from product-applications at commit `bc45c7b` (20 Dec 2026), then ported to oxlint on 22 Dec 2026: the GritQL plugins became JavaScript rules in `lint/web/rules/`, Biome rules without an oxlint equivalent live in `lint/web/biome/`, and `lint/web/biome-rules.ts` maps every Biome rule to the oxlint rules that replace it.
 
-- `useEffect` and `useLayoutEffect` are banned from the first commit. Derive during render, use `useSyncExternalStore`, or attach work to a ref callback or an event handler. The rule exists in both Biome (`no-use-effect.grit`) and oxlint (`malm/no-use-effect`). Landing has small replacement hooks to copy when needed: `use-hydrated`, `use-interval`, `use-prefers-reduced-motion`, `use-window-origin`.
+- `useEffect` and `useLayoutEffect` are banned from the first commit. Derive during render, use `useSyncExternalStore`, or attach work to a ref callback or an event handler. The rule is `malm-web/no-use-effect`. Landing has small replacement hooks to copy when needed: `use-hydrated`, `use-interval`, `use-prefers-reduced-motion`, `use-window-origin`.
 - Design system: icons only from Phosphor, no arbitrary Tailwind values, no native browser dialogs, no direct `scroll` listeners, and the `@shadcn/lint` rules (no raw colors, no inline styles, no restyling components, no unknown classes).
 - Code shape: 300 lines per file, 50 lines per function, a complexity limit, a parameter limit, arrow-function style, braces on every block, exhaustive switches.
 - Types: no `any`, no `unknown`, no unsafe type assertions, separate type imports.
@@ -122,7 +122,7 @@ Copied from product-applications at commit `bc45c7b` (20 Dec 2026): `biome.jsonc
 - Copy: no em-dash or middle-dot separators.
 - oxlint runs with `--deny-warnings`, so warnings fail.
 
-The Biome config extends the Ultracite presets `core` and `react`.
+The oxlint config extends the Ultracite presets `ultracite/oxlint/core` and `react`.
 
 ## API client
 
