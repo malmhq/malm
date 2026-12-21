@@ -212,14 +212,27 @@ test.each([
   expect(readVerified).not.toHaveBeenCalled();
 });
 
-test('a signed-in member reads a private run with the session cookie alone', async () => {
-  const response = await get(trialUrl, { cookie: 'session=member' });
+test.each([
+  ['results', resultsUrl, 'results.json'],
+  ['trace', trialUrl, `traces/${trial}.json`],
+])(
+  'a signed-in member reads a private run %s with the session cookie alone',
+  async (_name, url, path) => {
+    const stored = path === 'results.json' ? { stored: 'results' } : traceExample;
+    mocks.readControllerExecutionCheckpoint.mockResolvedValue({
+      files: [{ path, bytes: 1, sha256: sha }],
+    });
+    readVerified.mockImplementation(() =>
+      Promise.resolve(Readable.from([Buffer.from(JSON.stringify(stored))])),
+    );
 
-  expect(response.statusCode).toBe(200);
-  expect(response.json()).toStrictEqual(traceExample);
-  expect(readVerified).toHaveBeenCalled();
-  expect(execute).not.toHaveBeenCalled();
-});
+    const response = await get(url, { cookie: 'session=member' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual(stored);
+    expect(execute).not.toHaveBeenCalled();
+  },
+);
 
 test.each([
   ['a signed-in non-member', 'session=outsider'],
