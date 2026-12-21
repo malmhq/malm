@@ -145,7 +145,10 @@ export const createFinishedExecution = async ({
        is_materialized,created_by_kind,created_by_id,created_at,updated_at)
       VALUES (${executionId}::uuid,${orgId}::uuid,${evaluationId}::uuid,${JSON.stringify(config)}::jsonb,
         ${JSON.stringify(manifest)}::jsonb,
-        ${JSON.stringify({ manifest: toJsonValue(selection), trials })}::jsonb,
+        ${JSON.stringify({
+          manifest: toJsonValue(selection),
+          trials: trials.map((trial) => trialSelectionSchema.strip().parse(trial)),
+        })}::jsonb,
         'completed',${requestId}::uuid,${selection.count},true,'api-key','key_test',${createdAt},${createdAt})`);
   await admin.execute(sql`INSERT INTO malm.execution_requests
       (id,execution_id,org_id,kind,request,resources,request_sha256,created_at)
