@@ -4,6 +4,7 @@ import { ClockIcon, XIcon } from '@phosphor-icons/react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { AgentIcons } from '#/components/agent-icons';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { ExecutionStatus } from '#/components/executions/execution-status';
 import type { paths } from '#/lib/api-schema.gen';
@@ -54,6 +55,7 @@ const dateGroup = (createdAt: string) => {
   return daysAgo <= sinceMonday + 7 ? 'Last week' : 'Earlier';
 };
 
+const agentKinds = (item: Item) => item.agents.map((agent) => agent.kind);
 const result = (item: Item, suffix = '') => {
   if (item.status === 'queued') {
     return 'Queued';
@@ -89,7 +91,7 @@ const ExecutionRow = ({ item }: { item: Item }) => {
           </div>
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span>{result(item, ' passed')}</span>
-            <span>{item.agents.map((agent) => agent.kind).join(', ')}</span>
+            <AgentIcons kinds={agentKinds(item)} />
             {time === null ? null : <DurationChip time={time} />}
             <span>{formatDate(item.created_at)}</span>
           </div>
@@ -151,7 +153,7 @@ const columns: DataTableColumn<Item, unknown>[] = [
     header: 'Agents',
     cell: ({ row }) => (
       <CellLink item={row.original}>
-        {row.original.agents.map((agent) => agent.kind).join(', ')}
+        <AgentIcons kinds={agentKinds(row.original)} />
       </CellLink>
     ),
     meta: {
