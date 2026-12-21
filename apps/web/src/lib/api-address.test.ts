@@ -21,14 +21,12 @@ test('loadApiAddress returns the configured address', async () => {
   expect(await loadApiAddress()).toBe('https://api.example.test');
 });
 
-test('loadApiAddress falls back to the same origin without a usable config', async () => {
-  for (const response of [
-    new Response('missing', { status: 404 }),
-    new Response('not json'),
-    Response.json({ apiAddress: '' }),
-    new Error('offline'),
-  ]) {
-    serve(response);
-    expect(await loadApiAddress()).toBe(sameOrigin);
-  }
+test.each([
+  ['a missing file', new Response('missing', { status: 404 })],
+  ['invalid JSON', new Response('not json')],
+  ['an empty address', Response.json({ apiAddress: '' })],
+  ['a network error', new Error('offline')],
+])('loadApiAddress falls back to the same origin on %s', async (_name, response) => {
+  serve(response);
+  expect(await loadApiAddress()).toBe(sameOrigin);
 });

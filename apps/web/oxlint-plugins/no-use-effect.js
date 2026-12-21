@@ -9,7 +9,7 @@ const plugin = {
       create(context) {
         return {
           CallExpression(node) {
-            const callee = node.callee;
+            const { callee } = node;
             if (callee.type === 'Identifier' && BANNED_HOOKS.has(callee.name)) {
               context.report({
                 node: callee,
