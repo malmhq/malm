@@ -13,7 +13,8 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "generate:api": "node scripts/generate-api.ts",
     "check:api": "node scripts/generate-api.ts --check",
-    "lint": "biome lint . && oxlint --deny-warnings ."
+    "lint": "biome lint . && oxlint --deny-warnings .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",
@@ -39,7 +40,8 @@
     "tailwindcss": "4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "ultracite": "7.2.5",
-    "vite": "8.3.7"
+    "vite": "8.3.7",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=22.18"
