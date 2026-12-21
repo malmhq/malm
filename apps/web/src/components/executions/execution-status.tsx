@@ -6,6 +6,18 @@ import type { components } from '#/lib/api-schema.gen';
 
 export type ExecutionListItem = components['schemas']['executionList']['items'][number];
 
+/** The mark of one trial result. */
+export const resultMarks: Record<
+  components['schemas']['executionResultsResponse']['execution']['trials'][number]['result'],
+  AggregateStatus
+> = {
+  passed: 'passed',
+  failed: 'failed',
+  ungradable: 'unassessable',
+  error: 'unavailable',
+  not_graded: 'unavailable',
+};
+
 /** The mark of one review grade. */
 export const gradeMarks: Record<
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['reviews'][number]['grade'],
