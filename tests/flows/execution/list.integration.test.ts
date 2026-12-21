@@ -66,7 +66,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
   });
 
   let origin: string | undefined;
-  const cli = async (...argv: string[]) => {
+  const run = async (argv: string[]) => {
     origin ??= await suite.listen();
     vi.stubEnv('MALM_API_ORIGIN', origin);
     vi.stubEnv('MALM_API_KEY', apiKey);
@@ -76,9 +76,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       (chunk: string | Uint8Array) => (out.push(String(chunk)), true),
     );
     try {
-      await createCli('/unused').parseAsync(['--json', 'execution', 'list', ...argv], {
-        from: 'user',
-      });
+      await createCli('/unused').parseAsync(['--json', ...argv], { from: 'user' });
     } catch (error) {
       printError(error instanceof Error ? error : new Error('failed'), 'json');
     } finally {
@@ -89,6 +87,30 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     }
     return jsonObjectSchema.parse(JSON.parse(out.join('').trim().split('\n').at(-1) ?? ''));
   };
+  const cli = (...argv: string[]) => run(['execution', 'list', ...argv]);
+
+  test('the CLI prints the new summary fields for a filtered execution list', async () => {
+    const output = await cli('--status', 'running');
+    expect(output['data']).toMatchObject({
+      items: [
+        {
+          id: running,
+          status: 'running',
+          evaluation_name: config.name,
+          agents: [{ kind: 'claude', model: 'sonnet' }],
+          trials_total: 1,
+        },
+      ],
+    });
+  });
+
+  test('eval list --search prints the evaluation summary fields', async () => {
+    const output = await run(['eval', 'list', '--search', config.name.slice(0, 4)]);
+    expect(output['data']).toMatchObject({
+      items: [{ id: config.evaluation_id, name: config.name, scenario_count: 1 }],
+      next_cursor: null,
+    });
+  });
 
   test.each([
     { flag: '--created-after', value: '2026-11-02T00:00:00Z' },
