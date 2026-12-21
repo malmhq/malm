@@ -75,7 +75,7 @@ test.skipIf(!dbUrl)(
     const page = await open();
     expect(await signIn(page, member.email)).toBe(200);
     await page.goto(`${appOrigin}/`);
-    await expect.poll(() => page.getByRole('heading', { name: 'Malm' }).count()).toBe(1);
+    await page.waitForURL(`${appOrigin}/evaluations`);
     expect(await listExecutions(page, member.organizationId)).toStrictEqual({ status: 200 });
     const cookies = await page.context().cookies(apiOrigin);
     expect(cookies.map((cookie) => cookie.domain)).toStrictEqual(['api.malm-web.test']);

@@ -1,11 +1,55 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, Outlet, redirect } from '@tanstack/react-router';
+import { useCallback } from 'react';
+
+import { AppNavigation } from '#/components/app-navigation';
+import { resolveActiveOrganization } from '#/lib/active-organization';
+
+const routeApi = getRouteApi('/_authenticated');
+
+const AuthenticatedLayout = () => {
+  const { authClient, queryClient, organizationName, userEmail } = routeApi.useRouteContext();
+  const navigate = routeApi.useNavigate();
+  const signOut = useCallback(async () => {
+    const { error } = await authClient.signOut();
+    if (error) {
+      throw new Error(error.message);
+    }
+    queryClient.clear();
+    await navigate({ to: '/sign-in' });
+  }, [authClient, queryClient, navigate]);
+  return (
+    <div className="bg-background flex min-h-screen flex-col md:flex-row">
+      <AppNavigation
+        organizationName={organizationName}
+        userEmail={userEmail}
+        onSignOut={signOut}
+      />
+      <main className="min-w-0 flex-1">
+        <Outlet />
+      </main>
+    </div>
+  );
+};
 
 export const Route = createFileRoute('/_authenticated')({
+  // The context every signed-in screen reads: the active organization and the user.
   beforeLoad: async ({ context }) => {
     const { data: session } = await context.authClient.getSession();
     if (session === null) {
       throw redirect({ to: '/sign-in' });
     }
+    const organization = await resolveActiveOrganization(
+      context.authClient,
+      session.session.activeOrganizationId,
+    );
+    if (organization === null) {
+      throw redirect({ to: '/sign-in' });
+    }
+    return {
+      organizationId: organization.id,
+      organizationName: organization.name,
+      userEmail: session.user.email,
+    };
   },
-  component: Outlet,
+  component: AuthenticatedLayout,
 });
