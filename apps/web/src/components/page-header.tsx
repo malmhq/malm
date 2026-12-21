@@ -1,5 +1,5 @@
 import { Badge, LinkButton } from '@malmhq/design-system';
-import { CaretLeft } from '@phosphor-icons/react';
+import { ArrowLeft } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 import type { LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -29,12 +29,12 @@ export const PageHeader = ({
     <div>
       <LinkButton asChild size="sm" variant="ghost">
         <Link to={backTo}>
-          <CaretLeft />
+          <ArrowLeft />
           {backLabel}
         </Link>
       </LinkButton>
     </div>
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2">
       {status}
       <h1 className="text-foreground text-2xl font-medium">{title}</h1>
     </div>

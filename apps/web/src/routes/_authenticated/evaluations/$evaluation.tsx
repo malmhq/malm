@@ -1,3 +1,4 @@
+import { Play, TreeStructure } from '@phosphor-icons/react';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { RouteTabs } from '#/components/route-tabs';
@@ -7,8 +8,19 @@ import { EvaluationHeader } from '#/features/evaluation-detail/evaluation-header
 
 const tabs = (evaluation: string) =>
   [
-    { to: '/evaluations/$evaluation', params: { evaluation }, exact: true, label: 'Scenarios' },
-    { to: '/evaluations/$evaluation/executions', params: { evaluation }, label: 'Executions' },
+    {
+      to: '/evaluations/$evaluation',
+      params: { evaluation },
+      exact: true,
+      icon: <TreeStructure />,
+      label: 'Scenarios',
+    },
+    {
+      to: '/evaluations/$evaluation/executions',
+      params: { evaluation },
+      icon: <Play />,
+      label: 'Executions',
+    },
   ] as const;
 
 export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')({

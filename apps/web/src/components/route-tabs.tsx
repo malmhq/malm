@@ -1,5 +1,6 @@
 import { Tabs, TabsList, TabsTrigger } from '@malmhq/design-system';
 import type { LinkProps } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 
 interface RouteTab {
@@ -8,6 +9,7 @@ interface RouteTab {
   /** Select the tab only on its own path, not under it: for a layout's index tab. */
   exact?: boolean;
   label: string;
+  icon?: ReactNode;
 }
 
 const noParams = {};
@@ -21,8 +23,9 @@ export const RouteTabs = ({ tabs }: { tabs: readonly RouteTab[] }) => {
   return (
     <Tabs value={active?.label ?? null}>
       <TabsList>
-        {tabs.map(({ to, params = noParams, label }) => (
+        {tabs.map(({ to, params = noParams, label, icon }) => (
           <TabsTrigger key={label} value={label} render={<Link params={params} to={to} />}>
+            {icon}
             {label}
           </TabsTrigger>
         ))}

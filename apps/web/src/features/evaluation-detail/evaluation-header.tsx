@@ -1,3 +1,10 @@
+import {
+  BrandAsset,
+  claudeColorAsset,
+  codexColorAsset,
+  opencodeAsset,
+} from '@malmhq/design-system';
+import type { BrandAssetData } from '@malmhq/design-system';
 import { Clock, Terminal, TreeStructure } from '@phosphor-icons/react';
 
 import { ExecutionStatus } from '#/components/executions/execution-status';
@@ -6,10 +13,10 @@ import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
 import { formatDate } from '#/lib/format';
 
-const agentNames: Record<string, string> = {
-  claude: 'Claude Code',
-  codex: 'Codex',
-  opencode: 'OpenCode',
+const agents: Record<string, { name: string; asset: BrandAssetData }> = {
+  claude: { name: 'Claude Code', asset: claudeColorAsset },
+  codex: { name: 'Codex', asset: codexColorAsset },
+  opencode: { name: 'OpenCode', asset: opencodeAsset },
 };
 
 const leadingV = /^v/u;
@@ -33,33 +40,40 @@ const interfaceLabel = ({ config }: Evaluation) => {
     : name;
 };
 
+const agentKinds = ({ config }: Evaluation) => [
+  ...new Set(config.agents.trials.map(({ kind }) => kind)),
+];
+
+const AgentIcons = ({ evaluation }: { evaluation: Evaluation }) =>
+  agentKinds(evaluation).map((kind) => {
+    const agent = agents[kind];
+    return agent === undefined ? null : (
+      <BrandAsset asset={agent.asset} className="size-3.5" decorative key={kind} />
+    );
+  });
+
 export const EvaluationHeader = ({
   evaluation,
   lastExecution,
 }: {
   evaluation: Evaluation;
   lastExecution: ExecutionListItem | null;
-}) => {
-  const agents = [
-    ...new Set(evaluation.config.agents.trials.map(({ kind }) => agentNames[kind] ?? kind)),
-  ];
-  return (
-    <PageHeader
-      backTo="/evaluations"
-      backLabel="Evaluations"
-      status={lastExecution === null ? null : <ExecutionStatus item={lastExecution} />}
-      title={evaluation.name}
-    >
-      <HeaderChip>{agents.join(', ')}</HeaderChip>
-      <HeaderChip icon={<Terminal />}>{interfaceLabel(evaluation)}</HeaderChip>
-      <HeaderChip icon={<TreeStructure />}>
-        {evaluation.config.scenarios.length} scenarios
-      </HeaderChip>
-      {lastExecution === null ? null : (
-        <HeaderChip icon={<Clock />}>
-          Last executed {formatDate(lastExecution.created_at)}
-        </HeaderChip>
-      )}
-    </PageHeader>
-  );
-};
+}) => (
+  <PageHeader
+    backTo="/evaluations"
+    backLabel="Evaluations"
+    status={lastExecution === null ? null : <ExecutionStatus item={lastExecution} />}
+    title={evaluation.name}
+  >
+    <HeaderChip icon={<AgentIcons evaluation={evaluation} />}>
+      {agentKinds(evaluation)
+        .map((kind) => agents[kind]?.name ?? kind)
+        .join(', ')}
+    </HeaderChip>
+    <HeaderChip icon={<Terminal />}>{interfaceLabel(evaluation)}</HeaderChip>
+    <HeaderChip icon={<TreeStructure />}>{evaluation.config.scenarios.length} scenarios</HeaderChip>
+    {lastExecution === null ? null : (
+      <HeaderChip icon={<Clock />}>Last executed {formatDate(lastExecution.created_at)}</HeaderChip>
+    )}
+  </PageHeader>
+);

@@ -131,6 +131,8 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
       .getByText('Add a new item called widget.')
       .count(),
   ).toBe(1);
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+  await page.getByRole('dialog', { name: 'Scenario canvas' }).waitFor({ state: 'detached' });
   await context.close();
 });
 
@@ -148,7 +150,11 @@ test.skipIf(!dbUrl)(
     await page.goto(`${appOrigin}/evaluations/${run.evaluationId}`);
     await page.getByText(/^Last executed /u).waitFor();
     expect(
-      await page.getByRole('img', { name: /^(Passed|Failed|Mixed results|Unavailable)/u }).count(),
+      await page
+        .getByRole('img', {
+          name: /^(Passed|Failed|Mixed results|Unavailable)/u,
+        })
+        .count(),
     ).toBe(1);
     await context.close();
   },

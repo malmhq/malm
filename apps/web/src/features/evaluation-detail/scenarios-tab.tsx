@@ -6,7 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@malmhq/design-system';
-import { CornersOut, X } from '@phosphor-icons/react';
+import { CornersIn, CornersOut, X } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
@@ -25,7 +25,7 @@ const ScenarioSelect = ({
   const change = useCallback((id: string | null) => onChange(String(id)), [onChange]);
   return (
     <Select onValueChange={change} value={value}>
-      <SelectTrigger aria-label="Scenario" size="sm">
+      <SelectTrigger aria-label="Scenario" className="w-full md:w-auto" size="sm">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -119,7 +119,16 @@ export const ScenariosTab = ({ scenarios }: { scenarios: Scenario[] }) => {
             </Button>
             <ScenarioSelect onChange={setSelectedId} scenarios={scenarios} value={selected.id} />
           </div>
-          {canvas()}
+          {canvas(
+            <Button
+              aria-label="Exit fullscreen"
+              onClick={closeFullscreen}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <CornersIn />
+            </Button>,
+          )}
         </div>
       ) : null}
     </div>
