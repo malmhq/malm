@@ -54,20 +54,19 @@ const signedInPage = async (email: string, organizationId: string) => {
 /** Creates an evaluation through the real API with the signed-in session. */
 const createEvaluation = (page: Page, organizationId: string, name: string) =>
   page.evaluate(
-    async ({ api, organizationId, name, config }) =>
+    async ({ api, organizationId, body }) =>
       (
         await fetch(`${api}/v1/orgs/${organizationId}/evaluations`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ name, config: { ...config, name } }),
+          body,
         })
       ).status,
     {
       api: apiOrigin,
       organizationId,
-      name,
-      config: { ...fixtureConfig, evaluation_id: undefined },
+      body: JSON.stringify({ name, config: { ...fixtureConfig, evaluation_id: undefined, name } }),
     },
   );
 
