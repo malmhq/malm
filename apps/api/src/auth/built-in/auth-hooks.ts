@@ -9,8 +9,7 @@ import {
   releaseSignInAttempt,
   resetSignInFailures,
 } from './lockout.ts';
-import { signInCodeBodySchema, signInEmailBodySchema } from './lockout.schema.ts';
-import { claimSignInCode } from './sign-in-code-cap.ts';
+import { signInEmailBodySchema } from './lockout.schema.ts';
 
 /**
  * The normalized client IP the public listener resolved from its proxy
@@ -52,7 +51,7 @@ const recordFailure = async (database: AuthDatabase, email: string, clientIp: st
   }
 };
 
-/** The `malm_` prefix guard, the sign-in code cap and the sign-in lockout around `/sign-in/email`. */
+/** The `malm_` prefix guard and the sign-in lockout around `/sign-in/email`. */
 export const authHooks = (database: AuthDatabase) => ({
   before: createAuthMiddleware(async (ctx) => {
     if (isApiKeyCreate(ctx.path) && hasPrefix(ctx.body)) {
@@ -60,13 +59,6 @@ export const authHooks = (database: AuthDatabase) => ({
         message: 'Organization API keys always use the malm_ prefix.',
         code: 'PREFIX_NOT_ALLOWED',
       });
-    }
-    if (ctx.path === '/email-otp/send-verification-otp') {
-      const request = signInCodeBodySchema.safeParse(ctx.body);
-      if (request.success && request.data.type === 'sign-in') {
-        await claimSignInCode(database, request.data.email);
-      }
-      return;
     }
     if (!isEmailSignIn(ctx.path)) {
       return;
