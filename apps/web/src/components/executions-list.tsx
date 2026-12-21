@@ -18,6 +18,8 @@ export type ExecutionFilters = Pick<
 interface Props {
   organizationId: string;
   evaluationId?: string | undefined;
+  /** Date group headings; on by default. */
+  grouped?: boolean | undefined;
   filters: ExecutionFilters;
 }
 interface Paging {
@@ -94,10 +96,10 @@ const ExecutionRow = ({ item }: { item: Item }) => {
   );
 };
 
-const groupByDate = (items: Item[]) => {
+const groupByDate = (items: Item[], grouped: boolean) => {
   const groups: { label: string; items: Item[] }[] = [];
   for (const item of items) {
-    const label = dateGroup(item.created_at);
+    const label = grouped ? dateGroup(item.created_at) : '';
     const last = groups.at(-1);
     if (last?.label === label) {
       last.items.push(item);
@@ -112,6 +114,7 @@ const groupByDate = (items: Item[]) => {
 const ExecutionsPage = ({
   organizationId,
   evaluationId,
+  grouped = true,
   filters,
   cursor,
   after,
@@ -157,13 +160,13 @@ const ExecutionsPage = ({
       </div>
     );
   }
-  const groups = groupByDate(items);
+  const groups = groupByDate(items, grouped);
   const lastLabel = groups.at(-1)?.label;
   return (
     <>
       {groups.map(({ label, items: rows }, index) => (
         <section key={label}>
-          {index === 0 && label === after ? null : (
+          {label === '' || (index === 0 && label === after) ? null : (
             <h2 className="text-muted-foreground px-2 pt-4 pb-1 text-xs font-medium md:px-4">
               {label}
             </h2>
@@ -179,6 +182,7 @@ const ExecutionsPage = ({
         <ExecutionsPage
           organizationId={organizationId}
           evaluationId={evaluationId}
+          grouped={grouped}
           filters={filters}
           cursor={next}
           after={lastLabel}

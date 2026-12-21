@@ -32,9 +32,8 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   await stack.seedExecution(member.organizationId, 'Checkout flow');
   const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   await page.goto(`${appOrigin}/`);
-  // Sign-in leaves no active organization; D1's layout picks one, until then the test sets it.
   const statuses = await page.evaluate(
-    async ({ api, email, password, organizationId }) => {
+    async ({ api, email, password }) => {
       const post = async (path: string, body: object) =>
         (
           await fetch(`${api}/api/auth/${path}`, {
@@ -44,14 +43,11 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
             body: JSON.stringify(body),
           })
         ).status;
-      return [
-        await post('sign-in/email', { email, password }),
-        await post('organization/set-active', { organizationId }),
-      ];
+      return [await post('sign-in/email', { email, password })];
     },
-    { api: apiOrigin, email: member.email, password, organizationId: member.organizationId },
+    { api: apiOrigin, email: member.email, password },
   );
-  expect(statuses).toStrictEqual([200, 200]);
+  expect(statuses).toStrictEqual([200]);
   await page.goto(`${appOrigin}/executions`);
   await expect.poll(() => page.getByText('Checkout flow').count()).toBe(1);
   await expect.poll(() => page.getByText('Queued').count()).toBe(1);
