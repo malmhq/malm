@@ -40,10 +40,19 @@ const StepButton = ({
   );
 };
 
-export const TrialHeader = ({ trial }: { trial: ResultTrial }) => (
+const executionParams = (execution: string) => ({ execution });
+
+export const TrialHeader = ({
+  executionId,
+  trial,
+}: {
+  executionId: string;
+  trial: ResultTrial;
+}) => (
   <PageHeader
-    backTo="/executions"
-    backLabel="Executions"
+    backTo="/executions/$execution"
+    backParams={executionParams(executionId)}
+    backLabel="Execution"
     status={<StatusMark status={resultMarks[trial.result]} size={20} />}
     title={trial.scenario_id}
   >

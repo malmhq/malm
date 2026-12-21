@@ -1,5 +1,6 @@
 import { InputGroup, InputGroupAddon, InputGroupInput, StatusMark } from '@malmhq/design-system';
 import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Link } from '@tanstack/react-router';
 import type { ChangeEvent } from 'react';
 import { useCallback, useState } from 'react';
 
@@ -8,6 +9,8 @@ import { agentName, AgentIcons } from '#/components/agent-icons';
 import type { Grid } from '#/features/execution-detail/grid';
 
 const nonWord = /[^a-z0-9]+/u;
+
+const trialParams = (execution: string, trial: string) => ({ execution, trial });
 
 export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid: Grid }) => {
   const [search, setSearch] = useState('');
@@ -73,13 +76,14 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
                 </>
               );
               return cell.trialId ? (
-                <a
+                <Link
                   className="md:hover:bg-muted flex items-center gap-2 rounded-md md:pl-2"
-                  href={`/executions/${executionId}/trials/${cell.trialId}`}
+                  to="/executions/$execution/trials/$trial"
+                  params={trialParams(executionId, cell.trialId)}
                   key={column?.key}
                 >
                   {content}
-                </a>
+                </Link>
               ) : (
                 <div className="flex items-center gap-2 md:pl-2" key={column?.key}>
                   {content}

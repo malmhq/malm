@@ -1,6 +1,7 @@
 import { Play, TreeStructure } from '@phosphor-icons/react';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
+import { PageContainer } from '#/components/page-container';
 import { RouteTabs } from '#/components/route-tabs';
 
 import { loadEvaluationDetail } from '#/features/evaluation-detail/evaluation-data';
@@ -33,11 +34,11 @@ export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')(
   component: () => {
     const { evaluation, lastExecution } = Route.useLoaderData();
     return (
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
+      <PageContainer>
         <EvaluationHeader evaluation={evaluation} lastExecution={lastExecution} />
         <RouteTabs tabs={tabs(evaluation.id)} />
         <Outlet />
-      </div>
+      </PageContainer>
     );
   },
 });

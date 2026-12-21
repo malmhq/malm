@@ -14,12 +14,14 @@ export const HeaderChip = ({ icon, children }: { icon?: ReactNode; children: Rea
 /** Back link, optional status mark, title and a row of chips (children). */
 export const PageHeader = ({
   backTo,
+  backParams,
   backLabel,
   status,
   title,
   children,
 }: {
   backTo: NonNullable<LinkProps['to']>;
+  backParams?: Record<string, string>;
   backLabel: string;
   status?: ReactNode;
   title: string;
@@ -28,7 +30,7 @@ export const PageHeader = ({
   <header className="flex flex-col gap-2">
     <div>
       <LinkButton asChild size="sm" variant="ghost">
-        <Link to={backTo}>
+        <Link to={backTo} {...(backParams ? { params: backParams } : {})}>
           <ArrowLeft />
           {backLabel}
         </Link>

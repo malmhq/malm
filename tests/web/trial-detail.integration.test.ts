@@ -1,13 +1,7 @@
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import {
-  apiOrigin,
-  appOrigin,
-  password,
-  startWebAppStack,
-  type WebAppStack,
-} from './web-app-stack.fixture.ts';
+import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
 
 let stack: WebAppStack | undefined;
 let browser: Browser | undefined;
@@ -31,19 +25,7 @@ test.skipIf(!dbUrl)(
     expect.assert(stack && browser);
     const member = await stack.createMember();
     const run = await stack.createFinishedExecution(member.organizationId);
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
-    const page = await context.newPage();
-    await page.goto(`${appOrigin}/`);
-    await page.evaluate(
-      async ({ api, email, password }) =>
-        fetch(`${api}/api/auth/sign-in/email`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        }),
-      { api: apiOrigin, email: member.email, password },
-    );
+    const page = await stack.signedInPage(browser, member.email);
     const [trialId] = run.trialIds;
     expect.assert(trialId);
     await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${trialId}`);

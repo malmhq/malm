@@ -1,10 +1,11 @@
 import { Card, CardContent, StatusMark } from '@malmhq/design-system';
 import { Clock } from '@phosphor-icons/react';
 
+import { PageContainer, PageLoading } from '#/components/page-container';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 
 import { DownloadResults } from '#/features/execution-detail/download-results';
-import { errorMessage } from '#/features/execution-detail/error-message';
+import { errorMessage } from '#/lib/error-message';
 import { ExecutionGrid } from '#/features/execution-detail/execution-grid';
 import { aggregate, finishedGrid, runningGrid } from '#/features/execution-detail/grid';
 import { useExecutionDetail } from '#/lib/execution-queries';
@@ -81,7 +82,7 @@ export const ExecutionDetail = ({
   });
 
   if (execution.isPending) {
-    return <p className="p-8">Loading execution…</p>;
+    return <PageLoading />;
   }
   if (execution.isError) {
     return <p className="p-8">{errorMessage(execution.error)}</p>;
@@ -102,7 +103,7 @@ export const ExecutionDetail = ({
   const duration = results.data ? durationOf(results.data) : null;
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8">
+    <PageContainer>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <PageHeader
           backLabel="Executions"
@@ -120,6 +121,6 @@ export const ExecutionDetail = ({
       {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
       {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
       {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
-    </div>
+    </PageContainer>
   );
 };

@@ -4,10 +4,12 @@ import { useNavigate } from '@tanstack/react-router';
 import type { FormEvent } from 'react';
 import { useCallback } from 'react';
 
+import { PageContainer, PageLoading } from '#/components/page-container';
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { EmptyState } from '#/features/evaluations-list/empty-state';
 import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';
+import { errorMessage } from '#/lib/error-message';
 
 export const EvaluationsList = ({
   organizationId,
@@ -41,7 +43,7 @@ export const EvaluationsList = ({
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 pt-2 pb-6 md:px-8 md:pt-8 md:pb-12">
+    <PageContainer>
       <EvaluationsPageHeader>
         <search className="flex-1">
           <form key={query} onSubmit={submit}>
@@ -60,8 +62,8 @@ export const EvaluationsList = ({
           </form>
         </search>
       </EvaluationsPageHeader>
-      {evaluations.isError ? <p role="alert">Could not load evaluations.</p> : null}
-      {evaluations.isPending ? <p>Loading evaluations…</p> : null}
+      {evaluations.isError ? <p role="alert">{errorMessage(evaluations.error)}</p> : null}
+      {evaluations.isPending ? <PageLoading /> : null}
       {evaluations.data?.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-6 text-sm">
           <p>No evaluations match “{query}”.</p>
@@ -81,6 +83,6 @@ export const EvaluationsList = ({
           Load more
         </Button>
       ) : null}
-    </div>
+    </PageContainer>
   );
 };

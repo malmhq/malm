@@ -5,6 +5,7 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
+import type { Browser } from 'playwright';
 import { v4 as uuid } from 'uuid';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
@@ -170,7 +171,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     return { id, user };
   };
 
-  /** A user who owns an organization, made the operator way: public sign-up is off. */
+  /** A user who owns an organization. */
   const createMember = async () => {
     const { id, user } = await createUser();
     const organization = await builtInAuth.auth.api.createOrganization({
@@ -192,6 +193,20 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       .getSetCookie()
       .map((cookie) => cookie.split(';')[0])
       .join('; ');
+  };
+
+  /** A page on the app origin, signed in as the user: the session cookie is set for the API host. */
+  const signedInPage = async (browser: Browser, email: string) => {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const cookies = (await signInCookie(email)).split('; ').map((pair) => {
+      const split = pair.indexOf('=');
+      return { name: pair.slice(0, split), value: pair.slice(split + 1), url: apiOrigin };
+    });
+    await context.addCookies(cookies);
+    const page = await context.newPage();
+    // On the app's origin, so page.evaluate calls to the API are cross-origin with credentials, as in the app.
+    await page.goto(`${appOrigin}/`);
+    return page;
   };
 
   /** An existing user invited to another member's organization. */
@@ -222,6 +237,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
+    signedInPage,
     /**
      * A finished run with its stored trace, made by the real report step. `state: 'done'` also
      * finishes its analysis, which is what the API needs to call the run done; `state: 'running'`
