@@ -1,5 +1,6 @@
 import { Badge } from '@malmhq/design-system';
 import type { DataTableColumn } from '@malmhq/design-system';
+import { Link } from '@tanstack/react-router';
 
 import { formatDate } from '#/lib/format';
 import type { components } from '#/lib/api-schema.gen';
@@ -19,14 +20,17 @@ const statusVariants: Record<Status, 'success' | 'destructive' | 'info' | 'secon
   unknown: 'secondary',
 };
 
+const evaluationParams = (evaluation: string) => ({ evaluation });
+
 export const columns: DataTableColumn<Evaluation, unknown>[] = [
   {
     accessorKey: 'name',
     header: 'Evaluation',
     meta: { rowHeader: true },
     cell: ({ row }) => (
-      // shortcut: a plain link because the evaluation route (D6) is not in the route tree yet; use Link once it lands.
-      <a href={`/evaluations/${row.original.id}`}>{row.original.name}</a>
+      <Link params={evaluationParams(row.original.id)} to="/evaluations/$evaluation">
+        {row.original.name}
+      </Link>
     ),
   },
   {
