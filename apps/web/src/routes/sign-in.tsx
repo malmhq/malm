@@ -1,5 +1,17 @@
+import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
 import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/sign-in')({
-  component: () => <h1 className="p-8 text-2xl">Sign in</h1>,
+  component: () => (
+    <main className="bg-background p-8">
+      <Card>
+        <CardHeader>
+          <h1 className="text-2xl">Sign in</h1>
+        </CardHeader>
+        <CardContent>
+          <Button>Continue</Button>
+        </CardContent>
+      </Card>
+    </main>
+  ),
 });

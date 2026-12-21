@@ -166,6 +166,6 @@ The unused-code, architecture, structure and vocabulary checks have never run on
 
 ## Open
 
-- Which CSS option works for `apps/web`: `styles.css` alone, or `tokens.css` plus the app's Tailwind.
+- CSS option: resolved. `apps/web` imports `styles.css` after the app's Tailwind. `tokens.css` plus `@source` left components unstyled, because `--color-background` and the other theme mappings are missing.
 - Cookie scope: resolved. The parent-domain sharing was removed in #660; the cookie stays on the API host and the app's calls still send it.
 - Which screens come first after v0. To be discussed later.
