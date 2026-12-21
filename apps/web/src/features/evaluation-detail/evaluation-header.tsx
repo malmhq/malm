@@ -44,9 +44,8 @@ export const EvaluationHeader = ({
     ...new Set(evaluation.config.agents.trials.map(({ kind }) => agentNames[kind] ?? kind)),
   ];
   return (
-    // A plain back link: the evaluations list route (D5) is not on this branch yet.
     <PageHeader
-      backHref="/evaluations"
+      backTo="/evaluations"
       backLabel="Evaluations"
       status={lastExecution === null ? null : <ExecutionStatus item={lastExecution} />}
       title={evaluation.name}

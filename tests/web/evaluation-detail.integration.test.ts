@@ -64,15 +64,24 @@ const evaluationConfig = {
 };
 
 /** The app has no sign-in form yet: sign in with the Better Auth call, create the evaluation as the member does. */
-const signInAndCreateEvaluation = (page: Page, email: string, organizationId: string) =>
+const signIn = (page: Page, email: string) =>
   page.evaluate(
-    async ({ api, email, password, organizationId, config }) => {
-      await fetch(`${api}/api/auth/sign-in/email`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+    async ({ api, email, password }) =>
+      (
+        await fetch(`${api}/api/auth/sign-in/email`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        })
+      ).status,
+    { api: apiOrigin, email, password },
+  );
+
+const signInAndCreateEvaluation = async (page: Page, email: string, organizationId: string) => {
+  await signIn(page, email);
+  return page.evaluate(
+    async ({ api, organizationId, config }) => {
       const response = await fetch(`${api}/v1/orgs/${organizationId}/evaluations`, {
         method: 'POST',
         credentials: 'include',
@@ -81,8 +90,9 @@ const signInAndCreateEvaluation = (page: Page, email: string, organizationId: st
       });
       return { status: response.status, body: await response.text() };
     },
-    { api: apiOrigin, email, password, organizationId, config: evaluationConfig },
+    { api: apiOrigin, organizationId, config: evaluationConfig },
   );
+};
 
 test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', async () => {
   expect.assert(stack);
@@ -123,3 +133,23 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
   ).toBe(1);
   await context.close();
 });
+
+test.skipIf(!dbUrl)(
+  'the header shows the newest execution: status mark and last-executed time',
+  async () => {
+    expect.assert(stack);
+    expect.assert(browser);
+    const member = await stack.createMember();
+    const run = await stack.createFinishedExecution(member.organizationId);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    await page.goto(`${appOrigin}/sign-in`);
+    await signIn(page, member.email);
+    await page.goto(`${appOrigin}/evaluations/${run.evaluationId}`);
+    await page.getByText(/^Last executed /u).waitFor();
+    expect(
+      await page.getByRole('img', { name: /^(Passed|Failed|Mixed results|Unavailable)/u }).count(),
+    ).toBe(1);
+    await context.close();
+  },
+);
