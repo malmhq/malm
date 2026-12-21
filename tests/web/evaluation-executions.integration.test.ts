@@ -46,13 +46,13 @@ test.skipIf(!dbUrl)(
     expect.assert(stack && browser);
     const member = await stack.createMember();
     const run = await stack.createFinishedExecution(member.organizationId);
-    // The seeded execution was created at 2026-11-01T00:00:00Z; pin the zone so its date is stable.
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, timezoneId: 'UTC' });
+    // The seeded execution is dated 2026-11-01, so it sits under "Earlier".
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
     await page.goto(`${appOrigin}/`);
     expect(await authPost(page, 'sign-in/email', { email: member.email, password })).toBe(200);
     await page.goto(`${appOrigin}/evaluations/${run.evaluationId}/executions`);
-    await page.getByRole('heading', { name: 'Nov 1, 2026' }).waitFor();
+    await page.getByRole('heading', { name: 'Earlier' }).waitFor();
     const link = page.getByRole('link').filter({ hasText: 'Inventory MCP' });
     expect(await link.getAttribute('href')).toBe(`/executions/${run.executionId}`);
     await context.close();
