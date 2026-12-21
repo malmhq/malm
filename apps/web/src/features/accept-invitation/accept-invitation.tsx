@@ -7,6 +7,8 @@ import type { InvitationState } from '#/features/accept-invitation/load-invitati
 
 type AuthClient = ReturnType<typeof createAuthClient>;
 
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 const Shell = ({
   title,
   description,
@@ -98,12 +100,18 @@ const Invitation = ({
   return (
     <Shell
       title={`Join ${state.organizationName}`}
-      description={`${state.inviterEmail} invited you as a ${state.role}.`}
+      description={`${state.inviterEmail} invited you as a ${capitalize(state.role)}.`}
     >
-      <div className="bg-muted flex items-center justify-between gap-3 rounded-md p-3">
-        <div className="flex flex-col">
+      <div className="bg-muted flex items-center gap-3 rounded-md p-3">
+        <span
+          aria-hidden
+          className="bg-background flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium"
+        >
+          {state.userEmail.slice(0, 2).toUpperCase()}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-muted-foreground text-xs">Signed in as</span>
-          <span className="text-sm font-medium">{state.userEmail}</span>
+          <span className="text-sm font-medium break-all">{state.userEmail}</span>
         </div>
         <SignOutButton authClient={authClient} variant="link">
           Switch
