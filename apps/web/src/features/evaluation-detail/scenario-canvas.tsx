@@ -159,7 +159,7 @@ export const ScenarioCanvas = ({
           </div>
         </div>
       </div>
-      <div className="bg-background absolute right-3 bottom-3 flex items-center gap-1 rounded-md p-1">
+      <div className="bg-background absolute bottom-3 left-3 flex items-center gap-1 rounded-md p-1">
         <Button
           aria-label="Zoom out"
           disabled={zoomIndex === 0}
