@@ -33,26 +33,19 @@ test.skipIf(!dbUrl)("a finished trial's trace tab shows its trace", async () => 
   expect.assert(trialId);
   const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   await page.goto(`${appOrigin}/`);
-  // There is no sign-in form yet: sign in with the Better Auth call, then pick the organization.
-  const statuses = await page.evaluate(
-    async ({ api, email, password, organizationId }) => {
-      const post = async (path: string, body: object) =>
-        (
-          await fetch(`${api}/api/auth/${path}`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(body),
-          })
-        ).status;
-      return [
-        await post('sign-in/email', { email, password }),
-        await post('organization/set-active', { organizationId }),
-      ];
-    },
-    { api: apiOrigin, email: member.email, password, organizationId: member.organizationId },
+  const status = await page.evaluate(
+    async ({ api, email, password }) =>
+      (
+        await fetch(`${api}/api/auth/sign-in/email`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        })
+      ).status,
+    { api: apiOrigin, email: member.email, password },
   );
-  expect(statuses).toStrictEqual([200, 200]);
+  expect(status).toBe(200);
   await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${trialId}/trace`);
   await expect.poll(() => page.getByText('I will inspect the inventory.').count()).toBe(1);
   expect(await page.getByText('inventory list').count()).toBeGreaterThan(0);
