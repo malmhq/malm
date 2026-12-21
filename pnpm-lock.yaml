@@ -84,6 +84,9 @@ importers:
       mailparser:
         specifier: 3.15.5
         version: 3.15.5
+      npm-check-updates:
+        specifier: 23.1.1
+        version: 23.1.1
       playwright:
         specifier: 1.66.1
         version: 1.66.1
@@ -5709,6 +5712,11 @@ packages:
   nodemailer@10.6.7:
     resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
     engines: {node: '>=20.0.0'}
+
+  npm-check-updates@23.1.1:
+    resolution: {integrity: sha512-UzYDvvsQRkmXR59g9SqsQxygYp7AhFpfEcOOGOJaB/P7pF/XlaqIYLK3UjUGfMHH1+aS2nZvJRaIsk2nk0z5ag==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0, npm: '>=10.0.0'}
+    hasBin: true
 
   npm-run-path@6.0.0:
     resolution: {integrity: sha512-9qny7Z9DsQU8Ou39ERsPU4OZQlSTP47ShQzuKZ6PRXpYLtIFgl/DEBYEXKlvcEa+9tHVcK8CF81Y2V72qaZhWA==}
@@ -11852,6 +11860,8 @@ snapshots:
   node-releases@2.0.67: {}
 
   nodemailer@10.6.7: {}
+
+  npm-check-updates@23.1.1: {}
 
   npm-run-path@6.0.0:
     dependencies:
