@@ -82,10 +82,18 @@ export const ExecutionDetail = ({
   });
 
   if (execution.isPending) {
-    return <PageLoading />;
+    return (
+      <PageContainer>
+        <PageLoading />
+      </PageContainer>
+    );
   }
   if (execution.isError) {
-    return <p className="p-8">{errorMessage(execution.error)}</p>;
+    return (
+      <PageContainer>
+        <p role="alert">{errorMessage(execution.error)}</p>
+      </PageContainer>
+    );
   }
   const { config_snapshot: config, stages, failure, status_detail: detail } = execution.data;
   const requestedAt = detail?.timings.requested_at;
