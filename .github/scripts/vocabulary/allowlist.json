@@ -574,7 +574,7 @@
     "runs-path": 2
   },
   "apps/web/src/features/execution-detail/grid.ts": {
-    "coding-agent": 6
+    "coding-agent": 7
   },
   "docs/site/docs.json": {
     "coding-agent": 1
@@ -703,7 +703,7 @@
     "coding-agent": 3
   },
   "tests/support/finished-run.fixture.ts": {
-    "coding-agent": 4,
+    "coding-agent": 2,
     "judge": 2
   }
 }
