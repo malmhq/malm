@@ -62,6 +62,6 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   await page.waitForURL(`${appOrigin}/sign-in`);
   // The session is gone: the app sends the visitor back to sign-in.
   await page.goto(`${appOrigin}/evaluations`);
-  await page.waitForURL(`${appOrigin}/sign-in`);
+  await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fevaluations`);
   await context.close();
 });

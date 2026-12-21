@@ -33,10 +33,10 @@ const AuthenticatedLayout = () => {
 
 export const Route = createFileRoute('/_authenticated')({
   // The context every signed-in screen reads: the active organization and the user.
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, location }) => {
     const { data: session } = await context.authClient.getSession();
     if (session === null) {
-      throw redirect({ to: '/sign-in' });
+      throw redirect({ to: '/sign-in', search: { redirect: location.href } });
     }
     const organization = await resolveActiveOrganization(
       context.authClient,
