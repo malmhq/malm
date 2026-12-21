@@ -87,7 +87,7 @@ const ExecutionRow = ({ item }: { item: Item }) => {
         params={executionParams(item.id)}
         className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3"
       >
-        <ExecutionStatus item={item} />
+        <ExecutionStatus status={item.status} verdict={item.verdict} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="min-w-0 truncate text-sm font-medium">
             {item.evaluation_name}
@@ -131,7 +131,7 @@ const columns: DataTableColumn<Item, unknown>[] = [
     header: 'Status',
     cell: ({ row }) => (
       <CellLink item={row.original}>
-        <ExecutionStatus item={row.original} />
+        <ExecutionStatus status={row.original.status} verdict={row.original.verdict} />
       </CellLink>
     ),
     meta: { headerClassName: 'sr-only', cellClassName: 'w-10' },

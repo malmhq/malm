@@ -24,21 +24,34 @@ const requireEvaluation = async (client: Transaction, org: string, evaluation: s
   }
 };
 
-/** One brief row: the status object's stage and verdict come from the same builder as a full read. */
-const listItem = async (client: Transaction, org: string, row: unknown) => {
-  const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
+/** The execution row and its status object, built the same way for every list. */
+export const readListedStatus = async (
+  client: Transaction,
+  org: string,
+  scope: { evaluation_id: string; id: string },
+) => {
   const execution = await readExecutionRow(client, {
     org_id: org,
-    evaluation_id,
-    execution_id: id,
+    evaluation_id: scope.evaluation_id,
+    execution_id: scope.id,
   });
   if (!execution) {
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
-  const { stage, verdict, status_detail } = await readExecutionStatus(client, {
+  const status = await readExecutionStatus(client, {
     org,
-    evaluation: evaluation_id,
+    evaluation: scope.evaluation_id,
     execution,
+  });
+  return { execution, ...status };
+};
+
+/** One brief row: the status object's stage and verdict come from the same builder as a full read. */
+const listItem = async (client: Transaction, org: string, row: unknown) => {
+  const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
+  const { execution, stage, verdict, status_detail } = await readListedStatus(client, org, {
+    evaluation_id,
+    id,
   });
   const { trials, verdicts, timings, total } = status_detail;
   const { started_at, released_at } = timings;

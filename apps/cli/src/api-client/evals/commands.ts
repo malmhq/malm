@@ -36,7 +36,7 @@ const registerEvaluationReads = (
           title: page.items.length ? 'Evaluations' : 'No evaluations',
           fields: page.items.map((evaluation) => [
             evaluation.id,
-            `${evaluation.name.replaceAll(/\p{Cc}/gu, ' ')} · revision ${String(evaluation.revision)} · ${String(evaluation.scenario_count)} scenarios · ${evaluation.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', ')} · ${evaluation.last_execution_status ? `last run ${evaluation.last_execution_status} ${evaluation.last_executed_at ?? ''}`.trim() : 'never run'}`,
+            `${evaluation.name.replaceAll(/\p{Cc}/gu, ' ')} · revision ${String(evaluation.revision)} · ${String(evaluation.scenario_count)} scenarios · ${evaluation.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', ')} · ${evaluation.last_execution_status ? `last run ${evaluation.last_execution_status}${evaluation.last_execution_verdict ? ` (${evaluation.last_execution_verdict})` : ''} ${evaluation.last_executed_at ?? ''}`.trim() : 'never run'}`,
           ]),
           next: page.next_cursor
             ? `Continue with malm eval list${search ? ` --search ${JSON.stringify(search)}` : ''} --cursor ${page.next_cursor}.`

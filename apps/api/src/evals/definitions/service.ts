@@ -11,6 +11,7 @@ import { evaluations } from '../database/tables/evaluations.ts';
 import { executions } from '../database/tables/executions.ts';
 import type { cursorSchema } from './definitions.schema.ts';
 import { databaseEvaluationSchema, databaseEvaluationSummarySchema } from './definitions.schema.ts';
+import { readListedStatus } from '../executions/history/list.ts';
 import { evaluationRevisionConflict } from '../evaluation-errors.ts';
 
 const summaryColumns = {
@@ -75,7 +76,7 @@ export const listEvals = async (
   }: { limit: number; after: z.infer<typeof cursorSchema> | null; q: string | undefined },
 ) => {
   const lastExecution = client
-    .select({ status: executions.status, at: executions.created_at })
+    .select({ id: executions.id, status: executions.status, at: executions.created_at })
     .from(executions)
     .where(and(eq(executions.org_id, orgId), eq(executions.evaluation_id, evaluations.id)))
     .orderBy(desc(executions.created_at), desc(executions.id))
@@ -87,6 +88,7 @@ export const listEvals = async (
     .select({
       ...summaryColumns,
       config: evaluations.config,
+      last_execution_id: lastExecution.id,
       last_execution_status: lastExecution.status,
       last_executed_at: lastExecution.at,
     })
@@ -101,7 +103,16 @@ export const listEvals = async (
     )
     .orderBy(sql`${executedAt} DESC NULLS LAST`, desc(evaluations.created_at), desc(evaluations.id))
     .limit(limit + 1);
-  const items = rows.slice(0, limit).map((row) => databaseEvaluationSummarySchema.parse(row));
+  const items = [];
+  for (const row of rows.slice(0, limit)) {
+    // The verdict comes from the same builder the executions list uses.
+    const { last_execution_id, ...summary } = row;
+    const last_execution_verdict = last_execution_id
+      ? (await readListedStatus(client, orgId, { evaluation_id: row.id, id: last_execution_id }))
+          .verdict
+      : null;
+    items.push(databaseEvaluationSummarySchema.parse({ ...summary, last_execution_verdict }));
+  }
   const last = items.at(-1);
   return {
     items,

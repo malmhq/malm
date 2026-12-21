@@ -4,6 +4,7 @@ import {
   evaluationSchema,
   evaluationListItemSchema,
   executionStatusSchema,
+  executionVerdictSchema,
   hostedEvalConfigSchema,
 } from '@malm/eval-contracts';
 import { createSelectSchema } from 'drizzle-zod';
@@ -55,6 +56,7 @@ export const databaseEvaluationSummarySchema = createSelectSchema(evaluations, {
   })
   .extend({
     last_execution_status: executionStatusSchema.nullable(),
+    last_execution_verdict: executionVerdictSchema.nullable(),
     last_executed_at: z.date().nullable(),
   })
   .transform(
