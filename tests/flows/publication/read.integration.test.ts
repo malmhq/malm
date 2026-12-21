@@ -23,6 +23,7 @@ const memberKey = 'malm_member-key';
 const outsiderKey = 'malm_outsider-key';
 const orgId = randomUUID();
 const otherOrgId = randomUUID();
+const sessionCookie = 'session=member-session';
 
 let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
 let s3: Awaited<ReturnType<typeof startFakeS3>>;
@@ -129,6 +130,20 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
       pool: apiPool,
       storage: { store: s3.store, bucket: privateBucket },
       publicationBucket,
+      // Stands in for Better Auth: the cookie names a user who belongs to the owner organization.
+      webApp: {
+        origin: 'https://app.example.test',
+        apiOrigin: 'http://127.0.0.1:3100',
+        verifySession: (headers, org) =>
+          headers.get('cookie') === sessionCookie && org === orgId
+            ? Promise.resolve({
+                actor: { kind: 'user' as const, id: 'user_member' },
+                org_id: orgId,
+                oauth_role: 'org:member',
+                member_role: 'member',
+              })
+            : Promise.reject(new Error('Unknown fixture session.')),
+      },
       verifyBuiltInApiKey: (secret) => {
         const principal = principals.get(secret);
         return principal ? Promise.resolve(principal) : Promise.reject(new Error('Unknown key.'));
@@ -209,6 +224,24 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
       expect(trace.statusCode, trace.body).toBe(200);
       expect(trace.json()).toStrictEqual(memberTraces[index]);
     }
+  });
+
+  test('a signed-in member reads a private run results and trace with the session cookie alone', async () => {
+    const run = await finishedExecution();
+    const [trialId] = run.trialIds;
+    expect.assert(trialId);
+    const stored = await storedDocuments(run);
+    const cookie = { cookie: sessionCookie };
+
+    const results = await get(resultsPath(run), cookie);
+    expect(results.statusCode, results.body).toBe(200);
+    expect(results.json()).toStrictEqual(stored.results);
+    const trace = await get(tracePath(run, trialId), cookie);
+    expect(trace.statusCode, trace.body).toBe(200);
+    expect(trace.json()).toStrictEqual(stored.traces[0]);
+
+    expectNotFound(await get(resultsPath(run)), 'EXECUTION_RESULTS_NOT_FOUND');
+    expectNotFound(await get(tracePath(run, trialId)), 'EXECUTION_TRACE_NOT_FOUND');
   });
 
   test('a private run is a 404 without sign-in, and another organization can neither read nor switch it', async () => {
