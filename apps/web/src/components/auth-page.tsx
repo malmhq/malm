@@ -19,7 +19,7 @@ export const AuthCard = ({
   description?: string | undefined;
   children: ReactNode;
 }) => (
-  <Card className="w-full max-w-sm">
+  <Card className="w-full max-w-100">
     <CardHeader>
       <h1 className="text-2xl">{title}</h1>
       {description === undefined ? null : (
