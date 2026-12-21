@@ -18,7 +18,7 @@ const AuthenticatedLayout = () => {
     await navigate({ to: '/sign-in' });
   }, [authClient, queryClient, navigate]);
   return (
-    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+    <div className="bg-background flex min-h-screen flex-col md:flex-row">
       <AppNavigation
         organizationName={organizationName}
         userEmail={userEmail}

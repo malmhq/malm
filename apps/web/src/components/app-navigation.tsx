@@ -29,7 +29,7 @@ const inactiveProps = { className: 'text-sidebar-foreground' };
 const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
   <div className="flex items-center gap-2 p-2">
     <MalmLogo variant="symbol" size={32} />
-    <span className="font-medium text-sidebar-foreground text-sm">{organizationName}</span>
+    <span className="text-sidebar-foreground text-sm font-medium">{organizationName}</span>
   </div>
 );
 
@@ -65,10 +65,10 @@ const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' 
   }, [isDark, setTheme]);
   return (
     <div className="mt-auto flex items-center gap-2 p-4">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground text-sm">
+      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm">
         {userEmail?.slice(0, 1).toUpperCase()}
       </span>
-      <span className="min-w-0 flex-1 truncate text-sidebar-foreground text-sm">{userEmail}</span>
+      <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -106,20 +106,20 @@ export const AppNavigation = (props: AppNavigationProps) => {
   );
   return (
     <>
-      <aside className="hidden w-64 shrink-0 flex-col border-sidebar-border border-r bg-muted-subtle md:flex">
+      <aside className="border-sidebar-border bg-muted-subtle hidden w-64 shrink-0 flex-col border-r md:flex">
         <div className="p-4">
           <Brand organizationName={props.organizationName} />
         </div>
         <Items onNavigate={close} />
         <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
       </aside>
-      <header className="flex items-center justify-between border-sidebar-border border-b bg-muted-subtle p-3 md:hidden">
+      <header className="border-sidebar-border bg-muted-subtle flex items-center justify-between border-b p-3 md:hidden">
         <Brand organizationName={props.organizationName} />
         {toggleButton}
       </header>
       {isOpen ? (
-        <div className="fixed inset-0 z-50 flex flex-col bg-muted-subtle md:hidden">
-          <div className="flex items-center justify-between border-sidebar-border border-b p-3">
+        <div className="bg-muted-subtle fixed inset-0 z-50 flex flex-col md:hidden">
+          <div className="border-sidebar-border flex items-center justify-between border-b p-3">
             <Brand organizationName={props.organizationName} />
             {toggleButton}
           </div>
