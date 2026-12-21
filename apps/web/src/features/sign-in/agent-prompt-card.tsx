@@ -10,17 +10,22 @@ export const AgentPromptCard = () => {
   const copy = useCallback(async () => {
     await navigator.clipboard.writeText(agentPrompt);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }, []);
 
   return (
-    <Card>
+    <Card className="mx-auto mt-6 w-full max-w-140">
       <CardHeader>
-        <h2 className="text-lg">Let your agent set up Malm</h2>
+        <h2 className="font-medium text-2xl">Set up Malm with your coding agent</h2>
+        <p className="text-muted-foreground text-sm">
+          Paste this into your coding agent. It fetches the onboarding guide and walks you through
+          setup.
+        </p>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-4">
-          <p className="rounded-md bg-muted p-4 font-mono text-sm">{agentPrompt}</p>
+        <div className="flex flex-col gap-6">
+          <p className="break-words rounded-md bg-muted-subtle p-4 font-mono text-sm">
+            {agentPrompt}
+          </p>
           <Button onClick={copy} className="self-start">
             {copied ? 'Copied' : 'Copy prompt'}
           </Button>
