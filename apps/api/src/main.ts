@@ -28,7 +28,6 @@ const social = {
   ...(config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET
     ? { github: { clientId: config.GITHUB_CLIENT_ID, clientSecret: config.GITHUB_CLIENT_SECRET } }
     : {}),
-  signUpOpen: config.SIGN_UP_OPEN === '1',
 };
 const socialProviders = socialProviderNames(social);
 const smtp = mailSettings(config);
@@ -39,6 +38,7 @@ const builtInAuth = await createBuiltInAuth({
   baseUrl: config.BETTER_AUTH_URL,
   ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
   social,
+  signUpOpen: config.SIGN_UP_OPEN === '1',
   ...(smtp ? { mail: apiMailer(smtp) } : {}),
 });
 const browserReport = reportBrowserAccess({
@@ -73,7 +73,7 @@ const servers = await buildServers({
     handler: builtInAuth.handler,
     signInOrigins: builtInSignInOrigins,
     ...(socialProviders.length > 0
-      ? { social: { providers: socialProviders, signUpOpen: social.signUpOpen } }
+      ? { social: { providers: socialProviders, signUpOpen: config.SIGN_UP_OPEN === '1' } }
       : {}),
   },
   webApp: {

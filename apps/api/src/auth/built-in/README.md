@@ -42,9 +42,7 @@ User-facing steps are in
   exchange that was already running re-checks afterwards that its password or
   login still exists, and gives up the new access if not (`access-recheck.ts`).
   Provider tokens are not stored, and the auth log drops error parameters
-  (`auth-logger.ts`). `SIGN_UP_OPEN=1` lets a new person with no invitation in and adds
-  one organization per person, for a verified email only
-  (`self-serve-organization.ts`, limited by the unique
+  (`auth-logger.ts`). `SIGN_UP_OPEN=1` lets a new person with no invitation in, by a provider or an emailed code; a new user with a proven email joins the organization that owns the exact email domain, or gets one (`domain-organization.ts`, unique `organization.domain`; public domains get none). A person can also create one more organization (`self-serve-organization.ts`, limited by the unique
   `organization.created_by_user_id`). The pages add their buttons and
   forms in `social-page.ts`.
 - **Invitations.** Accepting creates the account for the invited email only

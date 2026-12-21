@@ -16,7 +16,7 @@ import { normalizeAccountEmail } from './lockout.ts';
 type OAuthApp = { clientId: string; clientSecret: string };
 
 /** Optional Google and GitHub sign-in. Without a provider the server stays invite-only. */
-export type SocialOptions = { google?: OAuthApp; github?: OAuthApp; signUpOpen?: boolean };
+export type SocialOptions = { google?: OAuthApp; github?: OAuthApp };
 
 export const socialProviderNames = (social: SocialOptions | undefined) =>
   (['google', 'github'] as const).filter((name) => social?.[name] !== undefined);
@@ -37,7 +37,7 @@ const hasPendingInvitation = async (database: AuthDatabase, email: string) => {
 };
 
 /** Browser sign-in and token sign-in through a provider; operator-made users are not checked. */
-const isProviderRequest = (path: string | undefined) =>
+export const isProviderRequest = (path: string | undefined) =>
   path === '/sign-in/social' || path?.startsWith('/callback/') === true;
 
 /**
@@ -138,12 +138,13 @@ const refuseSessionWithoutPassword =
 export const socialAuthOptions = (
   database: AuthDatabase,
   social: SocialOptions | undefined,
+  signUpOpen: boolean,
 ): Pick<BetterAuthOptions, 'socialProviders' | 'databaseHooks'> => {
   const providers = socialProviderNames(social);
   if (!social || providers.length === 0) {
     return {};
   }
-  const refuseUnwelcome = refuseUnwelcomeProviderUser(database, social.signUpOpen === true);
+  const refuseUnwelcome = refuseUnwelcomeProviderUser(database, signUpOpen);
   return {
     socialProviders: Object.fromEntries(providers.map((name) => [name, { ...social[name] }])),
     databaseHooks: {
