@@ -4,7 +4,7 @@ import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
-import { AuthCard } from '#/components/auth-page';
+import { AuthCard } from '#/components/auth/auth-page';
 
 interface EmailStepProps {
   options: SignInOptions;

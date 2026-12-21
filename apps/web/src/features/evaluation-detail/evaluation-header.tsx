@@ -1,7 +1,7 @@
 import { Clock, Terminal, TreeStructure } from '@phosphor-icons/react';
 
-import { ExecutionStatus } from '#/components/execution-status';
-import type { ExecutionListItem } from '#/components/execution-status';
+import { ExecutionStatus } from '#/components/executions/execution-status';
+import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
 import { formatDate } from '#/lib/format';

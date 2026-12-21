@@ -2,7 +2,7 @@ import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
 import type { ChangeEvent, SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { AuthCard } from '#/components/auth-page';
+import { AuthCard } from '#/components/auth/auth-page';
 
 interface CodeStepProps {
   email: string;

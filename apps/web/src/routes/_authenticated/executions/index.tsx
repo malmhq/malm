@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { ExecutionsFilters } from '#/features/executions-list/executions-filters';
-import { ExecutionsList } from '#/components/executions-list';
+import { ExecutionsList } from '#/components/executions/executions-list';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
 const ExecutionsPage = () => {

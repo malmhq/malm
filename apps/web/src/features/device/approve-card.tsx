@@ -13,7 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { SignedInAs } from '#/components/signed-in-as';
+import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
 import { sendDecision, signInHref } from '#/features/device/device-api';
 import { CODE_LIFETIME_MINUTES, StatusCard } from '#/features/device/status-card';

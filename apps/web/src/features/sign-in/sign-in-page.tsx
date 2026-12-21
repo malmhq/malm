@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
-import { AuthPage } from '#/components/auth-page';
+import { AuthPage } from '#/components/auth/auth-page';
 import { AgentPromptCard } from '#/features/sign-in/agent-prompt-card';
 import { CodeStep } from '#/features/sign-in/code-step';
 import { EmailStep } from '#/features/sign-in/email-step';
