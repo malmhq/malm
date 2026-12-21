@@ -1,0 +1,189 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { sql } from 'drizzle-orm';
+import { v4 as uuid } from 'uuid';
+import { createObjectStore } from '@malm/object-storage';
+import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
+import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
+import { openDatabase } from '../../apps/api/src/database/connection.ts';
+import { migrate } from '../../apps/api/src/database/migrate.ts';
+import { buildServers } from '../../apps/api/src/server.ts';
+import { createSuiteDatabase } from '../support/disposable-postgres.fixture.ts';
+import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
+
+/** Production shape: the app and the API on two subdomains of one parent domain, over HTTPS. */
+export const parent = 'malm-web.test';
+export const appOrigin = `https://app.${parent}`;
+export const apiOrigin = `https://api.${parent}`;
+export const password = 'correct horse battery staple';
+
+const dist = resolve(import.meta.dirname, '../../apps/web/dist');
+const rolePassword = 'web-test-only';
+const secret = 'web-app-integration-secret-32-chars-long';
+const types: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+};
+
+const selfSignedCert = (directory: string) => {
+  const key = join(directory, 'key.pem');
+  const cert = join(directory, 'cert.pem');
+  execFileSync(
+    'openssl',
+    ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=*.${parent}`]
+      .concat(['-addext', `subjectAltName=DNS:app.${parent},DNS:api.${parent}`])
+      .concat(['-keyout', key, '-out', cert]),
+    { stdio: 'ignore' },
+  );
+  return { key: readFileSync(key), cert: readFileSync(cert) };
+};
+
+const serveApp = (url: string, response: ServerResponse) => {
+  const { pathname } = new URL(url, appOrigin);
+  if (pathname === '/config.json') {
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify({ apiAddress: apiOrigin }));
+    return;
+  }
+  const file = join(dist, pathname);
+  const found = file.startsWith(dist) && existsSync(file) && pathname !== '/';
+  const path = found ? file : join(dist, 'index.html');
+  response.setHeader('content-type', types[path.slice(path.lastIndexOf('.'))] ?? 'text/plain');
+  response.end(readFileSync(path));
+};
+
+const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
+  const upstream = httpRequest(
+    { host: '127.0.0.1', port, method: from.method, path: from.url, headers: from.headers },
+    (response) => {
+      to.writeHead(response.statusCode ?? 502, response.headers);
+      response.pipe(to);
+    },
+  );
+  from.pipe(upstream);
+};
+
+/**
+ * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
+ * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
+ */
+export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
+
+export const startWebAppStack = async () => {
+  if (!existsSync(join(dist, 'index.html'))) {
+    throw new Error('Build the web app first: pnpm --filter @malm/web build');
+  }
+  const certDirectory = mkdtempSync(join(tmpdir(), 'malm-web-cert-'));
+  const database = await createSuiteDatabase('web');
+  const admin = openDatabase(database.url);
+  await admin.execute(
+    sql`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='malm_api') THEN CREATE ROLE malm_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END $$`,
+  );
+  await migrate(database.url);
+  for (const role of ['malm_api', 'malm_auth']) {
+    await admin.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD '${rolePassword}'`));
+  }
+  const roleUrl = (role: string) => {
+    const value = new URL(database.url);
+    value.username = role;
+    value.password = rolePassword;
+    return value.href;
+  };
+  const runtime = openDatabase(roleUrl('malm_api'));
+  const smtp = await startFakeSmtp();
+  const builtInAuth = await createBuiltInAuth({
+    databaseUrl: roleUrl('malm_auth'),
+    secret,
+    baseUrl: apiOrigin,
+    webAppOrigin: appOrigin,
+    mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
+  });
+  const servers = await buildServers({
+    pool: runtime,
+    builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin] },
+    webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
+    // Listing executions reads only the database; the store is never called.
+    storage: {
+      store: createObjectStore({
+        endpoint: 'http://127.0.0.1:9',
+        region: 'test',
+        accessKeyId: 'fixture',
+        secretAccessKey: 'fixture-only',
+      }),
+      bucket: 'web-app-fixture',
+    },
+    verifyBuiltInApiKey: builtInAuth.verifyApiKey,
+    builtInApiKeys: {
+      create: builtInAuth.createOrganizationApiKey,
+      list: builtInAuth.listOrganizationApiKeys,
+      revoke: builtInAuth.revokeOrganizationApiKey,
+    },
+    builtInCli: {
+      verify: builtInAuth.verifyCliAccessToken,
+      userIdentity: builtInAuth.cliIdentity,
+      requireAdmin: builtInAuth.requireCliAdmin,
+    },
+  });
+  const apiPort = Number(
+    new URL(await servers.publicApi.listen({ host: '127.0.0.1', port: 0 })).port,
+  );
+  const edge = createServer(selfSignedCert(certDirectory), (from, to) => {
+    if (from.headers.host?.startsWith('api.')) {
+      proxy(apiPort, from, to);
+    } else {
+      serveApp(from.url ?? '/', to);
+    }
+  });
+  await new Promise<void>((done) => edge.listen(0, '127.0.0.1', done));
+  const edgeAddress = edge.address();
+  if (!edgeAddress || typeof edgeAddress === 'string') {
+    throw new Error('The HTTPS listener did not bind a TCP port.');
+  }
+  const edgePort = edgeAddress.port;
+
+  /** A user who owns an organization, made the operator way: public sign-up is off. */
+  const createMember = async () => {
+    const id = uuid().slice(0, 8);
+    const context = await builtInAuth.auth.$context;
+    const user = await context.internalAdapter.createUser(
+      { email: `web-${id}@example.test`, name: `Web ${id}`, emailVerified: false },
+      { method: 'admin' },
+    );
+    await context.internalAdapter.linkAccount({
+      userId: user.id,
+      providerId: 'credential',
+      accountId: user.id,
+      password: await context.password.hash(password),
+    });
+    const organization = await builtInAuth.auth.api.createOrganization({
+      body: { name: `Web ${id}`, slug: `web-${id}`, userId: user.id },
+    });
+    return { email: user.email, organizationId: organization.id };
+  };
+
+  return {
+    /** Chromium flags that send both hosts to the one HTTPS listener. */
+    browserArgs: [
+      `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
+    ],
+    createMember,
+    close: async () => {
+      edge.close();
+      await servers.publicApi.close();
+      await servers.privateApi.close();
+      await servers.telemetry.shutdown();
+      await builtInAuth.close();
+      await runtime.$client.end();
+      await admin.$client.end();
+      await smtp.close();
+      await database.drop();
+      rmSync(certDirectory, { recursive: true, force: true });
+    },
+  };
+};

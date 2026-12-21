@@ -24,8 +24,9 @@ when the request has no `Authorization` header. It checks the user's membership
 in the `:orgId` of the path on every request; `/v1/me`, which has none, uses the session's active organization (`ORG_NOT_SELECTED` without one). A session request that is not
 `GET`, `HEAD` or `OPTIONS` must send an `Origin` of the web app or the API itself
 (`ORIGIN_NOT_ALLOWED` otherwise). CORS, with credentials, answers only the web
-app origin on `/v1` and `/api/auth`, and the session cookie is shared across the
-parent domain.
+app origin on `/v1` and `/api/auth`. The session cookie stays on the API host;
+the app is a subdomain of the same parent domain, so the browser still sends it
+on the app's credentialed calls.
 
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,

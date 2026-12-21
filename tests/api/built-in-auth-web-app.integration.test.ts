@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { v4 as uuid } from 'uuid';
 import { accountIdentitySchema, apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { parentDomain } from '../../apps/api/src/auth/built-in/web-app-origin.ts';
 import {
   useBuiltInAuthServer,
   baseUrl,
@@ -53,10 +52,10 @@ const errorCode = async (response: Response) =>
   apiErrorResponseSchema.parse(await response.json()).error.code;
 
 test.skipIf(!dbUrl)(
-  'the web app signs in once and the cookie is shared across the parent domain',
+  'the web app signs in from its origin and the cookie stays on the API host',
   async () => {
     const { cookies } = await webAppUser('cookie');
-    expect(cookies.some((cookie) => cookie.includes(`Domain=${parentDomain(baseUrl)}`))).toBe(true);
+    expect(cookies.some((cookie) => cookie.includes('Domain='))).toBe(false);
     await resetRateLimits();
     const foreign = await post(
       'sign-in/email',
