@@ -60,7 +60,7 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
   }, []);
 
   return (
-    <main className="bg-background flex min-h-screen flex-col items-center gap-6 px-4 pt-28">
+    <main className="bg-background flex min-h-screen flex-col items-center px-4 pt-28">
       {codeEmail === undefined ? (
         <EmailStep onEmail={submitEmail} onProvider={chooseProvider} options={options} />
       ) : (
