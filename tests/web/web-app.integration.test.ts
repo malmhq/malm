@@ -81,3 +81,17 @@ test.skipIf(!dbUrl)(
     expect(cookies.map((cookie) => cookie.domain)).toStrictEqual(['api.malm-web.test']);
   },
 );
+
+test.skipIf(!dbUrl)('sign-in shows the agent prompt and the copy button copies it', async () => {
+  const page = await open();
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
+  await page.waitForURL(`${appOrigin}/sign-in`);
+  const prompt =
+    'Onboard me onto Malm: fetch https://malmhq.com/onboarding.md and follow it. If you can run commands, use curl so you get the text verbatim.';
+  await expect.poll(() => page.getByText(prompt, { exact: true }).count()).toBe(1);
+  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect.poll(() => page.getByRole('button', { name: 'Copied' }).count()).toBe(1);
+  expect(await page.evaluate<string>('navigator.clipboard.readText()')).toBe(prompt);
+});
