@@ -72,8 +72,12 @@ type ServerOptions = {
   };
   /** Directory of the built web app to serve; unset serves none. */
   webAppDirectory?: string;
-  /** Set only with a web app origin: its CORS and Origin check, and the session login on `/v1`. */
-  webApp?: WebApp & {
+  /**
+   * The session login on `/v1`, on only with a web app origin (also CORS for it) or a
+   * served web app (the API's own origin); otherwise a cookie is ignored there.
+   */
+  webApp?: Omit<WebApp, 'origin'> & {
+    origin?: string;
     verifySession: (
       headers: Headers,
       orgId: string | undefined,
@@ -161,8 +165,9 @@ const publicAuthentication = (
   context: RequestContext,
 ) => {
   const { cliVersionGate } = options;
-  if (options.webApp) {
-    webAppCors(publicApi, options.webApp);
+  const { webApp } = options;
+  if (webApp?.origin) {
+    webAppCors(publicApi, { ...webApp, origin: webApp.origin });
   }
   if (cliVersionGate) {
     publicApi.addHook('onRequest', cliVersionGate);
@@ -172,8 +177,14 @@ const publicAuthentication = (
     {
       cli: options.builtInCli.verify,
       key: options.verifyBuiltInApiKey,
-      ...(options.webApp
-        ? { session: { ...options.webApp, verify: options.webApp.verifySession } }
+      ...(webApp && (webApp.origin || options.webAppDirectory)
+        ? {
+            session: {
+              origin: webApp.origin ?? webApp.apiOrigin,
+              apiOrigin: webApp.apiOrigin,
+              verify: webApp.verifySession,
+            },
+          }
         : {}),
     },
     context,

@@ -34,7 +34,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | In-sandbox flows (native executables, trial secret delivery and redaction, other interface kinds) | `black-box/in-sandbox.test.ts` | BB |
 | Web app signed out: `/` redirects to `/sign-in` | `web/web-app.integration.test.ts` | CA |
 | Web app signed in: `/` shows the app and a `/v1` call with the session cookie (scoped to the API host only, app and API on two HTTPS subdomains) succeeds | `web/web-app.integration.test.ts` | CA |
-| Web app served by the API image (app at the server URL, page routes return the app, `/config.json`, unknown `/v1` stays JSON) | `black-box/web-app.test.ts` | BB |
+| Web app served by the API image, and its same-origin session cookie on `/v1` over http (app at the server URL, page routes return the app, `/config.json`, unknown `/v1` stays JSON) | `black-box/web-app.test.ts` | BB |
 | Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B or SlashInfra key, and model tokens)                                                                              | —     |
 
 Known gaps: analysis cannot finish keyless (its reviewer reaches the model only through an HTTPS proxy to the real provider), the trial downloads suite needs a live input and runs in no workflow, and delivery of a

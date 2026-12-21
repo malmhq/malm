@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { sql, type SQL } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
@@ -384,9 +387,44 @@ const setRolePasswords = async (database: NonNullable<typeof db>) => {
   }
 };
 
+/** Listing executions reads only the database; the store is never called. */
+const executionsStorage = {
+  store: createObjectStore({
+    endpoint: 'http://127.0.0.1:9',
+    region: 'test',
+    accessKeyId: 'fixture',
+    secretAccessKey: 'fixture-only',
+  }),
+  bucket: 'web-app-fixture',
+};
+
+const ownOriginOptions = async (
+  mode: 'served' | 'unserved' | undefined,
+  auth: {
+    verifySession: NonNullable<Parameters<typeof buildServers>[0]['webApp']>['verifySession'];
+  },
+) => {
+  if (!mode) {
+    return {};
+  }
+  const directory = await mkdtemp(join(tmpdir(), 'web-app-'));
+  await writeFile(join(directory, 'index.html'), '<div id="root"></div>');
+  return {
+    webApp: { apiOrigin: baseUrl, verifySession: auth.verifySession },
+    ...(mode === 'served' ? { webAppDirectory: directory } : {}),
+    storage: executionsStorage,
+  };
+};
+
 /** Starts the isolated database and servers the built-in auth suites share. */
 export const useBuiltInAuthServer = (
-  options: { social?: SocialOptions; mail?: Mailer; webApp?: boolean } = {},
+  options: {
+    social?: SocialOptions;
+    mail?: Mailer;
+    webApp?: boolean;
+    /** Wired as `main.ts` does with no WEB_APP_ORIGIN: the web app directory decides whether the cookie works. */
+    ownOrigin?: 'served' | 'unserved';
+  } = {},
 ) => {
   beforeAll(async () => {
     if (!dbUrl) {
@@ -421,6 +459,7 @@ export const useBuiltInAuthServer = (
           ? { social: { providers, signUpOpen: options.social?.signUpOpen === true } }
           : {}),
       },
+      ...(await ownOriginOptions(options.ownOrigin, builtInAuth)),
       ...(options.webApp
         ? {
             webApp: {
@@ -428,16 +467,7 @@ export const useBuiltInAuthServer = (
               apiOrigin: baseUrl,
               verifySession: builtInAuth.verifySession,
             },
-            // Listing executions reads only the database; the store is never called.
-            storage: {
-              store: createObjectStore({
-                endpoint: 'http://127.0.0.1:9',
-                region: 'test',
-                accessKeyId: 'fixture',
-                secretAccessKey: 'fixture-only',
-              }),
-              bucket: 'web-app-fixture',
-            },
+            storage: executionsStorage,
           }
         : {}),
       verifyBuiltInApiKey: builtInAuth.verifyApiKey,

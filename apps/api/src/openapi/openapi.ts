@@ -158,7 +158,7 @@ export const registerOpenApi = async (app: FastifyInstance) => {
             in: 'cookie',
             name: 'better-auth.session_token',
             description:
-              'The Better Auth browser session cookie, set by signing in at `/api/auth/*`. Over HTTPS the cookie name has a `__Secure-` prefix. Accepted only from the configured web app origin.',
+              "The Better Auth browser session cookie, set by signing in at `/api/auth/*`. Over HTTPS the cookie name has a `__Secure-` prefix. Accepted only from the configured web app origin, or from the API's own origin when it serves the web app.",
           },
         },
       },
