@@ -7,7 +7,16 @@ import {
   TimelineEntry,
 } from '@malmhq/design-system';
 import { useRouteContext } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import {
+  ArrowClockwiseIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  ChatTextIcon,
+  RobotIcon,
+  TreeStructureIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react';
+import { useCallback, useState } from 'react';
 
 import type { components } from '#/lib/api-schema.gen';
 
@@ -22,7 +31,7 @@ const TextBlock = ({ text }: { text: Text }) => (
     {text.kind === 'markdown' ? (
       <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
     ) : (
-      <CodeBlock code={text.value} language="text" appearance="plain" />
+      <CodeBlock code={text.value} language="text" appearance="surface" />
     )}
     {text.truncated ? <p className="text-muted-foreground text-xs">Truncated</p> : null}
   </>
@@ -31,23 +40,53 @@ const TextBlock = ({ text }: { text: Text }) => (
 const timestamp = (step: Step) =>
   step.timestamp === undefined ? {} : { timestamp: new Date(step.timestamp).toLocaleTimeString() };
 
-const StepEntry = ({ step }: { step: Step }) => (
-  <TimelineEntry label={sourceLabels[step.source] ?? step.source} {...timestamp(step)}>
-    <div className="flex flex-col gap-3">
-      {step.message === null ? null : <TextBlock text={step.message} />}
-      {step.tool_calls.map((call) => (
-        <div key={call.id ?? call.input.value} className="flex flex-col gap-2">
-          <p className="font-mono text-sm">{call.label}</p>
-          <TextBlock text={call.input} />
-          {call.outputs.map((output) =>
-            output.content === null ? null : (
-              <TextBlock key={output.content.value} text={output.content} />
-            ),
-          )}
-        </div>
-      ))}
-    </div>
-  </TimelineEntry>
+const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step: Step }) => {
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const outputs = call.outputs.flatMap((output) =>
+    output.content === null ? [] : [output.content],
+  );
+  return (
+    <TimelineEntry
+      label={call.label}
+      icon={<TreeStructureIcon aria-hidden className="size-4 text-muted-foreground" />}
+      {...timestamp(step)}
+    >
+      <div className="flex flex-col items-start gap-2">
+        <TextBlock text={call.input} />
+        {outputs.length === 0 ? null : (
+          <Button variant="ghost" size="sm" onClick={toggle} aria-expanded={open}>
+            {open ? 'Hide response' : 'Show response'}
+            {open ? <CaretUpIcon aria-hidden /> : <CaretDownIcon aria-hidden />}
+          </Button>
+        )}
+        {open ? outputs.map((output) => <TextBlock key={output.value} text={output} />) : null}
+      </div>
+    </TimelineEntry>
+  );
+};
+
+const StepEntries = ({ step }: { step: Step }) => (
+  <>
+    {step.message === null ? null : (
+      <TimelineEntry
+        label={sourceLabels[step.source] ?? step.source}
+        icon={
+          step.source === 'user' ? (
+            <ChatTextIcon aria-hidden className="size-4 text-muted-foreground" />
+          ) : (
+            <RobotIcon aria-hidden className="size-4 text-muted-foreground" />
+          )
+        }
+        {...timestamp(step)}
+      >
+        <TextBlock text={step.message} />
+      </TimelineEntry>
+    )}
+    {step.tool_calls.map((call) => (
+      <ToolCallEntry key={call.id ?? call.input.value} call={call} step={step} />
+    ))}
+  </>
 );
 
 export const TrialTrace = ({
@@ -73,11 +112,13 @@ export const TrialTrace = ({
   if (trace.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center">
+        <WarningCircleIcon aria-hidden className="size-6 text-muted-foreground" />
         <p className="font-medium text-sm">Trace didn&apos;t load</p>
         <p className="text-muted-foreground text-sm">
           The trace for this trial is saved but couldn&apos;t be shown.
         </p>
         <Button variant="secondary" size="sm" onClick={retry}>
+          <ArrowClockwiseIcon aria-hidden />
           Try again
         </Button>
       </div>
@@ -86,7 +127,7 @@ export const TrialTrace = ({
   return (
     <Timeline label="Trace" entriesLabel="Steps">
       {trace.data.steps.map((step) => (
-        <StepEntry key={step.step_id} step={step} />
+        <StepEntries key={step.step_id} step={step} />
       ))}
     </Timeline>
   );

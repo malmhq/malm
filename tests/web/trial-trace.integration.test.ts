@@ -56,4 +56,6 @@ test.skipIf(!dbUrl)("a finished trial's trace tab shows its trace", async () => 
   await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${trialId}/trace`);
   await expect.poll(() => page.getByText('I will inspect the inventory.').count()).toBe(1);
   expect(await page.getByText('inventory list').count()).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Show response' }).click();
+  await expect.poll(() => page.getByText('item-a').count()).toBe(1);
 });
