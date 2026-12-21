@@ -28747,15 +28747,6 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "maxLength": 120
-            },
-            "in": "query",
-            "name": "q",
-            "required": false
-          },
-          {
-            "schema": {
               "default": 25,
               "type": "integer",
               "minimum": 1,

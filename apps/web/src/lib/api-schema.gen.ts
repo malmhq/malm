@@ -2435,7 +2435,6 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    q?: string;
                     limit?: number;
                     cursor?: string;
                     evaluation_id?: string;
