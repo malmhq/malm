@@ -42,7 +42,6 @@ export const apiConfigShape = z.object({
   GITHUB_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
   /** Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only. */
   WEB_APP_ORIGIN: blankIsUnset(z.url()),
-  /** 1 lets a new person without an invitation sign up with an emailed code, Google or GitHub; 0 closes sign-up for all. */
   /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */
   ...smtpShape,
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
