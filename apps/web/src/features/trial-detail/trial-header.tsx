@@ -1,0 +1,83 @@
+import type { AggregateStatus } from '@malmhq/design-system';
+import { Button, StatusMark } from '@malmhq/design-system';
+import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { useNavigate } from '@tanstack/react-router';
+import { useCallback } from 'react';
+
+import { HeaderChip, PageHeader } from '#/components/page-header';
+import type { ResultTrial } from '#/features/trial-detail/trial-data';
+
+const marks: Record<ResultTrial['result'], AggregateStatus> = {
+  passed: 'passed',
+  failed: 'failed',
+  ungradable: 'unassessable',
+  error: 'unavailable',
+  not_graded: 'unavailable',
+};
+
+const StepButton = ({
+  executionId,
+  target,
+  label,
+  children,
+}: {
+  executionId: string;
+  target: ResultTrial | undefined;
+  label: string;
+  children: React.ReactNode;
+}) => {
+  const navigate = useNavigate();
+  const go = useCallback(() => {
+    if (target !== undefined) {
+      navigate({
+        to: '/executions/$execution/trials/$trial',
+        params: { execution: executionId, trial: target.trial_id },
+      });
+    }
+  }, [navigate, executionId, target]);
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      disabled={target === undefined}
+      onClick={go}
+    >
+      {children}
+    </Button>
+  );
+};
+
+export const TrialHeader = ({
+  executionId,
+  trial,
+  trials,
+}: {
+  executionId: string;
+  trial: ResultTrial;
+  trials: ResultTrial[];
+}) => {
+  const index = trials.findIndex((item) => item.trial_id === trial.trial_id);
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <PageHeader
+        backTo="/executions"
+        backLabel="Executions"
+        status={<StatusMark status={marks[trial.result]} size={20} />}
+        title={trial.scenario_id}
+      >
+        <HeaderChip>{trial.model}</HeaderChip>
+        <HeaderChip>{`Repetition ${String(trial.repetition)}`}</HeaderChip>
+      </PageHeader>
+      <div className="flex items-center gap-2">
+        <StepButton executionId={executionId} target={trials[index - 1]} label="Previous trial">
+          <CaretLeft />
+        </StepButton>
+        <span>{`Trial ${String(index + 1)} of ${String(trials.length)}`}</span>
+        <StepButton executionId={executionId} target={trials[index + 1]} label="Next trial">
+          <CaretRight />
+        </StepButton>
+      </div>
+    </div>
+  );
+};
