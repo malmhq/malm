@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +29,7 @@ jobs:
     needs: select
     # A docs-only pull request skips this job, which a required check counts as
     # passed; if selection itself fails, the audit still runs.
-    if: ${{ !cancelled() && needs.select.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.select.outputs.backend != 'false' }}
     # Needs the public npm advisory and registry APIs.
     runs-on: ubuntu-latest
     timeout-minutes: 10

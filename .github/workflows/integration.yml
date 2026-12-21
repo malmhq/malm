@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +33,7 @@ jobs:
 
   api-tests:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -106,7 +106,7 @@ jobs:
 
   evals-integration:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -187,7 +187,7 @@ jobs:
   # The judge suites get their own runner: the judge images and their containers need the memory.
   judge-integration:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -246,7 +246,7 @@ jobs:
 
   harbor-python:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -273,7 +273,7 @@ jobs:
       - name: Decide the integration check
         env:
           SELECT: ${{ needs.select.result }}
-          RUN: ${{ needs.select.outputs.run }}
+          RUN: ${{ needs.select.outputs.backend }}
           RESULTS: >-
             api-tests=${{ needs.api-tests.result }}
             evals-integration=${{ needs.evals-integration.result }}
