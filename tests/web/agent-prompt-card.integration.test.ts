@@ -21,7 +21,10 @@ afterAll(async () => {
 
 test.skipIf(!dbUrl)('sign-in shows the agent prompt and the copy button copies it', async () => {
   expect.assert(browser);
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 375, height: 667 },
+  });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
   const page = await context.newPage();
   await page.goto(`${appOrigin}/sign-in`);
@@ -31,5 +34,10 @@ test.skipIf(!dbUrl)('sign-in shows the agent prompt and the copy button copies i
   await page.getByRole('button', { name: 'Copy prompt' }).click();
   await expect.poll(() => page.getByRole('button', { name: 'Copied' }).count()).toBe(1);
   expect(await page.evaluate<string>('navigator.clipboard.readText()')).toBe(prompt);
+  expect(
+    await page.evaluate<boolean>(
+      'document.documentElement.scrollWidth <= document.documentElement.clientWidth',
+    ),
+  ).toBe(true);
   await context.close();
 });

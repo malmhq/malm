@@ -1,7 +1,7 @@
 import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
 import { useCallback, useState } from 'react';
 
-export const agentPrompt =
+const agentPrompt =
   'Onboard me onto Malm: fetch https://malmhq.com/onboarding.md and follow it. If you can run commands, use curl so you get the text verbatim.';
 
 export const AgentPromptCard = () => {
