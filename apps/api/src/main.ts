@@ -72,6 +72,7 @@ const servers = await buildServers({
   builtInAuth: {
     handler: builtInAuth.handler,
     signInOrigins: builtInSignInOrigins,
+    emailCode: smtp !== undefined,
     ...(socialProviders.length > 0
       ? { social: { providers: socialProviders, signUpOpen: config.SIGN_UP_OPEN === '1' } }
       : {}),
