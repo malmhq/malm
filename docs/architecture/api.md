@@ -30,7 +30,8 @@ on the app's credentialed calls.
 
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,
-`html_page`, `oauth_callback` or `identity`. Startup fails if a route's access
+`html_page`, `oauth_callback`, `identity` or `web_app` (the static web app and
+its catch-all page route). Startup fails if a route's access
 does not fit its listener or path. For example, `public` routes must be `GET` or
 `HEAD` under `/v1/public/`.
 

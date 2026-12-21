@@ -46,10 +46,6 @@
       "project": ["**/*.ts"],
       "ignoreDependencies": ["@modelcontextprotocol/sdk"]
     },
-    "apps/web": {
-      "ignore": ["src/routeTree.gen.ts", "src/lib/api-schema.gen.ts"],
-      "ignoreDependencies": ["tailwindcss"]
-    },
     "packages/*": {
       "project": ["**/*.ts"],
       "ignoreDependencies": ["npm", "@aws-sdk/lib-storage"]

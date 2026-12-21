@@ -13,7 +13,7 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "generate:api": "node scripts/generate-api.ts",
     "check:api": "node scripts/generate-api.ts --check",
-    "lint": "biome lint . && oxlint --deny-warnings .",
+    "lint": "biome lint --error-on-warnings . && oxlint --deny-warnings .",
     "test": "vitest run"
   },
   "dependencies": {

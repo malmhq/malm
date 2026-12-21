@@ -83,7 +83,7 @@ export default tseslint.config(
       'output/**',
       'outputs/**',
       'coverage/**',
-      // Biome and oxlint lint the web app, in a later task.
+      // Biome and oxlint lint the web app.
       'apps/web/**',
       'fixtures/local-eval-run/*/project/**',
       'experiments/plan-09/runs/**',

@@ -1,6 +1,6 @@
 # Web app setup: plan
 
-Written 20 Dec 2026. Nothing here is built yet. This records what we decided and what is still open.
+Written 20 Dec 2026. The v0 setup is built on the `web-app-v0` branch, except the design system. This records what we decided and what is still open.
 
 ## Goal
 
@@ -167,5 +167,5 @@ The unused-code, architecture, structure and vocabulary checks have never run on
 ## Open
 
 - Which CSS option works for `apps/web`: `styles.css` alone, or `tokens.css` plus the app's Tailwind.
-- Cookie scope: the decision above says `api.malmhq.com` only, but `webAppAuthOptions` in `apps/api/src/auth/built-in/auth-config.ts` shares the cookie across the parent domain when `WEB_APP_ORIGIN` is set (added in #608, 18 Dec 2026). Test during setup: sign in from the app with the cookie scoped to the API host only. If it works, remove the sharing. If it fails, keep the code and change the decision.
+- Cookie scope: resolved. The parent-domain sharing was removed in #660; the cookie stays on the API host and the app's calls still send it.
 - Which screens come first after v0. To be discussed later.
