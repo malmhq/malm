@@ -79,7 +79,7 @@ const sessionPrincipal = (
  * A public run read with a session cookie is the member's own read. A cookie that does not
  * verify for this organization (signed out, expired, not a member) leaves the read public.
  */
-const publicRunPrincipal = async (
+const publicExecutionPrincipal = async (
   request: FastifyRequest,
   session: Parameters<typeof authenticateRequests>[1]['session'],
   context: RequestContext,
@@ -125,7 +125,7 @@ export const authenticateRequests = (
     }
     if (needsNoCredential(request)) {
       reply.header('Cache-Control', 'no-store');
-      await publicRunPrincipal(request, verifiers.session, context);
+      await publicExecutionPrincipal(request, verifiers.session, context);
       return;
     }
     // A request with an Authorization header keeps the bearer path; a cookie alone is the session login.
