@@ -35,11 +35,14 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
   if (!execution) {
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
-  const { stage, verdict } = await readExecutionStatus(client, {
+  const { stage, verdict, status_detail } = await readExecutionStatus(client, {
     org,
     evaluation: evaluation_id,
     execution,
   });
+  const { trials, verdicts, timings, total } = status_detail;
+  const { started_at, released_at } = timings;
+  const source = execution.config_snapshot.source;
   return executionListItemSchema.parse({
     id,
     evaluation_id,
@@ -48,6 +51,14 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     stage,
     verdict,
     created_at,
+    evaluation_name: execution.config_snapshot.name,
+    evaluation_version: source && 'version' in source ? source.version : null,
+    agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
+    trials_total: total,
+    trials_done: trials.completed + trials.failed + trials.cancelled,
+    trials_passed: verdict === null ? null : verdicts.passed,
+    duration_ms:
+      started_at && released_at ? Date.parse(released_at) - Date.parse(started_at) : null,
   });
 };
 
@@ -58,6 +69,15 @@ const decodeCursor = (cursor: string | undefined) =>
 
 const encodeCursor = (last: { created_at: string; id: string }) =>
   Buffer.from(JSON.stringify({ created_at: last.created_at, id: last.id })).toString('base64url');
+
+const filters = (query: z.infer<typeof executionListQuerySchema>) => {
+  const { status, agent, scenario, created_after, created_before } = query;
+  return sql`${status ? sql` AND e.status=${status}` : sql``}
+       ${agent ? sql` AND e.config->'agents'->'trials' @> jsonb_build_array(jsonb_build_object('kind',${agent}::text))` : sql``}
+       ${scenario ? sql` AND e.config->'scenarios' @> jsonb_build_array(jsonb_build_object('id',${scenario}::text))` : sql``}
+       ${created_after ? sql` AND e.created_at>=${created_after}::timestamptz` : sql``}
+       ${created_before ? sql` AND e.created_at<${created_before}::timestamptz` : sql``}`;
+};
 
 const readPage = async (
   client: Transaction,
@@ -72,6 +92,7 @@ const readPage = async (
      FROM malm.executions e
      JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
      WHERE e.org_id=${org}${evaluation ? sql` AND e.evaluation_id=${evaluation}` : sql``}
+       ${filters(query)}
        AND (${cursor?.created_at ?? null}::timestamptz IS NULL OR (e.created_at,e.id)<(${cursor?.created_at ?? null}::timestamptz,${cursor?.id ?? null}::uuid))
      ORDER BY e.created_at DESC,e.id DESC LIMIT ${query.limit + 1}`)
   ).rows;

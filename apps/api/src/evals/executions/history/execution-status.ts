@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type {
+  executionActiveStageSchema,
   executionFailureSchema,
   executionStagesSchema,
   executionStatusDetailSchema,
@@ -196,7 +197,7 @@ const activeStage = (
   execution: Execution,
   unfinished: (typeof stageNames)[number] | undefined,
   analysisRunning: boolean,
-) => {
+): z.infer<typeof executionActiveStageSchema> => {
   if (settled.has(execution.status)) {
     if (execution.status === 'completed') {
       return unfinished ?? 'done';

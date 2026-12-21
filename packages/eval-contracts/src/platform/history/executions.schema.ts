@@ -2,13 +2,26 @@ import { z } from 'zod';
 import { executionSchema } from '../execution.schema.ts';
 import { resourceIdSchema, parseJson } from '@malm/contracts';
 import { evaluationListQuerySchema } from '../evaluation.schema.ts';
-import { executionActiveStageSchema, executionVerdictSchema } from '../execution-status.schema.ts';
+import {
+  executionActiveStageSchema,
+  executionStatusSchema,
+  executionVerdictSchema,
+} from '../execution-status.schema.ts';
 
 export const executionCursorSchema = z
   .object({ created_at: z.iso.datetime({ precision: 3 }), id: resourceIdSchema })
   .strict();
 export const executionListQuerySchema = evaluationListQuerySchema
-  .extend({ evaluation_id: resourceIdSchema.optional() })
+  .extend({
+    evaluation_id: resourceIdSchema.optional(),
+    status: executionStatusSchema.optional(),
+    /** An agent kind (`claude`, `codex`, `opencode`) the execution ran. */
+    agent: z.string().min(1).max(120).optional(),
+    /** A scenario id the execution ran. */
+    scenario: z.string().min(1).max(120).optional(),
+    created_after: z.iso.datetime({ precision: 3 }).optional(),
+    created_before: z.iso.datetime({ precision: 3 }).optional(),
+  })
   .superRefine((value, context) => {
     if (!value.cursor) {
       return;
@@ -44,6 +57,17 @@ export const executionListItemSchema = z
     stage: executionActiveStageSchema,
     verdict: executionVerdictSchema.nullable(),
     created_at: executionCursorSchema.shape.created_at,
+    evaluation_name: z.string(),
+    /** The version of the tested package or plugin; null when the source has none. */
+    evaluation_version: z.string().nullable(),
+    agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()),
+    trials_total: z.number().int().nonnegative(),
+    /** Trials that ended, whatever the outcome. */
+    trials_done: z.number().int().nonnegative(),
+    /** Trials that passed; null until the execution's review ends. */
+    trials_passed: z.number().int().nonnegative().nullable(),
+    /** From the first trial start to the last release; null until the execution is released. */
+    duration_ms: z.number().int().nonnegative().nullable(),
   })
   .strict();
 export const executionListSchema = z
