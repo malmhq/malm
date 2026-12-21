@@ -13,3 +13,12 @@ export const redirectTarget = (raw: string | undefined) => {
   }
   return `${url.pathname}${url.search}${url.hash}`;
 };
+
+/** A report is served by the API, so it needs a full page load, not an in-app navigation. */
+export const followTarget = (target: string, push: (path: string) => void) => {
+  if (target.startsWith('/v1/')) {
+    window.location.assign(target);
+    return;
+  }
+  push(target);
+};

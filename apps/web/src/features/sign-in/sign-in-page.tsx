@@ -4,7 +4,7 @@ import { AuthPage } from '#/components/auth-page';
 import { AgentPromptCard } from '#/features/sign-in/agent-prompt-card';
 import { CodeStep } from '#/features/sign-in/code-step';
 import { EmailStep } from '#/features/sign-in/email-step';
-import { redirectTarget } from '#/features/sign-in/redirect-target';
+import { followTarget, redirectTarget } from '#/features/sign-in/redirect-target';
 import { useCodeSignIn } from '#/features/sign-in/use-code-sign-in';
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 
@@ -21,7 +21,7 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
   const target = redirectTarget(redirect);
 
   const done = useCallback(() => {
-    router.history.push(target);
+    followTarget(target, router.history.push);
   }, [target, router.history.push]);
 
   const { sendCode, submitCode, resend } = useCodeSignIn(codeEmail, done);
