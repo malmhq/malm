@@ -330,10 +330,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @aws-sdk/types | 3.975.1 | Apache-2.0 |
 | pnpm workspace | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 |
 | pnpm workspace | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 |
-| pnpm workspace | @babel/helper-string-parser | 7.29.15 | MIT |
-| pnpm workspace | @babel/helper-validator-identifier | 7.29.7 | MIT |
-| pnpm workspace | @babel/parser | 7.29.15 | MIT |
-| pnpm workspace | @babel/types | 7.29.15 | MIT |
+| pnpm workspace | @babel/helper-string-parser | 7.29.20 | MIT |
+| pnpm workspace | @babel/helper-validator-identifier | 7.29.20 | MIT |
+| pnpm workspace | @babel/parser | 7.29.21 | MIT |
+| pnpm workspace | @babel/types | 7.29.20 | MIT |
 | pnpm workspace | @bcoe/v8-coverage | 1.0.2 | MIT |
 | pnpm workspace | @better-auth/api-key | 1.7.29 | MIT |
 | pnpm workspace | @better-auth/core | 1.7.29 | MIT |
@@ -408,7 +408,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
 | pnpm workspace | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
 | pnpm workspace | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
-| pnpm workspace | @rolldown/pluginutils | 1.0.1 | MIT |
+| pnpm workspace | @rolldown/pluginutils | 1.1.2 | MIT |
 | pnpm workspace | @smithy/core | 3.41.1 | Apache-2.0 |
 | pnpm workspace | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 |
 | pnpm workspace | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 |
@@ -521,7 +521,6 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | get-proto | 1.0.1 | MIT |
 | pnpm workspace | get-tsconfig | 4.14.3 | MIT |
 | pnpm workspace | gopd | 1.2.0 | MIT |
-| pnpm workspace | has-flag | 4.0.0 | MIT |
 | pnpm workspace | has-symbols | 1.1.0 | MIT |
 | pnpm workspace | has-tostringtag | 1.0.2 | MIT |
 | pnpm workspace | hasown | 2.0.4 | MIT |
@@ -564,7 +563,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | oauth4webapi | 3.8.9 | MIT |
 | pnpm workspace | obug | 3.0.0 | MIT |
 | pnpm workspace | on-exit-leak-free | 2.1.2 | MIT |
+| pnpm workspace | openapi-fetch | 0.17.0 | MIT |
+| pnpm workspace | openapi-react-query | 0.5.4 | MIT |
 | pnpm workspace | openapi-types | 12.1.3 | MIT |
+| pnpm workspace | openapi-typescript-helpers | 0.1.0 | MIT |
 | pnpm workspace | pg | 8.23.1 | MIT |
 | pnpm workspace | pg-cloudflare | 1.4.1 | MIT |
 | pnpm workspace | pg-connection-string | 2.14.1 | MIT |
@@ -624,7 +626,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | string-width | 8.2.2 | MIT |
 | pnpm workspace | strip-ansi | 6.0.1 | MIT |
 | pnpm workspace | strip-ansi | 7.2.0 | MIT |
-| pnpm workspace | supports-color | 7.2.0 | MIT |
+| pnpm workspace | supports-color | 10.2.2 | MIT |
 | pnpm workspace | tar | 8.0.4 | BlueOak-1.0.0 |
 | pnpm workspace | thread-stream | 4.2.0 | MIT |
 | pnpm workspace | tinybench | 6.2.5 | MIT |
