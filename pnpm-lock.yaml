@@ -327,9 +327,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/geist-mono':
-        specifier: 5.3.1
-        version: 5.3.1
       '@malmhq/design-system':
         specifier: 0.3.0
         version: 0.3.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
@@ -1463,9 +1460,6 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
-
-  '@fontsource-variable/geist-mono@5.3.1':
-    resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -7527,8 +7521,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
-
-  '@fontsource-variable/geist-mono@5.3.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:
