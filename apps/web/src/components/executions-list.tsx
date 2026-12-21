@@ -1,5 +1,7 @@
-import { Button, buttonVariants, Skeleton } from '@malmhq/design-system';
+import type { DataTableColumn } from '@malmhq/design-system';
+import { Button, buttonVariants, DataTable, Skeleton } from '@malmhq/design-system';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import type { ExecutionListItem } from '#/components/execution-status';
 import { ExecutionStatus } from '#/components/execution-status';
@@ -61,40 +63,117 @@ const result = (item: Item) => {
   return `${item.trials_passed}/${item.trials_total}`;
 };
 
+/** Mobile row: a card with the status mark and a wrapping meta line. */
 const ExecutionRow = ({ item }: { item: Item }) => {
   const time = formatDuration(item.duration_ms);
   return (
-    <li>
+    <li className="md:hidden">
       {/* A plain anchor until D8 adds the typed /executions/$execution route. */}
       <a
         href={`/executions/${item.id}`}
-        className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3 md:px-2 md:py-0"
+        className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3"
       >
         <ExecutionStatus item={item} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1 md:h-16 md:flex-row md:items-center md:gap-0">
-          <div className="min-w-0 flex-1 truncate text-sm md:p-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="min-w-0 truncate text-sm">
             {item.evaluation_name}
             {item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}
           </div>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:contents">
-            <span className="md:text-foreground md:w-24 md:p-2 md:text-sm">{result(item)}</span>
-            <span className="md:w-26 md:truncate md:p-2 md:text-sm">
-              {item.agents.map((agent) => agent.kind).join(', ')}
-            </span>
-            <span className="md:w-33 md:p-2">
-              {time === null ? null : (
-                <span className="bg-muted text-foreground inline-block rounded-md px-2 py-1 text-xs font-medium">
-                  {time}
-                </span>
-              )}
-            </span>
-            <span className="md:w-42 md:p-2 md:text-sm">{formatDate(item.created_at)}</span>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span>{result(item)}</span>
+            <span>{item.agents.map((agent) => agent.kind).join(', ')}</span>
+            {time === null ? null : <span>{time}</span>}
+            <span>{formatDate(item.created_at)}</span>
           </div>
         </div>
       </a>
     </li>
   );
 };
+
+/** A desktop cell: the whole row is a link, so every cell links; only the name is focusable. */
+const CellLink = ({
+  item,
+  name,
+  children,
+}: {
+  item: Item;
+  name?: boolean;
+  children: ReactNode;
+}) => (
+  <a
+    href={`/executions/${item.id}`}
+    className="flex h-full items-center"
+    {...(name ? {} : { tabIndex: -1, 'aria-hidden': true })}
+  >
+    {children}
+  </a>
+);
+
+const columns: DataTableColumn<Item, unknown>[] = [
+  {
+    id: 'status',
+    header: 'Status',
+    cell: ({ row }) => (
+      <CellLink item={row.original}>
+        <ExecutionStatus item={row.original} />
+      </CellLink>
+    ),
+    meta: { headerClassName: 'sr-only', cellClassName: 'w-10' },
+  },
+  {
+    id: 'name',
+    header: 'Evaluation',
+    cell: ({ row: { original: item } }) => (
+      <CellLink item={item} name>
+        {item.evaluation_name}
+        {item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}
+      </CellLink>
+    ),
+    meta: { headerClassName: 'sr-only', cellClassName: 'text-sm' },
+  },
+  {
+    id: 'result',
+    header: 'Result',
+    cell: ({ row }) => <CellLink item={row.original}>{result(row.original)}</CellLink>,
+    meta: { headerClassName: 'sr-only', cellClassName: 'w-24 text-sm' },
+  },
+  {
+    id: 'agents',
+    header: 'Agents',
+    cell: ({ row }) => (
+      <CellLink item={row.original}>
+        {row.original.agents.map((agent) => agent.kind).join(', ')}
+      </CellLink>
+    ),
+    meta: { headerClassName: 'sr-only', cellClassName: 'w-26 truncate text-sm' },
+  },
+  {
+    id: 'duration',
+    header: 'Duration',
+    cell: ({ row }) => {
+      const time = formatDuration(row.original.duration_ms);
+      return (
+        <CellLink item={row.original}>
+          {time === null ? null : (
+            <span className="bg-muted rounded-md px-2 py-1 text-xs font-medium">{time}</span>
+          )}
+        </CellLink>
+      );
+    },
+    meta: { headerClassName: 'sr-only', cellClassName: 'w-33' },
+  },
+  {
+    id: 'date',
+    header: 'Date',
+    cell: ({ row }) => (
+      <CellLink item={row.original}>{formatDate(row.original.created_at)}</CellLink>
+    ),
+    meta: { headerClassName: 'sr-only', cellClassName: 'w-42 text-sm' },
+  },
+];
+
+const rowId = (item: Item) => item.id;
 
 const groupByDate = (items: Item[], grouped: boolean) => {
   const groups: { label: string; items: Item[] }[] = [];
@@ -109,6 +188,23 @@ const groupByDate = (items: Item[], grouped: boolean) => {
   }
   return groups;
 };
+
+const NoResults = ({ filtered }: { filtered: boolean }) => (
+  <div className="flex flex-col items-center gap-1 py-4">
+    <p className="text-muted-foreground flex h-14 items-center text-sm">
+      {filtered ? 'No executions match these filters.' : 'No executions found.'}
+    </p>
+    {filtered ? (
+      <Link
+        to="/executions"
+        search={noFilters}
+        className={buttonVariants({ variant: 'secondary' })}
+      >
+        Clear filters
+      </Link>
+    ) : null}
+  </div>
+);
 
 /** One page of rows. "Load more" mounts the next page below, so the first request has no cursor. */
 const ExecutionsPage = ({
@@ -142,23 +238,7 @@ const ExecutionsPage = ({
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {
-    const filtered = Object.keys(filters).length > 0;
-    return (
-      <div className="flex flex-col items-center gap-1 py-4">
-        <p className="text-muted-foreground flex h-14 items-center text-sm">
-          {filtered ? 'No executions match these filters.' : 'No executions found.'}
-        </p>
-        {filtered ? (
-          <Link
-            to="/executions"
-            search={noFilters}
-            className={buttonVariants({ variant: 'secondary' })}
-          >
-            Clear filters
-          </Link>
-        ) : null}
-      </div>
-    );
+    return <NoResults filtered={Object.keys(filters).length > 0} />;
   }
   const groups = groupByDate(items, grouped);
   const lastLabel = groups.at(-1)?.label;
@@ -171,6 +251,13 @@ const ExecutionsPage = ({
               {label}
             </h2>
           )}
+          <DataTable
+            className="max-md:hidden"
+            layout="columns"
+            columns={columns}
+            data={rows}
+            getRowId={rowId}
+          />
           <ul className="flex flex-col gap-1">
             {rows.map((item) => (
               <ExecutionRow key={item.id} item={item} />

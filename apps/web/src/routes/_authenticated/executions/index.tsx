@@ -1,7 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { RouteTabs } from '#/components/route-tabs';
 import { ExecutionsList } from '#/components/executions-list';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
+
+const tabs = [
+  { to: '/executions', label: 'Executions' },
+  { to: '/evaluations', label: 'Evaluations' },
+] as const;
 
 const ExecutionsPage = () => {
   const { organizationId } = Route.useRouteContext();
@@ -14,6 +20,7 @@ const ExecutionsPage = () => {
           Executions record each time an evaluation was started. Evaluations define what to test.
         </p>
       </div>
+      <RouteTabs tabs={tabs} />
       <ExecutionsList organizationId={organizationId} filters={filters} />
     </div>
   );
