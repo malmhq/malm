@@ -177,11 +177,12 @@ export const executionHistory = async (
   const evaluation = query.data.evaluation_id;
   const account = await loadAccount(options);
   try {
-    const parameters = new URLSearchParams(
-      Object.entries(query.data).flatMap(([name, value]) =>
-        value === undefined ? [] : [[name, String(value)]],
-      ),
-    );
+    const parameters = new URLSearchParams();
+    for (const [name, value] of Object.entries(query.data)) {
+      if (value !== undefined) {
+        parameters.set(name, String(value));
+      }
+    }
     const page = await requestApiJson(
       {
         origin: account.origin,
