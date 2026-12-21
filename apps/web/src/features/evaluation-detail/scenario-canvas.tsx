@@ -1,6 +1,6 @@
-import { Button } from '@malmhq/design-system';
+import { Button, PatternBackground } from '@malmhq/design-system';
 import { Minus, Plus } from '@phosphor-icons/react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
@@ -32,20 +32,6 @@ const Line = ({ className }: { className: string }) => (
 const Cell = ({ row, children }: { row: 1 | 2; children: ReactNode }) => (
   <div className={`relative ${row === 1 ? 'row-start-1' : 'row-start-2'}`}>{children}</div>
 );
-
-const Dots = () => {
-  const id = useId();
-  return (
-    <svg aria-hidden="true" className="text-muted-foreground/35 absolute inset-0 size-full">
-      <defs>
-        <pattern height="16" id={id} patternUnits="userSpaceOnUse" width="16">
-          <rect fill="currentColor" height="1.5" width="1.5" />
-        </pattern>
-      </defs>
-      <rect fill={`url(#${id})`} height="100%" width="100%" />
-    </svg>
-  );
-};
 
 const TopCell = ({
   column,
@@ -157,7 +143,7 @@ export const ScenarioCanvas = ({
   const runLevel = requirementNodes(scenario).filter((node) => node.scope === 'run');
   return (
     <div className="bg-muted-subtle relative min-h-160 flex-1 overflow-hidden rounded-md">
-      <Dots />
+      <PatternBackground className="absolute inset-0" />
       <div className="absolute inset-0 overflow-auto p-4">
         <div className={`origin-top-left ${zoom.className} w-max`}>
           <div className="bg-muted/50 flex flex-col gap-3 rounded-md p-4">

@@ -1,12 +1,12 @@
-import { LinkButton } from '@malmhq/design-system';
+import { Badge, LinkButton } from '@malmhq/design-system';
 import { CaretLeft } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 export const HeaderChip = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => (
-  <span className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-xs font-medium">
+  <Badge variant="secondary">
     {icon}
     {children}
-  </span>
+  </Badge>
 );
 
 /** Back link, optional status mark, title and a row of chips (children). */
