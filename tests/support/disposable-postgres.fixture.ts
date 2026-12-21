@@ -10,7 +10,7 @@ import { migrate } from '../../apps/api/src/database/migrate.ts';
 export const dbUrl = process.env['MALM_TEST_DATABASE_URL'];
 
 /** Roles are cluster-wide, so every suite on the cluster sets the same login password. */
-const rolePassword = 'malm-test-only';
+export const rolePassword = 'malm-test-only';
 
 /**
  * Creates an empty database named for the suite on the cluster at MALM_TEST_DATABASE_URL and
@@ -91,7 +91,7 @@ export const openDisposablePostgres = async (suite: string) => {
  * "tuple concurrently updated", so parallel suites serialize it on an advisory lock. Advisory
  * locks are scoped to one database, so the lock is taken in the shared cluster database.
  */
-const enableRoleLogin = async (role: string) => {
+export const enableRoleLogin = async (role: string) => {
   expect.assert(dbUrl);
   const cluster = openDatabase(dbUrl);
   try {

@@ -15,6 +15,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedEvaluationsIndexRouteImport } from './routes/_authenticated/evaluations/index'
 import { Route as AuthenticatedExecutionsIndexRouteImport } from './routes/_authenticated/executions/index'
+import { Route as AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.trace'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -47,6 +48,12 @@ const AuthenticatedExecutionsIndexRoute =
     path: '/executions/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedExecutionsExecutionTrialsTrialTraceRoute =
+  AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport.update({
+    id: '/executions/$execution/trials/$trial/trace',
+    path: '/executions/$execution/trials/$trial/trace',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
   '/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
 }
 export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
@@ -61,6 +69,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/evaluations': typeof AuthenticatedEvaluationsIndexRoute
   '/executions': typeof AuthenticatedExecutionsIndexRoute
+  '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -70,12 +79,25 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
   '/_authenticated/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/_authenticated/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/device' | '/sign-in' | '/evaluations/' | '/executions/'
+  fullPaths:
+    | '/'
+    | '/device'
+    | '/sign-in'
+    | '/evaluations/'
+    | '/executions/'
+    | '/executions/$execution/trials/$trial/trace'
   fileRoutesByTo: FileRoutesByTo
-  to: '/device' | '/sign-in' | '/' | '/evaluations' | '/executions'
+  to:
+    | '/device'
+    | '/sign-in'
+    | '/'
+    | '/evaluations'
+    | '/executions'
+    | '/executions/$execution/trials/$trial/trace'
   id:
     | '__root__'
     | '/_authenticated'
@@ -84,6 +106,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/evaluations/'
     | '/_authenticated/executions/'
+    | '/_authenticated/executions/$execution/trials/$trial/trace'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -136,6 +159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExecutionsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/executions/$execution/trials/$trial/trace': {
+      id: '/_authenticated/executions/$execution/trials/$trial/trace'
+      path: '/executions/$execution/trials/$trial/trace'
+      fullPath: '/executions/$execution/trials/$trial/trace'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -143,12 +173,15 @@ interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedEvaluationsIndexRoute: typeof AuthenticatedEvaluationsIndexRoute
   AuthenticatedExecutionsIndexRoute: typeof AuthenticatedExecutionsIndexRoute
+  AuthenticatedExecutionsExecutionTrialsTrialTraceRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedEvaluationsIndexRoute: AuthenticatedEvaluationsIndexRoute,
   AuthenticatedExecutionsIndexRoute: AuthenticatedExecutionsIndexRoute,
+  AuthenticatedExecutionsExecutionTrialsTrialTraceRoute:
+    AuthenticatedExecutionsExecutionTrialsTrialTraceRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

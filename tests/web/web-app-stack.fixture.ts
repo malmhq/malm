@@ -6,14 +6,19 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
-import { createObjectStore } from '@malm/object-storage';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
-import { createSuiteDatabase } from '../support/disposable-postgres.fixture.ts';
+import {
+  createSuiteDatabase,
+  enableRoleLogin,
+  rolePassword as sharedRolePassword,
+} from '../support/disposable-postgres.fixture.ts';
 import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
+import { createFinishedExecution } from '../support/finished-run.fixture.ts';
+import { startFakeS3 } from '../support/object-storage.fixture.ts';
 
 /** Production shape: the app and the API on two subdomains of one parent domain, over HTTPS. */
 export const parent = 'malm-web.test';
@@ -96,6 +101,14 @@ export const startWebAppStack = async () => {
     return value.href;
   };
   const runtime = openDatabase(roleUrl('malm_api'));
+  // The controller role is shared with other suites: take their lock and password.
+  await enableRoleLogin('malm_controller');
+  const controllerUrl = new URL(database.url);
+  controllerUrl.username = 'malm_controller';
+  controllerUrl.password = sharedRolePassword;
+  const controller = openDatabase(controllerUrl.href);
+  const bucket = 'web-app-fixture';
+  const s3 = await startFakeS3(bucket);
   const smtp = await startFakeSmtp();
   const builtInAuth = await createBuiltInAuth({
     databaseUrl: roleUrl('malm_auth'),
@@ -108,16 +121,7 @@ export const startWebAppStack = async () => {
     pool: runtime,
     builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin] },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
-    // Listing executions reads only the database; the store is never called.
-    storage: {
-      store: createObjectStore({
-        endpoint: 'http://127.0.0.1:9',
-        region: 'test',
-        accessKeyId: 'fixture',
-        secretAccessKey: 'fixture-only',
-      }),
-      bucket: 'web-app-fixture',
-    },
+    storage: { store: s3.store, bucket },
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,
@@ -177,6 +181,9 @@ export const startWebAppStack = async () => {
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
+    /** A finished run with its stored trace, made by the real report step. */
+    createFinishedExecution: (orgId: string) =>
+      createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId }),
     close: async () => {
       edge.close();
       await servers.publicApi.close();
@@ -184,6 +191,8 @@ export const startWebAppStack = async () => {
       await servers.telemetry.shutdown();
       await builtInAuth.close();
       await runtime.$client.end();
+      await controller.$client.end();
+      await s3.close();
       await admin.$client.end();
       await smtp.close();
       await database.drop();
