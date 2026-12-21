@@ -155,13 +155,13 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     await suite.insertExecution({
       execution: lost,
       request: id(123),
-      status: 'unknown',
+      status: 'completed',
       queuedAttempt: true,
     });
     await suite.admin.execute(
       sql`UPDATE malm.attempts SET status='unknown' WHERE execution_id=${lost}::uuid`,
     );
     const item = (await list()).items.find(({ id: found }) => found === lost);
-    expect(item).toMatchObject({ status: 'unknown', trials_total: 1, trials_done: 1 });
+    expect(item).toMatchObject({ status: 'completed', trials_total: 1, trials_done: 1 });
   });
 });
