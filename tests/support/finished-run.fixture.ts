@@ -80,6 +80,12 @@ export interface FinishedExecutionInput {
   redactionChecked?: boolean;
   /** Whether the report step stored results and traces; defaults to true. */
   withResults?: boolean;
+  /** Reviews to put on every trial in the stored results; the trials carry none by default. */
+  reviews?: {
+    expectation_id: string;
+    grade: 'passed' | 'failed' | 'ungradable' | 'pending' | 'error';
+    explanation: string;
+  }[];
 }
 
 /**
@@ -97,6 +103,7 @@ export const createFinishedExecution = async ({
   orgId,
   redactionChecked = true,
   withResults = true,
+  reviews = [],
 }: FinishedExecutionInput) => {
   const evaluationId = randomUUID();
   const executionId = randomUUID();
@@ -308,7 +315,21 @@ export const createFinishedExecution = async ({
       try {
         await stageEvidence(directory, captures);
         const rendered = await renderInteractiveControllerReport(directory, request.summary);
-        results = await put('results.json', rendered.results);
+        results = await put('results.json', {
+          ...rendered.results,
+          execution: {
+            ...rendered.results.execution,
+            trials: rendered.results.execution.trials.map((trial) => ({
+              ...trial,
+              reviews: reviews.map((review) => ({
+                ...review,
+                supporting_interaction: null,
+                attribution: 'independent_judge',
+                judgment: null,
+              })),
+            })),
+          },
+        });
         traces = await Promise.all(rendered.traces.map(({ path, trace }) => put(path, trace)));
       } finally {
         await rm(directory, { recursive: true, force: true });

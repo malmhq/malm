@@ -223,8 +223,10 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     ],
     createMember,
     /** A finished run with its stored trace, made by the real report step. */
-    createFinishedExecution: (orgId: string) =>
-      createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId }),
+    createFinishedExecution: (
+      orgId: string,
+      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews'>,
+    ) => createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId, ...options }),
     createInvitation,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
