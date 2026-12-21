@@ -1,6 +1,13 @@
 import { afterAll, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { evaluationListSchema, hostedEvalConfigSchema } from '@malm/eval-contracts';
+import { toJsonValue } from '@malm/contracts';
+import {
+  evaluationListSchema,
+  hostedEvalConfigSchema,
+  sealTrialSelection,
+  trialSelectionBatch,
+  trialSelectionSchema,
+} from '@malm/eval-contracts';
 import { config as fixtureConfig } from '../../apps/evals/src/execution/rerun.fixture.ts';
 import type { Database } from '../../apps/api/src/database/connection.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
@@ -13,6 +20,7 @@ const org = id(1);
 const other = id(2);
 const at = (day: number) => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`;
 
+// Seeded runs have no trial results, so a settled one reads as incomplete.
 // Executed: E (day 13), A (12, its older run on day 10 is not the last), B (11). Never executed: D, then C.
 const evaluations = [
   {
@@ -44,14 +52,49 @@ const agents = [
   { kind: 'codex', model: 'model-a' },
   { kind: 'claude', model: 'model-b' },
 ];
+const inputs = JSON.stringify({
+  key: 'inputs/manifest',
+  sha256: 'a'.repeat(64),
+  bytes: 100,
+  revision: 1,
+});
+const selection = (n: number, index: number, body: string) => {
+  const config = hostedEvalConfigSchema.parse(JSON.parse(body));
+  const manifest = sealTrialSelection(config);
+  const trials = trialSelectionBatch(id(n * 10 + index), config, {
+    manifest,
+    offset: 0,
+    limit: 64,
+  });
+  return JSON.stringify({
+    manifest: toJsonValue(manifest),
+    trials: trials.map((trial) => trialSelectionSchema.strip().parse(trial)),
+  });
+};
+const work = (request: string) => ({
+  action: 'execute',
+  action_revision: 1,
+  request_id: request,
+  request_hash: 'a'.repeat(64),
+  state: 'queued',
+  requested_by: { kind: 'api-key', id: 'test' },
+  requested_at: at(1),
+});
 const seed = async (admin: Database) => {
   for (const { n, name, created, scenarios, runs } of evaluations) {
     const body = configFor(name, id(n), scenarios);
     await admin.execute(sql`INSERT INTO malm.evaluations(id,org_id,config,created_at,created_by_kind,created_by_id)
       VALUES (${id(n)},${org},${body}::jsonb,${at(created)},'api-key','test')`);
     for (const [index, [day, status]] of runs.entries()) {
-      await admin.execute(sql`INSERT INTO malm.executions(id,org_id,evaluation_id,config,selection,status,created_at,created_by_kind,created_by_id)
-        VALUES (${id(n * 10 + index)},${org},${id(n)},${body}::jsonb,${'{"manifest":null,"trials":[]}'}::jsonb,${status},${at(day)},'api-key','test')`);
+      const request = id(n * 10 + index + 500);
+      await admin.execute(sql`INSERT INTO malm.executions(id,org_id,evaluation_id,config,inputs,selection,status,current_request_id,created_at,created_by_kind,created_by_id)
+        VALUES (${id(n * 10 + index)},${org},${id(n)},${body}::jsonb,${inputs}::jsonb,${selection(n, index, body)}::jsonb,${status},${request},${at(day)},'api-key','test')`);
+      await admin.execute(sql`INSERT INTO malm.execution_requests(id,execution_id,org_id,kind,request,resources,request_sha256)
+        VALUES (${request},${id(n * 10 + index)},${org},'submit',${JSON.stringify(work(request))}::jsonb,
+          ${'{"concurrency":1,"cpu_millis":1000,"memory_mib":512,"disk_mib":1024,"pids":64,"timeout_seconds":60}'}::jsonb,${'a'.repeat(64)})`);
+      await admin.execute(
+        sql`INSERT INTO malm.execution_states(execution_id,org_id) VALUES (${id(n * 10 + index)},${org})`,
+      );
     }
   }
   await admin.execute(sql`INSERT INTO malm.evaluations(id,org_id,config,created_by_kind,created_by_id)
@@ -70,7 +113,7 @@ const list = async (query: string) => {
     url: `/v1/orgs/${org}/evaluations?${query}`,
     headers: { authorization: 'Bearer malm_fixture' },
   });
-  expect(response?.statusCode).toBe(200);
+  expect(response?.statusCode, response?.body).toBe(200);
   return evaluationListSchema.parse(response?.json());
 };
 const names = (page: { items: { name: string }[] }) => page.items.map((item) => item.name);
@@ -102,14 +145,15 @@ test.skipIf(!dbUrl)(
         item.scenario_count,
         item.agents,
         item.last_execution_status,
+        item.last_execution_verdict,
         item.last_executed_at,
       ]),
     ).toStrictEqual([
-      ['Inventory billing', 1, agents, 'completed', at(13)],
-      ['Billing MCP', 2, agents, 'running', at(12)],
-      ['billing cli', 1, agents, 'failed', at(11)],
-      ['Orders', 1, agents, null, null],
-      ['Search', 3, agents, null, null],
+      ['Inventory billing', 1, agents, 'completed', 'incomplete', at(13)],
+      ['Billing MCP', 2, agents, 'running', null, at(12)],
+      ['billing cli', 1, agents, 'failed', 'incomplete', at(11)],
+      ['Orders', 1, agents, null, null, null],
+      ['Search', 3, agents, null, null, null],
     ]);
     expect(all.next_cursor).toBeNull();
 

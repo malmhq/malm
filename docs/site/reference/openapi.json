@@ -5153,6 +5153,21 @@
                     }
                   ]
                 },
+                "last_execution_verdict": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "failed",
+                        "incomplete"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "last_executed_at": {
                   "anyOf": [
                     {
@@ -5177,6 +5192,7 @@
                 "scenario_count",
                 "agents",
                 "last_execution_status",
+                "last_execution_verdict",
                 "last_executed_at"
               ],
               "additionalProperties": false
@@ -17908,6 +17924,21 @@
                     }
                   ]
                 },
+                "last_execution_verdict": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "failed",
+                        "incomplete"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "last_executed_at": {
                   "anyOf": [
                     {
@@ -17932,6 +17963,7 @@
                 "scenario_count",
                 "agents",
                 "last_execution_status",
+                "last_execution_verdict",
                 "last_executed_at"
               ],
               "additionalProperties": false

@@ -1,7 +1,7 @@
-import { StatusMark } from '@malmhq/design-system';
 import { Link } from '@tanstack/react-router';
 
 import { AgentIcons } from '#/components/agent-icons';
+import { ExecutionStatus } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
 import { formatDate } from '#/lib/format';
 
@@ -28,13 +28,13 @@ export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => (
           <AgentIcons kinds={agentKinds(evaluation)} />
         </span>
         <span className="flex items-center gap-2 md:w-68 md:px-2">
-          {evaluation.last_executed_at === null ? (
+          {evaluation.last_executed_at === null || evaluation.last_execution_status === null ? (
             'Never run'
           ) : (
             <>
-              <StatusMark
-                size={20}
-                status={evaluation.last_execution_status === 'failed' ? 'failed' : 'unavailable'}
+              <ExecutionStatus
+                status={evaluation.last_execution_status}
+                verdict={evaluation.last_execution_verdict}
               />
               Last executed {formatDate(evaluation.last_executed_at)}
             </>

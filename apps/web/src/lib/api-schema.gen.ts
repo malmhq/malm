@@ -4185,6 +4185,7 @@ export interface components {
                     model: string;
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
+                last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;
@@ -7200,6 +7201,7 @@ export interface components {
                     model: string;
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
+                last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;

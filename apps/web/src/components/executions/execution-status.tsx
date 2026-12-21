@@ -38,12 +38,15 @@ const markFor = (verdict: ExecutionListItem['verdict']): AggregateStatus => {
 };
 
 /** The status mark of an execution: queued and running show a clock and a ring until there is a verdict. */
-export const ExecutionStatus = ({ item }: { item: ExecutionListItem }) => {
-  if (item.verdict === null && item.status === 'queued') {
+export const ExecutionStatus = ({
+  status,
+  verdict,
+}: Pick<ExecutionListItem, 'status' | 'verdict'>) => {
+  if (verdict === null && status === 'queued') {
     return <ClockIcon aria-label="Queued" className="text-muted-foreground size-5" />;
   }
-  if (item.verdict === null && item.status === 'running') {
+  if (verdict === null && status === 'running') {
     return <CircleNotchIcon aria-label="Running" className="text-muted-foreground size-5" />;
   }
-  return <StatusMark status={markFor(item.verdict)} size={20} />;
+  return <StatusMark status={markFor(verdict)} size={20} />;
 };
