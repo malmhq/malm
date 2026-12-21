@@ -10,7 +10,10 @@ const AuthenticatedLayout = () => {
   const { authClient, queryClient, organizationName, userEmail } = routeApi.useRouteContext();
   const navigate = routeApi.useNavigate();
   const signOut = useCallback(async () => {
-    await authClient.signOut();
+    const { error } = await authClient.signOut();
+    if (error) {
+      throw new Error(error.message);
+    }
     queryClient.clear();
     await navigate({ to: '/sign-in' });
   }, [authClient, queryClient, navigate]);

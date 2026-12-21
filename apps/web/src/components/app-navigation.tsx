@@ -18,11 +18,13 @@ interface AppNavigationProps {
   onSignOut: () => void;
 }
 
-const itemClass = 'flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground';
+const itemClass = 'flex h-8 items-center gap-2 rounded-md px-2 text-sm';
 
 const activeProps = {
   className: 'bg-primary font-medium text-primary-foreground',
 };
+
+const inactiveProps = { className: 'text-sidebar-foreground' };
 
 const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
   <div className="flex items-center gap-2 p-2">
@@ -40,7 +42,14 @@ const items = [
 const Items = ({ onNavigate }: { onNavigate: () => void }) => (
   <nav aria-label="Main" className="flex flex-col gap-1 p-4">
     {items.map(({ to, label, Icon }) => (
-      <Link key={to} to={to} onClick={onNavigate} className={itemClass} activeProps={activeProps}>
+      <Link
+        key={to}
+        to={to}
+        onClick={onNavigate}
+        className={itemClass}
+        activeProps={activeProps}
+        inactiveProps={inactiveProps}
+      >
         <Icon size={16} />
         {label}
       </Link>
@@ -89,6 +98,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
       variant="ghost"
       size="icon-sm"
       aria-label={isOpen ? 'Close menu' : 'Open menu'}
+      aria-expanded={isOpen}
       onClick={toggle}
     >
       {isOpen ? <XIcon size={16} /> : <ListIcon size={16} />}
