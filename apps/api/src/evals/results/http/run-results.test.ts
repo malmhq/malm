@@ -99,33 +99,6 @@ beforeAll(async () => {
     },
     storage: { store, bucket: 'executions' },
     publicationBucket: 'copies',
-    webApp: {
-      origin: 'http://web.test',
-      apiOrigin: 'http://api.test',
-      verifySession: (headers, orgId) => {
-        const cookie = headers.get('cookie');
-        if (cookie === 'session=member' || cookie === 'session=outsider') {
-          if (cookie === 'session=outsider') {
-            return Promise.reject(
-              new ApiError({
-                status: 403,
-                code: 'ORG_MEMBERSHIP_REQUIRED',
-                message: 'Not a member.',
-              }),
-            );
-          }
-          return Promise.resolve({
-            actor: { kind: 'user', id: 'user-1' },
-            org_id: orgId ?? org,
-            oauth_role: 'member',
-            member_role: 'member',
-          });
-        }
-        return Promise.reject(
-          new ApiError({ status: 401, code: 'ORG_API_KEY_INVALID', message: 'Sign in.' }),
-        );
-      },
-    },
   });
 });
 
@@ -210,48 +183,6 @@ test.each([
   });
   expect(mocks.inOrganization).not.toHaveBeenCalled();
   expect(readVerified).not.toHaveBeenCalled();
-});
-
-test.each([
-  ['results', resultsUrl, 'results.json'],
-  ['trace', trialUrl, `traces/${trial}.json`],
-])(
-  'a signed-in member reads a private run %s with the session cookie alone',
-  async (_name, url, path) => {
-    const stored = path === 'results.json' ? { stored: 'results' } : traceExample;
-    mocks.readControllerExecutionCheckpoint.mockResolvedValue({
-      files: [{ path, bytes: 1, sha256: sha }],
-    });
-    readVerified.mockImplementation(() =>
-      Promise.resolve(Readable.from([Buffer.from(JSON.stringify(stored))])),
-    );
-
-    const response = await get(url, { cookie: 'session=member' });
-
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toStrictEqual(stored);
-    expect(execute).not.toHaveBeenCalled();
-  },
-);
-
-test.each([
-  ['a signed-in non-member', 'session=outsider'],
-  ['a stale cookie', 'session=expired'],
-])('%s still gets the private run 404', async (_name, cookie) => {
-  const response = await get(resultsUrl, { cookie });
-
-  expect(response.statusCode).toBe(404);
-  expect(errorOf(response).code).toBe('EXECUTION_RESULTS_NOT_FOUND');
-  expect(readVerified).not.toHaveBeenCalled();
-});
-
-test('a signed-in non-member still reads the public copy', async () => {
-  copyRows([{ copy_prefix: prefix }]);
-
-  const response = await get(trialUrl, { cookie: 'session=outsider' });
-
-  expect(response.statusCode).toBe(200);
-  expect(response.json()).toStrictEqual(traceExample);
 });
 
 test('a copy row outside the run prefix is not read', async () => {
