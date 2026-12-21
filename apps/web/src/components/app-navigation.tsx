@@ -18,7 +18,7 @@ interface AppNavigationProps {
   onSignOut: () => void;
 }
 
-const itemClass = 'flex h-8 items-center gap-2 rounded-md px-2 text-sm';
+const itemClass = 'flex h-8 items-center gap-2 rounded-md px-3 text-sm';
 
 const activeProps = {
   className: 'bg-primary font-medium text-primary-foreground',
@@ -27,8 +27,10 @@ const activeProps = {
 const inactiveProps = { className: 'text-sidebar-foreground' };
 
 const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
-  <div className="flex items-center gap-2 p-2">
-    <MalmLogo variant="symbol" size={32} />
+  <div className="flex items-center gap-2">
+    <span className="flex size-8 items-center justify-center">
+      <MalmLogo variant="symbol" size={24} />
+    </span>
     <span className="text-sidebar-foreground text-sm font-medium">{organizationName}</span>
   </div>
 );
@@ -64,22 +66,24 @@ const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' 
     setTheme(isDark ? 'light' : 'dark');
   }, [isDark, setTheme]);
   return (
-    <div className="mt-auto flex items-center gap-2 p-4">
-      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm">
-        {userEmail?.slice(0, 1).toUpperCase()}
-      </span>
-      <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-        onClick={switchTheme}
-      >
-        {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="Sign out" onClick={onSignOut}>
-        <SignOutIcon size={16} />
-      </Button>
+    <div className="mt-auto p-4">
+      <div className="flex items-center gap-2 p-2">
+        <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm">
+          {userEmail?.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          onClick={switchTheme}
+        >
+          {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Sign out" onClick={onSignOut}>
+          <SignOutIcon size={16} />
+        </Button>
+      </div>
     </div>
   );
 };
@@ -106,20 +110,20 @@ export const AppNavigation = (props: AppNavigationProps) => {
   );
   return (
     <>
-      <aside className="border-sidebar-border bg-muted-subtle hidden w-64 shrink-0 flex-col border-r md:flex">
-        <div className="p-4">
+      <aside className="hidden w-64 shrink-0 flex-col md:flex">
+        <div className="p-6">
           <Brand organizationName={props.organizationName} />
         </div>
         <Items onNavigate={close} />
         <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
       </aside>
-      <header className="border-sidebar-border bg-muted-subtle flex items-center justify-between border-b p-3 md:hidden">
+      <header className="border-sidebar-border bg-background flex items-center justify-between border-b py-3 pr-2 pl-4 md:hidden">
         <Brand organizationName={props.organizationName} />
         {toggleButton}
       </header>
       {isOpen ? (
-        <div className="bg-muted-subtle fixed inset-0 z-50 flex flex-col md:hidden">
-          <div className="border-sidebar-border flex items-center justify-between border-b p-3">
+        <div className="bg-background fixed inset-0 z-50 flex flex-col md:hidden">
+          <div className="flex h-26 items-center justify-between pr-2 pl-4">
             <Brand organizationName={props.organizationName} />
             {toggleButton}
           </div>
