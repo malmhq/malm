@@ -3,7 +3,7 @@ import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
-import { SignInShell } from '#/features/sign-in/sign-in-shell';
+import { AuthCard } from '#/components/auth-page';
 
 interface EmailStepProps {
   options: SignInOptions;
@@ -51,7 +51,7 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
   );
 
   return (
-    <SignInShell
+    <AuthCard
       title={options.emailCode ? 'Log in or sign up to Malm' : 'Log in to Malm'}
       description="See your product from an agent's perspective."
     >
@@ -106,6 +106,6 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
           </div>
         </>
       )}
-    </SignInShell>
+    </AuthCard>
   );
 };

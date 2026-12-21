@@ -2,7 +2,7 @@ import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
 import type { ChangeEvent, SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { SignInShell } from '#/features/sign-in/sign-in-shell';
+import { AuthCard } from '#/components/auth-page';
 
 interface CodeStepProps {
   email: string;
@@ -43,7 +43,7 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
   }, [onResend]);
 
   return (
-    <SignInShell title="Check your email" description={`We sent a 6-digit code to ${email}.`}>
+    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}.`}>
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <div className="flex flex-col gap-2">
           <label className="text-sm font-medium" htmlFor="code">
@@ -85,6 +85,6 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
           Use a different email
         </Button>
       </div>
-    </SignInShell>
+    </AuthCard>
   );
 };

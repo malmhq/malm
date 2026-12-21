@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
+import { AuthPage } from '#/components/auth-page';
 import { AgentPromptCard } from '#/features/sign-in/agent-prompt-card';
 import { CodeStep } from '#/features/sign-in/code-step';
 import { EmailStep } from '#/features/sign-in/email-step';
@@ -60,7 +61,7 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
   }, []);
 
   return (
-    <main className="bg-background flex min-h-screen flex-col items-center px-4 pt-28">
+    <AuthPage>
       {codeEmail === undefined ? (
         <EmailStep onEmail={submitEmail} onProvider={chooseProvider} options={options} />
       ) : (
@@ -72,6 +73,6 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
         />
       )}
       <AgentPromptCard />
-    </main>
+    </AuthPage>
   );
 };
