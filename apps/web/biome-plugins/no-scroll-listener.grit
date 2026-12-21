@@ -1,0 +1,11 @@
+language js
+
+// Scroll listeners cause continuous reflow. Use motion's `whileInView`/`useScroll`,
+// or IntersectionObserver. See rule/motion-through-tokens.
+`$target.addEventListener($event, $args)` where {
+    $event <: `"scroll"`,
+    register_diagnostic(
+        span = $event,
+        message = "Do not listen to `scroll` directly. Use motion (`whileInView`, `useScroll`) or IntersectionObserver (rule/motion-through-tokens)."
+    )
+}

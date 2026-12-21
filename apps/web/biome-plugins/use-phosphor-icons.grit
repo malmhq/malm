@@ -1,0 +1,11 @@
+language js
+
+// Icons come from @phosphor-icons/react. One icon library, enforced.
+// See .agents/skills/product-design/references/interface-quality.md rule/phosphor-icons-only
+`import $clause from $source` where {
+    $source <: or { `"lucide-react"`, `"@radix-ui/react-icons"`, `"react-icons"`, `"@heroicons/react"` },
+    register_diagnostic(
+        span = $source,
+        message = "Icons must come from `@phosphor-icons/react` (rule/phosphor-icons-only). Replace this import."
+    )
+}
