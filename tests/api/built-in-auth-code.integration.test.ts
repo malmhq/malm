@@ -161,7 +161,10 @@ test.skipIf(!dbUrl)(
     await expect(builtInAuth.verifyCliAccessToken(kept.access_token)).resolves.toMatchObject({
       actor: { id: verified.user.id },
     });
+  },
+);
 
+test.skipIf(!dbUrl)(
   'the sign-in options announce email codes when there is a mail server',
   async () => {
     const response = await fetch(`${origin}/v1/public/auth-options`);
