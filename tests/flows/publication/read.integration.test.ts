@@ -144,7 +144,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
         verifySession: (headers, org) => {
           const user = sessions.get(headers.get('cookie') ?? '');
           // As the real check: a user who is not a member of the URL's organization is rejected.
-          return user?.org === org
+          return user !== undefined && user.org === org
             ? Promise.resolve({
                 actor: { kind: 'user' as const, id: user.id },
                 org_id: user.org,
