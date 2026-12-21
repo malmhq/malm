@@ -117,7 +117,7 @@ test.skipIf(!dbUrl)(
         status: 302,
         origin: baseUrl,
         pathname: '/sign-in',
-        redirect: reportPath,
+        redirect: `${baseUrl}${reportPath}`,
       });
 
       const member = await fetch(`${reportOrigin}${reportPath}`, { headers: { cookie: cookieA } });
@@ -237,7 +237,7 @@ test.skipIf(!dbUrl)(
         status: 302,
         origin: baseUrl,
         pathname: '/sign-in',
-        redirect: reportPath,
+        redirect: `${baseUrl}${reportPath}`,
       });
 
       const member = await fetch(`${reportOrigin}${reportPath}`, { headers: { cookie: cookieA } });

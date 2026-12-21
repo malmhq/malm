@@ -65,3 +65,19 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fevaluations`);
   await context.close();
 });
+
+test.skipIf(!dbUrl)(
+  'a signed-in user with no organization goes to the API members page',
+  async () => {
+    expect.assert(stack);
+    expect.assert(browser);
+    const user = await stack.createUser();
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    await page.goto(`${appOrigin}/`);
+    expect(await signIn(page, user.email)).toBe(200);
+    await page.goto(`${appOrigin}/evaluations`);
+    await page.waitForURL(`${apiOrigin}/members`);
+    await context.close();
+  },
+);

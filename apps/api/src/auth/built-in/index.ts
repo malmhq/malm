@@ -71,6 +71,7 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
         getSession: (headers) => auth.api.getSession({ headers }),
         membershipRole: (userId, orgId) => membershipRole(database, userId, orgId),
         baseUrl: options.baseUrl,
+        webAppOrigin: options.webAppOrigin,
       }),
     hasOrganization: async (id: string) => {
       const rows = await database

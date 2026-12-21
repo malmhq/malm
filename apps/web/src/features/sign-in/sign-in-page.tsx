@@ -16,9 +16,9 @@ interface SignInPageProps {
 /** Sign up and log in in one flow. The agent prompt card (D2b) goes below the card in this column. */
 export const SignInPage = ({ options, redirect }: SignInPageProps) => {
   const router = useRouter();
-  const { authClient } = router.options.context;
+  const { authClient, apiAddress } = router.options.context;
   const [codeEmail, setCodeEmail] = useState<string>();
-  const target = redirectTarget(redirect);
+  const target = redirectTarget(redirect, apiAddress);
 
   const done = useCallback(() => {
     followTarget(target, router.history.push);
@@ -48,7 +48,7 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
     async (provider: 'google' | 'github') => {
       const { error } = await authClient.signIn.social({
         provider,
-        callbackURL: `${window.location.origin}${target}`,
+        callbackURL: new URL(target, window.location.origin).href,
         errorCallbackURL: `${window.location.origin}/sign-in`,
       });
       return error?.message;

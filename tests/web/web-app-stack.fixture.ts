@@ -80,7 +80,8 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
-export const startWebAppStack = async () => {
+/** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
+export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {
     throw new Error('Build the web app first: pnpm --filter @malm/web build');
   }
@@ -115,11 +116,13 @@ export const startWebAppStack = async () => {
     secret,
     baseUrl: apiOrigin,
     webAppOrigin: appOrigin,
-    mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
+    ...(mail
+      ? { mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }) }
+      : {}),
   });
   const servers = await buildServers({
     pool: runtime,
-    builtInAuth: { handler: builtInAuth.handler, emailCode: true },
+    builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
@@ -192,9 +195,11 @@ export const startWebAppStack = async () => {
   };
 
   /** An existing user invited to another member's organization. */
-  const createInvitation = async () => {
+  const createInvitation = async ({ newPerson = false } = {}) => {
     const owner = await createMember();
-    const { user: invitee } = await createUser(true);
+    const invitee = newPerson
+      ? { email: `new-${uuid().slice(0, 8)}@example.test` }
+      : (await createUser(true)).user;
     const invitation = await builtInAuth.auth.api.createInvitation({
       body: {
         email: invitee.email,
@@ -221,6 +226,8 @@ export const startWebAppStack = async () => {
     createFinishedExecution: (orgId: string) =>
       createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId }),
     createInvitation,
+    /** A signed-up user with no organization. */
+    createUser: async () => (await createUser(true)).user,
     /** Mail the API sent, in order. */
     mail: smtp.received,
     close: async () => {

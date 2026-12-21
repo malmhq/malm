@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { AuthCard, AuthPage } from '#/components/auth-page';
 import type { createAuthClient } from '#/lib/auth-client';
+import { CreateAccount } from '#/features/accept-invitation/create-account';
 import type { InvitationState } from '#/features/accept-invitation/load-invitation';
 
 type AuthClient = ReturnType<typeof createAuthClient>;
@@ -124,14 +125,19 @@ const Invitation = ({
 
 export const AcceptInvitation = ({
   authClient,
+  apiAddress,
+  emailCode,
   state,
 }: {
   authClient: AuthClient;
+  apiAddress: string;
+  /** Without mail there is no emailed sign-in code, so an invited new person sets a password. */
+  emailCode: boolean;
   state: InvitationState;
 }) => {
   switch (state.kind) {
     case 'signed-out':
-      return (
+      return emailCode ? (
         <Shell title="You were invited to join an organization">
           <p>Sign in with the email address the invitation was sent to to join.</p>
           <Button asChild>
@@ -142,6 +148,8 @@ export const AcceptInvitation = ({
             </a>
           </Button>
         </Shell>
+      ) : (
+        <CreateAccount apiAddress={apiAddress} invitationId={state.invitationId} />
       );
     case 'invalid':
       return (

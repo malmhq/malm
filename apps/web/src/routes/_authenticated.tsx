@@ -43,7 +43,8 @@ export const Route = createFileRoute('/_authenticated')({
       session.session.activeOrganizationId,
     );
     if (organization === null) {
-      throw redirect({ to: '/sign-in' });
+      // The API's members page has the create-organization form; a full page load, not a route.
+      throw redirect({ href: `${context.apiAddress}/members` });
     }
     return {
       organizationId: organization.id,
