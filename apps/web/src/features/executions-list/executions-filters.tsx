@@ -89,7 +89,7 @@ export const ExecutionsFilters = () => {
 
   return (
     <search className="flex items-center gap-2 md:gap-3">
-      <form className="bg-muted flex-1 rounded-md" onSubmit={submit}>
+      <form key={query} className="bg-muted flex-1 rounded-md" onSubmit={submit}>
         <CommandInput
           aria-label="Search or filter"
           defaultValue={query}

@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
-import createFetchClient from 'openapi-fetch';
 
-import type { components, paths } from '#/lib/api-schema.gen';
+import { createFetchApiClient } from '#/lib/api-client';
+import type { components } from '#/lib/api-schema.gen';
 
 type Page = components['schemas']['evaluationList'];
 
@@ -21,7 +21,7 @@ export const useEvaluations = (organizationId: string, query: string) => {
     getNextPageParam: (page: Page) => page.next_cursor ?? undefined,
     select: (data) => data.pages.flatMap((page: Page) => page.items),
     queryFn: async ({ pageParam, signal }): Promise<Page> => {
-      const client = createFetchClient<paths>({ baseUrl: apiAddress, credentials: 'include' });
+      const client = createFetchApiClient(apiAddress);
       const { data, error } = await client.GET('/v1/orgs/{orgId}/evaluations', {
         signal,
         params: {

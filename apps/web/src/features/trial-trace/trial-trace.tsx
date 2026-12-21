@@ -19,6 +19,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 
 import type { components } from '#/lib/api-schema.gen';
+import { formatTime } from '#/lib/format';
 
 type Trace = components['schemas']['executionTraceResponse'];
 type Step = Trace['steps'][number];
@@ -38,7 +39,7 @@ const TextBlock = ({ text }: { text: Text }) => (
 );
 
 const timestamp = (step: Step) =>
-  step.timestamp === undefined ? {} : { timestamp: new Date(step.timestamp).toLocaleTimeString() };
+  step.timestamp === undefined ? {} : { timestamp: formatTime(step.timestamp) };
 
 const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step: Step }) => {
   const [open, setOpen] = useState(false);
