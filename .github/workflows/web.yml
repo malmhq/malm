@@ -48,6 +48,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Typecheck
         run: pnpm --filter @malm/web typecheck
+      - name: Check generated API types
+        run: pnpm --filter @malm/web run --if-present check:api
       - name: Lint
         run: pnpm --filter @malm/web run --if-present lint
       - name: Build
