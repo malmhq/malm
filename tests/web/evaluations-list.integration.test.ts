@@ -27,27 +27,23 @@ afterAll(async () => {
 });
 
 /** Sign in with the Better Auth call, from the app's own origin: v0 has no sign-in form. */
-const signedInPage = async (email: string, organizationId: string) => {
+const signedInPage = async (email: string) => {
   expect.assert(browser);
   const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   await page.goto(`${appOrigin}/sign-in`);
   const status = await page.evaluate(
-    async ({ api, email, organizationId, password }) => {
-      const post = (path: string, body: object) =>
-        fetch(`${api}/api/auth/${path}`, {
+    async ({ api, email, password }) =>
+      (
+        await fetch(`${api}/api/auth/sign-in/email`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      const signIn = await post('sign-in/email', { email, password });
-      // Sign-in leaves no active organization; the members page picks one the same way.
-      const active = await post('organization/set-active', { organizationId });
-      return [signIn.status, active.status];
-    },
-    { api: apiOrigin, email, organizationId, password },
+          body: JSON.stringify({ email, password }),
+        })
+      ).status,
+    { api: apiOrigin, email, password },
   );
-  expect(status).toStrictEqual([200, 200]);
+  expect(status).toBe(200);
   return page;
 };
 
@@ -73,7 +69,7 @@ const createEvaluation = (page: Page, organizationId: string, name: string) =>
 test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', async () => {
   expect.assert(stack);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email, member.organizationId);
+  const page = await signedInPage(member.email);
   expect(await createEvaluation(page, member.organizationId, 'Checkout agent')).toBe(201);
   expect(await createEvaluation(page, member.organizationId, 'Billing agent')).toBe(201);
   await page.goto(`${appOrigin}/evaluations`);
@@ -104,7 +100,7 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
 test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
   expect.assert(stack);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email, member.organizationId);
+  const page = await signedInPage(member.email);
   await page.goto(`${appOrigin}/evaluations`);
   await expect.poll(() => page.getByText('No evaluations yet.').count()).toBe(1);
   await page.context().close();
@@ -113,7 +109,7 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
 test.skipIf(!dbUrl)('Load more shows the next page of evaluations', async () => {
   expect.assert(stack);
   const member = await stack.createMember();
-  const page = await signedInPage(member.email, member.organizationId);
+  const page = await signedInPage(member.email);
   // The API returns 25 evaluations per page by default.
   for (let index = 0; index < 26; index += 1) {
     expect(await createEvaluation(page, member.organizationId, `Evaluation ${String(index)}`)).toBe(
