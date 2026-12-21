@@ -115,11 +115,12 @@ export const startWebAppStack = async () => {
     secret,
     baseUrl: apiOrigin,
     webAppOrigin: appOrigin,
+    signUpOpen: true,
     mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
   });
   const servers = await buildServers({
     pool: runtime,
-    builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin] },
+    builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin], emailCode: true },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
@@ -221,6 +222,8 @@ export const startWebAppStack = async () => {
     createFinishedExecution: (orgId: string) =>
       createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId }),
     createInvitation,
+    /** Mail the API sent, in order. */
+    mail: smtp.received,
     close: async () => {
       edge.close();
       await servers.publicApi.close();

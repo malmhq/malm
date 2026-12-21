@@ -62,7 +62,9 @@ const listExecutions = (page: Page, organizationId: string) =>
 test.skipIf(!dbUrl)('signed out, / redirects to /sign-in', async () => {
   const page = await open();
   await page.waitForURL(`${appOrigin}/sign-in`);
-  await expect.poll(() => page.getByRole('heading', { name: 'Sign in' }).count()).toBe(1);
+  await expect
+    .poll(() => page.getByRole('heading', { name: 'Log in or sign up to Malm' }).count())
+    .toBe(1);
 });
 
 // The session cookie is scoped to the API host, not the parent domain. The app's credentialed
