@@ -76,12 +76,7 @@ test.skipIf(!dbUrl)('the list shows seeded evaluations and search narrows it', a
   await expect.poll(() => page.getByRole('link', { name: 'Checkout agent' }).count()).toBe(1);
   expect(await page.getByRole('link', { name: 'Billing agent' }).count()).toBe(1);
   expect(await page.getByText('Never run').count()).toBe(2);
-  expect(
-    await page
-      .getByRole('navigation', { name: 'Evaluations and executions' })
-      .getByRole('link', { name: 'Executions' })
-      .count(),
-  ).toBe(1);
+  expect(await page.getByRole('tablist').getByRole('tab', { name: 'Executions' }).count()).toBe(1);
 
   await page.getByRole('searchbox', { name: 'Search evaluations' }).fill('checkout');
   await page.keyboard.press('Enter');

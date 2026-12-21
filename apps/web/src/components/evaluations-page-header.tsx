@@ -1,16 +1,14 @@
-import { buttonVariants } from '@malmhq/design-system';
 import { FileTextIcon, PlayIcon } from '@phosphor-icons/react';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-const activeProps = {
-  className: buttonVariants({ variant: 'secondary', size: 'sm' }),
-};
-const inactiveProps = {
-  className: buttonVariants({ variant: 'ghost', size: 'sm' }),
-};
+import { RouteTabs } from '#/components/route-tabs';
 
-/** The title, subtitle and Executions | Evaluations links shared by both list pages; `children` sits beside the links. */
+const tabs = [
+  { to: '/executions', label: 'Executions', icon: <PlayIcon aria-hidden /> },
+  { to: '/evaluations', label: 'Evaluations', icon: <FileTextIcon aria-hidden /> },
+] as const;
+
+/** The title, subtitle and Executions | Evaluations tabs shared by both list pages; `children` sits beside the tabs. */
 export const EvaluationsPageHeader = ({ children }: { children?: ReactNode }) => (
   <>
     <div>
@@ -20,14 +18,7 @@ export const EvaluationsPageHeader = ({ children }: { children?: ReactNode }) =>
       </p>
     </div>
     <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-3">
-      <nav aria-label="Evaluations and executions" className="flex gap-1">
-        <Link activeProps={activeProps} inactiveProps={inactiveProps} to="/executions">
-          <PlayIcon aria-hidden /> Executions
-        </Link>
-        <Link activeProps={activeProps} inactiveProps={inactiveProps} to="/evaluations">
-          <FileTextIcon aria-hidden /> Evaluations
-        </Link>
-      </nav>
+      <RouteTabs tabs={tabs} />
       {children}
     </div>
   </>
