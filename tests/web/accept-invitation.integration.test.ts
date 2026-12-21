@@ -55,6 +55,7 @@ test.skipIf(!dbUrl)('an invited user accepts and lands in the organization', asy
   expect(await signIn(page, invite.inviteeEmail)).toBe(200);
   await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
   await expect.poll(() => page.getByText(invite.inviterEmail).count()).toBeGreaterThan(0);
+  await expect.poll(() => page.getByText(/invited you as a Member\./).count()).toBe(1);
   await page.getByRole('button', { name: 'Accept invite' }).click();
   await page.waitForURL(`${appOrigin}/evaluations`);
   const session = await page.evaluate(

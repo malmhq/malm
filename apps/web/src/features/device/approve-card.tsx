@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
+import { SignedInAs } from '#/components/signed-in-as';
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
 import { sendDecision, signInHref } from '#/features/device/device-api';
 import { CODE_LIFETIME_MINUTES, StatusCard } from '#/features/device/status-card';
@@ -69,21 +70,7 @@ export const ApproveCard = (props: ApproveProps) => {
           <p className="bg-muted rounded-md p-4 text-center font-mono text-3xl">
             {displayCode(props.code)}
           </p>
-          <div className="bg-muted flex items-center gap-3 rounded-md p-3">
-            <span
-              aria-hidden
-              className="bg-card flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium uppercase"
-            >
-              {props.email.slice(0, 2)}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-muted-foreground text-xs">Signed in as</span>
-              <span className="truncate text-sm font-medium">{props.email}</span>
-            </div>
-            <Button onClick={switchAccount} size="sm" variant="link">
-              Switch
-            </Button>
-          </div>
+          <SignedInAs email={props.email} onSwitch={switchAccount} />
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium" htmlFor="device-organization">
               Organization

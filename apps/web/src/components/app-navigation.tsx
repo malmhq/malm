@@ -12,6 +12,8 @@ import { Link } from '@tanstack/react-router';
 import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 
+import { InitialsAvatar } from '#/components/initials-avatar';
+
 interface AppNavigationProps {
   organizationName: string | undefined;
   userEmail: string | undefined;
@@ -68,9 +70,7 @@ const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' 
   return (
     <div className="mt-auto p-4">
       <div className="flex items-center gap-2 p-2">
-        <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm">
-          {userEmail?.slice(0, 1).toUpperCase()}
-        </span>
+        <InitialsAvatar email={userEmail} className="bg-muted text-muted-foreground" />
         <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
         <Button
           variant="ghost"
