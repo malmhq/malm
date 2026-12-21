@@ -1,4 +1,5 @@
 import { Card, CardContent, StatusMark } from '@malmhq/design-system';
+import { Clock } from '@phosphor-icons/react';
 
 import { HeaderChip, PageHeader } from '#/components/page-header';
 
@@ -27,6 +28,43 @@ const summaryOf = ({
   }
   return null;
 };
+
+const durationOf = ({
+  execution,
+  generated_at,
+}: {
+  execution: { created_at: string; finished_at?: string | null };
+  generated_at: string;
+}) =>
+  formatDuration(
+    Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
+  );
+
+const FailureCard = ({ failure }: { failure: { message: string; next: string } }) => (
+  <Card>
+    <CardContent role="alert">
+      {failure.message} {failure.next}
+    </CardContent>
+  </Card>
+);
+
+const HeaderMeta = ({
+  summary,
+  duration,
+  requestedAt,
+}: {
+  summary: string | null;
+  duration: string | null;
+  requestedAt: string | null | undefined;
+}) => (
+  <>
+    {summary ? <span className="text-muted-foreground text-sm">{summary}</span> : null}
+    {duration ? <HeaderChip icon={<Clock />}>{duration}</HeaderChip> : null}
+    {requestedAt ? (
+      <span className="text-muted-foreground text-sm">{formatDate(requestedAt)}</span>
+    ) : null}
+  </>
+);
 
 export const ExecutionDetail = ({
   api,
@@ -61,16 +99,11 @@ export const ExecutionDetail = ({
     running,
     stages,
   });
-  const duration = results.data
-    ? formatDuration(
-        Date.parse(results.data.execution.finished_at ?? results.data.generated_at) -
-          Date.parse(results.data.execution.created_at),
-      )
-    : null;
+  const duration = results.data ? durationOf(results.data) : null;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <PageHeader
           backLabel="Executions"
           backTo="/executions"
@@ -79,19 +112,11 @@ export const ExecutionDetail = ({
           }
           title={config.name}
         >
-          {summary ? <HeaderChip>{summary}</HeaderChip> : null}
-          {duration ? <HeaderChip>{duration}</HeaderChip> : null}
-          {requestedAt ? <HeaderChip>{formatDate(requestedAt)}</HeaderChip> : null}
+          <HeaderMeta duration={duration} requestedAt={requestedAt} summary={summary} />
         </PageHeader>
         {results.data ? <DownloadResults executionId={executionId} results={results.data} /> : null}
       </div>
-      {failure ? (
-        <Card>
-          <CardContent role="alert">
-            {failure.message} {failure.next}
-          </CardContent>
-        </Card>
-      ) : null}
+      {failure ? <FailureCard failure={failure} /> : null}
       {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
       {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
       {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
