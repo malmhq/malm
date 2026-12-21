@@ -9,6 +9,8 @@ import {
   suffix,
   fixture,
   signUpAs,
+  createOrganizationFor,
+  cliPairFor,
   pageRequest,
   resetRateLimits,
 } from './built-in-auth.fixture.ts';
@@ -103,3 +105,60 @@ test.skipIf(!dbUrl)('an email with no account gets no code and no account', asyn
   const rows = await db.execute(sql`SELECT 1 FROM auth."user" WHERE email = ${email}`);
   expect(rows.rows).toStrictEqual([]);
 });
+
+test.skipIf(!dbUrl)(
+  'a code sign-in on an unverified account ends its CLI login and password; a verified one keeps its login',
+  async () => {
+    const { builtInAuth, db } = fixture();
+    const invited = `code-revoke-${suffix}@example.test`;
+    const owner = await signUpAs(invited, 'code-revoke');
+    const organization = await createOrganizationFor(
+      owner.user.id,
+      `Code Revoke ${suffix}`,
+      `code-revoke-${suffix}`,
+    );
+    const cli = await cliPairFor(owner.token, organization.id);
+
+    const wrongCode = await requestCode(invited);
+    expect.assert(wrongCode.code);
+    expect(
+      (await signInWith(invited, wrongCode.code === '000000' ? '111111' : '000000')).status,
+    ).toBe(400);
+    await expect(builtInAuth.verifyCliAccessToken(cli.access_token)).resolves.toMatchObject({
+      actor: { id: owner.user.id },
+    });
+
+    const signedIn = await signInWith(invited, wrongCode.code);
+    expect(signedIn.status).toBe(200);
+    await expect(builtInAuth.verifyCliAccessToken(cli.access_token)).rejects.toThrow();
+    await resetRateLimits();
+    const passwordSignIn = await pageRequest('/api/auth/sign-in/email', {
+      method: 'POST',
+      body: { email: invited, password: 'correct horse battery staple' },
+    });
+    expect(passwordSignIn.status).toBe(401);
+    expect(signedInSchema.parse(signedIn.body).user.email).toBe(invited);
+    // Only the code session is left; the password session made before is gone.
+    const sessions = await db.execute<{ token: string }>(
+      sql`SELECT token FROM auth.session WHERE user_id = ${owner.user.id}`,
+    );
+    expect(sessions.rows).toHaveLength(1);
+    expect(sessions.rows[0]?.token).not.toBe(owner.token);
+
+    const verified = await signUpAs(`code-keep-${suffix}@example.test`, 'code-keep');
+    await db.execute(
+      sql`UPDATE auth."user" SET email_verified = true WHERE id = ${verified.user.id}`,
+    );
+    const keptOrganization = await createOrganizationFor(
+      verified.user.id,
+      `Code Keep ${suffix}`,
+      `code-keep-${suffix}`,
+    );
+    const kept = await cliPairFor(verified.token, keptOrganization.id);
+    const keptCode = await requestCode(verified.user.email);
+    expect((await signInWith(verified.user.email, keptCode.code ?? '')).status).toBe(200);
+    await expect(builtInAuth.verifyCliAccessToken(kept.access_token)).resolves.toMatchObject({
+      actor: { id: verified.user.id },
+    });
+  },
+);
