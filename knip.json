@@ -47,7 +47,7 @@
       "ignoreDependencies": ["@modelcontextprotocol/sdk"]
     },
     "apps/web": {
-      "ignore": ["src/routeTree.gen.ts"],
+      "ignore": ["src/routeTree.gen.ts", "src/lib/api-schema.gen.ts"],
       "ignoreDependencies": ["tailwindcss"]
     },
     "packages/*": {

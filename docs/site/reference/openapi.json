@@ -25271,6 +25271,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "A CLI access token (with `malm-credential-type: oauth`) or an organization API key."
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "description": "The Better Auth browser session cookie, set by signing in at `/api/auth/*`. Over HTTPS the cookie name has a `__Secure-` prefix. Accepted only from the configured web app origin."
       }
     }
   },
@@ -25286,6 +25292,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "identity",
@@ -25319,6 +25328,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -25370,6 +25382,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25413,6 +25428,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -25472,6 +25490,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25531,6 +25552,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25592,6 +25616,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25653,6 +25680,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25704,6 +25734,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -25755,6 +25788,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25808,6 +25844,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25849,6 +25888,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25892,6 +25934,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -25994,6 +26039,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26047,6 +26095,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26119,6 +26170,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26152,6 +26206,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26211,6 +26268,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26262,6 +26322,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26360,6 +26423,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26449,6 +26515,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26482,6 +26551,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26605,6 +26677,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26638,6 +26713,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26705,6 +26783,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26766,6 +26847,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26817,6 +26901,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26868,6 +26955,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26927,6 +27017,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -26978,6 +27071,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27037,6 +27133,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27112,6 +27211,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27222,6 +27324,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27290,6 +27395,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27366,6 +27474,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27450,6 +27561,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27510,6 +27624,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27578,6 +27695,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27648,6 +27768,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -27691,6 +27814,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization_admin",
@@ -27869,6 +27995,9 @@
           {
             "bearer": []
           },
+          {
+            "sessionCookie": []
+          },
           {}
         ],
         "x-malm-access": "public_run",
@@ -27920,6 +28049,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           },
           {}
         ],
@@ -27981,6 +28113,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28032,6 +28167,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28083,6 +28221,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28152,6 +28293,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28213,6 +28357,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28295,6 +28442,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28328,6 +28478,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28379,6 +28532,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28441,6 +28597,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28503,6 +28662,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28565,6 +28727,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",
@@ -28627,6 +28792,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "x-malm-access": "organization",

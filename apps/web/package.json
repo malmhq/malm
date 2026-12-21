@@ -10,11 +10,16 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc --project tsconfig.json --noEmit"
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "generate:api": "node scripts/generate-api.ts",
+    "check:api": "node scripts/generate-api.ts --check"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.171.0",
+    "better-auth": "1.7.29",
+    "openapi-fetch": "0.17.0",
+    "openapi-react-query": "0.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -25,6 +30,7 @@
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "6.3.1",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite": "8.3.7"
