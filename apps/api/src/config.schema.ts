@@ -43,7 +43,6 @@ export const apiConfigShape = z.object({
   /** Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only. */
   WEB_APP_ORIGIN: blankIsUnset(z.url()),
   /** 1 lets a new person without an invitation sign up with an emailed code, Google or GitHub; 0 closes sign-up for all. */
-  SIGN_UP_OPEN: z.enum(['0', '1']).default('0'),
   /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */
   ...smtpShape,
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),

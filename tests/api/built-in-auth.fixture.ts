@@ -420,7 +420,6 @@ const ownOriginOptions = async (
 export const useBuiltInAuthServer = (
   options: {
     social?: SocialOptions;
-    signUpOpen?: boolean;
     mail?: Mailer;
     webApp?: boolean;
     /** Wired as `main.ts` does with no WEB_APP_ORIGIN: the web app directory decides whether the cookie works. */
@@ -448,7 +447,6 @@ export const useBuiltInAuthServer = (
       baseUrl,
       ...(options.webApp ? { webAppOrigin } : {}),
       ...(options.social ? { social: options.social } : {}),
-      ...(options.signUpOpen ? { signUpOpen: true } : {}),
       ...(options.mail ? { mail: options.mail } : {}),
     });
     const providers = socialProviderNames(options.social);
@@ -458,9 +456,7 @@ export const useBuiltInAuthServer = (
         handler: builtInAuth.handler,
         signInOrigins: [baseUrl],
         emailCode: options.mail !== undefined,
-        ...(providers.length > 0
-          ? { social: { providers, signUpOpen: options.signUpOpen === true } }
-          : {}),
+        ...(providers.length > 0 ? { social: { providers } } : {}),
       },
       ...(await ownOriginOptions(options.ownOrigin, builtInAuth)),
       ...(options.webApp

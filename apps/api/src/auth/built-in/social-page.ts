@@ -4,7 +4,6 @@ import type { socialProviderNames } from './social.ts';
 /** What the built-in pages know about Google and GitHub sign-in; none means every page is as before. */
 export type PageSocial = {
   providers: ReturnType<typeof socialProviderNames>;
-  signUpOpen: boolean;
 };
 
 const buttonLabels = { google: 'Continue with Google', github: 'Continue with GitHub' } as const;
@@ -47,7 +46,6 @@ ${buttons}
 
         var socialSection = document.getElementById('social-section');
         var socialMessages = {
-          SIGN_UP_CLOSED: 'Sign-up is closed on this server. Ask an organization admin for an invitation.',
           PROVIDER_EMAIL_NOT_VERIFIED: 'Your provider has not verified this email address. Verify it there and try again.',
           ACCOUNT_NOT_LINKED: 'This email already has a Malm account that your provider cannot open. Sign in with your password, or verify the email with your provider and try again.'
         };
@@ -105,11 +103,11 @@ ${buttons}
 /**
  * The create-your-organization form for a signed-in person with no organization.
  * The page calls `offerOrganization(show, onCreated)` instead of its "No
- * organization yet" text; it answers false when sign-up is closed or the
+ * organization yet" text; it answers false when the
  * person's email is unverified, which the server refuses to create for.
  */
 export const withOrganizationForm = (page: HtmlPage, social: PageSocial | undefined): HtmlPage => {
-  if (!social || social.providers.length === 0 || !social.signUpOpen) {
+  if (!social || social.providers.length === 0) {
     return page;
   }
   return {

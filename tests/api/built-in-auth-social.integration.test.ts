@@ -8,19 +8,14 @@ import {
   cookieHeader,
   createOrganizationFor,
   fixture,
-  inviteWithOperator,
   origin,
   pageRequest,
   resetRateLimits,
   requestDeviceCode,
-  roleUrl,
-  secret,
   signUpAs,
   suffix,
-  url,
   useBuiltInAuthServer,
 } from './built-in-auth.fixture.ts';
-import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 
 const apps = {
@@ -28,7 +23,7 @@ const apps = {
   github: { clientId: 'github-id', clientSecret: 'github-secret' },
 };
 
-useBuiltInAuthServer({ social: apps, signUpOpen: true });
+useBuiltInAuthServer({ social: apps });
 
 /** The fake Google and GitHub: the provider hosts answer from here, so no request leaves the machine. */
 let profile = { email: '', verified: true, name: 'Pat Person' };
@@ -394,72 +389,6 @@ test.skipIf(!dbUrl)(
     const [one] = await orgOf(`x-${suffix}@gmail.com`);
     const [two] = await orgOf(`y-${suffix}@gmail.com`);
     expect(one?.organization_id).not.toBe(two?.organization_id);
-  },
-);
-
-test.skipIf(!dbUrl)(
-  'sign-up closed: no account and no invitation is refused, an invitation is not',
-  async () => {
-    const closed = await createBuiltInAuth({
-      databaseUrl: roleUrl(url, 'malm_auth'),
-      secret,
-      baseUrl,
-      social: apps,
-    });
-    try {
-      const stranger = `social-closed-${suffix}@example.test`;
-      profile = { email: stranger, verified: true, name: 'Stranger' };
-      const callback = async (email: string) => {
-        profile = { email, verified: true, name: 'Pat Person' };
-        await resetRateLimits();
-        const start = await closed.handler(
-          new Request(`${baseUrl}/api/auth/sign-in/social`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', origin: baseUrl },
-            body: JSON.stringify({
-              provider: 'google',
-              callbackURL: '/members',
-              errorCallbackURL: '/sign-in',
-            }),
-          }),
-        );
-        const state =
-          new URL(socialStartSchema.parse(await start.json()).url).searchParams.get('state') ?? '';
-        const response = await closed.handler(
-          new Request(`${baseUrl}/api/auth/callback/google?code=fake&state=${state}`, {
-            headers: { cookie: cookieHeader(start.headers.getSetCookie()) },
-          }),
-        );
-        return (
-          new URL(response.headers.get('location') ?? '', baseUrl).pathname +
-          new URL(response.headers.get('location') ?? '', baseUrl).search
-        );
-      };
-      expect(await callback(stranger)).toMatch(/^\/sign-in\?error=SIGN_UP_CLOSED(&|$)/u);
-      expect(await userRow(stranger)).toBeUndefined();
-
-      const owner = await signUpAs(`social-closed-owner-${suffix}@example.test`, 'closed-owner');
-      const organization = await createOrganizationFor(
-        owner.user.id,
-        `Found230 Closed ${suffix}`,
-        `found230-closed-${suffix}`,
-      );
-      const invited = `social-closed-invited-${suffix}@example.test`;
-      await inviteWithOperator(organization.id, invited);
-      expect(await callback(invited)).toBe('/members');
-      expect(await userRow(invited)).toMatchObject({ email_verified: true });
-      // Creating an organization needs open sign-up: the endpoint does not exist here.
-      const attempt = await closed.handler(
-        new Request(`${baseUrl}/api/auth/malm/organization/create`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', origin: baseUrl },
-          body: JSON.stringify({ name: 'Nope' }),
-        }),
-      );
-      expect(attempt.status).toBe(404);
-    } finally {
-      await closed.close();
-    }
   },
 );
 

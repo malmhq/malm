@@ -8,6 +8,7 @@ import {
 } from '@malm/eval-contracts';
 import { createSelectSchema } from 'drizzle-zod';
 import { evaluations } from '../database/tables/evaluations.ts';
+import { listedAgents } from '../listed-agents.ts';
 
 export const evaluationParamsSchema = z
   .object({ orgId: resourceIdSchema, evaluationId: resourceIdSchema })
@@ -72,7 +73,7 @@ export const databaseEvaluationSummarySchema = createSelectSchema(evaluations, {
         ...row,
         revision,
         scenario_count: config.scenarios.length,
-        agents: config.agents.trials.map(({ kind, model }) => ({ kind, model })),
+        agents: listedAgents(config.agents.trials),
         last_executed_at: last_executed_at?.toISOString() ?? null,
         created_by: actorSchema.parse({ kind: created_by_kind, id: created_by_id }),
         created_at: created_at.toISOString(),

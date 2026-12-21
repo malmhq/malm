@@ -134,8 +134,6 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       # Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only.
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-}
-      # 1 lets a new Google or GitHub user without an invitation sign up and create one organization.
-      SIGN_UP_OPEN: ${SIGN_UP_OPEN:-0}
       # Email stays off until the operator sets all five when running `malm server up`; the API refuses a partial set.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}

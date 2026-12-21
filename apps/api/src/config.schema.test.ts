@@ -96,8 +96,7 @@ test('Google and GitHub sign-in are optional, and each pair is set together or n
   expect({
     google: unset.GOOGLE_CLIENT_ID,
     github: unset.GITHUB_CLIENT_ID,
-    signUpOpen: unset.SIGN_UP_OPEN,
-  }).toStrictEqual({ google: undefined, github: undefined, signUpOpen: '0' });
+  }).toStrictEqual({ google: undefined, github: undefined });
   expect(
     apiConfigSchema.safeParse({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' })
       .success,

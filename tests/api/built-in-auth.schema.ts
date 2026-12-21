@@ -148,3 +148,5 @@ export const inviteMailOutputSchema = adminInviteOutputSchema.extend({ mail: z.s
 export const resetMailOutputSchema = adminResetOutputSchema.extend({ mail: z.string() });
 
 export const signedInSchema = z.object({ user: z.object({ email: z.string() }) });
+
+export const errorBodySchema = z.object({ code: z.string(), message: z.string() }).strict();

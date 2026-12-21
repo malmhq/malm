@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { signedInSchema } from './built-in-auth.schema.ts';
+import { errorBodySchema, signedInSchema } from './built-in-auth.schema.ts';
 import {
   useBuiltInAuthServer,
   suffix,
@@ -94,18 +94,52 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)('an email with no account gets no code and no account', async () => {
+test.skipIf(!dbUrl)('an email with no account gets a code and signs up with it', async () => {
   const { db } = fixture();
-  const email = `code-nobody-${suffix}@example.test`;
+  const email = `code-new-${suffix}@example.test`;
   const issued = await requestCode(email);
-  expect({ code: issued.code, sent: smtp.received.length }).toStrictEqual({
-    code: undefined,
-    sent: 0,
-  });
-  expect((await signInWith(email, '123456')).status).toBe(400);
-  const rows = await db.execute(sql`SELECT 1 FROM auth."user" WHERE email = ${email}`);
-  expect(rows.rows).toStrictEqual([]);
+  expect(issued.code).toMatch(/^\d{6}$/u);
+  expect((await signInWith(email, issued.code ?? '')).status).toBe(200);
+  const rows = await db.execute(sql`SELECT email_verified FROM auth."user" WHERE email = ${email}`);
+  expect(rows.rows).toStrictEqual([{ email_verified: true }]);
 });
+
+test.skipIf(!dbUrl)(
+  'the sixth code request for one email in an hour is refused with no mail; another email is not',
+  async () => {
+    const { db } = fixture();
+    const email = `Code-Cap-${suffix}@example.test`;
+    const other = `code-cap-other-${suffix}@example.test`;
+    const request = async (address: string) => {
+      // Only the per-address limiter of Better Auth is cleared; the per-email cap stays.
+      await db.execute(sql`DELETE FROM auth.rate_limit WHERE key NOT LIKE E'sign-in-code\n%'`);
+      return pageRequest('/api/auth/email-otp/send-verification-otp', {
+        method: 'POST',
+        body: { email: address, type: 'sign-in' },
+      });
+    };
+    await resetRateLimits();
+    smtp.received.length = 0;
+    const statuses = [];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      statuses.push((await request(attempt % 2 === 0 ? email : email.toLowerCase())).status);
+    }
+    expect(statuses).toStrictEqual([200, 200, 200, 200, 200]);
+    expect(smtp.received).toHaveLength(5);
+
+    const refused = await request(email);
+    expect(refused.status).toBe(429);
+    const error = errorBodySchema.parse(refused.body);
+    expect(error.code).toBe('SIGN_IN_CODE_LIMIT');
+    expect(error.message).toMatch(
+      /^Too many sign-in codes were requested for this email\. Try again after \d{4}-/u,
+    );
+    expect(smtp.received).toHaveLength(5);
+
+    expect((await request(other)).status).toBe(200);
+    expect(smtp.received).toHaveLength(6);
+  },
+);
 
 test.skipIf(!dbUrl)(
   'a code sign-in on an unverified account ends its CLI login and password; a verified one keeps its login',

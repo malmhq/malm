@@ -99,7 +99,7 @@ const nextStepsScript = `
           'malm --api-origin ' + window.location.origin + ' login';`;
 
 const withNextSteps = (page: HtmlPage, social: PageSocial | undefined): HtmlPage =>
-  social?.signUpOpen && social.providers.length > 0
+  social && social.providers.length > 0
     ? { ...page, body: page.body + nextSteps, script: page.script + nextStepsScript }
     : page;
 

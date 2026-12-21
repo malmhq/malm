@@ -38,7 +38,6 @@ const builtInAuth = await createBuiltInAuth({
   baseUrl: config.BETTER_AUTH_URL,
   ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
   social,
-  signUpOpen: config.SIGN_UP_OPEN === '1',
   ...(smtp ? { mail: apiMailer(smtp) } : {}),
 });
 const browserReport = reportBrowserAccess({
@@ -73,9 +72,7 @@ const servers = await buildServers({
     handler: builtInAuth.handler,
     signInOrigins: builtInSignInOrigins,
     emailCode: smtp !== undefined,
-    ...(socialProviders.length > 0
-      ? { social: { providers: socialProviders, signUpOpen: config.SIGN_UP_OPEN === '1' } }
-      : {}),
+    ...(socialProviders.length > 0 ? { social: { providers: socialProviders } } : {}),
   },
   webApp: {
     ...(config.WEB_APP_ORIGIN ? { origin: config.WEB_APP_ORIGIN } : {}),

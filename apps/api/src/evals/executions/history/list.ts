@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { parseJson, ApiError } from '@malm/contracts';
 import { executionListItemSchema, executionCursorSchema } from '@malm/eval-contracts';
 import type { executionListQuerySchema } from '@malm/eval-contracts';
+import { listedAgents } from '../../listed-agents.ts';
 import { readExecutionRow } from '../records.ts';
 import { readExecutionStatus } from './execution-status.ts';
 
@@ -53,7 +54,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     created_at,
     evaluation_name: execution.config_snapshot.name,
     evaluation_version: source && 'version' in source ? source.version : null,
-    agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
+    agents: listedAgents(execution.config_snapshot.agents.trials),
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
     trials_passed: verdict === null ? null : verdicts.passed,
