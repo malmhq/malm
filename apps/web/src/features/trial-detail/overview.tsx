@@ -1,15 +1,9 @@
 import { Badge, StatusMark } from '@malmhq/design-system';
 import { BracketsCurly, Clock } from '@phosphor-icons/react';
 
+import { gradeMarks } from '#/components/executions/execution-status';
 import type { Check, ResultTrial } from '#/features/trial-detail/trial-data';
 import { trialDuration, verdictOrder } from '#/features/trial-detail/trial-data';
-
-const marks = {
-  failed: 'failed',
-  ungradable: 'unassessable',
-  pending: 'unassessable',
-  passed: 'passed',
-} as const;
 
 export const Overview = ({ trial, checks }: { trial: ResultTrial; checks: Check[] }) => (
   <div className="flex flex-col gap-8">
@@ -29,7 +23,7 @@ export const Overview = ({ trial, checks }: { trial: ResultTrial; checks: Check[
           </h2>
           {group.map((check) => (
             <div key={check.id} className="flex flex-col gap-2">
-              <StatusMark label={verdict} size={16} status={marks[verdict]}>
+              <StatusMark label={verdict} size={16} status={gradeMarks[verdict]}>
                 <span className="text-foreground flex flex-wrap items-center gap-3">
                   <span className="text-sm font-medium">{check.name}</span>
                   <Badge variant="secondary">
