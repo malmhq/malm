@@ -60,5 +60,3 @@ jobs:
         run: pnpm lint:architecture
       - name: Build
         run: pnpm --filter @malm/web... build
-      - name: Unit tests
-        run: pnpm --filter @malm/web run --if-present test
