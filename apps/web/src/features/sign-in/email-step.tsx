@@ -1,4 +1,5 @@
 import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
+import { GithubLogoIcon, GoogleLogoIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
@@ -11,7 +12,10 @@ interface EmailStepProps {
   onProvider: (provider: 'google' | 'github') => Promise<string | undefined>;
 }
 
-const providerLabels = { google: 'Google', github: 'GitHub' } as const;
+const providers = {
+  google: { label: 'Google', Icon: GoogleLogoIcon },
+  github: { label: 'GitHub', Icon: GithubLogoIcon },
+} as const;
 
 const ProviderButton = ({
   provider,
@@ -21,9 +25,11 @@ const ProviderButton = ({
   onProvider: (provider: 'google' | 'github') => Promise<void>;
 }) => {
   const choose = useCallback(() => onProvider(provider), [provider, onProvider]);
+  const { label, Icon } = providers[provider];
   return (
     <Button onClick={choose} size="lg" type="button" variant="outline">
-      {providerLabels[provider]}
+      <Icon />
+      {label}
     </Button>
   );
 };
@@ -98,7 +104,11 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
       </form>
       {options.providers.length === 0 ? null : (
         <>
-          <p className="text-muted-foreground text-center text-xs">or continue with</p>
+          <div className="flex items-center gap-3">
+            <div className="bg-border h-px flex-1" />
+            <p className="text-muted-foreground text-xs">or continue with</p>
+            <div className="bg-border h-px flex-1" />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             {options.providers.map((provider) => (
               <ProviderButton key={provider} onProvider={chooseProvider} provider={provider} />

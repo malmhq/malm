@@ -1,4 +1,5 @@
 import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
+import { CopyIcon } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 
 const agentPrompt =
@@ -27,6 +28,7 @@ export const AgentPromptCard = () => {
             {agentPrompt}
           </p>
           <Button onClick={copy} className="self-start">
+            <CopyIcon />
             {copied ? 'Copied' : 'Copy prompt'}
           </Button>
         </div>
