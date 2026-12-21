@@ -101,12 +101,7 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
   expect(await page.getByText('2 scenarios').count()).toBe(1);
   expect(await page.getByText('inventory v0.3.2').count()).toBe(1);
   expect(await page.getByText('Codex, Claude Code').count()).toBe(1);
-  expect(
-    await page
-      .getByRole('navigation', { name: 'Evaluation', exact: true })
-      .getByRole('link', { name: 'Executions' })
-      .count(),
-  ).toBe(1);
+  expect(await page.getByRole('tab', { name: 'Executions' }).count()).toBe(1);
   await page.getByText('List the items in stock.').waitFor();
   expect(await page.getByText('Gives the list of items.').count()).toBe(1);
 

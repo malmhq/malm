@@ -1,9 +1,15 @@
-import { LinkButton } from '@malmhq/design-system';
-import { Play, TreeStructure } from '@phosphor-icons/react';
-import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
+
+import { RouteTabs } from '#/components/route-tabs';
 
 import { loadEvaluationDetail } from '#/features/evaluation-detail/evaluation-data';
 import { EvaluationHeader } from '#/features/evaluation-detail/evaluation-header';
+
+const tabs = (evaluation: string) =>
+  [
+    { to: '/evaluations/$evaluation', params: { evaluation }, exact: true, label: 'Scenarios' },
+    { to: '/evaluations/$evaluation/executions', params: { evaluation }, label: 'Executions' },
+  ] as const;
 
 export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')({
   loader: ({ context, params }) => loadEvaluationDetail(context, params.evaluation),
@@ -14,29 +20,10 @@ export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')(
   ),
   component: () => {
     const { evaluation, lastExecution } = Route.useLoaderData();
-    const onExecutions = useRouterState({
-      select: (state) => state.location.pathname.endsWith('/executions'),
-    });
     return (
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         <EvaluationHeader evaluation={evaluation} lastExecution={lastExecution} />
-        <nav aria-label="Evaluation" className="flex gap-1">
-          <LinkButton asChild size="sm" variant={onExecutions ? 'ghost' : 'secondary'}>
-            <Link from="/evaluations/$evaluation" to=".">
-              <TreeStructure />
-              Scenarios
-            </Link>
-          </LinkButton>
-          {/* A plain link: the executions tab route (D6b) is not on this branch yet. */}
-          <LinkButton
-            href={`/evaluations/${evaluation.id}/executions`}
-            size="sm"
-            variant={onExecutions ? 'secondary' : 'ghost'}
-          >
-            <Play />
-            Executions
-          </LinkButton>
-        </nav>
+        <RouteTabs tabs={tabs(evaluation.id)} />
         <Outlet />
       </div>
     );
