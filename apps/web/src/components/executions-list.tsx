@@ -1,21 +1,31 @@
 import { Button, buttonVariants, Skeleton } from '@malmhq/design-system';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
+import type { ExecutionListItem } from '#/components/execution-status';
+import { ExecutionStatus } from '#/components/execution-status';
+import type { paths } from '#/lib/api-schema.gen';
+import { formatDate, formatDuration } from '#/lib/format';
 
-import type { components } from '#/lib/api-schema.gen';
-
-type Item = components['schemas']['executionList']['items'][number];
+type Item = ExecutionListItem;
 
 const pageSize = 25;
-const route = getRouteApi('/_authenticated/executions/');
 
-const inProgress = new Set<Item['status']>([
-  'queued',
-  'preparing',
-  'running',
-  'finalizing',
-  'stopping',
-]);
+type Query = NonNullable<paths['/v1/orgs/{orgId}/executions']['get']['parameters']['query']>;
+export type ExecutionFilters = Pick<
+  Query,
+  'status' | 'agent' | 'scenario' | 'created_after' | 'created_before'
+>;
+interface Props {
+  organizationId: string;
+  evaluationId?: string | undefined;
+  filters: ExecutionFilters;
+}
+interface Paging {
+  cursor?: string | undefined;
+  after?: string | undefined;
+}
+
+const root = getRouteApi('__root__');
 
 const noFilters = {};
 const dayMs = 86_400_000;
@@ -39,22 +49,6 @@ const dateGroup = (createdAt: string) => {
   return daysAgo <= sinceMonday + 7 ? 'Last week' : 'Earlier';
 };
 
-const formatDate = (createdAt: string) =>
-  new Date(createdAt).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-const duration = (ms: number | null) => {
-  if (ms === null) {
-    return null;
-  }
-  const seconds = Math.round(ms / 1000);
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-};
-
 const result = (item: Item) => {
   if (item.status === 'queued') {
     return 'Queued';
@@ -65,25 +59,8 @@ const result = (item: Item) => {
   return `${item.trials_passed}/${item.trials_total}`;
 };
 
-/** The 22px status square: the verdict once there is one, else the run state. */
-const statusSquare = (item: Item) => {
-  if (item.verdict === 'passed') {
-    return { glyph: '✓', className: 'bg-success', label: 'Passed' };
-  }
-  if (item.verdict === 'failed') {
-    return { glyph: '✕', className: 'bg-destructive', label: 'Failed' };
-  }
-  if (item.verdict === 'incomplete') {
-    return { glyph: '!', className: 'bg-warning', label: 'Incomplete' };
-  }
-  return inProgress.has(item.status) && item.status !== 'queued'
-    ? { glyph: '●', className: 'bg-info', label: 'Running' }
-    : { glyph: '○', className: 'bg-muted', label: item.status };
-};
-
 const ExecutionRow = ({ item }: { item: Item }) => {
-  const square = statusSquare(item);
-  const time = duration(item.duration_ms);
+  const time = formatDuration(item.duration_ms);
   return (
     <li>
       {/* A plain anchor until D8 adds the typed /executions/$execution route. */}
@@ -91,13 +68,7 @@ const ExecutionRow = ({ item }: { item: Item }) => {
         href={`/executions/${item.id}`}
         className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3 md:px-2 md:py-0"
       >
-        <span
-          role="img"
-          aria-label={square.label}
-          className={`flex size-5.5 shrink-0 items-center justify-center rounded-md text-xs ${square.className}`}
-        >
-          {square.glyph}
-        </span>
+        <ExecutionStatus item={item} />
         <div className="flex min-w-0 flex-1 flex-col gap-1 md:h-16 md:flex-row md:items-center md:gap-0">
           <div className="min-w-0 flex-1 truncate text-sm md:p-2">
             {item.evaluation_name}
@@ -123,22 +94,40 @@ const ExecutionRow = ({ item }: { item: Item }) => {
   );
 };
 
+const groupByDate = (items: Item[]) => {
+  const groups: { label: string; items: Item[] }[] = [];
+  for (const item of items) {
+    const label = dateGroup(item.created_at);
+    const last = groups.at(-1);
+    if (last?.label === label) {
+      last.items.push(item);
+    } else {
+      groups.push({ label, items: [item] });
+    }
+  }
+  return groups;
+};
+
 /** One page of rows. "Load more" mounts the next page below, so the first request has no cursor. */
 const ExecutionsPage = ({
+  organizationId,
+  evaluationId,
+  filters,
   cursor,
   after,
-}: {
-  cursor?: string | undefined;
-  after?: string | undefined;
-}) => {
-  const { api, organizationId } = route.useRouteContext();
-  const search = route.useSearch();
+}: Props & Paging) => {
+  const { api } = root.useRouteContext();
   const [showNext, setShowNext] = useState(false);
   const showMore = useCallback(() => setShowNext(true), []);
   const query = api.useQuery('get', '/v1/orgs/{orgId}/executions', {
     params: {
       path: { orgId: organizationId },
-      query: { ...search, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
+      query: {
+        ...filters,
+        limit: pageSize,
+        ...(evaluationId === undefined ? {} : { evaluation_id: evaluationId }),
+        ...(cursor === undefined ? {} : { cursor }),
+      },
     },
   });
 
@@ -150,7 +139,7 @@ const ExecutionsPage = ({
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {
-    const filtered = Object.keys(search).length > 0;
+    const filtered = Object.keys(filters).length > 0;
     return (
       <div className="flex flex-col items-center gap-1 py-4">
         <p className="text-muted-foreground flex h-14 items-center text-sm">
@@ -168,16 +157,7 @@ const ExecutionsPage = ({
       </div>
     );
   }
-  const groups: { label: string; items: Item[] }[] = [];
-  for (const item of items) {
-    const label = dateGroup(item.created_at);
-    const last = groups.at(-1);
-    if (last?.label === label) {
-      last.items.push(item);
-    } else {
-      groups.push({ label, items: [item] });
-    }
-  }
+  const groups = groupByDate(items);
   const lastLabel = groups.at(-1)?.label;
   return (
     <>
@@ -195,7 +175,15 @@ const ExecutionsPage = ({
           </ul>
         </section>
       ))}
-      {next !== null && showNext ? <ExecutionsPage cursor={next} after={lastLabel} /> : null}
+      {next !== null && showNext ? (
+        <ExecutionsPage
+          organizationId={organizationId}
+          evaluationId={evaluationId}
+          filters={filters}
+          cursor={next}
+          after={lastLabel}
+        />
+      ) : null}
       {next !== null && !showNext ? (
         <Button variant="outline" className="mt-4" onClick={showMore}>
           Load more
@@ -205,4 +193,4 @@ const ExecutionsPage = ({
   );
 };
 
-export const ExecutionsList = () => <ExecutionsPage />;
+export const ExecutionsList = (props: Props) => <ExecutionsPage {...props} />;
