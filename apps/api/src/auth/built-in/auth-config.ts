@@ -59,8 +59,6 @@ export type BuiltInAuthOptions = {
   resetPassword?: ResetPasswordDelivery;
   /** Optional Google and GitHub sign-in. */
   social?: SocialOptions;
-  /** True lets a new person sign up with a code or a provider; false keeps the server invite-only. */
-  signUpOpen?: boolean;
   /** Optional outgoing mail for invitations. The operator commands mail their own links. */
   mail?: Mailer;
 };
@@ -150,10 +148,8 @@ const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
  * stored per email, so a code for one email cannot sign in another.
  */
 const signInCodeLifetimeSeconds = 300;
-const signInCodePlugin = (mail: Mailer, signUpOpen: boolean) =>
+const signInCodePlugin = (mail: Mailer) =>
   emailOTP({
-    // Closed sign-up: an email with no account gets no code and no account.
-    disableSignUp: !signUpOpen,
     expiresIn: signInCodeLifetimeSeconds,
     sendVerificationOTP: async ({ email, otp, type }) => {
       if (type === 'sign-in') {
@@ -206,7 +202,6 @@ const rateLimitRules = {
 const withDomainRule = (
   hooks: BetterAuthOptions['databaseHooks'],
   rules: {
-    signUpOpen: boolean;
     joinOrganization: ReturnType<typeof joinDomainOrganization>;
     cliTokens: ReturnType<typeof createCliTokens>;
   },
@@ -228,7 +223,6 @@ const withDomainRule = (
       ...hooks?.user?.create,
       after: async (created, context) => {
         if (
-          rules.signUpOpen &&
           created.emailVerified &&
           (context?.path === '/sign-in/email-otp' || isProviderRequest(context?.path))
         ) {
@@ -251,8 +245,7 @@ export const builtInAuthConfig = ({
   cliTokens: ReturnType<typeof createCliTokens>;
   linkOrganization: (organization: { id: string }) => Promise<void>;
 }) => {
-  const signUpOpen = options.signUpOpen === true;
-  const social = socialAuthOptions(database, options.social, signUpOpen);
+  const social = socialAuthOptions(database, options.social);
   const joinOrganization = joinDomainOrganization({ database, linkOrganization });
   const hasProviders = socialProviderNames(options.social).length > 0;
   const invitations = invitationMail(options.mail, options.baseUrl);
@@ -310,7 +303,6 @@ export const builtInAuthConfig = ({
       customRules: rateLimitRules,
     },
     databaseHooks: withDomainRule(social.databaseHooks, {
-      signUpOpen,
       joinOrganization,
       cliTokens,
     }),
@@ -324,10 +316,8 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
-      ...(options.mail ? [signInCodePlugin(options.mail, signUpOpen)] : []),
-      ...(signUpOpen && hasProviders
-        ? [selfServeOrganization({ database, linkOrganization })]
-        : []),
+      ...(options.mail ? [signInCodePlugin(options.mail)] : []),
+      ...(hasProviders ? [selfServeOrganization({ database, linkOrganization })] : []),
     ],
   } satisfies BetterAuthOptions;
 };

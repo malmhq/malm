@@ -94,17 +94,14 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)('an email with no account gets no code and no account', async () => {
+test.skipIf(!dbUrl)('an email with no account gets a code and signs up with it', async () => {
   const { db } = fixture();
-  const email = `code-nobody-${suffix}@example.test`;
+  const email = `code-new-${suffix}@example.test`;
   const issued = await requestCode(email);
-  expect({ code: issued.code, sent: smtp.received.length }).toStrictEqual({
-    code: undefined,
-    sent: 0,
-  });
-  expect((await signInWith(email, '123456')).status).toBe(400);
-  const rows = await db.execute(sql`SELECT 1 FROM auth."user" WHERE email = ${email}`);
-  expect(rows.rows).toStrictEqual([]);
+  expect(issued.code).toMatch(/^\d{6}$/u);
+  expect((await signInWith(email, issued.code ?? '')).status).toBe(200);
+  const rows = await db.execute(sql`SELECT email_verified FROM auth."user" WHERE email = ${email}`);
+  expect(rows.rows).toStrictEqual([{ email_verified: true }]);
 });
 
 test.skipIf(!dbUrl)(

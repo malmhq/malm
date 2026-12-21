@@ -15,7 +15,6 @@ import {
 const smtp = await startFakeSmtp();
 useBuiltInAuthServer({
   mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
-  signUpOpen: true,
 });
 afterAll(() => smtp.close());
 
@@ -116,6 +115,23 @@ test.skipIf(!dbUrl)('two Gmail users get separate organizations with no domain',
   ]);
   expect(first?.organization_id).not.toBe(other?.organization_id);
 });
+
+test.skipIf(!dbUrl)(
+  'two QQ and Yandex users get separate organizations with no domain',
+  async () => {
+    const people = [`pat-${suffix}@qq.com`, `sam-${suffix}@qq.com`, `lee-${suffix}@yandex.ru`];
+    for (const email of people) {
+      expect(await signUpWithCode(email)).toBe(200);
+    }
+    const found = await Promise.all(people.map((email) => membershipsOf(email)));
+    expect(found.map((rows) => [rows[0]?.role, rows[0]?.domain])).toStrictEqual([
+      ['owner', null],
+      ['owner', null],
+      ['owner', null],
+    ]);
+    expect(new Set(found.map((rows) => rows[0]?.organization_id)).size).toBe(3);
+  },
+);
 
 test.skipIf(!dbUrl)(
   'two first users of a new company domain at once end in one organization',

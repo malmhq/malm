@@ -84,7 +84,7 @@ report publisher, controller, Postgres and an S3-compatible object store
 ## Auth and trust boundaries
 
 Auth is built in (`apps/api/src/auth/built-in`, on Better Auth). Sign-in is
-email and password, invite-only. `malm login`
+email and password (accounts from an admin or an invitation; with email settings anyone can sign up with a code). `malm login`
 uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 
