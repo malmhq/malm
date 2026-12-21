@@ -107,7 +107,11 @@ beforeAll(async () => {
         if (cookie === 'session=member' || cookie === 'session=outsider') {
           if (cookie === 'session=outsider') {
             return Promise.reject(
-              new ApiError({ status: 403, code: 'ORG_ACCESS_DENIED', message: 'Not a member.' }),
+              new ApiError({
+                status: 403,
+                code: 'ORG_MEMBERSHIP_REQUIRED',
+                message: 'Not a member.',
+              }),
             );
           }
           return Promise.resolve({
