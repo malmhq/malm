@@ -47,3 +47,23 @@ test.skipIf(!dbUrl)('a new person signs up with the code from their email', asyn
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForURL(`${appOrigin}/evaluations`);
 });
+
+test.skipIf(!dbUrl)('a deep link signed out comes back after sign-in', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const member = await stack.createMember();
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await page.goto(`${appOrigin}/executions`);
+  await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fexecutions`);
+
+  await page.getByLabel('Email').fill(member.email);
+  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('heading', { name: 'Check your email' }).waitFor();
+  const mail = stack.mail.find((message) => message.to.includes(member.email));
+  const code = mail?.text?.match(/\b(\d{6})\b/u)?.[1];
+  expect.assert(code);
+  await page.getByLabel('Code').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.waitForURL(`${appOrigin}/executions`);
+});
