@@ -703,6 +703,7 @@
     "coding-agent": 3
   },
   "tests/support/finished-run.fixture.ts": {
-    "coding-agent": 4
+    "coding-agent": 4,
+    "judge": 2
   }
 }
