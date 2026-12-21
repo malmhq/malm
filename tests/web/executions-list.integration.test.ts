@@ -54,5 +54,5 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   expect(statuses).toStrictEqual([200, 200]);
   await page.goto(`${appOrigin}/executions`);
   await expect.poll(() => page.getByText('Checkout flow').count()).toBe(1);
-  await expect.poll(() => page.getByText('queued').count()).toBe(1);
+  await expect.poll(() => page.getByText('Queued').count()).toBe(1);
 });
