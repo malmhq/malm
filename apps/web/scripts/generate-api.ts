@@ -7,7 +7,7 @@ const isCheck = process.argv[2] === '--check';
 
 // The spec names the recursive JSON value schema `shared_schema0`, `shared_schema1`. The generated
 // indexed-access alias references itself, which TypeScript rejects, so both become one `JsonValue` alias.
-const recursiveJsonSchema = /^#\/components\/schemas\/shared_schema\d+$/;
+const recursiveJsonSchema = /^#\/components\/schemas\/shared_schema\d+$/u;
 const jsonValueAlias =
   'type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };';
 

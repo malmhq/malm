@@ -383,6 +383,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @floating-ui/dom | 1.8.1 | MIT |
 | pnpm workspace | @floating-ui/react-dom | 2.1.10 | MIT |
 | pnpm workspace | @floating-ui/utils | 0.2.13 | MIT |
+| pnpm workspace | @fontsource-variable/geist-mono | 5.3.1 | OFL-1.1 |
 | pnpm workspace | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | pnpm workspace | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | pnpm workspace | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -391,7 +392,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @jridgewell/trace-mapping | 0.3.31 | MIT |
 | pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | pnpm workspace | @lukeed/ms | 2.0.2 | MIT |
-| pnpm workspace | @malmhq/design-system | 0.3.0 | Apache-2.0 |
+| pnpm workspace | @malmhq/design-system | 0.4.0 | Apache-2.0 |
 | pnpm workspace | @napi-rs/keyring | 2.1.2 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
