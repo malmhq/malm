@@ -63,7 +63,7 @@ export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
       <CardHeader>
         <div className="flex items-center gap-2">
           <Icon aria-hidden size={20} />
-          <h1 className="font-medium text-2xl">{title}</h1>
+          <h1 className="text-2xl font-medium">{title}</h1>
         </div>
       </CardHeader>
       <CardContent>

@@ -30,7 +30,7 @@ export const CodeCard = () => {
     <Card className="w-full max-w-100">
       <CardHeader>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-medium text-2xl">Authorize Malm CLI</h1>
+          <h1 className="text-2xl font-medium">Authorize Malm CLI</h1>
           <p className="text-muted-foreground text-sm">
             Enter the code from your terminal. It lasts {CODE_LIFETIME_MINUTES} minutes.
           </p>

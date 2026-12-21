@@ -57,7 +57,7 @@ export const ApproveCard = (props: ApproveProps) => {
     <Card className="w-full max-w-100">
       <CardHeader>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-medium text-2xl">Authorize Malm CLI</h1>
+          <h1 className="text-2xl font-medium">Authorize Malm CLI</h1>
           <p className="text-muted-foreground text-sm">
             Check that this code matches the one in your terminal. It lasts {CODE_LIFETIME_MINUTES}{' '}
             minutes.
@@ -66,20 +66,20 @@ export const ApproveCard = (props: ApproveProps) => {
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-6">
-          <p className="rounded-md bg-muted p-4 text-center font-mono text-3xl">
+          <p className="bg-muted rounded-md p-4 text-center font-mono text-3xl">
             {displayCode(props.code)}
           </p>
-          <div className="flex items-center gap-3 rounded-md bg-muted p-3">
+          <div className="bg-muted flex items-center gap-3 rounded-md p-3">
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-muted-foreground text-xs">Signed in as</span>
-              <span className="truncate font-medium text-sm">{props.email}</span>
+              <span className="truncate text-sm font-medium">{props.email}</span>
             </div>
             <Button onClick={switchAccount} size="sm" variant="link">
               Switch
             </Button>
           </div>
           <div className="flex flex-col gap-2">
-            <label className="font-medium text-sm" htmlFor="device-organization">
+            <label className="text-sm font-medium" htmlFor="device-organization">
               Organization
             </label>
             <Select onValueChange={setOrganizationId} value={organizationId}>

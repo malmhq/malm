@@ -15,7 +15,9 @@ export const Route = createFileRoute('/device')({
     if (session === null) {
       throw redirect({ href: signInHref(code) });
     }
-    const email = session.user.email;
+    const {
+      user: { email },
+    } = session;
     if (code === '') {
       return { code, email, screen: 'enterCode' } as const;
     }
@@ -45,7 +47,7 @@ export const Route = createFileRoute('/device')({
 const DevicePage = () => {
   const data = Route.useRouteContext();
   return (
-    <main className="flex min-h-screen flex-col items-center gap-6 bg-background px-4 pt-28">
+    <main className="bg-background flex min-h-screen flex-col items-center gap-6 px-4 pt-28">
       <MalmLogo size={32} />
       {data.screen === 'approve' ? (
         <ApproveCard code={data.code} email={data.email} organizations={data.organizations} />
