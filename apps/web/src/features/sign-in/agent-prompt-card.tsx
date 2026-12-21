@@ -15,7 +15,7 @@ export const AgentPromptCard = () => {
   return (
     <Card className="mx-auto mt-6 w-full max-w-140">
       <CardHeader>
-        <h2 className="font-medium text-2xl">Set up Malm with your coding agent</h2>
+        <h2 className="text-2xl font-medium">Set up Malm with your coding agent</h2>
         <p className="text-muted-foreground text-sm">
           Paste this into your coding agent. It fetches the onboarding guide and walks you through
           setup.
@@ -23,7 +23,7 @@ export const AgentPromptCard = () => {
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-6">
-          <p className="break-words rounded-md bg-muted-subtle p-4 font-mono text-sm">
+          <p className="bg-muted-subtle rounded-md p-4 font-mono text-sm break-words">
             {agentPrompt}
           </p>
           <Button onClick={copy} className="self-start">
