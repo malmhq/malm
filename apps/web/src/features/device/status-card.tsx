@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader } from '@malmhq/design-system';
+import { Card, CardHeader } from '@malmhq/design-system';
 import { CheckCircleIcon, ClockIcon, XCircleIcon } from '@phosphor-icons/react';
 
 import type { DeviceScreen } from '#/features/device/device-api';
@@ -61,14 +61,14 @@ export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
   return (
     <Card className="w-full max-w-100">
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <Icon aria-hidden size={20} />
-          <h1 className="text-2xl font-medium">{title}</h1>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            <Icon aria-hidden size={20} />
+            <h1 className="text-2xl font-medium">{title}</h1>
+          </div>
+          <p className="text-muted-foreground text-sm">{description}</p>
         </div>
       </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </CardContent>
     </Card>
   );
 };

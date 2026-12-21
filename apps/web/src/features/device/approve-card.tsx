@@ -70,6 +70,12 @@ export const ApproveCard = (props: ApproveProps) => {
             {displayCode(props.code)}
           </p>
           <div className="bg-muted flex items-center gap-3 rounded-md p-3">
+            <span
+              aria-hidden
+              className="bg-card flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium uppercase"
+            >
+              {props.email.slice(0, 2)}
+            </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-muted-foreground text-xs">Signed in as</span>
               <span className="truncate text-sm font-medium">{props.email}</span>
