@@ -19,7 +19,7 @@ reads the visitor's address from `X-Forwarded-For` when the request comes from
 one of them. List only your own proxy, and make sure it replaces the header or
 appends to it. Unset, the header is ignored.
 
-With `WEB_APP_ORIGIN` set, `/v1` also accepts the Better Auth session cookie
+With `WEB_APP_ORIGIN` set, or when the API serves the web app itself (its own origin, over http or https), `/v1` also accepts the Better Auth session cookie
 when the request has no `Authorization` header. It checks the user's membership
 in the `:orgId` of the path on every request; `/v1/me`, which has none, uses the session's active organization (`ORG_NOT_SELECTED` without one). A session request that is not
 `GET`, `HEAD` or `OPTIONS` must send an `Origin` of the web app or the API itself

@@ -81,7 +81,7 @@ export const authenticateRequests = (
   verifiers: {
     cli: (token: string) => Promise<ActorPrincipal & { oauth_role: string; member_role: string }>;
     key: (secret: string) => Promise<ActorPrincipal>;
-    /** Set only with a web app origin: the browser session, checked against the organization in the URL. */
+    /** Set only when the browser session login is on: the session, checked against the organization in the URL. */
     session?: WebApp & {
       verify: (
         headers: Headers,

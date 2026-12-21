@@ -76,15 +76,11 @@ const servers = await buildServers({
       ? { social: { providers: socialProviders, signUpOpen: social.signUpOpen } }
       : {}),
   },
-  ...(config.WEB_APP_ORIGIN
-    ? {
-        webApp: {
-          origin: config.WEB_APP_ORIGIN,
-          apiOrigin: new URL(config.BETTER_AUTH_URL).origin,
-          verifySession: builtInAuth.verifySession,
-        },
-      }
-    : {}),
+  webApp: {
+    ...(config.WEB_APP_ORIGIN ? { origin: config.WEB_APP_ORIGIN } : {}),
+    apiOrigin: new URL(config.BETTER_AUTH_URL).origin,
+    verifySession: builtInAuth.verifySession,
+  },
   ...(existsSync(webAppDirectory) ? { webAppDirectory } : {}),
   verifyBuiltInApiKey: builtInAuth.verifyApiKey,
   builtInApiKeys: {
