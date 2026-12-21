@@ -115,7 +115,6 @@ export const startWebAppStack = async () => {
     secret,
     baseUrl: apiOrigin,
     webAppOrigin: appOrigin,
-    signUpOpen: true,
     mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
   });
   const servers = await buildServers({
