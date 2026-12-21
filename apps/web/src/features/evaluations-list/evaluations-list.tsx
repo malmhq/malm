@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import type { FormEvent } from 'react';
 
+import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { columns } from '#/features/evaluations-list/columns';
 import type { Evaluation } from '#/features/evaluations-list/columns';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';
@@ -37,11 +38,8 @@ export const EvaluationsList = ({
   }, [navigate]);
 
   return (
-    <div className="text-foreground flex flex-col gap-6 p-6">
-      <h1 className="text-2xl font-medium">Evaluations</h1>
-      <p className="text-muted-foreground">
-        Executions record each time an evaluation was started. Evaluations define what to test.
-      </p>
+    <div className="flex flex-col gap-6 px-4 pt-2 pb-6 md:px-8 md:pt-8 md:pb-12">
+      <EvaluationsPageHeader />
       <search>
         <form key={query} onSubmit={submit}>
           <InputGroup>

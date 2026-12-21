@@ -1,6 +1,7 @@
 import { Badge } from '@malmhq/design-system';
 import type { DataTableColumn } from '@malmhq/design-system';
 
+import { formatDate } from '#/lib/format';
 import type { components } from '#/lib/api-schema.gen';
 
 export type Evaluation = components['schemas']['evaluationList']['items'][number];
@@ -56,13 +57,6 @@ export const columns: DataTableColumn<Evaluation, unknown>[] = [
     id: 'last_executed_at',
     header: 'Last executed',
     cell: ({ row }) =>
-      row.original.last_executed_at === null
-        ? '–'
-        : new Date(row.original.last_executed_at).toLocaleString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          }),
+      row.original.last_executed_at === null ? '–' : formatDate(row.original.last_executed_at),
   },
 ];
