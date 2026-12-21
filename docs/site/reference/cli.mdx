@@ -138,10 +138,11 @@ List the selected organization’s evaluations
 
 Options:
 
-| Option              | Required | Description                            | Default |
-| ------------------- | -------- | -------------------------------------- | ------- |
-| `--limit <number>`  | No       | Page size from 1 to 100 (default: 25)  |         |
-| `--cursor <cursor>` | No       | Continue from the previous page cursor |         |
+| Option              | Required | Description                                    | Default |
+| ------------------- | -------- | ---------------------------------------------- | ------- |
+| `--search <text>`   | No       | Only evaluations whose name contains this text |         |
+| `--limit <number>`  | No       | Page size from 1 to 100 (default: 25)          |         |
+| `--cursor <cursor>` | No       | Continue from the previous page cursor         |         |
 
 ### `malm eval setup`
 
@@ -259,11 +260,16 @@ List execution summaries, newest first; filter to one evaluation with --evaluati
 
 Options:
 
-| Option              | Required | Description                            | Default |
-| ------------------- | -------- | -------------------------------------- | ------- |
-| `--evaluation <id>` | No       | Only this evaluation’s executions      |         |
-| `--limit <number>`  | No       | Page size from 1 to 100 (default: 25)  |         |
-| `--cursor <cursor>` | No       | Continue from the previous page cursor |         |
+| Option                    | Required | Description                                       | Default |
+| ------------------------- | -------- | ------------------------------------------------- | ------- |
+| `--evaluation <id>`       | No       | Only this evaluation’s executions                 |         |
+| `--status <status>`       | No       | Only executions with this status                  |         |
+| `--agent <kind>`          | No       | Only executions that ran this agent kind          |         |
+| `--scenario <id>`         | No       | Only executions that ran this scenario            |         |
+| `--created-after <time>`  | No       | Only executions created after this ISO 8601 time  |         |
+| `--created-before <time>` | No       | Only executions created before this ISO 8601 time |         |
+| `--limit <number>`        | No       | Page size from 1 to 100 (default: 25)             |         |
+| `--cursor <cursor>`       | No       | Continue from the previous page cursor            |         |
 
 ### `malm execution publish`
 

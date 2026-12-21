@@ -171,19 +171,17 @@ export const executionHistory = async (
   if (!query.success) {
     throw apiClientError(
       'EXECUTION_OPTIONS_INVALID',
-      'Select a valid evaluation ID, limit from 1 to 100 and execution cursor.',
+      'Select a valid evaluation ID, status, agent, scenario, ISO 8601 times, limit from 1 to 100 and execution cursor.',
     );
   }
   const evaluation = query.data.evaluation_id;
   const account = await loadAccount(options);
   try {
-    const parameters = new URLSearchParams({ limit: String(query.data.limit) });
-    if (query.data.cursor) {
-      parameters.set('cursor', query.data.cursor);
-    }
-    if (evaluation) {
-      parameters.set('evaluation_id', evaluation);
-    }
+    const parameters = new URLSearchParams(
+      Object.entries(query.data).flatMap(([name, value]) =>
+        value === undefined ? [] : [[name, String(value)]],
+      ),
+    );
     const page = await requestApiJson(
       {
         origin: account.origin,
