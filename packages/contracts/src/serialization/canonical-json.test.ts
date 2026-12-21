@@ -291,15 +291,19 @@ test('tryParseJson returns the value for valid JSON and undefined otherwise', ()
 
 test('canonicalJson round-trips through parseJson and is idempotent across arbitrary JSON values', async () => {
   await fc.assert(
-    fc.property(fc.jsonValue(), (raw) => {
-      const value = jsonValueSchema.parse(raw);
-      const first = canonicalJson(value);
-      const parsed = parseJson(Buffer.from(first.bytes).toString('utf8'));
-      const second = canonicalJson(parsed);
+    // fc.jsonValue() can produce -0, which JSON cannot carry (JSON.stringify(-0) is "0"); the round trip turns it into 0.
+    fc.property(
+      fc.jsonValue().map((raw) => parseJson(JSON.stringify(raw))),
+      (raw) => {
+        const value = jsonValueSchema.parse(raw);
+        const first = canonicalJson(value);
+        const parsed = parseJson(Buffer.from(first.bytes).toString('utf8'));
+        const second = canonicalJson(parsed);
 
-      expect(sameJson(parsed, value)).toBe(true);
-      expect(second).toStrictEqual(first);
-    }),
+        expect(sameJson(parsed, value)).toBe(true);
+        expect(second).toStrictEqual(first);
+      },
+    ),
   );
 });
 
