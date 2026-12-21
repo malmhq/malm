@@ -65,7 +65,7 @@ export const usePublicationServer = () => {
     });
     servers = await buildServers({
       pool: api,
-      builtInAuth: { handler: auth.handler, signInOrigins: [baseUrl] },
+      builtInAuth: { handler: auth.handler },
       verifyBuiltInApiKey: auth.verifyApiKey,
       builtInApiKeys: {
         create: auth.createOrganizationApiKey,

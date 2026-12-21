@@ -92,6 +92,8 @@ test('the sign-in URL returns to the report through the API origin', () => {
   const returnTo = 'https://reports.example.test/orgs/org_1/reports/rev_1';
 
   expect(new URL(browser.signInUrl(returnTo))).toStrictEqual(
-    new URL(`http://127.0.0.1:3100/sign-in?redirect_url=${encodeURIComponent(returnTo)}`),
+    new URL(
+      `http://127.0.0.1:3100/sign-in?redirect=${encodeURIComponent('/orgs/org_1/reports/rev_1')}`,
+    ),
   );
 });

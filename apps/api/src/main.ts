@@ -45,10 +45,6 @@ const browserReport = reportBrowserAccess({
   session: builtInAuth.browserSession(),
   hasOrganization: builtInAuth.hasOrganization,
 });
-const builtInSignInOrigins = [
-  new URL(config.BETTER_AUTH_URL).origin,
-  ...(config.WEB_APP_ORIGIN ? [config.WEB_APP_ORIGIN] : []),
-];
 const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
@@ -70,7 +66,6 @@ const servers = await buildServers({
   trustedProxy: config.TRUSTED_PROXY,
   builtInAuth: {
     handler: builtInAuth.handler,
-    signInOrigins: builtInSignInOrigins,
     emailCode: smtp !== undefined,
     ...(socialProviders.length > 0 ? { social: { providers: socialProviders } } : {}),
   },

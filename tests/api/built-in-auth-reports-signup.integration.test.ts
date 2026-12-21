@@ -85,7 +85,6 @@ test.skipIf(!dbUrl)(
       storage: { store, bucket },
       builtInAuth: {
         handler: builtInAuth.handler,
-        signInOrigins: [baseUrl],
       },
       browserReport,
     });
@@ -104,7 +103,6 @@ test.skipIf(!dbUrl)(
         `found230e-reports-b-${suffix}`,
       );
       const reportPath = `/v1/orgs/${organizationA.id}/evaluations/${evaluation}/executions/${execution}/reports/${revision}`;
-      const reportLink = `${baseUrl}${reportPath}`;
       const cookieA = await signInForPage(ownerA.user.email);
       const cookieB = await signInForPage(ownerB.user.email);
 
@@ -114,12 +112,12 @@ test.skipIf(!dbUrl)(
         status: anonymous.status,
         origin: location.origin,
         pathname: location.pathname,
-        redirect_url: location.searchParams.get('redirect_url'),
+        redirect: location.searchParams.get('redirect'),
       }).toStrictEqual({
         status: 302,
         origin: baseUrl,
         pathname: '/sign-in',
-        redirect_url: reportLink,
+        redirect: reportPath,
       });
 
       const member = await fetch(`${reportOrigin}${reportPath}`, { headers: { cookie: cookieA } });
@@ -135,22 +133,6 @@ test.skipIf(!dbUrl)(
         headers: { cookie: 'better-auth.session_token=invalid' },
       });
       expect({ status: invalid.status }).toStrictEqual({ status: 404 });
-
-      const pageResponse = await fetch(
-        `${reportOrigin}/sign-in?redirect_url=${encodeURIComponent('https://evil.example/steal')}`,
-      );
-      const page = await pageResponse.text();
-      const nonce =
-        /'nonce-([^']+)'/u.exec(pageResponse.headers.get('content-security-policy') ?? '')?.[1] ??
-        '';
-      expect({ status: pageResponse.status }).toStrictEqual({ status: 200 });
-      expect(nonce).not.toBe('');
-      expect(page).toContain(
-        `<script nonce="${nonce}" type="application/json" id="page-data">{"allowedOrigins":["${baseUrl}"]}</script>`,
-      );
-      expect(page).toContain('redirectTarget(');
-      expect(page).toContain("return '/members'");
-      expect(page).not.toContain('evil.example');
     } finally {
       await reportServers.publicApi.close();
       await reportServers.privateApi.close();
@@ -207,7 +189,6 @@ test.skipIf(!dbUrl)(
       storage: { store, bucket },
       builtInAuth: {
         handler: builtInAuth.handler,
-        signInOrigins: [baseUrl],
       },
       // As main.ts builds it: the auth origin with /v1 links.
       browserReport,
@@ -221,7 +202,6 @@ test.skipIf(!dbUrl)(
         `found230e-local-a-${suffix}`,
       );
       const reportPath = `/v1/orgs/${organizationA.id}/evaluations/${evaluation}/executions/${execution}/reports/${revision}`;
-      const reportLink = `${baseUrl}/v1/orgs/${organizationA.id}/evaluations/${evaluation}/executions/${execution}/reports/${revision}`;
       await resetRateLimits();
       const signIn = await pageRequest('/api/auth/sign-in/email', {
         method: 'POST',
@@ -252,12 +232,12 @@ test.skipIf(!dbUrl)(
         status: anonymous.status,
         origin: location.origin,
         pathname: location.pathname,
-        redirect_url: location.searchParams.get('redirect_url'),
+        redirect: location.searchParams.get('redirect'),
       }).toStrictEqual({
         status: 302,
         origin: baseUrl,
         pathname: '/sign-in',
-        redirect_url: reportLink,
+        redirect: reportPath,
       });
 
       const member = await fetch(`${reportOrigin}${reportPath}`, { headers: { cookie: cookieA } });

@@ -254,21 +254,6 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'the pages offer the configured providers and keep the page policy',
-  async () => {
-    for (const path of ['/sign-in', '/device', '/accept-invitation']) {
-      const response = await fetch(`${origin}${path}`);
-      const html = await response.text();
-      expect(html).toContain('id="social-google"');
-      expect(html).toContain('id="social-github"');
-      expect(response.headers.get('content-security-policy')).toMatch(
-        /^default-src 'none'; script-src 'nonce-[^']+'; style-src 'nonce-[^']+'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'$/u,
-      );
-    }
-  },
-);
-
-test.skipIf(!dbUrl)(
   'a person with no organization creates exactly one, even from two requests at once',
   async () => {
     const email = `social-org-${suffix}@example.test`;

@@ -59,7 +59,9 @@ export const browserSession = (options: {
   },
   signInUrl: (returnTo) => {
     const signIn = new URL('/sign-in', options.baseUrl);
-    signIn.searchParams.set('redirect_url', returnTo);
+    // The web app follows only a path on its own origin, never a full URL.
+    const target = new URL(returnTo);
+    signIn.searchParams.set('redirect', `${target.pathname}${target.search}`);
     return signIn.href;
   },
 });

@@ -119,7 +119,7 @@ export const startWebAppStack = async () => {
   });
   const servers = await buildServers({
     pool: runtime,
-    builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin], emailCode: true },
+    builtInAuth: { handler: builtInAuth.handler, emailCode: true },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
