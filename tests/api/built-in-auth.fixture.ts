@@ -457,6 +457,7 @@ export const useBuiltInAuthServer = (
       builtInAuth: {
         handler: builtInAuth.handler,
         signInOrigins: [baseUrl],
+        emailCode: options.mail !== undefined,
         ...(providers.length > 0
           ? { social: { providers, signUpOpen: options.signUpOpen === true } }
           : {}),

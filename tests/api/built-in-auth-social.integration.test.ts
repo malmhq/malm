@@ -492,3 +492,11 @@ test.skipIf(!dbUrl)('provider tokens are not stored', async () => {
   );
   expect(stored.rows).toStrictEqual([{ access_token: null, refresh_token: null, id_token: null }]);
 });
+
+test.skipIf(!dbUrl)('the sign-in options list the configured providers', async () => {
+  const response = await fetch(`${origin}/v1/public/auth-options`);
+  expect(await response.json()).toStrictEqual({
+    providers: ['google', 'github'],
+    emailCode: false,
+  });
+});
