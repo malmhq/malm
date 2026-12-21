@@ -11,7 +11,7 @@ export interface RequirementNode {
   description?: string | undefined;
   subtitle?: string | undefined;
   step?: number;
-  /** run: judged over the whole trial; step: one of the ordered steps; check: any time. */
+  /** run: checked over the whole trial; step: one of the ordered steps; check: any time. */
   scope: 'run' | 'step' | 'check';
   conditions: Condition[];
 }
