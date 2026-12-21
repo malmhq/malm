@@ -18,10 +18,8 @@ import { authLogger } from '../../apps/api/src/auth/built-in/auth-logger.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 
 useBuiltInAuthServer({
-  social: {
-    google: { clientId: 'google-id', clientSecret: 'google-secret' },
-    signUpOpen: true,
-  },
+  social: { google: { clientId: 'google-id', clientSecret: 'google-secret' } },
+  signUpOpen: true,
 });
 
 const countOf = async (query: ReturnType<typeof sql>) => {

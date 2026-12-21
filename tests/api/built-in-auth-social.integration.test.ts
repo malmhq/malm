@@ -28,7 +28,7 @@ const apps = {
   github: { clientId: 'github-id', clientSecret: 'github-secret' },
 };
 
-useBuiltInAuthServer({ social: { ...apps, signUpOpen: true } });
+useBuiltInAuthServer({ social: apps, signUpOpen: true });
 
 /** The fake Google and GitHub: the provider hosts answer from here, so no request leaves the machine. */
 let profile = { email: '', verified: true, name: 'Pat Person' };
@@ -338,7 +338,7 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'someone with no account signs up from malm login, creates an organization and approves the device',
+  'someone with no account signs up from malm login, creates a second organization and approves the device',
   async () => {
     const email = `social-device-${suffix}@example.test`;
     const code = await requestDeviceCode();
@@ -356,8 +356,6 @@ test.skipIf(!dbUrl)(
       origin: baseUrl,
       cookie: signedIn.cookie,
     };
-    const empty = await fetch(`${origin}/api/auth/organization/list`, { headers });
-    expect(await empty.json()).toStrictEqual([]);
     const created = await fetch(`${origin}/api/auth/malm/organization/create`, {
       method: 'POST',
       headers,
@@ -374,13 +372,39 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
+  'a provider sign-up follows the domain rule: company domains share an organization, Gmail does not',
+  async () => {
+    const orgOf = async (email: string) => {
+      const rows = await fixture().db.execute<{ organization_id: string; role: string }>(
+        sql`SELECT m.organization_id, m.role FROM auth.member m JOIN auth."user" u ON u.id = m.user_id WHERE u.email = ${email}`,
+      );
+      return rows.rows;
+    };
+    const company = `social-co-${suffix}.test`;
+    await signInWith('google', { email: `a@${company}` });
+    await signInWith('github', { email: `b@${company}` });
+    const [owner] = await orgOf(`a@${company}`);
+    expect(await orgOf(`b@${company}`)).toStrictEqual([
+      { organization_id: owner?.organization_id, role: 'member' },
+    ]);
+    expect(owner?.role).toBe('owner');
+
+    await signInWith('google', { email: `x-${suffix}@gmail.com` });
+    await signInWith('google', { email: `y-${suffix}@gmail.com` });
+    const [one] = await orgOf(`x-${suffix}@gmail.com`);
+    const [two] = await orgOf(`y-${suffix}@gmail.com`);
+    expect(one?.organization_id).not.toBe(two?.organization_id);
+  },
+);
+
+test.skipIf(!dbUrl)(
   'sign-up closed: no account and no invitation is refused, an invitation is not',
   async () => {
     const closed = await createBuiltInAuth({
       databaseUrl: roleUrl(url, 'malm_auth'),
       secret,
       baseUrl,
-      social: { ...apps, signUpOpen: false },
+      social: apps,
     });
     try {
       const stranger = `social-closed-${suffix}@example.test`;

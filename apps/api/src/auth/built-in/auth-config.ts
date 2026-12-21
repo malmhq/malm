@@ -30,7 +30,13 @@ import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
 import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
-import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
+import { joinDomainOrganization } from './domain-organization.ts';
+import {
+  isProviderRequest,
+  type SocialOptions,
+  socialAuthOptions,
+  socialProviderNames,
+} from './social.ts';
 
 /** One reset token, as the operator CLI captures it instead of sending mail. */
 export type ResetPasswordDelivery = (data: {
@@ -51,8 +57,10 @@ export type BuiltInAuthOptions = {
    * browser reset endpoint is disabled, because it would let anyone trigger mail.
    */
   resetPassword?: ResetPasswordDelivery;
-  /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
+  /** Optional Google and GitHub sign-in. */
   social?: SocialOptions;
+  /** True lets a new person sign up with a code or a provider; false keeps the server invite-only. */
+  signUpOpen?: boolean;
   /** Optional outgoing mail for invitations. The operator commands mail their own links. */
   mail?: Mailer;
 };
@@ -142,10 +150,10 @@ const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
  * stored per email, so a code for one email cannot sign in another.
  */
 const signInCodeLifetimeSeconds = 300;
-const signInCodePlugin = (mail: Mailer) =>
+const signInCodePlugin = (mail: Mailer, signUpOpen: boolean) =>
   emailOTP({
-    // An email with no account gets no code and no account: sign-in only.
-    disableSignUp: true,
+    // Closed sign-up: an email with no account gets no code and no account.
+    disableSignUp: !signUpOpen,
     expiresIn: signInCodeLifetimeSeconds,
     sendVerificationOTP: async ({ email, otp, type }) => {
       if (type === 'sign-in') {
@@ -191,6 +199,32 @@ const rateLimitRules = {
   '/organization/invite-member': { window: 86400, max: 50 },
 };
 
+/**
+ * Adds the domain rule to the user-create hooks. Only a code or a provider proves the email;
+ * password and operator-made users stay as made.
+ */
+const withDomainRule = (
+  hooks: BetterAuthOptions['databaseHooks'],
+  signUpOpen: boolean,
+  joinOrganization: ReturnType<typeof joinDomainOrganization>,
+): BetterAuthOptions['databaseHooks'] => ({
+  ...hooks,
+  user: {
+    create: {
+      ...hooks?.user?.create,
+      after: async (created, context) => {
+        if (
+          signUpOpen &&
+          created.emailVerified &&
+          (context?.path === '/sign-in/email-otp' || isProviderRequest(context?.path))
+        ) {
+          await joinOrganization(created);
+        }
+      },
+    },
+  },
+});
+
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
   options,
@@ -203,7 +237,9 @@ export const builtInAuthConfig = ({
   cliTokens: ReturnType<typeof createCliTokens>;
   linkOrganization: (organization: { id: string }) => Promise<void>;
 }) => {
-  const social = socialAuthOptions(database, options.social);
+  const signUpOpen = options.signUpOpen === true;
+  const social = socialAuthOptions(database, options.social, signUpOpen);
+  const joinOrganization = joinDomainOrganization({ database, linkOrganization });
   const hasProviders = socialProviderNames(options.social).length > 0;
   const invitations = invitationMail(options.mail, options.baseUrl);
   return {
@@ -259,7 +295,7 @@ export const builtInAuthConfig = ({
       fields: { lastRequest: 'last_request' },
       customRules: rateLimitRules,
     },
-    ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
+    databaseHooks: withDomainRule(social.databaseHooks, signUpOpen, joinOrganization),
     hooks: authHooks(database),
     plugins: [
       organizationPlugin(database, linkOrganization, invitations.send),
@@ -270,8 +306,8 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
-      ...(options.mail ? [signInCodePlugin(options.mail)] : []),
-      ...(options.social?.signUpOpen && hasProviders
+      ...(options.mail ? [signInCodePlugin(options.mail, signUpOpen)] : []),
+      ...(signUpOpen && hasProviders
         ? [selfServeOrganization({ database, linkOrganization })]
         : []),
     ],
