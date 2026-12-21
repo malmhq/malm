@@ -151,12 +151,11 @@ export const startWebAppStack = async () => {
   }
   const edgePort = edgeAddress.port;
 
-  /** A user who owns an organization, made the operator way: public sign-up is off. */
-  const createMember = async () => {
+  const createUser = async (verified = false) => {
     const id = uuid().slice(0, 8);
     const context = await builtInAuth.auth.$context;
     const user = await context.internalAdapter.createUser(
-      { email: `web-${id}@example.test`, name: `Web ${id}`, emailVerified: false },
+      { email: `web-${id}@example.test`, name: `Web ${id}`, emailVerified: verified },
       { method: 'admin' },
     );
     await context.internalAdapter.linkAccount({
@@ -165,6 +164,12 @@ export const startWebAppStack = async () => {
       accountId: user.id,
       password: await context.password.hash(password),
     });
+    return { id, user };
+  };
+
+  /** A user who owns an organization, made the operator way: public sign-up is off. */
+  const createMember = async () => {
+    const { id, user } = await createUser();
     const organization = await builtInAuth.auth.api.createOrganization({
       body: { name: `Web ${id}`, slug: `web-${id}`, userId: user.id },
     });
@@ -172,6 +177,37 @@ export const startWebAppStack = async () => {
       email: user.email,
       organizationId: organization.id,
       organizationName: organization.name,
+    };
+  };
+
+  const signInCookie = async (email: string) => {
+    const { headers } = await builtInAuth.auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
+    });
+    return headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+  };
+
+  /** An existing user invited to another member's organization. */
+  const createInvitation = async () => {
+    const owner = await createMember();
+    const { user: invitee } = await createUser(true);
+    const invitation = await builtInAuth.auth.api.createInvitation({
+      body: {
+        email: invitee.email,
+        role: 'member',
+        organizationId: owner.organizationId,
+      },
+      headers: new Headers({ cookie: await signInCookie(owner.email) }),
+    });
+    return {
+      invitationId: invitation.id,
+      inviteeEmail: invitee.email,
+      inviterEmail: owner.email,
+      organizationId: owner.organizationId,
     };
   };
 
@@ -184,6 +220,7 @@ export const startWebAppStack = async () => {
     /** A finished run with its stored trace, made by the real report step. */
     createFinishedExecution: (orgId: string) =>
       createFinishedExecution({ admin, controller, store: s3.store, bucket, orgId }),
+    createInvitation,
     close: async () => {
       edge.close();
       await servers.publicApi.close();
