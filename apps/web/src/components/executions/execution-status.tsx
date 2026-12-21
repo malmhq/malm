@@ -6,6 +6,18 @@ import type { components } from '#/lib/api-schema.gen';
 
 export type ExecutionListItem = components['schemas']['executionList']['items'][number];
 
+/** The mark of one review grade. */
+export const gradeMarks: Record<
+  components['schemas']['executionResultsResponse']['execution']['trials'][number]['reviews'][number]['grade'],
+  AggregateStatus
+> = {
+  passed: 'passed',
+  failed: 'failed',
+  ungradable: 'unassessable',
+  pending: 'unassessable',
+  error: 'unavailable',
+};
+
 const markFor = (verdict: ExecutionListItem['verdict']): AggregateStatus => {
   if (verdict === 'incomplete') {
     return 'mixed';

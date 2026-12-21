@@ -1,19 +1,10 @@
 import { StatusMark } from '@malmhq/design-system';
 
+import { gradeMarks } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
 
 type Review =
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['reviews'][number];
-type Mark = 'passed' | 'failed' | 'unassessable' | 'unavailable';
-
-const marks: Record<Review['grade'], Mark> = {
-  passed: 'passed',
-  failed: 'failed',
-  ungradable: 'unassessable',
-  pending: 'unassessable',
-  error: 'unavailable',
-};
-
 const text = (review: Review) =>
   review.grade === 'pending' && review.explanation === '' ? 'Review pending' : review.explanation;
 
@@ -36,7 +27,7 @@ export const TrialReviews = ({ reviews }: { reviews: Review[] }) => {
           key={review.expectation_id}
         >
           <span className="w-55 shrink-0 text-sm font-medium">{review.expectation_id}</span>
-          <StatusMark label={review.grade} size={16} status={marks[review.grade]}>
+          <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]}>
             <span className="text-foreground text-sm">{text(review)}</span>
           </StatusMark>
         </li>
