@@ -21,6 +21,7 @@ import { observeRequests } from './observability/request-telemetry.ts';
 import { authenticateRequests } from './auth/request-auth.ts';
 import { webAppCors, type WebApp } from './auth/web-app.ts';
 import { identityRoute } from './auth/identity-route.ts';
+import { authOptionsRoute } from './auth/built-in/auth-options-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import type { PageSocial } from './auth/built-in/social-page.ts';
 import { serveWebApp } from './web-app/serve-web-app.ts';
@@ -69,6 +70,8 @@ type ServerOptions = {
     signInOrigins?: string[];
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
+    /** Set only when the server has a mail server, so it can send sign-in codes. */
+    emailCode?: boolean;
   };
   /** Directory of the built web app to serve; unset serves none. */
   webAppDirectory?: string;
@@ -225,6 +228,7 @@ export const buildServers = async (options: ServerOptions) => {
   const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth);
+  authOptionsRoute(publicApi, options.builtInAuth);
   const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {
     pool: options.pool,

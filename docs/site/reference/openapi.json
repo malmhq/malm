@@ -1,6 +1,75 @@
 {
   "components": {
     "schemas": {
+      "authOptionsInput": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "google",
+                "github"
+              ]
+            }
+          },
+          "emailCode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "emailCode"
+        ],
+        "additionalProperties": false
+      },
+      "apiErrorResponseInput": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/shared_schema0"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "request_id",
+              "hint"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "accountIdentityInput": {
         "type": "object",
         "properties": {
@@ -83,52 +152,6 @@
           "actor",
           "organization"
         ]
-      },
-      "apiErrorResponseInput": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "retryable": {
-                "type": "boolean"
-              },
-              "request_id": {
-                "type": "string"
-              },
-              "hint": {
-                "type": "string"
-              },
-              "details": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "$ref": "#/components/schemas/shared_schema0"
-                }
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "retryable",
-              "request_id",
-              "hint"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false
       },
       "secretListInput": {
         "type": "object",
@@ -14627,6 +14650,75 @@
         ],
         "additionalProperties": false
       },
+      "authOptions": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "google",
+                "github"
+              ]
+            }
+          },
+          "emailCode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "emailCode"
+        ],
+        "additionalProperties": false
+      },
+      "apiErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/shared_schema0"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "request_id",
+              "hint"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "accountIdentity": {
         "type": "object",
         "properties": {
@@ -14708,52 +14800,6 @@
         "required": [
           "actor",
           "organization"
-        ],
-        "additionalProperties": false
-      },
-      "apiErrorResponse": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "retryable": {
-                "type": "boolean"
-              },
-              "request_id": {
-                "type": "string"
-              },
-              "hint": {
-                "type": "string"
-              },
-              "details": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "$ref": "#/components/schemas/shared_schema0"
-                }
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "retryable",
-              "request_id",
-              "hint"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
         ],
         "additionalProperties": false
       },
@@ -25548,6 +25594,35 @@
     "version": "1"
   },
   "paths": {
+    "/v1/public/auth-options": {
+      "get": {
+        "summary": "Read which sign-in methods this server offers.",
+        "security": [],
+        "x-malm-access": "public",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/authOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me": {
       "get": {
         "summary": "Read the caller identity.",
