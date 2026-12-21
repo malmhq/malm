@@ -31,25 +31,57 @@ const registerExecutionList = (
       'List execution summaries, newest first; filter to one evaluation with --evaluation',
     )
     .option('--evaluation <id>', 'Only this evaluation’s executions')
+    .option('--status <status>', 'Only executions with this status')
+    .option('--agent <kind>', 'Only executions that ran this agent kind')
+    .option('--scenario <id>', 'Only executions that ran this scenario')
+    .option('--created-after <time>', 'Only executions created after this ISO 8601 time')
+    .option('--created-before <time>', 'Only executions created before this ISO 8601 time')
     .option('--limit <number>', 'Page size from 1 to 100 (default: 25)')
     .option('--cursor <cursor>', 'Continue from the previous page cursor')
     .action(
       async ({
         evaluation,
-        ...page
-      }: { evaluation?: string } & z.input<typeof executionListQuerySchema>) => {
-        const result = await executionHistory(account(), {
-          ...page,
+        createdAfter,
+        createdBefore,
+        ...rest
+      }: {
+        evaluation?: string;
+        createdAfter?: string;
+        createdBefore?: string;
+      } & z.input<typeof executionListQuerySchema>) => {
+        const query = {
+          ...rest,
           ...(evaluation ? { evaluation_id: evaluation } : {}),
-        });
+          ...(createdAfter ? { created_after: createdAfter } : {}),
+          ...(createdBefore ? { created_before: createdBefore } : {}),
+        };
+        const result = await executionHistory(account(), query);
+        const filters = (
+          [
+            ['--evaluation', evaluation],
+            ['--status', rest.status],
+            ['--agent', rest.agent],
+            ['--scenario', rest.scenario],
+            ['--created-after', createdAfter],
+            ['--created-before', createdBefore],
+          ] as const
+        ).flatMap(([flag, value]) => (value ? [` ${flag} ${value}`] : []));
         printResult(result, mode(), {
           title: 'Executions',
           fields: result.items.map((item) => [
             item.id,
-            `${item.status} · ${item.stage}${item.verdict ? ` · ${item.verdict}` : ''} · ${item.visibility}`,
+            [
+              `${item.status} · ${item.stage}${item.verdict ? ` · ${item.verdict}` : ''} · ${item.visibility}`,
+              `${item.evaluation_name}${item.evaluation_version ? ` ${item.evaluation_version}` : ''}`,
+              item.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', '),
+              `${String(item.trials_done)}/${String(item.trials_total)} trials done${item.trials_passed === null ? '' : `, ${String(item.trials_passed)} passed`}`,
+              ...(item.duration_ms === null
+                ? []
+                : [`${String(Math.round(item.duration_ms / 1000))}s`]),
+            ].join(' · '),
           ]),
           next: result.next_cursor
-            ? `malm execution list${evaluation ? ` --evaluation ${evaluation}` : ''} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
+            ? `malm execution list${filters.join('')} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
             : 'Run malm execution show <execution-id> to read one execution.',
         });
       },
