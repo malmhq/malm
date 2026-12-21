@@ -52,10 +52,7 @@ test.skipIf(!dbUrl)(
   'the built-in pages send one strict policy and a fresh nonce per response',
   async () => {
     const pages = [
-      { path: '/device', title: 'Approve Malm CLI login' },
-      { path: '/sign-in', title: 'Sign in to Malm' },
       { path: '/reset-password?token=page-token', title: 'Set a new password' },
-      { path: '/accept-invitation?id=page-invitation', title: 'Accept your invitation' },
       { path: '/members', title: 'Organization members' },
     ];
     for (const page of pages) {
@@ -492,12 +489,7 @@ test.skipIf(!dbUrl)(
     });
     try {
       const marker = `ZZPAGELOG${suffix}`;
-      for (const path of [
-        `/sign-in?token=${marker}`,
-        `/reset-password?token=${marker}`,
-        `/accept-invitation?id=${marker}`,
-        `/members?invitation=${marker}`,
-      ]) {
+      for (const path of [`/reset-password?token=${marker}`, `/members?invitation=${marker}`]) {
         const response = await logged.publicApi.inject({ method: 'GET', url: path });
         expect({ path, status: response.statusCode }).toStrictEqual({ path, status: 200 });
       }
@@ -513,7 +505,6 @@ test.skipIf(!dbUrl)(
       });
       const logs = lines.join('\n');
       expect(logs).toContain('/reset-password');
-      expect(logs).toContain('/accept-invitation');
       expect(logs).toContain('/api/auth/*');
       expect(logs).not.toContain(marker);
     } finally {

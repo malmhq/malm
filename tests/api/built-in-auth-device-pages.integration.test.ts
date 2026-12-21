@@ -254,7 +254,7 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)('the device page route does not log the user code', async () => {
+test.skipIf(!dbUrl)('the device claim route does not log the user code', async () => {
   const { runtime } = fixture();
   const lines: string[] = [];
   const logged = await buildServers({
@@ -272,17 +272,11 @@ test.skipIf(!dbUrl)('the device page route does not log the user code', async ()
   });
   try {
     const marker = `ZZLOGSECRET${suffix}`;
-    const response = await logged.publicApi.inject({
-      method: 'GET',
-      url: `/device?user_code=${marker}`,
-    });
-    expect({ status: response.statusCode }).toStrictEqual({ status: 200 });
     await logged.publicApi.inject({
       method: 'GET',
       url: `/api/auth/device?user_code=${marker}`,
     });
     const logs = lines.join('\n');
-    expect(logs).toContain('/device');
     expect(logs).toContain('/api/auth/*');
     expect(logs).not.toContain(marker);
   } finally {

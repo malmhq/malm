@@ -66,8 +66,6 @@ type ServerOptions = {
   };
   builtInAuth: {
     handler: (request: Request) => Promise<Response>;
-    /** Origins `/sign-in` may return to after a successful sign-in. */
-    signInOrigins?: string[];
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
     /** Set only when the server has a mail server, so it can send sign-in codes. */

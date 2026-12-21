@@ -4,6 +4,7 @@ import { accountIdentitySchema, apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   useBuiltInAuthServer,
+  fixture,
   baseUrl,
   webAppOrigin,
   origin,
@@ -213,3 +214,17 @@ test.skipIf(!dbUrl)(
     expect(refused.headers.get('access-control-allow-origin')).toBeNull();
   },
 );
+
+test.skipIf(!dbUrl)('a report sign-in goes to the web app origin and returns to the report', () => {
+  const report = `${baseUrl}/v1/orgs/org_1/evaluations/e/executions/x/reports/r`;
+  const signIn = new URL(fixture().builtInAuth.browserSession().signInUrl(report));
+  expect({
+    origin: signIn.origin,
+    path: signIn.pathname,
+    redirect: signIn.searchParams.get('redirect'),
+  }).toStrictEqual({
+    origin: webAppOrigin,
+    path: '/sign-in',
+    redirect: report,
+  });
+});

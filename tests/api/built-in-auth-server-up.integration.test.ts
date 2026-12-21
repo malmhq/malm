@@ -50,7 +50,7 @@ test.skipIf(!dbUrl)(
     const { publicApi, privateApi, telemetry } = await buildServers({
       ...unusedBuiltIn,
       pool: runtime,
-      builtInAuth: { handler: auth.handler, signInOrigins: [origin] },
+      builtInAuth: { handler: auth.handler },
       verifyBuiltInApiKey: auth.verifyApiKey,
       builtInCli: {
         verify: auth.verifyCliAccessToken,

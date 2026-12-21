@@ -47,6 +47,21 @@ test('5.2 a deep page route returns the app, not a 404', async () => {
   expect(await response.text()).toContain('<div id="root"></div>');
 });
 
+test('5.2b the links already sent (`malm login`, an invitation, sign-in) open the web app, not an API page', async () => {
+  for (const path of ['/device?user_code=ABCD-EFGH', '/accept-invitation?id=any', '/sign-in']) {
+    const response = await fetch(`${stack.account.origin}${path}`);
+    expect({
+      path,
+      status: response.status,
+      app: (await response.text()).includes('<div id="root"></div>'),
+    }).toStrictEqual({
+      path,
+      status: 200,
+      app: true,
+    });
+  }
+});
+
 test('5.3 /config.json is served and names no other API address', async () => {
   const response = await fetch(`${stack.account.origin}/config.json`);
   expect(response.status).toBe(200);

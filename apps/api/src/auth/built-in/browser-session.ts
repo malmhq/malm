@@ -32,6 +32,7 @@ export const browserSession = (options: {
   getSession: SessionLookup;
   membershipRole: (userId: string, orgId: string) => Promise<string | undefined>;
   baseUrl: string;
+  webAppOrigin?: string | undefined;
 }): BrowserSession => ({
   authenticate: async (request: Request): Promise<BrowserSessionState> => {
     // No Better Auth cookie means a visitor with no session, so the route sends
@@ -58,8 +59,9 @@ export const browserSession = (options: {
     }
   },
   signInUrl: (returnTo) => {
-    const signIn = new URL('/sign-in', options.baseUrl);
-    signIn.searchParams.set('redirect_url', returnTo);
+    // Sign-in is the web app's screen: on its own origin when it is hosted separately.
+    const signIn = new URL('/sign-in', options.webAppOrigin ?? options.baseUrl);
+    signIn.searchParams.set('redirect', returnTo);
     return signIn.href;
   },
 });
