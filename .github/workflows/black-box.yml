@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +32,7 @@ jobs:
   files:
     # Every flow file gets its own runner, so a new file is picked up without editing this workflow.
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -49,7 +49,7 @@ jobs:
     # Real server, real Docker sandboxes and a fake model: no model key is used.
     # One file per runner: each starts its own server, and two servers on one host collide.
     needs: [select, files]
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     name: flows (${{ matrix.file }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60

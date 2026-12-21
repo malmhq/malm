@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.select.outputs.run }}
+      backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +35,7 @@ jobs:
 
   check:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -95,7 +95,7 @@ jobs:
 
   test:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: needs.select.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -129,7 +129,7 @@ jobs:
   # The light path for docs-only pull requests.
   docs:
     needs: select
-    if: needs.select.outputs.run == 'false'
+    if: needs.select.outputs.backend == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -161,7 +161,7 @@ jobs:
       - name: Decide the quality check
         env:
           SELECT: ${{ needs.select.result }}
-          RUN: ${{ needs.select.outputs.run }}
+          RUN: ${{ needs.select.outputs.backend }}
           CHECK: ${{ needs.check.result }}
           TEST: ${{ needs.test.result }}
           DOCS: ${{ needs.docs.result }}
