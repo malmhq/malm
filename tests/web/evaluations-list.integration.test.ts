@@ -120,7 +120,7 @@ test.skipIf(!dbUrl)('a row shows the same verdict mark as the evaluation header'
   const member = await stack.createMember();
   const run = await stack.createFinishedExecution(member.organizationId);
   const page = await stack.signedInPage(browser, member.email);
-  const mark = page.getByRole('img', { name: /^(Passed|Failed|Mixed results|Unavailable)/u });
+  const mark = page.getByRole('img', { name: /^(Passed|Failed|Incomplete|No verdict)/u });
   await page.goto(`${appOrigin}/evaluations/${run.evaluationId}`);
   await page.getByText(/^Last executed /u).waitFor();
   const headerMark = await mark.getAttribute('aria-label');

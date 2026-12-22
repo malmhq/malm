@@ -53,13 +53,14 @@ export const AnchoredPopover = ({
       >
         {trigger}
       </button>
-      <div
+      <dialog
+        aria-label={triggerLabel}
         className="fixed m-0 w-95 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
         id={id}
         popover="auto"
       >
         {children(id)}
-      </div>
+      </dialog>
     </>
   );
 };

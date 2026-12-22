@@ -129,7 +129,7 @@ test.skipIf(!dbUrl)(
     expect(
       await page
         .getByRole('img', {
-          name: /^(Passed|Failed|Mixed results|Unavailable)/u,
+          name: /^(Passed|Failed|Incomplete|No verdict)/u,
         })
         .count(),
     ).toBe(1);
