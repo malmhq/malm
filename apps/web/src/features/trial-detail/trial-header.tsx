@@ -1,6 +1,13 @@
 import { Badge, BrandAsset, claudeColorAsset } from '@malmhq/design-system';
-import { ClockIcon, TerminalIcon } from '@phosphor-icons/react';
+import {
+  ChatTextIcon,
+  ClockIcon,
+  CurrencyCircleDollarIcon,
+  LightningIcon,
+  TerminalIcon,
+} from '@phosphor-icons/react';
 import { useMemo } from 'react';
+import type { ReactNode } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
@@ -73,16 +80,108 @@ export const TrialHeader = ({
   );
 };
 
-export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => (
-  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+const signedDelta = (delta: number, format: (value: number) => string) => {
+  const amount = format(Math.abs(delta));
+  if (amount === format(0)) {
+    return '= median';
+  }
+  return `${delta > 0 ? '+' : '-'}${amount}`;
+};
+
+// Lower is better for all four metrics.
+const deltaTint = (text: string) => {
+  if (text === '= median') {
+    return 'bg-muted text-foreground';
+  }
+  return text.startsWith('+')
+    ? 'bg-status-failure/16 text-status-failure'
+    : 'bg-status-success-icon/16 text-status-success-icon';
+};
+
+const Metric = ({
+  icon,
+  label,
+  value,
+  delta,
+  format,
+  unknown = 'unknown',
+}: {
+  icon: ReactNode;
+  label: string;
+  value: number | null;
+  delta: number | null;
+  format: (value: number) => string;
+  unknown?: string;
+}) => {
+  const chip = value === null || delta === null ? null : signedDelta(delta, format);
+  return (
     <div className="flex flex-col gap-2 rounded-md bg-muted-subtle px-4 py-3">
       <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-        <ClockIcon className="size-4" />
-        Time
+        {icon}
+        {label}
       </span>
-      <span className="text-lg font-medium">
-        {formatDuration(trial.duration_ms) ?? 'Not finished'}
+      <span className="flex items-center gap-2 text-lg font-medium whitespace-nowrap">
+        {value === null ? unknown : format(value)}
+        {/* Badge owns its colours and takes no tint. */}
+        {chip === null ? null : (
+          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${deltaTint(chip)}`}>
+            {chip}
+          </span>
+        )}
       </span>
     </div>
-  </div>
-);
+  );
+};
+
+const seconds = (ms: number) => formatDuration(ms) ?? '';
+const actionCount = (value: number) => `${String(value)} ${value === 1 ? 'action' : 'actions'}`;
+// Under a cent, two decimals would read as free.
+const dollars = (value: number) =>
+  value.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
+  });
+
+export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => {
+  const { facts, median_deltas: deltas } = trial;
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <Metric
+        icon={<ClockIcon className="size-4" />}
+        label="Time"
+        // The delta is worked out from the saved facts, so the value is theirs too.
+        value={facts ? facts.duration_ms : trial.duration_ms}
+        delta={deltas?.duration_ms ?? null}
+        format={seconds}
+        unknown={facts ? 'unknown' : 'Not finished'}
+      />
+      {/* Runs from before facts were saved show the time alone. */}
+      {facts ? (
+        <>
+          <Metric
+            icon={<CurrencyCircleDollarIcon className="size-4" />}
+            label="Cost"
+            value={facts.cost_usd}
+            delta={deltas?.cost_usd ?? null}
+            format={dollars}
+          />
+          <Metric
+            icon={<ChatTextIcon className="size-4" />}
+            label="Turns"
+            value={facts.turns}
+            delta={deltas?.turns ?? null}
+            format={String}
+          />
+          <Metric
+            icon={<LightningIcon className="size-4" />}
+            label="Effort"
+            value={facts.actions}
+            delta={deltas?.actions ?? null}
+            format={actionCount}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+};
