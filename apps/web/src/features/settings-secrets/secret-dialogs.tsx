@@ -1,11 +1,11 @@
 import { Button } from '@malmhq/design-system';
 import { ArrowsClockwiseIcon, LockKeyIcon } from '@phosphor-icons/react';
-import type { ChangeEvent, ComponentProps, SubmitEvent } from 'react';
+import type { ChangeEvent, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
 import { HeaderChip } from '#/components/page-header';
 import { ConfirmDialog, SettingsDialog } from '#/components/settings/settings-dialog';
-import { FormInput } from '#/components/ui/form-input';
+import { SettingsField } from '#/components/settings/settings-field';
 import type { Secret, useSecrets } from '#/features/settings-secrets/use-secrets';
 import { formText } from '#/lib/format';
 
@@ -15,33 +15,8 @@ interface DialogProps {
   onClose: () => void;
 }
 
-const Field = ({
-  label,
-  error,
-  ...input
-}: ComponentProps<'input'> & { label: string; error?: string | undefined }) => {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-medium text-foreground" htmlFor={id}>
-        {label}
-      </label>
-      <FormInput
-        {...input}
-        aria-describedby={error === undefined ? undefined : `${id}-error`}
-        aria-invalid={error !== undefined}
-        id={id}
-        required
-        spellCheck={false}
-      />
-      {error === undefined ? null : (
-        <p className="text-xs text-status-failure" id={`${id}-error`} role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};
+// Every field here must be filled in, and none holds prose.
+const typed = { required: true, spellCheck: false };
 
 /** What the server said when a save failed. */
 const SaveError = ({ error }: { error: Error | null }) =>
@@ -75,6 +50,25 @@ const useAddSecret = ({ store, onClose }: DialogProps, name: string) => {
   return submit;
 };
 
+const ValueAndAddresses = () => (
+  <>
+    <SettingsField
+      {...typed}
+      autoComplete="new-password"
+      label="Value"
+      name="value"
+      type="password"
+    />
+    <SettingsField
+      {...typed}
+      autoComplete="off"
+      label="Allowed addresses"
+      name="addresses"
+      placeholder="https://api.stripe.com"
+    />
+  </>
+);
+
 export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
   const { create, secrets } = store;
   const form = useId();
@@ -99,7 +93,8 @@ export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
       title="Add secret"
     >
       <form className="flex flex-col gap-4" id={form} onSubmit={submit}>
-        <Field
+        <SettingsField
+          {...typed}
           autoComplete="off"
           error={taken === true ? `${name} exists. Edit it instead.` : undefined}
           label="Name"
@@ -107,13 +102,7 @@ export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
           onChange={changeName}
           value={name}
         />
-        <Field autoComplete="new-password" label="Value" name="value" type="password" />
-        <Field
-          autoComplete="off"
-          label="Allowed addresses"
-          name="addresses"
-          placeholder="https://api.stripe.com"
-        />
+        <ValueAndAddresses />
         <HeaderChip className="w-fit" icon={<LockKeyIcon aria-hidden />}>
           Encrypted
         </HeaderChip>
@@ -148,7 +137,13 @@ export const EditSecretDialog = ({ store, secret, onClose }: DialogProps & { sec
       title={`Edit ${secret.name}`}
     >
       <form className="flex flex-col gap-4" id={form} onSubmit={submit}>
-        <Field autoComplete="new-password" label="New value" name="value" type="password" />
+        <SettingsField
+          {...typed}
+          autoComplete="new-password"
+          label="New value"
+          name="value"
+          type="password"
+        />
         <HeaderChip className="w-fit" icon={<ArrowsClockwiseIcon aria-hidden />}>
           Next trial uses the new value
         </HeaderChip>

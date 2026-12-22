@@ -13,6 +13,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import {
+  OnCardFill,
   SettingsCard,
   SettingsGroup,
   SettingsItemRow,
@@ -38,14 +39,13 @@ const RowMenu = ({ secret, onOpen }: { secret: Secret; onOpen: (open: Open) => v
   return (
     // Not modal: a modal menu that opens a dialog leaves the page unclickable after it closes.
     <DropdownMenu modal={false}>
-      {/* The design system has no button filled with the page colour: the wrapper fills it. */}
-      <span className="rounded-control shrink-0 bg-background">
+      <OnCardFill>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="ghost">
             <DotsThreeIcon aria-hidden /> More
           </Button>
         </DropdownMenuTrigger>
-      </span>
+      </OnCardFill>
       <DropdownMenuContent align="end" className="w-58">
         <DropdownMenuItem inset onSelect={edit}>
           Edit value
