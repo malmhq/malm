@@ -25,7 +25,7 @@ export const CanvasMinimap = () => {
   return (
     <svg
       aria-hidden="true"
-      className="bg-background pointer-events-none absolute right-4 bottom-4 z-10 hidden rounded-md md:block"
+      className="pointer-events-none absolute right-4 bottom-4 z-10 hidden rounded-md bg-background md:block"
       height={mapHeight}
       width={mapWidth}
     >

@@ -25,7 +25,7 @@ const FullValue = ({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-foreground font-mono">{name}</span>
+        <span className="font-mono text-foreground">{name}</span>
         <span className="text-muted-foreground">{operator}</span>
         <span className="flex-1" />
         <Button
@@ -38,11 +38,11 @@ const FullValue = ({
           <XIcon />
         </Button>
       </div>
-      <div className="bg-muted-subtle h-42 overflow-auto rounded-md">
+      <div className="h-42 overflow-auto rounded-md bg-muted-subtle">
         <CodeBlock code={value} language="markdown" />
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-muted-foreground flex-1 text-xs">
+        <span className="flex-1 text-xs text-muted-foreground">
           {value.length} characters, scroll for more
         </span>
         <Button onClick={copy} size="xs" variant="secondary">

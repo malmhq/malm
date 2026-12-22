@@ -73,8 +73,8 @@ export const TrialHeader = ({
 
 export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => (
   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-    <div className="bg-muted-subtle flex flex-col gap-2 rounded-md px-4 py-3">
-      <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+    <div className="flex flex-col gap-2 rounded-md bg-muted-subtle px-4 py-3">
+      <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
         <ClockIcon className="size-4" />
         Time
       </span>

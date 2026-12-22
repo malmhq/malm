@@ -4,7 +4,7 @@ import type { LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 export const HeaderChip = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => (
-  <span className="bg-secondary text-secondary-foreground flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-xs font-medium [&>svg]:size-3.5">
+  <span className="flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-2 pl-1.5 text-xs font-medium text-secondary-foreground [&>svg]:size-3.5">
     {icon}
     {children}
   </span>
@@ -34,7 +34,7 @@ export const PageHeader = ({
   <header className="flex flex-col gap-2">
     <div>
       <Link
-        className="text-muted-foreground hover:text-foreground md:text-foreground md:hover:bg-muted flex w-fit items-center gap-1 text-sm md:h-8 md:gap-1.5 md:rounded-md md:px-2.5 md:font-semibold md:tracking-tight"
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:h-8 md:gap-1.5 md:rounded-md md:px-2.5 md:font-semibold md:tracking-tight md:text-foreground md:hover:bg-muted"
         to={backTo}
         {...(backParams ? { params: backParams } : {})}
       >
@@ -44,7 +44,7 @@ export const PageHeader = ({
     </div>
     <div className="flex flex-wrap items-center gap-x-2">
       {status}
-      <h1 className="text-foreground text-2xl font-medium">{title}</h1>
+      <h1 className="text-2xl font-medium text-foreground">{title}</h1>
       {badge}
       {action === undefined ? null : <div className="ml-auto">{action}</div>}
     </div>

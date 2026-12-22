@@ -56,7 +56,7 @@ const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending:
   <Card className="w-full max-w-100">
     <CardHeader>
       <div className="flex items-center gap-2">
-        <WarningCircleIcon className="text-status-warning size-5 shrink-0" />
+        <WarningCircleIcon className="size-5 shrink-0 text-status-warning" />
         <h1 className="text-2xl font-medium">{CODE_EXPIRED}</h1>
       </div>
     </CardHeader>
@@ -80,7 +80,7 @@ const CodeField = ({
   <div className="flex flex-col gap-2">
     <CodeInput autoFocus invalid={problem !== undefined} onChange={onChange} value={code} />
     {problem === undefined ? null : (
-      <p className="text-destructive text-xs" role="alert">
+      <p className="text-xs text-destructive dark:text-error-strong" role="alert">
         {problem}
       </p>
     )}
@@ -102,7 +102,7 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <CodeField code={code} onChange={setCode} problem={problem} />
         {resent ? (
-          <output className="text-muted-foreground text-sm">A new code is on its way.</output>
+          <output className="text-sm text-muted-foreground">A new code is on its way.</output>
         ) : null}
         <Button disabled={pending || code.length !== 6} size="lg" type="submit">
           Continue

@@ -25,7 +25,7 @@ const nameOf = (item: Item) =>
   `${item.evaluation_name}${item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}`;
 
 const DurationChip = ({ time }: { time: string }) => (
-  <span className="bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
+  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
     <ClockIcon aria-hidden className="size-3.5" />
     {time}
   </span>
@@ -38,7 +38,7 @@ export const DesktopRow = ({ item }: { item: Item }) => {
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
-      className="hover:bg-muted-subtle focus-visible:bg-muted-subtle hidden h-16 items-center rounded-md px-2 text-sm md:flex"
+      className="hidden h-16 items-center rounded-md px-2 text-sm hover:bg-muted-subtle focus-visible:bg-muted-subtle md:flex"
     >
       <span className="w-10 px-2">
         <ExecutionStatus status={item.status} verdict={item.verdict} />
@@ -66,7 +66,7 @@ export const MobileRow = ({ item }: { item: Item }) => {
       <ExecutionStatus status={item.status} verdict={item.verdict} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="min-w-0 truncate text-sm font-medium">{nameOf(item)}</div>
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{result(item, ' passed')}</span>
           <AgentIcons kinds={agentKinds(item)} />
           {time === null ? null : (

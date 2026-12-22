@@ -75,7 +75,7 @@ export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
             <Icon aria-hidden className={iconClass} size={20} />
             <h1 className="text-2xl font-medium">{title}</h1>
           </div>
-          <p className="text-muted-foreground text-sm">{description}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
       </CardHeader>
     </Card>

@@ -57,7 +57,7 @@ const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
       <div className="flex items-center gap-3">
         <CheckMark check={check} trial={trial} />
         <span className="text-sm font-medium">{check.id}</span>
-        <span className="bg-muted flex items-center gap-1 rounded-md py-0.5 pr-2 pl-1.5 text-xs font-medium">
+        <span className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-2 pl-1.5 text-xs font-medium">
           {kind === 'Requirement' ? (
             <BracketsCurlyIcon className="size-3.5" />
           ) : (

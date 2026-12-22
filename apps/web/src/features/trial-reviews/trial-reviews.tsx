@@ -26,13 +26,13 @@ export const TrialReviews = ({
   status: ReviewStatus | undefined;
 }) => {
   if (reviews.length === 0) {
-    return <p className="text-muted-foreground p-2 text-sm">This trial has no reviews.</p>;
+    return <p className="p-2 text-sm text-muted-foreground">This trial has no reviews.</p>;
   }
   return (
     <ul aria-label="Reviews" className="flex flex-col gap-1 pl-2">
       <li
         aria-hidden="true"
-        className="text-muted-foreground hidden items-center gap-4 rounded-md px-3 py-2 text-xs font-medium md:flex"
+        className="hidden items-center gap-4 rounded-md px-3 py-2 text-xs font-medium text-muted-foreground md:flex"
       >
         <span className="flex w-55 shrink-0 items-center gap-2">
           <SparkleIcon className="size-3.5" />
