@@ -324,7 +324,13 @@ test(
                     verdict: 'fail',
                     observation: cliObservation,
                     explanation: 'Expected exit 0; recorded 1.',
-                    assertions: [{ verdict: 'fail', explanation: 'Expected exit 0; recorded 1.' }],
+                    assertions: [
+                      {
+                        verdict: 'fail',
+                        explanation: 'Expected exit 0; recorded 1.',
+                        description: 'exit code 0',
+                      },
+                    ],
                     trace_call_id: null,
                   },
                 ],
@@ -347,6 +353,7 @@ test(
                       {
                         verdict: 'pass',
                         explanation: 'Expected output to contain "REPORT_NOT_WRITTEN".',
+                        description: 'output contains "REPORT_NOT_WRITTEN"',
                       },
                     ],
                     trace_call_id: null,
@@ -378,6 +385,7 @@ test(
                       {
                         verdict: 'ungradable',
                         explanation: 'Tool success/error status was not captured.',
+                        description: 'tool call succeeds',
                       },
                     ],
                     trace_call_id: 'lookup-1',
@@ -401,8 +409,16 @@ test(
                 bytes: reportBytes.length,
                 sha256: reportSha256,
                 assertions: [
-                  { verdict: 'pass', explanation: 'File exists: expected true, recorded true.' },
-                  { verdict: 'pass', explanation: 'File nonempty: expected true, recorded true.' },
+                  {
+                    verdict: 'pass',
+                    explanation: 'File exists: expected true, recorded true.',
+                    description: '/workspace/outputs/report.json exists',
+                  },
+                  {
+                    verdict: 'pass',
+                    explanation: 'File nonempty: expected true, recorded true.',
+                    description: '/workspace/outputs/report.json is nonempty',
+                  },
                 ],
               },
               explanation:
