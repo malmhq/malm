@@ -49,5 +49,14 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
   await expect.poll(() => selected.allTextContents()).toStrictEqual(['API keys']);
   await page.reload();
   await expect.poll(() => selected.allTextContents()).toStrictEqual(['API keys']);
+  // On a phone the tabs are one scrolling row: the selected one is scrolled into it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${appOrigin}/settings/billing`);
+  await expect
+    .poll(async () => {
+      const box = await page.getByRole('tab', { name: 'Billing' }).boundingBox();
+      return box !== null && box.x >= 0 && box.x + box.width <= 390;
+    })
+    .toBe(true);
   await page.context().close();
 });

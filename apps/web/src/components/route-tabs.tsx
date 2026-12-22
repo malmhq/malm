@@ -14,6 +14,11 @@ interface RouteTab {
 
 const noParams = {};
 
+// The side tabs are one scrolling row on mobile, where the selected one can start off screen.
+const showTab = (tab: HTMLAnchorElement | null) => {
+  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};
+
 /** Tabs whose triggers are router links, drawn as Figma does: a secondary button for the selected tab, a ghost button for the others. The tab whose route the URL is on or under is selected. With `side`, a column on desktop and a sideways-scrolling row on mobile, in regular weight. */
 export const RouteTabs = ({
   tabs,
@@ -46,6 +51,7 @@ export const RouteTabs = ({
             )}
             key={label}
             params={params}
+            ref={side && selected ? showTab : null}
             role="tab"
             to={to}
           >
