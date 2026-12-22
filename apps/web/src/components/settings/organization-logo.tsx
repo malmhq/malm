@@ -10,7 +10,7 @@ export const organizationLogoUrl = (
     ? undefined
     : `${apiAddress}/v1/orgs/${organizationId}/logo?v=${encodeURIComponent(logo)}`;
 
-/** The uploaded logo, or the Malm mark, at the size the logo tiles draw it. */
+/** The uploaded logo, or the Malm mark, at the size the logo tiles and the navigation draw it. */
 export const OrganizationLogo = ({ url }: { url: string | undefined }) =>
   url === undefined ? (
     <MalmLogo variant="symbol" size={24} />

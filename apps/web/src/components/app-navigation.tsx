@@ -4,7 +4,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  MalmLogo,
   cn,
   useTheme,
 } from '@malmhq/design-system';
@@ -21,9 +20,11 @@ import { Link, useMatchRoute } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
+import { OrganizationLogo } from '#/components/settings/organization-logo';
 
 interface AppNavigationProps {
   organizationName: string | undefined;
+  logoUrl: string | undefined;
   userName: string | undefined;
   userEmail: string | undefined;
   onSignOut: () => void;
@@ -39,10 +40,13 @@ const stateClass = (selected: boolean) =>
     selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
   );
 
-const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
+const Brand = ({
+  organizationName,
+  logoUrl,
+}: Pick<AppNavigationProps, 'organizationName' | 'logoUrl'>) => (
   <div className="flex items-center gap-2">
     <span className="flex size-8 items-center justify-center">
-      <MalmLogo variant="symbol" size={24} />
+      <OrganizationLogo url={logoUrl} />
     </span>
     <span className="text-sm font-medium text-sidebar-foreground">{organizationName}</span>
   </div>
@@ -152,19 +156,19 @@ export const AppNavigation = (props: AppNavigationProps) => {
     <>
       <aside className="hidden w-63.75 shrink-0 flex-col md:flex">
         <div className="p-6">
-          <Brand organizationName={props.organizationName} />
+          <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
         </div>
         <Items onNavigate={close} />
         {account}
       </aside>
       <header className="flex items-center justify-between bg-background py-3 pr-2 pl-4 md:hidden">
-        <Brand organizationName={props.organizationName} />
+        <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
         {toggleButton}
       </header>
       {isOpen ? (
         <div className="fixed inset-0 z-50 flex flex-col bg-background md:hidden">
           <div className="flex h-14 items-center justify-between pr-2 pl-4">
-            <Brand organizationName={props.organizationName} />
+            <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
             {toggleButton}
           </div>
           <Items onNavigate={close} />

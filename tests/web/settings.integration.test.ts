@@ -95,13 +95,19 @@ test.skipIf(!dbUrl)('General renames and takes a logo; a member only reads it', 
     mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
   });
-  // The identity tile and the logo row.
-  await expect.poll(() => page.locator('img[crossorigin]').count()).toBe(2);
+  // The identity tile, the logo row, the sidebar and the (hidden) phone bar, without a reload.
+  await expect.poll(() => page.locator('img[crossorigin]').count()).toBe(4);
+  expect(await page.locator('aside img[crossorigin]').isVisible()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.locator('img[crossorigin]:visible').count()).toBe(3);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  // The full-screen menu draws the bar again.
+  await expect.poll(() => page.locator('img[crossorigin]').count()).toBe(5);
   await page.context().close();
   const member = await stack.signedInPage(browser, await stack.addMember(owner.organizationId));
   await member.goto(`${appOrigin}/settings`);
   await expect.poll(() => member.getByText('View only').count()).toBe(1);
-  await expect.poll(() => member.locator('img[crossorigin]').count()).toBe(2);
+  await expect.poll(() => member.locator('img[crossorigin]').count()).toBe(4);
   expect({
     inputs: await member.getByRole('textbox').count(),
     upload: await member.getByRole('button', { name: 'Upload' }).count(),
