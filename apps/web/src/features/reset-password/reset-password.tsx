@@ -57,6 +57,7 @@ const useResetPassword = () => {
         setError('The passwords do not match.');
         return;
       }
+      setError(undefined);
       setPending(true);
       const result = await authClient
         .resetPassword({ newPassword, token })
