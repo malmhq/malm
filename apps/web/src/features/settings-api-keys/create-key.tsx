@@ -7,7 +7,6 @@ import { useCallback, useState } from 'react';
 import { HeaderChip } from '#/components/page-header';
 import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { SettingsField } from '#/components/settings/settings-field';
-import { OnCardFill } from '#/components/settings/settings-group';
 import type { useApiKeys } from '#/features/settings-api-keys/api-keys';
 import { errorMessage } from '#/lib/error-message';
 import { formText } from '#/lib/format';
@@ -93,12 +92,10 @@ const CopyKeyDialog = ({
           <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">
             {secret}
           </span>
-          <OnCardFill>
-            <Button variant="ghost" size="sm" onClick={copy}>
-              <CopyIcon aria-hidden />
-              Copy
-            </Button>
-          </OnCardFill>
+          <Button variant="surface" size="sm" onClick={copy}>
+            <CopyIcon aria-hidden />
+            Copy
+          </Button>
         </div>
         <HeaderChip icon={<LockKeyIcon aria-hidden />}>Shown once</HeaderChip>
       </div>
