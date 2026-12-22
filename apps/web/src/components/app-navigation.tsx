@@ -1,14 +1,14 @@
-import { Button, MalmLogo } from '@malmhq/design-system';
 import {
-  FlaskIcon,
-  ListIcon,
-  MoonIcon,
-  PlayIcon,
-  SignOutIcon,
-  SunIcon,
-  XIcon,
-} from '@phosphor-icons/react';
-import { Link } from '@tanstack/react-router';
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  MalmLogo,
+  cn,
+} from '@malmhq/design-system';
+import { FlaskIcon, ListIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react';
+import { Link, useMatchRoute } from '@tanstack/react-router';
 // eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
 import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
@@ -17,17 +17,12 @@ import { InitialsAvatar } from '#/components/initials-avatar';
 
 interface AppNavigationProps {
   organizationName: string | undefined;
+  userName: string | undefined;
   userEmail: string | undefined;
   onSignOut: () => void;
 }
 
 const itemClass = 'flex h-8 items-center gap-2 rounded-md px-3 text-sm';
-
-const activeProps = {
-  className: 'bg-primary font-medium text-primary-foreground',
-};
-
-const inactiveProps = { className: 'text-sidebar-foreground' };
 
 const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
   <div className="flex items-center gap-2">
@@ -38,56 +33,69 @@ const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'
   </div>
 );
 
-const items = [
-  { to: '/evaluations', label: 'Evaluations', Icon: FlaskIcon },
-  { to: '/executions', label: 'Executions', Icon: PlayIcon },
-] as const;
-
 // Members and Settings are not built yet, so they have no item here.
-const Items = ({ onNavigate }: { onNavigate: () => void }) => (
-  <nav aria-label="Main" className="flex flex-col gap-1 p-4">
-    {items.map(({ to, label, Icon }) => (
+const Items = ({ onNavigate }: { onNavigate: () => void }) => {
+  const matchRoute = useMatchRoute();
+  // The executions list and everything under it is a tab of Evaluations.
+  const selected = ['/evaluations', '/executions'].some(
+    (to) => matchRoute({ to, fuzzy: true }) !== false,
+  );
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-1 p-4">
       <Link
-        key={to}
-        to={to}
+        to="/evaluations"
         onClick={onNavigate}
-        className={itemClass}
-        activeProps={activeProps}
-        inactiveProps={inactiveProps}
+        aria-current={selected ? 'page' : undefined}
+        className={cn(
+          itemClass,
+          selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
+        )}
       >
-        <Icon size={16} />
-        {label}
+        <FlaskIcon size={16} />
+        Evaluations
       </Link>
-    ))}
-  </nav>
-);
+    </nav>
+  );
+};
 
-const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' | 'onSignOut'>) => {
+type AccountProps = Pick<AppNavigationProps, 'userName' | 'userEmail' | 'onSignOut'>;
+
+// Figma draws only the avatar and name; the email, theme and sign out are in the menu behind them.
+const Account = ({ userName, userEmail, onSignOut }: AccountProps) => {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const switchTheme = useCallback(() => {
     setTheme(isDark ? 'light' : 'dark');
   }, [isDark, setTheme]);
+  // Accounts made with an emailed code have no name.
+  const shownName = userName === undefined || userName.trim() === '' ? userEmail : userName;
   return (
-    <div className="mt-auto p-4">
-      <div className="flex items-center gap-2 p-2">
-        <InitialsAvatar
-          email={userEmail}
-          className="bg-muted text-sm! font-normal! text-muted-foreground"
-        />
-        <span className="min-w-0 flex-1 truncate text-sm text-sidebar-foreground">{userEmail}</span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          onClick={switchTheme}
-        >
-          {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Sign out" onClick={onSignOut}>
-          <SignOutIcon size={16} />
-        </Button>
-      </div>
+    <div className="mt-auto flex flex-col p-4">
+      <DropdownMenu>
+        <DropdownMenuTrigger>
+          <div className="flex items-center gap-2 p-2 text-left">
+            <InitialsAvatar
+              email={userEmail}
+              name={userName}
+              className="bg-muted text-sm! font-normal! text-muted-foreground"
+            />
+            <span className="min-w-0 flex-1 truncate text-sm text-sidebar-foreground">
+              {shownName}
+            </span>
+          </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start">
+          <p className="px-2 py-1.5 text-sm text-muted-foreground">{userEmail}</p>
+          <DropdownMenuItem onSelect={switchTheme}>
+            {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+            {isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSignOut}>
+            <SignOutIcon size={16} />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 };
@@ -112,6 +120,9 @@ export const AppNavigation = (props: AppNavigationProps) => {
       {isOpen ? <XIcon size={16} /> : <ListIcon size={16} />}
     </Button>
   );
+  const account = (
+    <Account userName={props.userName} userEmail={props.userEmail} onSignOut={props.onSignOut} />
+  );
   return (
     <>
       <aside className="hidden w-63.75 shrink-0 flex-col md:flex">
@@ -119,7 +130,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
           <Brand organizationName={props.organizationName} />
         </div>
         <Items onNavigate={close} />
-        <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
+        {account}
       </aside>
       <header className="flex items-center justify-between bg-background py-3 pr-2 pl-4 md:hidden">
         <Brand organizationName={props.organizationName} />
@@ -132,7 +143,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
             {toggleButton}
           </div>
           <Items onNavigate={close} />
-          <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
+          {account}
         </div>
       ) : null}
     </>

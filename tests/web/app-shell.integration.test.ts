@@ -37,9 +37,25 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   await expect.poll(() => navigation.getByText('Settings').count()).toBe(0);
   await expect.poll(() => navigation.getByText('Members').count()).toBe(0);
   const organization = page.getByText(member.organizationName, { exact: true });
-  await expect.poll(() => organization.filter({ visible: true }).count()).toBe(1);
-  await expect.poll(() => page.getByText(member.email, { exact: true }).count()).toBe(1);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // The fixture names the user like the organization: once in the brand, once in the footer.
+  await expect.poll(() => organization.filter({ visible: true }).count()).toBe(2);
+  // The footer shows only who is signed in; email, theme and sign out are in its menu.
+  expect(await page.getByRole('button', { name: 'Sign out' }).count()).toBe(0);
+  await page.locator('aside button[aria-haspopup="menu"]').click();
+  const menu = page.getByRole('menu');
+  await expect.poll(() => menu.getByText(member.email, { exact: true }).count()).toBe(1);
+  await menu.getByRole('menuitem', { name: 'Switch to dark theme' }).click();
+  await expect.poll(() => page.locator('html.dark').count()).toBe(1);
+  // The choice is kept across a reload, and can be switched back.
+  await page.reload();
+  await expect.poll(() => page.locator('html.dark').count()).toBe(1);
+  await page.locator('aside button[aria-haspopup="menu"]').click();
+  await page.getByRole('menuitem', { name: 'Switch to light theme' }).click();
+  await expect.poll(() => page.locator('html.dark').count()).toBe(0);
+  // Let the closing menu leave before reopening it.
+  await expect.poll(() => menu.count()).toBe(0);
+  await page.locator('aside button[aria-haspopup="menu"]').click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.waitForURL(`${appOrigin}/sign-in`);
   // The session is gone: the app sends the visitor back to sign-in.
   await page.goto(`${appOrigin}/evaluations`);
