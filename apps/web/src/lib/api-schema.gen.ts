@@ -2618,6 +2618,7 @@ export interface paths {
                     scenario?: string;
                     created_after?: string;
                     created_before?: string;
+                    passRate?: string;
                 };
                 header?: never;
                 path: {
@@ -5167,7 +5168,6 @@ export interface components {
             visibility: "private" | "public";
             copy_state: ("pending" | "copied" | "failed") | null;
         };
-        /** @description Evaluation result artifact for agents, websites and reviewed publication. Raw evidence, credentials and machine-local paths are excluded. */
         executionResultsResponseInput: {
             /** @constant */
             schema_version: "0.4.0";
@@ -5491,6 +5491,68 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    checks?: {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "requirement" | "expectation";
+                        description: string | null;
+                        /** @enum {string} */
+                        verdict: "passed" | "failed" | "ungradable" | "pending";
+                        explanation: string | null;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                        };
+                    }[];
+                    facts?: {
+                        input_tokens: number | null;
+                        cached_tokens: number | null;
+                        cache_write_tokens: number | null;
+                        output_tokens: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                        cost_usd: number | null;
+                        price: {
+                            model: string;
+                            input_usd_per_mtok: number;
+                            cached_input_usd_per_mtok: number | null;
+                            cache_write_usd_per_mtok: number | null;
+                            cache_write_1h_usd_per_mtok: number | null;
+                            output_usd_per_mtok: number;
+                            long_context: {
+                                above_input_tokens: number;
+                                input_usd_per_mtok: number;
+                                cached_input_usd_per_mtok: number | null;
+                                cache_write_usd_per_mtok: number | null;
+                                cache_write_1h_usd_per_mtok: number | null;
+                                output_usd_per_mtok: number;
+                            } | null;
+                            /** Format: uri */
+                            source_url: string;
+                            /** Format: date */
+                            checked_on: string;
+                        }[] | null;
+                    };
+                    medians?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
             };
             /** @constant */
@@ -6595,6 +6657,7 @@ export interface components {
                 trials_done: number;
                 trials_passed: number | null;
                 duration_ms: number | null;
+                p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;
         };
@@ -7692,7 +7755,6 @@ export interface components {
             visibility: "private" | "public";
             copy_state: ("pending" | "copied" | "failed") | null;
         };
-        /** @description Evaluation result artifact for agents, websites and reviewed publication. Raw evidence, credentials and machine-local paths are excluded. */
         executionResultsResponse: {
             /** @constant */
             schema_version: "0.4.0";
@@ -8016,6 +8078,68 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    checks?: {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "requirement" | "expectation";
+                        description: string | null;
+                        /** @enum {string} */
+                        verdict: "passed" | "failed" | "ungradable" | "pending";
+                        explanation: string | null;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                        };
+                    }[];
+                    facts?: {
+                        input_tokens: number | null;
+                        cached_tokens: number | null;
+                        cache_write_tokens: number | null;
+                        output_tokens: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                        cost_usd: number | null;
+                        price: {
+                            model: string;
+                            input_usd_per_mtok: number;
+                            cached_input_usd_per_mtok: number | null;
+                            cache_write_usd_per_mtok: number | null;
+                            cache_write_1h_usd_per_mtok: number | null;
+                            output_usd_per_mtok: number;
+                            long_context: {
+                                above_input_tokens: number;
+                                input_usd_per_mtok: number;
+                                cached_input_usd_per_mtok: number | null;
+                                cache_write_usd_per_mtok: number | null;
+                                cache_write_1h_usd_per_mtok: number | null;
+                                output_usd_per_mtok: number;
+                            } | null;
+                            /** Format: uri */
+                            source_url: string;
+                            /** Format: date */
+                            checked_on: string;
+                        }[] | null;
+                    };
+                    medians?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
             };
             /** @constant */
@@ -9120,6 +9244,7 @@ export interface components {
                 trials_done: number;
                 trials_passed: number | null;
                 duration_ms: number | null;
+                p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;
         };

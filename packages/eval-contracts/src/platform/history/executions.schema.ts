@@ -22,6 +22,11 @@ export const executionListQuerySchema = evaluationListQuerySchema
     scenario: z.string().min(1).max(120).optional(),
     created_after: z.iso.datetime({ precision: 3 }).optional(),
     created_before: z.iso.datetime({ precision: 3 }).optional(),
+    /** Passed out of all trials, as an operator and a number from 0 to 1, for example `<0.8`. */
+    passRate: z
+      .string()
+      .regex(/^(?:<|<=|>|>=)(?:0(?:\.\d+)?|1(?:\.0+)?)$/u)
+      .optional(),
   })
   .superRefine((value, context) => {
     if (!value.cursor) {
@@ -69,6 +74,8 @@ export const executionListItemSchema = z
     trials_passed: z.number().int().nonnegative().nullable(),
     /** From the first trial start to the last release; null until the execution is released. */
     duration_ms: z.number().int().nonnegative().nullable(),
+    /** Median of the known trial durations; null when none is known. */
+    p50_duration_ms: z.number().nonnegative().nullable().optional(),
   })
   .strict();
 export const executionListSchema = z
