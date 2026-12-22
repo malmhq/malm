@@ -26,7 +26,7 @@ const Line = ({
   children: React.ReactNode;
 }) => (
   <p className={`flex items-start gap-2 text-sm ${muted ? 'text-muted-foreground' : ''}`}>
-    <span className="flex h-5 items-center [&>svg]:size-3.5">{icon}</span>
+    <span className="flex h-5 shrink-0 items-center [&>svg]:size-3.5">{icon}</span>
     <span className="min-w-0 flex-1">{children}</span>
   </p>
 );
@@ -71,7 +71,7 @@ const Graded = ({ command, evidence, assertions, repetitions }: Details) => (
     {command === undefined ? null : (
       <p className="flex flex-wrap items-center gap-x-2">
         <span className="flex min-w-0 items-start gap-2">
-          <span className="flex h-5 items-center">
+          <span className="flex h-5 shrink-0 items-center">
             <TreeStructureIcon aria-hidden className="size-4" />
           </span>
           <span className="min-w-0 font-mono text-sm wrap-anywhere">{command}</span>
@@ -95,7 +95,9 @@ const Graded = ({ command, evidence, assertions, repetitions }: Details) => (
     )}
     {assertions.map(({ description, verdict }) => (
       <p key={description} className="flex items-start gap-2 font-mono text-sm">
-        <span className="flex h-5 items-center [&>svg]:size-4">{assertionMarks[verdict]}</span>
+        <span className="flex h-5 shrink-0 items-center [&>svg]:size-4">
+          {assertionMarks[verdict]}
+        </span>
         <span className="sr-only">{verdict}:</span>
         <span className="min-w-0 flex-1 wrap-anywhere">{description}</span>
       </p>

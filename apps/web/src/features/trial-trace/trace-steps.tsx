@@ -13,7 +13,10 @@ type Text = NonNullable<
 const Message = ({ text }: { text: Text }) => (
   <>
     {text.kind === 'markdown' ? (
-      <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
+      // The renderer takes its colour from around it.
+      <div className="w-full text-muted-foreground">
+        <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
+      </div>
     ) : (
       <p className="text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground">
         {text.value}
