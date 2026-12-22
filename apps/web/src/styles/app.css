@@ -104,11 +104,19 @@
 /* Figma values the Tailwind scale lacks, named after their role. */
 @theme {
   --radius-value-pill: 3px;
+  --radius-inset: 10px;
 }
 
 @theme {
   --text-code: 32px;
   --text-code--line-height: 48px;
+}
+
+/* Figma draws the light desktop panel #fafaf5; the sticky bars inside it follow. */
+@media (min-width: 48rem) {
+  :root:not(.dark) .app-panel {
+    --background: oklch(98.372% 0.0066 106.52);
+  }
 }
 
 /* Figma has no scrollbar strip; the design system reserves one. */
