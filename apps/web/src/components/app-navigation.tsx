@@ -72,7 +72,8 @@ const Items = ({ onNavigate }: { onNavigate: () => void }) => {
         to="/settings"
         onClick={onNavigate}
         aria-current={settings ? 'page' : undefined}
-        className={stateClass(settings)}
+        // Figma's Settings frames draw the selected item in regular weight.
+        className={cn(stateClass(settings), 'font-normal')}
       >
         <GearIcon size={16} />
         Settings

@@ -1,12 +1,11 @@
-import { LockSimpleIcon } from '@phosphor-icons/react';
+import { LockKeyIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
+
+import { HeaderChip } from '#/components/page-header';
 
 /** The mark a member sees where an admin has a group's action. */
 export const ViewOnlyChip = () => (
-  <span className="flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-2 pl-1.5 text-xs font-medium text-secondary-foreground">
-    <LockSimpleIcon aria-hidden className="size-3.5" />
-    View only
-  </span>
+  <HeaderChip icon={<LockKeyIcon aria-hidden />}>View only</HeaderChip>
 );
 
 /** A titled block of a tab: an optional action or chip beside the title, then usually a card. */
