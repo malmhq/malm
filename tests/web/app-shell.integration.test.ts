@@ -34,7 +34,7 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   await expect.poll(() => page.getByRole('heading', { name: 'Evaluations' }).count()).toBe(1);
   const navigation = page.getByRole('navigation', { name: 'Main' });
   await expect.poll(() => navigation.getByText('Evaluations').count()).toBe(1);
-  await expect.poll(() => navigation.getByText('Settings').count()).toBe(0);
+  await expect.poll(() => navigation.getByText('Settings').count()).toBe(1);
   await expect.poll(() => navigation.getByText('Members').count()).toBe(0);
   const organization = page.getByText(member.organizationName, { exact: true });
   // The fixture names the user like the organization: once in the brand, once in the footer.

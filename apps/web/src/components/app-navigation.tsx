@@ -7,7 +7,15 @@ import {
   MalmLogo,
   cn,
 } from '@malmhq/design-system';
-import { FlaskIcon, ListIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react';
+import {
+  FlaskIcon,
+  GearIcon,
+  ListIcon,
+  MoonIcon,
+  SignOutIcon,
+  SunIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 // eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
 import { useTheme } from 'next-themes';
@@ -24,6 +32,12 @@ interface AppNavigationProps {
 
 const itemClass = 'flex h-8 items-center gap-2 rounded-md px-3 text-sm';
 
+const stateClass = (selected: boolean) =>
+  cn(
+    itemClass,
+    selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
+  );
+
 const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
   <div className="flex items-center gap-2">
     <span className="flex size-8 items-center justify-center">
@@ -33,26 +47,35 @@ const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'
   </div>
 );
 
-// Members and Settings are not built yet, so they have no item here.
 const Items = ({ onNavigate }: { onNavigate: () => void }) => {
   const matchRoute = useMatchRoute();
+  const isUnder = (to: '/evaluations' | '/executions' | '/settings') =>
+    matchRoute({ to, fuzzy: true }) !== false;
   // The executions list and everything under it is a tab of Evaluations.
-  const selected = ['/evaluations', '/executions'].some(
-    (to) => matchRoute({ to, fuzzy: true }) !== false,
-  );
+  const evaluations = isUnder('/evaluations') || isUnder('/executions');
+  const settings = isUnder('/settings');
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-4">
       <Link
         to="/evaluations"
         onClick={onNavigate}
-        aria-current={selected ? 'page' : undefined}
-        className={cn(
-          itemClass,
-          selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
-        )}
+        aria-current={evaluations ? 'page' : undefined}
+        className={stateClass(evaluations)}
       >
         <FlaskIcon size={16} />
         Evaluations
+      </Link>
+      <p className="mt-4 flex h-8 items-center px-3 text-xs font-medium text-muted-foreground">
+        Organization
+      </p>
+      <Link
+        to="/settings"
+        onClick={onNavigate}
+        aria-current={settings ? 'page' : undefined}
+        className={stateClass(settings)}
+      >
+        <GearIcon size={16} />
+        Settings
       </Link>
     </nav>
   );
