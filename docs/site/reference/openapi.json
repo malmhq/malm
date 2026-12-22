@@ -680,11 +680,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "rejected": {
+            "type": "boolean"
           }
         },
         "required": [
           "selection",
-          "providers"
+          "providers",
+          "rejected"
         ],
         "additionalProperties": false
       },
@@ -15377,11 +15381,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "rejected": {
+            "type": "boolean"
           }
         },
         "required": [
           "selection",
-          "providers"
+          "providers",
+          "rejected"
         ],
         "additionalProperties": false
       },

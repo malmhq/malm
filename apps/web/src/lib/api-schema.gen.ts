@@ -3040,6 +3040,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelectInput: {
             provider: string;
@@ -6582,6 +6583,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelect: {
             provider: string;
