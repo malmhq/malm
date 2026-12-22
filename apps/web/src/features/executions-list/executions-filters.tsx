@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 import type { z } from 'zod';
-import { TimeRangeSelect } from '#/components/executions/time-range-select';
+import { FilledSelect } from '#/components/ui/filled-select';
 import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
@@ -141,7 +141,7 @@ export const ExecutionsFilters = () => {
         </div>
         {empty ? <Hints /> : null}
       </form>
-      <TimeRangeSelect
+      <FilledSelect
         ariaLabel="Time range"
         value={rangeOf(search.created_after)}
         onValueChange={changeRange}
