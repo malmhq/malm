@@ -532,6 +532,12 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @tanstack/store | 0.11.3 | MIT |
 | pnpm workspace | @tanstack/table-core | 9.2.4 | MIT |
 | pnpm workspace | @types/chai | 5.2.3 | MIT |
+| pnpm workspace | @types/d3-color | 3.1.3 | MIT |
+| pnpm workspace | @types/d3-drag | 3.0.7 | MIT |
+| pnpm workspace | @types/d3-interpolate | 3.0.4 | MIT |
+| pnpm workspace | @types/d3-selection | 3.0.14 | MIT |
+| pnpm workspace | @types/d3-transition | 3.0.9 | MIT |
+| pnpm workspace | @types/d3-zoom | 3.0.9 | MIT |
 | pnpm workspace | @types/debug | 4.1.13 | MIT |
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.11 | MIT |
@@ -555,6 +561,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @vitest/istanbul-lib-report | 2.1.1 | MIT |
 | pnpm workspace | @vitest/mocker | 5.1.2 | MIT |
 | pnpm workspace | @vitest/spy | 5.1.2 | MIT |
+| pnpm workspace | @xyflow/react | 12.12.1 | MIT |
+| pnpm workspace | @xyflow/system | 0.0.84 | MIT |
 | pnpm workspace | abstract-logging | 2.0.1 | MIT |
 | pnpm workspace | agent-base | 6.0.2 | MIT |
 | pnpm workspace | ajv | 8.20.0 | MIT |
@@ -591,6 +599,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | chromium-bidi | 157.0.8090-0 | Apache-2.0 |
 | pnpm workspace | cjs-module-lexer | 2.3.0 | MIT |
 | pnpm workspace | class-variance-authority | 0.7.1 | Apache-2.0 |
+| pnpm workspace | classcat | 5.0.5 | MIT |
 | pnpm workspace | cliui | 8.0.1 | ISC |
 | pnpm workspace | cliui | 9.0.1 | ISC |
 | pnpm workspace | clsx | 2.1.1 | MIT |
@@ -603,6 +612,15 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | cookie | 2.0.1 | MIT |
 | pnpm workspace | cookie-es | 3.1.1 | MIT |
 | pnpm workspace | csstype | 3.2.4 | MIT |
+| pnpm workspace | d3-color | 3.1.1 | ISC |
+| pnpm workspace | d3-dispatch | 3.0.2 | ISC |
+| pnpm workspace | d3-drag | 3.0.1 | ISC |
+| pnpm workspace | d3-ease | 3.0.2 | BSD-3-Clause |
+| pnpm workspace | d3-interpolate | 3.0.2 | ISC |
+| pnpm workspace | d3-selection | 3.0.1 | ISC |
+| pnpm workspace | d3-timer | 3.0.2 | ISC |
+| pnpm workspace | d3-transition | 3.0.2 | ISC |
+| pnpm workspace | d3-zoom | 3.0.1 | ISC |
 | pnpm workspace | debug | 4.4.3 | MIT |
 | pnpm workspace | decode-named-character-reference | 1.3.0 | MIT |
 | pnpm workspace | defu | 6.1.7 | MIT |
@@ -916,6 +934,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | yargs-parser | 22.0.0 | ISC |
 | pnpm workspace | zod | 4.6.7 | MIT |
 | pnpm workspace | zrender | 6.0.0 | BSD-3-Clause |
+| pnpm workspace | zustand | 4.5.7 | MIT |
 | pnpm workspace | zwitch | 2.0.4 | MIT |
 | python | dockerfile-parse | 2.0.1 | BSD-3-Clause |
 | python | e2b | 2.67.1 | MIT |
