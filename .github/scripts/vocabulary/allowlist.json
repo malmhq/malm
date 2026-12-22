@@ -576,6 +576,19 @@
   "apps/web/src/features/execution-detail/grid.ts": {
     "coding-agent": 7
   },
+  "apps/web/src/features/trial-detail/overview.tsx": {
+    "judge": 3
+  },
+  "apps/web/src/features/trial-detail/trial-header.tsx": {
+    "coding-agent": 3
+  },
+  "apps/web/src/features/trial-reviews/trial-reviews.tsx": {
+    "judge": 10,
+    "judge-type": 4
+  },
+  "apps/web/src/routes/_authenticated/executions/$execution/trials/$trial.reviews.tsx": {
+    "judge": 2
+  },
   "apps/web/src/routes/_authenticated/executions/$execution/trials/$trial.trace.tsx": {
     "coding-agent": 1
   },
