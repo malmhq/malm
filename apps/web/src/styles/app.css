@@ -99,6 +99,9 @@
 @theme {
   --text-logo: 26.37px;
   --leading-logo: 1.213;
+  /* The wordmark is SF Pro in Figma, not the app's Inter. */
+  --font-wordmark: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;
+  --font-weight-logo: 590;
 }
 
 /* Figma values the Tailwind scale lacks, named after their role. */
