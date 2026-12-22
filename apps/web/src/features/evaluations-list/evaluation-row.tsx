@@ -11,36 +11,44 @@ const evaluationParams = (evaluation: string) => ({ evaluation });
 
 const agentKinds = (evaluation: Evaluation) => evaluation.agents.map((agent) => agent.kind);
 
-/** One evaluation: name, scenario count, agents and its last execution. */
-export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => (
-  <li>
-    <Link
-      className="hover:bg-muted-subtle flex flex-col gap-1 rounded-md px-3 py-3 md:h-16 md:flex-row md:items-center md:gap-0 md:px-2 md:py-0"
-      params={evaluationParams(evaluation.id)}
-      to="/evaluations/$evaluation"
-    >
-      <span className="text-sm md:flex-1 md:px-2">{evaluation.name}</span>
-      <span className="text-muted-foreground md:text-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:contents md:text-sm">
-        <span className="md:w-30 md:px-2">
-          {evaluation.scenario_count} {evaluation.scenario_count === 1 ? 'scenario' : 'scenarios'}
+/** One evaluation: name, scenario count, agents and its last execution. A table row on desktop, a stacked card on mobile. */
+export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {
+  const lastStatus = evaluation.last_execution_status;
+  const executed = evaluation.last_executed_at !== null && lastStatus !== null;
+  return (
+    <li>
+      <Link
+        className="hover:bg-muted-subtle flex items-center gap-3 rounded-md px-2 py-3 md:h-16 md:gap-0 md:py-0"
+        params={evaluationParams(evaluation.id)}
+        to="/evaluations/$evaluation"
+      >
+        {executed ? (
+          <span className="md:order-4 md:ml-2">
+            <ExecutionStatus status={lastStatus} verdict={evaluation.last_execution_verdict} />
+          </span>
+        ) : null}
+        <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
+          <span className="text-sm font-medium md:order-1 md:flex-1 md:p-2 md:font-normal">
+            {evaluation.name}
+          </span>
+          <span className="text-muted-foreground md:text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:contents md:text-sm">
+            <span className="md:order-2 md:w-30 md:p-2">
+              {evaluation.scenario_count}{' '}
+              {evaluation.scenario_count === 1 ? 'scenario' : 'scenarios'}
+            </span>
+            <span className="md:order-3 md:w-26 md:px-2">
+              <AgentIcons kinds={agentKinds(evaluation)} />
+            </span>
+            <span
+              className={executed ? 'md:order-5 md:w-60.5 md:pl-2' : 'md:order-5 md:w-68 md:px-2'}
+            >
+              {evaluation.last_executed_at === null
+                ? 'Never run'
+                : `Last executed ${formatDate(evaluation.last_executed_at)}`}
+            </span>
+          </span>
         </span>
-        <span className="md:w-26 md:px-2">
-          <AgentIcons kinds={agentKinds(evaluation)} />
-        </span>
-        <span className="flex items-center gap-2 md:w-68 md:px-2">
-          {evaluation.last_executed_at === null || evaluation.last_execution_status === null ? (
-            'Never run'
-          ) : (
-            <>
-              <ExecutionStatus
-                status={evaluation.last_execution_status}
-                verdict={evaluation.last_execution_verdict}
-              />
-              Last executed {formatDate(evaluation.last_executed_at)}
-            </>
-          )}
-        </span>
-      </span>
-    </Link>
-  </li>
-);
+      </Link>
+    </li>
+  );
+};
