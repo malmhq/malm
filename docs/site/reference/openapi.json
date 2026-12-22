@@ -500,8 +500,7 @@
             "type": "string",
             "enum": [
               "opencode-go-plan",
-              "chatgpt-plan",
-              "claude-plan"
+              "chatgpt-plan"
             ]
           }
         },
@@ -15292,8 +15291,7 @@
             "type": "string",
             "enum": [
               "opencode-go-plan",
-              "chatgpt-plan",
-              "claude-plan"
+              "chatgpt-plan"
             ]
           }
         },
