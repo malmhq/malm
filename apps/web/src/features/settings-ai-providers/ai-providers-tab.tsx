@@ -114,7 +114,8 @@ const useDisconnect = (onSettled: () => void) => {
   return useMutation({
     mutationFn: async (credentials: Secret[]) => {
       const client = createFetchApiClient(apiAddress);
-      await Promise.all(
+      // Every removal ends before the list is read again, so the row shows what is left.
+      const results = await Promise.allSettled(
         credentials.map(async ({ id, revision }) => {
           const { error } = await client.DELETE('/v1/orgs/{orgId}/secrets/{secretId}', {
             params: { path: { orgId: organizationId, secretId: id } },
@@ -125,6 +126,10 @@ const useDisconnect = (onSettled: () => void) => {
           }
         }),
       );
+      const failed = results.find(({ status }) => status === 'rejected');
+      if (failed?.status === 'rejected') {
+        throw failed.reason;
+      }
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({

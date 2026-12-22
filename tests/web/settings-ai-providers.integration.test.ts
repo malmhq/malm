@@ -75,8 +75,26 @@ test.skipIf(!dbUrl)(
     await expect.poll(() => member.getByText('Claude', { exact: true }).count()).toBe(1);
     expect(await member.getByRole('button', { name: /^(?:Connect|Disconnect)$/u }).count()).toBe(0);
 
-    await admin.getByRole('button', { name: 'Disconnect' }).click();
-    await admin.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+    // One of the two removals fails: the provider still shows as connected.
+    let failed = false;
+    await admin.route('**/secrets/*', async (route) => {
+      if (route.request().method() === 'DELETE' && !failed) {
+        failed = true;
+        await route.abort();
+        return;
+      }
+      await route.continue();
+    });
+    const disconnect = async () => {
+      await admin.getByRole('button', { name: 'Disconnect' }).click();
+      await admin.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+    };
+    await disconnect();
+    await expect.poll(() => admin.getByRole('alert').count()).toBe(1);
+    expect(await connect.count()).toBe(3);
+    expect(await admin.getByText(/^Connected [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
+
+    await disconnect();
     await expect.poll(() => connect.count()).toBe(4);
     await admin.context().close();
     await member.context().close();
