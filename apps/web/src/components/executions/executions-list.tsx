@@ -111,19 +111,15 @@ const ExecutionGroups = ({
       <section key={label} className="flex flex-col gap-1">
         {label === '' || (index === 0 && label === after) ? null : (
           <h2
-            className={`text-muted-foreground pb-1 text-xs max-md:pt-3 max-md:pl-2 md:pl-4 md:font-medium ${index === 0 && after === undefined ? 'md:pt-1' : 'md:pt-4'}`}
+            className={`text-muted-foreground pt-3 pb-1 pl-2 text-xs md:pl-4 md:font-medium ${index === 0 && after === undefined ? 'md:pt-1' : 'md:pt-4'}`}
           >
             {label}
           </h2>
         )}
         {rows.map((item) => (
           <Fragment key={item.id}>
-            <div className="max-md:hidden">
-              <DesktopRow item={item} />
-            </div>
-            <div className="md:hidden">
-              <MobileRow item={item} />
-            </div>
+            <DesktopRow item={item} />
+            <MobileRow item={item} />
           </Fragment>
         ))}
       </section>

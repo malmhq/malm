@@ -38,7 +38,7 @@ export const DesktopRow = ({ item }: { item: Item }) => {
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
-      className="hover:bg-muted-subtle focus-visible:bg-muted-subtle flex h-16 items-center rounded-md px-2 text-sm"
+      className="hover:bg-muted-subtle focus-visible:bg-muted-subtle hidden h-16 items-center rounded-md px-2 text-sm md:flex"
     >
       <span className="w-10 px-2">
         <ExecutionStatus status={item.status} verdict={item.verdict} />
@@ -61,7 +61,7 @@ export const MobileRow = ({ item }: { item: Item }) => {
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
-      className="flex items-center gap-3 rounded-md px-2 py-3"
+      className="flex items-center gap-3 rounded-md px-2 py-3 md:hidden"
     >
       <ExecutionStatus status={item.status} verdict={item.verdict} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">

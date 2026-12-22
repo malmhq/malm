@@ -105,7 +105,7 @@ const hints = ['agent:codex', 'scenario:login'];
 
 /** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
 const Hints = () => (
-  <span className="-ml-3 flex items-center gap-1 pr-3">
+  <span className="-ml-3 hidden items-center gap-1 pr-3 md:flex">
     <span className="text-muted-foreground pointer-events-none text-sm">, e.g.</span>
     {hints.map((hint) => (
       <Badge key={hint} variant="secondary">
@@ -121,16 +121,16 @@ export const ExecutionsFilters = () => {
   const empty = query === '';
 
   return (
-    <search className="items-center gap-2 max-md:flex md:contents">
+    <search className="flex items-center gap-2 md:contents">
       <form
         key={query}
         className="bg-muted-subtle flex flex-1 items-center rounded-md"
         onSubmit={submit}
       >
-        <div className={empty ? 'max-md:flex-1 md:flex-none' : 'flex-1'}>
+        <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>
           <CommandInput
             aria-label="Search or filter"
-            className={empty ? 'max-md:w-full md:w-24.5' : 'w-full'}
+            className={empty ? 'w-full md:w-24.5' : 'w-full'}
             defaultValue={query}
             name="query"
             placeholder="Search or filter"
@@ -138,11 +138,7 @@ export const ExecutionsFilters = () => {
             variant="plain"
           />
         </div>
-        {empty ? (
-          <div className="max-md:hidden">
-            <Hints />
-          </div>
-        ) : null}
+        {empty ? <Hints /> : null}
       </form>
       <OptionSelect
         ariaLabel="Time range"
