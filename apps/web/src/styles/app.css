@@ -110,3 +110,10 @@
   --text-code: 32px;
   --text-code--line-height: 48px;
 }
+
+/* Figma has no scrollbar strip; the design system reserves one. */
+@supports (scrollbar-gutter: auto) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
