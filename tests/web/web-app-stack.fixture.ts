@@ -248,7 +248,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     createFinishedExecution: async (
       orgId: string,
       options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews'> & {
-        state?: 'done' | 'running';
+        state?: 'done' | 'queued' | 'running';
       },
     ) => {
       const { state, ...seed } = options ?? {};
@@ -267,11 +267,9 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
             VALUES (${orgId}::uuid,${id},${run.requestId}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'completed')`,
         );
       }
-      if (state === 'running') {
-        await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
-        await admin.execute(
-          sql`UPDATE malm.attempts SET status='running' WHERE execution_id=${id}`,
-        );
+      if (state === 'running' || state === 'queued') {
+        await admin.execute(sql`UPDATE malm.executions SET status=${state} WHERE id=${id}`);
+        await admin.execute(sql`UPDATE malm.attempts SET status=${state} WHERE execution_id=${id}`);
         await admin.execute(
           sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
         );

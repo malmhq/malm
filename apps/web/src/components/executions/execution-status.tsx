@@ -1,21 +1,9 @@
 import type { AggregateStatus } from '@malmhq/design-system';
-import { CheckIcon, CircleNotchIcon, ClockIcon, MinusIcon, XIcon } from '@phosphor-icons/react';
+import { CircleNotchIcon, ClockIcon, WarningCircleIcon } from '@phosphor-icons/react';
 
 import type { components } from '#/lib/api-schema.gen';
 
 export type ExecutionListItem = components['schemas']['executionList']['items'][number];
-
-/** The mark of one trial result. */
-export const resultMarks: Record<
-  components['schemas']['executionResultsResponse']['execution']['trials'][number]['result'],
-  AggregateStatus
-> = {
-  passed: 'passed',
-  failed: 'failed',
-  ungradable: 'unassessable',
-  error: 'unavailable',
-  not_graded: 'unavailable',
-};
 
 /** The mark of one review grade. */
 export const gradeMarks: Record<
@@ -29,28 +17,47 @@ export const gradeMarks: Record<
   error: 'unavailable',
 };
 
+// Figma's small heavy strokes, drawn on its 22px tile, so no icon library matches them.
+const minus = 'M8.083 11H13.916';
+
 const chips = {
   passed: {
-    Glyph: CheckIcon,
+    path: 'M7.792 11.292L9.834 13.333L14.209 8.667',
     label: 'Passed',
     tone: 'chip-success',
   },
   failed: {
-    Glyph: XIcon,
+    path: 'M8.667 8.667L13.333 13.333M13.333 8.667L8.667 13.333',
     label: 'Failed',
     tone: 'chip-failure',
   },
-  mixed: {
-    Glyph: MinusIcon,
-    label: 'Incomplete',
-    tone: 'chip-warning',
-  },
+  mixed: { path: minus, label: 'Incomplete', tone: 'chip-warning' },
   queued: { Glyph: ClockIcon, label: 'Queued', tone: 'bg-muted text-muted-foreground' },
-  running: { Glyph: CircleNotchIcon, label: 'Running', tone: 'bg-muted text-muted-foreground' },
-  unavailable: { Glyph: MinusIcon, label: 'No verdict', tone: 'bg-muted text-muted-foreground' },
+  running: { Glyph: CircleNotchIcon, label: 'Running', tone: 'bg-muted text-foreground' },
+  ungradable: {
+    Glyph: WarningCircleIcon,
+    label: 'Ungradable',
+    tone: 'bg-muted text-muted-foreground',
+  },
+  unavailable: { path: minus, label: 'No verdict', tone: 'bg-muted text-muted-foreground' },
 };
 
 export type StatusChipKind = keyof typeof chips;
+
+/** All passed, none passed, some of each, or nothing to count. */
+export const passedKind = (passed: number, total: number): StatusChipKind => {
+  if (total === 0) {
+    return 'unavailable';
+  }
+  if (passed === total) {
+    return 'passed';
+  }
+  return passed === 0 ? 'failed' : 'mixed';
+};
+
+/** A grade still to come: running once its review has started, queued before. */
+export const pendingKind = (judging: string | undefined) =>
+  judging === 'running' || judging === 'capturing' ? 'running' : 'queued';
 
 const kindFor = ({
   status,
@@ -67,12 +74,25 @@ const kindFor = ({
 
 /** The tinted status chip (Figma: 22px; 16px for review rows). */
 export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 16 | 22 }) => {
-  const { Glyph, label, tone } = chips[kind];
+  const chip = chips[kind];
+  const { label, tone } = chip;
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-md ${tone} ${size === 22 ? 'size-5.5' : 'size-4'}`}
     >
-      <Glyph aria-label={label} weight="bold" className="size-3.5" />
+      {'path' in chip ? (
+        <svg aria-label={label} className="size-3.5" role="img" viewBox="4 4 14 14" fill="none">
+          <path
+            d={chip.path}
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : (
+        <chip.Glyph aria-label={label} className="size-3.5" />
+      )}
     </span>
   );
 };

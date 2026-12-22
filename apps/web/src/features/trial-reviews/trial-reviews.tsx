@@ -1,7 +1,7 @@
 import { StatusMark } from '@malmhq/design-system';
 import { GavelIcon, SparkleIcon } from '@phosphor-icons/react';
 
-import { gradeMarks, StatusChip } from '#/components/executions/execution-status';
+import { gradeMarks, pendingKind, StatusChip } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
 
 type Review =
@@ -9,13 +9,24 @@ type Review =
 type ReviewStatus = NonNullable<
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['judging']
 >['status'];
-const isRunning = (status: ReviewStatus | undefined) =>
-  status === 'running' || status === 'capturing';
 const text = (review: Review, status: ReviewStatus | undefined) => {
   if (review.grade !== 'pending' || review.explanation !== '') {
     return review.explanation;
   }
-  return isRunning(status) ? 'Independent review running' : 'Review queued';
+  return pendingKind(status) === 'running' ? 'Independent review running' : 'Review queued';
+};
+
+const ReviewMark = ({
+  grade,
+  status,
+}: {
+  grade: Review['grade'];
+  status: ReviewStatus | undefined;
+}) => {
+  if (grade === 'pending' || grade === 'ungradable') {
+    return <StatusChip kind={grade === 'pending' ? pendingKind(status) : grade} size={16} />;
+  }
+  return <StatusMark label={grade} size={16} status={gradeMarks[grade]} />;
 };
 
 export const TrialReviews = ({
@@ -51,11 +62,7 @@ export const TrialReviews = ({
           <span className="w-55 shrink-0 text-sm font-medium">{review.expectation_id}</span>
           <span className="flex min-w-0 flex-1 items-start gap-2">
             <span className="flex h-5 items-center">
-              {review.grade === 'pending' && review.explanation === '' ? (
-                <StatusChip kind={isRunning(status) ? 'running' : 'queued'} size={16} />
-              ) : (
-                <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]} />
-              )}
+              <ReviewMark grade={review.grade} status={status} />
             </span>
             <span
               className={`${review.grade === 'pending' ? 'text-muted-foreground' : 'text-foreground'} min-w-0 flex-1 text-sm`}

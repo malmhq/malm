@@ -1,4 +1,3 @@
-import { StatusMark } from '@malmhq/design-system';
 import {
   BracketsCurlyIcon,
   FileTextIcon,
@@ -7,7 +6,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 
-import { ExecutionStatus, gradeMarks } from '#/components/executions/execution-status';
+import { pendingKind, StatusChip } from '#/components/executions/execution-status';
 import type { Check, ResultTrial } from '#/features/trial-detail/trial-data';
 import { verdictOrder } from '#/features/trial-detail/trial-data';
 
@@ -26,19 +25,15 @@ const Line = ({
   </p>
 );
 
-const isReviewing = ({ judging }: ResultTrial) =>
-  judging?.status === 'running' || judging?.status === 'capturing';
-
 /** What a not-yet-passed check says: its text, then the reviewer's or the grader's explanation. */
 const pendingText = (trial: ResultTrial) =>
-  isReviewing(trial) ? 'Independent review running' : 'Review queued';
+  pendingKind(trial.judging?.status) === 'running' ? 'Independent review running' : 'Review queued';
 
-const CheckMark = ({ check, trial }: { check: Check; trial: ResultTrial }) =>
-  check.verdict === 'pending' ? (
-    <ExecutionStatus status={isReviewing(trial) ? 'running' : 'queued'} verdict={null} />
-  ) : (
-    <StatusMark label={check.verdict} size={16} status={gradeMarks[check.verdict]} />
-  );
+const CheckMark = ({ check, trial }: { check: Check; trial: ResultTrial }) => (
+  <StatusChip
+    kind={check.verdict === 'pending' ? pendingKind(trial.judging?.status) : check.verdict}
+  />
+);
 
 const explanationOf = ({ explanation, kind, verdict }: Check, trial: ResultTrial) => {
   if (explanation !== null && explanation !== '') {

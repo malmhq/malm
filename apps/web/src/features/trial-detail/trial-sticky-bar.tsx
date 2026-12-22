@@ -1,9 +1,9 @@
-import { StatusMark } from '@malmhq/design-system';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { resultMarks } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
+import { titleKind } from '#/features/trial-detail/trial-data';
 import type { ResultTrial } from '#/features/trial-detail/trial-data';
 
 /**
@@ -13,10 +13,12 @@ import type { ResultTrial } from '#/features/trial-detail/trial-data';
 export const TrialStickyBar = ({
   executionId,
   trial,
+  trials,
   children,
 }: {
   executionId: string;
   trial: ResultTrial;
+  trials: ResultTrial[];
   children: ReactNode;
 }) => {
   const [scrolledPast, setScrolledPast] = useState(false);
@@ -37,7 +39,7 @@ export const TrialStickyBar = ({
             <div className="shadow-sticky">
               <div className="flex flex-wrap items-center gap-3 bg-background px-4 py-3 md:rounded-t-xl md:px-8">
                 <span className="flex items-center gap-3 text-sm font-medium">
-                  <StatusMark status={resultMarks[trial.result]} size={20} />
+                  <StatusChip kind={titleKind(trial, trials)} />
                   {trial.scenario_id}
                 </span>
                 <TrialTabs executionId={executionId} trialId={trial.trial_id} />
