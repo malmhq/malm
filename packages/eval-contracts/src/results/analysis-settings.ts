@@ -5,12 +5,33 @@ import { codexVersion, claudeVersion, opencodeVersion } from '../config/agent-ve
 import { analystPrompt } from './analysis-prompt.ts';
 import { analystResponseSchema } from './evaluation-analysis.schema.ts';
 
+/**
+ * OpenAI refuses a schema unless every property is required, so an optional one becomes
+ * required and nullable. `finalizeAnalysis` drops those nulls from the reply.
+ */
+const requireEveryProperty = ({ jsonSchema }: { jsonSchema: z.core.JSONSchema.BaseSchema }) => {
+  const { properties, required = [] } = jsonSchema;
+  if (!properties) {
+    return;
+  }
+  for (const [key, property] of Object.entries(properties)) {
+    if (!required.includes(key) && typeof property === 'object') {
+      properties[key] = { anyOf: [property, { type: 'null' }] };
+    }
+  }
+  jsonSchema.required = Object.keys(properties);
+};
+
 /** API and runtime fingerprint the same prompt, response contract and pinned client. */
 export const analystSettings = (
   reviewer: Pick<EvalAgent, 'kind' | 'model'>,
   reasoningEffort: 'high' | null = null,
 ) => {
-  const schema = z.toJSONSchema(analystResponseSchema, { target: 'draft-7' });
+  // Only Codex gets the strict form: other agents keep the schema their saved analyses were hashed with.
+  const schema = z.toJSONSchema(analystResponseSchema, {
+    target: 'draft-7',
+    ...(reviewer.kind === 'codex' ? { override: requireEveryProperty } : {}),
+  });
   return {
     prompt: analystPrompt,
     schema,

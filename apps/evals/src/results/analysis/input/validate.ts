@@ -1,6 +1,6 @@
 import { EvaluationError } from '../../../execution/errors.ts';
 import { resultsErrors } from '../../errors.ts';
-import { type RuntimeValue } from '@malm/contracts';
+import { parseJson, type RuntimeValue } from '@malm/contracts';
 import {
   analystOutputSchema,
   analystResponseSchema,
@@ -91,6 +91,10 @@ export const validateAnalysis = (value: RuntimeValue, catalog: Catalog) => {
   return output;
 };
 
+/** A strict reply spells an omitted property as null; no analyst property means anything by it. */
+const withoutNulls = (value: RuntimeValue) =>
+  parseJson(JSON.stringify(value, (_key, item: unknown) => item ?? undefined));
+
 /** The model selects evidence, while code owns every displayed linked-trial outcome count. */
 export const finalizeAnalysis = (
   value: RuntimeValue,
@@ -99,7 +103,7 @@ export const finalizeAnalysis = (
     'trial_ids' | 'facts' | 'evidence' | 'observations'
   >,
 ) => {
-  const raw = analystResponseSchema.parse(value);
+  const raw = analystResponseSchema.parse(withoutNulls(value));
   const response = validateAnalysis(
     {
       ...raw,

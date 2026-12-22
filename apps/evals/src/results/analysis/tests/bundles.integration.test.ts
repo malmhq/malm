@@ -9,6 +9,86 @@ import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-
 import { prepareBundleAnalysis } from '../bundles/prepare.ts';
 import { analyzeBundleEvidence } from '../bundles/analyze.ts';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
+import { isJsonObject, type JsonValue } from '@malm/contracts';
+
+/** OpenAI's strict structured output refuses any object that does not require every property. */
+const expectStrictObjects = (schema: unknown) => {
+  JSON.stringify(schema, (_key, node: JsonValue) => {
+    if (isJsonObject(node) && node['properties'] && isJsonObject(node['properties'])) {
+      expect(node).toMatchObject({
+        required: Object.keys(node['properties']),
+        additionalProperties: false,
+      });
+    }
+    return node;
+  });
+};
+
+/** A Codex analyst gets a strict schema, so it answers null for what it leaves out. */
+const expectStrictCodexAnalysis = async (
+  prepared: Awaited<ReturnType<typeof prepareBundleAnalysis>>,
+  evidenceId: string,
+  output: string,
+) => {
+  const result = await analyzeBundleEvidence(
+    prepared,
+    { kind: 'codex', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+    {
+      credential: 'fixture-secret',
+      outputDirectory: output,
+      prepareRuntime: () =>
+        Promise.resolve({
+          image_id: 'fixture',
+          client_version: 'fixture',
+          rewardkit_version: '0.2.3',
+        }),
+      execute: (job) => {
+        expectStrictObjects(job.schema);
+        return Promise.resolve({
+          status: 'completed',
+          output: JSON.stringify({
+            findings: [
+              {
+                id: 'f1',
+                title: 'Invoice lookup returned account data',
+                observation: 'The invoices.list tool returned invoice data.',
+                significance: 'The agent had data for the requested account.',
+                support: 'interaction',
+                attribution: 'interface',
+                trial_ids: [],
+                evidence_ids: [evidenceId],
+                fact_ids: [],
+                pattern_ids: ['lookup'],
+                measurement_ids: null,
+                limitations: [],
+              },
+            ],
+            recommendations: [],
+            patterns: [
+              {
+                id: 'lookup',
+                field: 'tool_name',
+                match: 'invoices.list',
+                execution_ids: null,
+                scenario_ids: null,
+              },
+            ],
+          }),
+          error: null,
+          usage: {},
+          logs: [],
+        });
+      },
+    },
+  );
+  expect(result.status).toStrictEqual('completed');
+  const saved = savedAnalysisSchema.parse(
+    JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
+  );
+  expect(saved.output?.patterns).toStrictEqual([
+    { id: 'lookup', field: 'tool_name', match: 'invoices.list' },
+  ]);
+};
 
 test('comparison namespaces colliding trial IDs, preserves source bytes and original verdicts, and saves checked counts', async () => {
   const root = await mkdtemp(join(tmpdir(), 'malm-analysis-bundles-'));
@@ -154,6 +234,7 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
         directories.map((directory) => readFile(join(directory, 'results.json'), 'utf8')),
       ),
     ).toStrictEqual(sources);
+    await expectStrictCodexAnalysis(prepared, evidence.id, join(root, 'codex'));
     await expect(
       analyzeBundleEvidence(
         prepared,
