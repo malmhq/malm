@@ -46,7 +46,7 @@ const GridCell = ({
     </div>
   ) : (
     <Link
-      className="flex items-center gap-2 rounded-md md:w-60 md:shrink-0 md:pl-2 md:hover:bg-muted-subtle"
+      className="flex items-center gap-2 rounded-md md:h-16 md:w-60 md:shrink-0 md:pl-2 md:hover:bg-muted-subtle"
       to="/executions/$execution/trials/$trial"
       params={trialParams(executionId, cell.trialId)}
     >
@@ -56,7 +56,7 @@ const GridCell = ({
 
 const GridHeader = ({ columns }: { columns: Column[] }) => (
   <div className="max-md:hidden">
-    <div className="flex gap-1 px-2 pb-1 text-xs font-medium text-muted-foreground">
+    <div className="flex items-center gap-1 px-2 pb-1 text-xs font-medium text-muted-foreground">
       <span className="flex-1 pl-2">Scenario</span>
       {columns.map((column) => (
         <span className="flex w-60 shrink-0 items-center gap-2 pl-2" key={column.key}>
@@ -88,7 +88,7 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
         <GridHeader columns={grid.columns} />
         {rows.map(({ scenario, cells }) => (
           <div
-            className="grid gap-2 rounded-md px-2 hover:bg-muted-subtle md:flex md:items-center md:gap-1"
+            className="grid gap-2 rounded-md hover:bg-muted-subtle md:flex md:items-center md:gap-1 md:px-2"
             key={scenario}
           >
             <span className="content-center text-sm max-md:font-medium md:h-16 md:flex-1 md:p-2">
