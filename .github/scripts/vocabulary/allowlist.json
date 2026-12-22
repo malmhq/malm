@@ -177,6 +177,9 @@
   "apps/api/src/evals/results/controller-saved.ts": {
     "judge": 2
   },
+  "apps/api/src/evals/results/http/trial-checks.ts": {
+    "coding-agent": 2
+  },
   "apps/cli/src/api-client/evals/results/context.ts": {
     "judge": 2
   },

@@ -284,10 +284,9 @@ export const renderInteractiveControllerReport = async (directory: string, summa
     retainedTraces: artifacts.map((entry) => entry.trace),
     retainedUsage: collected.usage,
   });
-  const document = toEvaluationResultsArtifact(
-    results,
-    generatedAt,
-    new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),
-  );
+  const document = toEvaluationResultsArtifact(results, generatedAt, {
+    tracePaths: new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),
+    traces: artifacts.map(({ trace }) => trace),
+  });
   return { html, results: document, traces: artifacts };
 };

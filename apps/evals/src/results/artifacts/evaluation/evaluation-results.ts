@@ -4,11 +4,20 @@ import {
   type EvaluationResultsArtifact,
   evaluationResultsArtifactSchemaVersion,
   evaluationResultsArtifactSchema,
+  type EvaluationTraceArtifact,
   type ExecutionError,
 } from '@malm/eval-contracts';
+import { createTraceValueRedactor } from '../../trace/redact-trace-value.ts';
+import { toCheckDetails } from './check-details/check-details.ts';
 import type { EvaluationResults } from '../../read-results.ts';
 
 type Execution = EvaluationResults['executions'][number];
+
+type ArtifactSources = {
+  tracePaths?: ReadonlyMap<string, string> | undefined;
+  secrets?: string[] | undefined;
+  traces?: EvaluationTraceArtifact[] | undefined;
+};
 type TrialEntry = Execution['trials'][number];
 
 const publicError = (error: ExecutionError) => ({
@@ -70,44 +79,53 @@ const toTrialTimes = (entry: TrialEntry) => ({
   ...(entry.trial.finished_at ? { finished_at: entry.trial.finished_at } : {}),
 });
 
-const toTrial = (entry: TrialEntry, tracePaths: ReadonlyMap<string, string>) => ({
-  trial_id: entry.trial.trial_id,
-  attempt: entry.trial.attempt,
-  scenario_id: entry.trial.scenario_id,
-  repetition: entry.trial.repetition,
-  execution_status: entry.trial.status,
-  ...toTrialTimes(entry),
-  coding_agent: entry.coding_agent.kind,
-  model: entry.coding_agent.model,
-  auth_method: entry.auth_method,
-  ...(entry.trial.observed_coding_agent_version
-    ? { coding_agent_version: entry.trial.observed_coding_agent_version }
-    : {}),
-  result: entry.result,
-  grade_status: entry.grade_status,
-  ...(entry.interruption ? { interruption: publicError(entry.interruption) } : {}),
-  judging: entry.judging,
-  ...toGrading(entry),
-  trace: tracePaths.has(entry.trial.trial_id)
-    ? { status: 'available', path: tracePaths.get(entry.trial.trial_id) }
-    : { status: 'unavailable' },
-  findings:
-    entry.grade?.checks.findings.map(({ requirement_id, verdict, explanation }) => ({
-      requirement_id,
-      verdict,
-      explanation,
-    })) ?? [],
-  reviews: toReviews(entry),
-  limitations: entry.grade?.limitations ?? [],
-  feedback: toFeedback(entry),
-});
+const toFindings = (entry: TrialEntry, { secrets, traces }: ArtifactSources) => {
+  const redact = createTraceValueRedactor(secrets ?? []);
+  const trace = traces?.find(({ trial_id }) => trial_id === entry.trial.trial_id);
+  return (
+    entry.grade?.checks.findings.map(({ requirement_id, verdict, explanation, observation }) => {
+      const details = toCheckDetails(observation, { redact, trace });
+      return { requirement_id, verdict, explanation, ...(details ? { details } : {}) };
+    }) ?? []
+  );
+};
+
+const toTrial = (entry: TrialEntry, sources: ArtifactSources) => {
+  const tracePaths = sources.tracePaths ?? new Map<string, string>();
+  return {
+    trial_id: entry.trial.trial_id,
+    attempt: entry.trial.attempt,
+    scenario_id: entry.trial.scenario_id,
+    repetition: entry.trial.repetition,
+    execution_status: entry.trial.status,
+    ...toTrialTimes(entry),
+    coding_agent: entry.coding_agent.kind,
+    model: entry.coding_agent.model,
+    auth_method: entry.auth_method,
+    ...(entry.trial.observed_coding_agent_version
+      ? { coding_agent_version: entry.trial.observed_coding_agent_version }
+      : {}),
+    result: entry.result,
+    grade_status: entry.grade_status,
+    ...(entry.interruption ? { interruption: publicError(entry.interruption) } : {}),
+    judging: entry.judging,
+    ...toGrading(entry),
+    trace: tracePaths.has(entry.trial.trial_id)
+      ? { status: 'available', path: tracePaths.get(entry.trial.trial_id) }
+      : { status: 'unavailable' },
+    findings: toFindings(entry, sources),
+    reviews: toReviews(entry),
+    limitations: entry.grade?.limitations ?? [],
+    feedback: toFeedback(entry),
+  };
+};
 
 const toScenarios = (execution: Execution) =>
   execution.trials
     .map(({ scenario }) => ({ id: scenario.id, task: scenario.prompt }))
     .filter((scenario, index, all) => all.findIndex(({ id }) => id === scenario.id) === index);
 
-const toExecution = (execution: Execution, tracePaths: ReadonlyMap<string, string>) => ({
+const toExecution = (execution: Execution, sources: ArtifactSources) => ({
   execution_id: execution.execution_id,
   company: execution.company,
   status: execution.status,
@@ -127,13 +145,13 @@ const toExecution = (execution: Execution, tracePaths: ReadonlyMap<string, strin
     auth_method: agent.auth_method,
   })),
   scenarios: toScenarios(execution),
-  trials: execution.trials.map((entry) => toTrial(entry, tracePaths)),
+  trials: execution.trials.map((entry) => toTrial(entry, sources)),
 });
 
 export const toEvaluationResultsArtifact = (
   results: EvaluationResults,
   generatedAt: string,
-  tracePaths: ReadonlyMap<string, string> = new Map(),
+  sources: ArtifactSources = {},
 ): EvaluationResultsArtifact => {
   const [execution] = results.executions;
   if (
@@ -149,7 +167,7 @@ export const toEvaluationResultsArtifact = (
     schema_version: evaluationResultsArtifactSchemaVersion,
     generated_at: generatedAt,
     evaluation_id: results.evaluation_id,
-    execution: toExecution(execution, tracePaths),
+    execution: toExecution(execution, sources),
     report: 'report.html',
   });
 };

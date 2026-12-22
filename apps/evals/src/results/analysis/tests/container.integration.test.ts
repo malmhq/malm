@@ -68,11 +68,9 @@ ENTRYPOINT []
       const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00.000Z', {
         complete: true,
       });
-      const artifact = toEvaluationResultsArtifact(
-        results,
-        '2026-10-30T00:00:00.000Z',
-        new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
-      );
+      const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00.000Z', {
+        tracePaths: new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
+      });
       const bundle = join(root, 'bundle');
       await mkdir(join(bundle, 'traces'), { recursive: true });
       await writeFile(join(bundle, 'results.json'), JSON.stringify(artifact));

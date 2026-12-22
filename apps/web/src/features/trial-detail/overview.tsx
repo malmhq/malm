@@ -51,31 +51,31 @@ const explanationOf = ({ explanation, kind, verdict }: Check, trial: ResultTrial
   if (explanation !== null && explanation !== '') {
     return explanation;
   }
-  return verdict === 'pending' && kind === 'Expectation' ? pendingText(trial) : null;
+  return verdict === 'pending' && kind === 'expectation' ? pendingText(trial) : null;
 };
 
 const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
   const { kind, verdict, description } = check;
   const explanation = explanationOf(check, trial);
   const explanationIcon =
-    verdict === 'ungradable' && kind === 'Requirement' ? <WarningCircleIcon /> : <GavelIcon />;
+    verdict === 'ungradable' && kind === 'requirement' ? <WarningCircleIcon /> : <GavelIcon />;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <CheckMark check={check} trial={trial} />
         <span className="text-sm font-medium">{check.id}</span>
         <span className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-2 pl-1.5 text-xs font-medium">
-          {kind === 'Requirement' ? (
+          {kind === 'requirement' ? (
             <BracketsCurlyIcon className="size-3.5" />
           ) : (
             <SparkleIcon className="size-3.5" />
           )}
-          {kind}
+          <span className="capitalize">{kind}</span>
         </span>
       </div>
       {verdict === 'passed' || (description === null && explanation === null) ? null : (
         <div className="flex flex-col gap-2 md:pl-8.5">
-          {description === null || (kind === 'Requirement' && verdict !== 'ungradable') ? null : (
+          {description === null || (kind === 'requirement' && verdict !== 'ungradable') ? null : (
             <Line icon={<FileTextIcon />}>{description}</Line>
           )}
           {explanation === null ? null : (

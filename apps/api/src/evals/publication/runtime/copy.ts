@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { InvariantError, ObjectStoreError } from '@malm/contracts';
+import { InvariantError, ObjectStoreError, objectChunkSchema, parseJson } from '@malm/contracts';
+import { evaluationResultsArtifactSchema } from '@malm/eval-contracts';
 import type { createObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../database/connection.ts';
 import { inOrganization, inOrganizationWrite } from '../../../database/client.ts';
@@ -41,6 +44,26 @@ const readPendingRows = async (operator: Database) =>
     ).rows,
   );
 
+/** Check details quote raw evidence, so the public results never carry them. */
+const withoutCheckDetails = async (source: Readable) => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of source) {
+    chunks.push(Buffer.from(objectChunkSchema.parse(chunk)));
+  }
+  const results = evaluationResultsArtifactSchema.parse(
+    parseJson(Buffer.concat(chunks).toString('utf8')),
+  );
+  for (const finding of results.execution.trials.flatMap((trial) => trial.findings)) {
+    delete finding.details;
+  }
+  const body = Buffer.from(JSON.stringify(results));
+  return {
+    body: Readable.from([body]),
+    bytes: body.length,
+    sha256: createHash('sha256').update(body).digest('hex'),
+  };
+};
+
 /** Copy the run's stored results.json and traces/*.json; returns the run revision copied. */
 const copyExecution = async (copier: Copier, row: PendingRow) => {
   const { store, apiPool, privateBucket } = copier;
@@ -72,23 +95,23 @@ const copyExecution = async (copier: Copier, row: PendingRow) => {
   const prefix = `orgs/${row.org_id}/executions/${row.execution_id}`;
   // The first file is the report itself; only results and traces are public.
   for (const file of stored.manifest.files.slice(1)) {
-    // A rerun or a republish after a regrade replaces the previous copy.
-    await store.replace(
+    const source = await store.readVerified(
       {
-        bucket: copier.publicationBucket,
-        key: `${prefix}/${file.path}`,
+        bucket: privateBucket,
+        key: `${stored.found.prefix}/objects/${file.sha256}`,
         bytes: file.bytes,
         sha256: file.sha256,
       },
-      await store.readVerified(
-        {
-          bucket: privateBucket,
-          key: `${stored.found.prefix}/objects/${file.sha256}`,
-          bytes: file.bytes,
-          sha256: file.sha256,
-        },
-        signal,
-      ),
+      signal,
+    );
+    const { body, bytes, sha256 } =
+      file.path === 'results.json'
+        ? await withoutCheckDetails(source)
+        : { body: source, bytes: file.bytes, sha256: file.sha256 };
+    // A rerun or a republish after a regrade replaces the previous copy.
+    await store.replace(
+      { bucket: copier.publicationBucket, key: `${prefix}/${file.path}`, bytes, sha256 },
+      body,
     );
   }
   return { prefix: `${prefix}/`, revision: stored.found.ref.sha256 };

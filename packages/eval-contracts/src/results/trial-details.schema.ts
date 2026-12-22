@@ -7,16 +7,17 @@ const count = z.number().int().nonnegative().nullable();
 const amount = z.number().nonnegative().nullable();
 const verdictSchema = z.enum(['passed', 'failed', 'ungradable']);
 
-/** Evidence is untrusted text, redacted before it is cut to this length. */
-export const TRIAL_CHECK_EVIDENCE_MAX_CHARS = 2000;
+/** Check text comes from untrusted evidence: redacted first, then cut to this length. */
+export const TRIAL_CHECK_TEXT_MAX_CHARS = 2000;
+const excerpt = text.max(TRIAL_CHECK_TEXT_MAX_CHARS);
 
-const trialCheckDetailsSchema = z
+export const trialCheckDetailsSchema = z
   .object({
     /** The command or tool call that was graded. */
-    command: text.optional(),
+    command: excerpt.optional(),
     evidence: z
       .object({
-        text: z.string().max(TRIAL_CHECK_EVIDENCE_MAX_CHARS),
+        text: z.string().max(TRIAL_CHECK_TEXT_MAX_CHARS),
         truncated: z.boolean(),
       })
       .strict()
@@ -26,9 +27,11 @@ const trialCheckDetailsSchema = z
       .object({ number: z.number().int().positive(), total: z.number().int().positive() })
       .strict()
       .optional(),
-    assertions: z.array(z.object({ description: text, verdict: verdictSchema }).strict()),
+    assertions: z.array(z.object({ description: excerpt, verdict: verdictSchema }).strict()),
     /** A `step_id` of the trial's trace; absent unless the step is certain. */
     trace_step_id: z.number().int().optional(),
+    /** Failed checks only: repetitions of this scenario and agent, this one included, where it failed on this same command. */
+    repetitions: z.array(z.number().int().positive()).optional(),
   })
   .strict();
 
@@ -87,6 +90,7 @@ export const trialMediansSchema = z
   .object({ cost_usd: amount, turns: amount, actions: amount, duration_ms: amount })
   .strict();
 
+export type TrialCheckDetails = z.infer<typeof trialCheckDetailsSchema>;
 export type TrialCheck = z.infer<typeof trialCheckSchema>;
 export type TrialFacts = z.infer<typeof trialFactsSchema>;
 export type TrialMedians = z.infer<typeof trialMediansSchema>;
