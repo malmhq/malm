@@ -1,4 +1,4 @@
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
@@ -18,6 +18,25 @@ afterAll(async () => {
   await browser?.close();
   await stack?.close();
 });
+
+/** The tab is inside the scrolling row once the web font, which widens the tabs, has loaded. */
+const expectWholeTab = async (page: Page, name: string) => {
+  const tab = page.getByRole('tab', { name, selected: true });
+  await tab.waitFor();
+  await page.evaluate('document.fonts.ready.then(() => true)');
+  await expect
+    .poll(async () => {
+      const row = await page.getByRole('tablist').boundingBox();
+      const box = await tab.boundingBox();
+      return (
+        row !== null &&
+        box !== null &&
+        box.x >= row.x &&
+        box.x + box.width <= row.x + row.width + 0.5
+      );
+    })
+    .toBe(true);
+};
 
 test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own address', async () => {
   expect.assert(stack);
@@ -52,12 +71,7 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
   // On a phone the tabs are one scrolling row: the selected one is scrolled into it.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${appOrigin}/settings/billing`);
-  await expect
-    .poll(async () => {
-      const box = await page.getByRole('tab', { name: 'Billing' }).boundingBox();
-      return box !== null && box.x >= 0 && box.x + box.width <= 390;
-    })
-    .toBe(true);
+  await expectWholeTab(page, 'Billing');
   await page.context().close();
 });
 
@@ -85,6 +99,9 @@ test.skipIf(!dbUrl)('a self-hosted server has no Billing tab and no billing page
     await page.waitForURL(`${appOrigin}/settings`);
     await expect.poll(() => page.getByRole('tab').count()).toBe(6);
     expect(await page.getByRole('tab', { name: 'Billing' }).count()).toBe(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${appOrigin}/settings/members`);
+    await expectWholeTab(page, 'Members');
   } finally {
     await selfHostedBrowser.close();
     await selfHosted.close();
