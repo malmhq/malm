@@ -25,13 +25,23 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   const member = await stack.createMember();
   const run = await stack.createFinishedExecution(member.organizationId);
   const page = await stack.signedInPage(browser, member.email);
+  // The list is a tab of Evaluations: the nav item leads there and stays selected.
+  await page.goto(`${appOrigin}/evaluations`);
+  await page.getByRole('tab', { name: 'Executions' }).click();
+  await page.waitForURL(`${appOrigin}/executions`);
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  const item = navigation.getByRole('link', { name: 'Evaluations' });
+  await expect.poll(() => item.getAttribute('aria-current')).toBe('page');
+  expect(await navigation.getByRole('link').count()).toBe(1);
   // The seeded run is old, outside the default past 7 days.
-  await page.goto(`${appOrigin}/executions`);
   await page.getByText('No executions match these filters.').waitFor();
   await page.getByRole('link', { name: 'Clear filters' }).click();
   const row = page.getByRole('link', { name: /Inventory MCP/ });
   await expect.poll(() => row.count()).toBe(1);
   expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);
+  await row.click();
+  await page.waitForURL(`${appOrigin}/executions/${run.executionId}`);
+  await expect.poll(() => item.getAttribute('aria-current')).toBe('page');
 });
 
 test.skipIf(!dbUrl)('a run with 4 of 6 trials passed shows the dash on every screen', async () => {
