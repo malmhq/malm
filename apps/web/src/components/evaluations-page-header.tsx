@@ -17,7 +17,7 @@ export const EvaluationsPageHeader = ({ children }: { children?: ReactNode }) =>
   <>
     <div>
       <h1 className="text-2xl font-medium">Evaluations</h1>
-      <p className="text-muted-foreground mt-1 text-sm">
+      <p className="mt-1 text-sm text-muted-foreground">
         Executions record each time an evaluation was started. Evaluations define what to test.
       </p>
     </div>

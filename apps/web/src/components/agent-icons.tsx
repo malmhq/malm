@@ -61,7 +61,7 @@ export const AgentIcons = ({
     {[...new Set(kinds)].map((kind) => {
       const agent = agents[kind];
       return agent === undefined ? (
-        <span className="text-muted-foreground text-xs" key={kind}>
+        <span className="text-xs text-muted-foreground" key={kind}>
           {kind}
         </span>
       ) : (

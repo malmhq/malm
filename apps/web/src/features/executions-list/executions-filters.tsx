@@ -107,7 +107,7 @@ const hints = ['agent:codex', 'scenario:login'];
 /** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
 const Hints = () => (
   <span className="-ml-3 hidden items-center gap-1 pr-3 md:flex">
-    <span className="text-muted-foreground pointer-events-none text-sm">, e.g.</span>
+    <span className="pointer-events-none text-sm text-muted-foreground">, e.g.</span>
     {hints.map((hint) => (
       <Badge key={hint} variant="secondary">
         {hint}
@@ -125,7 +125,7 @@ export const ExecutionsFilters = () => {
     <search className="flex items-center gap-2 md:contents">
       <form
         key={query}
-        className="bg-muted-subtle flex flex-1 items-center rounded-md"
+        className="flex flex-1 items-center rounded-md bg-muted-subtle"
         onSubmit={submit}
       >
         <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>

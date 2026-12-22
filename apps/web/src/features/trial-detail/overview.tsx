@@ -58,7 +58,7 @@ const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
       <div className="flex items-center gap-3">
         <CheckMark check={check} trial={trial} />
         <span className="text-sm font-medium">{check.id}</span>
-        <span className="bg-muted flex items-center gap-1 rounded-md py-0.5 pr-2 pl-1.5 text-xs font-medium">
+        <span className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-2 pl-1.5 text-xs font-medium">
           {kind === 'Requirement' ? (
             <BracketsCurlyIcon className="size-3.5" />
           ) : (
@@ -86,8 +86,8 @@ const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
 export const Overview = ({ trial, checks }: { trial: ResultTrial; checks: Check[] }) => (
   <div className="flex flex-col gap-8">
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <div className="bg-muted-subtle flex flex-col gap-2 rounded-md px-4 py-3">
-        <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+      <div className="flex flex-col gap-2 rounded-md bg-muted-subtle px-4 py-3">
+        <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           <ClockIcon className="size-4" />
           Time
         </span>

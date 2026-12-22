@@ -54,7 +54,7 @@ export const AnchoredPopover = ({
         {trigger}
       </button>
       <div
-        className="bg-popover text-popover-foreground border-border fixed m-0 w-95 rounded-md border p-3 shadow-md"
+        className="fixed m-0 w-95 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
         id={id}
         popover="auto"
       >
