@@ -250,3 +250,17 @@ jobs:
         run: gh release edit "$RELEASE_TAG" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Tells the deployment repository about the release. Off unless the DEPLOY_REPOSITORY variable is set.
+  deploy:
+    needs: publish
+    if: vars.DEPLOY_REPOSITORY != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: gh workflow run deploy-cloud.yml --repo "$DEPLOY_REPOSITORY" --ref main --field version="${RELEASE_TAG#v}"
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
+          RELEASE_TAG: ${{ inputs.tag }}

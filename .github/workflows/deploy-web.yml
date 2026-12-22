@@ -1,0 +1,57 @@
+name: Deploy web
+
+# Tells the deployment repository that the web app changed, waits for it, and links the preview on the pull request.
+# How and where the app is hosted is that repository's business. Off unless the DEPLOY_REPOSITORY variable is set.
+on:
+  push:
+    branches: [main]
+    paths: [apps/web/**]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+    paths: [apps/web/**]
+
+permissions: {}
+
+concurrency:
+  group: deploy-web-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Forks and Dependabot get no secrets, and a preview acts with its visitor's sign-in, so neither gets one.
+    if: >-
+      vars.DEPLOY_REPOSITORY != '' && (github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Start the deployment and wait for it
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
+        run: |
+          run=$(gh api "repos/$DEPLOY_REPOSITORY/actions/workflows/deploy-web.yml/dispatches" \
+            -f ref=main -f "inputs[pr]=$PR" -F return_run_details=true --jq .workflow_run_id)
+          echo "Started run $run in the deployment repository."
+          conclusion=
+          while [ -z "$conclusion" ]; do
+            sleep 10
+            # One failed request must not end the wait; the job's timeout does.
+            conclusion=$(gh api "repos/$DEPLOY_REPOSITORY/actions/runs/$run" --jq '.conclusion // ""') || conclusion=
+          done
+          [ "$conclusion" = success ] || { echo "::error::Run $run in the deployment repository ended with: $conclusion"; exit 1; }
+      - name: Link the preview
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIEW_DOMAIN: ${{ vars.WEB_PREVIEW_DOMAIN }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "$PR" --edit-last --create-if-none \
+            --body "**Web preview:** https://pr-$PR.$PREVIEW_DOMAIN (commit ${COMMIT:0:7}). It uses the production API and your real account."

@@ -2,15 +2,23 @@
 
 Malm runs as one Docker Compose project, and `malm server up` is the only way
 to run it. Malm Cloud runs this same code; its hosts and deploy pipeline live in
-a private repo. The exception is its web app, which deploys from this one.
+a private repo. Nothing here depends on where that repo hosts it.
 
-## Malm Cloud's web app
+## Hosting the web app separately
 
-`apps/web/wrangler.jsonc` is a static-files Worker, built by Cloudflare from this
-repository: `main` goes to `app.malmhq.com`, any other branch to
-`<branch>.preview.malmhq.com`. Self-hosted servers keep serving the copy inside
-the API image. The builds set `VITE_API_ADDRESS`; without it the app calls the
-address it was loaded from.
+`pnpm --filter @malm/web... build` makes plain files in `apps/web/dist` that any
+static host can serve, with unknown paths answered by `index.html`. Set
+`VITE_API_ADDRESS` in the build to the API's address, and `WEB_APP_ORIGIN` on the
+API to the app's. Without `VITE_API_ADDRESS` the app calls the address it was
+loaded from, which is what a self-hosted server needs: it serves its own copy.
+
+## Starting a Malm Cloud deployment
+
+This repo only says that something changed. With the Actions variable
+`DEPLOY_REPOSITORY` set, `deploy-web.yml` starts that repo's workflow of the same
+name for each web pull request and each web change on `main`, and links the
+preview on the pull request. `release.yml` starts its `deploy-cloud.yml` after
+publishing. Forks of this repo have no such variable, so nothing runs there.
 
 The API is released separately, so a web change that needs a new API field or
 route merges after the API that has it is live. Previews call the production API.
