@@ -36,9 +36,9 @@ const ERROR_ACCESS_DENIED = 'access_denied';
 const ERROR_INVALID_REQUEST = 'invalid_request';
 const ERROR_NO_ORGANIZATION = ['ORG_NOT_SELECTED', 'ORG_MEMBERSHIP_REQUIRED'];
 
-const readJson = async (response: Response): Promise<object> => {
+const readJson = async (response: Response) => {
   try {
-    return z.looseObject({}).parse(await response.json());
+    return z.json().parse(await response.json());
   } catch {
     return {};
   }
