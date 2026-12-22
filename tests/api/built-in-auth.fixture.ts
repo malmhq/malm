@@ -429,7 +429,7 @@ export const useBuiltInAuthServer = (
     social?: SocialOptions;
     mail?: Mailer;
     webApp?: boolean;
-    /** Wired as `main.ts` does with no WEB_APP_ORIGIN: the web app directory decides whether the cookie works. */
+    /** Wired as `main.ts` does with no WEB_APP_URL: the web app directory decides whether the cookie works. */
     ownOrigin?: 'served' | 'unserved';
   } = {},
 ) => {

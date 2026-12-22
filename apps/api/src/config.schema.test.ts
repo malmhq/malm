@@ -115,10 +115,10 @@ test('Google and GitHub sign-in are optional, and each pair is set together or n
   }
 });
 
-test('WEB_APP_ORIGIN is unset, or an https origin on a subdomain of the API parent domain', () => {
-  const origin = (value: string) => apiConfigSchema.safeParse({ ...base, WEB_APP_ORIGIN: value });
-  expect(origin('').data?.WEB_APP_ORIGIN).toBeUndefined();
-  expect(origin('https://app.example.test').data?.WEB_APP_ORIGIN).toBe('https://app.example.test');
+test('WEB_APP_URL is unset, or an https origin on a subdomain of the API parent domain', () => {
+  const origin = (value: string) => apiConfigSchema.safeParse({ ...base, WEB_APP_URL: value });
+  expect(origin('').data?.WEB_APP_URL).toBeUndefined();
+  expect(origin('https://app.example.test').data?.WEB_APP_URL).toBe('https://app.example.test');
   for (const value of [
     'http://app.example.test',
     'https://app.example.test/path',
@@ -127,16 +127,14 @@ test('WEB_APP_ORIGIN is unset, or an https origin on a subdomain of the API pare
     'https://example.test',
     'https://app.example.test.evil.test',
   ]) {
-    expect(origin(value).error?.issues.map((issue) => issue.path)).toStrictEqual([
-      ['WEB_APP_ORIGIN'],
-    ]);
+    expect(origin(value).error?.issues.map((issue) => issue.path)).toStrictEqual([['WEB_APP_URL']]);
   }
 });
 
 test('WEB_APP_PREVIEW_DOMAIN needs a web app origin and a host under the API parent domain', () => {
   const issues = (values: Record<string, string>) =>
     apiConfigSchema.safeParse({ ...base, ...values }).error?.issues.map((issue) => issue.path);
-  const app = { WEB_APP_ORIGIN: 'https://app.example.test' };
+  const app = { WEB_APP_URL: 'https://app.example.test' };
   expect(issues({ ...app, WEB_APP_PREVIEW_DOMAIN: 'preview.example.test' })).toBeUndefined();
   expect(issues({ WEB_APP_PREVIEW_DOMAIN: '' })).toBeUndefined();
   for (const values of [
@@ -144,6 +142,7 @@ test('WEB_APP_PREVIEW_DOMAIN needs a web app origin and a host under the API par
     { ...app, WEB_APP_PREVIEW_DOMAIN: 'example.test' },
     { ...app, WEB_APP_PREVIEW_DOMAIN: 'preview.other.test' },
     { ...app, WEB_APP_PREVIEW_DOMAIN: '*.example.test' },
+    { ...app, WEB_APP_PREVIEW_DOMAIN: 'Preview.example.test' },
     { ...app, WEB_APP_PREVIEW_DOMAIN: 'https://preview.example.test' },
   ]) {
     expect(issues(values)).toStrictEqual([['WEB_APP_PREVIEW_DOMAIN']]);

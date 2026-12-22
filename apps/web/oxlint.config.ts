@@ -37,6 +37,10 @@ const designSystemElements = {
 
 // The web app's own bans, as ESLint's no-restricted-syntax selectors (were Biome GritQL plugins).
 const restrictedSyntax = [
+  {
+    selector: 'Literal[regex.pattern=/https?[?]?:/]',
+    message: 'Do not read or check a URL with a regular expression. Use URL.',
+  },
   { selector: 'Literal[value=/[\\u2014\\u00B7]/u]', message: separatorMessage },
   { selector: 'TemplateElement[value.raw=/[\\u2014\\u00B7]/u]', message: separatorMessage },
   { selector: 'JSXText[value=/[\\u2014\\u00B7]/u]', message: separatorMessage },

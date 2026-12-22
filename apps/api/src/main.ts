@@ -36,7 +36,7 @@ const builtInAuth = await createBuiltInAuth({
   databasePoolSize: config.DATABASE_POOL_SIZE,
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
-  ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
+  ...(config.WEB_APP_URL ? { webAppOrigin: config.WEB_APP_URL } : {}),
   webAppPreviewDomain: config.WEB_APP_PREVIEW_DOMAIN,
   social,
   ...(smtp ? { mail: apiMailer(smtp) } : {}),
@@ -71,7 +71,7 @@ const servers = await buildServers({
     ...(socialProviders.length > 0 ? { social: { providers: socialProviders } } : {}),
   },
   webApp: {
-    ...(config.WEB_APP_ORIGIN ? { origin: config.WEB_APP_ORIGIN } : {}),
+    ...(config.WEB_APP_URL ? { origin: config.WEB_APP_URL } : {}),
     previewDomain: config.WEB_APP_PREVIEW_DOMAIN,
     apiOrigin: new URL(config.BETTER_AUTH_URL).origin,
     verifySession: builtInAuth.verifySession,

@@ -9,11 +9,12 @@ const isWebAppOrigin = (origin: string | undefined, webApp: WebApp): origin is s
   if (origin === webApp.origin) {
     return true;
   }
-  const name = /^https:\/\/([a-z0-9-]+)\./u.exec(origin ?? '')?.[1];
+  const url = URL.parse(origin ?? '');
   return (
     webApp.previewDomain !== undefined &&
-    name !== undefined &&
-    origin === `https://${name}.${webApp.previewDomain}`
+    url?.protocol === 'https:' &&
+    url.origin === origin &&
+    url.host.slice(url.host.indexOf('.') + 1) === webApp.previewDomain
   );
 };
 
