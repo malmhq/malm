@@ -1,8 +1,9 @@
 import type { z } from 'zod';
-import type {
-  EvaluationResultsArtifact,
-  hostedEvalConfigSchema,
-  TrialCheck,
+import {
+  cellKey,
+  type EvaluationResultsArtifact,
+  type hostedEvalConfigSchema,
+  type TrialCheck,
 } from '@malm/eval-contracts';
 
 type Trial = EvaluationResultsArtifact['execution']['trials'][number];
@@ -63,9 +64,6 @@ export const checksOf = (trial: Trial, scenarios: Scenarios): TrialCheck[] => {
   ];
 };
 
-const sameCell = (a: Trial, b: Trial) =>
-  a.scenario_id === b.scenario_id && a.coding_agent === b.coding_agent && a.model === b.model;
-
 const failedCommand = (trial: Trial, id: string) =>
   trial.findings.find((finding) => finding.requirement_id === id && finding.verdict === 'fail')
     ?.details?.command;
@@ -76,7 +74,9 @@ const withRepetitions = (check: TrialCheck, trial: Trial, trials: Trial[]): Tria
     return check;
   }
   const repetitions = trials
-    .filter((other) => sameCell(trial, other) && failedCommand(other, check.id) === command)
+    .filter(
+      (other) => cellKey(other) === cellKey(trial) && failedCommand(other, check.id) === command,
+    )
     .map(({ repetition }) => repetition)
     .toSorted((a, b) => a - b);
   return { ...check, details: { ...check.details, repetitions } };

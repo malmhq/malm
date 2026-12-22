@@ -10,6 +10,7 @@ export * from './results/automatic-judgment.schema.ts';
 export * from './results/grading-policy.schema.ts';
 export * from './results/evaluation-results-artifact.schema.ts';
 export * from './results/trial-details.schema.ts';
+export * from './results/trial-stats.ts';
 export * from './results/evaluation-trace-artifact.schema.ts';
 export * from './platform/evaluation.schema.ts';
 export * from './platform/inputs.schema.ts';

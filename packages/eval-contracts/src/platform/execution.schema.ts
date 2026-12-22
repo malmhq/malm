@@ -192,6 +192,27 @@ export const executionObservationSchema = z
     release: z.enum(['acknowledged', 'released_unverified', 'unverified']),
   })
   .strict();
+const liveStatus = z.enum(['queued', 'running']);
+const liveSchema = z
+  .object({
+    elapsed_ms: z.number().int().nonnegative(),
+    cells: z.array(
+      z
+        .object({
+          scenario_id: z.string(),
+          coding_agent_index: z.number().int().nonnegative(),
+          /** The cell's first trial. */
+          trial_id: z.string(),
+          status: liveStatus,
+          trials_done: z.number().int().nonnegative(),
+          trials_total: z.number().int().positive(),
+        })
+        .strict(),
+    ),
+    scenarios: z.array(z.object({ scenario_id: z.string(), status: liveStatus }).strict()),
+  })
+  .strict();
+
 export const executionSchema = z
   .object({
     id: resourceIdSchema,
@@ -218,6 +239,8 @@ export const executionSchema = z
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     observation: executionObservationSchema.optional(),
+    /** Live counts for a run that is not done yet. */
+    live: liveSchema.optional(),
   })
   .strict()
   .superRefine((execution, context) => {

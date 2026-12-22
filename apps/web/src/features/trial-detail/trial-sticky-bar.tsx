@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { StatusChip } from '#/components/executions/execution-status';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 import { titleKind } from '#/features/trial-detail/overview';
-import type { ResultTrial } from '#/features/trial-detail/trial-data';
+import type { Cells, ResultTrial } from '#/features/trial-detail/trial-data';
 
 /**
  * Wraps the page header. Once the header has scrolled out of view, a compact bar with the trial's
@@ -14,12 +14,12 @@ import type { ResultTrial } from '#/features/trial-detail/trial-data';
 export const TrialStickyBar = ({
   executionId,
   trial,
-  trials,
+  cells,
   children,
 }: {
   executionId: string;
   trial: ResultTrial;
-  trials: ResultTrial[];
+  cells: Cells;
   children: ReactNode;
 }) => {
   const [scrolledPast, setScrolledPast] = useState(false);
@@ -44,7 +44,7 @@ export const TrialStickyBar = ({
                 className={`flex flex-wrap items-center gap-3 bg-background px-4 py-3 md:rounded-t-xl md:px-8 ${onOverview ? 'justify-between' : ''}`}
               >
                 <span className="flex items-center gap-3 text-sm font-medium">
-                  <StatusChip kind={titleKind(trial, trials)} />
+                  <StatusChip kind={titleKind(trial, cells)} />
                   {trial.scenario_id}
                 </span>
                 <TrialTabs executionId={executionId} trialId={trial.trial_id} />

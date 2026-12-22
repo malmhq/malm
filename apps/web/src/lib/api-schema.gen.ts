@@ -5388,6 +5388,8 @@ export interface components {
                 scenarios: {
                     id: string;
                     task: string;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
                 }[];
                 trials: {
                     trial_id: string;
@@ -5536,6 +5538,7 @@ export interface components {
                             repetitions?: number[];
                         };
                     }[];
+                    duration_ms: number | null;
                     facts?: {
                         input_tokens: number | null;
                         cached_tokens: number | null;
@@ -5572,7 +5575,27 @@ export interface components {
                         actions: number | null;
                         duration_ms: number | null;
                     };
+                    median_deltas?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
+                cells: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    coding_agent: "codex" | "claude" | "opencode";
+                    model: string;
+                    /** @enum {string} */
+                    auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
+                    trials_passed: number;
+                    trials_total: number;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
+                }[];
+                cells_passed: number;
+                duration_ms: number;
             };
             /** @constant */
             report: "report.html";
@@ -6649,6 +6672,23 @@ export interface components {
                 capture_issue: ("TRIAL_CHECKPOINT_INCOMPLETE" | "TRIAL_CHECKPOINT_SCOPE_INVALID") | null;
                 /** @enum {string} */
                 release: "acknowledged" | "released_unverified" | "unverified";
+            };
+            live?: {
+                elapsed_ms: number;
+                cells: {
+                    scenario_id: string;
+                    coding_agent_index: number;
+                    trial_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                    trials_done: number;
+                    trials_total: number;
+                }[];
+                scenarios: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                }[];
             };
         };
         executionListInput: {
@@ -7994,6 +8034,8 @@ export interface components {
                 scenarios: {
                     id: string;
                     task: string;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
                 }[];
                 trials: {
                     trial_id: string;
@@ -8142,6 +8184,7 @@ export interface components {
                             repetitions?: number[];
                         };
                     }[];
+                    duration_ms: number | null;
                     facts?: {
                         input_tokens: number | null;
                         cached_tokens: number | null;
@@ -8178,7 +8221,27 @@ export interface components {
                         actions: number | null;
                         duration_ms: number | null;
                     };
+                    median_deltas?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
+                cells: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    coding_agent: "codex" | "claude" | "opencode";
+                    model: string;
+                    /** @enum {string} */
+                    auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
+                    trials_passed: number;
+                    trials_total: number;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
+                }[];
+                cells_passed: number;
+                duration_ms: number;
             };
             /** @constant */
             report: "report.html";
@@ -9255,6 +9318,23 @@ export interface components {
                 capture_issue: ("TRIAL_CHECKPOINT_INCOMPLETE" | "TRIAL_CHECKPOINT_SCOPE_INVALID") | null;
                 /** @enum {string} */
                 release: "acknowledged" | "released_unverified" | "unverified";
+            };
+            live?: {
+                elapsed_ms: number;
+                cells: {
+                    scenario_id: string;
+                    coding_agent_index: number;
+                    trial_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                    trials_done: number;
+                    trials_total: number;
+                }[];
+                scenarios: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                }[];
             };
         };
         executionList: {

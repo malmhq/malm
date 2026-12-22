@@ -109,7 +109,7 @@ test('ungradable, error and not-graded outcomes use distinct symbols', () => {
   expect(symbols).toStrictEqual([icon('Question'), icon('WarningCircle'), icon('Info')]);
 });
 
-test('repetitions score graded trials while retaining every outcome in the accessible label', () => {
+test('repetitions score passed out of all trials while retaining every outcome in the accessible label', () => {
   const results = ['passed', 'passed', 'failed', 'ungradable', 'error', 'not_graded'] as const;
   const { rows } = renderScenarioTable(
     execution(results.map((result, index) => trial(result, index + 1))),
@@ -124,8 +124,8 @@ test('repetitions score graded trials while retaining every outcome in the acces
     '1 errors',
     '1 not graded',
   ]);
-  expect(content).toMatch(/67%/u);
-  expect(content).toMatch(/2\/3 passed/u);
+  expect(content).toMatch(/33%/u);
+  expect(content).toMatch(/2\/6 passed/u);
   expect(content).not.toMatch(/·/u);
 });
 

@@ -1,5 +1,6 @@
 import { EvaluationError } from '../../execution/errors.ts';
 import { gradingErrors } from '../errors.ts';
+import { passRate } from '@malm/eval-contracts';
 import type { ScenarioResult } from './scenario-result.ts';
 
 /** Each scheduled scenario × agent × repetition has equal weight. */
@@ -28,10 +29,12 @@ export const summarizeScenarioResults = (
     }
   }
   const graded = counts.passed + counts.failed;
+  const rate = passRate(counts.passed, counts.total);
   return {
     ...counts,
     graded,
-    pass_rate: graded ? (counts.passed / graded) * 100 : null,
+    // No grade, no rate; once anything is graded, every trial counts.
+    pass_rate: graded && rate !== null ? rate * 100 : null,
     coverage: counts.total ? (graded / counts.total) * 100 : null,
   };
 };

@@ -2,7 +2,6 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { agentKey } from '#/features/execution-detail/grid';
-import { formatDuration } from '#/lib/format';
 import type { ExecutionParams } from '#/lib/execution-queries';
 import { executionQueries } from '#/lib/execution-queries';
 import type { createApiClient } from '#/lib/api-client';
@@ -15,6 +14,7 @@ export const verdictOrder: Verdict[] = ['failed', 'ungradable', 'pending', 'pass
 type Results = components['schemas']['executionResultsResponse']['execution'];
 export type ExecutionConfig = components['schemas']['execution']['config_snapshot'];
 export type ResultTrial = Results['trials'][number];
+export type Cells = Results['cells'];
 
 /** Route loaders call this so the components below read ready data. */
 export const loadTrialData = async (
@@ -37,13 +37,8 @@ export const useTrialData = (api: ReturnType<typeof createApiClient>, params: Ex
   };
 };
 
-export const trialDuration = (trial: ResultTrial) =>
-  trial.started_at === undefined || trial.finished_at === undefined
-    ? null
-    : formatDuration(Date.parse(trial.finished_at) - Date.parse(trial.started_at));
-
-/** The repetitions of this trial: same scenario, same agent. */
-export const repetitionsOf = (trial: ResultTrial, trials: ResultTrial[]) =>
-  trials.filter(
-    (other) => other.scenario_id === trial.scenario_id && agentKey(other) === agentKey(trial),
+/** The server's counts for this trial's scenario and agent. */
+export const cellOf = (trial: ResultTrial, cells: Cells) =>
+  cells.find(
+    (cell) => cell.scenario_id === trial.scenario_id && agentKey(cell) === agentKey(trial),
   );

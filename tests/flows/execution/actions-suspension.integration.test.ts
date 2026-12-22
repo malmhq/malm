@@ -184,7 +184,11 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         }
         const otherRead = await get(`/v1/orgs/${other}/executions/${otherExecution}`, otherKey);
         expect(otherRead.statusCode, otherRead.body).toBe(200);
-        const { status_detail: detail, ...otherStatus } = executionSchema.parse(otherRead.json());
+        const {
+          status_detail: detail,
+          live,
+          ...otherStatus
+        } = executionSchema.parse(otherRead.json());
         expect(otherStatus).toStrictEqual({
           ...(await stored(otherExecution)),
           stage: 'trials',
@@ -198,6 +202,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
           analysis: null,
         });
         expect(detail).toMatchObject({ stage: 'queued', total: 1 });
+        expect(live?.scenarios).toStrictEqual([{ scenario_id: 'scenario-0', status: 'queued' }]);
         expect(await pendingWork()).toStrictEqual(byExecutionThenTrial([otherPending]));
 
         runOperator('resume');
@@ -248,6 +253,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         expect(resumedRead).toStrictEqual({
           ...(await stored(claimedExecution)),
           status_detail: resumedRead.status_detail,
+          live: resumedRead.live,
           stage: 'trials',
           stages: {
             trials: { state: 'running', done: 0, total: 1, failed: 0 },

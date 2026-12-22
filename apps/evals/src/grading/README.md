@@ -64,6 +64,6 @@ reviews cannot pass, and reviewer errors never fall back to self-review. Agent f
 ## Trial results and pass rate
 
 A trial is Failed if any requirement fails, else Error, Not graded or Ungradable, and Passed only
-when every requirement passes. Pass rate = passed / (passed + failed) trials; coverage =
-(passed + failed) / all scheduled trials. A saved execution keeps the configuration it ran with;
+when every requirement passes. Pass rate = passed / all scheduled trials, and unknown until one
+trial has passed or failed; coverage = (passed + failed) / all scheduled trials. A saved execution keeps the configuration it ran with;
 offline regrading writes a new grade revision.

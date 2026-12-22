@@ -3,10 +3,11 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import type { z } from 'zod';
 import { parseJson, ApiError } from '@malm/contracts';
-import { executionListItemSchema, executionCursorSchema } from '@malm/eval-contracts';
+import { executionListItemSchema, executionCursorSchema, median } from '@malm/eval-contracts';
 import type { executionListQuerySchema } from '@malm/eval-contracts';
 import { readExecutionRow } from '../records.ts';
 import { readExecutionStatus, settled } from './execution-status.ts';
+import { trialDurationRowSchema } from './trials.schema.ts';
 import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
 
 const executionKeySchema = executionListItemSchema.pick({
@@ -53,12 +54,11 @@ const latestAttempts = (org: SQL, execution: SQL) =>
     WHERE org_id=${org} AND execution_id=${execution} ORDER BY trial_id,attempt DESC) a`;
 
 /** Median of the trial durations saved with each trial's facts; null when none is known. */
-const readP50Duration = async (client: Transaction, org: string, execution: string) =>
-  (
-    await client.execute(sql`SELECT percentile_cont(0.5) WITHIN GROUP
-      (ORDER BY (a.facts->>'duration_ms')::float8) AS p50
-      FROM ${latestAttempts(sql`${org}`, sql`${execution}`)}`)
-  ).rows[0]?.['p50'];
+const readP50Duration = async (client: Transaction, org: string, execution: string) => {
+  const { rows } = await client.execute(sql`SELECT (a.facts->>'duration_ms')::float8 AS duration_ms
+      FROM ${latestAttempts(sql`${org}`, sql`${execution}`)}`);
+  return median(rows.map((row) => trialDurationRowSchema.parse(row).duration_ms));
+};
 
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {

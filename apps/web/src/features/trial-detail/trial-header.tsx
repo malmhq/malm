@@ -6,9 +6,9 @@ import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import { titleKind } from '#/features/trial-detail/overview';
-import { repetitionsOf, trialDuration } from '#/features/trial-detail/trial-data';
-import type { ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
-import { evaluationTitle, sourceVersion } from '#/lib/format';
+import { cellOf } from '#/features/trial-detail/trial-data';
+import type { Cells, ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
+import { evaluationTitle, formatDuration, sourceVersion } from '#/lib/format';
 
 const executionParams = (execution: string) => ({ execution });
 
@@ -37,27 +37,27 @@ export const TrialHeader = ({
   executionId,
   config,
   trial,
-  trials,
+  cells,
 }: {
   executionId: string;
   config: ExecutionConfig;
   trial: ResultTrial;
-  trials: ResultTrial[];
+  cells: Cells;
 }) => {
   const kinds = useMemo(() => [trial.coding_agent], [trial.coding_agent]);
-  const repetitions = repetitionsOf(trial, trials);
+  const cell = cellOf(trial, cells);
   return (
     <PageHeader
       backTo="/executions/$execution"
       backParams={executionParams(executionId)}
       backLabel={evaluationTitle(config)}
-      status={<StatusChip kind={titleKind(trial, trials)} />}
+      status={<StatusChip kind={titleKind(trial, cells)} />}
       title={trial.scenario_id}
       badge={
         <Badge variant="secondary">
           {trial.grade_status === 'pending'
             ? 'Review pending'
-            : `${String(repetitions.filter(({ result }) => result === 'passed').length)}/${String(repetitions.length)} trials passed`}
+            : `${String(cell?.trials_passed ?? 0)}/${String(cell?.trials_total ?? 0)} trials passed`}
         </Badge>
       }
     >
@@ -80,7 +80,9 @@ export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => (
         <ClockIcon className="size-4" />
         Time
       </span>
-      <span className="text-lg font-medium">{trialDuration(trial) ?? 'Not finished'}</span>
+      <span className="text-lg font-medium">
+        {formatDuration(trial.duration_ms) ?? 'Not finished'}
+      </span>
     </div>
   </div>
 );

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { evalAuthMethodSchema } from '../config/eval-agent.schema.ts';
 
 // Trial details the results API works out once, so clients only format them.
 
@@ -91,6 +92,30 @@ export const trialMediansSchema = z
   .strict();
 
 export type TrialCheckDetails = z.infer<typeof trialCheckDetailsSchema>;
+
+const delta = z.number().nullable();
+/** The trial's value minus the median; null when either is unknown. */
+export const trialMedianDeltasSchema = z
+  .object({ cost_usd: delta, turns: delta, actions: delta, duration_ms: delta })
+  .strict();
+
+const countFields = {
+  trials_passed: z.number().int().nonnegative(),
+  trials_total: z.number().int().nonnegative(),
+  status: z.enum(['passed', 'partial', 'failed', 'pending']),
+};
+export const trialCountsSchema = z.object(countFields).strict();
+/** One scenario and agent cell of a run. */
+export const trialCellSchema = z
+  .object({
+    scenario_id: text,
+    coding_agent: z.enum(['codex', 'claude', 'opencode']),
+    model: text,
+    auth_method: evalAuthMethodSchema,
+    ...countFields,
+  })
+  .strict();
+
 export type TrialCheck = z.infer<typeof trialCheckSchema>;
 export type TrialFacts = z.infer<typeof trialFactsSchema>;
 export type TrialMedians = z.infer<typeof trialMediansSchema>;

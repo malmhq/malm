@@ -11,8 +11,10 @@ import {
   executionResultsResponseSchema,
   executionTraceParamsSchema,
   executionTraceResponseSchema,
+  type TrialFacts,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
+import { readTrialFacts, toResultsResponse } from './response.ts';
 import { publicExecutionCopyRowSchema } from './run-results.schema.ts';
 import type { Database } from '../../../database/connection.ts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
@@ -38,10 +40,18 @@ type ExecutionResultsOptions = {
   publicationBucket: string | undefined;
 };
 
+/** What only a member's read has beside the stored file. */
+type Member = {
+  facts: ReadonlyMap<string, TrialFacts>;
+  scenarios: Parameters<typeof withChecks>[1];
+};
+
 /** What each route reads: the file's path inside a run and the contract it must satisfy. */
 type Document = {
   path: string;
   schema: z.ZodType;
+  /** Set when the response adds to the stored file; `member` is absent for public readers. */
+  respond?: (value: unknown, member?: Member) => unknown;
   notFound: { code: 'EXECUTION_RESULTS_NOT_FOUND' | 'EXECUTION_TRACE_NOT_FOUND'; message: string };
 };
 
@@ -75,16 +85,32 @@ const sendJson = (
 
 const etagOf = (sha256: string) => `"${sha256}"`;
 
+const sendBuilt = (value: unknown) => {
+  const body = Buffer.from(JSON.stringify(value));
+  return {
+    etag: etagOf(createHash('sha256').update(body).digest('hex')),
+    body: () => Promise.resolve(body),
+  };
+};
+
 /** A member reads the run's own stored files, found through its result head. */
 const memberDocument = async ({ options, request, signal, target }: Read) => {
   const { document, executionId } = target;
   const found = await options.withTenant(request, async (client, org) => {
     const evaluationId = await readExecutionEvaluationId(client, org.id, executionId);
-    return readControllerExecutionResultRow(client, {
+    const row = await readControllerExecutionResultRow(client, {
       org: org.id,
       evaluation: evaluationId,
       execution: executionId,
     });
+    return (
+      row && {
+        ...row,
+        facts: document.respond
+          ? await readTrialFacts(client, org.id, executionId)
+          : new Map<string, TrialFacts>(),
+      }
+    );
   });
   if (!found) {
     throw notFound(document);
@@ -105,22 +131,9 @@ const memberDocument = async ({ options, request, signal, target }: Read) => {
     }
     return Buffer.concat(chunks);
   };
-  if (document.path !== 'results.json') {
-    return { etag: etagOf(file.sha256), body: stored };
-  }
-  const results = evaluationResultsArtifactSchema.parse(
-    parseJson((await stored()).toString('utf8')),
-  );
-  return builtDocument(withChecks(results, found.scenarios));
-};
-
-/** A body the API builds is tagged by its own bytes, so a change in how it is built is seen. */
-const builtDocument = (value: unknown) => {
-  const body = Buffer.from(JSON.stringify(value));
-  return {
-    etag: etagOf(createHash('sha256').update(body).digest('hex')),
-    body: () => Promise.resolve(body),
-  };
+  return document.respond
+    ? sendBuilt(document.respond(parseJson((await stored()).toString('utf8')), found))
+    : { etag: etagOf(file.sha256), body: stored };
 };
 
 /** Anyone else reads only the public copy; a private, missing or unfinished run is one 404. */
@@ -149,7 +162,7 @@ const publicDocument = async ({ options, signal, target }: Read) => {
         ? notFound(document)
         : error;
     });
-  return builtDocument(value);
+  return sendBuilt(document.respond ? document.respond(value) : value);
 };
 
 const route = (
@@ -208,6 +221,12 @@ export const runResultsRoutes = (api: ZodApp, options: ExecutionResultsOptions) 
       document: {
         path: 'results.json',
         schema: evaluationResultsArtifactSchema,
+        respond: (value, member) => {
+          const results = evaluationResultsArtifactSchema.parse(value);
+          return member
+            ? toResultsResponse(withChecks(results, member.scenarios), member.facts)
+            : toResultsResponse(results, new Map());
+        },
         notFound: {
           code: 'EXECUTION_RESULTS_NOT_FOUND',
           message: 'The run has no stored results.',

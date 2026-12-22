@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
-import { usePublicationServer, withoutChecks } from './publication.fixture.ts';
+import { storedView, usePublicationServer, withoutChecks } from './publication.fixture.ts';
 
 describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   const flow = usePublicationServer();
@@ -68,7 +68,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
     expect(html).toContain(run.run.executionId);
     const stored = await run.memberGet('artifacts/1');
     expect(stored.status).toBe(200);
-    expect(await stored.json()).toStrictEqual(withoutChecks(results));
+    expect(await stored.json()).toStrictEqual(storedView(results));
   });
 
   test('a run with no stored results cannot be made public', async () => {
