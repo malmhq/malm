@@ -29,15 +29,15 @@ const chips = {
 
 export type StatusChipKind = keyof typeof chips;
 
-/** All passed, none passed, some of each, or nothing to count. */
-export const passedKind = (passed: number, total: number): StatusChipKind => {
-  if (total === 0) {
-    return 'unavailable';
-  }
-  if (passed === total) {
-    return 'passed';
-  }
-  return passed === 0 ? 'failed' : 'mixed';
+type CellStatus =
+  components['schemas']['executionResultsResponse']['execution']['cells'][number]['status'];
+
+/** The mark of a cell or scenario status the server worked out. */
+export const countKinds: Record<CellStatus, StatusChipKind> = {
+  passed: 'passed',
+  partial: 'mixed',
+  failed: 'failed',
+  pending: 'queued',
 };
 
 /** A grade still to come: running once its review has started, queued before. */

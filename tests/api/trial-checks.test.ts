@@ -194,7 +194,7 @@ const serveAndCopy = async (artifact: ReturnType<typeof storedResults>) => {
       _pool: unknown,
       _principal: unknown,
       work: (client: { execute: () => void }, tenant: unknown) => unknown,
-    ) => work({ execute: vi.fn() }, { id: org, status: 'active' }),
+    ) => work({ execute: vi.fn().mockResolvedValue({ rows: [] }) }, { id: org, status: 'active' }),
   );
   mocks.readExecutionEvaluationId.mockResolvedValue('20000000-0000-4000-8000-000000000002');
   mocks.readControllerExecutionResultRow.mockResolvedValue({

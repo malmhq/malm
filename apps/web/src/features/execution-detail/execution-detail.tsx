@@ -31,17 +31,6 @@ const summaryOf = ({
   return null;
 };
 
-const durationOf = ({
-  execution,
-  generated_at,
-}: {
-  execution: { created_at: string; finished_at?: string | null };
-  generated_at: string;
-}) =>
-  formatDuration(
-    Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
-  );
-
 const FailureCard = ({ failure }: { failure: { message: string } }) => (
   <Card>
     <CardContent role="alert">{failure.message}</CardContent>
@@ -77,15 +66,14 @@ type Detail = ReturnType<typeof useExecutionDetail>;
 const viewOf = (
   execution: NonNullable<Detail['execution']['data']>,
   results: Detail['results']['data'],
-  trials: Detail['trials']['data'],
   running: boolean,
 ) => {
   const finished = results ? finishedGrid(results.execution) : undefined;
-  const live = running && trials ? runningGrid(execution, trials.items) : undefined;
-  const cells = finished?.rows.flatMap((row) => row.cells) ?? [];
-  const passedCells = cells.filter((cell) => cell.status === 'passed').length;
+  const live = running && execution.live ? runningGrid(execution) : undefined;
   const summary = summaryOf({
-    finished: finished === undefined ? undefined : { passedCells, cells: cells.length },
+    finished: results
+      ? { passedCells: results.execution.cells_passed, cells: results.execution.cells.length }
+      : undefined,
     running: running && execution.status !== 'queued',
     stages: execution.stages,
   });
@@ -96,13 +84,12 @@ const viewOf = (
 const durationFor = (
   execution: NonNullable<Detail['execution']['data']>,
   results: Detail['results']['data'],
-  updatedAt: number,
 ) => {
   if (results) {
-    return durationOf(results);
+    return formatDuration(results.execution.duration_ms);
   }
-  return execution.status !== 'queued' && execution.stage !== 'done'
-    ? formatDuration(updatedAt - Date.parse(execution.created_at))
+  return execution.status !== 'queued' && execution.live
+    ? formatDuration(execution.live.elapsed_ms)
     : null;
 };
 
@@ -110,16 +97,13 @@ const ExecutionBody = ({
   executionId,
   execution,
   results,
-  trials,
   running,
-  updatedAt,
-}: Pick<Detail, 'results' | 'trials' | 'running'> & {
-  updatedAt: number;
+}: Pick<Detail, 'results' | 'running'> & {
   executionId: string;
   execution: NonNullable<Detail['execution']['data']>;
 }) => {
   const { config_snapshot: config, failure, status_detail: detail } = execution;
-  const { grid, summary } = viewOf(execution, results.data, trials.data, running);
+  const { grid, summary } = viewOf(execution, results.data, running);
   const download = results.data ? (
     <DownloadResults executionId={executionId} results={results.data} />
   ) : null;
@@ -141,7 +125,7 @@ const ExecutionBody = ({
         title={evaluationTitle(config)}
       >
         <HeaderMeta
-          duration={durationFor(execution, results.data, updatedAt)}
+          duration={durationFor(execution, results.data)}
           requestedAt={detail?.timings.requested_at}
           summary={summary}
         />
@@ -150,7 +134,6 @@ const ExecutionBody = ({
       {download ? <div className="md:hidden">{download}</div> : null}
       {failure ? <FailureCard failure={failure} /> : null}
       {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
-      {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
       {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
     </PageContainer>
   );
@@ -165,7 +148,7 @@ export const ExecutionDetail = ({
   organizationId: string;
   executionId: string;
 }) => {
-  const { execution, results, trials, running } = useExecutionDetail(api, {
+  const { execution, results, running } = useExecutionDetail(api, {
     orgId: organizationId,
     executionId,
   });
@@ -190,8 +173,6 @@ export const ExecutionDetail = ({
       executionId={executionId}
       results={results}
       running={running}
-      trials={trials}
-      updatedAt={execution.dataUpdatedAt}
     />
   );
 };

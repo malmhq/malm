@@ -1,6 +1,7 @@
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
 import { scenarioResultLabel } from '../../../grading/shared/scenario-result.ts';
 import { icon } from '../icons.ts';
+import { median } from '@malm/eval-contracts';
 const resultIcons = {
   passed: 'Check',
   failed: 'X',
@@ -11,7 +12,6 @@ const resultIcons = {
 import {
   escapeHtml as html,
   interfaceCallCount,
-  median,
   type ReportExecution,
   type ReportTrial,
 } from '../state/html-format.ts';
@@ -94,7 +94,7 @@ const medianCompleteCalls = (trials: ReportTrial[]) => {
     const count = interfaceCallCount(entry);
     return count?.coverage === 'complete' ? count.confirmed_calls : null;
   });
-  return calls.length && calls.every((value) => value !== null) ? median(calls) : null;
+  return calls.every((value) => value !== null) ? median(calls) : null;
 };
 
 const cellStyle = (summary: Summary, trials: ReportTrial[]): string => {
@@ -117,7 +117,7 @@ const cellResultIcon = (trials: ReportTrial[], summary: Summary): string => {
   }
   return summary.pass_rate === null
     ? 'No graded trials'
-    : `${passRateLabel(summary.pass_rate)}<small>${String(summary.passed)}/${String(summary.graded)} passed</small>`;
+    : `${passRateLabel(summary.pass_rate)}<small>${String(summary.passed)}/${String(summary.total)} passed</small>`;
 };
 
 const renderCell = (trials: ReportTrial[], id: string, title: string): string => {

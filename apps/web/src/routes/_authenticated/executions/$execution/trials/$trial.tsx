@@ -18,12 +18,12 @@ const TrialLayout = () => {
   }
   return (
     <PageContainer>
-      <TrialStickyBar executionId={executionId} trial={trial} trials={results.execution.trials}>
+      <TrialStickyBar executionId={executionId} trial={trial} cells={results.execution.cells}>
         <TrialHeader
           executionId={executionId}
           config={execution.config_snapshot}
           trial={trial}
-          trials={results.execution.trials}
+          cells={results.execution.cells}
         />
       </TrialStickyBar>
       <TrialMetrics trial={trial} />

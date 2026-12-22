@@ -6,9 +6,9 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 
-import { passedKind, pendingKind, StatusChip } from '#/components/executions/execution-status';
-import type { Check, ResultTrial } from '#/features/trial-detail/trial-data';
-import { repetitionsOf, verdictOrder } from '#/features/trial-detail/trial-data';
+import { countKinds, pendingKind, StatusChip } from '#/components/executions/execution-status';
+import type { Cells, Check, ResultTrial } from '#/features/trial-detail/trial-data';
+import { cellOf, verdictOrder } from '#/features/trial-detail/trial-data';
 
 const Line = ({
   icon,
@@ -25,16 +25,13 @@ const Line = ({
   </p>
 );
 
-/** The mark beside the trial's title: a review still to come, else how many repetitions passed. */
-export const titleKind = (trial: ResultTrial, trials: ResultTrial[]) => {
+/** The mark beside the trial's title: a review still to come, else its cell's status. */
+export const titleKind = (trial: ResultTrial, cells: Cells) => {
   if (trial.grade_status === 'pending') {
     return pendingKind(trial.judging?.status);
   }
-  const repetitions = repetitionsOf(trial, trials);
-  return passedKind(
-    repetitions.filter(({ result }) => result === 'passed').length,
-    repetitions.length,
-  );
+  const cell = cellOf(trial, cells);
+  return cell ? countKinds[cell.status] : 'unavailable';
 };
 
 /** What a not-yet-passed check says: its text, then the reviewer's or the grader's explanation. */

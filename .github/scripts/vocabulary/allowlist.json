@@ -134,8 +134,11 @@
   "apps/api/src/evals/executions/controller/work.ts": {
     "coding-agent": 2
   },
+  "apps/api/src/evals/executions/history/trials.schema.ts": {
+    "coding-agent": 1
+  },
   "apps/api/src/evals/executions/history/trials.ts": {
-    "coding-agent": 3
+    "coding-agent": 6
   },
   "apps/api/src/evals/executions/judging/controller.ts": {
     "judge": 1
@@ -177,7 +180,7 @@
   "apps/api/src/evals/results/controller-saved.ts": {
     "judge": 2
   },
-  "apps/api/src/evals/results/http/trial-checks.ts": {
+  "apps/api/src/evals/results/http/response.ts": {
     "coding-agent": 2
   },
   "apps/cli/src/api-client/evals/results/context.ts": {
@@ -645,7 +648,7 @@
     "coding-agent": 3
   },
   "packages/eval-contracts/src/platform/execution.schema.ts": {
-    "coding-agent": 1,
+    "coding-agent": 2,
     "judge": 1,
     "judge-type": 1
   },
@@ -683,6 +686,12 @@
   },
   "packages/eval-contracts/src/results/judgment.schema.ts": {
     "judge": 4
+  },
+  "packages/eval-contracts/src/results/trial-details.schema.ts": {
+    "coding-agent": 1
+  },
+  "packages/eval-contracts/src/results/trial-stats.ts": {
+    "coding-agent": 3
   },
   "packages/eval-contracts/src/results/verdict.ts": {
     "judge": 1

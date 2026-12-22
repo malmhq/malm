@@ -9189,11 +9189,21 @@
                     "task": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "partial",
+                        "failed",
+                        "pending"
+                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "task"
+                    "task",
+                    "status"
                   ],
                   "additionalProperties": false
                 }
@@ -9999,6 +10009,18 @@
                         "additionalProperties": false
                       }
                     },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "facts": {
                       "type": "object",
                       "properties": {
@@ -10314,6 +10336,42 @@
                         "duration_ms"
                       ],
                       "additionalProperties": false
+                    },
+                    "median_deltas": {
+                      "type": "object",
+                      "properties": {
+                        "cost_usd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "turns": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "actions": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "duration_ms": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "cost_usd",
+                        "turns",
+                        "actions",
+                        "duration_ms"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -10331,10 +10389,83 @@
                     "findings",
                     "reviews",
                     "limitations",
-                    "feedback"
+                    "feedback",
+                    "duration_ms"
                   ],
                   "additionalProperties": false
                 }
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "coding_agent": {
+                      "type": "string",
+                      "enum": [
+                        "codex",
+                        "claude",
+                        "opencode"
+                      ]
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "auth_method": {
+                      "type": "string",
+                      "enum": [
+                        "api-key",
+                        "chatgpt-plan",
+                        "claude-plan",
+                        "opencode-go-plan"
+                      ]
+                    },
+                    "trials_passed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trials_total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "partial",
+                        "failed",
+                        "pending"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "coding_agent",
+                    "model",
+                    "auth_method",
+                    "trials_passed",
+                    "trials_total",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "cells_passed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "duration_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -10351,7 +10482,10 @@
               "summary",
               "coding_agents",
               "scenarios",
-              "trials"
+              "trials",
+              "cells",
+              "cells_passed",
+              "duration_ms"
             ],
             "additionalProperties": false
           },
@@ -15027,6 +15161,90 @@
               "capture",
               "capture_issue",
               "release"
+            ],
+            "additionalProperties": false
+          },
+          "live": {
+            "type": "object",
+            "properties": {
+              "elapsed_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string"
+                    },
+                    "coding_agent_index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trial_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running"
+                      ]
+                    },
+                    "trials_done": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trials_total": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "coding_agent_index",
+                    "trial_id",
+                    "status",
+                    "trials_done",
+                    "trials_total"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "scenarios": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "elapsed_ms",
+              "cells",
+              "scenarios"
             ],
             "additionalProperties": false
           }
@@ -20725,11 +20943,21 @@
                     "task": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "partial",
+                        "failed",
+                        "pending"
+                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "task"
+                    "task",
+                    "status"
                   ],
                   "additionalProperties": false
                 }
@@ -21535,6 +21763,18 @@
                         "additionalProperties": false
                       }
                     },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "facts": {
                       "type": "object",
                       "properties": {
@@ -21850,6 +22090,42 @@
                         "duration_ms"
                       ],
                       "additionalProperties": false
+                    },
+                    "median_deltas": {
+                      "type": "object",
+                      "properties": {
+                        "cost_usd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "turns": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "actions": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "duration_ms": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "cost_usd",
+                        "turns",
+                        "actions",
+                        "duration_ms"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -21867,10 +22143,83 @@
                     "findings",
                     "reviews",
                     "limitations",
-                    "feedback"
+                    "feedback",
+                    "duration_ms"
                   ],
                   "additionalProperties": false
                 }
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "coding_agent": {
+                      "type": "string",
+                      "enum": [
+                        "codex",
+                        "claude",
+                        "opencode"
+                      ]
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "auth_method": {
+                      "type": "string",
+                      "enum": [
+                        "api-key",
+                        "chatgpt-plan",
+                        "claude-plan",
+                        "opencode-go-plan"
+                      ]
+                    },
+                    "trials_passed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trials_total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "partial",
+                        "failed",
+                        "pending"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "coding_agent",
+                    "model",
+                    "auth_method",
+                    "trials_passed",
+                    "trials_total",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "cells_passed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "duration_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -21887,7 +22236,10 @@
               "summary",
               "coding_agents",
               "scenarios",
-              "trials"
+              "trials",
+              "cells",
+              "cells_passed",
+              "duration_ms"
             ],
             "additionalProperties": false
           },
@@ -26577,6 +26929,90 @@
               "capture",
               "capture_issue",
               "release"
+            ],
+            "additionalProperties": false
+          },
+          "live": {
+            "type": "object",
+            "properties": {
+              "elapsed_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string"
+                    },
+                    "coding_agent_index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trial_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running"
+                      ]
+                    },
+                    "trials_done": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trials_total": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "coding_agent_index",
+                    "trial_id",
+                    "status",
+                    "trials_done",
+                    "trials_total"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "scenarios": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scenario_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "scenario_id",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "elapsed_ms",
+              "cells",
+              "scenarios"
             ],
             "additionalProperties": false
           }
