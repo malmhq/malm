@@ -274,7 +274,7 @@ test.skipIf(!dbUrl)(
       secretPrefix: 'malm_',
       lifetimeDays: 90,
     });
-    expect(created.start).toMatch(/^malm_[A-Za-z]$/u);
+    expect(created.start).toMatch(/^malm_[A-Za-z]{4}$/u);
 
     // Only the hash reaches the database, never the secret.
     const stored = await db.execute<{ key: string }>(
@@ -306,6 +306,7 @@ test.skipIf(!dbUrl)(
         id: created.id,
         name: 'continuous integration',
         start: created.start,
+        created_by: 'User api-key-owner',
         created_at: createdAt,
         expires_at: created.expires_at,
         last_used_at: lastUsedAt,
@@ -471,7 +472,7 @@ test.skipIf(!dbUrl)('only owners and admins create organization API keys', async
   const adminKey = await createOrganizationKey(admin.user.id, organization.id);
   expect(adminKey.name).toBe('continuous integration');
   const ownerKey = await createOrganizationKey(owner.user.id, organization.id);
-  expect(ownerKey.start).toMatch(/^malm_[A-Za-z]$/u);
+  expect(ownerKey.start).toMatch(/^malm_[A-Za-z]{4}$/u);
 });
 
 test.skipIf(!dbUrl)(

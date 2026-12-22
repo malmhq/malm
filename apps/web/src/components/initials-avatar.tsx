@@ -1,3 +1,5 @@
+import { cn } from '@malmhq/design-system';
+
 const whitespace = /\s+/u;
 
 const nameInitials = (name: string) => {
@@ -19,7 +21,10 @@ export const InitialsAvatar = ({
 }) => (
   <span
     aria-hidden
-    className={`${className} flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium`}
+    className={cn(
+      'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium',
+      className,
+    )}
   >
     {name !== undefined && name.trim() !== ''
       ? nameInitials(name)

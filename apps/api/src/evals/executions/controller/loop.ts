@@ -13,7 +13,7 @@ import {
 } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
-import { activeModelSecretNames, modelSecretActive } from './model-secret.ts';
+import { activeModelSecretNames, modelKeyNeeded } from './model-secret.ts';
 import { claimNewParentAction } from './parent-claims.ts';
 import { launchParentAction } from './parent-jobs.ts';
 import { endReplacedReleaseExecutions } from './release-replaced.ts';
@@ -107,7 +107,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
       config,
       providerCredentialsOf: providerCredentialsReader(config, pool),
       report,
-      stillActive: ({ orgId, secretId }) => modelSecretActive(pool, orgId, secretId),
+      stillNeeded: (held) => modelKeyNeeded({ config, pool, ...held }),
     });
   }
 };
