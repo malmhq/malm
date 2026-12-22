@@ -57,7 +57,7 @@ const HeaderMeta = ({
   duration: string | null;
   requestedAt: string | null | undefined;
 }) => (
-  <>
+  <div className="flex flex-wrap items-center gap-3">
     {summary === null ? null : <span className="text-sm text-muted-foreground">{summary}</span>}
     {duration === null ? null : (
       <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
@@ -68,7 +68,7 @@ const HeaderMeta = ({
     {requestedAt === null || requestedAt === undefined ? null : (
       <span className="text-sm text-muted-foreground">{formatDate(requestedAt)}</span>
     )}
-  </>
+  </div>
 );
 
 type Detail = ReturnType<typeof useExecutionDetail>;

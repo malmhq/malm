@@ -21,7 +21,7 @@ export const DownloadResults = ({
     URL.revokeObjectURL(url);
   }, [executionId, results]);
   return (
-    <Button onClick={download} variant="secondary">
+    <Button onClick={download} size="sm" variant="secondary">
       <DownloadSimpleIcon />
       Download results
     </Button>
