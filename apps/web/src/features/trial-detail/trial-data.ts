@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useSuspenseQuery } from '@tanstack/react-query';
 
-import { passedKind, pendingKind } from '#/components/executions/execution-status';
 import { agentKey } from '#/features/execution-detail/grid';
 import { formatDuration } from '#/lib/format';
 import type { ExecutionParams } from '#/lib/execution-queries';
@@ -113,15 +112,3 @@ export const repetitionsOf = (trial: ResultTrial, trials: ResultTrial[]) =>
   trials.filter(
     (other) => other.scenario_id === trial.scenario_id && agentKey(other) === agentKey(trial),
   );
-
-/** The mark beside the trial's title: a review still to come, else how many repetitions passed. */
-export const titleKind = (trial: ResultTrial, trials: ResultTrial[]) => {
-  if (trial.grade_status === 'pending') {
-    return pendingKind(trial.judging?.status);
-  }
-  const repetitions = repetitionsOf(trial, trials);
-  return passedKind(
-    repetitions.filter(({ result }) => result === 'passed').length,
-    repetitions.length,
-  );
-};

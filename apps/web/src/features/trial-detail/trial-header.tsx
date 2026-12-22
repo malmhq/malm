@@ -5,7 +5,8 @@ import { useMemo } from 'react';
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
-import { repetitionsOf, titleKind, trialDuration } from '#/features/trial-detail/trial-data';
+import { titleKind } from '#/features/trial-detail/overview';
+import { repetitionsOf, trialDuration } from '#/features/trial-detail/trial-data';
 import type { ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
 import { evaluationTitle, sourceVersion } from '#/lib/format';
 

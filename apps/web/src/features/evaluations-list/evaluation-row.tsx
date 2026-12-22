@@ -15,7 +15,7 @@ const agentKinds = (evaluation: Evaluation) => evaluation.agents.map((agent) => 
 const routeApi = getRouteApi('/_authenticated/evaluations/');
 
 /** The list carries no trial counts, so a failed last run fetches them to tell x from dash. */
-const LastRunStatus = ({ evaluation }: { evaluation: Evaluation }) => {
+const LastExecutionStatus = ({ evaluation }: { evaluation: Evaluation }) => {
   const { api, organizationId } = routeApi.useRouteContext();
   const { data } = useQuery({
     ...api.queryOptions('get', '/v1/orgs/{orgId}/executions', {
@@ -48,7 +48,7 @@ export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {
       >
         {executed ? (
           <span className="md:order-4 md:ml-2">
-            <LastRunStatus evaluation={evaluation} />
+            <LastExecutionStatus evaluation={evaluation} />
           </span>
         ) : null}
         <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">

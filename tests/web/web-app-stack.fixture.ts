@@ -75,10 +75,10 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
   from.pipe(upstream);
 };
 
-type FinishedRun = Awaited<ReturnType<typeof createFinishedExecution>>;
+type FinishedExecution = Awaited<ReturnType<typeof createFinishedExecution>>;
 
 /** Moves a finished run into the state and the verdicts a test asks for. */
-const shapeRun = async (
+const shapeExecution = async (
   admin: Parameters<typeof createFinishedExecution>[0]['admin'],
   {
     orgId,
@@ -87,7 +87,7 @@ const shapeRun = async (
     passed,
   }: {
     orgId: string;
-    run: FinishedRun;
+    run: FinishedExecution;
     state: 'done' | 'queued' | 'running' | 'settled' | undefined;
     passed: number | undefined;
   },
@@ -310,7 +310,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
         orgId,
         ...seed,
       });
-      await shapeRun(admin, { orgId, run, state, passed });
+      await shapeExecution(admin, { orgId, run, state, passed });
       return run;
     },
     createInvitation,
