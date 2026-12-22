@@ -70,7 +70,10 @@ const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' 
   return (
     <div className="mt-auto p-4">
       <div className="flex items-center gap-2 p-2">
-        <InitialsAvatar email={userEmail} className="bg-muted text-muted-foreground" />
+        <InitialsAvatar
+          email={userEmail}
+          className="bg-muted text-muted-foreground text-sm! font-normal!"
+        />
         <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
         <Button
           variant="ghost"
@@ -110,7 +113,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
   );
   return (
     <>
-      <aside className="hidden w-64 shrink-0 flex-col md:flex">
+      <aside className="hidden w-63.75 shrink-0 flex-col md:flex">
         <div className="p-6">
           <Brand organizationName={props.organizationName} />
         </div>
