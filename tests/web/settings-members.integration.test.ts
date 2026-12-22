@@ -112,10 +112,8 @@ test.skipIf(!dbUrl)('an admin invites, changes a role, removes and cancels', asy
 test.skipIf(!dbUrl)('a member sees the lists as view only', async () => {
   expect.assert(stack);
   const owner = await stack.createMember();
+  const member = await stack.addMember(owner.organizationId);
   const page = await membersPage(owner.email);
-  const member = `member-${owner.organizationId}@example.test`;
-  await invite(page, member);
-  await join(page, 'Tom Berg');
   await invite(page, `waiting-${owner.organizationId}@example.test`);
   await expect.poll(() => page.getByText('Invited ').count()).toBe(1);
   await page.context().close();
@@ -123,7 +121,7 @@ test.skipIf(!dbUrl)('a member sees the lists as view only', async () => {
   const readOnly = await membersPage(member);
   await readOnly.getByText('View only').waitFor();
   await expect.poll(() => readOnly.getByText('Invited ').count()).toBe(1);
-  expect(await readOnly.getByText('Tom Berg (you)').count()).toBe(1);
+  expect(await readOnly.getByText('(you)').count()).toBe(1);
   expect(await readOnly.getByRole('button', { name: /^(Invite|More|Role of)/u }).count()).toBe(0);
   await readOnly.context().close();
 });

@@ -13,7 +13,7 @@ import type { ChangeEvent, SyntheticEvent } from 'react';
 import { z } from 'zod';
 
 import { SettingsDialog } from '#/components/settings/settings-dialog';
-import { FormInput } from '#/components/ui/form-input';
+import { SettingsField } from '#/components/settings/settings-field';
 import { roleLabels, useRefreshMembers } from '#/features/settings-members/members-data';
 import type { Role } from '#/features/settings-members/members-data';
 
@@ -153,25 +153,15 @@ export const InviteDialog = ({
     >
       <form className="flex flex-col gap-4" onSubmit={form.handleSubmit}>
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-foreground" htmlFor="invite-emails">
-            Emails
-          </label>
-          <FormInput
-            id="invite-emails"
+          <SettingsField
+            label="Emails"
             value={form.text}
             onChange={form.handleType}
-            aria-invalid={form.error !== undefined}
-            aria-describedby="invite-emails-note"
+            error={form.error}
           />
           {form.error === undefined ? (
-            <p id="invite-emails-note" className="text-xs text-muted-foreground">
-              Separate with commas.
-            </p>
-          ) : (
-            <p id="invite-emails-note" role="alert" className="text-xs text-status-failure">
-              {form.error}
-            </p>
-          )}
+            <p className="text-xs text-muted-foreground">Separate with commas.</p>
+          ) : null}
         </div>
         <RoleField role={form.role} onChange={form.handleRole} />
       </form>

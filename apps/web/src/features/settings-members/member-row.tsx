@@ -10,7 +10,7 @@ import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
-import { SettingsItemRow } from '#/components/settings/settings-group';
+import { OnCardFill, SettingsItemRow } from '#/components/settings/settings-group';
 import { displayName, roleLabels, shownRole } from '#/features/settings-members/members-data';
 import type { Member, Role } from '#/features/settings-members/members-data';
 
@@ -60,15 +60,14 @@ const RoleMenu = ({
   }, [member, onRemove]);
   return (
     <DropdownMenu>
-      {/* Figma's filled trigger: the box gives it the fill and the size, as FilledSelect does. */}
-      <div className="shrink-0 rounded-md bg-background px-0.5 py-px">
+      <OnCardFill>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" aria-label={`Role of ${member.user.email}`}>
             <span className="font-normal">{roleLabels[current]}</span>
             <CaretDownIcon aria-hidden className="ml-2.5" />
           </Button>
         </DropdownMenuTrigger>
-      </div>
+      </OnCardFill>
       <DropdownMenuContent align="end" sideOffset={7} className="w-58">
         <RoleItem role="admin" current={current} onSelect={change} />
         <RoleItem role="member" current={current} onSelect={change} />
