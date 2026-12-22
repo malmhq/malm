@@ -3,7 +3,7 @@ import { ArrowsClockwiseIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
 import { HeaderChip } from '#/components/page-header';
-import { OnCardFill, SettingsItemRow } from '#/components/settings/settings-group';
+import { SettingsItemRow } from '#/components/settings/settings-group';
 import type { Provider, ProviderInfo } from '#/features/settings-sandboxes/providers';
 
 const ActiveDot = () => (
@@ -48,11 +48,9 @@ const RowAction = ({
     );
   }
   return active || onUse === undefined ? null : (
-    <OnCardFill>
-      <Button disabled={pending} onClick={onUse} size="sm" variant="ghost">
-        Use
-      </Button>
-    </OnCardFill>
+    <Button disabled={pending} onClick={onUse} size="sm" variant="surface">
+      Use
+    </Button>
   );
 };
 

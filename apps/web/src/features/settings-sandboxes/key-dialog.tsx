@@ -50,12 +50,9 @@ const KeyFields = ({ info, error }: { info: ProviderInfo; error: Error | null })
   );
 };
 
-const DialogTile = ({ provider, title }: { provider: Provider; title: string }) => (
-  <span className="flex items-center gap-3">
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-      {provider.logo}
-    </span>
-    {title}
+const DialogTile = ({ provider }: { provider: Provider }) => (
+  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+    {provider.logo}
   </span>
 );
 
@@ -91,7 +88,8 @@ export const KeyDialog = ({
     <SettingsDialog
       open
       onOpenChange={onClose}
-      title={<DialogTile provider={provider} title={title} />}
+      lead={<DialogTile provider={provider} />}
+      title={title}
       action={
         <Button disabled={choose.isPending} form={formId} size="sm" type="submit">
           {title}

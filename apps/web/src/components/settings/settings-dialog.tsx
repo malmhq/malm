@@ -13,7 +13,7 @@ import { useCallback } from 'react';
 interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: ReactNode;
+  title: string;
 }
 
 // Focus starts on a hidden spot inside the dialog, so it opens with no focus ring and Tab goes on
