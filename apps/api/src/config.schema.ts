@@ -41,7 +41,7 @@ export const apiConfigShape = z.object({
   GITHUB_CLIENT_ID: blankIsUnset(z.string().min(1)),
   GITHUB_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
   /** Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only. */
-  WEB_APP_URL: blankIsUnset(z.url()),
+  WEB_APP_ORIGIN: blankIsUnset(z.url()),
   /** Optional: also trust web app previews at `https://<name>.<this domain>`. They act with the visitor's session. */
   WEB_APP_PREVIEW_DOMAIN: blankIsUnset(z.hostname().lowercase()),
   /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */

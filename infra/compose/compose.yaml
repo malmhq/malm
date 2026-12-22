@@ -133,7 +133,7 @@ services:
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       # Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only.
-      WEB_APP_URL: ${WEB_APP_URL:-}
+      WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-}
       # Optional host name whose subdomains serve previews of that web app, for example preview.example.com.
       WEB_APP_PREVIEW_DOMAIN: ${WEB_APP_PREVIEW_DOMAIN:-}
       # Email stays off until the operator sets all five when running `malm server up`; the API refuses a partial set.

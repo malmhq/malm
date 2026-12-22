@@ -329,7 +329,7 @@ test.skipIf(!dbUrl)('invitation links open the web app, emailed or from the oper
       ['invite', '--org', organization.id, '--email', invited, '--role', 'member'],
       {
         ...adminEnv(),
-        WEB_APP_URL: webAppOrigin,
+        WEB_APP_ORIGIN: webAppOrigin,
       },
     ),
   );

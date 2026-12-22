@@ -15,7 +15,7 @@ import {
 useBuiltInAuthServer({ ownOrigin: 'unserved' });
 
 test.skipIf(!dbUrl)(
-  'without a served web app or WEB_APP_URL, /v1 ignores the session cookie even from its own origin',
+  'without a served web app or WEB_APP_ORIGIN, /v1 ignores the session cookie even from its own origin',
   async () => {
     const user = await signUpAs(`unserved-${suffix}@example.test`, 'unserved');
     const organization = await createOrganizationFor(

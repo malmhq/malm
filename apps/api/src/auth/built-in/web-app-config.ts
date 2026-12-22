@@ -3,7 +3,7 @@ export const parentDomain = (baseUrl: string) =>
   new URL(baseUrl).hostname.split('.').slice(1).join('.');
 
 type WebAppConfig = {
-  WEB_APP_URL?: string | undefined;
+  WEB_APP_ORIGIN?: string | undefined;
   WEB_APP_PREVIEW_DOMAIN?: string | undefined;
   BETTER_AUTH_URL: string;
 };
@@ -13,19 +13,19 @@ type ValidationContext = {
 
 /** Refuse a web app origin that is not a same-site subdomain of the API's parent domain. */
 export const checkWebAppOrigin = (config: WebAppConfig, context: ValidationContext) => {
-  if (config.WEB_APP_URL === undefined) {
+  if (config.WEB_APP_ORIGIN === undefined) {
     return;
   }
-  const url = new URL(config.WEB_APP_URL);
+  const url = new URL(config.WEB_APP_ORIGIN);
   const parent = parentDomain(config.BETTER_AUTH_URL);
   const message =
-    url.protocol !== 'https:' || url.origin !== config.WEB_APP_URL
-      ? 'WEB_APP_URL must be an https origin with no path, for example https://app.example.com.'
+    url.protocol !== 'https:' || url.origin !== config.WEB_APP_ORIGIN
+      ? 'WEB_APP_ORIGIN must be an https origin with no path, for example https://app.example.com.'
       : !parent.includes('.') || !url.hostname.endsWith(`.${parent}`)
-        ? `WEB_APP_URL must be a subdomain of the API's parent domain (${parent || 'none'}); BETTER_AUTH_URL must be a subdomain too.`
+        ? `WEB_APP_ORIGIN must be a subdomain of the API's parent domain (${parent || 'none'}); BETTER_AUTH_URL must be a subdomain too.`
         : undefined;
   if (message) {
-    context.addIssue({ code: 'custom', path: ['WEB_APP_URL'], message });
+    context.addIssue({ code: 'custom', path: ['WEB_APP_ORIGIN'], message });
   }
 };
 
@@ -36,11 +36,11 @@ export const checkWebAppPreviewDomain = (config: WebAppConfig, context: Validati
     return;
   }
   const parent = parentDomain(config.BETTER_AUTH_URL);
-  if (!config.WEB_APP_URL || !domain.endsWith(`.${parent}`)) {
+  if (!config.WEB_APP_ORIGIN || !domain.endsWith(`.${parent}`)) {
     context.addIssue({
       code: 'custom',
       path: ['WEB_APP_PREVIEW_DOMAIN'],
-      message: `WEB_APP_PREVIEW_DOMAIN needs WEB_APP_URL and must be under the API's parent domain (${parent || 'none'}), for example preview.example.com.`,
+      message: `WEB_APP_PREVIEW_DOMAIN needs WEB_APP_ORIGIN and must be under the API's parent domain (${parent || 'none'}), for example preview.example.com.`,
     });
   }
 };

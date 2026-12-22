@@ -8,7 +8,7 @@ a private repo. Nothing here depends on where that repo hosts it.
 
 `pnpm --filter @malm/web... build` makes plain files in `apps/web/dist` that any
 static host can serve, with unknown paths answered by `index.html`. Set
-`VITE_API_ADDRESS` in the build to the API's address, and `WEB_APP_URL` on the
+`VITE_API_ADDRESS` in the build to the API's address, and `WEB_APP_ORIGIN` on the
 API to the app's. Without `VITE_API_ADDRESS` the app calls the address it was
 loaded from, which is what a self-hosted server needs: it serves its own copy.
 
