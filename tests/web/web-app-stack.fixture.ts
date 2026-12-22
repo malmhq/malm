@@ -179,6 +179,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     });
     return {
       email: user.email,
+      name: user.name,
       organizationId: organization.id,
       organizationName: organization.name,
     };
@@ -227,6 +228,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       invitationId: invitation.id,
       inviteeEmail: invitee.email,
       inviterEmail: owner.email,
+      inviterName: owner.name,
       organizationId: owner.organizationId,
     };
   };

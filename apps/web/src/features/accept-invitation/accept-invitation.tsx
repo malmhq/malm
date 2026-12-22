@@ -6,6 +6,8 @@ import { AuthCard, AuthPage } from '#/components/auth/auth-page';
 import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { createAuthClient } from '#/lib/auth-client';
 import { CreateAccount } from '#/features/accept-invitation/create-account';
+import { SignInPage } from '#/features/sign-in/sign-in-page';
+import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 import type { InvitationState } from '#/features/accept-invitation/load-invitation';
 
 type AuthClient = ReturnType<typeof createAuthClient>;
@@ -112,9 +114,14 @@ const Invitation = ({ authClient, state }: InvitationProps) => {
   return (
     <Shell
       title={`Join ${state.organizationName}`}
-      description={`${state.inviterEmail} invited you as a ${capitalize(state.role)}.`}
+      description={`${state.inviterName || state.inviterEmail} invited you as a ${capitalize(state.role)}.`}
     >
-      <SignedInAs email={state.userEmail} onSwitch={signOut} switching={signingOut} />
+      <SignedInAs
+        email={state.userEmail}
+        name={state.userName}
+        onSwitch={signOut}
+        switching={signingOut}
+      />
       {failure === undefined ? null : <p role="alert">{failure}</p>}
       <div className="flex flex-col gap-2">
         <Button size="lg" disabled={pending} onClick={accept}>
@@ -128,26 +135,27 @@ const Invitation = ({ authClient, state }: InvitationProps) => {
   );
 };
 
+const signedOutHeading = {
+  title: 'Sign in to join',
+  description:
+    'You were invited to join an organization. Sign in with the email address the invitation was sent to.',
+};
+
 const SignedOut = ({
   apiAddress,
-  emailCode,
+  options,
   invitationId,
 }: {
   apiAddress: string;
-  emailCode: boolean;
+  options: SignInOptions;
   invitationId: string;
 }) =>
-  emailCode ? (
-    <Shell title="You were invited to join an organization">
-      <p>Sign in with the email address the invitation was sent to to join.</p>
-      <Button asChild>
-        <a
-          href={`/sign-in?redirect=${encodeURIComponent(`/accept-invitation?id=${invitationId}`)}`}
-        >
-          Sign in
-        </a>
-      </Button>
-    </Shell>
+  options.emailCode ? (
+    <SignInPage
+      heading={signedOutHeading}
+      options={options}
+      redirect={`/accept-invitation?id=${invitationId}`}
+    />
   ) : (
     <CreateAccount apiAddress={apiAddress} invitationId={invitationId} />
   );
@@ -196,18 +204,18 @@ const InvitationNotice = ({ authClient, state }: { authClient: AuthClient; state
 export const AcceptInvitation = ({
   authClient,
   apiAddress,
-  emailCode,
+  options,
   state,
 }: {
   authClient: AuthClient;
   apiAddress: string;
   /** Without mail there is no emailed sign-in code, so an invited new person sets a password. */
-  emailCode: boolean;
+  options: SignInOptions;
   state: InvitationState;
 }) => {
   if (state.kind === 'signed-out') {
     return (
-      <SignedOut apiAddress={apiAddress} emailCode={emailCode} invitationId={state.invitationId} />
+      <SignedOut apiAddress={apiAddress} options={options} invitationId={state.invitationId} />
     );
   }
   if (state.kind === 'invitation') {

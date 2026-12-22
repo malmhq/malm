@@ -15,7 +15,7 @@ const AcceptInvitationRoute = () => {
     <AcceptInvitation
       apiAddress={apiAddress}
       authClient={authClient}
-      emailCode={options.emailCode}
+      options={options}
       state={routeApi.useLoaderData()}
     />
   );

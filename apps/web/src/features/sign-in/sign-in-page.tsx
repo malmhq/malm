@@ -12,10 +12,12 @@ import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 interface SignInPageProps {
   options: SignInOptions;
   redirect: string | undefined;
+  /** A page that sends people through sign in (an invitation) replaces the title and drops the agent prompt. */
+  heading?: { title: string; description: string } | undefined;
 }
 
 /** Sign up and log in in one flow. The agent prompt card (D2b) goes below the card in this column. */
-export const SignInPage = ({ options, redirect }: SignInPageProps) => {
+export const SignInPage = ({ options, redirect, heading }: SignInPageProps) => {
   const router = useRouter();
   const { apiAddress } = router.options.context;
   const [codeEmail, setCodeEmail] = useState<string>();
@@ -42,7 +44,12 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
   return (
     <AuthPage>
       {codeEmail === undefined ? (
-        <EmailStep onEmail={submitEmail} onProvider={chooseProvider} options={options} />
+        <EmailStep
+          heading={heading}
+          onEmail={submitEmail}
+          onProvider={chooseProvider}
+          options={options}
+        />
       ) : (
         <CodeStep
           email={codeEmail}
@@ -51,7 +58,7 @@ export const SignInPage = ({ options, redirect }: SignInPageProps) => {
           onResend={resend}
         />
       )}
-      <AgentPromptCard />
+      {heading === undefined ? <AgentPromptCard /> : null}
     </AuthPage>
   );
 };
