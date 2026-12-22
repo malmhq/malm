@@ -1,3 +1,4 @@
+import { executionResultsResponseSchema } from '@malm/eval-contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect } from 'vitest';
@@ -182,4 +183,13 @@ export const usePublicationServer = () => {
     ).rows;
 
   return { newExecution, publish, publishHeld, publications };
+};
+
+/** A results response without the check lists the API adds: what the run stored. */
+export const withoutChecks = (value: unknown) => {
+  const document = executionResultsResponseSchema.parse(value);
+  for (const trial of document.execution.trials) {
+    delete trial.checks;
+  }
+  return document;
 };

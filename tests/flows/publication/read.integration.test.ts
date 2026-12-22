@@ -1,3 +1,4 @@
+import { withoutChecks } from './publication.fixture.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -174,7 +175,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const results = await get(resultsPath(run), asKey(memberKey));
     expect(results.statusCode, results.body).toBe(200);
     expect(results.headers['cache-control']).toBe('private, no-cache');
-    expect(results.json()).toStrictEqual(stored.results);
+    expect(withoutChecks(results.json())).toStrictEqual(stored.results);
     const etag = results.headers['etag'];
     expect.assert(typeof etag === 'string');
     const again = await get(resultsPath(run), asKey(memberKey, { 'if-none-match': etag }));
@@ -225,7 +226,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const results = await get(resultsPath(run));
     expect(results.statusCode, results.body).toBe(200);
     expect(results.headers['cache-control']).toBe('private, no-cache');
-    expect(results.json()).toStrictEqual(memberResults);
+    expect(results.json()).toStrictEqual(withoutChecks(memberResults));
     const etag = results.headers['etag'];
     expect.assert(typeof etag === 'string');
     expect((await get(resultsPath(run), { 'if-none-match': etag })).statusCode).toBe(304);
@@ -245,7 +246,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
 
     const results = await get(resultsPath(run), cookie);
     expect(results.statusCode, results.body).toBe(200);
-    expect(results.json()).toStrictEqual(stored.results);
+    expect(withoutChecks(results.json())).toStrictEqual(stored.results);
     const trace = await get(tracePath(run, trialId), cookie);
     expect(trace.statusCode, trace.body).toBe(200);
     expect(trace.json()).toStrictEqual(stored.traces[0]);
