@@ -29,17 +29,13 @@ export const platformErrorCodes = {
   OBJECT_STORE_CANCELLED: { status: 503, meaning: 'The object storage operation was cancelled.' },
   OBJECT_STORE_TIMEOUT: { status: 503, meaning: 'Object storage did not respond in time.' },
   OBJECT_STORE_UNAVAILABLE: { status: 503, meaning: 'Object storage is temporarily unavailable.' },
-  OPENCODE_UNAVAILABLE: {
-    status: 502,
-    meaning: 'OpenCode did not answer the sign-in as expected.',
-  },
   OPENAI_UNAVAILABLE: {
     status: 502,
     meaning: 'OpenAI did not answer the sign-in as expected.',
   },
-  PLAN_SIGN_IN_UNAVAILABLE: {
-    status: 501,
-    meaning: 'This plan cannot be signed in to here yet.',
+  OPENCODE_UNAVAILABLE: {
+    status: 502,
+    meaning: 'OpenCode did not answer the sign-in as expected.',
   },
   ORG_ADMIN_REQUIRED: { status: 403, meaning: 'An organization admin must perform this action.' },
   ORG_API_KEY_INVALID: { status: 401, meaning: 'The organization API key is invalid.' },
@@ -69,6 +65,10 @@ export const platformErrorCodes = {
     meaning: 'An outbound HTTPS destination is not a permitted public address.',
   },
   PAYLOAD_TOO_LARGE: { status: 413, meaning: 'The request body exceeds the size the API accepts.' },
+  PLAN_SIGN_IN_UNAVAILABLE: {
+    status: 501,
+    meaning: 'This plan cannot be signed in to here yet.',
+  },
   PUBLICATION_SECRETS_UNAVAILABLE: {
     status: 409,
     meaning: 'Publication secret checks are unavailable.',
