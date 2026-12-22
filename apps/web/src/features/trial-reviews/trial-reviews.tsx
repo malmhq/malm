@@ -6,24 +6,24 @@ import type { components } from '#/lib/api-schema.gen';
 
 type Review =
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['reviews'][number];
-type Judging = NonNullable<
+type ReviewStatus = NonNullable<
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['judging']
 >['status'];
-const isRunning = (judging: Judging | undefined) =>
-  judging === 'running' || judging === 'capturing';
-const text = (review: Review, judging: Judging | undefined) => {
+const isRunning = (status: ReviewStatus | undefined) =>
+  status === 'running' || status === 'capturing';
+const text = (review: Review, status: ReviewStatus | undefined) => {
   if (review.grade !== 'pending' || review.explanation !== '') {
     return review.explanation;
   }
-  return isRunning(judging) ? 'Independent review running' : 'Review queued';
+  return isRunning(status) ? 'Independent review running' : 'Review queued';
 };
 
 export const TrialReviews = ({
   reviews,
-  judging,
+  status,
 }: {
   reviews: Review[];
-  judging: Judging | undefined;
+  status: ReviewStatus | undefined;
 }) => {
   if (reviews.length === 0) {
     return <p className="text-muted-foreground p-2 text-sm">This trial has no reviews.</p>;
@@ -52,7 +52,7 @@ export const TrialReviews = ({
           <span className="flex min-w-0 flex-1 items-start gap-2">
             <span className="flex h-5 items-center">
               {review.grade === 'pending' && review.explanation === '' ? (
-                <StatusChip kind={isRunning(judging) ? 'running' : 'queued'} size={16} />
+                <StatusChip kind={isRunning(status) ? 'running' : 'queued'} size={16} />
               ) : (
                 <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]} />
               )}
@@ -60,7 +60,7 @@ export const TrialReviews = ({
             <span
               className={`${review.grade === 'pending' ? 'text-muted-foreground' : 'text-foreground'} min-w-0 flex-1 text-sm`}
             >
-              {text(review, judging)}
+              {text(review, status)}
             </span>
           </span>
         </li>
