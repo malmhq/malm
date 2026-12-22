@@ -1,4 +1,4 @@
-import { Button, MalmLogo } from '@malmhq/design-system';
+import { Button, MalmLogo, useTheme } from '@malmhq/design-system';
 import {
   FlaskIcon,
   ListIcon,
@@ -9,7 +9,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
-import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
