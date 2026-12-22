@@ -87,9 +87,7 @@ export const openDisposablePostgres = async (suite: string) => {
 };
 
 /**
- * Roles are cluster-wide and PostgreSQL fails concurrent ALTER ROLE on the same role with
- * "tuple concurrently updated", so parallel suites serialize it on an advisory lock. Advisory
- * locks are scoped to one database, so the lock is taken in the shared cluster database.
+ * Roles are cluster-wide and concurrent ALTER ROLE fails with 'tuple concurrently updated', so parallel suites serialize on an advisory lock.
  */
 const enableRoleLogin = async (role: string) => {
   expect.assert(dbUrl);

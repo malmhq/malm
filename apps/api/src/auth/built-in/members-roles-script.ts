@@ -1,7 +1,6 @@
 /**
- * The role selector of the members page, in the same script block as `membersScript`. It offers
- * only what Better Auth allows: an admin cannot make or unmake an owner, and the last owner cannot
- * be demoted. The server refuses the same changes if the page is bypassed.
+ * Offers only what Better Auth allows (no owner changes by admins, no demoting the last
+ * owner); the server refuses the same changes if the page is bypassed.
  */
 export const rolesScript = `        var assignableRoles = ['member', 'admin', 'owner'];
 

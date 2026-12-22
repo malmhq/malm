@@ -4,9 +4,8 @@ import { dirname } from 'node:path';
 import { errorCode } from '@malm/os-compat';
 
 /**
- * The one durable write for CLI-owned files: a private temporary file that `wx`
- * refuses to reuse, synced, then renamed over the target. The mode is applied
- * even under a permissive umask, and the temporary is removed on failure.
+ * The one durable write for CLI-owned files: a private `wx` temp file, synced, then renamed over the
+ * target. Mode ignores umask; the temp is removed on failure.
  */
 export const writeFileAtomic = async (
   path: string,

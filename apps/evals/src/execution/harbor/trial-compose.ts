@@ -30,9 +30,8 @@ const trialCompose = (
               restart: 'no',
               user: '1000:1000',
               privileged: false,
-              // The candidate install runs as root inside this container before the
-              // agent starts, so the filesystem stays writable for that one step;
-              // the agent and task processes still run as 1000 with no new privileges.
+              // The candidate install runs as root before the agent starts, so the filesystem
+              // stays writable for that step; agent processes run as 1000, no new privileges.
               read_only: false,
               cap_drop: ['ALL'],
               // Harbor's trusted root uploads/chown and the root install need these;

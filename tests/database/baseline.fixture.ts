@@ -31,9 +31,7 @@ const secretMigrationPaths = [
   '0011_rename_connections_to_secrets.sql',
 ].map((name) => fileURLToPath(new URL(`../../apps/api/migrations-next/${name}`, import.meta.url)));
 /**
- * Migration 0003 drops these baseline tables, migration 0009 drops the model budget columns and
- * their indexes, and migration 0014 drops the model gateway's tables and policies, so the current
- * schema no longer generates them.
+ * Migrations 0003, 0009 and 0014 drop these baseline tables, budget columns, indexes and gateway policies, so the current schema no longer generates them.
  */
 export const droppedTable =
   /"malm"\."(?:controller_fleets|node_holds|model_grants|model_calls|model_prices|model_price_syncs)"|"[a-z_]+_model_allocation"|^CREATE POLICY "[a-z_]+" ON "malm"\."[a-z_]+" [^\n]*TO "malm_gateway"/mu;
@@ -101,8 +99,7 @@ const seedStatements = ({ org, base }: { org: string; base: number }) => [
 ];
 
 /**
- * Creates the suite database from the baseline and the migrations that change it, seeds two
- * organizations and opens one pool per runtime role. Tests read the pools from the result.
+ * Creates the suite database from the baseline plus migrations, seeds two organizations and opens one pool per runtime role.
  */
 export const useBaselineDatabase = () => {
   const database: {

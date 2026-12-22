@@ -129,9 +129,8 @@ test.skipIf(!databaseUrl)(
               label,
             ).toBe(live);
           }
-          // The secret is live, but the execution config carries no pin for it.
-          // Setup writes pins from the lock or the stored evaluation, so an unpinned
-          // reference must keep the gate closed.
+          // The secret is live but the execution config pins nothing for it. Setup writes pins,
+          // so an unpinned reference must keep the gate closed.
           await client.execute(
             sql`UPDATE malm.secrets SET id='70000000-0000-4000-8000-000000000003', revision=${policy.revision}, status='active'`,
           );

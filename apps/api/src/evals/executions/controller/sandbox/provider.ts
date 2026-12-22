@@ -106,8 +106,8 @@ const deleteLeftover = async (
 };
 
 /**
- * Stop every sandbox that carries the operation's labels. Nothing waits for proof of the stop.
- * Returns false when the provider cannot find a sandbox by label, so none was checked for.
+ * Nothing waits for proof of the stop. Returns false when the provider cannot find a sandbox by
+ * label, so none was checked for.
  */
 export const stopSandboxesByLabel = async (
   config: ExecutionControllerConfig,

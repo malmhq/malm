@@ -21,9 +21,8 @@ export const browserRedirectTargetScript = `function redirectTarget(raw, allowed
         }`;
 
 /**
- * Email and password sign-in for a member an operator invited. There is no
- * sign-up form: an account is created from an invitation, where the invited
- * email binds it.
+ * No sign-up form: accounts are created from an invitation, where the invited email binds
+ * it.
  */
 const signInPage: HtmlPage = {
   title: 'Sign in to Malm',

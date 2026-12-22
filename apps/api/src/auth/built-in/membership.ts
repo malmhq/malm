@@ -22,10 +22,8 @@ export const membershipRole = async (
 };
 
 /**
- * Membership is read from `auth.member` on every check, so removing a member
- * ends access immediately for a session principal and for a CLI token alike.
- * The database is a parameter so a caller already inside a transaction uses its
- * own connection instead of taking a second one from the pool.
+ * Read on every check so removing a member ends access at once. The database is a
+ * parameter so a caller in a transaction reuses its own connection.
  */
 export const membershipExists = async (
   database: Database,

@@ -11,10 +11,8 @@ import {
 } from './self-serve-organization.schema.ts';
 
 /**
- * Open sign-up lets a person create the one organization of their own. The
- * unique `created_by_user_id` column is the limit, so two simultaneous requests
- * cannot both succeed; memberships in other organizations do not count. The
- * slug and the product organization link follow `create-admin`.
+ * The unique `created_by_user_id` limits each person to one organization, so simultaneous
+ * requests cannot both succeed. Slug and link follow `create-admin`.
  */
 type Dependencies = {
   database: AuthDatabase;

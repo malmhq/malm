@@ -70,9 +70,8 @@ const portTaken = (port: number) =>
   });
 
 /**
- * Whether Malm's own Compose project has a running container. It asks Docker by
- * project label, not through the compose files, so deleted files cannot hide a
- * live server and make its own port look taken by something else.
+ * Asks Docker by project label, not through compose files, so deleted files cannot hide a live server
+ * and make its port look taken by something else.
  */
 const projectRunning = async (
   run: Run,
@@ -164,9 +163,8 @@ const resolved = (dependencies: Parameters<typeof preflight>[1]) => ({
 });
 
 /**
- * Validate the request and this machine before anything is pulled, written or
- * started: Docker answers, the runtime is Compose, the record matches, the port
- * is free and the compose values are readable.
+ * Validate the request and machine before anything is pulled, written or started: Docker answers,
+ * runtime is Compose, record matches, port free, values readable.
  */
 export const preflight = async (
   raw: z.input<typeof serverUpOptionsSchema>,

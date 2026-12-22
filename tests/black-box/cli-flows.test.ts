@@ -1,12 +1,5 @@
 /**
- * Group 3 of #464, the cases that need a server: one execution ID followed with
- * `show --watch`, analysis as part of the execution, and the envelope of each
- * command. The fake model answers the agent, so no model key exists anywhere.
- * Tests share one server and run in order; three executions cover all of them.
- *
- * The analyst reaches the fake too (the local model URL is forwarded to its
- * reviewer), so analysis completes keyless: the watch ends only after it, a cancel
- * keeps finished work, and a regrade labels the old report until the new one is ready.
+ * Group 3 of #464, cases needing a server: `show --watch`, analysis and each command's envelope. The fake model also answers the analyst. Tests run in order.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';

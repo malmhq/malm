@@ -68,11 +68,8 @@ const refuseUnwelcomeProviderUser =
   };
 
 /**
- * An invitation creates its account with an unverified email and a password the
- * inviter may know. The first provider sign-in that links such an account must
- * therefore take the password away: one transaction removes the credential and
- * any pending reset link, ends every session and CLI login, and marks the email
- * verified. A new provider user is not visible yet and is already verified.
+ * Invited accounts start with an unverified email and a password the inviter may know, so
+ * the first provider link must remove it in one transaction.
  */
 const neutralizeUnverifiedAccount = async (database: AuthDatabase, userId: string) => {
   await database.transaction(async (tx) => {
@@ -111,9 +108,8 @@ const isPasswordRequest = (path: string | undefined) =>
   path === '/sign-in/email' || path === '/change-password' || path === '/invitation/register';
 
 /**
- * A password request that passed its check before the link above committed would
- * otherwise create a session afterwards. The session is removed, and the request
- * fails, when the password it verified is gone.
+ * A password request that passed before the link committed would otherwise create a
+ * session afterwards, so it fails if its password is gone.
  */
 const refuseSessionWithoutPassword =
   (database: AuthDatabase) =>

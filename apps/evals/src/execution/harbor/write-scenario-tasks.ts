@@ -15,9 +15,8 @@ import { harborFailures } from './errors.ts';
 
 const quote = (value: string): string => JSON.stringify(value);
 
-// A provider resolves each carrier from the launcher's environment at sandbox
-// creation and names it as the trial does, so every command the agent runs
-// inherits the trial's secrets. Only names travel; the values stay in the launcher process.
+// A provider resolves each carrier from the launcher's environment at sandbox creation so
+// agent commands inherit trial secrets; only names travel.
 const providerEnvironmentToml = (provider: boolean, environmentNames: readonly string[]): string =>
   provider && environmentNames.length > 0
     ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${trialEnvCarrier(name)}}`)}`).join(', ')} }\n`

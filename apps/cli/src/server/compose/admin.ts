@@ -47,9 +47,8 @@ const createAdmin = async (
 };
 
 /**
- * Resumes a suspended organization through the lifecycle command, with the
- * operator database role the report publisher holds; the URL stays in the
- * container.
+ * Resumes a suspended organization via the lifecycle command with the operator database role the
+ * report publisher holds; the URL stays in the container.
  */
 const resumeOrganization = async (run: Run, organizationId: string): Promise<void> => {
   const result = await composeExec(run, {
@@ -73,9 +72,8 @@ const resumeOrganization = async (run: Run, organizationId: string): Promise<voi
 };
 
 /**
- * The admin and its one printed password, or nothing when the admin already has
- * a sign-in. The organization API key is saved before the install is marked
- * ready, so an interrupted run saves a fresh one on the retry.
+ * The admin and its one printed password, or nothing if it already has a sign-in. The API key is saved
+ * before the install is marked ready, so a retry saves anew.
  */
 export const ensureFirstAdmin = async (options: {
   run: Run;

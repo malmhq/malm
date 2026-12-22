@@ -60,9 +60,8 @@ export const requireSecretCipher = async (keysFile: string | undefined) => {
 };
 
 /**
- * Read the organization's active `model` secret for the provider of the model
- * the agent selects. The controller decrypts it like any other secret. A missing or disabled secret refuses the run with a
- * stable code instead of starting a sandbox that cannot call a model.
+ * A missing or disabled secret refuses the run with a stable code instead of starting a sandbox
+ * that cannot call a model.
  */
 export const controllerModelSecret = async ({
   pool,

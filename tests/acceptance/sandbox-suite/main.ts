@@ -1,13 +1,5 @@
 /**
- * One command runs the shared sandbox checks against a chosen sandbox:
- *
- *   pnpm suite:sandbox --sandbox docker
- *
- * `--plan` prints the sandbox, the keys it will read and every check without
- * starting a server. A real run starts the local Compose server, writes the
- * shared Docker suite's checks, runs the canary evals, then stops the server.
- * Keys come from the environment or the repo `.env`, in the only names the
- * suite reads, and are never printed.
+ * Runs the shared sandbox checks: `pnpm suite:sandbox --sandbox docker`. `--plan` prints the checks without starting a server. Keys are never printed.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';

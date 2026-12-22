@@ -44,9 +44,8 @@ const saveCandidate = async (
 };
 
 /**
- * Prepare one evaluation: the shared runtime image every sandbox starts from, the
- * install script every trial runs, and the declared identity of the interface.
- * Nothing is built or started here; the install check runs the exact script once.
+ * Prepare one evaluation: runtime image, trial install script and interface identity. Nothing
+ * is built or started here; the install check runs the script.
  */
 export const prepareEvaluation = async (
   evaluationDirectory: string,

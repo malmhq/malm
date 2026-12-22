@@ -16,9 +16,8 @@ export type ProviderRuntime = {
   labels: Record<string, string>;
   modelSecret?: ProviderModelSecret;
   /**
-   * The organization's real model key for a sandbox that holds no proxy
-   * (Docker). It reaches the trial's credential variable and is redacted from
-   * every recorded output; a proxied sandbox keeps its placeholder instead.
+   * The real model key for a sandbox with no proxy (Docker). It goes in the trial's credential
+   * variable and is redacted from recorded output.
    */
   deliveredModelKey?: string;
 };

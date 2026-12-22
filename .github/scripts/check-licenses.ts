@@ -1,5 +1,4 @@
-// Checks shipped dependency licenses and first-party license fields, and keeps THIRD_PARTY_LICENSES.md current.
-// Usage: node --experimental-strip-types .github/scripts/check-licenses.ts [--write]
+// Checks shipped dependency licenses and first-party license fields, and keeps THIRD_PARTY_LICENSES.md current. Flag: --write.
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';

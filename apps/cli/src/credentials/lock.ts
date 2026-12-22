@@ -28,9 +28,8 @@ const lockBusy = () =>
   });
 
 /**
- * Serialises one profile's credential update across CLI processes, so two of them
- * cannot spend the same refresh token. The waiter re-reads the profile after it
- * acquires the lock and uses the pair the holder saved.
+ * Serialises one profile's credential update across CLI processes so two cannot spend the same refresh
+ * token; the waiter re-reads and uses the holder's pair.
  */
 export const withCredentialProfileLock = async <T>(
   profile: string,

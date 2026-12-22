@@ -1,12 +1,11 @@
-// Every JavaScript and TypeScript rule Biome checked in apps/web (the Ultracite core and react presets),
-// with the oxlint rules that make the same check. Generated once from `biome rage --linter` and Biome's
-// rule sources table (https://biomejs.dev/linter/rules-sources/); edit by hand from now on.
+// Every Biome rule checked in apps/web, with the oxlint rules making the same check. Generated from `biome rage --linter`; edit by hand now.
 import type { OxlintConfig } from 'oxlint';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
 
-/** Biome rule -> the oxlint rules that replace it. An empty list: oxlint's parser already rejects that code.
- * eslint-js/no-restricted-syntax gets its selectors in apps/web/oxlint.config.ts. */
+/**
+ * Biome rule -> oxlint rules replacing it. An empty list means oxlint's parser already rejects that code. Selectors: apps/web/oxlint.config.ts.
+ */
 export const biomeEquivalents: Record<string, string[]> = {
   'a11y/noAccessKey': ['jsx-a11y/no-access-key'],
   'a11y/noAmbiguousAnchorText': ['jsx-a11y/anchor-ambiguous-text'],

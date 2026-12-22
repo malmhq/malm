@@ -1,7 +1,4 @@
-// @eslint-community/eslint-plugin-eslint-comments, run by oxlint as a JS plugin.
-// The plugin reports at column -1 so that ESLint cannot suppress the report with the directive itself;
-// oxlint rejects negative columns, so the reports start at column 0 instead. The directive rules are on
-// the no-restricted-disable list, so no directive can switch them off.
+// eslint-comments plugin as an oxlint JS plugin. It reports at column -1 so a directive cannot suppress it; oxlint rejects that, so reports start at column 0.
 import plugin from '@eslint-community/eslint-plugin-eslint-comments';
 import type { Context, Diagnostic, LineColumn } from '@oxlint/plugins';
 

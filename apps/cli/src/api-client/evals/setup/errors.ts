@@ -21,17 +21,12 @@ const conflictHint = (recovery: SetupConflictRecovery) => {
 };
 
 /**
- * The cloud revision or stored definition no longer agrees with the local
- * receipt or lock entry. `firstCreate: true` marks a first create, where no
- * lock entry exists yet and only the evaluation selected with `--evaluation`
- * is wrong. `evaluationDeleted: true` marks a lock entry whose evaluation the
- * server no longer returns. `nextArgv` overrides the read-first recovery with
- * the caller's account-scoped command.
+ * The cloud revision or stored definition disagrees with the local receipt or lock entry.
+ * `firstCreate`, `evaluationDeleted` and `nextArgv` tune the recovery.
  */
 export const setupConflict = (message: string, recovery: SetupConflictRecovery = {}) => {
-  // A revision conflict means someone else changed the cloud definition. The
-  // next action must read it before the lock entry goes away, or a retry of the
-  // same command loops on the same conflict.
+  // A revision conflict means someone else changed the cloud definition: read it before the lock entry
+  // goes away, or a retry loops on the same conflict.
   const readArgv =
     !recovery.firstCreate && !recovery.evaluationDeleted && recovery.evaluationId
       ? ['malm', 'eval', 'show', '--evaluation', recovery.evaluationId]

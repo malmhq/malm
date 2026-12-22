@@ -30,10 +30,8 @@ export type OrganizationApiKeys = {
 };
 
 /**
- * Product API routes for organization API keys. Built-in only: the routes are
- * registered only when built-in identity is configured, and the guard refuses
- * every principal that is not a built-in CLI-token admin. An organization API
- * key principal carries no `oauth_role`, so it cannot mint or revoke keys.
+ * Built-in only: the guard admits only built-in CLI-token admins, so API key principals
+ * (no `oauth_role`) cannot mint or revoke keys.
  */
 export const organizationApiKeyRoutes = (
   api: ZodApp,

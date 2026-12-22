@@ -105,9 +105,8 @@ export const readerHeaders: Record<string, string> = {
 };
 
 /**
- * A denial page for browser requests. Every not-found cause uses the same body,
- * so the page cannot enumerate organizations, reports or access state. The page may
- * be framed by the reader itself so a denial inside the report frame stays readable.
+ * One body for every not-found cause, so it cannot enumerate organizations, reports or access.
+ * The reader may frame it so a denial stays readable in the report.
  */
 export const reportErrorHeaders: Record<string, string> = {
   'content-type': 'text/html; charset=utf-8',

@@ -4,9 +4,8 @@ import { assertBoundedChildInput } from './child-input.ts';
 import type { BoundedChildInput } from './child-input.ts';
 
 /**
- * Run one sealed entry as a controller-local child in this controller's container.
- * Every entry (trial runtime, capture, grading, report, analysis, preparation and the
- * inspector) runs here.
+ * Every sealed entry kind (trial runtime, capture, grading, report, analysis, preparation,
+ * inspector) runs as a controller-local child in this container.
  */
 export const runBoundedChild = async (
   config: ExecutionControllerConfig,

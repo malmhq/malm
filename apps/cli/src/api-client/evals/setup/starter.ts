@@ -1,6 +1,5 @@
-// Offline starter for `malm eval setup --init`.
-// It is a placeholder template, not a runnable evaluation: replace the company,
-// MCP server, tool name and task with the user's own supported target.
+// Offline starter for `malm eval setup --init`: a placeholder, not runnable. Replace the company, MCP
+// server, tool name and task with your own target.
 import { evaluationSchemaUrl } from '@malm/eval-contracts';
 
 const starterPromptLead = 'Replace this prompt';

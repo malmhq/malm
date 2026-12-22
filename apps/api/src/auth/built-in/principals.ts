@@ -23,9 +23,8 @@ const isAdminRole = (role: string) =>
   role.split(',').some((part) => ['owner', 'admin'].includes(part.trim()));
 
 /**
- * The product-API role for a built-in membership role. Owners and admins are
- * organization admins; every other role is a member, so an unexpected role in
- * `auth.member` gets the least authority.
+ * Owners and admins are organization admins; any other role, including an unexpected one,
+ * gets the least authority.
  */
 const oauthRole = (role: string) => (isAdminRole(role) ? 'org:admin' : 'org:member');
 
@@ -73,9 +72,8 @@ export const builtInPrincipals = ({
   };
 
   /**
-   * Principal for a built-in CLI access token. The membership, its role and the
-   * token's validity are read on every request, so a removed member, a role
-   * change or a logout takes effect on the next one.
+   * Membership, role and token validity are read on every request, so removal, role changes
+   * and logout apply on the next one.
    */
   const verifyCliAccessToken = async (
     token: string,

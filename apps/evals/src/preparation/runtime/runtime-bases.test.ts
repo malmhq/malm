@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { buildToolchains } from './build-source-image.ts';
 
-// Docker Hub's anonymous limit is shared by every CRACI run, so gating builds pull
-// these bases from the same mirror as the deployment images. The digests stay pinned.
+// Docker Hub's anonymous limit is shared by every CRACI run, so gating builds pull these bases
+// from the deployment mirror. The digests stay pinned.
 const dockerfiles = [
   join(import.meta.dirname, 'runtime-base.Dockerfile'),
   join(import.meta.dirname, '../interfaces/mcp-readiness/Dockerfile'),

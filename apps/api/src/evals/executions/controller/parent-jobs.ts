@@ -48,9 +48,8 @@ const closingCause = (action: ParentAction, error: unknown, failures: number) =>
 };
 
 /**
- * A failed job runs again from the start: reset it in place. An automatic review that has
- * failed too often, and a saved action whose failure a retry cannot fix (a missing plan login),
- * is closed as failed instead, so its execution can settle.
+ * A failed job reruns in place; a review that failed too often, or a saved action a retry cannot
+ * fix (missing plan login), closes failed so its execution settles.
  */
 const settleFailedParentAction = async (
   loop: ControllerLoop,

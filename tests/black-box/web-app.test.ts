@@ -1,7 +1,5 @@
 /**
- * The web app the API image serves: `malm server up` gives the same origin the
- * app, a `/config.json`, the app for page routes, and still JSON for `/v1`.
- * A real browser opens the server URL; no account or model is involved.
+ * The web app the API image serves: the same origin gives the app, `/config.json`, page routes, and JSON for `/v1`. A real browser; no account or model.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';

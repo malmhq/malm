@@ -36,8 +36,8 @@ const contextFiles = async (installation: (typeof installations)[keyof typeof in
 };
 
 /**
- * The Dockerfile a provider builds the reviewer sandbox from. E2B's builder accepts
- * only one stage, so the reviewer image's pinned layers are composed directly here.
+ * The Dockerfile a provider builds the reviewer sandbox from. E2B's builder accepts one stage,
+ * so the pinned layers are composed directly.
  */
 export const providerReviewDefinition = async (agent: EvalAgent) => {
   const installation = installations[agent.kind];

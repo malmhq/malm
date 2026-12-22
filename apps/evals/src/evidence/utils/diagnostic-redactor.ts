@@ -22,9 +22,8 @@ const credentialRules: Rules = [
     replacement: EVALUATION_REDACTION_TEXT,
   },
   {
-    // A value follows `--flag ` or `name=`/`name:`; prose such as `my-api-key --use` is not one.
-    // A `<placeholder>` such as `--secret <name>` names a value; it never holds one. `--secret NAME` and
-    // eval.json `"secret": "NAME"` name a Malm secret, and an object after a key (`"API_KEY": {`) is structure.
+    // A value follows `--flag ` or `name=`/`name:`. A `<placeholder>`, a Malm secret name or
+    // an object after a key (`"API_KEY": {`) never holds one.
     key: 'credential-assignment',
     pattern:
       /(?:--(?!secret\s)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?!["']?secret["']\s*:)(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?![{[])(?!<[\w.-]+>(?=[\s,;}`'"]|$))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,

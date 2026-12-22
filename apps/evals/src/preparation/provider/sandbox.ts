@@ -35,7 +35,7 @@ const failure = (error: unknown) => {
 
 /**
  * Run one step in a sandbox of the organization's provider, created from the runtime
- * definition every trial uses. The helper deletes its sandbox even when cancelled.
+ * definition every trial uses. The helper deletes it even when cancelled.
  */
 export const runProviderPreparation = async (
   provider: ProviderPreparationSandbox,

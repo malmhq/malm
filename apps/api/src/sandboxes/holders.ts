@@ -39,9 +39,8 @@ export const invalidVariables = (profile: SandboxProfile, text: string | undefin
 };
 
 /**
- * The stored secret a provider would use. The selected secret wins, so the answer matches what a
- * trial would use. A provider that names no credentials takes no secret. A stored secret does not
- * record its provider, so a plain value without a key shape belongs only to the selected provider.
+ * The selected secret wins, matching a trial. A secret does not record its provider, so a plain
+ * value without a key shape belongs only to the selected provider.
  */
 export const secretHolders = (
   profile: SandboxProfile,

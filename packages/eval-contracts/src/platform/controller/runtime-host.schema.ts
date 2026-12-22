@@ -14,9 +14,8 @@ export const controllerChildUnitSchema = z
   .regex(/^malm-(?:report|saved-grade|analysis|observe)-[a-f0-9]{32}(?:-[a-f0-9]{32})?$/u);
 
 /**
- * The child ran inside the controller's own container, so its process cannot outlive
- * that container. `children_absent` is the controller's own record that no live child
- * remains for the unit in this process.
+ * The child ran inside the controller's container, so it cannot outlive it. `children_absent`
+ * records that no live child remains for the unit in this process.
  */
 export const controllerLocalChildHostSchema = z
   .object({

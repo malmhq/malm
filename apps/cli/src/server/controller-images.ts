@@ -136,9 +136,7 @@ const buildCompute = async (
 };
 
 /**
- * Build the controller and compute images for a local Compose install. There is
- * no registry to push to: the tags stay on the host's Docker, and the compose
- * project names them directly.
+ * No registry to push to: tags stay on the host's Docker and the compose project names them directly.
  */
 export const buildControllerImagesLocally = async (options: {
   run: Run;

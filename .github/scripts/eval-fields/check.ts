@@ -1,6 +1,4 @@
-// Every eval.json field the docs schema documents must appear in a canary or malm-on-malm
-// scenario, or sit in uncovered.json. That list may only shrink.
-// Usage: node --experimental-strip-types .github/scripts/eval-fields/check.ts
+// Every documented eval.json field must appear in a canary or malm-on-malm scenario, or in uncovered.json (it may only shrink).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

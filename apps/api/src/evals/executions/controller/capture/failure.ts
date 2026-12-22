@@ -20,8 +20,8 @@ import { computeCollectionFailureSchema } from './capture.schema.ts';
 import { trialScopeStale } from '../../execution-errors.ts';
 
 /**
- * A capture or recovery ends failed only after this many failures spread over this long, so a
- * short object-store or API outage never costs a trial its evidence or resources.
+ * Ends failed only after this many failures over this long, so a short object-store or API outage
+ * never costs a trial its evidence or resources.
  */
 const captureFailureLimit = 5;
 const captureFailureWindowMs = 30 * 60_000;
@@ -67,9 +67,8 @@ const cancelRequested = async (pool: Database, scope: ControllerScope) =>
   });
 
 /**
- * Ends the attempt `failed`, or `cancelled` under a cancel request, with no checkpoint. A capture
- * ends only a started task and a recovery only an unstarted one. It reads the capture column raw:
- * a deterministic failure is often a capture row the schema now rejects.
+ * Capture ends only a started task, recovery only an unstarted one. Reads the capture column raw:
+ * a deterministic failure is often a row the schema now rejects.
  */
 const failTrial = (
   pool: Database,
@@ -146,9 +145,8 @@ const spendCaptureFailure = (loop: CaptureLoop, key: string) => {
 };
 
 /**
- * Runs one capture or recovery. A failure is retried until the budget is spent, at once for a
- * deterministic failure or, on a cancelled run, one `cancelEnds` accepts; then `end` ends the
- * trial instead of holding the run forever. Returns false when the trial was ended.
+ * Retries until the budget is spent (at once for a deterministic or `cancelEnds`-accepted
+ * failure), then `end` ends the trial. Returns false when ended.
  */
 const boundTrialFailures = async (
   loop: CaptureLoop,
@@ -203,10 +201,8 @@ export const boundCaptureFailures = (
   });
 
 /**
- * Ends an unstarted trial whose recovery keeps failing with `TRIAL_RECOVERY_FAILED`. A cancelled
- * run ends it at once only when its pod was never placed; another failure gets the normal budget,
- * since a retry may still stop and release its resources. Whatever the recovery could not prove
- * stays in place for the operator, named by the diagnostic receipt.
+ * A cancelled run ends it at once only if its pod was never placed; other failures get the normal
+ * budget, since a retry may still release resources.
  */
 export const boundRecoveryFailures = async (
   loop: CaptureLoop,

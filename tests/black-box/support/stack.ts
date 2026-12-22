@@ -1,7 +1,5 @@
 /**
- * One Malm server for a whole flow file: the fake model, a temporary home, a
- * non-default port and `malm server up`/`down`. Nothing here touches `~/.malm`
- * or a server this file did not start.
+ * One Malm server per flow file: fake model, temporary home, non-default port. Never touches `~/.malm` or a server this file did not start.
  */
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -40,10 +38,7 @@ export const freePort = () =>
 const privateIpv4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u;
 
 /**
- * Where a container reaches the fake on this host. The analyst's reviewer accepts
- * only a private IPv4 origin, so a name such as `host.docker.internal` will not do.
- * Linux uses the default bridge's gateway. macOS has no fixed address: the first
- * private address of this host that a container can really reach is used.
+ * Where a container reaches the fake. The reviewer accepts only a private IPv4 origin, so no host.docker.internal: Linux uses the bridge gateway.
  */
 const hostForContainers = async (fakePort: number) => {
   if (process.platform !== 'linux') {

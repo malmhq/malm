@@ -121,10 +121,8 @@ const assertExecutionSecret = (
 };
 
 /**
- * The caller holds the org lock. OAuth refresh additionally locks only its
- * credential row. Runtime delivery requires the exact pinned revision;
- * redaction reads the current row so retained OAuth history can still redact
- * evidence after the secret was replaced.
+ * Caller holds the org lock. Delivery needs the exact pinned revision; redaction reads the
+ * current row so OAuth history still redacts after replacement.
  */
 export const readExecutionSecrets = async (
   db: Transaction | Database,

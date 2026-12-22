@@ -1,8 +1,5 @@
 /**
- * SlashInfra's HTTP API for the suite: list VMs by label and run the key probe
- * inside one. It mirrors the endpoints the Harbor module uses. The API key
- * stays in memory and travels only as HTTP basic credentials to the token
- * endpoint, never in a URL, argument or log.
+ * SlashInfra's HTTP API for the suite: list VMs by label and run the key probe. The API key stays in memory, sent only as basic auth to the token endpoint.
  */
 import { pageSchema, tokenSchema, vmSchema } from './suite.schema.ts';
 import { providerExecutionLabel } from './suite.ts';

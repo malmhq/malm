@@ -36,10 +36,8 @@ export const controllerLaunchFailureRecorded = (error: unknown) => {
 };
 
 /**
- * Persist what ended a launch, then emit its one correlated diagnostic. A
- * controller restart reads the fact back when it proves the attempt unstarted,
- * so the cause survives the process that observed it. Reporting never blocks
- * the release: a failed write still leaves the diagnostic receipt.
+ * A restart reads the fact back when proving the attempt unstarted, so the cause survives.
+ * Reporting never blocks release: a failed write keeps the receipt.
  */
 const persistLaunchFailure = async (
   config: ExecutionControllerConfig,

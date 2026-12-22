@@ -115,11 +115,8 @@ test('a non-JSON decrypted payload never echoes its plaintext', () => {
 });
 
 test('a payload that fails the schema never echoes its values', () => {
-  // The marker appears both as a credential value and as an unrecognized key.
-  // Zod v4 does not echo values in its issue messages, but it does echo an
-  // unrecognized key (via the `unrecognized_keys` path), so the extra key makes
-  // the strict schema reject the payload AND leak the marker if the raw Zod
-  // error were ever rethrown instead of the fixed message.
+  // Zod v4 echoes unrecognized keys but not values, so a marker as an extra key leaks if the raw
+  // Zod error is ever rethrown instead of the fixed message.
   const plaintext = JSON.stringify({
     value: MARKER,
     history: [],

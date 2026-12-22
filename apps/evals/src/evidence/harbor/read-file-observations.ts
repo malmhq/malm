@@ -17,8 +17,8 @@ import {
 import { harborArtifactPath } from './read-harbor-evidence.ts';
 
 /**
- * The file is missing from a host directory copy that exists; pending or unreadable reads are not
- * absence, and neither is a path at or under an entry the download skipped (a symlink may lead to it).
+ * The file is missing from a host directory copy that exists. Pending, unreadable or skipped-
+ * entry paths (a symlink may lead there) are not absence.
  */
 const absentFromCopy = async (
   directory: string,
@@ -136,10 +136,8 @@ const observeRequested = async (
 };
 
 /**
- * A missing host artifact proves absence only inside a directory Harbor reports
- * as collected: its download tars the whole directory and fails on any partial
- * copy, so an `ok` entry holds every regular file, and the symlinks and special
- * files it skipped are listed beside the copy. Anything else stays unknown.
+ * A missing artifact proves absence only in a directory Harbor reports collected, as its
+ * download fails on any partial copy. Else it stays unknown.
  */
 export const readFileObservations = async (
   directory: string,

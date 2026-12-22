@@ -40,9 +40,8 @@ const restoreSource = async (
   view: string,
   source: Manifest['sources'][number],
 ): Promise<void> => {
-  // An empty directory is retained as an unavailable source, not as a file.
-  // Recreate it: an empty recorder set and an empty collected workspace are
-  // facts that grading must distinguish from missing evidence.
+  // An empty directory is kept as an unavailable source. Recreate it: grading must tell an
+  // empty recorder set or workspace from missing evidence.
   const empty =
     source.status === 'unavailable' && source.reason === 'The retained directory is empty.';
   if ((source.status !== 'available' && !empty) || source.role === 'task') {

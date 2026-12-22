@@ -2,9 +2,8 @@ import type { EvalConfig, ExecutionError, TrialRecord } from '@malm/eval-contrac
 import { readTrialInterruption } from '../results/interruption/index.ts';
 
 /**
- * Replace an incomplete-trial failure only when every failed trial is an
- * interruption. A thrown Harbor/Docker failure stays as it is. With mixed quota
- * and revoked trials, the earliest failed trial's interruption decides.
+ * Replace an incomplete-trial failure only when all failed trials are interruptions (the
+ * earliest decides); a thrown Harbor/Docker failure stays.
  */
 export const selectPlanInterruptionFailure = async ({
   directory,

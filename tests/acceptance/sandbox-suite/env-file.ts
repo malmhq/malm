@@ -1,7 +1,5 @@
 /**
- * The suite reads only its own key names, from the environment first and
- * the repo `.env` second. Values stay in memory: they are passed to the one
- * command that needs them and never printed.
+ * Reads only the suite's own key names, from the environment first and the repo `.env` second. Values stay in memory and are never printed.
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';

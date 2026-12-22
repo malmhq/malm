@@ -76,8 +76,8 @@ export const controllerExecutionActionSchema = z
   .strict();
 
 /**
- * A saved action's identity is its immutable scope; an automatic review also binds its
- * trial so sibling reviews of one execution get distinct units and state directories.
+ * A saved action is identified by its immutable scope; an automatic review also binds its
+ * trial so sibling reviews get distinct units and state directories.
  */
 export const controllerSavedIdentity = (
   action: Pick<z.infer<typeof controllerExecutionActionSchema>, 'scope' | 'automatic_trial_id'>,

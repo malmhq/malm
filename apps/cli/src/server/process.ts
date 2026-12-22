@@ -26,10 +26,8 @@ export type SpawnStreamChild = (
 ) => StreamChild;
 
 /**
- * Spawn one command with its output attached to this terminal, so long output
- * streams instead of being buffered. SIGINT and SIGTERM are forwarded to the
- * child, so a Ctrl-C or a kill of this CLI stops the container rather than
- * leaving it running. A child killed by either signal is a clean stop.
+ * Spawn a command attached to this terminal so long output streams. SIGINT and SIGTERM are forwarded
+ * so Ctrl-C or a kill stops the container; both are clean.
  */
 export const streamProcess = (
   argv: string[],
@@ -76,9 +74,8 @@ export const streamProcess = (
 };
 
 /**
- * Spawn one command with an argument array (never a shell) and capture its
- * output. `input` is written to stdin, so a manifest with key material never
- * reaches argv; it stays a pipe.
+ * Spawn a command with an argument array, never a shell, and capture its output. `input` goes to stdin
+ * so key material never reaches argv.
  */
 export const runProcess = async (
   argv: string[],

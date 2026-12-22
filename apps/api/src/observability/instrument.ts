@@ -2,8 +2,8 @@ import { register } from 'node:module';
 import { serviceVersion } from './logger.ts';
 
 /**
- * Loaded with `node --import` by the API, controller and publisher. It does nothing unless an OTLP
- * endpoint or a metrics exporter is configured; the SDK then reads every other standard OTEL_* variable.
+ * Loaded by `node --import` in the API, controller and publisher. Inert unless an OTLP endpoint
+ * or metrics exporter is set; the SDK reads other OTEL_* variables.
  */
 const { env } = process;
 // Compose passes unset variables through as empty strings, so empty means unset.

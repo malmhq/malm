@@ -140,13 +140,8 @@ export const newerAnalysisStatuses = async (
   ).rows.map((entry) => analysisStatusSchema.shape.status.parse(entry['status']));
 
 /**
- * Queue the analysis of a newly committed report, by the first saved agent. A report commit,
- * rerun or regeneration replaces the execution's analysis: older queued or running ones are
- * asked to cancel in the same statement. The report's request ID is the idempotency key, so a
- * retried commit adds nothing. The commit runs in its own transaction, which holds the
- * organization and execution locks. It queues nothing, and never fails the commit, when the
- * report is no analysis source (unsanitized or without trials), the execution was cancelled,
- * or no latest attempt saved evidence.
+ * A new report asks older analyses to cancel in the same statement; the request ID is the
+ * idempotency key. Never fails the commit, even when nothing is queued.
  */
 export const queueAutomaticAnalysis = async (client: Transaction, report: unknown) => {
   const parsed = analysisSourceCheckpointSchema.safeParse(report);

@@ -99,9 +99,8 @@ export const isUnrecoverableControllerError = (error: unknown): error is Control
   error instanceof ControllerOperationError && isUnrecoverableControllerCode(error.code);
 
 /**
- * A claimed attempt left the runtime phase without a launch grant. The recorder
- * keeps this cause instead of letting recovery release the attempt as an
- * unexplained abandonment. Only the skipped scopes are named.
+ * Keeps the cause of a claimed attempt that left the runtime phase without a launch grant, so
+ * recovery does not release it as an unexplained abandonment.
  */
 export class ControllerLaunchSkippedError extends ControllerOperationError {
   readonly scopes: ControllerScope[];

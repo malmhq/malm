@@ -37,11 +37,8 @@ export const needsTerminal = () =>
   });
 
 /**
- * OpenCode reads its data, config, state and cache from these variables, and many
- * OPENCODE_* ones. Drop the inherited OPENCODE_* ones and point the rest into `folder`,
- * so the user's own login is never read or touched. OPENCODE_TEST_HOME moves its home
- * lookups there too (HOME itself stays) and OPENCODE_DISABLE_PROJECT_CONFIG stops project
- * config and plugins loading; the cwd is `folder` as well.
+ * Drop inherited OPENCODE_* variables and point its data, config, state and cache into `folder`, so
+ * the user's own login is never read or touched.
  */
 const isolatedEnvironment = (folder: string): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(

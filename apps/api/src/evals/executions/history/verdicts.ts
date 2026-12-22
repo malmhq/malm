@@ -18,12 +18,8 @@ export const latestSavedGrade = (actionRevision: number) => sql`
   ) g ON true`;
 
 /**
- * Exact verdict for one selected attempt: a stored grade wins only when its
- * source and saved checkpoint both match; otherwise the capture outcome is used
- * only when no verified grade exists. Verified rows always store a checkpoint
- * and outcome bound to the same scope and action revision (database constraint),
- * but older permissible rows are still checked here. A mismatched selected grade
- * never falls back to the capture outcome.
+ * A stored grade wins only if its source and checkpoint match. Capture outcome is used only when
+ * no verified grade exists, never for a mismatched selected grade.
  */
 export const trialVerdictSql = sql`CASE
   WHEN a.status='completed' AND a.checkpoint->>'sha256' IS NOT NULL THEN

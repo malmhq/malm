@@ -13,8 +13,8 @@ import { providerModelSecretName, sandboxProviderProfile } from './provider-prof
 import { sandboxProviderUnreachable, sandboxProviderKeyRejected } from './provider-errors.ts';
 
 /**
- * The provider's own SDK stores the model key; Malm only names it in the proxy rule.
- * The controller runs this beside Harbor with the sandbox secret's key in the provider's key variable.
+ * The provider's own SDK stores the model key; Malm only names it in the proxy rule. Runs beside
+ * Harbor with the sandbox secret's key in the provider's variable.
  */
 const HELPER = 'dist/eval-runtime/execution/harbor/harbor-model-secret.py';
 const SECRET_ID_METADATA = 'malm_secret_id';
@@ -200,9 +200,8 @@ export const runProviderSecret = ({
   });
 
 /**
- * Push the model secret to the provider before a run and return the name the
- * provider's proxy rule references. The stored metadata records which model
- * secret revision was pushed, so a replaced secret is replaced there too.
+ * Returns the name the proxy rule references. Stored metadata records which model secret revision
+ * was pushed, so a replaced secret is replaced there too.
  */
 export const ensureProviderModelSecret = async ({
   config,
@@ -293,11 +292,8 @@ const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[
 };
 
 /**
- * Delete the provider-side copies of model keys this controller pushed: the ones whose
- * model secret is no longer active (`stillActive` says so), or all of them on start and shutdown.
- * The next run pushes the key again, so deleting too much is safe; leaking is not, as
- * the provider caps the live secrets per project. A failed delete is reported and stays
- * held for the next pass; it never stops the others.
+ * Over-deleting is safe, the next run pushes again; leaking is not, since the provider caps live
+ * secrets per project. A failed delete is kept for the next pass.
  */
 export const deleteHeldProviderSecrets = async ({
   config,

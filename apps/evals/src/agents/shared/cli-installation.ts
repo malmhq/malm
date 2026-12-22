@@ -1,7 +1,6 @@
 /**
- * One agent CLI, installed by a root shell script under /opt/malm/agents/<kind> and
- * linked onto PATH. Every platform runs the same script: Docker through `RUN`, a
- * provider by replaying the same instructions.
+ * One agent CLI, installed by a root script under /opt/malm/agents/<kind> and linked onto
+ * PATH. Docker runs it via `RUN`, a provider replays it.
  */
 export const cliInstallation = (options: {
   kind: 'claude' | 'codex' | 'opencode';

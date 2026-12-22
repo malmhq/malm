@@ -112,9 +112,8 @@ const transform: typeof jsonSchemaTransform = (input) => {
 const sharedRef = '#/components/schemas/__shared#/$defs/';
 
 /**
- * Two fixes to what the generator emits: the `*` URL segment is named `{*}`, which path templates
- * and API reference tools reject, and parts shared inside one schema sit under a `__shared`
- * component that `$ref` cannot point into, so each becomes a component of its own.
+ * Fixes `*` URL segments emitted as `{*}`, which path templates reject, and `__shared` parts
+ * `$ref` cannot point into, so each becomes its own component.
  */
 const transformObject: typeof jsonSchemaTransformObject = (input) => {
   const document = generatedDocumentSchema.parse(

@@ -53,8 +53,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         },
       );
     };
-    // `pendingControllerAttempts` orders by admission time, which a refused claim still bumps, so
-    // compare the work queue by a stable identity instead of admission order.
+    // `pendingControllerAttempts` orders by admission time, which a refused claim still bumps, so compare the queue by stable identity.
     const byExecutionThenTrial = (
       attempts: Awaited<ReturnType<typeof pendingControllerAttempts>>,
     ) =>
@@ -73,8 +72,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
         queuedRequest = id(131),
         otherExecution = id(32),
         otherRequest = id(132);
-      // The fixture supports the claimed state: one execution is claimed before suspension and a
-      // second one stays queued. Both are materialized so only the organization gate can stop them.
+      // One execution is claimed before suspension and a second stays queued, so only the organization gate can stop them.
       await insertExecution({
         execution: claimedExecution,
         request: claimedRequest,
@@ -284,9 +282,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
           ).rows,
         ).toStrictEqual([{ executions: 3 }]);
       } finally {
-        // Resume is idempotent: it writes `status='active'` on an already-active organization,
-        // so this cannot fail or double-suspend after the explicit resume above. It only guards
-        // against a failure leaving the org suspended.
+        // Resume is idempotent: it rewrites `status='active'` on an active organization. This only guards against a failure leaving the org suspended.
         runOperator('resume');
       }
     });

@@ -272,9 +272,8 @@ const readSealedPhase = async (input: SealedPairInput, phase: LinearObservationP
 };
 
 /**
- * Reuse the two receipts a released declaring trial already sealed. Saved grading calls
- * this instead of reading Linear again: a phase with no facts is unavailable, and any
- * partial, conflicting or unresolved phase refuses the grade rather than inventing one.
+ * Saved grading reuses the sealed receipts instead of reading Linear again. A partial,
+ * conflicting or unresolved phase refuses the grade; no facts is unavailable.
  */
 export const readSealedObservationPair = async (
   input: SealedPairInput,

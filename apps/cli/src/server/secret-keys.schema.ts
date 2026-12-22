@@ -4,9 +4,8 @@ import { z } from 'zod';
 const keyIdPattern = /^[a-zA-Z0-9_-]{1,64}$/u;
 
 /**
- * The secret key file `apps/api/src/secrets` reads. The shape and its
- * rules mirror that package's `keyFileSchema`: the API rejects anything else at
- * startup, so a file written here must satisfy the same contract.
+ * Mirrors `keyFileSchema` of `apps/api/src/secrets`: the API rejects anything else at startup, so a
+ * file written here must satisfy the same contract.
  */
 export const secretKeyFileSchema = z.strictObject({
   active: z.string().regex(keyIdPattern),

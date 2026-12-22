@@ -14,9 +14,8 @@ import { providerPreparationRecord } from '../reviewers/provider.ts';
 import type { PreparationContext } from './context.ts';
 
 /**
- * The sandbox a provider organization's preparation installs and checks in, or
- * undefined on local Docker. The provider key is written root-only for the helper;
- * the caller removes it once the child has exited.
+ * Undefined on local Docker. The provider key is written root-only for the helper; the caller
+ * removes it once the child has exited.
  */
 export const providerPreparation = async ({
   config,

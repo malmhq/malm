@@ -159,9 +159,8 @@ const pollForTokens = async (
 };
 
 /**
- * Signs in through the server's built-in device grant. Returns `undefined` when the
- * API answers 404, which means built-in auth is not configured for it; every other
- * failure is reported rather than silently falling back to another flow.
+ * Signs in through the built-in device grant. Returns `undefined` on a 404 (not configured); every
+ * other failure is reported, not replaced by another flow.
  */
 export const builtInDeviceLogin = async (
   apiOrigin: string,
@@ -188,9 +187,8 @@ export const builtInDeviceLogin = async (
 };
 
 /**
- * Spends the refresh token once. A rotated family revokes every token on reuse, so
- * the caller must never retry: `invalid_grant` means signing in again. A transient
- * or unreadable failure keeps its own code so a retry does not destroy the sign-in.
+ * Spends the refresh token once; reuse revokes the rotated family, so never retry: `invalid_grant`
+ * means sign in again. Transient failures keep their own code.
  */
 export const refreshDeviceTokens = async (
   apiOrigin: string,

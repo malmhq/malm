@@ -11,10 +11,8 @@ import {
 } from './canonical-json.ts';
 import { jsonInputSchema, jsonValueSchema } from './canonical-json.schema.ts';
 
-// These values were captured from canonicalize 2.1.0 before the FOUND-259 bump.
-// They pin both the canonical bytes and the sha256 of those bytes so a
-// serializer change cannot silently invalidate stored hashes. canonicalize 5
-// rejects unpaired surrogates, so canonicalJson names the field with a stable code.
+// Captured from canonicalize 2.1.0 before the FOUND-259 bump. They pin canonical bytes and their
+// sha256 so a serializer change cannot invalidate stored hashes.
 type CanonicalCase = {
   name: string;
   input: JsonValue;
@@ -180,10 +178,8 @@ class Point {
   x = 7;
 }
 
-// These values reach `toJsonValue` from untyped boundaries such as external
-// responses and database rows. `jsonInputSchema.parse` is the identity schema
-// those callers use, so parsing here exercises the same runtime path without a
-// type assertion.
+// These values reach `toJsonValue` from untyped boundaries (external responses, database rows);
+// `jsonInputSchema.parse` is their identity schema, no assertion.
 const unrepresentable: Array<{ name: string; value: () => unknown; message: string }> = [
   {
     name: 'NaN',

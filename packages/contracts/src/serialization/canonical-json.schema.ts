@@ -58,9 +58,8 @@ const findUnpairedSurrogate = (
 };
 
 /**
- * The single owner of UTF-16 well-formedness for canonical JSON. `z.json()` accepts
- * unpaired surrogates, and canonicalize 5 rejects them with a raw serializer error.
- * Parsing stays permissive so retained and internally written JSON still reads.
+ * Single owner of UTF-16 well-formedness: canonicalize 5 rejects unpaired surrogates that `z.json()`
+ * accepts. Parsing stays permissive so stored JSON still reads.
  */
 export const unpairedSurrogateMessage = (value: z.infer<typeof jsonValueSchema>): string | null => {
   const path = findUnpairedSurrogate(value, []);

@@ -17,9 +17,8 @@ const harborStderrLimit = 8 * 1024;
 // The detail is embedded in a message the error layer cuts at 512 chars from the head.
 const harborFailureLimit = 300;
 const harborNoise = /LiteLLM.*model cost map/iu;
-// Harbor starts commands inside sandboxes with its own process environment. An
-// assignment carries trial secrets only, so the script directory and home the
-// image's `docker` and Compose plugin live under must be added here.
+// Harbor runs sandbox commands with its own environment. An assignment carries only trial
+// secrets, so the script directory and docker home must be added here.
 const harborBaselineEnvironment = {
   HOME: '/tmp',
   PATH: '/usr/local/bin:/usr/bin:/bin',
@@ -148,9 +147,8 @@ const openLifecycle = (
 ) => {
   const channel = child.stdio[3];
   const abort = () => {
-    // SIGTERM lets Harbor stop the sandbox and record the cancel; it ignores
-    // SIGINT for minutes on a blocked command. Harbor treats one SIGTERM as the end of
-    // the current step and goes on to the next, so repeat it, then kill.
+    // SIGTERM lets Harbor stop the sandbox and record the cancel; SIGINT is ignored for
+    // minutes. One SIGTERM only ends a step, so repeat it, then kill.
     child.kill('SIGTERM');
     const escalation = [
       setTimeout(() => child.kill('SIGTERM'), 10_000),

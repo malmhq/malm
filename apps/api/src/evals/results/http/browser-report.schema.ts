@@ -3,11 +3,8 @@ import { resourceIdSchema, uuidSchema } from '@malm/contracts';
 import { sha256Schema } from '@malm/eval-contracts';
 
 /**
- * Browser report path. `orgId` is the product organization's external id,
- * because the live membership check is addressed by it: a built-in Better Auth
- * UUID v7 id, a 32-alphanumeric id minted before the switch, or a retained
- * `org_...` id. `revision` is the acknowledged report manifest sha256
- * (`checkpoint_sha256`) that already identifies a report revision.
+ * `orgId` is the product organization's external id (Better Auth UUID v7, a pre-switch 32-char id
+ * or a retained `org_...` id). `revision` is `checkpoint_sha256`.
  */
 export const browserOrganizationIdSchema = z.union([
   uuidSchema,
@@ -34,8 +31,7 @@ export const browserReportQuerySchema = z.object({
 });
 
 /**
- * Browser analysis path. `orgId` is the product organization's external id; the
- * evaluation, execution and analysis ids select one analysis identity without
+ * `orgId` is the product organization's external id; the ids select one analysis identity without
  * reusing the execution report revision.
  */
 export const browserAnalysisParamsSchema = z.object({

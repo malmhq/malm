@@ -11,10 +11,8 @@ export const composeDatabaseRolesFile = (): string =>
   join(composeDirectory(), 'database-roles.sql');
 
 /**
- * The Compose project name. It is fixed so `down` finds what `up` started, and
- * specific enough that it cannot collide with a project a person wrote.
- * MALM_COMPOSE_PROJECT lets a second server (with its own MALM_HOME and port)
- * run beside the first on one machine.
+ * Fixed so `down` finds what `up` started, yet specific enough not to collide with a person's project.
+ * MALM_COMPOSE_PROJECT lets a second server run beside it.
  */
 export const composeProject = process.env['MALM_COMPOSE_PROJECT'] ?? 'malm-server';
 
@@ -22,9 +20,8 @@ export const composeProject = process.env['MALM_COMPOSE_PROJECT'] ?? 'malm-serve
 export const composeOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`;
 
 /**
- * One compose invocation, always naming the project explicitly. The values file
- * is passed only while it exists, so `down` can still stop a project whose
- * values were lost.
+ * Always names the project explicitly. The values file is passed only while it exists, so `down` can
+ * still stop a project whose values were lost.
  */
 export const composeArgv = async (...args: string[]): Promise<string[]> => [
   'docker',

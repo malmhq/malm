@@ -14,9 +14,8 @@ export type Secret = typeof secrets.$inferSelect;
 export type Payload = z.infer<typeof credentialsPayloadSchema>;
 type Authorization = NonNullable<Payload['authorization']>;
 /**
- * A fresh tenant transaction. OAuth provider calls run between two separate
- * transactions so a slow issuer never pins the organization row or a pool
- * secret; this callback is the only way the service persists.
+ * OAuth provider calls run between two separate transactions so a slow issuer never pins the
+ * organization row or a pool secret.
  */
 export type Tenant = <T>(work: (tx: Transaction, org: { id: string }) => Promise<T>) => Promise<T>;
 type Persist = (payload: Payload, status?: Secret['check_status']) => Promise<void>;
@@ -116,9 +115,8 @@ const saveGrant = async (
   if (Buffer.byteLength(serialized) > 1024 ** 2) {
     throw denied('SECRET_HISTORY_FULL');
   }
-  // Guard on the authorization state we read before calling the provider:
-  // a replaced revision, a disabled row or rewritten credentials make this
-  // zero-row update fail instead of overwriting newer data.
+  // Guard on the authorization state read before calling the provider: a replaced revision,
+  // disabled row or rewritten credentials make this update match zero rows.
   const [updated] = await tx
     .update(secrets)
     .set({

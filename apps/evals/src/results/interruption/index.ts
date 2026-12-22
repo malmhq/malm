@@ -13,11 +13,8 @@ import {
 
 const CODEX_OUTPUT = 'codex.txt';
 
-// These patterns run only on Codex's final `turn.failed` event. Harbor's exception
-// message and exception_type are not used: both are derived from the full agent
-// stdout, which embeds the scenario prompt and the target's own output.
-// A bare "refresh token" mention or an "exceeded retry limit" without 429 is not
-// enough to call the plan interrupted.
+// Run only on Codex's final `turn.failed`: Harbor's exception fields embed the full stdout. A
+// bare refresh-token or retry-limit mention is not enough.
 const SESSION_INVALID_TEXT =
   /(?:access token could not be refreshed|log out and sign in again|unexpected status 401\b)/iu;
 const USAGE_LIMIT_TEXT = /(?:\b429\b|too many requests|usage limit|rate limit|quota exceeded)/iu;
@@ -28,9 +25,8 @@ type CodexErrorEvent = {
 };
 
 /**
- * A plan model rejection is the provider's JSON error embedded in the final
- * `turn.failed` message. Only its structured `code` or `subreason` decides, so a
- * plain 400 without either field stays unclassified.
+ * A plan model rejection is the provider's JSON error in the final `turn.failed` message. Only
+ * its `code` or `subreason` decides; a bare 400 stays unclassified.
  */
 const classifyModelRejection = (message: string, executionId: string): ExecutionError | null => {
   const value = tryParseJson(message);

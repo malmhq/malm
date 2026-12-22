@@ -1,6 +1,4 @@
-// eslint-plugin-import-x rules that oxlint has no native version of, run as a JS plugin under its own
-// name. oxlint hands JS plugins their settings as JSON, which cannot carry a resolver object, so the
-// TypeScript resolver the ESLint config used is injected here instead.
+// eslint-plugin-import-x rules oxlint lacks, run as a JS plugin. Settings arrive as JSON, which cannot carry a resolver, so the TypeScript one is injected.
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import { rules } from 'eslint-plugin-import-x';
 import type { Context } from '@oxlint/plugins';

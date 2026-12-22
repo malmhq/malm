@@ -190,9 +190,8 @@ const browserAccess = async <Params extends { orgId: string }>(
 };
 
 /**
- * One authenticated browser read shared by the report and analysis links:
- * authenticate → sign-in redirect → params → membership → tenant transaction →
- * deny/404/503. Each route supplies its own params and loader.
+ * Order: authenticate, sign-in redirect, params, membership, tenant transaction, deny/404/503.
+ * Each route supplies its own params and loader.
  */
 const browserSessionRoute = <Params extends { orgId: string }>(
   api: ZodApp,

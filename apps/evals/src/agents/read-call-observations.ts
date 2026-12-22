@@ -118,8 +118,7 @@ export const readCallObservations = async (options: ReadOptions): Promise<CallRe
     target.kind === 'cli' ? target.command : null,
   );
   readCallOrdering(interpreted, source);
-  // Codex checks native task-turn coverage because exec may contain nested
-  // MCP calls absent from Harbor. Never overwrite that reader's uncertainty.
-  // CLI coverage comes from its executable wrapper instead of shell history.
+  // Codex checks native task-turn coverage because exec may hold nested MCP calls absent from
+  // Harbor. Never overwrite that reader's uncertainty.
   return { ...interpreted, call_coverage: coverageFor(options, interpreted) };
 };

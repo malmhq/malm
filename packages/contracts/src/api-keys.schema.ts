@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
 /**
- * A key's display name. The plugin caps names at 32 characters, so the public
- * contract matches that bound rather than accepting a longer name the plugin
- * would refuse.
+ * The plugin caps names at 32 characters, so the contract matches rather than accepting a longer name
+ * the plugin would refuse.
  */
 export const apiKeyNameSchema = z.string().min(1).max(32);
 

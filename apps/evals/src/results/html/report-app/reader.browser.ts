@@ -444,8 +444,8 @@ test('defence in depth: frame bytes keep an opaque origin if ever opened top-lev
     expect(response?.headers()['content-security-policy']).toBe(
       frameHeaders(body)['content-security-policy'],
     );
-    // Chrome keeps the URL in `location.origin`, but the CSP sandbox still gives the
-    // document an opaque origin, so cookie access is a SecurityError rather than a value.
+    // Chrome keeps the URL in `location.origin`, but the CSP sandbox gives an opaque origin,
+    // so cookie access throws a SecurityError rather than a value.
     expect(
       await page.evaluate(() => {
         try {

@@ -6,10 +6,8 @@ import { organizations } from './organizations.ts';
 import { secrets } from './secrets.ts';
 
 /**
- * One row per organization that chose a sandbox; no row means local `docker`.
- * `secret_id` names the active `sandbox` secret holding a provider's API key.
- * The provider is a plain string so a Harbor upgrade widens the choices without
- * a migration; the API validates it on write.
+ * No row means local `docker`. The provider is a plain string so a Harbor upgrade widens the
+ * choices without a migration; the API validates it on write.
  */
 export const sandboxSelections = malm
   .table(

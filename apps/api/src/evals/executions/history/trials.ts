@@ -63,10 +63,8 @@ export const readExecutionTrial = async (
 };
 
 /**
- * Authoritative outcome for selected slots that never materialized as attempts.
- * A frozen disposition wins; otherwise a cancellation request wins over a failed
- * execution or absent preparation. A null disposition means those slots are
- * still queued.
+ * A frozen disposition wins, then a cancellation request over a failed execution or absent
+ * preparation. Null means the slots are still queued.
  */
 export const unmaterializedDisposition = sql`
   CASE

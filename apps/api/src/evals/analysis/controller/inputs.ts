@@ -52,9 +52,8 @@ const assertSourceCurrent = async (pool: Database, row: Row) => {
 };
 
 /**
- * Write the per-trial metadata where the credential-free child reads it, like the staged
- * files: readable by the runtime group, never writable. A rerun accepts identical bytes
- * and rejects a different selection, as a controller fact does.
+ * Readable by the runtime group, never writable, like staged files. A rerun accepts identical
+ * bytes and rejects a different selection, as a controller fact does.
  */
 const stageTrialsFile = async (directory: string, value: object) => {
   const body = Buffer.from(JSON.stringify(value) + '\n');

@@ -91,7 +91,7 @@ const observationFindingsMatch = async (
 
 /**
  * Every frozen finding must survive byte-for-byte; only a `linear-observation` finding may
- * differ, and then only as the deterministic recomputation from the staged receipts.
+ * differ, as the recomputation from the staged receipts.
  */
 const checksMatch = async (
   context: GradeContext,

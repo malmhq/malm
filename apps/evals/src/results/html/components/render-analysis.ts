@@ -209,9 +209,8 @@ const renderSources = (saved: SavedAnalysis | null): string =>
     : '';
 
 /**
- * Render saved synthesis and checked excerpts; no model or live service is involved.
- * The results report is rendered before its analysis runs, so `execution download` copies the
- * marked regions of the analysis report into it.
+ * Render saved synthesis and checked excerpts. The report is rendered before analysis runs, so
+ * `execution download` copies the marked regions into it.
  */
 export const renderAnalysis = (
   execution: Pick<ReportExecution, 'analysis' | 'execution_id' | 'takeaway'>,

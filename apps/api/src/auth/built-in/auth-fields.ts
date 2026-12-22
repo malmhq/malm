@@ -1,7 +1,6 @@
 /**
- * Better Auth field names are camelCase; the Drizzle tables use snake_case
- * properties like the rest of the repo. Every mapping below is required, and a
- * new column without one fails at the first query that touches it.
+ * Better Auth camelCase fields map to snake_case Drizzle properties; a new column without
+ * a mapping fails at the first query touching it.
  */
 export const userFields = {
   emailVerified: 'email_verified',

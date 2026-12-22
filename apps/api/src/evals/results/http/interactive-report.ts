@@ -31,9 +31,8 @@ export const readInteractiveReportFile = (
     });
 
 /**
- * The frame policy keeps the report in an opaque origin while allowing its one inline
- * script and the Print/Save PDF button. The iframe `sandbox` attribute is the primary
- * boundary; this header is defence in depth.
+ * Defence in depth behind the iframe `sandbox` attribute: an opaque origin that still allows the
+ * one inline script and the Print/Save PDF button.
  */
 export const frameContentSecurityPolicy =
   "sandbox allow-scripts allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";

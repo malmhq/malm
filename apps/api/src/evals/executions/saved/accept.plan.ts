@@ -87,7 +87,7 @@ export const planSaved = async (
   const codes = admissionCodes(action);
   if (action === 'judge') {
     // Same blocker submission raises: a review on a plan cannot start without its saved login.
-    // Only the selected trials' reviewers count, not every trial agent in the execution.
+    // Only the selected trials' reviewers count.
     const selected = new Set(
       body.trials.flatMap((trial) =>
         locked

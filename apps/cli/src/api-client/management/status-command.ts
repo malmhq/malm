@@ -81,9 +81,8 @@ const modelStep = (state: ServerState | undefined, cwd: string) =>
   state?.runtime === 'compose' ? modelSecretStep(cwd) : null;
 
 /**
- * Before any evaluation step, the local server comes first: `malm server up` starts it and
- * signs the CLI in, then the person adds a model key. Only for the local server:
- * an explicit origin or the last login names a server this CLI did not start.
+ * The local server comes first: `malm server up` starts it and signs in, then a model key is added.
+ * Not for an explicit origin or last login, not ours.
  */
 const serverStep = async (
   api_access: Awaited<ReturnType<typeof signInStatus>>,

@@ -14,9 +14,8 @@ export const originRequired = () =>
   });
 
 /**
- * localhost, 127.0.0.1 and [::1] with the same scheme and port name one server.
- * Only a match against the record may rewrite an origin: resolveOriginSource then
- * returns the recorded spelling, so the local key is sent where `server up` published.
+ * localhost, 127.0.0.1 and [::1] with the same scheme and port name one server. Only a match against
+ * the record may rewrite an origin, to its recorded spelling.
  */
 const sameOrigin = (a: string, b: string) => {
   const canonical = (origin: string) => {
@@ -67,9 +66,8 @@ const recordedLocalServer = async () => {
 };
 
 /**
- * The origin the recorded local server published, whatever profile a command
- * selects. The record is the only source that implies loopback HTTP, because
- * `server up` publishes the API on 127.0.0.1.
+ * The origin the recorded local server published, whatever profile is selected. Only the record
+ * implies loopback HTTP, since `server up` publishes on 127.0.0.1.
  */
 const localServerOrigin = async (): Promise<string | undefined> => {
   const state = await recordedLocalServer();
@@ -185,9 +183,8 @@ const readRememberedServer = async (profile: string) => {
 };
 
 /**
- * The server Malm may use without being told: the last login's, unless the local
- * server was recorded after it; otherwise the recorded local server.
- * A local record that is not ready is an error, never a reason to pick another server.
+ * The server Malm may use unasked: the last login's unless the local server was recorded later, else
+ * the local one. A local record not ready is an error.
  */
 export const impliedServerOrigin = async (
   profile = defaultProfile,
@@ -204,11 +201,8 @@ export const impliedServerOrigin = async (
 };
 
 /**
- * The one place that chooses an API origin: `--api-origin`, then `MALM_API_ORIGIN`,
- * then whichever of the last login's server and the recorded local server was
- * chosen most recently; with none of them it fails.
- * `--profile` names a saved credential and the login whose server it remembers.
- * `implied` says which record chose the origin when no flag or variable did.
+ * The one place that chooses an API origin: `--api-origin`, `MALM_API_ORIGIN`, then the more recent of
+ * last login and recorded local server; else it fails.
  */
 export const resolveOriginSource = async (
   selection: OriginSelection,

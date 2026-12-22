@@ -60,10 +60,8 @@ const observationCopyPattern = new RegExp(
 );
 
 /**
- * Resolve the frozen observation plan for one saved trial. A scenario that does not
- * declare the check is inert; a declaring scenario without its allocated issue is a
- * frozen-config contradiction, not a missing verdict. The artifact binding is read from
- * the committed release afterwards, not from the current controller runtime.
+ * Declaring a check without an allocated issue is a frozen-config contradiction. The artifact
+ * binding is read from the committed release, not the current runtime.
  */
 const observationGradingPlan = (input: {
   work: GradingWork;
@@ -196,9 +194,8 @@ const assertGradable = (plan: Plan, released: ReleaseReceipt, pair: SealedPair) 
 };
 
 /**
- * Place the byte copies the sealed saved grader expects. The controller is the only writer
- * of `controller-observation/`, and it reuses the two receipts it sealed for the released
- * trial instead of reading Linear a second time.
+ * The controller is the only writer of `controller-observation/` and reuses the receipts it
+ * sealed for the released trial instead of reading Linear again.
  */
 export const stageControllerObservation = async (
   input: StageInput,

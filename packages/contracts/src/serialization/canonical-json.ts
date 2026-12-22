@@ -124,12 +124,8 @@ function javascriptTypeName(value: object): string {
 }
 
 /**
- * Copy a loose value into JSON for canonicalization. Drops `undefined` object
- * entries. Throws TypeError, naming the JavaScript type but never echoing the
- * value, for anything JSON cannot represent: `undefined` at the top level or in
- * an array, non-finite numbers, bigint, symbol, function, and objects that are not
- * plain (`Object.prototype` or null prototype), which covers Date, Map, Set,
- * typed arrays, Buffer and class instances.
+ * Copy a loose value into JSON, dropping `undefined` object entries. Throws TypeError naming the
+ * JavaScript type, never the value, for what JSON cannot represent.
  */
 export function toJsonValue(value: JsonInput): JsonValue {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') {

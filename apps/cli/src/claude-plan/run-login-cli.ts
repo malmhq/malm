@@ -5,9 +5,8 @@ import { CliError } from '../errors.ts';
 const signInStdio: StdioOptions = ['inherit', process.stderr.fd, 'inherit'];
 
 /**
- * Run `claude setup-token` on this terminal. Its output is never captured: a wrapped
- * token can be cut and still look valid, so the user pastes what it printed. Resolves
- * to one line saying why it did not finish, or undefined when it did.
+ * Run `claude setup-token` on this terminal. Its output is never captured, since a wrapped token can
+ * be cut yet look valid. Resolves to a failure reason.
  */
 export const runClaudeSetupToken = (): Promise<string | undefined> =>
   new Promise((resolve) => {

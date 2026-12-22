@@ -74,9 +74,8 @@ const callbackRoute = (publicApi: ZodApp, options: Options) => {
           actor: { kind: 'api-key' as const, id: 'oauth-consent' },
           org_id: state.org_id,
         };
-        // Read and bind the callback state in one short transaction, exchange
-        // the code with no transaction open, then save in a second one. The
-        // save is guarded by the row revision and credentials read here.
+        // Exchange the code with no transaction open, between two short ones. The save is guarded
+        // by the row revision and credentials read here.
         const row = await inOrganization(options.pool, scope, async (db) => {
           const row = await readSecret(db, state.org_id, state.id);
           if (row.revision !== state.revision) {

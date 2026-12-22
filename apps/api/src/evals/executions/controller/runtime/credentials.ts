@@ -68,8 +68,8 @@ export const deliverPlanLogins = async ({
       ...source,
       directory: planLoginDirectory(root),
     });
-    // The sandbox's agent can read the login. Launch failures redact it here, and capture and
-    // settlement redact it from the facts recorded beside the attempt; each credential field counts.
+    // The sandbox's agent can read the login. Launch failures redact it here; capture and
+    // settlement redact it from facts recorded beside the attempt.
     const value = (await readFile(login.file, 'utf8')).trim();
     for (const secret of planLoginSecrets(value)) {
       launchSecretValues.push(secret);
@@ -92,8 +92,8 @@ export const removeDeliveredCredentials = async (root: string) => {
 };
 
 /**
- * Delete what a crashed controller left, before any job starts. Nothing reads it again: an attempt
- * this controller still holds reruns from an empty directory, and any other has already ended.
+ * Runs before any job starts. Nothing reads it again: a held attempt reruns from an empty
+ * directory and any other has already ended.
  */
 export const removeLeftoverCredentials = async (stateDirectory: string, attempts: string) => {
   const work = [join('saved', '*', '*'), join('analyses', '*')];

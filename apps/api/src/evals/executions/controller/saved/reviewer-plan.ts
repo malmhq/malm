@@ -38,9 +38,8 @@ const reviewerAgent = (site: SavedTrialSite) => {
 };
 
 /**
- * Resolve a reviewed trial's reviewer agent, model credential and reviewer plan; a graded trial
- * has none. Every reviewer runs as a controller-local child now, so no reviewer sandbox is
- * planned. Undefined once the trial is closed.
+ * Every reviewer is a controller-local child, so no reviewer sandbox is planned. A graded trial
+ * has none; undefined once the trial is closed.
  */
 export type SavedReviewerPlan = {
   agent: SavedAgent | null | undefined;

@@ -1,7 +1,6 @@
 /**
- * The pending invitations, invite form and Cancel button of the members page. It runs in the same
- * script block right after `membersScript`: those functions and `state` are
- * shared, and the page's first request resolves only after these lines ran.
+ * Runs in the same script block right after `membersScript`, sharing its functions and
+ * `state`; the page's first request resolves only after these lines ran.
  */
 export const inviteScript = `        var inviteWrap = document.getElementById('invite-wrap');
         var inviteForm = document.getElementById('invite-form');

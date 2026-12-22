@@ -73,10 +73,8 @@ const setPasswordLink = async (
 const localCliKeyName = 'Malm local CLI';
 
 /**
- * Gives the owner the supplied password only while no sign-in exists, so a rerun
- * never replaces a password the operator already holds. Every run with a password
- * also mints the organization API key the local CLI signs in with and revokes
- * the earlier ones.
+ * The password is set only while no sign-in exists, so a rerun never replaces one the
+ * operator already holds.
  */
 const setInitialPassword = async (
   { instance }: CommandContext,
@@ -147,10 +145,8 @@ const existingOwner = async (
 };
 
 /**
- * Idempotent only for the same owner. A user created by another path must
- * never be adopted as the owner of a new organization. A user with no sign-in
- * account and no membership is only ever left by an interrupted create-admin,
- * so it can be resumed.
+ * Idempotent only for the same owner: a user from another path is never adopted, while one
+ * with no sign-in and no membership is an interrupted run.
  */
 const assertResumable = async (context: AuthContext, existing: ExistingUser, email: string) => {
   const anyMembership = await context.adapter.findOne({

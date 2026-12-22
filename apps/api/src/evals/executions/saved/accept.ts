@@ -54,9 +54,8 @@ const rejectInvalidRequest = (input: AcceptInput) => {
 };
 
 /**
- * Accept one saved action or rerun inside the caller's transaction. The guards
- * mirror the deleted `malm.accept_controller_saved` / `malm.accept_controller_rerun`
- * functions; the writes create the request row and the trial work it allocates.
+ * The guards mirror the deleted `malm.accept_controller_saved` and `malm.accept_controller_rerun`
+ * functions; the writes create the request row and the trial work.
  */
 export const acceptControllerAction = async (
   client: Transaction,

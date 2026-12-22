@@ -31,8 +31,8 @@ import { controllerTargetCredentialsSchema } from './credentials.schema.ts';
 import { secretChanged } from '../../../secrets/oauth-errors.ts';
 import { attemptNotStartable } from '../execution-errors.ts';
 
-// A token must outlive the trial (runtime adds a 15 s margin). shortcut: no trial timeout
-// exists yet, so this reuses the 20 minute preparation default; use the real limit when one does.
+// Token must outlive the trial (runtime adds 15 s). shortcut: no trial timeout exists, so reuse
+// the 20 minute preparation default until one does.
 const TRIAL_TOKEN_SECONDS = 20 * 60;
 
 export const controllerTargetRedactionValues = (
@@ -194,9 +194,8 @@ const takesOAuthToken = (evaluation: EvalConfig, name: string, row: SecretRow) =
   evaluation.interface.auth?.key_env === name;
 
 /**
- * An OAuth secret supplies its access token, refreshed first when it is
- * too close to expiry; the rotated tokens are stored by the existing refresh.
- * Every other reference must be a static secret.
+ * An OAuth secret is refreshed first when near expiry, and the existing refresh stores the
+ * rotated tokens. Every other reference must be a static secret.
  */
 const storedSecret = async (source: SecretSource, name: string, row: SecretRow) => {
   if (!source.oauthService || !takesOAuthToken(source.request.evaluation, name, row)) {

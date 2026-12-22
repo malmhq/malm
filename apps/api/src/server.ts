@@ -52,9 +52,8 @@ type ServerOptions = {
   /** Verified organization API key from the built-in identity service. */
   verifyBuiltInApiKey: (secret: string) => Promise<ActorPrincipal>;
   /**
-   * The built-in identity service's CLI login credentials. A
-   * `malm-credential-type: oauth` request whose token starts with the built-in
-   * access prefix is verified here.
+   * A `malm-credential-type: oauth` request whose token starts with the built-in access prefix is
+   * verified here (CLI login credentials).
    */
   builtInCli: {
     verify: (

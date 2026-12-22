@@ -4,9 +4,8 @@ import type { analysisPreparationSchema } from '@malm/eval-contracts';
 import type { AnalysisStoredSource } from './analysis.schema.ts';
 
 /**
- * A ready source is an intentionally partial frozen snapshot. It stays current while the execution
- * still owns the request that selected it; later trials or a later finalized report do not stale it.
- * A finalized source stays current only while it is both the request and the acknowledged result head.
+ * A ready source stays current while the execution owns its request. A finalized one is current
+ * only while it is the request and the acknowledged result head.
  */
 export const analysisSourceCurrent = (
   source: AnalysisStoredSource,

@@ -35,9 +35,8 @@ export const providerSandboxSettingsSchema = z
 export type ProviderSandboxSettings = z.infer<typeof providerSandboxSettingsSchema>;
 
 /**
- * The provider sandbox one saved review or analysis runs in. The controller pushes
- * the model key to the provider first, so the sandbox holds only the proxy rule and
- * a placeholder (a plan reviewer has no key, so no rule); `key_file` names the root-only provider key the local helper reads.
+ * Sandbox for one saved review or analysis. The controller pushes the model key to the
+ * provider first, so the sandbox holds only a proxy rule and a placeholder.
  */
 export const providerReviewSandboxSchema = providerSandboxSettingsSchema
   .extend({
@@ -49,9 +48,8 @@ export const providerReviewSandboxSchema = providerSandboxSettingsSchema
 export type ProviderReviewSandbox = z.infer<typeof providerReviewSandboxSchema>;
 
 /**
- * The provider sandbox one preparation installs and checks the interface in. It holds
- * no model key: preparation never calls a model. `python` is the interpreter that runs
- * Harbor's provider environment.
+ * Sandbox for one preparation's install and check. It holds no model key, as preparation never
+ * calls a model; `python` runs Harbor's provider environment.
  */
 export const providerPreparationSandboxSchema = providerSandboxSettingsSchema
   .omit({ model_secret: true })
@@ -64,9 +62,8 @@ export const providerPreparationSandboxSchema = providerSandboxSettingsSchema
 export type ProviderPreparationSandbox = z.infer<typeof providerPreparationSandboxSchema>;
 
 /**
- * One controller-to-adapter request. The intent and any created sandbox are stored
- * records; `key_file` names the root-only provider key the helper may read, never
- * the key itself.
+ * One controller-to-adapter request. `key_file` names the root-only provider key the helper
+ * may read, never the key itself.
  */
 export const providerControlRequestSchema = z
   .object({
@@ -108,8 +105,8 @@ export const providerObservationSchema = z.discriminatedUnion('state', [
 export type ProviderObservation = z.infer<typeof providerObservationSchema>;
 
 /**
- * Proof that a sandbox's workspace was deleted, or that none existed to delete. A provider that
- * cannot find and delete a sandbox is released through Harbor only: `released_unverified`.
+ * Proof that a sandbox's workspace was deleted or never existed. A provider that cannot find
+ * and delete one is released via Harbor only: `released_unverified`.
  */
 export const providerProofSchema = z
   .object({

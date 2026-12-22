@@ -20,8 +20,8 @@ export const conflict = () =>
   });
 
 /**
- * Report timing is keyed by the report request revision and kept outside the hashed action, so a
- * retry of the same revision keeps its first claim and a later revision records its own row.
+ * Kept outside the hashed action, keyed by report request revision: a retry keeps its first claim
+ * and a later revision gets its own row.
  */
 const recordReportClaim = (client: Transaction, scope: Scope) =>
   client.execute(
@@ -69,10 +69,8 @@ export const pendingControllerReports = async (pool: Database, controllerId: str
 };
 
 /**
- * A report action's only `TRIAL_CHECKPOINT_UNAVAILABLE` source is `readControllerResultRow`, which
- * validates frozen row-local trial evidence and performs no object I/O. Storage and network
- * failures keep their own error. A row that fails its schema can clear on a rollout, so it is
- * not evidence loss either. Both stay retryable.
+ * Only `readControllerResultRow` raises `TRIAL_CHECKPOINT_UNAVAILABLE`, with no object I/O. A row
+ * failing its schema can clear on a rollout: retryable.
  */
 export const controllerReportFailureIsPermanent = (error: unknown) =>
   error instanceof ApiError &&
@@ -80,8 +78,8 @@ export const controllerReportFailureIsPermanent = (error: unknown) =>
   !isControllerResultShapeUnavailable(error);
 
 /**
- * Record a frozen-evidence failure once and settle the execution. The action stays `unknown`
- * because the report cursor constraint requires a final checkpoint for `finished`.
+ * Records the failure once and settles the execution. Stays `unknown`: the report cursor
+ * constraint requires a final checkpoint for `finished`.
  */
 const settleControllerReportUnavailable = (pool: Database, scope: Scope) =>
   withControllerAction(pool, scope, async (client, row, action) => {

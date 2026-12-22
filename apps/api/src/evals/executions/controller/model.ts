@@ -88,9 +88,8 @@ const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
 };
 
 /**
- * A per-attempt placeholder the runtime contract requires (43 base64url
- * characters, unique per attempt). It is derived from the owner, so a retry or a
- * restarted controller keeps the same value without storing a provider key.
+ * Derived from the owner so a retry or restarted controller keeps the same value without storing
+ * a provider key. The runtime contract needs 43 base64url chars.
  */
 const modelNonce = (owner: Owner) =>
   createHash('sha256')
@@ -122,10 +121,8 @@ const storedModelNonce = async (request: ModelCredentialRequest, nonce: string) 
 };
 
 /**
- * The single function the controller calls for a model credential. It reads the
- * organization's `model` secret named after the agent's provider, so an absent
- * or disabled secret refuses the run. An agent that names a plan login in
- * eval.json skips the provider secret; every API-key agent keeps its route.
+ * Reads the organization's `model` secret for the agent's provider, so an absent or disabled
+ * secret refuses the run. A plan-login agent skips it.
  */
 export const controllerModelCredential = async (request: ModelCredentialRequest) => {
   if (rehearsalModelFixture(request.config)) {

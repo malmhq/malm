@@ -1,7 +1,5 @@
 /**
- * The checks the shared suite runs on one sandbox. Each check is independent:
- * a failure is recorded as a bad row and the remaining checks still run, so one
- * report shows everything that is wrong.
+ * The checks run on one sandbox. A failure is recorded as a bad row and the remaining checks still run, so one report shows everything wrong.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

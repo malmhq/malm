@@ -97,8 +97,8 @@ const resolvedPath = async (path: string): Promise<string | undefined> => {
   return parent === undefined ? undefined : join(parent, basename(path));
 };
 
-// True when `path` (or its parent) already links to `target`. A link that does not resolve yet
-// counts too: planning it as a separate directory would later delete the Skills it points to.
+// True when `path` or its parent already links to `target`. An unresolved link counts too: a separate
+// directory plan would later delete the Skills it points to.
 const linksTo = async (path: string, target: string): Promise<boolean> => {
   if ((await realPath(path)) === undefined && (await isLink(path))) {
     return true;
@@ -110,8 +110,8 @@ const linksTo = async (path: string, target: string): Promise<boolean> => {
   return actual === (await resolvedPath(target));
 };
 
-// Claude Code reads only .claude/skills at project scope; Codex, Cursor and OpenCode read
-// .agents/skills. A .claude/skills that already links to .agents/skills needs no per-Skill links.
+// Claude Code reads .claude/skills, other agents .agents/skills; a .claude/skills already linked to
+// .agents/skills needs no per-Skill links.
 const projectCompatibility = async (destination: SkillDestination) => {
   const claude = (destination.compatibility ?? []).filter((link) => link.agents.includes('claude'));
   const aliased = await Promise.all(claude.map((link) => linksTo(link.root, destination.root)));

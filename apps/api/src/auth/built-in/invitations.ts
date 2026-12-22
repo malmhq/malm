@@ -6,11 +6,8 @@ import { pendingInvitationsQuerySchema } from './invitations.schema.ts';
 import { membershipRole } from './membership.ts';
 
 /**
- * Leaves one working link per organization and email: the newest. Better Auth
- * cancels only the earlier invitation it sees, so two simultaneous invitations
- * both survive. Each creator runs this after its own insert; whichever runs
- * last sees both rows, so the older one always ends up canceled. UUID v7 ids
- * sort by creation time.
+ * Cancels older invitations per organization and email, since simultaneous invites both
+ * survive in Better Auth. UUID v7 ids sort by creation time.
  */
 export const cancelSupersededInvitations = async (
   database: AuthDatabase,

@@ -13,9 +13,8 @@ import { composeServerStateSchema, type ServerState } from './server.schema.ts';
 export const malmHome = (): string => resolve(process.env['MALM_HOME'] ?? join(homedir(), '.malm'));
 
 /**
- * Hold a process-scoped write lock from the first state read through the last
- * write. The lock file lives beside the server directory so down can remove
- * the server files without allowing another process to bypass a live lock.
+ * Holds a process-scoped write lock from the first state read to the last write. The lock sits beside
+ * the server directory so `down` cannot bypass a live lock.
  */
 export const withServerMutationLock = async <T>(action: () => Promise<T>): Promise<T> => {
   const root = malmHome();

@@ -20,8 +20,8 @@ const verifiedCheckout = (checkout: string, fetched: string | undefined, expecte
 };
 
 /**
- * A provider download leaves out symlinks and lists them beside the copy. Put a dead link
- * back for each, so the snapshot refuses the ones it selects, as for a local checkout.
+ * A provider download leaves out symlinks and lists them beside the copy. Restore a dead link
+ * for each so the snapshot refuses selected ones, as locally.
  */
 const restoreSkippedLinks = async (checkout: string) => {
   const listed = await readFile(`${checkout}.skipped.json`, 'utf8').catch((error: unknown) => {
@@ -39,9 +39,8 @@ const restoreSkippedLinks = async (checkout: string) => {
 };
 
 /**
- * Fetch a pinned public commit into a fresh checkout with no host Git config,
- * credentials or SSH agent. The same checkout serves the snapshot a trial
- * installs and the identity its commit records.
+ * Fetch a pinned public commit into a fresh checkout with no host Git config, credentials or
+ * SSH agent.
  */
 export const fetchPublicGitCheckout = async (input: {
   url: string;

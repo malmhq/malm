@@ -39,9 +39,8 @@ const confirmSeams = (dependencies: ResetDependencies) => {
 };
 
 /**
- * `malm server reset`: remove the local server with its data and credentials,
- * then install it again through the same path `up` uses. The confirmation comes
- * before anything is deleted.
+ * `malm server reset`: remove the local server with its data and credentials, then reinstall via the
+ * path `up` uses. Confirmation precedes any deletion.
  */
 export const composeReset = async (
   raw: z.input<typeof serverResetOptionsSchema>,

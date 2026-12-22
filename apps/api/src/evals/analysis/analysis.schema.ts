@@ -42,8 +42,8 @@ export const analysisStoredSourceSchema = z.union([
 export type AnalysisFinalizedSource = z.infer<typeof analysisSourceCheckpointSchema>;
 export type AnalysisStoredSource = z.infer<typeof analysisStoredSourceSchema>;
 /**
- * The frozen analyst anchor. Not strict: rows frozen before FOUND-197 stored the whole
- * trial record (with `execution_id` and `status`), so reading strips those keys.
+ * Not strict: rows frozen before FOUND-197 stored the whole trial record (`execution_id`,
+ * `status`), so reading strips those keys.
  */
 export const analysisAnchorSchema = z.object(trialSelectionSchema.shape);
 /**
@@ -103,8 +103,8 @@ export const analysisRowSchema = analysisRowColumnsSchema
   .transform(withDerivedEvaluation)
   .refine(sameAnalysisScope, analysisScopeMessage);
 /**
- * The columns a status read and a cancel need. Controller-only columns (anchor, reviewer)
- * stay unparsed, so a row an older release wrote can still be read and cancelled.
+ * Controller-only columns stay unparsed, so a row an older release wrote can still be read and
+ * cancelled.
  */
 export const analysisStatusRowSchema = analysisRowColumnsSchema
   .pick({

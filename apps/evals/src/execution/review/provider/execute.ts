@@ -148,8 +148,8 @@ const redactedResult = async (
 });
 
 /**
- * Run one reviewer in a sandbox of the organization's provider. The sandbox is built and
- * stopped by the sealed helper; a crash leaves it to the provider's sandbox lifetime.
+ * Run one reviewer in a sandbox of the organization's provider. The sealed helper builds and
+ * stops it; a crash leaves it to the sandbox lifetime.
  */
 export const executeProviderReview = async (
   input: ReviewExecutionInput,

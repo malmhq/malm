@@ -55,8 +55,8 @@ export const readSavedCheckpoint = async (
 };
 
 /**
- * A saved checkpoint keeps every captured file, including the grade and report written before
- * the review. Those two are replaced by the saved grade; the traces beside the report are not.
+ * A saved checkpoint keeps every captured file, including the pre-review grade and report. The saved
+ * grade replaces those two; the traces beside the report stay.
  */
 export const isSupersededFile = (revised: SavedCheckpoint, path: string) =>
   (path === revised.source.attempts[0]?.grade && path !== revised.attempt.grade) ||

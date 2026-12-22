@@ -1,11 +1,5 @@
 /**
- * Group 1 of #464: one keyless run from `server up` to `server down`. The fake
- * model answers the agent, so no model key exists anywhere. Each test asserts
- * only what a user sees: exit code, the JSON envelope and files on disk.
- * The tests share one server and run in order.
- *
- * The analyst reaches the fake too, so analysis completes keyless; the flow
- * tests in cli-flows.test.ts assert on it.
+ * Group 1 of #464: one keyless run, `server up` to `server down`. The fake model answers agent and analyst. Tests share one server and run in order.
  */
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';

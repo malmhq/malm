@@ -208,10 +208,8 @@ export const publishSpool = async (
         await folder.close();
       }
     };
-    // Directory rename cannot replace a nonempty checkpoint. It also recovers
-    // an empty reservation left by releases that reserved the name first.
-    // Seal after the rename: a Docker Desktop or OrbStack bind mount refuses to
-    // move a directory whose owner write bit is already cleared.
+    // Rename cannot replace a nonempty checkpoint. Seal after it: Docker Desktop and OrbStack
+    // bind mounts refuse to move a directory with its write bit cleared.
     await rename(output, join(base, name));
     await seal(join(base, name));
     await parent.sync();

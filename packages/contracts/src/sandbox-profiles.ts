@@ -9,9 +9,8 @@ export type SandboxCredential = {
   /** Where the user creates it. */
   createAt: string;
   /**
-   * The documented shape of a valid value, or null when the provider publishes none. A secret
-   * does not record its provider, so a null credential refuses only values another provider's
-   * shape claims; put a provider's documented key prefix here.
+   * The documented shape of a valid value, or null. A secret does not record its provider, so a null
+   * shape refuses only values another provider's shape claims.
    */
   shape: RegExp | null;
 };
@@ -46,8 +45,8 @@ export const sandboxProviderNames = ['docker', 'e2b', 'slashinfra', 'modal'] as 
 export type SandboxProvider = (typeof sandboxProviderNames)[number];
 
 /**
- * A hosted provider on Harbor's generic driver: Malm applies neither a lifetime cap nor labels
- * through it and has no proxy or find-and-delete, so every fact is false. Not run live.
+ * A hosted provider on Harbor's generic driver: Malm applies no lifetime cap or labels and has no
+ * proxy or find-and-delete, so every fact is false. Not run live.
  */
 const hosted = (name: string, credentials: readonly SandboxCredential[]): SandboxProfile => ({
   name,
@@ -151,8 +150,8 @@ export const credentialAcceptsValue = (
         .flatMap((profile) => profile.credentials)
         .some((other) => other.shape?.test(value));
 /**
- * Why `value` cannot be this provider's `credential`, naming the variable and its expected shape,
- * never the value; `undefined` when it is acceptable. Both `sandboxes use` and the controller ask.
+ * Why `value` cannot be this provider's `credential`, naming the variable and expected shape but never
+ * the value; `undefined` when acceptable.
  */
 export const credentialProblem = (
   provider: string,

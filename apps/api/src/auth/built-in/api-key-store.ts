@@ -28,25 +28,16 @@ export type CreateApiKey = (input: {
 }>;
 
 /**
- * Verifies an organization API key (`malm_`) with one read-only lookup of the
- * SHA-256 key hash the api-key plugin stores. The plugin's own `verifyApiKey`
- * writes the key row on every request, so concurrent requests with one key
- * queued on that row lock and a timed-out write became a spurious 401. A
- * missing (revoked), disabled or expired key is refused. The row's
- * `reference_id` is the Better Auth organization id, which is also the product
- * row's `id`, so the principal feeds `inOrganization` with no change. A key
- * whose organization was deleted has no tenant to reach and is refused like an
- * unknown key; a suspended organization is refused later by `inOrganization`.
- * The secret is never logged.
+ * Read-only lookup of the key hash: the plugin's `verifyApiKey` writes the row per
+ * request, and timed-out queued writes became spurious 401s. Never log secrets.
  */
 export const apiKeyVerifier = (
   database: AuthDatabase,
   ensureProductOrganization: (organization: { id: string }) => Promise<void>,
 ) => {
   /**
-   * Usage is shown in the key list, so record it, but off the request path, at
-   * most once a minute per key and with one write in flight per key (a blocked
-   * write must not drain the connection pool). A failed write never fails a request.
+   * Record usage off the request path, once a minute per key with one write in flight,
+   * so a blocked write cannot drain the pool. Failures never fail a request.
    */
   const recordingKeys = new Set<string>();
   const recordApiKeyUse = (keyId: string) => {
@@ -114,12 +105,8 @@ export const apiKeyVerifier = (
 };
 
 /**
- * Creates an organization API key through the plugin, server-side: the key
- * generation, SHA-256 hash, `malm_` prefix, `start`, `reference_id` and fixed
- * 90-day expiry are exactly what `verifyApiKey` reads, with no hand-rolled
- * hash. `userId` and `organizationId` replace the browser session the plugin's
- * own HTTP endpoint requires, and the plugin re-checks the caller's membership
- * and role. The secret is returned once here and never logged.
+ * Created through the plugin so generation and hashing match what `verifyApiKey` reads; it
+ * re-checks membership. The secret is returned once, never logged.
  */
 export const apiKeyCreator =
   (api: { createApiKey?: CreateApiKey }) =>
@@ -132,10 +119,8 @@ export const apiKeyCreator =
     try {
       created = await create({ body: { name, organizationId, userId } });
     } catch (error) {
-      // The route guard checked the caller's role, but a role change between
-      // that check and the plugin's own membership check surfaces as the
-      // plugin's FORBIDDEN APIError, which the error handler would otherwise
-      // report as 503. Map it to the same refusal the route guard uses.
+      // A role change after the route guard surfaces as the plugin's FORBIDDEN, which would
+      // report 503; map it to the guard's refusal.
       if (error instanceof APIError && error.status === 'FORBIDDEN') {
         throw orgAdminRequired();
       }
@@ -155,11 +140,8 @@ export const apiKeyCreator =
   };
 
 /**
- * Lists an organization's keys straight from the auth pool. The plugin's own
- * `/api-key/list` endpoint is disabled (`disabledPaths`) and would need a
- * browser session anyway, so the product API reads the same `auth.apikey` rows
- * the plugin owns. No secret and no hash reach the response; `last_request`
- * is the key's last successful verification.
+ * The plugin's list endpoint is disabled and needs a browser session, so read
+ * `auth.apikey` directly. No secret or hash reaches the response.
  */
 export const listOrganizationApiKeys = async (database: AuthDatabase, organizationId: string) => {
   const rows = await database
@@ -188,9 +170,8 @@ export const listOrganizationApiKeys = async (database: AuthDatabase, organizati
 };
 
 /**
- * Revokes a key by deleting its row, scoped to the caller's organization: a
- * key id from another organization matches nothing and is refused 404 without
- * deleting anything. The next request with the key answers 401 `ORG_API_KEY_INVALID`.
+ * Scoped to the caller's organization, so another organization's key id matches nothing
+ * and is refused 404 without deleting.
  */
 export const revokeOrganizationApiKey = async (
   database: AuthDatabase,

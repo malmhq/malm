@@ -165,10 +165,8 @@ export const readControllerWork = (pool: Database, scope: ControllerScope) =>
   });
 
 /**
- * Read the same frozen work after the committed release. `withControllerAttempt`
- * refuses a released attempt, so this read-only variant validates the frozen
- * selection only; the caller has already established release authority through
- * `readTrialReleaseReceipt` and nothing here authorizes new work.
+ * `withControllerAttempt` refuses a released attempt, so this read-only variant validates the
+ * frozen selection only; the caller already holds release authority.
  */
 export const readReleasedControllerWork = async (pool: Database, value: ControllerScope) => {
   const scope = controllerScopeSchema.parse(value);

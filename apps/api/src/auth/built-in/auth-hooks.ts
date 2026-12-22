@@ -12,14 +12,8 @@ import {
 import { signInEmailBodySchema } from './lockout.schema.ts';
 
 /**
- * The normalized client IP the public listener resolved from its proxy
- * boundary. Fastify sets `request.ip` from the socket peer, or from
- * `X-Forwarded-For` only when that peer is the configured trusted proxy;
- * `server.ts` then overwrites any client forwarding header with that value.
- * `getIP` accepts exactly one forwarded address and normalizes IPv4-mapped
- * IPv6 to IPv4 and IPv6 to its /64, so rewriting the address cannot split or
- * bypass the key. No resolvable address is one shared bucket: it never falls
- * back to an email-only key.
+ * Client IP from the proxy boundary, normalized by `getIP` so rewriting cannot split the
+ * key; no address shares one bucket, never an email-only key.
  */
 const lockoutClientIp = (ctx: {
   request: Request | undefined;

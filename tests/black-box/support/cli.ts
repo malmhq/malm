@@ -1,7 +1,5 @@
 /**
- * Runs the built `malm` CLI the way a user does and reads its `--json` envelope.
- * Black-box tests import nothing from `apps/` or `packages/`: shapes are Zod
- * schemas written here, and the only way in is the CLI binary.
+ * Runs the built `malm` CLI as a user does and reads its `--json` envelope. Black-box tests import nothing from `apps/` or `packages/`; shapes are local.
  */
 import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';

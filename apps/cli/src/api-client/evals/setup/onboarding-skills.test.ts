@@ -39,8 +39,8 @@ test('initialization installs the Skills under .agents/skills', async () => {
   ]);
 });
 
-// Official docs: Claude Code reads .claude/skills (code.claude.com/docs/en/skills); Codex, Cursor and
-// OpenCode read .agents/skills at project scope, so only Claude Code needs a link.
+// Docs (code.claude.com/docs/en/skills): Claude Code reads .claude/skills; Codex, Cursor and OpenCode
+// read .agents/skills, so only Claude Code needs a link.
 test('initialization links the Skills for Claude Code and no other agent', async () => {
   await initializeEvaluation(packageRoot);
   const link = join(directory, '.claude/skills/malm-run-eval');

@@ -1,7 +1,5 @@
 /**
- * Helpers for the server lifecycle flows: servers that are not started yet, the
- * Docker facts a test arranges around (a stopped container, a recreated one) and
- * the files `server up` leaves in the home.
+ * Helpers for the server lifecycle flows: servers not yet started, Docker facts a test arranges around, and the files `server up` leaves in the home.
  */
 import { execFile } from 'node:child_process';
 import { appendFile, cp, stat } from 'node:fs/promises';

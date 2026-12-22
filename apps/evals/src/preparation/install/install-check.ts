@@ -24,9 +24,8 @@ import {
 export const INSTALL_CHECK_FAILED = 'PREPARATION_INSTALL_FAILED';
 
 /**
- * The check runs the install as root in a bounded container, then runs the CLI
- * readiness probe as the trial user with no trial secret and no network. The
- * limits mirror the bounded local Docker trial profile.
+ * Runs the install as root in a bounded container, then the CLI readiness probe as the trial
+ * user with no secret or network. Limits mirror local Docker trials.
  */
 const CHECK_LIMITS = [
   '--cap-drop',
@@ -73,10 +72,8 @@ const diagnostic = (error: unknown) => {
 };
 
 /**
- * Copy every upload into the staging directory at the path the install plan
- * expects, exactly as the trial's own upload lands in writable container
- * storage. A source build compiles in that copy; the prepared files on the host
- * never change, and the staging directory is the only mount.
+ * Copy every upload into the staging directory where the install plan expects it. A source
+ * build compiles in that copy; host files never change.
  */
 const stageUploads = async (plan: InstallPlan, staging: string) => {
   for (const upload of plan.uploads) {
@@ -100,9 +97,8 @@ const containerNetwork = async (name: string) => {
 };
 
 /**
- * Run the eval author's readiness probe as the agent would: as the trial user,
- * with no trial secret, and with the network disconnected. A probe that cannot
- * be made offline fails the check rather than running with network access.
+ * Run the readiness probe as the agent would: trial user, no trial secret, network
+ * disconnected. A probe that cannot run offline fails the check.
  */
 const probeReadiness = async (name: string, readiness: string[]) => {
   const network = await containerNetwork(name);
@@ -201,11 +197,8 @@ const checkInProviderSandbox = async (input: {
 };
 
 /**
- * Run the install script once in a real sandbox from the runtime image: the same
- * script, uploads and setup commands every trial runs. A failure stops setup with
- * the install log instead of allowing trials that cannot install the interface.
- *
- * Preparation that runs inside a container of its own records the check as not run.
+ * Run the install script once in a real sandbox, as every trial does; a failure stops setup
+ * with the log. Container-local preparation records it as not run.
  */
 export const checkInstallPlan = async (input: {
   config: EvalConfig;

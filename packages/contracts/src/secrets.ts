@@ -15,9 +15,8 @@ const addJsonStrings = (secrets: Set<string>, parsed: JsonValue) => {
 };
 
 /**
- * Credential files may be parsed/reformatted by tools, so protect their string
- * values too. Returns the original values plus every non-empty string found in
- * values that parse as JSON.
+ * Credential files may be reformatted by tools, so also protect every non-empty string found in values
+ * that parse as JSON.
  */
 export const secretRedactionValues = (values: string[]) => {
   const secrets = new Set(values.filter(Boolean));
@@ -36,9 +35,8 @@ export const secretRedactionValues = (values: string[]) => {
 const planLoginFields = ['access_token', 'refresh_token', 'id_token', 'account_id'];
 
 /**
- * What to redact for a delivered plan login: the whole file, its tokens and its account id.
- * The file also holds labels such as `auth_mode: "chatgpt"` that eval records legitimately
- * contain, so it must not go through `secretRedactionValues`. A Claude login is one token.
+ * Redacts a plan login's file, tokens and account id. Its labels such as `auth_mode: "chatgpt"` appear
+ * in eval records, so skip `secretRedactionValues`.
  */
 export const planLoginSecrets = (login: string) => {
   // An OpenCode login file is the credential, then an optional workspace id, one per line:

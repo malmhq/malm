@@ -1,9 +1,5 @@
 /**
- * Group 2a of #464: what runs inside the sandbox. The fake model drives each
- * agent, so no model key exists anywhere. Each test asserts only what a user
- * sees: the graded verdict, the exit codes and the downloaded evidence.
- * The tests share one server and run in order, one execution at a time: two
- * executions at once name their trial containers alike and collide.
+ * Group 2a of #464: what runs inside the sandbox, keyless via the fake model. Tests run in order, one execution at a time: parallel ones collide on names.
  */
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 

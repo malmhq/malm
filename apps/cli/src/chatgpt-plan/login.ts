@@ -23,9 +23,8 @@ const decodeClaims = (token: string) => {
 };
 
 /**
- * The host's Codex ChatGPT login, when its access token has not expired.
- * The CLI never refreshes it: Codex rotates the refresh token on refresh, so
- * only the host `codex` may do that.
+ * The host's Codex ChatGPT login while its access token is valid. Never refreshed here: Codex rotates
+ * the refresh token, so only host `codex` may refresh.
  */
 export const readChatgptLogin = async (now = Date.now()): Promise<ChatgptLogin> => {
   const path = join(codexHome(), 'auth.json');
@@ -63,10 +62,8 @@ export const readChatgptLogin = async (now = Date.now()): Promise<ChatgptLogin> 
 };
 
 /**
- * The `auth.json` a plan trial's Codex reads: the access token and account id
- * only. The refresh token is empty, which the pinned Codex accepts, so a trial
- * cannot refresh or rotate the host login. The id token is unsigned and carries
- * only the account claims Codex reads from it; Codex refuses an empty signature part.
+ * The `auth.json` a plan trial's Codex reads. The empty refresh token stops it rotating the host
+ * login; the unsigned id token needs a non-empty signature part.
  */
 export const chatgptPlanAuthJson = (login: ChatgptLogin): string => {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');

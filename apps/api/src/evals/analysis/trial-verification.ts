@@ -115,9 +115,8 @@ const baselineInvalid = (
   baselineGradeInvalid(baseline, revision);
 
 /**
- * Verify one acknowledged captured attempt against its source scope, configuration and the exact
- * selected input/preparation. Shared by finalized result pages and frozen ready entries so a ready
- * source cannot accept a checkpoint that a finalized report would reject.
+ * Shared by finalized result pages and frozen ready entries, so a ready source cannot accept a
+ * checkpoint a finalized report would reject.
  */
 export const verifyTrial = async (
   metadata: Metadata,

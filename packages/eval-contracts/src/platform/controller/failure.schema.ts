@@ -2,10 +2,8 @@ import { z } from 'zod';
 import { controllerScopeSchema } from './ownership.schema.ts';
 
 /**
- * The bounded, control-stripped cause of one terminal launch failure. The
- * controller strips control characters and applies the message cap before it
- * persists the cause, so arbitrary driver text cannot forge log lines or grow
- * durable state.
+ * Bounded, control-stripped cause of a terminal launch failure: stripped and capped before
+ * persisting, so driver text cannot forge log lines or grow state.
  */
 export const controllerFailureCauseSchema = z
   .object({

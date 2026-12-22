@@ -8,10 +8,8 @@ const corsPath = /^\/(?:v1|api\/auth)\//u;
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * CORS for the configured web app origin only, with credentials, on `/v1` and the
- * Better Auth routes. Any other origin gets no CORS header, so a browser keeps
- * the response from its page. Runs before every other hook so a preflight, which
- * carries no credential, is answered before authentication.
+ * CORS for the web app origin only, run before other hooks so credential-less preflights
+ * are answered before authentication.
  */
 export const webAppCors = (publicApi: FastifyInstance, webApp: WebApp) => {
   publicApi.addHook('onRequest', async (request, reply) => {

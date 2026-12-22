@@ -33,8 +33,8 @@ export const reviewExecutionInputSchema = z.custom<{
   /** A directory the Docker daemon can see, for scratch mounts; defaults to the host temp dir. */
   scratchRoot?: string;
   /**
-   * The private plan login a reviewer receives: a local container mounts it read-only, a
-   * provider sandbox gets it by upload. Its presence means the reviewer runs on the plan with no API key.
+   * The private plan login a reviewer receives (mounted read-only locally, uploaded to a
+   * provider). Its presence means the plan runs with no API key.
    */
   planLogin?: string;
   reasoningEffort?: 'high' | null;

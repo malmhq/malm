@@ -40,9 +40,8 @@ const unreadableKeyFile = (path: string) =>
   );
 
 /**
- * Keep the key file the API encrypts stored secrets with. A file the API would
- * reject, or one that went missing from an existing install, is refused rather
- * than replaced: a new key makes every stored secret unreadable.
+ * Keep the key file the API encrypts secrets with. A rejected or missing file on an existing install
+ * is refused, not replaced: a new key makes secrets unreadable.
  */
 export const prepareSecretKeys = async (options: { firstInstall: boolean }): Promise<void> => {
   const path = composeSecretKeysFile();

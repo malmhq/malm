@@ -26,8 +26,8 @@ type PageItem = Omit<
 >;
 
 /**
- * A started attempt must carry the checkpoint its frozen result row proves; an unstarted one, or
- * a started one whose capture ended failed (evidence lost), has none.
+ * A started attempt carries the checkpoint its frozen result row proves; an unstarted one, or one
+ * whose capture failed (evidence lost), has none.
  */
 const requireEntryCheckpoint = async (
   client: Transaction,

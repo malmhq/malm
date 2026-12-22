@@ -1,15 +1,5 @@
 /**
- * A fake Anthropic `/v1/messages` and OpenAI `/v1/responses` server, so trials run
- * without a model key. `/v1/responses` serves Codex: it runs each
- * "fake-run: `<command>`" the prompt names through `exec_command`, then reports.
- * It scripts Claude Code from the prompt it is given: it runs the `semver`
- * commands the prompt names, one per turn, then reports. The canary evals
- * `claude-cli-npm` (one call, passes) and `claude-fail-call-limit` (three calls,
- * breaks its one-call limit) therefore pass and fail the same way every time.
- * `claude-mcp-stdio-npm` records one thought on its sequential-thinking server,
- * then writes `answer.txt`.
- *
- *   node tests/acceptance/sandbox-suite/fake-model.ts [port]
+ * A fake Anthropic `/v1/messages` and OpenAI `/v1/responses` server so trials run keyless. It scripts each agent to run the commands its prompt names.
  */
 import { createServer } from 'node:http';
 import type { ServerResponse } from 'node:http';

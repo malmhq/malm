@@ -210,9 +210,8 @@ const assertObservationReply = (
 };
 
 /**
- * Record one phase request immutably, then perform exactly one sealed read.
- * The request exists before any external call, so a restart can always tell a
- * lost read from an unattempted one. Nothing outside the request is trusted.
+ * The request exists before any external call, so a restart can tell a lost read from an
+ * unattempted one. Nothing outside the request is trusted.
  */
 export const observeLinearIssue = async (
   config: ExecutionControllerConfig,

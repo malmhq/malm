@@ -27,11 +27,8 @@ export type LocalPreparation = {
 type LocalRequest = PreparationContext['request'];
 
 /**
- * Run preparation in this controller's own container. On local Docker it has the
- * Docker socket, so the sealed entry installs the candidate and checks it there; on
- * a provider the entry drives a sandbox of that provider and calls no Docker. The request is
- * the same one a builder pod would receive, plus the setup secrets only a local
- * check may see.
+ * Local Docker uses the Docker socket; a provider drives its own sandbox and calls no Docker. The
+ * request adds the setup secrets only a local check may see.
  */
 export const runLocalPreparation = (
   context: PreparationContext,
@@ -66,9 +63,8 @@ const localRefusal = (stderr: string) => {
 };
 
 /**
- * Stage the local result and, only on a clean exit, the candidate it recorded.
- * The request with setup secrets is the child's alone; the durable intent keeps
- * the redacted one.
+ * The request with setup secrets is the child's alone; the durable intent keeps the redacted one.
+ * The candidate is staged only on a clean exit.
  */
 export const launchLocalPreparation = async (
   context: PreparationContext,

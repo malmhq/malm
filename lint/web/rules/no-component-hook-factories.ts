@@ -1,5 +1,4 @@
-// Web app rule (oxlint JS plugin). Port of Biome's noComponentHookFactories: components and hooks
-// defined inside another function are new types on every call, so React drops their state.
+// Port of Biome's noComponentHookFactories: components and hooks defined inside a function are new types on every call, so React drops their state.
 import { defineRule, type ESTree } from '@oxlint/plugins';
 const componentOrHook = /^(?:[A-Z]|use[A-Z0-9])/u;
 type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;

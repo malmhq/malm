@@ -12,8 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /**
- * Better Auth identity tables; the library owns these names. Ids are UUID v7
- * (Better Auth's `generateId` is set to it) and every organization-scoped column
+ * Ids are UUID v7 (Better Auth's `generateId` is set to it) and every organization-scoped column
  * cascades from `auth.organization`.
  */
 export const auth = pgSchema('auth');
@@ -182,10 +181,8 @@ export const invitation = auth.table(
 );
 
 /**
- * RFC 8628 device authorization codes for CLI login. The device-authorization
- * plugin owns creation, expiry and polling; `organization_id` is our addition,
- * written only by the CLI approval endpoint when the signed-in user picks the
- * one organization the issued tokens are bound to.
+ * `organization_id` is our addition, written only by the CLI approval endpoint when the user
+ * picks the organization the tokens bind to; the plugin owns the rest.
  */
 export const deviceCode = auth.table(
   'device_code',
@@ -213,9 +210,8 @@ export const deviceCode = auth.table(
 );
 
 /**
- * One CLI token family, started by one device grant and shared by every pair
- * rotated from it. Revocation is recorded here first, so a rotation racing a
- * logout cannot issue a pair after the family was revoked.
+ * Revocation is recorded here first, so a rotation racing a logout cannot issue a pair after the
+ * family was revoked.
  */
 export const cliTokenFamily = auth.table('cli_token_family', {
   id: uuid('id')
@@ -232,10 +228,8 @@ export const cliTokenFamily = auth.table('cli_token_family', {
 });
 
 /**
- * One CLI credential: an access token (one hour) or a refresh token (30 days).
- * Only the SHA-256 of the raw token is stored. Every token belongs to a family
- * started by one device grant, so a reused refresh token can revoke the whole
- * family.
+ * Only the SHA-256 of the raw token is stored. Every token belongs to a device-grant family, so a
+ * reused refresh token can revoke the whole family.
  */
 export const cliToken = auth.table(
   'cli_token',
@@ -269,9 +263,8 @@ export const cliToken = auth.table(
 );
 
 /**
- * Per-email sign-in failure state. It is keyed by the normalized email rather
- * than a user id, so unknown addresses lock exactly like known ones and the
- * response never reveals which accounts exist.
+ * Keyed by normalized email, not user id, so unknown addresses lock exactly like known ones and
+ * the response never reveals which accounts exist.
  */
 export const accountLockout = auth.table('account_lockout', {
   normalized_email: text('normalized_email').primaryKey(),
@@ -281,9 +274,8 @@ export const accountLockout = auth.table('account_lockout', {
 });
 
 /**
- * Organization API keys from `@better-auth/api-key`. `reference_id` is the
- * Better Auth organization id and `key` holds only the SHA-256 hash; `prefix`
- * and `start` are the only readable parts of the value.
+ * `key` holds only the SHA-256 hash; `prefix` and `start` are the only readable parts.
+ * `reference_id` is the Better Auth organization id.
  */
 export const apikey = auth.table(
   'apikey',

@@ -64,9 +64,8 @@ export const mtestRequirementsSchema = z
   });
 
 /**
- * A controller-sealed fixture for an update trial with one pinned MTEST issue per
- * agent/repetition pair, observed before launch and after the whole-pod stop. Allocations
- * are frozen per execution, so two concurrent executions can observe the same issue.
+ * One pinned MTEST issue per agent/repetition, observed before launch and after stop.
+ * Allocations are per execution, so executions can share an issue.
  */
 export const evalScenarioObservationSchema = z
   .object({

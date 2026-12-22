@@ -21,10 +21,8 @@ const summarize = (value: unknown): unknown => {
 };
 
 /**
- * Better Auth logs a failed query with the whole error, and the error carries
- * the query parameters: provider tokens, password hashes, emails. Only the
- * message and the code of an error, and the first line of plain text, reach the
- * log; Better Auth also logs `error.message` as plain text.
+ * A failed query's error carries its parameters (tokens, hashes, emails), so only the
+ * message, code and first plain-text line reach the log.
  */
 export const authLogger: NonNullable<BetterAuthOptions['logger']> = {
   log: (level, message, ...args) => {

@@ -31,10 +31,8 @@ export const localChildEnvironment = (
   entry: BoundedChildInput['entry'],
 ): Record<string, string> | undefined => {
   if (entry === 'controller-prepare.js') {
-    // Preparation stages its install check in MALM_HOME, then bind-mounts that
-    // directory into a container on the host daemon. The controller state
-    // directory is mounted at the same absolute path on both sides, so the
-    // daemon resolves what this container wrote.
+    // MALM_HOME is bind-mounted into a container on the host daemon, so the controller state dir
+    // is mounted at the same absolute path on both sides.
     return { MALM_HOME: join(config.CONTROLLER_STATE_DIRECTORY, 'local-preparation') };
   }
   if (entry === 'provider.js') {

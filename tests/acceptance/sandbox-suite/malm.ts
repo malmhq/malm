@@ -1,7 +1,5 @@
 /**
- * Thin wrapper over the built `malm` CLI: one command at a time, each outcome
- * logged to the run directory. Secrets reach a child only through its
- * environment and are never written to a log or an argument.
+ * Thin wrapper over the built `malm` CLI: one command at a time, outcome logged to the run directory. Secrets reach a child only via its environment.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -291,9 +289,7 @@ export const useSandbox = async (
 const sandboxSecretEnv = 'MALM_SUITE_SANDBOX_SECRET';
 
 /**
- * Store the provider's variables as a sandbox secret: the plain value for one
- * variable, a JSON object of variable to value for several. The value reaches
- * the command only through its environment and is never an argument or a log line.
+ * Stores the provider's variables as a sandbox secret: the plain value for one variable, a JSON object for several. The value travels only in the environment.
  */
 export const addSandboxSecret = async (
   loop: MalmLoop,
@@ -383,9 +379,7 @@ export const cancelExecution = async (loop: MalmLoop, trial: TrialIds): Promise<
 };
 
 /**
- * The blocking watch waits for cleanup receipts, so results are readable when it
- * returns. It returns the `resource_release` the watch ended with, or null when
- * the watch printed no envelope.
+ * The blocking watch waits for cleanup receipts so results are readable on return. Returns the final `resource_release`, or null if no envelope printed.
  */
 export const waitForSettled = async (loop: MalmLoop, trial: TrialIds): Promise<string | null> => {
   const outcome = await malmCommand(loop, {

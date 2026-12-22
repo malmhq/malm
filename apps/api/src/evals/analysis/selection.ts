@@ -41,8 +41,8 @@ const knownPreparationFailureCodes = new Set([
 ]);
 
 /**
- * Known admission/staging failures keep their stable code and actionable message on the analysis
- * row. Unknown errors use the generic preparation message so internal details stay private.
+ * Known failures keep their stable code and actionable message on the row. Unknown errors use the
+ * generic message so internal details stay private.
  */
 export const analysisPreparationMessage = (error: unknown) =>
   error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
@@ -298,8 +298,8 @@ const selectFinalizedInventory = async (
 };
 
 /**
- * Read and verify the current analysis source exactly once for preview and staging.
- * This performs metadata reads only. It never uploads, allocates a job or changes SQL state.
+ * Metadata reads only: it never uploads, allocates a job or changes SQL state. Reads the current
+ * source exactly once for preview and staging.
  */
 export const selectAnalysisInventory = (
   source: Source,

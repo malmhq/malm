@@ -78,9 +78,8 @@ const readEntries = async (lock: string) => {
 };
 
 /**
- * Appends one configuration's entry under the guard, like setup does. The delay
- * widens the read-modify-write window: without the guard the second writer
- * would save a lock read before the first entry existed and drop it.
+ * Appends one entry under the guard, like setup. The delay widens the read-modify-write window:
+ * without the guard the second writer would drop the first entry.
  */
 const recordEntry = (lock: string, entry: ReturnType<typeof lockEntry>) =>
   withEvaluationLock(lock, async () => {

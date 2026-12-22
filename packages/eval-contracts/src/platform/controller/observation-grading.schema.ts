@@ -3,8 +3,8 @@ import { sha256Schema } from '../inputs.schema.ts';
 import { MTEST_LINEAR_DOCUMENT_SHA256, MTEST_LINEAR_QUERY_VERSION } from './observation.schema.ts';
 
 /**
- * Every observed issue field that must survive the task; only the title and update time may
- * move. `project` and `team` are also pinned to the MTEST fixture before this list is compared.
+ * Every observed issue field that must survive the task; only title and update time may move.
+ * `project` and `team` are pinned to the MTEST fixture first.
  */
 export const MTEST_PROTECTED_FIELDS = [
   'archivedAt',
@@ -33,10 +33,8 @@ export const mtestObservationReasonSchema = z.enum([
 export type MtestObservationReason = z.infer<typeof mtestObservationReasonSchema>;
 
 /**
- * The stable scope identity. A controller failover may change `request_id`
- * and `controller_id` between the two reads, so only these
- * fields are compared. `org_id` is added by callers that hold an independent
- * source of it (the cloud verifier); it is always compared between the receipts.
+ * Stable scope identity. A controller failover may change `request_id` and `controller_id`
+ * between reads, so only these are compared. Callers may add `org_id`.
  */
 export const mtestObservationScopeSchema = z
   .object({

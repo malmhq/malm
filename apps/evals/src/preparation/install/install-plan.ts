@@ -16,10 +16,8 @@ export const UPLOAD_DIRECTORY = `${INSTALL_DIRECTORY}/upload`;
 export const INSTALL_SCRIPT_NAME = 'install.sh';
 
 /**
- * The trial's own secret names a setup step may read. An agent's credential is
- * delivered to the agent by its own binding, so setup never reads it, directly
- * or through a `from_env` alias. Host variables the caller must withhold (model
- * bindings, plan-blocked names) are excluded the same way.
+ * Secret names a setup step may read. Agent credentials come by their own binding, so setup
+ * never reads them, even via a `from_env` alias.
  */
 export const setupEnvironmentNames = (
   config: Pick<EvalConfig, 'env' | 'agents'>,
@@ -253,10 +251,8 @@ const recorderLines = (commands: readonly string[]) =>
   );
 
 /**
- * The install script every trial runs as root after the sandbox starts and before
- * the agent's timer: Malm's own source install, then the evaluation's setup
- * commands, then the CLI recorder wrap. It never reads a secret value: the setup
- * commands read them from the environment the trial provides.
+ * The install script every trial runs as root before the agent's timer: source install, setup
+ * commands, then the recorder wrap. It never reads a secret value.
  */
 export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
   const { lines, command } = sourceLines(input);

@@ -43,8 +43,7 @@ export const userRefusals: Record<string, string> = {
 };
 
 /**
- * The one user-facing cause a preparation failure records. A mapped code shows
- * the child's own text; every other failure keeps a generic message and its
+ * A mapped code shows the child's own text; every other failure keeps a generic message and its
  * detail in the private diagnostic.
  */
 export const preparationUserCause = (code: string, detail?: string) => {
@@ -64,9 +63,8 @@ export const preparationUserCause = (code: string, detail?: string) => {
 const preparationCauseBytes = 2048;
 
 /**
- * One bounded, control-free account of a failure chain: every named cause with
- * its own exit or errno code and the nearest exit status. A subprocess's stderr
- * is already inside its own message, so it is never emitted a second time.
+ * Bounded and control-free. A subprocess's stderr is already in its own message, so it is never
+ * emitted twice.
  */
 const preparationFailure = (error: unknown) => {
   const parts: string[] = [];
@@ -100,10 +98,8 @@ const failureCause = (failure: PreparationFailure) => {
 };
 
 /**
- * Every terminal preparation failure leaves one correlated private diagnostic:
- * its stable code, the action's ids, and the cause (exit status, bounded stderr
- * tail and the underlying error chain). The stderr never reaches the controller
- * log, and control characters are stripped before it reaches the receipt.
+ * Stderr never reaches the controller log and control characters are stripped before the receipt.
+ * Each failure leaves one correlated private diagnostic.
  */
 export const reportPreparationFailure = async (
   config: ExecutionControllerConfig,

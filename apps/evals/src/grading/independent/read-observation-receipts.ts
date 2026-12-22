@@ -4,9 +4,8 @@ import { mtestObservationEvidencePaths } from '@malm/eval-contracts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 
 /**
- * The controller places byte copies of the sealed receipts at fixed paths inside the
- * frozen evidence directory. A missing or unreadable copy yields nothing: the caller
- * keeps the frozen finding rather than inventing a verdict.
+ * The controller places byte copies of the sealed receipts at fixed paths in the frozen
+ * evidence. A missing or unreadable copy yields nothing, never a verdict.
  */
 export const readObservationReceipts = async (directory: string, snapshotPath: string) => {
   const paths = mtestObservationEvidencePaths(snapshotPath);

@@ -2,8 +2,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
- * Machine-readable completion marker for one deployment: the migrator writes
- * the row, and workloads wait for it before serving. The baseline creates the
+ * The migrator writes the row and workloads wait for it before serving. The baseline creates the
  * table; deploys write the row.
  */
 export const malmSchemaComplete = pgTable(

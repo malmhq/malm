@@ -10,8 +10,8 @@ const isLastOwnerRefusal = (error: unknown): boolean =>
   error instanceof Error && (error.message === LAST_OWNER || isLastOwnerRefusal(error.cause));
 
 /**
- * Better Auth answers a database error with an empty 500. This is its `onAPIError.onError`: it notes
- * the trigger's refusal for `answerLastOwner` and logs any other error as Better Auth would.
+ * Better Auth answers a database error with an empty 500; this `onAPIError.onError` notes
+ * the trigger's refusal for `answerLastOwner` and logs other errors.
  */
 export const noteLastOwner = (error: unknown) => {
   const request = refused.getStore();

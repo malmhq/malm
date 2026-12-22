@@ -68,8 +68,8 @@ const driveAnalysis = async (job: AnalysisJob) => {
 };
 
 /**
- * Analysis owns its queue, nonce and output; source execution heads and grades are read-only.
- * Resolves true when the analysis settled in error; a cancelled or shut-down run is not a failure.
+ * Analysis owns its queue, nonce and output; source heads and grades are read-only. Resolves true
+ * when it settled in error; cancel or shutdown is not a failure.
  */
 export const runControllerAnalysis = async (request: AnalysisRequest) => {
   const job = await openAnalysisJob(request);

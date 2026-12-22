@@ -1,5 +1,4 @@
-// Rule sets copied from the ESLint presets the repository used before oxlint, with oxlint rule names.
-// Generated once from the installed presets; edit by hand from now on.
+// Rule sets copied from the ESLint presets used before oxlint, with oxlint rule names. Generated once from the installed presets; edit by hand now.
 import type { OxlintConfig } from 'oxlint';
 
 type Rules = NonNullable<OxlintConfig['rules']>;

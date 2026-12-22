@@ -74,8 +74,8 @@ export const deliveredPlanLogin = async ({
 });
 
 /**
- * Write the organization's plan login into a controller directory so the sandbox or reviewer
- * reads a private file this run owns. Its owner calls `removePlanLogin` when the run ends.
+ * The sandbox or reviewer reads a private file this run owns; its owner calls `removePlanLogin`
+ * when the run ends.
  */
 export const stagePlanLogin = async ({
   plan,

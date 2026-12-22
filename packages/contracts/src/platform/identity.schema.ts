@@ -36,11 +36,8 @@ export const identityOrganizationSchema = organizationSchema.extend({
   name: z.string().min(1).max(120).optional(),
 });
 /**
- * `GET /v1/me` identity. The actor is the API key or user that made the request.
- * Unknown keys are accepted so future server fields do not break released CLI
- * parsers. Signed-in users always get `role` (`org:admin` for owners and admins) and
- * `member_role` (the stored owner, admin or member); API keys get neither. The email
- * is opt-in via the `malm-identity-details: 1` header.
+ * `GET /v1/me` identity. Unknown keys are accepted so new server fields do not break released CLIs.
+ * The email is opt-in via the `malm-identity-details: 1` header.
  */
 export const accountIdentitySchema = z.object({
   actor: actorSchema,

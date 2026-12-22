@@ -2,8 +2,8 @@ import { planDisplayName } from '@malm/eval-contracts';
 import type { PlanAuth } from '@malm/eval-contracts';
 
 /**
- * The warning a run needs whenever a plan login is delivered. A plan login is always
- * delivered, on every sandbox, so the agent can read it there; name each login and the sandbox.
+ * A plan login is delivered on every sandbox so the agent can read it there; the warning names each
+ * login and the sandbox.
  */
 export const planLoginInSandboxWarning = (
   provider: string,

@@ -115,9 +115,8 @@ const stageFile = async (request: Request, file: CheckpointFile) => {
 
 export const stageCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
   await ensurePrivateDirectory(request.directory);
-  // A crashed attempt may have handed this tree to the runtime already. Take it
-  // back before creating anything inside it; callers seal it again before a child
-  // runs.
+  // A crashed attempt may have handed this tree to the runtime already. Take it back before
+  // creating anything in it; callers seal it again before a child runs.
   await reclaimTreeFromRuntime(request.directory);
   for (const file of request.files) {
     await stageFile(request, file);

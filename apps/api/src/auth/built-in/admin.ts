@@ -11,10 +11,8 @@ import { createMailer } from './mail.ts';
 import { mailSettings } from './mail.schema.ts';
 
 /**
- * Trusted operator entrypoint for built-in identity. It runs with the same
- * restricted `malm_auth` credential as the API, never takes a password, and
- * prints one JSON line per command. Tokens appear only on stdout; nothing here
- * logs them.
+ * Trusted operator entrypoint using the restricted `malm_auth` credential. It takes no
+ * password and logs no tokens, which appear only on stdout.
  */
 export type AuthAdminResult =
   | { ok: true; output: Record<string, unknown> }
@@ -74,8 +72,8 @@ const failure = (error: unknown): AuthAdminResult => {
 };
 
 /**
- * Stops reading stdin past this many characters. Far above better-auth's password maximum,
- * so the length check after the read still owns the rule and refuses an overlong input.
+ * Stdin read cap, far above better-auth's password maximum so the later length check still
+ * owns the rule.
  */
 const STDIN_PASSWORD_LIMIT = 4096;
 

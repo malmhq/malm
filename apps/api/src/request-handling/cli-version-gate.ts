@@ -16,9 +16,8 @@ const exemptAccess = new Set([
 ]);
 
 /**
- * The public onRequest hook refusing CLIs older than the configured minimum, or
- * undefined when no minimum is set. Parses the minimum at once so an invalid
- * value fails startup.
+ * Undefined when no minimum is set. The minimum is parsed at once so an invalid value fails
+ * startup.
  */
 export const minimumCliVersionGate = (configured: string | undefined) => {
   const minimumCliVersion =

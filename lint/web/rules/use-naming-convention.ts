@@ -1,6 +1,4 @@
-// Port of Biome's useNamingConvention (oxlint JS plugin).
-// Default conventions only, with Biome's defaults `strictCase: true` and `requireAscii: true`.
-// Option `skip`: declaration kinds whose default check is off, among `globalConst` and `objectLiteralMember`.
+// Port of Biome's useNamingConvention with defaults `strictCase: true`, `requireAscii: true`. Option `skip` lists declaration kinds whose check is off.
 import { defineRule } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 const LOOSE = { camelCase: /^[a-z][a-zA-Z0-9]*$/u, PascalCase: /^[A-Z][a-zA-Z0-9]*$/u };

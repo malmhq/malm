@@ -1,10 +1,5 @@
 /**
- * The shared sandbox suite: which sandboxes it can drive, what it checks and how
- * a check result reads. Everything here is pure, so the plan mode and the unit
- * tests exercise the same selection and result logic the real suite uses.
- *
- * Issue #144 step 3. The suite takes any provider in the sandbox profile table
- * and reads each expected answer from that profile's facts, never from its name.
+ * The shared sandbox suite: which sandboxes it drives, what it checks and how results read. Pure, so plan mode and unit tests share the real selection logic.
  */
 import { parseArgs } from 'node:util';
 
@@ -49,9 +44,7 @@ export const suiteKeyNames: readonly string[] = [
 ];
 
 /**
- * Where the model key is expected while a trial runs. `absent` is the provider
- * case: the sandbox sees a placeholder the proxy fills in. `present` is for a
- * sandbox that cannot hide it; the suite then proves delivery instead.
+ * Where the model key is expected in a trial. `absent`: the sandbox sees a placeholder the proxy fills in. `present`: it cannot hide it, so delivery is proven.
  */
 export type ModelKeyExpectation = 'absent' | 'present';
 

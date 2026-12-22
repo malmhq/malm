@@ -8,10 +8,8 @@ const secret = (minimum: number, maximum: number) =>
 const absolutePath = z.string().startsWith('/');
 
 /**
- * The values `malm.env` carries into the compose project. The file is the only
- * place these live: the generated ones are written on the first `up` and read
- * back on every later one, because the database keeps the passwords it was
- * created with.
+ * The only place these values live: generated ones are written on first `up` and read back later,
+ * because the database keeps the passwords it was created with.
  */
 export const composeEnvSchema = z.strictObject({
   MALM_API_IMAGE: z.string().min(1),
@@ -90,9 +88,8 @@ export const composeStatusSchema = z.strictObject({
 export type ComposeStatus = z.infer<typeof composeStatusSchema>;
 
 /**
- * The parts of the shipped `compose.yaml` this CLI relies on. The file carries
- * more than this; the schema keeps the project name, the services and the two
- * mounts that must not drift.
+ * The parts of the shipped `compose.yaml` this CLI relies on: the project name, the services and the
+ * two mounts that must not drift.
  */
 export const composeTemplateSchema = z.looseObject({
   name: z.literal('malm-server'),

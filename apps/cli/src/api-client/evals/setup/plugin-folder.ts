@@ -24,8 +24,8 @@ const uploadablePath = (path: string) => {
 };
 
 /**
- * List the files of a plugin folder as input paths. Links are refused so nothing
- * outside the folder is uploaded; every name the snapshot excludes and other hidden files are skipped.
+ * List a plugin folder's files as input paths. Links are refused so nothing outside the folder
+ * uploads; excluded names and other hidden files are skipped.
  */
 export const pluginFolderInputs = async (directory: string, path: string) => {
   const root = await realpath(directory);

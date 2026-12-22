@@ -2,8 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 
 /**
- * The controller owns `execution_states`, its hot row. Submission may create it,
- * but a controller claim creates it too so no controller write is ever a silent
+ * Submission may create it, but a controller claim does too, so no controller write is a silent
  * no-op when the row is missing.
  */
 export const ensureControllerExecutionState = (

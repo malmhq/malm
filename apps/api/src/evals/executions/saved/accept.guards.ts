@@ -102,9 +102,8 @@ const reportFinishedAtCheckpoint = (row: AdmissionDecisionRow) => {
   return final !== null && final !== undefined && sameCheckpoint(final, row.checkpoint);
 };
 
-// The deleted `malm.accept_controller_rerun` held a rerun on the execution's live attempts,
-// not on saved actions: its guard never read `malm.controller_saved_trials`. Keep that
-// behavior, so a queued grade or review does not block an explicit rerun.
+// The deleted `malm.accept_controller_rerun` held a rerun on live attempts, never on saved
+// actions. Keep that, so a queued grade or review does not block a rerun.
 const rerunFinished = (row: AdmissionDecisionRow) =>
   ['completed', 'failed', 'cancelled', 'unknown'].includes(row.status);
 

@@ -74,9 +74,8 @@ const existing = (lookup: AccessLookup, path: string) => {
 };
 
 /**
- * Walk `path` as `uid`. Every parent must grant traverse, and the final entry
- * must grant `read`, `write` and `enter` when asked. Used by both the in-memory
- * fixture and real-filesystem tests that overlay controller ownership.
+ * Every parent must grant traverse, and the final entry must grant `read`, `write` and `enter`
+ * when asked. Shared by the in-memory fixture and real-fs tests.
  */
 export const assertRuntimeAccess = (
   lookup: AccessLookup,

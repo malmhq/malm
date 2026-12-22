@@ -20,9 +20,8 @@ const accessTokenSeconds = 60 * 60;
 const refreshTokenSeconds = 30 * 24 * 60 * 60;
 
 /**
- * A verified CLI credential. It carries `user_id`, never `key_id`, so it cannot
- * be mistaken for an organization API key principal. `role` is the Better Auth
- * membership role read on every verification.
+ * A verified CLI credential carries `user_id`, never `key_id`, so it cannot be mistaken
+ * for an organization API key principal.
  */
 export type CliPrincipal = { user_id: string; org_id: string; role: string };
 
@@ -93,10 +92,8 @@ const insertPair = async (
 };
 
 /**
- * Revocation writes the family row first, then every token row. Rotation and
- * logout both take the family lock before any token row, so the lock order is
- * always family then tokens: a pair cannot be issued after the family was
- * revoked, and a revocation that waits for a rotation still sees its pair.
+ * Lock order is always family then tokens, so a pair cannot be issued after revocation and
+ * a revocation waiting on a rotation still sees its pair.
  */
 const revokeFamily = async (db: Database, familyId: string) => {
   const now = new Date();
@@ -273,9 +270,8 @@ export const revokeUser = async (database: AuthDatabase | AuthTransaction, userI
 };
 
 /**
- * Refuses unknown, expired or revoked tokens and a membership that has since
- * been removed, and answers the membership role read from `auth.member`. This
- * is the verifier FOUND-231c wires into requests.
+ * Refuses unknown, expired or revoked tokens and removed members; the membership role is
+ * read from `auth.member`.
  */
 const verifyAccessToken = async (database: AuthDatabase, token: string): Promise<CliPrincipal> => {
   const row = await findToken(database, token, 'access');
@@ -287,9 +283,8 @@ const verifyAccessToken = async (database: AuthDatabase, token: string): Promise
 };
 
 /**
- * Opaque CLI credentials stored as SHA-256 hashes. Every pair belongs to one
- * family started by a device grant; rotating replaces the refresh token and a
- * reused refresh token revokes the family, so a leaked pair does not survive.
+ * Opaque CLI credentials stored as SHA-256 hashes; a reused refresh token revokes its
+ * family, so a leaked pair does not survive.
  */
 export const createCliTokens = (database: AuthDatabase) => ({
   issueFamily: (input: { userId: string; organizationId: string }) => issueFamily(database, input),

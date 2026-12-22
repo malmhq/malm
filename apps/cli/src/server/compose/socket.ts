@@ -13,10 +13,8 @@ export type DockerSocket = {
 };
 
 /**
- * Where Docker listens for the chosen runtime. OrbStack and Colima keep their
- * socket under the home directory they share with their VM, so the same path
- * resolves for the daemon; Docker Desktop and Docker Engine answer on
- * /var/run/docker.sock inside their own environment.
+ * OrbStack and Colima keep their socket under the home directory shared with their VM; Docker Desktop
+ * and Engine answer on /var/run/docker.sock inside their own.
  */
 const candidates = (home: string): ReadonlyArray<{ path: string; runtime: DockerRuntime }> => [
   { path: join(home, '.orbstack/run/docker.sock'), runtime: 'orbstack' },
@@ -45,9 +43,8 @@ const socketFromEnvironment = (environment: NodeJS.ProcessEnv): DockerSocket | u
 };
 
 /**
- * The socket the active Docker context names. It is the daemon `docker compose`
- * itself reaches, so a machine with two runtimes installed still starts trials
- * on the daemon that pulled the images.
+ * The socket of the active Docker context, the daemon `docker compose` reaches, so a machine with two
+ * runtimes starts trials on the daemon that pulled the images.
  */
 const socketFromContext = (contextHost: string | undefined): DockerSocket | undefined => {
   if (contextHost === undefined || !contextHost.startsWith('unix://')) {
@@ -71,9 +68,8 @@ const installedRuntime = async (
 };
 
 /**
- * The socket the controller mounts. DOCKER_HOST wins, because that is the
- * daemon every other Docker command in this shell reaches; otherwise the first
- * installed runtime's socket wins, then Docker's own default.
+ * DOCKER_HOST wins, since it is the daemon every other Docker command in this shell reaches; then the
+ * first installed runtime's socket, then Docker's default.
  */
 export const detectDockerSocket = async (
   options: {

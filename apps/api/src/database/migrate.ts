@@ -45,11 +45,8 @@ const readAppliedMigrations = async (session: Session, files: string[]) => {
 };
 
 /**
- * Managed PostgreSQL has no superuser, so a CREATEROLE migrator cannot hand a function to a role it
- * cannot SET ROLE to, nor to a role without CREATE on the function's schema. Migrations such as 0002
- * do exactly that for malm_discovery, and they cannot be edited (checksums), so the runner grants
- * the needs inside each migration's transaction and takes CREATE back before it commits; a failure
- * rolls the grant back with everything else. Superuser migrators skip all of this.
+ * Managed Postgres has no superuser, and applied migrations (checksummed) need grants the
+ * migrator lacks, so grant temporarily in each transaction.
  */
 const needsManagedGrants = async (session: Session) => {
   const result = await session.execute(

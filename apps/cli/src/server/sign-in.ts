@@ -6,9 +6,8 @@ import { serverOrigin } from './lifecycle/names.ts';
 export type SavedKeyState = 'accepted' | 'refused' | 'inactive';
 
 /**
- * Refused for a missing, malformed or refused key (expired, deleted, or a
- * rebuilt database); inactive for a suspended organization. `up` reads this
- * before it decides whether the first admin still needs creating.
+ * Refused covers a missing, malformed or refused key (expired, deleted, rebuilt database); inactive is
+ * a suspended organization. `up` reads this before the admin.
  */
 export const savedKeyState = async (port: number): Promise<SavedKeyState> => {
   const key = await readServerApiKey();

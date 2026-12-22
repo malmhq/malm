@@ -1,5 +1,4 @@
-// Bans the retired vocabulary nouns in tracked source. See the vocabulary in CONTRIBUTING.md.
-// Usage: node --experimental-strip-types .github/scripts/vocabulary/check.ts [--update [--allow-increase]]
+// Bans the retired vocabulary nouns in tracked source. See the vocabulary in CONTRIBUTING.md. Flags: --update [--allow-increase].
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -71,8 +70,7 @@ const appliesTo = (pattern: VocabularyPattern, path: string): boolean =>
 
 const compile = (pattern: VocabularyPattern): RegExp => new RegExp(pattern.pattern, 'gu');
 
-// The replacement is a `String.replace` template (`$1`, `$2`), so runs and identifiers keep
-// their case and compound parts. `lowercaseFirst` keeps a lowercase vendor prefix's word lowercase.
+// The replacement is a `String.replace` template (`$1`, `$2`) so runs keep their case and compound parts; `lowercaseFirst` keeps a vendor prefix lowercase.
 const replacementFor = (word: string, pattern: VocabularyPattern): string => {
   const replaced = word.replace(compile(pattern), pattern.replacement);
   return pattern.lowercaseFirst
@@ -117,8 +115,7 @@ export const countOccurrences = (
   return sortedCounts(counts);
 };
 
-// Fewer matches than the allowlist allows is fine, so slice work never edits the allowlist.
-// A file that exceeds its allowance reports every match, so the reviewer sees the whole set.
+// Fewer matches than allowed is fine, so slice work never edits the allowlist. A file over its allowance reports every match so the reviewer sees the whole set.
 export const findViolations = (
   files: readonly SourceFile[],
   patterns: readonly VocabularyPattern[],
@@ -189,9 +186,7 @@ const removedByPattern = (
   return removed;
 };
 
-// A rename moves counts from a deleted path to a new one: --update accepts a new path's increase
-// when it does not exceed the counts removed for that pattern. A net increase still needs
-// --allow-increase.
+// A rename moves counts to a new path: --update accepts its increase up to the counts removed for that pattern. A net increase still needs --allow-increase.
 export const findBlockedIncreases = (
   increases: readonly Increase[],
   allowlist: Allowlist,

@@ -6,11 +6,8 @@ import { rolesScript } from './members-roles-script.ts';
 import { type PageSocial, withOrganizationForm } from './social-page.ts';
 
 /**
- * The signed-in member view: the organizations the user belongs to, the active
- * one's members and its pending invitations. Owners and admins get Remove on the
- * rows the server allows, a role selector, a form that invites up to 20 people
- * (emailing them when the server has mail) and Cancel on pending invitations; members see the same list read-only. The page never
- * decides authority alone: every action still runs the plugin's permission check.
+ * The page never decides authority alone: every action still runs the plugin's permission
+ * check.
  */
 const membersPage: HtmlPage = {
   title: 'Organization members',

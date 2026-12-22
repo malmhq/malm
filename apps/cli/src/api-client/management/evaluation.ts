@@ -118,16 +118,15 @@ const selectRetained = async (
             .map((c) => c.origin),
         ),
       ];
-  // Retained origins win over the implied server; with none or several, the last login or the
-  // local record decides and must be usable (or absent), as in resolveApiOrigin. A single retained origin never reads it.
+  // Retained origins win over the implied server; with none or several, the last login or local record
+  // decides and must be usable. One retained origin skips it.
   const localOrigin =
     explicitOrigin === undefined && namedOrigins.length !== 1
       ? (await impliedServerOrigin(profileFor(account, pendingOperation)))?.origin
       : await readyLocalServerOrigin();
   const requestedOrigin = explicitOrigin ?? pickOrigin(namedOrigins, localOrigin, configName);
-  // Match only this configuration: the basename must agree, and any origin or
-  // organization the caller named must agree too. An ambiguous match selects nothing
-  // rather than an arbitrary entry.
+  // Match only this configuration: same basename and any named origin or organization. An ambiguous
+  // match selects nothing rather than an arbitrary entry.
   const candidates = entries.filter(
     (candidate) =>
       matchesConfig(candidate, configName, account.org) &&

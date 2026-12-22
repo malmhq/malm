@@ -8,13 +8,8 @@ import {
 } from './database/schema.ts';
 
 /**
- * A provider link can take an account's password and logins away while a request
- * that passed its check is still running. So a request that creates access asks
- * again, once the access exists, whether what authorized it is still there. The
- * answer is read after taking a share lock on the user row; the link holds that
- * row for update, so the answer is never read halfway through it. Whichever
- * finishes second sees the other: the link removes access made before it, and
- * this check refuses access made after it.
+ * A provider link can remove access mid-request, so re-check after access exists, under a
+ * share lock on the user row that the link holds for update.
  */
 export const stillAuthorized = (
   database: AuthDatabase,

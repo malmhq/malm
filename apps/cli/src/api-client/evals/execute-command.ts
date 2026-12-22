@@ -17,11 +17,8 @@ import type { EvaluationCommandContext } from './command-context.ts';
 type Preview = Exclude<Awaited<ReturnType<typeof executeEvaluation>>, { execution: unknown }>;
 
 /**
- * The warnings this run needs: each sandbox fact that applies (key delivered, leftover sandbox,
- * provider default lifetime) and a plan login, which is always delivered. They are printed before the submit and repeated in the result's
- * next step, so an agent reading `--json` sees them too. A settings read that
- * fails stops the submit: a quiet fallback to local Docker would run the trials
- * somewhere the user did not choose.
+ * Warnings for this run, printed before submit and repeated in the next step for `--json`. A failed
+ * settings read stops the submit, not a Docker fallback.
  */
 export const sandboxWarnings = async (
   accountOptions: Parameters<typeof loadAccount>[0],

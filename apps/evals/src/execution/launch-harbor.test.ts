@@ -127,9 +127,8 @@ test('the runtime child always has a PATH and HOME so it can start a container',
   await mkdir(directory, { recursive: true });
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
 
-  // An assignment carries the trial's secrets and nothing else, but Harbor runs
-  // `docker compose` itself, and the controller image installs the CLI outside
-  // Python's default /bin:/usr/bin fallback.
+  // An assignment carries only trial secrets, but Harbor runs `docker compose` itself and the
+  // controller image installs the CLI outside Python's default PATH.
   await expect(
     launchHarbor({
       directory,

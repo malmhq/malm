@@ -26,8 +26,8 @@ const providerReviewRecord = 'provider-review.json';
 export const providerPreparationRecord = 'provider-preparation.json';
 
 /**
- * Rerun, never resume: stop every provider sandbox a review or preparation under `root` started,
- * found by its labels. One whose record or key file is missing started nothing this host can stop.
+ * Rerun, never resume: stop every sandbox under `root` found by its labels. A missing record or
+ * key file means nothing this host can stop.
  */
 export const stopProviderReviews = async (config: ExecutionControllerConfig, root: string) => {
   const files = await readdir(root, { recursive: true }).catch(() => []);
@@ -87,10 +87,8 @@ export const stopProviderReviews = async (config: ExecutionControllerConfig, roo
 };
 
 /**
- * Prepare the provider sandbox one saved review or analysis runs in. The model key is
- * pushed to the provider's own secret store and named only by the proxy rule, so the
- * sandbox holds a placeholder; the provider key is written root-only for the helper.
- * The caller removes the key file once the review child has exited.
+ * The model key lives in the provider's secret store, so the sandbox holds a placeholder. The
+ * caller removes the root-only provider key file once the child exits.
  */
 export const prepareProviderReview = async ({
   config,

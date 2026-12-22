@@ -39,9 +39,8 @@ export const secretNotFound = (
   recovery?: Partial<Pick<ApiError, 'details' | 'hint'>>,
 ) => new ApiError({ status: 404, code: 'SECRET_NOT_FOUND', message, ...recovery });
 /**
- * A provider request failed before a usable response: destination policy, DNS,
- * timeout, abort, socket error or an unreadable body. These are authorization
- * failures the user can act on; every other failure is a bug and propagates.
+ * Failures before a usable response (policy, DNS, timeout, abort, socket, bad body) are
+ * actionable authorization failures; any other is a bug and propagates.
  */
 export class OAuthTransportError extends Error {
   constructor(cause: unknown) {

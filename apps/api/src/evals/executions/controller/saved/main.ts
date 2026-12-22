@@ -29,8 +29,8 @@ const savedTrialUnit = (action: SavedAction) => (trial: string) => {
 };
 
 /**
- * Close an automatic review whose attempts ran out as failed, so its execution can report:
- * every trial still open closes failed (or cancelled), then the action finishes.
+ * Closes failed (or cancelled) every trial still open, then finishes the action, so the execution
+ * can report.
  */
 export const failExhaustedSavedAction = async (pool: Database, action: SavedAction) => {
   const { scope } = action;

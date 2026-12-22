@@ -64,9 +64,8 @@ const assertSupportedLoader = (interpreter: string, platform: Platform) => {
 };
 
 /**
- * A native candidate is already compiled machine code, not an npm/Python package.
- * Read its ELF header without executing it on the user's computer. Our runtime
- * supports 64-bit little-endian Linux ARM64/AMD64, not macOS, Windows or scripts.
+ * Read a native candidate's ELF header without executing it on the user's computer. The
+ * runtime supports 64-bit little-endian Linux ARM64/AMD64 only.
  */
 export const inspectLinuxExecutable = (
   bytes: Buffer,

@@ -2,15 +2,8 @@ import { apiKey } from '@better-auth/api-key';
 import type { BetterAuthPlugin } from 'better-auth';
 
 /**
- * Organization API keys: one configuration, owned by the Better Auth
- * organization (`references: 'organization'`), with the `malm_` prefix readers
- * use to route a bearer value. The request hook verifies these keys with
- * its own read-only lookup in `index.ts`, not the plugin's `verifyApiKey`, which
- * writes the key row on every request; the product API role never reads or
- * writes `auth.apikey`.
- *
- * The plugin needs its model's camelCase fields mapped to our snake_case
- * columns, the same way `index.ts` maps the other auth tables.
+ * Organization API keys with the `malm_` prefix readers use to route a bearer value;
+ * `index.ts` verifies them with its own read-only lookup, not `verifyApiKey`.
  */
 const apiKeyFields = {
   configId: 'config_id',
@@ -32,10 +25,8 @@ const apiKeyFields = {
 export const ORGANIZATION_API_KEY_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
 
 /**
- * The api-key plugin's endpoint types are intentionally not part of the instance
- * type: its full generated type pushes the exported `createBuiltInAuth` return
- * type past TypeScript's declaration serialization limit. `index.ts` names the
- * one endpoint the request hook calls.
+ * The plugin's endpoint types stay out of the instance type, since they push the
+ * `createBuiltInAuth` return type past TypeScript's serialization limit.
  */
 export const organizationApiKeys = (): BetterAuthPlugin =>
   apiKey({

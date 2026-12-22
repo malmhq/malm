@@ -180,10 +180,8 @@ const gradeExplanation = (
 };
 
 /**
- * One deterministic verdict from the two controller-sealed receipts. Nothing the task
- * writes can widen the protected set; any provenance difference refuses a verdict.
- * A controller failover may change the unstable controller/request ids between the
- * placement read and the release read, so only the stable scope fields are compared.
+ * One deterministic verdict from the two sealed receipts. Nothing the task writes can widen
+ * the protected set, and any provenance difference refuses a verdict.
  */
 export const gradeMtestObservation = (input: ReceiptPair): MtestObservationGrade => {
   const reason = pairInvalidReason(input);
@@ -251,8 +249,8 @@ export const mtestObservationFinding = (input: {
 };
 
 /**
- * The only accepted finding for one observation requirement: recomputed from the staged
- * receipts when both parse, otherwise the frozen placeholder that was sealed with the task.
+ * The only accepted finding for an observation requirement: recomputed from the staged
+ * receipts when both parse, else the sealed frozen placeholder.
  */
 export const expectedMtestObservationFinding = (input: {
   requirement_id: string;

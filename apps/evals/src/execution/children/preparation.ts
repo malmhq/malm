@@ -6,10 +6,8 @@ import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
 import { prepareEvaluation } from '../../preparation/prepare.ts';
 
 /**
- * The controller's own container prepares here from the request it passes, and
- * records the candidate. On local Docker it uses the container's Docker socket; the
- * controller's SIGTERM must end this child while a Docker build continues, so no
- * signal handler is installed. On a provider no Docker call is made at all.
+ * Prepares in the controller's container. The controller's SIGTERM must end this child while a
+ * Docker build continues, so no signal handler is installed.
  */
 try {
   const input = await readBoundedStdin(1024 ** 2, 'Preparation invocation exceeds its allowance.');

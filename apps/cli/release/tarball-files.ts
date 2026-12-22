@@ -1,8 +1,5 @@
-// The release tarball may ship only the built CLI, its Skills and the plugin
-// manifests that load them. Every other entry, including anything that looks
-// like a secret or a test fixture, fails the release before publication.
-// `package/` directory entries are ignored because they carry no content of
-// their own.
+// The release tarball may ship only the built CLI, its Skills and the plugin manifests; any other
+// entry fails the release. `package/` directories are ignored.
 const allowedFiles = new Set([
   'package/package.json',
   'package/README.md',

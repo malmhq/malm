@@ -16,12 +16,8 @@ import { normalizeAccountEmail } from './lockout.ts';
 import { invitationRegisterBodySchema } from './invitation-register.schema.ts';
 
 /**
- * The invite-only replacement for public email sign-up. A new account is created
- * only when a pending, unexpired invitation authorizes it, and the email is
- * always the invitation's — never a client-supplied value. Accepting the
- * invitation, creating the credential account, adding the membership and
- * starting the session happen in one transaction, with the conditional
- * invitation update as the single-use guard against double acceptance.
+ * Invite-only replacement for sign-up: the email is always the invitation's, never client-
+ * supplied, and everything runs in one transaction.
  */
 type InvitationRegisterDependencies = { database: AuthDatabase };
 
@@ -56,9 +52,8 @@ const assertPasswordLength = (
 };
 
 /**
- * The invitation is the whole authority: unknown, expired, cancelled, accepted
- * and rejected ids are indistinguishable, exactly like the existing
- * accept-invitation path.
+ * The invitation is the whole authority: unknown, expired, cancelled, accepted and
+ * rejected ids are indistinguishable.
  */
 const readPendingInvitation = async (tx: AuthTransaction, invitationId: string) => {
   const [record] = await tx
@@ -94,9 +89,8 @@ const assertOrganizationExists = async (tx: AuthTransaction, organizationId: str
 };
 
 /**
- * The conditional update is the single-use guard: a concurrent accept that
- * already flipped the status wins zero rows and is refused, so exactly one
- * request proceeds to create the account.
+ * The conditional update is the single-use guard: a concurrent accept that already flipped
+ * the status wins zero rows and is refused.
  */
 const claimInvitation = async (tx: AuthTransaction, invitationId: string) => {
   const claimed = await tx
@@ -110,9 +104,8 @@ const claimInvitation = async (tx: AuthTransaction, invitationId: string) => {
 };
 
 /**
- * An account for the invited email already exists: sign in and accept instead.
- * This reveals nothing beyond what the invitation holder knows. The throw rolls
- * the claim back, so the invitation stays pending.
+ * Reveals nothing beyond what the invitation holder knows; the throw rolls back the claim
+ * so the invitation stays pending.
  */
 const assertNoExistingUser = async (tx: AuthTransaction, email: string) => {
   const [existing] = await tx
@@ -126,11 +119,8 @@ const assertNoExistingUser = async (tx: AuthTransaction, email: string) => {
 };
 
 /**
- * The organization plugin's accept path refuses a new member once the
- * organization is at its membership limit (default 100; this repo does not
- * configure `membershipLimit`). Mirror that check with the same error code so
- * registration cannot exceed what accept-invitation allows. The throw rolls the
- * transaction back, leaving the invitation pending.
+ * Mirrors the organization plugin's membership limit check (default 100) with the same
+ * error code so registration cannot exceed what accept-invitation allows.
  */
 const assertMembershipRoom = async (tx: AuthTransaction, organizationId: string) => {
   const membershipLimit = 100;
@@ -156,11 +146,8 @@ type NewAccount = {
 };
 
 const insertAccount = async (tx: AuthTransaction, input: NewAccount) => {
-  // The unique email is the second guard: two concurrent registrations for the
-  // same email through different invitations both pass the existing-user read,
-  // so one insert loses here on the unique email constraint. The same 422 as the
-  // read, and the throw rolls the transaction back, leaving the losing
-  // invitation pending.
+  // The unique email constraint guards concurrent registrations through different
+  // invitations; the loser's throw rolls back and leaves its invitation pending.
   const [insertedUser] = await tx
     .insert(user)
     .values({
@@ -246,9 +233,8 @@ export const invitationRegisterPlugin = ({
           passwordHash,
         });
 
-        // Start the session like a normal sign-in so the page can continue to
-        // /members; the active organization is the one the invitation names,
-        // written in the same create call.
+        // Start the session like a normal sign-in, with the invitation's organization active, set
+        // in the same create call.
         const createdSession = await ctx.context.internalAdapter.createSession(
           created.userId,
           undefined,

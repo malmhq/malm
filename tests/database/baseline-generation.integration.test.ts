@@ -41,9 +41,7 @@ const withoutSandboxSelections = (sqlText: string) => {
 };
 
 /**
- * Migration 0025 rebuilds the publications table for per-run visibility. Its columns, keys and
- * policies differ from the baseline's, so both sides drop the table; `drizzle-kit check` and the
- * 0025 snapshot cover its current shape.
+ * Migration 0025 rebuilds the publications table for per-run visibility, so both sides drop it; `drizzle-kit check` and the 0025 snapshot cover its shape.
  */
 const withoutPublications = (sqlText: string) =>
   sqlText
@@ -85,18 +83,7 @@ describe('the baseline is generated from the next/ schemas', () => {
         await readFile(join(directory, 'migrations/0000_baseline.sql'), 'utf8'),
       );
       const committed = await readFile(baselinePath, 'utf8');
-      // Migration 0002 alters the controller policies to the missing-ok form of
-      // the setting; apps/api policies.test.ts proves the snapshot matches it.
-      // Migration 0005 adds execution_states.capacity_wait after the baseline; migration 0006
-      // adds analyses.reviewer_agent. Migration 0007 lets the
-      // controller read OAuth credentials and store a refreshed token. Migration 0010 adds
-      // connections.use. Migration 0011 renames the connections table, constraints and policies
-      // to secrets. Migration 0013 renames attempts.pod_identity to sandbox. Migration 0014 adds
-      // sandbox_selections and connections.(org_id,id) as the unique key its foreign key needs.
-      // Migration 0015 lets a disabled secret keep its name, so only active rows are unique;
-      // migration 0016 drops the model gateway's tables and policies. Migration 0017 drops
-      // attempts.lease_expires_at and analyses.lease_expires_at and keeps a requeued attempt's epoch.
-      // Migration 0023 adds organization.created_by_user_id and the unique account provider index. Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
+      // Later migrations (0002 to 0025) change policies, columns and tables after the baseline; apps/api policies.test.ts proves the snapshot matches.
       const baselineForm = withoutSandboxSelections(
         regenerated
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')

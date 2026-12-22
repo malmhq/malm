@@ -12,12 +12,8 @@ import {
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 /**
- * Better Auth identity tables live in their own Postgres schema. The product API
- * role gets no access here; the restricted `malm_auth` role owns the integration
- * and grants in the migration.
- *
- * Properties are snake_case like the `malm` schemas, so `index.ts` maps every
- * Better Auth field name to its column name. A new column needs a matching mapping.
+ * Better Auth tables live in their own schema; the product API role gets no access.
+ * Properties are snake_case, so `index.ts` must map each new column.
  */
 export const auth = pgSchema('auth');
 
@@ -155,10 +151,8 @@ export const invitation = auth.table(
 );
 
 /**
- * RFC 8628 device authorization codes for CLI login. The device-authorization
- * plugin owns creation, expiry and polling; `organization_id` is our addition,
- * written only by the CLI approval endpoint when the signed-in user picks the
- * one organization the issued tokens are bound to.
+ * RFC 8628 device codes; `organization_id` is ours, written only by CLI approval when the
+ * user picks the organization the issued tokens bind to.
  */
 export const deviceCode = auth.table(
   'device_code',
@@ -182,9 +176,8 @@ export const deviceCode = auth.table(
 );
 
 /**
- * One CLI token family, started by one device grant and shared by every pair
- * rotated from it. Revocation is recorded here first, so a rotation racing a
- * logout cannot issue a pair after the family was revoked.
+ * One CLI token family per device grant. Revocation is recorded here first so a rotation
+ * racing a logout cannot issue a pair afterwards.
  */
 export const cliTokenFamily = auth.table('cli_token_family', {
   id: text('id').primaryKey(),
@@ -197,10 +190,8 @@ export const cliTokenFamily = auth.table('cli_token_family', {
 });
 
 /**
- * One CLI credential: an access token (one hour) or a refresh token (30 days).
- * Only the SHA-256 hash of the raw token is stored. Every token belongs to a
- * family started by one device grant, so a reused refresh token can revoke the
- * whole family.
+ * CLI credential stored only as a SHA-256 hash. Each belongs to a family so a reused
+ * refresh token can revoke the whole family.
  */
 export const cliToken = auth.table(
   'cli_token',
@@ -228,10 +219,8 @@ export const cliToken = auth.table(
 );
 
 /**
- * Organization API keys from `@better-auth/api-key`. `reference_id` is the
- * Better Auth organization id and `key` holds only the SHA-256 hash; `prefix`
- * and `start` are the only readable parts of the value. The product API never
- * reads this table: the auth pool verifies the key and returns a principal.
+ * API keys from `@better-auth/api-key`; `key` holds only the SHA-256 hash. The product API
+ * never reads this table, the auth pool does.
  */
 export const apikey = auth.table(
   'apikey',

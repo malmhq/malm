@@ -90,8 +90,8 @@ const collectNativeCheckpoint = async <T extends Checkpoint>(
   try {
     return await collectSteps(input, schema, progress);
   } catch (error) {
-    // Keep the underlying reason: the code and phase alone do not say what to fix. Only the error's
-    // class or system code, never its message: a parse error echoes the evidence it read.
+    // Keep the underlying reason, since code and phase do not say what to fix: only the
+    // error's class or system code, never its message, which can echo evidence.
     const detail = error instanceof Error ? (errorCode(error) ?? error.name) : undefined;
     throw error instanceof CaptureError
       ? new CaptureError(error.code, progress.phase, error.reason)

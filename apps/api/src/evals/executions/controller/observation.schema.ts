@@ -22,9 +22,8 @@ export const linearObservationExitSchema = z
   .strict();
 
 /**
- * A shutdown abort after the request was written is not a lost read. The marker
- * lets the next start reuse the same generation; a child exit proves the read
- * was attempted and the generation is consumed normally.
+ * A shutdown abort after the request was written is not a lost read: the marker lets the next
+ * start reuse the generation. A child exit consumes it normally.
  */
 export const linearObservationAbortedSchema = z
   .object({

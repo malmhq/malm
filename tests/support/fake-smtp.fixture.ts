@@ -14,9 +14,7 @@ export type ReceivedMail = {
 };
 
 /**
- * A loopback SMTP server for tests: no network. It accepts AUTH only after STARTTLS (its bundled
- * self-signed certificate), records each message, and can refuse every recipient. With
- * `starttls: false` it offers plain AUTH only, which the mailer must refuse to use.
+ * Loopback SMTP test server: AUTH only after STARTTLS, can refuse all recipients. `starttls: false` offers plain AUTH, which the mailer must refuse.
  */
 export const startFakeSmtp = async ({ starttls = true } = {}) => {
   const received: ReceivedMail[] = [];

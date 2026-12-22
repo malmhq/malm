@@ -1,8 +1,5 @@
 /**
- * Whether an evidence download is complete: every receipt says complete, each
- * trial's inventory has the files a finished trial's checkpoint keeps, and every listed
- * file is on disk at the recorded size. The CLI verifies digests while
- * downloading; this check proves the run kept the evidence it recorded.
+ * Whether an evidence download is complete: receipts say complete, each trial has its checkpoint files, and every listed file is on disk at the recorded size.
  */
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';

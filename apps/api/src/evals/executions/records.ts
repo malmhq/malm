@@ -7,9 +7,8 @@ import { executionRowSchema } from './records.schema.ts';
 export { executionOnlyParamsSchema } from './records.schema.ts';
 
 /**
- * The public `work_request.state` for each execution status. It is a copy of
- * the execution's progress, never a stored column: `queued` before work starts,
- * `started` while it runs, and the terminal status once it stops.
+ * A copy of the execution's progress, never a stored column: `queued` before work starts,
+ * `started` while it runs, then the terminal status.
  */
 export const workRequestStateForExecutionStatus: Record<
   z.infer<typeof executionStatusSchema>,
@@ -34,9 +33,8 @@ const workRequestStateSql = sql`CASE e.status ${sql.join(
 )} END`;
 
 /**
- * The public execution shape projected from the split tables. `executions`
- * holds the execution, `execution_requests` its current request; the request
- * is the source of the work request and its resources.
+ * `executions` holds the execution and `execution_requests` its current request, the source of
+ * the work request and its resources.
  */
 export const executionRowProjection: SQL = sql`e.id,e.org_id,e.evaluation_id,
   COALESCE((SELECT p.visibility FROM malm.publications p WHERE p.org_id=e.org_id AND p.execution_id=e.id AND p.copy_state='copied'),'private') AS visibility,
@@ -80,9 +78,8 @@ export const readExecutionEvaluationId = async (
 };
 
 /**
- * Returns the execution scoped to its tenant, evaluation and id. Each caller admits through its
- * own entrypoint and retired-request guard first, and writes the trace context into the request
- * JSON as it inserts that request, so this runs only for an admitted request.
+ * Callers pass their own entrypoint and retired-request guard first and write trace context into
+ * the request JSON on insert, so only admitted requests reach this.
  */
 export const recordAdmittedExecution = async (client: Transaction, scope: ExecutionScope) => {
   const { org_id: org, evaluation_id: evaluation, execution_id: execution } = scope;

@@ -28,9 +28,8 @@ const controlStripped = (value: string): string =>
     .trim();
 
 /**
- * Harbor's command exception carries the command echo first, followed by its
- * retained stdout and stderr. The command is noise; the diagnostic is at the
- * tail. Drop only the echo line, then keep the tail of what remains.
+ * Harbor's command exception starts with the command echo, then stdout and stderr. Drop only
+ * the echo line, then keep the tail, where the diagnostic is.
  */
 const diagnosticTail = (message: string): string => {
   const lines = message.split('\n');
@@ -136,8 +135,7 @@ const taskExceptionCause = (exception: HarborException, redact: Redact): Control
 };
 
 /**
- * The task handoff retains the exception that ended the task step. A task
- * exception names its type and message; a failure raised outside the task step
+ * The task handoff retains the exception that ended the task step; a failure raised outside it
  * falls back to the trial's own reason.
  */
 export const trialExecutionFailureCause = (input: {
@@ -168,9 +166,8 @@ export const trialExecutionFailureCause = (input: {
 };
 
 /**
- * Read the cause from the recorded task handoff. An absent or unreadable
- * handoff still names the trial's own reason, so a failed attempt never keeps a
- * null cause.
+ * Read the cause from the task handoff. An absent or unreadable handoff still names the
+ * trial's own reason, so a failed attempt never has a null cause.
  */
 export const readTrialExecutionFailure = async ({
   read,

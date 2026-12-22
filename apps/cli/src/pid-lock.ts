@@ -15,8 +15,8 @@ const processIsAlive = (pid: number): boolean => {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // A process this user cannot signal is still running; any other failure (including a pid
-    // too large to signal, from a corrupt record) means there is no such process.
+    // EPERM means the process exists but this user cannot signal it; any other failure, such as a too-
+    // large pid from a corrupt record, means it does not.
     return errorCode(error) === 'EPERM';
   }
 };
@@ -45,7 +45,8 @@ const reclaim = async (path: string, stale: string, token: string) => {
     }
     throw error;
   }
-  // shortcut: three-way reclaim races can still leave two holders; rare because only a stopped or too-old holder is reclaimed. Upgrade to an OS file lock if it ever shows up.
+  // shortcut: three-way reclaim races can leave two holders, rare since only a stopped or too-old
+  // holder is reclaimed; use an OS file lock if it shows up.
   if ((await readLock(aside))?.token !== stale) {
     await link(aside, path).catch(() => undefined);
   }
@@ -103,8 +104,8 @@ const tryCreate = async (path: string, token: string): Promise<boolean> => {
 };
 
 /**
- * Takes the lock at `path`, reclaiming one whose pid is gone (or, with `maxAgeMilliseconds`,
- * older than that). While a live holder keeps it, waits up to `waitMilliseconds`, then throws `busy()`.
+ * Takes the lock at `path`, reclaiming one whose pid is gone or older than `maxAgeMilliseconds`. A
+ * live holder is awaited up to `waitMilliseconds`, then `busy()`.
  */
 export const acquirePidLock = async (
   path: string,

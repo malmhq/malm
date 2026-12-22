@@ -15,9 +15,8 @@ const withData = (page: HtmlPage, social: PageSocial): unknown => ({
 });
 
 /**
- * The provider buttons, for a page that signs people in. `returnTo` is a script
- * expression for where the person goes after sign-in; Better Auth refuses any
- * address outside this server's own origin. The buttons show only while signed out.
+ * Provider sign-in buttons; Better Auth refuses any `returnTo` outside this server's
+ * origin.
  */
 export const withSocialSignIn = (
   page: HtmlPage,
@@ -103,10 +102,8 @@ ${buttons}
 };
 
 /**
- * The create-your-organization form for a signed-in person with no organization.
- * The page calls `offerOrganization(show, onCreated)` instead of its "No
- * organization yet" text; it answers false when sign-up is closed or the
- * person's email is unverified, which the server refuses to create for.
+ * `offerOrganization` answers false when sign-up is closed or the email is unverified,
+ * which the server refuses to create for.
  */
 export const withOrganizationForm = (page: HtmlPage, social: PageSocial | undefined): HtmlPage => {
   if (!social || social.providers.length === 0 || !social.signUpOpen) {

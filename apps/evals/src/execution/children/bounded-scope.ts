@@ -9,9 +9,8 @@ export type RuntimeBounds = {
 };
 
 /**
- * A controller-local child runs inside the controller's own container, so its bounds are
- * the container's own cgroup limits. They are recorded best-effort, never asserted: the
- * Docker sandbox has no separate child cgroup to prove.
+ * A controller-local child shares the controller container's cgroup, so its bounds are
+ * recorded best-effort; Docker has no child cgroup to prove.
  */
 export const localRuntimeScope = async () => {
   const read = async (name: string) =>
@@ -30,8 +29,7 @@ export const localRuntimeScope = async () => {
 };
 
 /**
- * The Docker daemon resolves a bind mount on its own host, so a local reviewer's scratch
- * cannot live in the controller container's `/tmp`. It sits beside the runtime tree the
- * controller already mounts at the same absolute path on both sides.
+ * Docker resolves bind mounts on its own host, so a local reviewer's scratch sits beside the
+ * runtime tree mounted at the same path on both sides, not in /tmp.
  */
 export const localReviewScratch = (directory: string) => join(dirname(directory), 'review-scratch');

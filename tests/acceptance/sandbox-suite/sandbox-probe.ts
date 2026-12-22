@@ -1,13 +1,5 @@
 /**
- * Docker and provider probes for one run: which sandboxes exist, whether a
- * trial's processes carry the real model key, and whether anything was left
- * running.
- *
- * Malm's trial containers carry the evaluation-run label, so only containers
- * from Malm runs are observed. A provider sandbox carries `malm.io/execution`,
- * recorded before the sandbox exists. The key probe sends only a SHA-256 digest
- * into the sandbox and reads back one word, so the key value never enters the
- * sandbox and is never printed.
+ * Probes for one run: sandboxes that exist, leftovers still running, and whether trials hold the real model key. Only a SHA-256 digest enters the sandbox.
  */
 import { createHash } from 'node:crypto';
 
@@ -103,11 +95,7 @@ export type KeyProbe =
   | { readonly kind: 'error'; readonly message: string };
 
 /**
- * Hash every process environment value in one sandbox and report a match.
- * `sha256sum` ships with the trial runtime image; `shasum` covers a local
- * macOS shell in the tests. A missing tool is an error, never a silent "absent".
- * Globbing stays on for the file list and off only while env values are split,
- * so a value containing `*` is not expanded into a filename.
+ * Hashes every process env value in one sandbox. A missing hash tool is an error, never 'absent'; globbing is off while splitting so `*` is not expanded.
  */
 export const keyProbeScript = `digest=$1
 root=\${2:-/proc}
@@ -205,16 +193,12 @@ export const listProviderSandboxes = async (
 };
 
 /**
- * How the provider probe calls the script. E2B appends the command after every
- * shell argument, so `malm-probe` takes the `$0` slot and the digest becomes
- * `$1`, the argument the script reads.
+ * E2B appends the command after every shell argument, so `malm-probe` takes the `$0` slot and the digest becomes `$1`.
  */
 export const providerProbeShell = ['/bin/sh', '-c', keyProbeScript, 'malm-probe'] as const;
 
 /**
- * Hash every process environment value inside one provider sandbox and report a
- * match. The digest is the only value that travels; the key never does. The
- * probe runs as root so it reads the agent's processes too.
+ * Hashes every process env value in a provider sandbox. Only the digest travels, never the key. Runs as root to read the agent's processes.
  */
 export const probeProviderKey = async (
   apiKey: string,
@@ -360,9 +344,7 @@ export const hasProbe = (sandbox: ProbeTarget): boolean =>
   sandbox.local || providerProbes.has(sandbox.name);
 
 /**
- * The probe for a sandbox. A local sandbox reads this machine's daemon; a
- * provider reads its own API with its key, which stays in memory and never
- * reaches an argument or a log.
+ * A local sandbox reads this machine's daemon; a provider reads its own API with a key kept in memory, never in an argument or log.
  */
 export const sandboxProbe = (
   sandbox: ProbeTarget,

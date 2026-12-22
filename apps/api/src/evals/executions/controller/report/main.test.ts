@@ -101,8 +101,8 @@ afterAll(async () => {
   await pool.$client.end();
 });
 
-// Kept (FOUND-287): settlement itself is proven on PostgreSQL in controller-ownership, but only this
-// test fails if runControllerReport stops handing its failures to the settlement handler.
+// Kept (FOUND-287): PostgreSQL tests prove settlement, but only this fails if runControllerReport
+// stops handing failures to the settlement handler.
 test('routes a report failure through the settlement handler', async () => {
   const error = new ApiError({
     status: 409,

@@ -17,9 +17,8 @@ export const organizationReferenceSchema = z.uuid();
 export const inviteRoleSchema = z.enum(['member', 'admin']);
 
 /**
- * Operator arguments, validated at the trust boundary. Every object is strict,
- * so a flag the command does not take (such as `--password`) is an error rather
- * than silently ignored.
+ * Strict objects so an unsupported flag such as `--password` is an error, not silently
+ * ignored.
  */
 const createAdminArgsSchema = z
   .object({

@@ -18,9 +18,8 @@ const readAppArmorProfiles = async () => {
   try {
     return (await readFile('/sys/kernel/security/apparmor/profiles', 'utf8')).split('\n');
   } catch (error) {
-    // securityfs is root-only on most Linux hosts. Without it the loaded profile
-    // cannot be verified, so a trial keeps the trusted local profile the same way
-    // a kernel without AppArmor does, instead of failing before it can start.
+    // securityfs is root-only on most Linux hosts, so the loaded profile cannot be verified;
+    // keep the trusted local profile, as without AppArmor, not fail.
     if (['EACCES', 'EPERM', 'ENOENT'].includes(errorCode(error) ?? '')) {
       return null;
     }

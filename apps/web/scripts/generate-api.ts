@@ -5,8 +5,7 @@ import ts from 'typescript';
 const outputFile = new URL('../src/lib/api-schema.gen.ts', import.meta.url);
 const isCheck = process.argv[2] === '--check';
 
-// The spec names the recursive JSON value schema `shared_schema0`, `shared_schema1`. The generated
-// indexed-access alias references itself, which TypeScript rejects, so both become one `JsonValue` alias.
+// The spec names the recursive JSON schema `shared_schema0`/`1`. The generated alias references itself, which TypeScript rejects, so both become `JsonValue`.
 const recursiveJsonSchema = /^#\/components\/schemas\/shared_schema\d+$/u;
 const jsonValueAlias =
   'type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };';

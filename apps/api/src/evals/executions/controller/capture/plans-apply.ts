@@ -41,9 +41,8 @@ const appliedAttemptStatus = (unsettled: boolean, cancelled: number, native: Nat
       ? 'cancelled'
       : native.status;
 
-// A started attempt that ended failed keeps the cause the capture derived
-// from its task handoff. An earlier interruption cause is never replaced.
-// A finished task without its trace is named, so its review can fail visibly.
+// An earlier interruption cause is never replaced. A finished task without its trace is named so
+// its review can fail visibly.
 const capturedFailure = (scope: ControllerScope, native: NativeAttempt, status: string) => {
   const cause =
     native.failure ??

@@ -117,9 +117,8 @@ const hostedSetupShape = {
   ...evaluationAuthoringMarkersSchema.shape,
 };
 /**
- * Config accepted in a create/update request body and stored in the pending setup
- * operation. The server still assigns `evaluation_id` and secret pins still travel
- * here; the CLI merges them from `.malm/eval.lock.json`. Editor markers are stripped.
+ * Config accepted in a create/update body and stored in the pending setup operation. The CLI
+ * merges `evaluation_id` and secret pins from `.malm/eval.lock.json`.
  */
 const hostedSetupConfigSchema = z
   .object({
@@ -139,9 +138,8 @@ export const evaluationRequestConfigSchema = z
   .pipe(hostedSetupConfigSchema);
 
 /**
- * Authored `eval.json`. The user writes everything except the server-assigned
- * `evaluation_id` and secret pins, which live in `.malm/eval.lock.json`;
- * a file that still carries either is rejected with an actionable message.
+ * Authored `eval.json`: everything except server-assigned `evaluation_id` and secret pins,
+ * which live in `.malm/eval.lock.json`; a file with either is rejected.
  */
 export const evaluationSetupConfigSchema = z
   .object({
@@ -168,9 +166,8 @@ const withoutServerOwnedProperties = (properties: z.infer<typeof jsonObjectSchem
   return stripped;
 };
 /**
- * Removes the server-owned fields from a generated authoring schema: the top-level
- * `evaluation_id` and the secret `id`/`version` pins. The parsers still reject
- * them; only the published documentation surface omits them.
+ * Removes server-owned fields (`evaluation_id`, secret `id`/`version` pins) from a generated
+ * authoring schema; parsers still reject them.
  */
 const withoutServerOwnedFields = (
   value: z.infer<typeof jsonValueSchema>,
@@ -191,9 +188,8 @@ const withoutServerOwnedFields = (
 };
 
 /**
- * JSON Schema published for the authoring file. The server-owned `evaluation_id`
- * and secret pins live in `.malm/eval.lock.json`, so they stay rejected at
- * runtime but are omitted from this surface.
+ * JSON Schema published for the authoring file. Server-owned `evaluation_id` and secret pins
+ * stay rejected at runtime but are omitted here.
  */
 export const evaluationAuthoringJsonSchema = () =>
   jsonObjectSchema.parse(

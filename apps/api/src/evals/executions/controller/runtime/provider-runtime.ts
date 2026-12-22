@@ -61,9 +61,8 @@ const providerModelRule = async ({
 };
 
 /**
- * A delivered API key travels in the trial's credential variable, because the sandbox
- * has no proxy to swap a placeholder for it.
- * The value is redacted from every recorded output like a trial secret.
+ * A delivered API key goes in the trial's credential variable because the sandbox has no proxy to
+ * swap a placeholder. It is redacted from recorded output.
  */
 export const deliveredModelKey = async ({
   config,
@@ -97,9 +96,8 @@ export const deliveredModelKey = async ({
 const deliveredKeyFile = /^delivered-model-key-[0-9a-f]{64}\.json$/u;
 
 /**
- * The key or plan login a delivered sandbox received stays on the controller's private disk with the
- * attempt, so capture redacts what the container held even after the organization's
- * secret is rotated or deleted. A retry with a rotated key adds a second file.
+ * Kept on private disk with the attempt so capture can redact it even after the secret is rotated
+ * or deleted. A retry with a rotated key adds a second file.
  */
 export const recordDeliveredModelKey = async (root: string, key: string, ephemeral = false) => {
   if (key) {
@@ -109,10 +107,8 @@ export const recordDeliveredModelKey = async (root: string, key: string, ephemer
 };
 
 /**
- * Every key or plan login value the attempt's sandboxes were launched with; empty when none was
- * delivered. A plan login is ephemeral: the controller staged it from the organization's plan
- * secret, which no frozen config references, so the publisher cannot read it back and accepts it by
- * provenance, as it does the nonce.
+ * A plan login is ephemeral, staged from a plan secret no frozen config references, so the
+ * publisher accepts it by provenance like the nonce.
  */
 export const readDeliveredSecrets = async (root: string) => {
   const names = (await readdir(root)).filter((name) => deliveredKeyFile.test(name));
@@ -126,9 +122,8 @@ export const readDeliveredSecrets = async (root: string) => {
 };
 
 /**
- * A provider run holds exactly one attempt and records its intent before Harbor may
- * create anything. The variables are read here, written root-only for the helper, and kept in
- * this process; it never enters a stored record.
+ * Intent is recorded before Harbor may create anything. Variables are read here, written root-
+ * only for the helper and never enter a stored record.
  */
 export const prepareProviderRuntime = async ({
   config,

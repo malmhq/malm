@@ -3,9 +3,8 @@ import { expect, test } from 'vitest';
 import { browserRedirectTargetScript } from './sign-in-page.ts';
 
 /**
- * Runs the page's own return-target function with fixed arguments. The function
- * is page data, so this is the only place that executes it; the allowed origins
- * always arrive from the server's JSON block.
+ * Runs the page's own return-target function, which is page data; allowed origins always
+ * arrive from the server's JSON block.
  */
 const redirectTarget = (raw: string | null, allowedOrigins: string[]) => {
   const sandbox: { result?: string; URL: typeof URL } = { URL };

@@ -83,11 +83,7 @@ export interface FinishedExecutionInput {
 }
 
 /**
- * Creates one execution with its trials, then drives it through the real report step:
- * the controller claims the report, publishes the result pages, and commits a manifest built
- * by the report step's own `buildReportManifest` from the real summary. The HTML, results and
- * traces come from the report child's own render functions, run over the evidence the trials
- * retained.
+ * Creates one execution with trials and drives it through the real report step: claim, publish result pages and commit a manifest from the real summary.
  */
 export const createFinishedExecution = async ({
   admin,
@@ -164,8 +160,7 @@ export const createFinishedExecution = async ({
       )}::jsonb)`);
   const captures: { capture: unknown; retained: Record<string, Buffer> }[] = [];
   for (const { trial_id, coding_agent_index, repetition } of trials) {
-    // The files the trial retained, as the controller captured them: the run record, the
-    // trial record and its trace. The report step reads these back when it renders the results.
+    // The files the trial retained, as the controller captured them: run record, trial record and trace. The report step reads them back to render results.
     const identity = trialSelectionSchema.omit({ attempt: true }).strip();
     const own = identity.parse(trials.find((trial) => trial.trial_id === trial_id));
     const retained = {
@@ -285,9 +280,7 @@ export const createFinishedExecution = async ({
       summary: await readControllerReportSummary(controller, scope),
     });
 
-    // The rendered output, built by the same functions the sealed report child calls, from the
-    // evidence the trials retained: the HTML summary, then results and traces for a run whose
-    // captures passed redaction.
+    // The rendered output, built by the functions the sealed report child calls: HTML summary, then results and traces for a run whose captures passed redaction.
     const put = async <Path extends string>(path: Path, value: unknown) => {
       const bytes = asBytes(value);
       const file = { path, bytes: bytes.length, sha256: sha256(bytes) };
@@ -343,9 +336,7 @@ export const createFinishedExecution = async ({
     prefix,
     manifest: manifestReference,
     /**
-     * A regrade: reopens the finished report and commits a second one through the same real
-     * report path, after the trials' retained records changed to a failed outcome, so the run's
-     * `result_head` moves and its results differ.
+     * A regrade: reopens the finished report and commits a second through the real report path after trial records change to failed, so `result_head` moves.
      */
     regrade: async () => {
       for (const { retained } of captures) {

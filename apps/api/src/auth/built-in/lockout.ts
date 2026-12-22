@@ -16,23 +16,15 @@ export const maxAccountSignInFailures = 50;
 export const normalizeAccountEmail = (email: string) => email.trim().toLowerCase();
 
 /**
- * The primary key for one (email, client IP) pair. The column predates
- * per-client keying and is still named `normalized_email`; the stored value is
- * the normalized email, a newline, then the normalized client IP. The trailing
- * separator makes the email a prefix that `starts_with` can clear, and an IP
- * never contains a newline, so one pair cannot alias another. An email-only key
- * from before this format matches no claim, so it cannot keep an account
- * locked; `pruneStaleLockouts` deletes it once its window has passed.
+ * Key for one (email, IP) pair in the legacy `normalized_email` column; the newline keeps
+ * pairs from aliasing, and old email-only keys match nothing.
  */
 export const lockoutKey = (email: string, clientIp: string) =>
   `${normalizeAccountEmail(email)}\n${clientIp}`;
 
 /**
- * The key for the account-wide counter: the normalized email, the same newline,
- * and no address after it. It sits beside the (email, IP) rows in the same table,
- * so `unlockAccount` clears both and `pruneStaleLockouts` ages both out. A plain
- * email-only row written before per-address keying has no newline, so it matches
- * neither counter and cannot lock the account.
+ * Key for the account-wide counter: the email and newline with no address, so
+ * `unlockAccount` and `pruneStaleLockouts` handle both kinds of row.
  */
 export const accountLockoutKey = (email: string) => `${normalizeAccountEmail(email)}\n`;
 
@@ -43,12 +35,8 @@ const lockedError = (until: Date) =>
   });
 
 /**
- * Claims one password check for one lockout key before Better Auth verifies it,
- * or refuses with 423 when that key is locked. The claim is a single upsert,
- * which row-locks the key, so concurrent requests are counted one by one and at
- * most `maxFailures` checks run per window. The claim that would be the next
- * one past the limit starts the lock. A window ends 15 minutes after the latest
- * claim, and an expired lock starts a fresh count.
+ * One row-locking upsert claims a password check, so concurrent requests are counted one
+ * by one; 423 when locked. A window ends 15 minutes after the last claim.
  */
 const claimLockout = async (database: LockoutDatabase, key: string, maxFailures: number) => {
   const result = await database.execute<{ locked_until: Date | string | null }>(sql`
@@ -77,12 +65,8 @@ const claimLockout = async (database: LockoutDatabase, key: string, maxFailures:
 };
 
 /**
- * Claims one password check for one (email, client IP) pair and for the account
- * across every address, or refuses with 423 when either is locked. The pair
- * claim runs first so an attempt refused by an already locked address does not
- * consume the account-wide budget. An attacker who rotates addresses gets at
- * most `maxSignInFailures` checks per address and
- * `maxAccountSignInFailures` per account.
+ * The pair claim runs first so an attempt refused by a locked address does not spend the
+ * account-wide budget; 423 when either is locked.
  */
 export const claimSignInAttempt = async (
   database: LockoutDatabase,
@@ -126,9 +110,8 @@ export const pruneStaleLockouts = async (database: LockoutDatabase) => {
 };
 
 /**
- * Clears the failure state for one (email, client IP) pair. A successful
- * sign-in calls this for its own pair; another address's failures and the
- * account-wide counter keep counting.
+ * A successful sign-in clears only its own pair; other addresses and the account-wide
+ * counter keep counting.
  */
 export const resetSignInFailures = async (
   database: LockoutDatabase,
@@ -141,10 +124,8 @@ export const resetSignInFailures = async (
 };
 
 /**
- * Clears every failure state for an email: each (email, IP) pair and the
- * account-wide counter, plus any email-only row from before per-address keying.
- * A successful sign-in resets only its own pair; 230c exposes this broader
- * reset to operators as `unlockAccount`.
+ * Clears every failure state for an email, including pre-keying email-only rows; a
+ * successful sign-in resets only its own pair.
  */
 export const unlockAccount = async (database: LockoutDatabase, email: string) => {
   const normalized = normalizeAccountEmail(email);

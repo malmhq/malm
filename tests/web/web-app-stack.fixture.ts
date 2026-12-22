@@ -70,8 +70,7 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
 };
 
 /**
- * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
- * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
+ * Real API on disposable Postgres, fake SMTP and the built web app behind one HTTPS listener for `app.` and `api.`. Needs `pnpm --filter @malm/web build`.
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 

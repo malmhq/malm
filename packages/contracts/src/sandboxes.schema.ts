@@ -31,7 +31,10 @@ export const sandboxProviderInfoSchema = z.strictObject({
   capsLifetime: z.boolean(),
   canFindAndDelete: z.boolean(),
   runLive: z.string().nullable(),
-  /** The selected secret, an active secret that names the variables, or an unselected plain key matching the provider's own key shape, holds them all; or the provider needs none. */
+  /**
+   * True when the selected secret, an active secret naming the variables, or an unselected plain key
+   * of the provider's shape holds them all, or none are needed.
+   */
   ready: z.boolean(),
   /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
   secret: secretNameSchema.nullable(),
@@ -59,8 +62,8 @@ export const sandboxSelectSchema = z.strictObject({
 export type SandboxSelect = z.infer<typeof sandboxSelectSchema>;
 
 /**
- * A sandbox secret's stored text is one plain value (what 0.4.4 stored; the sole variable of a
- * single-credential provider) or a JSON object of variable name to value.
+ * Stored text is one plain value (the 0.4.4 format; a single-credential provider's sole variable) or a
+ * JSON object of variable name to value.
  */
 const sandboxSecretVariablesSchema = z
   .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u), secretValueSchema)

@@ -47,8 +47,8 @@ export const releaseUnconfirmed = (proof: SandboxProof) =>
   proofOf(proof, proof.kind).state === 'released_unverified';
 
 /**
- * The proof shows this sandbox's workspace deleted, after the given acknowledgement or, with
- * `null`, without one. A `null` sandbox is a release of whatever carried the operation's labels.
+ * A `null` sandbox is a release of whatever carried the operation's labels, with or without an
+ * acknowledgement.
  */
 export const releaseProves = (
   proof: SandboxProof,

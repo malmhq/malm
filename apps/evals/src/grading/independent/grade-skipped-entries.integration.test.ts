@@ -13,9 +13,8 @@ import { frozenChecksSchema } from './frozen-checks.schema.ts';
 const paths = ['.claude/skills/eval/SKILL.md', '.agents/skills/eval/SKILL.md', 'providers.md'];
 
 /**
- * Freeze file checks through the automatic review queue for a workspace copy laid out as
- * a sandbox download writes it: `.claude/skills` was a symlink, so only its target
- * was copied and the skip is recorded beside the copy.
+ * Freeze file checks via the review queue for a sandbox-download-style copy where the
+ * `.claude/skills` symlink was skipped and recorded beside it.
  */
 const freezeFileChecks = async (skipRecord: string) => {
   const home = await mkdtemp(join(tmpdir(), 'independent-skipped-'));

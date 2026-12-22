@@ -198,9 +198,8 @@ export const createSecret = async (db: Transaction, create: SecretCreate) => {
 };
 
 /**
- * Replace a secret's value or disable it at exactly the revision the
- * caller read. The value is replaced in place: the single row keeps its id
- * and name, so every pinned reference must be synchronized again.
+ * Applies at exactly the revision the caller read. The row keeps its id and name, so every pinned
+ * reference must be synchronized again.
  */
 /** A replace's checked value, encrypted for the next revision; a delete re-encrypts the same payload. */
 const replacedValue = (
@@ -223,9 +222,8 @@ const replacedValue = (
     requirePlanValue(current.name, value);
   }
   const previous = readCredentialsPayload(cipher, current);
-  // A publication redacts the evidence of every run that used this secret by
-  // reading the current row, so a replacement keeps the values earlier runs
-  // may have sent instead of dropping them.
+  // A publication redacts every run that used this secret by reading the current row, so a
+  // replacement keeps earlier values instead of dropping them.
   const history = [
     ...new Set([
       ...previous.history,

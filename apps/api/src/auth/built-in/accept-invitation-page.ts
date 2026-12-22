@@ -4,11 +4,8 @@ import { type PageSocial, withSocialSignIn } from './social-page.ts';
 import { acceptInvitationScript } from './accept-invitation-page-script.ts';
 
 /**
- * The only account-creation UI: an invitation is bound to the invited email, so
- * accepting it is what authorizes the new account, which is created by
- * `POST /api/auth/invitation/register` (no email in the form). A signed-in
- * visitor sees the organization, role and inviter before choosing; a different
- * signed-in email is refused by the server and told to sign out.
+ * The only account-creation UI: the invitation binds the invited email, so accepting it
+ * authorizes the account. A different signed-in email is refused.
  */
 const acceptInvitationPage: HtmlPage = {
   title: 'Accept your invitation',

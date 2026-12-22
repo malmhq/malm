@@ -64,9 +64,8 @@ const credentialValue = (provider: EnvironmentPlan['provider'], nonce: string) =
   provider?.deliveredModelKey ?? nonce;
 
 /**
- * The trial's model credential values. A proxied sandbox holds a placeholder that
- * its proxy swaps; a delivered one (Docker) holds the real key, because nothing
- * between the trial and the provider would add it.
+ * A proxied sandbox holds a placeholder its proxy swaps; a delivered one (Docker) holds the real
+ * key, because nothing between trial and provider would add it.
  */
 export const runtimeEnvironment = ({ first, members, provider }: EnvironmentPlan) => {
   // Trial names exist only inside the sandbox: here each value travels under its carrier.

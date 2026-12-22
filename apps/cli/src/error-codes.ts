@@ -1,7 +1,6 @@
 /**
- * Stable error codes the CLI raises itself, printed as `error.code` in JSON
- * output. Codes received from an API or another CLI version stay untyped at
- * that boundary and are not declared here.
+ * Stable error codes the CLI raises itself, printed as `error.code` in JSON. Codes from an API or
+ * another CLI version stay untyped at that boundary.
  */
 export const cliErrorCodes = {
   ADMIN_CREATE_FAILED: 'Creating the first local server admin failed.',

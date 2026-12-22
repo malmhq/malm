@@ -33,9 +33,8 @@ export const committedReleaseArtifact = async (pool: Database, released: Release
   if (!committed) {
     throw new InvariantError('Saved observation has no committed release.');
   }
-  // FOUND-71 sealed every receipt with the trial-time runtime, which the committed
-  // capture records as `manifest.release_hash`. A controller deploy between the trial and
-  // this grade changes the current runtime, never the sealed artifact.
+  // FOUND-71 sealed receipts with the trial-time runtime (`manifest.release_hash`). A later
+  // deploy changes the current runtime, never the sealed artifact.
   const artifact_sha256 = committed.capture.manifest?.release_hash;
   if (!artifact_sha256) {
     throw new InvariantError('Saved observation has no committed release artifact.');

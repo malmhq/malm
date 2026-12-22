@@ -49,8 +49,8 @@ export const providerOperation = ({
 });
 
 /**
- * Intent first: the attempt's sandbox name and labels are recorded before Harbor is
- * asked to start any sandbox, so a crash can find and adopt or remove what it created.
+ * Intent first: the sandbox name and labels are recorded before Harbor starts any sandbox, so a
+ * crash can find and adopt or remove what it created.
  */
 export const prepareProviderLaunch = async ({
   config,
@@ -92,8 +92,8 @@ export const prepareProviderLaunch = async ({
 };
 
 /**
- * Harbor created the sandbox and reported it. Record that exact identity and grant the
- * attempt; the controller never creates, so there is no uncertain create to repeat.
+ * The controller never creates, so there is no uncertain create to repeat: record Harbor's
+ * reported identity and grant the attempt.
  */
 export const grantProviderTrial = async ({
   pool,

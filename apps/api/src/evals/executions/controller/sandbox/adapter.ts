@@ -15,9 +15,8 @@ export type SandboxObservation =
   { state: 'absent' } | { state: 'pending' | 'ready'; sandbox: Sandbox; ended: boolean };
 
 /**
- * The five things the controller does to a trial or reviewer sandbox. `operation` is the saved
- * launch request; each call names the sandbox by it and, once recorded, by its identity. Stored
- * records are opaque: only the adapter reads `spec` or `detail`.
+ * `operation` is the saved launch request; each call names the sandbox by it and, once recorded,
+ * by identity. Only the adapter reads stored `spec` or `detail`.
  */
 export type SandboxAdapter<Operation = SandboxOperation> = {
   /** Record the intent: name the sandbox and its labels before anything is created. */
@@ -35,8 +34,8 @@ export type SandboxAdapter<Operation = SandboxOperation> = {
     sandbox?: Sandbox,
   ) => Promise<void>;
   /**
-   * Delete the sandbox's workspace once its evidence is acknowledged, or with `null` for the
-   * sandbox and the acknowledgement when nothing was captured. Returns the release proof.
+   * Deletes the workspace once evidence is acknowledged; `null` covers a run where nothing was
+   * captured. Returns the release proof.
    */
   release: (
     config: ExecutionControllerConfig,

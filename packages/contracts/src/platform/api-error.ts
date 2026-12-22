@@ -37,9 +37,8 @@ const issueText = (value: string, maximum: number): string =>
 export const zodIssueFieldLimit = 16;
 
 /**
- * The durable shape of one validation issue, shared by API error details and
- * local CLI output. Messages and unknown key names are presentation-safe:
- * control characters are removed and lengths are bounded.
+ * Shared by API error details and local CLI output. Messages and unknown key names are presentation-
+ * safe: control characters removed, lengths bounded.
  */
 export type ZodIssueField = {
   path: string[];
@@ -153,10 +152,8 @@ const branchBetter = (
       : branch.unknown < chosen.unknown;
 
 /**
- * Expand a plain union to the branch that best explains the input. A literal
- * mismatch every branch reports at one path is merged; otherwise the closest
- * branch wins: a wrong shape ranks last, then the fewest issues, then the
- * branch that recognizes the most keys. Full ties keep the first branch.
+ * Expand a plain union to its best branch: merge a literal mismatch all branches report, else a wrong
+ * shape ranks last, then fewest issues, then most known keys.
  */
 const resolveIssues = (
   issues: readonly ValidationIssue[],

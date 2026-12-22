@@ -24,9 +24,8 @@ const digest = (value: string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex');
 
 /**
- * Every sandbox starts from this one image. It carries all three agent CLIs, the
- * build toolchains a source install may need, the CLI recorder and the MCP
- * readiness check, so no evaluation builds or inherits an image of its own.
+ * Every sandbox starts from this one image: all three agent CLIs, source-install toolchains,
+ * the CLI recorder and the MCP readiness check.
  */
 const agentInstallations = [claudeInstallation, codexInstallation, opencodeInstallation].sort(
   (left, right) => left.id.localeCompare(right.id),
@@ -49,9 +48,8 @@ export const installLines = ({ kind }: { kind: string }) =>
   `COPY install-${kind}.sh /tmp/malm/install-${kind}.sh\nRUN bash /tmp/malm/install-${kind}.sh`;
 
 /**
- * The whole runtime as one Dockerfile, built locally or replayed by a provider on its
- * own machine. After the pinned base image it holds only COPY, RUN, ENV, WORKDIR and
- * USER, and every evaluation writes the same bytes.
+ * The runtime as one Dockerfile, built locally or replayed by a provider. After the pinned
+ * base it uses only COPY, RUN, ENV, WORKDIR and USER.
  */
 export const sandboxEnvironmentDefinition = async () => {
   const [base, agent, scripts, recorder] = await Promise.all([
@@ -103,8 +101,7 @@ export const runtimeImageRecipe = async () => {
 
 /**
  * The runtime record for a provider organization. The provider builds its own image from
- * `sandboxEnvironmentDefinition`, so nothing is built or inspected on the local Docker
- * daemon; the identity is the hash of that definition.
+ * `sandboxEnvironmentDefinition`; the identity is that definition's hash.
  */
 export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
   const id = `sha256:${await runtimeHash(await sandboxEnvironmentDefinition(), '')}`;

@@ -29,9 +29,8 @@ const report = '{"report":"ready"}\n';
 const skip = process.env['MALM_GRADING_CONTAINER_TEST'] !== '1';
 
 /**
- * Run as the invoking user so recorder files written with 0600 stay readable and
- * the temp directory stays removable on Linux. Assumes a rootful Docker daemon,
- * which maps the container uid to the host uid.
+ * Run as the invoking user so 0600 recorder files stay readable and the temp directory
+ * removable. Assumes a rootful Docker daemon that maps uid to host.
  */
 const hostUser = (() => {
   const uid = process.getuid?.();

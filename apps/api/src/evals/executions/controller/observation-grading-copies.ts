@@ -96,9 +96,8 @@ const linkNewCopy = async (path: string, body: Uint8Array) => {
 };
 
 /**
- * Publish the canonical JSON of one sealed receipt. The copy is hash-equal to the receipt
- * the controller sealed, even though its bytes are the canonical re-encoding; an existing
- * different copy is a collision.
+ * Publish the canonical JSON of one sealed receipt. The copy is hash-equal to the sealed receipt;
+ * an existing different copy is a collision.
  */
 const placeCopy = async (path: string, body: Uint8Array) => {
   const expected = sha256(body);
@@ -151,9 +150,8 @@ const baselineCopyIntact = async (target: string, file: CheckpointFile) => {
 };
 
 /**
- * A retry may already hold the two copies in its verified baseline. Reusing them keeps
- * the earlier controller attestation and needs no second Linear read; the staged bytes
- * must still match the committed hashes.
+ * A retry may already hold both copies in its verified baseline. Reusing them skips a second
+ * Linear read; staged bytes must still match the committed hashes.
  */
 export const reuseBaselineCopies = async (input: {
   baseline: { files: ReadonlyArray<CheckpointFile> } | null;

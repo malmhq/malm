@@ -42,9 +42,8 @@ const unsupportedOAuthClient = (auth: OAuthSecretAuth) =>
   (auth.client_id && !auth.issuer) ||
   (!auth.client_id && (auth.flow !== 'authorization_code' || auth.client_auth !== 'none'));
 /**
- * One static value or OAuth 2.0. Without `client_id`, OAuth must use
- * `authorization_code`, `client_auth: 'none'` and an `issuer` or `resource`; a
- * `client_id` requires `issuer`.
+ * One static value or OAuth 2.0. Without `client_id`, OAuth needs `authorization_code`, `client_auth:
+ * 'none'` and an `issuer` or `resource`; else `issuer`.
  */
 export const secretAuthSchema = z
   .discriminatedUnion('type', [staticSecretAuthSchema, oauthSecretAuthSchema])
@@ -85,11 +84,8 @@ export const secretFilePathSchema = z
     'Credential files must be normalized paths under /home/malm or /workspace/.credentials.',
   );
 /**
- * Who receives a secret's value. Only `trial` is delivered today, into the
- * trial for the interface under test; `model` and `sandbox` are stored for later
- * use by model calls and the sandbox provider. eval.json may reference only
- * `trial` secrets. A `plan` secret holds a plan login (a Claude or ChatGPT subscription
- * sign-in), is named after its plan, and is delivered into the sandbox of a plan agent.
+ * Only `trial` is delivered today; `model` and `sandbox` are stored for later. eval.json may use only
+ * `trial`; `plan` is a plan login for a plan agent's sandbox.
  */
 export const secretUseSchema = z.enum(['trial', 'model', 'sandbox', 'plan']);
 export type SecretUse = z.infer<typeof secretUseSchema>;
@@ -113,9 +109,8 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   checked_at: z.iso.datetime().nullable(),
 });
 /**
- * Create-secret request body. `value` is the secret's one value: required for a
- * static secret, and the OAuth client secret when the client authenticates. It
- * is encrypted and never returned.
+ * `value` is required for a static secret and is the OAuth client secret when the client
+ * authenticates. It is encrypted and never returned.
  */
 export const secretCreateSchema = secretScopeSchema.extend({
   id: resourceIdSchema.optional(),

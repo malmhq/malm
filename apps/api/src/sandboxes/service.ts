@@ -23,9 +23,8 @@ import { secretNotFound } from '../secrets/oauth-errors.ts';
 import { invalidVariables, missingVariables, secretHolders } from './holders.ts';
 
 /**
- * The organization's saved sandbox, as stored. It is `docker` when nothing is stored. The provider
- * may be one this version no longer offers, and the secret may have been disabled since it was
- * chosen; a caller that uses either must check.
+ * Docker when nothing is stored. The provider may no longer be offered and the secret may have
+ * been disabled since; a caller using either must check.
  */
 export const readSavedSandbox = async (db: Transaction | Database, orgId: string) => {
   const [row] = await db
@@ -50,8 +49,8 @@ export const readSandboxSelection = async (
 };
 
 /**
- * This organization's active sandbox secrets, decrypted here for their variable names only. A row
- * that cannot be decrypted holds nothing, so one bad row never fails the listing.
+ * Decrypted here for variable names only. A row that cannot be decrypted holds nothing, so one
+ * bad row never fails the listing.
  */
 const sandboxSecretTexts = async (
   db: Transaction | Database,

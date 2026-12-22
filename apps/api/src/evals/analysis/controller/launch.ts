@@ -64,8 +64,8 @@ const executeAnalyst = async (
   job.workSignal.throwIfAborted();
   const provider = await analystProvider(job);
   try {
-    // A sandbox with no header proxy cannot swap the nonce, so its container carries the model key like a trial.
-    // A local model URL (acceptance runs) needs no key: the analyst reaches it directly with the nonce.
+    // A sandbox with no header proxy cannot swap the nonce, so it carries the model key like a
+    // trial. A local model URL needs no key, only the nonce.
     const modelKey = await deliveredModelKey({
       config: job.runtime,
       pool: job.pool,

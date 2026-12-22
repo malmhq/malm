@@ -1,14 +1,8 @@
 import { createAccessControl } from 'better-auth/plugins/access';
 
 /**
- * Organization roles for the built-in instance. This copies the organization
- * plugin's default statements for 1.7.28 and adds the `apiKey` resource that
- * `@better-auth/api-key` checks: owners and admins manage organization API keys,
- * members manage none. Without it, only the owner role (which the plugin lets
- * bypass every check) could create, list or revoke a key.
- *
- * Any other role change must keep the defaults above intact, because invitations,
- * membership and organization settings use the same statements.
+ * Copies the organization plugin's 1.7.28 default statements and adds the `apiKey`
+ * resource, so admins can manage keys. Keep the defaults when changing roles.
  */
 export const organizationAccess = createAccessControl({
   organization: ['update', 'delete'],

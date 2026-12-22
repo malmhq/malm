@@ -225,9 +225,7 @@ export const approveDevice = (userCode: string, organizationId: string, token: s
   post('cli/device/approve', { userCode, organizationId }, { token });
 
 /**
- * The approval page's calls: same-origin fetch, no bearer token, and the session
- * cookie the sign-in response set. `origin` is BETTER_AUTH_URL in production;
- * the test server listens on another port, so it sends that trusted origin.
+ * The approval page's calls: same-origin fetch with the sign-in session cookie, no bearer token. Sends BETTER_AUTH_URL as origin (other test port).
  */
 export const pageRequest = async (
   path: string,

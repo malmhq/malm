@@ -46,10 +46,8 @@ const imageRecorderDiffers = async (
 };
 
 /**
- * A candidate that installs inside its sandbox carries the recorder in its
- * install plan: every trial wraps the configured commands after setup, so the
- * plan's commands and script hash are what execution verifies. A candidate from
- * the isolated builder still carries a recorder identity of its own image.
+ * An in-sandbox install carries the recorder in its plan, and execution verifies the plan's
+ * commands and script hash. Isolated builds use their image identity.
  */
 export const requireCliRecorderRuntime = async (
   config: EvalConfig,

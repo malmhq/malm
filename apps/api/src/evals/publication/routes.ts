@@ -39,8 +39,8 @@ export const publicationRoutes = (api: ZodApp, routes: Routes) => {
       const { visibility } = request.body;
       let requestedAt: string | undefined;
       if (visibility === 'public') {
-        // The manifest lives in object storage, so read it before the write transaction.
-        // The request order comes from the database clock, taken before the slow manifest read.
+        // The manifest lives in object storage, so read it before the write transaction. The
+        // request order comes from the database clock, taken before the slow read.
         const row = await withTenant(request, async (client, org) => {
           const clock = await client.execute(sql`SELECT clock_timestamp()::text AS now`);
           const now = clock.rows[0]?.['now'];

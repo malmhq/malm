@@ -39,10 +39,8 @@ const readReceipts = async (source: Reader, paths: { before: string; after: stri
 };
 
 /**
- * Carry the controller-staged observation receipts into the new saved checkpoint so the
- * report and analysis can cite them. The original capture stays untouched; a scenario
- * without the check never reads the fixed paths, and an absent pair leaves the inventory
- * exactly as it was.
+ * Carry the staged observation receipts into the new checkpoint so the report can cite them;
+ * the original capture stays untouched.
  */
 export const addControllerObservationCopies = async (
   source: Reader,

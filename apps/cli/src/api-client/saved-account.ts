@@ -77,9 +77,8 @@ const deviceAccessKey = (account: Extract<SavedAccount, { schema_version: 3 }>) 
   `oauth:${account.access_token}`;
 
 /**
- * Re-reads a v3 profile under the profile lock and refreshes once when the paired
- * access token is spent. `reused` is the token a request just had refused: another
- * process may already have replaced it.
+ * Re-reads a v3 profile under the lock and refreshes once if the access token is spent. `reused` is
+ * the token just refused; another process may have replaced it.
  */
 const refreshedDeviceKey = async (
   options: AccountOptions,

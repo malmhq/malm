@@ -1,5 +1,4 @@
-// Web app rule (oxlint JS plugin). Port of the Biome plugin no-abbreviations.grit: declared names,
-// object and class member names, and private names must not abbreviate words.
+// Port of Biome's no-abbreviations.grit: declared, member and private names must not abbreviate words.
 import { defineRule, type ESTree } from '@oxlint/plugins';
 const abbreviations =
   'gh|cfg|conf|src|pkg|pkgs|ctx|rec|ev|evt|msg|err|req|res|btn|idx|num|val|str|obj|arr|fn|cb|el|elem|tmp|desc|prev|cur|curr';

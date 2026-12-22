@@ -51,8 +51,8 @@ const withRow = async (use: string, work: (tx: Transaction) => Promise<unknown>)
     new NodePgSession(database.$client, dialect, undefined),
     undefined,
   );
-  // Columns in table order: id, org_id, name, use, revision, kind, auth, destinations,
-  // encrypted_token, key_id, status, check_status, checked_at, created_at, updated_at.
+  // Table order: id, org_id, name, use, revision, kind, auth, destinations, encrypted_token,
+  // key_id, status, check_status, checked_at, created_at, updated_at.
   Object.defineProperty(database.$client, 'query', {
     value: () =>
       Promise.resolve({

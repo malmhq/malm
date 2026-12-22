@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Two literal branches that share one custom message. Numeric literals keep the
- * plain union deliberate: `mergedLiteral` must report a single mismatch and
+ * Numeric literals keep the plain union deliberate: `mergedLiteral` must report a single mismatch and
  * keep the shared custom message.
  */
 export const customLiteralUnionSchema = z.union([

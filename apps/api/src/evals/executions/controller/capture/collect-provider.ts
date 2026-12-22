@@ -168,8 +168,8 @@ const sealProviderCapture = async (
 };
 
 /**
- * A provider keeps its evidence on the controller's disk. The collector seals it in
- * place; there is no compute pod, workspace download or cluster identity to prove.
+ * A provider keeps its evidence on the controller's disk, so the collector seals it in place with
+ * no pod or workspace download to prove.
  */
 export const collectProviderCapture = async (
   config: ExecutionControllerConfig,

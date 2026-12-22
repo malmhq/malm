@@ -1,5 +1,4 @@
-// Web app rule (oxlint JS plugin). Biome's useNamingConvention as apps/web configured it for
-// constants files: module-level const names and object literal member names are CONSTANT_CASE.
+// Biome's useNamingConvention as apps/web configured it for constants files: module-level const and object literal member names are CONSTANT_CASE.
 import { defineRule, type ESTree } from '@oxlint/plugins';
 const constantCase = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
 

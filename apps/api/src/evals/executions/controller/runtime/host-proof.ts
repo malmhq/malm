@@ -3,9 +3,8 @@ import type { ControllerSandboxMode } from '../sandbox/selection.ts';
 import { assertLocalChildAbsent } from './child-local.ts';
 
 /**
- * A controller-local child runs inside this controller's container, so it cannot
- * outlive the container. Its proof is this process's own record that no live child
- * remains for the unit; a restarted controller starts with none.
+ * A local child cannot outlive its container, so the proof is this process's own record that no
+ * live child remains; a restarted controller starts with none.
  */
 export const localChildHostProof = (unit: string, units: string[] = []) => {
   for (const member of new Set([unit, ...units])) {

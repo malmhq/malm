@@ -49,9 +49,8 @@ export const hostOps = (state: HostState) => {
 export type HostOps = ReturnType<typeof hostOps>;
 
 /**
- * Every read `tar -C source -cf - .` performs, checked as the controller.
- * Staging is a controller read, so a directory handed to uid 2000 fails here
- * exactly as the real transfer would.
+ * Staging is a controller read, so a directory handed to uid 2000 fails here exactly as the real
+ * transfer would.
  */
 export const assertStagingReadable = (ops: HostOps, source: string) => {
   const walk = (path: string) => {

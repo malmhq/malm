@@ -226,9 +226,8 @@ const adoptExecution = async (loop: ControllerLoop, org: string, execution: stri
 };
 
 /**
- * An upgrade replaces the controller image, which keeps only its own release. Executions
- * pinned to the old release can never finish, so end each as failed, after deleting its
- * pods and disks. A clean pass ends the scan: new work always pins this image's release.
+ * An upgrade keeps only its own release, so old-release executions can never finish: fail each
+ * after deleting its pods and disks. A clean pass ends the scan.
  */
 export const endReplacedReleaseExecutions = async (loop: ControllerLoop) => {
   if (loop.replacedReleasesSettled) {

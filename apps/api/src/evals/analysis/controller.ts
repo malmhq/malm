@@ -161,8 +161,8 @@ export const claimAnalysis = async (
   });
 
 /**
- * Settle one queued ready row once when the installed release lacks the ready reader.
- * The guard keeps a concurrent claim or a repeated observation from touching it again.
+ * Settles a queued ready row once when the installed release lacks the ready reader; the guard
+ * stops a concurrent claim or repeat from touching it again.
  */
 export const refuseUnsupportedReadyAnalysis = async (
   pool: Database,

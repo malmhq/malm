@@ -1,7 +1,6 @@
 /**
- * Where Harbor saves evidence for one trial. Each path starts inside that
- * trial's folder, not the run folder. Some files may be missing if the trial
- * has not reached that step, failed, or was cancelled.
+ * Where Harbor saves one trial's evidence, relative to the trial folder. Files may be missing
+ * if the trial stopped before that step.
  */
 export const harborEvidenceLayout = {
   // Whether execution finished, any recorded errors, and timing/usage for its steps.
@@ -28,8 +27,8 @@ export const harborEvidenceLayout = {
   // Exact filenames vary between agents.
   taskAgentDirectory: 'steps/task/agent',
 
-  // Output and start/exit timestamps from the user-supplied preparation script.
-  // Only exists for scenarios with preparation.script; an interrupted log may lack an exit.
+  // Output and timestamps of the user's preparation script; only with preparation.script, and
+  // an interrupted log may lack an exit.
   preparationLog: 'steps/task/agent/scenario-preparation.log',
 
   // Original agent logs and session files retained after the debrief.

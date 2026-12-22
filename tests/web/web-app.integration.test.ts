@@ -65,8 +65,7 @@ test.skipIf(!dbUrl)('signed out, / redirects to /sign-in', async () => {
   await expect.poll(() => page.getByRole('heading', { name: 'Sign in' }).count()).toBe(1);
 });
 
-// The session cookie is scoped to the API host, not the parent domain. The app's credentialed
-// /v1 call must still succeed (same site, so SameSite=Lax cookies are sent).
+// The session cookie is scoped to the API host, not the parent domain; the app's credentialed /v1 call must still succeed (same site, SameSite=Lax).
 test.skipIf(!dbUrl)(
   'signed in, / shows the app and a /v1 call with the session cookie succeeds',
   async () => {

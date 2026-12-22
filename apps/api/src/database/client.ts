@@ -10,20 +10,8 @@ const runtimeRoles =
 export const checkRuntimeRole = async (pool: Database) => {
   await assertRestrictedRole(pool, 'malm_api');
   const result = await pool.execute(
-    // Every malm table must be protected so a new table cannot silently ship unprotected.
-    // Built-in identity has no RLS: its isolation is the grant boundary, so
-    // anything but malm_auth (or an object's owner) holding privileges in `auth`,
-    // membership in malm_auth, the global read/write roles, or any superuser role
-    // is a widened boundary. The owner of schema `auth` (the migrator, superuser or
-    // not) may own auth objects and belong to malm_auth, but only while it is no Malm
-    // runtime role and none is a direct or indirect member of it; any other object
-    // owner must be a superuser. A superuser owner's members are already reported as
-    // members of a superuser role. On managed PostgreSQL the provider's own role holds
-    // the global read/write roles and the non-superuser owner belongs to it: that
-    // membership is allowed only for a role the non-superuser owner is a member of (or
-    // is) while no Malm runtime role is a member of it and every other non-superuser member,
-    // at any depth, is one the owner is a member of. NULL ACLs use acldefault so
-    // defaults count too.
+    // Every malm table needs RLS so none ships unprotected; the auth schema has no RLS, so its
+    // grants and role memberships are checked for a widened boundary.
     sql`WITH ao AS (SELECT o.oid, o.rolsuper, NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ${sql.raw(runtimeRoles)} AND pg_has_role(r.oid, o.oid, 'MEMBER')) AS trusted FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner WHERE n.nspname='auth')
     SELECT NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid AND relnamespace = 'malm'::regnamespace) AS owns_no_tables, ARRAY(SELECT c.relname::text FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY c.relname) AS unprotected_tables, (SELECT count(*)::int FROM pg_class c WHERE c.relnamespace='malm'::regnamespace AND c.relkind IN ('r','p')) AS malm_tables, ARRAY(SELECT DISTINCT offender FROM (
       SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END || ': ' || g.privilege_type || ' on auth' AS offender

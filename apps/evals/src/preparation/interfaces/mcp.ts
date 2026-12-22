@@ -64,9 +64,8 @@ export const inspectStdioCandidate = async (
 };
 
 /**
- * A plain URL is not a secret, so it is explicit and pod mode accepts it. A URL
- * with userinfo or a query string may carry a credential, so it stays bare like
- * the auth value and pod mode refuses it.
+ * A plain URL is explicit, and pod mode accepts it. One with userinfo or a query string may
+ * carry a credential, so it stays bare and pod mode refuses it.
  */
 export const mcpUrlArgument = (url: string) => {
   const parsed = new URL(url);

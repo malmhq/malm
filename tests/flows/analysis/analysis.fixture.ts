@@ -329,8 +329,7 @@ export const analysisFixture = async (directory: string) => {
 export type AnalysisFixture = Awaited<ReturnType<typeof analysisFixture>>;
 
 /**
- * Rebuild a stored ready source around one mutated native capture, so tests can prove the reader
- * rejects wrong lineage even when the frozen selection digest is internally consistent.
+ * Rebuilds a stored ready source around one mutated native capture, to prove the reader rejects wrong lineage even when the selection digest is consistent.
  */
 export const readySourceAround = (
   fixture: AnalysisFixture,

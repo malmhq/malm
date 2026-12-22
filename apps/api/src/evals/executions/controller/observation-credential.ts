@@ -31,10 +31,8 @@ const referenceFor = (evaluation: EvalConfig, scenarioId: string): ObservationRe
 };
 
 /**
- * Read the exact pinned observer row in the controller's org scope. The after
- * phase runs once the attempt is released, so this deliberately carries no
- * startable gate; it proves the controller still owns the attempt's identity,
- * then reads the tenant-scoped secret.
+ * Runs after release, so there is deliberately no startable gate; it first proves the controller
+ * still owns the attempt's identity, then reads the tenant secret.
  */
 export const readObservationSecret = async (
   pool: Database,

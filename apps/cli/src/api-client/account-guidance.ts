@@ -14,8 +14,8 @@ const originSelection = (options: AccountOptions) => ({
 export const selectedOrigin = (options: AccountOptions) =>
   resolveApiOrigin(originSelection(options));
 /**
- * An environment key has no origin. When only a record chose the origin (the local
- * server, or the last login), sending it would hand a key meant for another server there.
+ * An environment key has no origin. If only a record chose the origin (local server or last login),
+ * sending the key would hand it to another server.
  */
 export const selectedOriginForKey = async (options: AccountOptions, keyEnv: string) => {
   const { origin, implied } = await resolveOriginSource(originSelection(options));
@@ -36,9 +36,8 @@ export const selectedOriginForKey = async (options: AccountOptions, keyEnv: stri
   return origin;
 };
 /**
- * The credential entry for one origin. The recorded local server owns its
- * origin and keeps the profile it recorded, so a plain `malm login` and
- * `--profile local` share one saved sign-in.
+ * The recorded local server keeps the profile it recorded, so a plain `malm login` and `--profile
+ * local` share one saved sign-in.
  */
 export const originProfile = async (origin: string, selected: string): Promise<string> =>
   selected === defaultProfile ? ((await localServerProfile(origin)) ?? selected) : selected;

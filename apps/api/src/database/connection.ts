@@ -15,9 +15,8 @@ export type DatabaseOptions = {
   /** Names the pool in the log event that reports it ran out of connections. */
   service?: string;
   /**
-   * Server-side statement timeout in milliseconds. `undefined` keeps the `5000` default;
-   * `0` is falsy, so node-postgres omits `statement_timeout` from the startup packet and
-   * independent server or URL settings stay in effect.
+   * Server-side statement timeout in ms. `undefined` means 5000; 0 omits the setting so
+   * server or URL settings stay in effect.
    */
   statementTimeout?: number;
   /**

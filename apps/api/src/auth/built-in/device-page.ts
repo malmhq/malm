@@ -4,9 +4,8 @@ import { sendPage, type HtmlPage } from './page-shell.ts';
 import { type PageSocial, withOrganizationForm, withSocialSignIn } from './social-page.ts';
 
 /**
- * One self-contained document: no framework, no build step and no external
- * asset. The script never writes markup, only text, and every value it displays
- * comes from the device status endpoint or the organization list.
+ * No framework, build step or external asset. The script writes only text, never markup,
+ * from the device status endpoint or organization list.
  */
 const devicePage: HtmlPage = {
   title: 'Approve Malm CLI login',

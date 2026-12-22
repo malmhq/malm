@@ -28,9 +28,8 @@ import { stopProviderReviews } from './reviewers/provider.ts';
 export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
 
 /**
- * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
- * directory and put the attempt back in the queue from the start. Its controller mark is cleared,
- * so a late write from the old run no longer matches. Terminal and released attempts are left alone.
+ * Rerun, never resume. The controller mark is cleared so a late write from the old run no longer
+ * matches; terminal and released attempts are left alone.
  */
 export const requeueAttempt = async (
   config: ExecutionControllerConfig,
@@ -64,7 +63,7 @@ export const requeueAttempt = async (
       WHERE ${key} AND controller_id IS NOT NULL AND released_at IS NULL
         AND status NOT IN ('completed','failed','cancelled')`);
     // A cancelled execution never admits the attempt again and its report waits on every
-    // unreleased attempt, so the reset attempt ends cancelled like an unclaimed one at cancel.
+    // unreleased one, so the reset attempt ends cancelled.
     await client.execute(sql`UPDATE malm.attempts SET status='cancelled',released_at=clock_timestamp(),
       updated_at=clock_timestamp() WHERE ${key} AND status='queued' AND controller_id IS NULL
       AND released_at IS NULL AND EXISTS(SELECT 1 FROM malm.executions e

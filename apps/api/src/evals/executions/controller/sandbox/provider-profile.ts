@@ -37,11 +37,8 @@ export const sandboxProviderProfile = (provider: string): SandboxProfile => {
 };
 
 /**
- * The provider-side name for one organization's model key. It is opaque and
- * stable per organization, sandbox provider and model secret, so two model
- * providers never overwrite each other's key in the same project. Harbor's
- * `model_secret` setting caps the name at 64 characters, and a provider may cap it
- * lower; the hash fills what its limit leaves after the prefix (E2B keeps 40).
+ * Opaque provider-side key name, stable per organization, provider and model secret. Harbor caps
+ * it at 64 chars and E2B lower (40), so the hash fills the rest.
  */
 const NAME_PREFIX = 'malm-model-';
 export const providerModelSecretName = (orgId: string, provider: string, modelSecret: string) =>
@@ -64,10 +61,7 @@ const storedVariables = (provider: string, text: string | undefined): Record<str
   return stored?.plain && only && more.length === 0 ? { [only.name]: stored.plain } : {};
 };
 
-/**
- * The variables a provider's profile names, taken from the stored text and checked one by one.
- * A plain value is how 0.4.4 stored the one key of a single-credential provider.
- */
+/** A plain value is how 0.4.4 stored the one key of a single-credential provider. */
 const checkedCredentials = (provider: string, secret: string, text: string | undefined) => {
   const { credentials } = sandboxProviderProfile(provider);
   const variables = storedVariables(provider, text);
@@ -92,8 +86,7 @@ const checkedCredentials = (provider: string, secret: string, text: string | und
 };
 
 /**
- * The provider variables the controller passes to Harbor's environment: the active `sandbox`
- * secret the organization chose, one entry per variable its profile names. They are decrypted
+ * The active `sandbox` secret's variables, one per variable the profile names. They are decrypted
  * here and never written to evidence.
  */
 export const readSandboxCredentials = async ({
@@ -139,8 +132,8 @@ export const readSandboxCredentials = async ({
 };
 
 /**
- * A stored key path normalized against the controller's own state directory. A record
- * that names anything else is malformed, so it is refused before any read or delete.
+ * A record naming a key path outside the controller's state directory is malformed, so it is
+ * refused before any read or delete.
  */
 export const controllerProviderKeyFile = (
   config: ExecutionControllerConfig,

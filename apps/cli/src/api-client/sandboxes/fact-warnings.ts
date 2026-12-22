@@ -3,10 +3,8 @@ import type { SandboxProvider } from '@malm/contracts';
 import { credentialDelivery } from '@malm/eval-contracts';
 
 /**
- * One plain warning for each profile fact that applies to a run on this provider. The core
- * reads facts, never names: a provider with no header proxy gets the model key delivered into
- * the sandbox, one Malm cannot find and delete from may leave a sandbox after a crash, and one
- * whose lifetime Malm cannot cap uses its own default (a local one ends with the server's machine, so it never warns).
+ * One warning per applicable profile fact; the core reads facts, never provider names. A local
+ * provider ends with the server's machine, so it never warns.
  */
 export const sandboxFactWarnings = (provider: SandboxProvider, modelKey: boolean): string[] => {
   const profile = sandboxProfile(provider);

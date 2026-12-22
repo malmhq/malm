@@ -1,7 +1,5 @@
 /**
- * The CLI's `--json` envelope and the evidence download receipt, as the suite
- * reads them. Only the fields this suite consumes are described; the CLI owns
- * the full shapes.
+ * The CLI's `--json` envelope and evidence download receipt, as the suite reads them. Only consumed fields are described; the CLI owns the full shapes.
  */
 import { z } from 'zod';
 

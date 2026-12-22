@@ -3,9 +3,8 @@ import { composeProject } from './compose/project.ts';
 export const apiImageRepository = 'malm/api';
 
 /**
- * The local build tag, distinct from the `development` tag a contributor's own image builds use.
- * It names the Compose project, so two stacks building at once never retag each other's image
- * between the build and its content tag.
+ * Distinct from the `development` tag contributors' own builds use. It names the Compose project so
+ * two stacks building at once never retag each other's image.
  */
 const buildTag = `local-server-${composeProject}`;
 export const apiBuildImage = `${apiImageRepository}:${buildTag}`;

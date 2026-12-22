@@ -4,9 +4,8 @@ import { deviceAuthorization } from 'better-auth/plugins';
 import { deviceCodeFields } from './auth-fields.ts';
 import { CLI_CLIENT_ID } from './cli-token.ts';
 
-// RFC 8628 code creation and polling. The 5 s interval, 30 minute code
-// lifetime and single client id match the CLI contract; approval and issuance
-// live in `cliPlugin`, which replaces the plugin's session-token endpoints.
+// RFC 8628 code creation and polling; approval and issuance live in `cliPlugin`, which
+// replaces the plugin's session-token endpoints.
 export const deviceFlow = (): BetterAuthPlugin =>
   deviceAuthorization({
     interval: '5s',

@@ -3,9 +3,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { ObjectStore } from '@malm/object-storage';
 
 /**
- * The controller's own uid 0 without `CAP_DAC_OVERRIDE` cannot enter a
- * `2000:2000 0700` directory. This fixture enforces that, so a misordered
- * hand-off fails here exactly as it does on the rehearsal host.
+ * Uid 0 without `CAP_DAC_OVERRIDE` cannot enter a `2000:2000 0700` directory; enforcing that here
+ * makes a misordered hand-off fail as on the rehearsal host.
  */
 vi.mock('node:fs/promises', async () => {
   const { runtimeHostFileSystem } = await import('../runtime-host.fixture.ts');

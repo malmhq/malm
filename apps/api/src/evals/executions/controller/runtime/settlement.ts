@@ -119,11 +119,8 @@ const settleMember = async (
 };
 
 /**
- * A claimed attempt that returns from the runtime without ever requesting a launch has no
- * recorded cause; recovery would otherwise release it as an unexplained abandonment. A denied
- * request, cancellation, preparation hold, observation failure or sibling stop already names its
- * own outcome and must not become a launch failure. Name only the never-requested attempts of a
- * runtime where no member reported an intentional denial.
+ * Name only never-requested attempts, and only when no member denied intentionally; denial,
+ * cancel, hold, observation failure and sibling stop name their outcome.
  */
 const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: ChildExit) => {
   const intentionalDenial = members.some((member) => member.denied);

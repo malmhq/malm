@@ -30,9 +30,8 @@ const settleUnavailableRuntime = async (pool: Database, scope: AnalysisScope) =>
 };
 
 /**
- * Resolve the analysis's pinned runtime exactly like executions do. Without its sealed runtime
- * nothing can prepare the row, so settle it instead of retrying forever. A cancel request wins
- * over the failure.
+ * Without its sealed runtime nothing can prepare the row, so settle it instead of retrying
+ * forever. A cancel request wins over the failure.
  */
 export const resolveAnalysisRuntime = async ({
   config,

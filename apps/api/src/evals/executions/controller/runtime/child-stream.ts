@@ -16,10 +16,8 @@ export const STDERR_CUT_MARKER = '[earlier stderr output dropped]\n';
  */
 const FRAME_LINE_LIMIT = 128 * 1024;
 /**
- * Longest pod line and total pod stdout. A pod prints one JSON reply that the
- * controller parses (capture manifests, prepared candidates, and a report reply
- * with one trace entry per trial and no schema cap: 8 MiB holds about 33,000 trials);
- * a cut reply must never parse as complete, so overflow fails the child.
+ * Longest pod line and total stdout. A cut JSON reply must never parse as complete, so overflow
+ * fails the child. 8 MiB holds about 33,000 trace entries.
  */
 const POD_STDOUT_LIMIT = 8 * 1024 * 1024;
 

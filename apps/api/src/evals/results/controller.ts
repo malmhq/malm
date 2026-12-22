@@ -20,9 +20,8 @@ import { trialCaptureKey, trialCapturePrefix } from '../executions/controller/ca
 import { trialCheckpointUnavailable } from '../trial-checkpoint-errors.ts';
 
 /**
- * The stored row does not match the deployed schema. That is deploy or schema drift and can
- * clear on a rollout, so it is recoverable rather than lost evidence. The public response keeps
- * the same status, code and message through the ApiError fields.
+ * A stored row not matching the deployed schema is deploy or schema drift that can clear on a
+ * rollout, so it is recoverable, not lost evidence.
  */
 class ControllerResultShapeUnavailable extends ApiError {
   constructor() {

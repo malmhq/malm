@@ -1,8 +1,7 @@
 import { z } from 'zod';
 /**
- * A plan login Malm delivers into the sandbox instead of a provider API key.
- * `claude-plan` is a Claude Code subscription login; `chatgpt-plan` is a Codex
- * ChatGPT login; `opencode-go-plan` is an OpenCode Go login Malm saved itself.
+ * A plan login delivered into the sandbox instead of a provider API key: `claude-plan`,
+ * `chatgpt-plan` (Codex), or `opencode-go-plan` (saved by Malm).
  */
 export const planAuthSchema = z.enum(['claude-plan', 'chatgpt-plan', 'opencode-go-plan']);
 export type PlanAuth = z.infer<typeof planAuthSchema>;
@@ -54,9 +53,8 @@ export const planCredentials: Record<PlanAuth, { stagedFile: string; sandboxPath
 };
 
 /**
- * The one delivery rule. A plan login is always delivered into the sandbox, where the
- * agent can read it. An API key goes through the sandbox's header proxy when it has one,
- * and is delivered otherwise.
+ * The one delivery rule: a plan login is always delivered into the sandbox; an API key uses
+ * its header proxy when it has one, else is delivered.
  */
 export const credentialDelivery = (
   credential: PlanAuth | 'api-key',
@@ -71,9 +69,8 @@ export const evalAgentDelivery = (
 ) => credentialDelivery(evalAgentPlan(agent) ?? 'api-key', sandbox);
 
 /**
- * The `opencode-go-plan` value, one field per line and never a refresh token: the Go API key or
- * access token, then the workspace id (absent when none). The controller stages it as is; the
- * agent reads both lines.
+ * The `opencode-go-plan` value, one field per line and never a refresh token: the Go API key
+ * or access token, then the workspace id when present. Staged as is.
  */
 export const opencodeGoPlanValueSchema = z.string().regex(/^[^\s\p{Cc}]+(\n[^\s\p{Cc}]*)?$/u);
 

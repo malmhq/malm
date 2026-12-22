@@ -1,8 +1,5 @@
 /**
- * The automatic Malm Skills installation, against the packed npm package: the
- * install script, the first use of the CLI when scripts were off, and an
- * upgrade from the old Skill names. No server and no Docker: every test uses a
- * temporary home and a temporary npm prefix, never the developer's own.
+ * Automatic Skills installation from the packed npm package: install script, first CLI use with scripts off, upgrade from old names. Temporary home and prefix.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';

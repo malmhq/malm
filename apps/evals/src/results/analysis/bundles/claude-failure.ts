@@ -12,9 +12,8 @@ const parseLine = (line: string | undefined) => {
 const exitPrefix = /^(Agent CLI 'claude' exited with code \d+): /;
 
 /**
- * rewardkit cuts Claude's stdout to 200 characters in its error, before the text that says what
- * went wrong. Its process log keeps the whole result, so rebuild the cause from there.
- * The original error is returned when it is not Claude's exit or no log holds a parsable failure.
+ * rewardkit cuts Claude's stdout to 200 characters, before the cause. Rebuild it from the
+ * process log, which keeps the whole result; else return the error.
  */
 export const readableCause = (error: string | null | undefined, logs: string[]) => {
   const prefix = exitPrefix.exec(error ?? '')?.[1];

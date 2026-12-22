@@ -51,9 +51,8 @@ export const saveControllerFact = async (path: string, value: object) => {
     failed = true;
     throw error;
   } finally {
-    // A thrown write or sync must not leave the unpublished fact behind, and
-    // its error must survive a failing cleanup. Only a cleanup that fails on
-    // its own turns into the reported failure; ENOENT means nothing to remove.
+    // A thrown write or sync must not leave the unpublished fact behind, and its error must
+    // survive a failing cleanup. ENOENT means nothing to remove.
     await unlink(pending).catch((error: unknown) => {
       if (errorCode(error) !== 'ENOENT' && !failed) {
         throw error;

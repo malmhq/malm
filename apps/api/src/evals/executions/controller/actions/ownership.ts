@@ -27,8 +27,8 @@ export const lockControllerActionWork = async (
   trial?: string,
 ) => {
   await client.execute(sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR SHARE`);
-  // Lock first so the read below takes a fresh snapshot: a waiter on `FOR UPDATE OF e` would
-  // otherwise re-check only the execution row and keep the stale action state it joined.
+  // Lock first so the read below takes a fresh snapshot: a `FOR UPDATE OF e` waiter would re-
+  // check only the execution row and keep the stale action state.
   await client.execute(
     sql`SELECT id FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
   );
@@ -39,9 +39,8 @@ export const lockControllerActionWork = async (
     throw staleControllerAction();
   }
   const row = controllerActionWorkRowSchema.parse(result.rows[0]);
-  // A new current request starts clean: the previous request's action is historical and
-  // must not block or be recovered for this one. The controller owns this column, so it
-  // clears it here instead of making the API role write controller state.
+  // The previous request's action is historical and must not block this one. The controller owns
+  // this column, so it clears it instead of the API role writing it.
   if (row.controller_action && row.controller_action.scope.request_id !== scope.request_id) {
     await client.execute(
       sql`UPDATE malm.execution_states SET action=NULL,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND action->'scope'->>'request_id'<>${scope.request_id}`,

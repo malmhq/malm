@@ -4,13 +4,8 @@ import { platformErrorCodes } from './api-error-codes/platform.ts';
 import { trialErrorCodes } from './api-error-codes/trial.ts';
 
 /**
- * Stable error codes the public API returns in an error body as `error.code`.
- *
- * Each code is declared once with the HTTP status or statuses the API pairs it
- * with and its user-facing meaning. `ApiError` accepts only these codes, the
- * public error handler's own codes are declared here too, and the error-code
- * reference is generated from this registry. Model errors are declared in
- * `modelErrorCodeSchema`, not here.
+ * Stable public API `error.code` values with their HTTP statuses; the error-code reference is
+ * generated from this. Model errors live in `modelErrorCodeSchema`.
  */
 export const apiErrorCodes = {
   ...analysisAttemptErrorCodes,

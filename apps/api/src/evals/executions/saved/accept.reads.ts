@@ -23,9 +23,8 @@ export const readAdmissionWorkRow = async (
   client: Transaction,
   { org, evaluation, execution }: AdmissionScope,
 ) => {
-  // Lock only the execution row: `FOR UPDATE OF` cannot name a schema-qualified
-  // relation through the query builder, and locking the outer-joined state row is
-  // both illegal and unnecessary.
+  // Lock only the execution row: `FOR UPDATE OF` cannot name a schema-qualified relation through
+  // the query builder, and locking the outer-joined row is illegal.
   await client.execute(
     sql`SELECT 1 FROM malm.executions WHERE org_id=${org}::uuid AND evaluation_id=${evaluation}::uuid AND id=${execution}::uuid FOR UPDATE`,
   );

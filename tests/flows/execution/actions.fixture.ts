@@ -346,8 +346,7 @@ const fixtureWebApp = {
       : Promise.reject(new Error('Unknown fixture session.')),
 };
 
-// A dedicated disposable database per test file. The suite migrates it and refuses an
-// existing `malm` schema. Call this inside the `describe` block of the test file.
+// Disposable database per test file, migrated by the suite, which refuses an existing `malm` schema. Call inside the file's `describe` block.
 export const useActionsSuite = (options: { webApp?: boolean } = {}) => {
   const state: SuiteState = {};
   const connections: Database[] = [];

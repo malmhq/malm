@@ -58,10 +58,8 @@ export type BuiltInAuthOptions = {
 };
 
 /**
- * Better Auth ids are UUID v7 like every other server-made id. The library's
- * `uuid` setting is v4, so the generator is a function. Better Auth skips
- * origin checks when NODE_ENV=test; keep them on, because the production
- * default is enabled and a test process must not disable CSRF.
+ * Better Auth ids are UUID v7 via a generator function (the library's `uuid` is v4).
+ * Origin checks stay on under NODE_ENV=test so tests never disable CSRF.
  */
 export const authAdvanced = {
   disableOriginCheck: false,
@@ -77,18 +75,14 @@ const organizationPlugin = (
     // Only the operator CLI creates organizations. A public caller gets 403;
     // the server-side create path with `userId` still works for the operator.
     allowUserToCreateOrganization: false,
-    // Better Auth gates by-ID invitation actions on a verified email for
-    // serial, predictable or custom ids. Our custom generator mints UUID v7
-    // invitation ids, which are opaque, so the gate is off as it was with the
-    // library's default generator.
+    // Our UUID v7 invitation ids are opaque, so the gate Better Auth applies to serial or
+    // predictable ids is off, as with its default generator.
     requireEmailVerificationOnInvitation: false,
     // The defaults plus `apiKey`: owners and admins manage organization keys.
     ac: organizationAccess,
     roles: organizationRoles,
-    // With mail configured the hook emails the invitation; without it the hook does nothing.
-    // It must never log the invitation or its link.
-    // The members page invites through Better Auth; the operator command applies
-    // the same two rules: 48 hours, and a re-invite cancels the old link.
+    // The hook emails invitations only when mail is configured and must never log them. The
+    // operator command shares the 48-hour and re-invite rules.
     invitationExpiresIn: invitationLifetimeSeconds,
     cancelPendingInvitationsOnReInvite: true,
     sendInvitationEmail,
@@ -161,14 +155,8 @@ export const builtInAuthConfig = ({
     telemetry: { enabled: false },
     ...errorHandling,
     ...webAppAuthOptions(options),
-    // The plugin's own exchange and approval endpoints mint a session token and
-    // take no organization; `cli.ts` replaces them with org-bound CLI tokens.
-    // The api-key plugin's HTTP routes are off too: key management is CLI-only,
-    // through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
-    // list, get, delete or update a key over HTTP. The server-side
-    // `auth.api.createApiKey` still runs for the product API.
-    // Organization deletion is off too: every tenant row cascades from the
-    // organization, so no session may delete one over HTTP.
+    // Plugin exchange and approval endpoints are replaced by `cli.ts`; api-key HTTP routes and
+    // organization deletion are off (CLI-only keys, tenant rows cascade).
     disabledPaths: [
       '/device/token',
       '/device/approve',
@@ -183,9 +171,8 @@ export const builtInAuthConfig = ({
     database: drizzleAdapter(database, { provider: 'pg', schema: authTables }),
     emailAndPassword: {
       enabled: true,
-      // Built-in identity is invite-only: no public sign-up and no setting to
-      // turn it on. Better Auth refuses `/sign-up/email` before any user lookup,
-      // so the refusal is identical whether or not the email has an account.
+      // Invite-only: Better Auth refuses `/sign-up/email` before any user lookup, so the refusal
+      // is identical whether or not the email has an account.
       disableSignUp: true,
       // A set-password or reset link ends every older session.
       revokeSessionsOnPasswordReset: true,
@@ -200,14 +187,12 @@ export const builtInAuthConfig = ({
     session: { fields: sessionFields },
     account: {
       fields: accountFields,
-      // A provider sign-in with a provider-verified email opens the account that has that
-      // email. A local account may still be unverified (invitations create them so), so the
-      // link hook below strips its password first. Without a provider nothing links.
+      // A verified provider email opens the account with that email, which may be unverified
+      // (invitations); the link hook strips its password first.
       accountLinking: {
         enabled: hasProviders,
-        // The default refuses to link an unverified local account, which is the safe answer for
-        // password-only servers. Here the link hook empties such an account first, so the gate
-        // would only make a verified provider email useless. Revisit when Better Auth removes it.
+        // The default gate would reject verified provider emails, but the link hook empties
+        // unverified accounts first. Revisit when Better Auth removes it.
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the link hook below makes the gate redundant here
         requireLocalEmailVerified: false,
       },

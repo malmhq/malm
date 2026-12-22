@@ -5,11 +5,8 @@ import type { FastifyReply } from 'fastify';
 const pageNonce = () => randomBytes(16).toString('base64');
 
 /**
- * Every built-in page is a public document whose only secrets are in its query
- * string and the session cookie the browser sends back. It loads no external
- * asset, so a nonce'd inline script and style are the whole policy.
- * `frame-ancestors` and `X-Frame-Options` keep it out of frames; `no-referrer`
- * keeps a token or invitation id out of a follow-up request's Referer.
+ * Pages load no external asset, so a nonce'd inline script and style are the whole policy;
+ * `no-referrer` keeps tokens and invitation ids out of Referer.
  */
 const pageHeaders = (nonce: string): Record<string, string> => ({
   'content-type': 'text/html; charset=utf-8',
@@ -104,11 +101,7 @@ const pageStyle = `
       [hidden] { display: none !important; }
 `;
 
-/**
- * The small client helper every page includes before its own logic: one status
- * region, JSON fetch with the same-origin cookie, and POST. It never writes
- * markup.
- */
+/** Small client helper included before each page's logic; it never writes markup. */
 const pageClientPrelude = `
         var status = document.getElementById('status');
 
@@ -171,9 +164,8 @@ const pageDataBlock = (nonce: string, data: unknown) =>
   ).replaceAll('<', '\\u003c')}</script>\n`;
 
 /**
- * One self-contained document: no framework, no build step and no external
- * asset. Every value a script displays comes from an API response and is
- * written with `textContent`.
+ * No framework, build step or external asset. Script-displayed values come from API
+ * responses and are written with `textContent`.
  */
 const renderPage = (nonce: string, page: HtmlPage): string => `<!doctype html>
 <html lang="en">

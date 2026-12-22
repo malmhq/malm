@@ -8,9 +8,8 @@ import { enginePlatformImages, readServerImages } from '../server-images.ts';
 import { requireServerSource } from '../source.ts';
 
 /**
- * The bundled database and object store, pinned by digest. The chart pins the
- * same two images for a cluster install; the compose project is their owner
- * once that chart is removed.
+ * Pinned by digest. The chart pins the same two images for a cluster install; the compose project owns
+ * them once that chart is removed.
  */
 export const postgresImage =
   'mirror.gcr.io/library/postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35';
@@ -18,9 +17,8 @@ export const objectStoreImage =
   'chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d';
 
 /**
- * Every image the compose project runs. A release pins them by digest; a source
- * build tags them locally. `down --remove-images` deletes the Malm three; the
- * bundled database and object store images stay, like any shared image.
+ * A release pins images by digest; a source build tags them locally. `down --remove-images` deletes
+ * the three Malm images, not the bundled database or store.
  */
 export type ComposeImages = {
   api: string;

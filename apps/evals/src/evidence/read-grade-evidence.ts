@@ -49,17 +49,13 @@ const readRecording = async (input: {
     join(input.root, harborEvidenceLayout.taskAgentDirectory, 'cli-invocations'),
     { command: cliCommands, active: input.active },
   );
-  // The recorder is authoritative for a completed trial: a shell command can be
-  // shadowed or its own trajectory rewritten, while the wrapper's retained
-  // invocation cannot. A missing or unreadable recorder directory for a
-  // completed trial is a recorder or setup fault, so grade closed rather than
-  // trust the candidate's trajectory.
+  // The recorder is authoritative for a completed trial: shell commands can be shadowed. A
+  // missing recorder directory there is a setup fault, so grade closed.
   if (input.completed && (recorded === null || recorded.missing)) {
     throw new EvaluationError(evidenceErrors.cliRecorderEvidenceMissing());
   }
-  // A failed or stopped trial may legitimately have no recorder invocation, so
-  // its retained shell evidence remains a fallback. The shell text output fix is
-  // confined to that path and never widens trust for a completed trial.
+  // A failed or stopped trial may have no recorder invocation, so shell evidence stays a
+  // fallback there and never widens trust for a completed trial.
   return { recorded, recorder: input.completed || recorded?.calls.length ? recorded : null };
 };
 

@@ -2,10 +2,8 @@ import type { FastifyReply } from 'fastify';
 import { sendPage, type HtmlPage } from './page-shell.ts';
 
 /**
- * Sets a password from `create-admin`'s set-password link or `reset-link`'s
- * reset link. Both carry one Better Auth `reset-password:<token>` verification
- * row, which is single use and valid for one hour. The token is the proof, so
- * the page needs no session and never puts it in storage.
+ * The single-use reset token is the proof, so the page needs no session and never puts the
+ * token in storage.
  */
 const resetPasswordPage: HtmlPage = {
   title: 'Set a new password',

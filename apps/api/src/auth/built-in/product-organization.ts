@@ -13,9 +13,8 @@ export const productOrganizations = (database: AuthDatabase) => {
   };
 
   /**
-   * The create hook is the fast path. A read-only transaction checks for the
-   * product row first, so a request only writes when a hook failed to link it.
-   * The row is RLS-protected, so the tenant setting must be in scope to see it.
+   * The create hook is the fast path, so check read-only first and write only if a hook
+   * failed. The RLS-protected row needs the tenant setting in scope.
    */
   const ensureProductOrganization = async (organization: { id: string }) => {
     const missing = await database.transaction(async (tx) => {
@@ -31,10 +30,8 @@ export const productOrganizations = (database: AuthDatabase) => {
   };
 
   /**
-   * The repair the session and CLI principal paths run after their membership
-   * check: the create hook is the fast path, and a product row lost to a hook
-   * failure is restored here before `inOrganization` reads it. (The API-key path
-   * reads the product row anyway, so it repairs from that read.)
+   * Repairs a product row lost to a hook failure before `inOrganization` reads it; the API-
+   * key path repairs from its own read.
    */
   const relinkProductOrganization = async (organizationId: string) => {
     const [organization] = await database

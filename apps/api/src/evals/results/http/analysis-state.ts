@@ -48,10 +48,8 @@ const partialLabels = (source: StoredSource): string[] =>
     : [];
 
 /**
- * Server-computed state labels for one private analysis view. `current` and `newer`
- * (later analyses by the same reviewer, newest first) come from the tenant transaction
- * that served the request, so the page never re-derives staleness, replacement or
- * partial coverage in the browser.
+ * `current` and `newer` come from the tenant transaction that served the request, so the page
+ * never re-derives staleness, replacement or partial coverage.
  */
 export const analysisStateLabels = (
   row: AnalysisRow,

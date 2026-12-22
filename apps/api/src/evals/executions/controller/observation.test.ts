@@ -504,9 +504,8 @@ test('an agent-authored receipt file is refused by the controller-fact reader', 
   });
   await chmod(path, 0o666);
 
-  // Root-only note: a non-root runner fails the ownership check before the mode
-  // check. The writable-mode branch is only reachable for a root-owned file and
-  // is verified on the controller host, not in this unit test.
+  // A non-root runner fails the ownership check before the mode check; the writable-mode branch
+  // needs a root-owned file and is verified on the controller host.
   await expect(actual.readControllerFact(path, controllerFactSchema)).rejects.toThrow(
     'Controller fact is unowned or writable.',
   );

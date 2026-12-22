@@ -308,9 +308,8 @@ test('setup refuses an update when the stored definition differs from the lock e
     name: 'A different stored definition',
   };
   await mkdir(join(directory, '.malm'), { recursive: true });
-  // The lock records the hash of the last synchronized definition; the stored
-  // definition no longer matches it, as a hand-edited or merge-conflicted
-  // evaluation_id would.
+  // The lock records the last synchronized definition's hash; the stored definition no longer matches
+  // it, as a hand-edited or merge-conflicted evaluation_id would.
   await writeFile(
     join(directory, '.malm', 'eval.lock.json'),
     JSON.stringify({

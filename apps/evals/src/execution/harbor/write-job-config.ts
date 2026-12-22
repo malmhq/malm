@@ -32,9 +32,8 @@ import type {
   WriteJobInput,
 } from './job-config.types.ts';
 /**
- * Malm runs no setup timeout. Harbor bounds agent setup (which carries the
- * candidate install) at 360s unless the job raises it; this value outlives any
- * real sandbox, so the sandbox lifetime stays the only backstop.
+ * Malm sets no setup timeout: Harbor caps agent setup at 360s, so this value outlives any real
+ * sandbox and sandbox lifetime stays the only backstop.
  */
 const NO_SETUP_TIMEOUT_SEC = 7 * 24 * 3600;
 
@@ -69,9 +68,8 @@ const configuredAgents = (input: WriteJobInput, installScriptPath: string) =>
       // The agent uploads this host file into the sandbox before it starts.
       configured.agent.kwargs['plan_login_file'] = loginFile;
     }
-    // Malm runs no setup timeout: a source install may compile for a long time,
-    // and the sandbox lifetime is the only backstop. Harbor otherwise caps agent
-    // setup at 360s, and the candidate install runs inside setup.
+    // No setup timeout: a source install may compile for a long time, and Harbor would cap
+    // setup, which holds the install, at 360s.
     configured.agent.override_setup_timeout_sec = NO_SETUP_TIMEOUT_SEC;
     const install = installKwarg(input, installScriptPath);
     if (install !== undefined) {
@@ -205,9 +203,8 @@ const jobEnvironment = (
 };
 
 /**
- * A provider builds one image from this definition: no compose file and no
- * per-evaluation bytes, so every evaluation reuses the same template. Local
- * Docker writes its bounded compose file beside each task instead.
+ * A provider builds one image from this definition with no compose file or per-evaluation
+ * bytes; local Docker writes its compose file beside each task.
  */
 const writeTaskEnvironment = async (
   input: WriteJobInput,

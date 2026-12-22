@@ -23,11 +23,8 @@ export const resultsNotFound = () =>
   });
 
 /**
- * Record a switch request for a run; the request that arrived last wins. `scope.requestedAt` is the database clock
- * when the request arrived (absent: now), so an older request that commits late changes nothing. `public`
- * starts a pending copy (the publisher finishes it). `private` changes the row at once and
- * deletes nothing; a run that was never published gets a private row so a late publish loses.
- * Returns the row as it stands after the write.
+ * Last arrival wins by database clock, so a late-committing older request changes nothing. A
+ * never-published run gets a private row so a late publish loses.
  */
 export const switchVisibility = async (
   client: Transaction,

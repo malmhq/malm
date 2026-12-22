@@ -5,8 +5,8 @@ import { agentsErrors } from '../errors.ts';
 import { createInterface } from 'node:readline';
 import { writeFile } from 'node:fs/promises';
 
-// Codex starts MCP servers after the thread does. Bound discovery and shutdown so a
-// missing server, silent child or non-JSON line fails the trial instead of hanging it.
+// Codex starts MCP servers after the thread does. Bound discovery and shutdown so a missing or
+// silent server fails the trial instead of hanging it.
 const discoveryTimeoutMs = 60_000;
 const stopGraceMs = 5_000;
 // Startup and RPC payloads are untrusted free text. Save a generic explanation plus

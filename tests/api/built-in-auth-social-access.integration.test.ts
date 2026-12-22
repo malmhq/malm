@@ -31,9 +31,7 @@ const countOf = async (query: ReturnType<typeof sql>) => {
 };
 
 /**
- * Holds the user row for update, starts the request, waits until it is blocked
- * behind that lock, applies the change a provider link would make and commits.
- * The request passed its checks before the change and creates its access after it.
+ * Locks the user row, starts the request, waits until it blocks, then commits the provider-link change. The request checked before it and creates access after.
  */
 const interleave = async <T>(
   userId: string,

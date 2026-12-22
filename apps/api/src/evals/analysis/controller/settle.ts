@@ -82,8 +82,8 @@ export const publishAnalysis = async (job: AnalysisJob, output: AnalystResult) =
 };
 
 /**
- * A shutdown is not an analysis failure: leave the claimed row for the next start, which reruns
- * it. Any other failure ends the row with its cause; the analyst is never replayed on its own.
+ * A shutdown leaves the claimed row for the next start, which reruns it. Any other failure ends
+ * the row with its cause; the analyst is never replayed on its own.
  */
 export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) => {
   if (job.shutdown.aborted) {

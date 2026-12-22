@@ -354,8 +354,7 @@ test.skipIf(!dbUrl)('checkRuntimeRole refuses membership in a superuser role', a
   await expect(checkRuntimeRole(runtime)).resolves.toBeUndefined();
 });
 
-// Managed PostgreSQL: the provider's role holds the global read/write roles and the
-// non-superuser owner of schema auth belongs to it. `ownerIsSuperuser` leaves the owner alone.
+// Managed PostgreSQL: the provider's role holds the global read/write roles and the non-superuser owner of schema auth belongs to it.
 const withProviderRoles = async (ownerIsSuperuser: boolean, run: () => Promise<void>) => {
   const { db } = fixture();
   try {

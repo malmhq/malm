@@ -21,9 +21,8 @@ export const readControllerSandboxSelection = (
 export type ControllerSandboxMode = 'local';
 
 /**
- * Where a saved review or an analysis runs and, for a provider, which one. A provider
- * review is still a controller-local child; the child drives the sandbox of the
- * organization's provider instead of the local Docker daemon.
+ * A provider review is still a controller-local child, but it drives the organization's provider
+ * sandbox instead of the local Docker daemon.
  */
 export type ControllerSandboxRoute = {
   mode: ControllerSandboxMode;

@@ -94,8 +94,8 @@ export const planTrialCapture = (
       return state;
     }
     const work = await controllerCaptureWork(client, scope);
-    // Only the runtime renews the trial lease, so expiry marks a held attempt `unknown` while
-    // its capture is still running. The reserved capture checked below is the hold evidence.
+    // Only the runtime renews the lease, so expiry marks a held attempt `unknown` while capture
+    // still runs. The reserved capture checked below is the hold evidence.
     if (
       captureHoldDiffers(state, row) ||
       manifestAttemptDiffers(manifest, scope, row) ||

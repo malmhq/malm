@@ -1,7 +1,5 @@
 /**
- * Evaluations and executions, driven only through the CLI: set an eval up from
- * a canary `eval.json`, execute it, watch it, read its verdict and download its
- * evidence. Each helper returns the CLI run so a test reads what a user sees.
+ * Evaluations and executions driven only through the CLI: set up, execute, watch, read the verdict, download evidence. Each helper returns the CLI run.
  */
 import { execFile } from 'node:child_process';
 import { copyFile, readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -85,9 +83,7 @@ export const executeEval = async (account: Account, evaluation: Eval): Promise<s
 };
 
 /**
- * Block until the execution is terminal; exits as `results --check` would, and
- * never cancels. After a rerun pass its request ID, or the watch could end on
- * the earlier, still terminal state.
+ * Blocks until the execution is terminal, never cancels. After a rerun pass its request ID, or the watch could end on the earlier terminal state.
  */
 export const watchExecution = (
   account: Account,
@@ -160,9 +156,7 @@ const trialProblems = async (name: string, directory: string): Promise<string[]>
 };
 
 /**
- * Problems in a downloaded evidence directory: a receipt that is not complete,
- * a listed file that is missing or the wrong size, or a missing kind of record.
- * Empty means the user holds everything the receipt promised.
+ * Problems in a downloaded evidence directory: an incomplete receipt, a listed file missing or the wrong size, or a missing record kind. Empty means none.
  */
 export const evidenceProblems = async (output: string): Promise<string[]> => {
   const root = join(output, 'trial-results');

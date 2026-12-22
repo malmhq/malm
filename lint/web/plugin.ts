@@ -1,5 +1,4 @@
-// The malm-web oxlint JS plugin: the web app's own rules that no lint library offers, including the
-// Biome rules apps/web relied on that neither oxlint nor a library implements.
+// The malm-web oxlint JS plugin: web app rules no lint library offers, including Biome rules apps/web relied on that neither oxlint nor a library implements.
 import { definePlugin } from '@oxlint/plugins';
 import noAbbreviations from './rules/no-abbreviations.ts';
 import noApproximativeNumericConstant from './rules/no-approximative-numeric-constant.ts';

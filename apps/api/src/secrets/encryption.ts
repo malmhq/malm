@@ -7,9 +7,8 @@ import { ApiError, InvariantError, parseJson } from '@malm/contracts';
 const context = (org: string, id: string, revision: number) =>
   Buffer.from(JSON.stringify([org, id, revision]));
 /**
- * The one 503 for every secret-key failure: an unconfigured or unreadable
- * key file, an unknown key id, and a ciphertext that fails to authenticate.
- * A single code and message lets a controller retry treat each case identically.
+ * The one 503 for every secret-key failure (bad key file, unknown key id, failed authentication),
+ * so a controller retry treats each case identically.
  */
 export const secretKeyUnavailable = () =>
   new ApiError({
@@ -68,10 +67,8 @@ export const secretCipher = (input: unknown) => {
 };
 
 /**
- * Decrypt a secret row into its credentials payload. Decrypt and key
- * failures propagate unchanged as `SECRET_KEY_UNAVAILABLE`; a plaintext
- * that is not the expected payload shape becomes a fixed error that never
- * echoes the input, so no secret value can reach a log, stack or Zod detail.
+ * Key failures propagate as `SECRET_KEY_UNAVAILABLE`. A wrong payload shape gives a fixed error
+ * that never echoes the input, so no secret reaches a log.
  */
 export const readCredentialsPayload = (cipher: SecretCipher, row: SecretRow) => {
   const plaintext = cipher.decrypt(row);

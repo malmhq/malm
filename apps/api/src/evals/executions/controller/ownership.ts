@@ -16,9 +16,8 @@ import { names, refines } from './sandbox/identity.ts';
 import { trialScopeStale, attemptNotStartable } from '../execution-errors.ts';
 
 /**
- * Lock organization, execution and attempt in that order; no external I/O runs here. The
- * organization lock is shared: it only orders controller work against suspension, so another
- * execution of the same organization never waits for it.
+ * No external I/O runs here. The organization lock is shared: it only orders controller work
+ * against suspension, so other executions never wait on it.
  */
 export const lockAttempt = async (client: Transaction, scope: ControllerScope) => {
   await scopeControllerSecrets(client, scope.org_id);

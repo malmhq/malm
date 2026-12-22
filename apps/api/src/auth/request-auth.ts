@@ -27,9 +27,8 @@ const needsNoCredential = (request: FastifyRequest) => {
 
 /** Whether an accepted credential is a built-in CLI access token; refuse every other presentation. */
 const isCliToken = (secret: string, oauth: boolean) => {
-  // An access token with the OAuth header is the only built-in CLI credential a
-  // request may carry. Refuse every other presentation here: a built-in
-  // credential is never an organization API key.
+  // Only an access token sent with the OAuth header is a valid built-in CLI credential; a
+  // built-in credential is never an organization API key.
   const builtInCredential = isBuiltInCliCredential(secret);
   const builtInCliToken = oauth && secret.startsWith(CLI_ACCESS_TOKEN_PREFIX);
   const builtInKey = secret.startsWith('malm_');

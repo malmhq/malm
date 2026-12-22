@@ -53,11 +53,8 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
   });
 
   /**
-   * The api-key plugin is mounted with its base `BetterAuthPlugin` type so the
-   * exported instance type stays within TypeScript's declaration serialization
-   * limit, which hides its endpoints. This names the endpoints the product API
-   * calls server-side; the guard turns an edited plugin list into a loud failure
-   * instead of 401s.
+   * The api-key plugin is typed as its base type (declaration size limit); this names its
+   * endpoints and fails loudly if the plugin list is edited.
    */
   const api: typeof auth.api & { createApiKey?: CreateApiKey } = auth.api;
 

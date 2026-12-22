@@ -116,9 +116,8 @@ const readyEntryMatches = (
 ) => revisionInScope(entry.grading_revision, scope) && entryMatchesTrial(entry, trial);
 
 /**
- * A frozen ready-trial source: the FOUND-67 selection block is its identity, and every selected trial
- * carries the exact acknowledged attempt entry the analyst may cite. It is intentionally partial and
- * never claims a closed selection, so it cannot be confused with a finalized parent manifest.
+ * A frozen ready-trial source identified by its FOUND-67 selection block, with the
+ * acknowledged attempt per trial. Partial: never claims a closed selection.
  */
 export const analysisReadySourceSchema = z
   .object({
@@ -169,9 +168,8 @@ export const analysisSourceIdentitySchema = analysisIdentityScopeSchema.extend({
 type AnalysisIdentityScope = z.infer<typeof analysisIdentityScopeSchema>;
 
 /**
- * One owner for a stored or prepared analysis source identity. A finalized source is identified by its
- * checkpoint hash and request; a ready source by its frozen selection digest and scope. A finalized
- * preparation manifest is itself the immutable source, so its canonical hash is the digest.
+ * One owner for an analysis source identity: a finalized source is its checkpoint hash and
+ * request, a ready source its frozen selection digest and scope.
  */
 export const analysisSourceIdentity = (
   source:
@@ -286,10 +284,8 @@ export const analysisStatusSchema = z
   })
   .strict();
 /**
- * The analysis status plus the private browser link. The API adds `view_url` only
- * for a caller that opts in with `malm-analysis-view: 1`, so released strict CLI
- * parsers keep accepting the unchanged `analysisStatusSchema` response. It is optional
- * because an older API ignores the header and omits it.
+ * Analysis status plus the private browser link. `view_url` is added only for callers sending
+ * `malm-analysis-view: 1`, so strict CLI parsers keep working.
  */
 export const analysisStatusViewSchema = analysisStatusSchema.extend({
   view_url: z.url().nullable().optional(),

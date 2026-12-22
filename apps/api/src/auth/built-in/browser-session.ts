@@ -23,10 +23,8 @@ const unavailable = () =>
 type SessionLookup = (headers: Headers) => Promise<{ user: { id: string } } | null>;
 
 /**
- * Cookie-session identity for browser report reads, from the built-in Better
- * Auth instance. Both calls are live: the session is read from the signed cookie
- * and the membership role from `auth.member`, and every database failure is an
- * unavailable identity rather than a denial.
+ * Cookie-session identity for browser report reads. Any database failure is an unavailable
+ * identity, never a denial.
  */
 export const browserSession = (options: {
   getSession: SessionLookup;
@@ -74,10 +72,8 @@ export type BrowserReportAccess = {
 };
 
 /**
- * Built-in cookie-session identity for browser report reads. The organization
- * ownership check runs only after authentication, so a signed-in visitor whose
- * organization is unknown to built-in identity is still refused, and a failed
- * ownership lookup is an unavailable identity rather than a denial.
+ * Ownership is checked only after authentication; a failed ownership lookup is an
+ * unavailable identity, not a denial.
  */
 export const reportBrowserAccess = (options: {
   baseUrl: string;

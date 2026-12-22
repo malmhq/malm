@@ -43,8 +43,8 @@ const releaseAttempt = async (facts: RecoveryFacts, release: () => Promise<strin
 };
 
 /**
- * An attempt that never launched is released. A failed start reruns from the start until its
- * cause cannot succeed on a retry or its starts run out; a started task always reruns.
+ * A failed start reruns from the start until its cause cannot succeed on a retry or its starts
+ * run out; a started task always reruns.
  */
 export const recoverControllerAttempt = async (
   loop: Pick<ControllerLoop, 'config' | 'pool' | 'startFailures'>,

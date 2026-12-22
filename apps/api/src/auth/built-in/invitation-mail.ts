@@ -13,10 +13,8 @@ export const apiMailer = (settings: MailSettings): Mailer =>
   });
 
 /**
- * Better Auth's `sendInvitationEmail` hook and a response field. The hook never throws, so a failed
- * send cannot lose the invitation; the plugin tells the members page what happened with
- * `mail: "sent" | "failed"` on the `invite-member` response. Without a mailer the hook does nothing
- * and the response is unchanged.
+ * The hook never throws, so a failed send cannot lose the invitation; `mail: "sent" |
+ * "failed"` on the `invite-member` response reports the outcome.
  */
 export const invitationMail = (mail: Mailer | undefined, baseUrl: string) => {
   const outcomes = new Map<string, 'sent' | 'failed'>();

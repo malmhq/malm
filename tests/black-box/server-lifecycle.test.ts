@@ -1,13 +1,5 @@
 /**
- * Group 4 of #464: the lifecycle of a local Malm server, from `server up` to
- * `server down`, driven only through the CLI. Every server has its own
- * temporary home and Compose project, so none touches a developer's server.
- * A test may stop a container or delete a file to arrange a situation; it
- * checks only exit codes, envelopes, files and what Docker lists.
- *
- * Two installs run one after the other (the machine holds one server at a
- * time): a bare one for the install races, then the shared one for the rest,
- * whose tests run in order.
+ * Group 4 of #464: local server lifecycle via the CLI, each with its own temporary home and Compose project. Installs run in turn: one server per machine.
  */
 import { execFile } from 'node:child_process';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';

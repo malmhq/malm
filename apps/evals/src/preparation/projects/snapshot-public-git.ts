@@ -8,9 +8,8 @@ import { readCheckedOutCommit } from './checked-out-commit.ts';
 import { claudeMarketplaceSchema, pluginVersionSchema } from './snapshot-public-git.schema.ts';
 
 /**
- * Confirm the BuildKit-mounted checkout matches the pinned revision before any
- * file is snapshotted, and refuse submodules. A source that slipped past the
- * pinned context must not present a different tree.
+ * Confirm the mounted checkout matches the pinned revision and refuse submodules, so nothing
+ * outside the pinned context presents a different tree.
  */
 export const verifyPublicGitCheckout = async (
   root: string,
@@ -81,9 +80,8 @@ const listedVersion = async (root: string, parts: string[], entryVersion?: strin
 };
 
 /**
- * Find a plugin in a checked-out Claude Code marketplace and return its folder,
- * relative to the repository root. Only folders inside the pinned repository are
- * accepted: an entry that points elsewhere would load bytes the commit does not pin.
+ * Find a marketplace plugin's folder relative to the repo root. Entries pointing outside the
+ * pinned repository are refused, as the commit does not pin them.
  */
 export const resolveClaudeMarketplacePlugin = async (
   root: string,

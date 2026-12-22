@@ -1,7 +1,6 @@
 /**
- * Automatic reviews are scheduled per saved row. Execution-level parent work keeps its
- * `parent:` key; a review keeps an `review:<execution>:<trial>` key so siblings and
- * other executions are not held by its lease or backoff.
+ * A review keeps a `review:<execution>:<trial>` key, unlike `parent:` work, so siblings and other
+ * executions are not held by its lease or backoff.
  */
 const reviewPrefix = 'review:';
 const parentPrefix = 'parent:';

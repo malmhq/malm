@@ -15,10 +15,8 @@ import { emailVerified, sessionExists, stillAuthorized } from './access-recheck.
 import { requireMembership } from './membership.ts';
 
 /**
- * CLI device-grant endpoints on top of the official `deviceAuthorization()`
- * plugin: approval with one organization choice, the token exchange, rotation
- * and logout. The plugin keeps code creation and polling; its session-token
- * endpoints are disabled in `index.ts`, so these are the only exchange paths.
+ * The plugin's session-token endpoints are disabled in `index.ts`, so these CLI device-
+ * grant endpoints are the only exchange paths.
  */
 type CliDependencies = {
   database: AuthDatabase;
@@ -241,8 +239,8 @@ const exchangeDeviceCode = ({ database, tokens }: CliDependencies) =>
       userId: claimedDeviceCode.userId,
       organizationId: redemptionContext.organizationId,
     });
-    // A provider link that emptied the account meanwhile flips its email to verified; the
-    // approval came from before that, so the new login ends instead of being handed out.
+    // A provider link that emptied the account meanwhile verifies its email; this approval
+    // predates that, so the new login ends instead of being handed out.
     const userId = claimedDeviceCode.userId;
     if (
       !(await stillAuthorized(

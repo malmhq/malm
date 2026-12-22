@@ -5,9 +5,8 @@ import { ApiError } from '@malm/contracts';
 import { executionRowProjection, parseExecutionRow } from '../records.ts';
 
 /**
- * Resolve a resubmitted submission by its `(org_id, request_id)` idempotency key.
- * The same request id with the same inputs returns the first execution; the same
- * request id with different inputs is a conflict. Another org's key is separate.
+ * The same request id with the same inputs returns the first execution; with different inputs it
+ * is a conflict. Another org's key is separate.
  */
 export const readInitialSubmissionReplay = async (
   client: Transaction,

@@ -10,12 +10,8 @@ import { releaseProves } from '../sandbox/identity.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 
 /**
- * A released, verified capture opens one automatic trial action: a review when
- * the scenario declares review expectations, otherwise a grade-only row for a
- * sealed observation. The controller enqueues it once under the release lock.
- * A finished task whose trace is missing gets the same row, already failed,
- * so it is counted as a failed review rather than dropped. Only a report of this
- * same request closes the door: an earlier request's report is history.
+ * Enqueued once under the release lock: a review, else a grade-only row. A missing trace gets the
+ * row already failed. Only this request's report closes the door.
  */
 export const enqueueAutomaticTrialAction = (client: Transaction, scope: ControllerScope) =>
   client.execute(sql`

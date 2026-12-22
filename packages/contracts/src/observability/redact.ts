@@ -1,8 +1,6 @@
 /**
- * A known value this short appears in ordinary prose, so replacing it rewrites
- * content (and can damage a report page). Report artifacts skip it with a
- * recorded limitation and the publication guard treats it as too ordinary to
- * refuse publication.
+ * Known values this short occur in ordinary prose, so redacting them damages content. Reports skip
+ * them with a recorded limitation and publication is not refused.
  */
 export const minimumRedactedKnownValueLength = 8;
 

@@ -147,9 +147,8 @@ export const failControllerPreparation = (
   });
 
 /**
- * Accept the candidate a local preparation recorded. A local build has no image
- * export or stopped pod, so this commits the candidate alone and moves the
- * action to its trials. A retried commit must present the same candidate.
+ * A local build has no image export or stopped pod, so this commits the candidate alone. A
+ * retried commit must present the same candidate.
  */
 export const commitLocalControllerPreparation = (
   pool: Database,

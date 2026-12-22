@@ -4,9 +4,8 @@ import { pgRole, pgSchema } from 'drizzle-orm/pg-core';
 export const malm = pgSchema('malm');
 
 /**
- * Runtime roles. The baseline creates every role with `IF NOT EXISTS`; the
- * migrator owns the objects, so these definitions only name the roles that
- * policies target.
+ * The baseline creates every role with `IF NOT EXISTS`; the migrator owns the objects, so these
+ * definitions only name the roles policies target.
  */
 export const api = pgRole('malm_api').existing();
 export const executionController = pgRole('malm_controller').existing();

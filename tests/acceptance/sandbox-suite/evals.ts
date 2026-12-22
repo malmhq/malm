@@ -1,8 +1,5 @@
 /**
- * The canary evals the shared suite drives: one passing, one failing and one MCP
- * trial, all on Claude Code because the suite holds only the Anthropic model key.
- * The suite copies each `eval.json` into its run directory so setup never writes
- * a lock file into the checkout.
+ * Canary evals: passing, failing and MCP, all on Claude Code (the only key held). Each `eval.json` is copied so setup writes no lock file into the checkout.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';

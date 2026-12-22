@@ -1,9 +1,8 @@
 import { ApiHttpError } from '../client.ts';
 
 /**
- * A submission's outcome is uncertain unless the API definitively rejected it.
- * Ordinary 4xx responses, including 429, are definitive; HTTP 408, HTTP 5xx,
- * transport failures and local response-scope mismatches are not.
+ * A submission's outcome is uncertain unless the API definitively rejected it: 4xx (including 429) is
+ * definitive; 408, 5xx, transport and scope failures are not.
  */
 export const submissionOutcomeUncertain = (error: unknown): boolean =>
   !(

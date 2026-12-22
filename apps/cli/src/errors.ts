@@ -22,9 +22,8 @@ export class CliError extends Error {
 
   constructor(definition: LocalErrorDefinition);
   /**
-   * Preserve a code that came from outside this CLI version, such as an API
-   * response or another CLI's output, or re-wrap an existing `CliError` with
-   * its already-checked code. Use only at those boundaries.
+   * Preserve a code from outside this CLI version (an API response, another CLI) or re-wrap a checked
+   * `CliError`. Use only at those boundaries.
    */
   constructor(definition: ErrorDefinition, source: 'external');
   constructor(definition: ErrorDefinition) {

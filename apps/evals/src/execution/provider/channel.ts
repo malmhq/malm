@@ -103,8 +103,8 @@ const sendRequest = (
   });
 
 /**
- * The provider runtime's controller channel: it reports the sandbox Harbor created and
- * its outcome. There is no placement to receive: the controller records what Harbor made.
+ * The provider runtime's controller channel: it reports the sandbox Harbor created and its
+ * outcome. There is no placement to receive.
  */
 export const providerChannel = (
   transport: Transport,

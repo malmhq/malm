@@ -43,9 +43,8 @@ const appendMissingPatterns = async (path: string) => {
 };
 
 /**
- * Creates `.malm/` beside the configuration and completes its local-only
- * .gitignore. The lock is committed, so setup adds any missing ignore patterns
- * and keeps the user's lines instead of replacing the file.
+ * Creates `.malm/` and completes its local-only .gitignore. The lock is committed, so missing ignore
+ * patterns are added and the user's lines kept.
  */
 export const prepareLockDirectory = async (directory: string) => {
   const metadata = join(directory, '.malm');
@@ -64,10 +63,8 @@ const guardAgeSeconds = async (guard: string) => {
 };
 
 /**
- * Creates the guard beside the lock. Only the process that creates the guard
- * removes it: no contender renames, links or deletes another process's guard,
- * because a takeover cannot tell a crashed guard from a live one without a race.
- * A guard that stays for the whole wait is reported, never removed.
+ * Only the creator removes the guard: a takeover cannot tell a crashed guard from a live one without a
+ * race. A guard that outlasts the wait is reported.
  */
 const acquireGuard = async (guard: string) => {
   const deadline = Date.now() + lockWaitMilliseconds;
@@ -96,9 +93,8 @@ const acquireGuard = async (guard: string) => {
 };
 
 /**
- * Serializes a read-modify-write of the committed lock with an exclusive guard
- * file beside it. The guard this process created is always removed; another
- * process's guard is left for its owner.
+ * Serializes a read-modify-write of the committed lock with an exclusive guard file. Only the guard
+ * this process created is removed.
  */
 export const withEvaluationLock = async <T>(lockPath: string, action: () => Promise<T>) => {
   const guard = `${lockPath}.lock`;
@@ -119,10 +115,8 @@ const matchesAuthoredReference = (pin: SecretPin, reference: { secret: string })
   pin.secret === reference.secret;
 
 /**
- * Merges the recorded secret pins back into an authored config so the request
- * body carries the same id/revision the server stored. A pin whose authored
- * secret changed is skipped, so an edit to eval.json never reuses a
- * stale id from another secret.
+ * Merges recorded secret pins into an authored config so the request carries the stored id/revision. A
+ * pin whose secret changed is skipped, so no stale id.
  */
 export const applySecretPins = (config: EvalConfigDraft, pins: EvaluationPins): EvalConfigDraft => {
   let env = config.env;

@@ -3,7 +3,6 @@ import { snapshotProject } from './snapshot-project.ts';
 import { selectPublicGitProject } from './snapshot-public-git.ts';
 
 // Its own entry: the preparation bundle imports snapshot-public-git.ts and must not run this.
-// `marketplace <revision> <plugin> <version>` or `directory <revision> <directory> [include...]`.
 const [, , mode, revision = '', selector = '', ...include] = process.argv;
 const project = await selectPublicGitProject('/source', revision, {
   marketplace: mode === 'marketplace',

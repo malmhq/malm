@@ -8,9 +8,8 @@ import { errorCode } from '@malm/os-compat';
 import { controllerFactSchema, controllerStateOwnerSchema } from './config.schema.ts';
 
 /**
- * The fact store requires root ownership, which a test user cannot create.
- * Stubbing only the reported uid keeps every other read real; refusal cases
- * report a fixed non-root uid so they hold even if the runner is root.
+ * Stub only the reported uid (root ownership is required, a test user cannot create it); refusal
+ * cases use a fixed non-root uid so they hold under a root runner.
  */
 const ownership = vi.hoisted(() => ({ rootOwned: true }));
 /** A write-phase method the next opened handle should fail with, standing in for I/O errors. */

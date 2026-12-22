@@ -9,11 +9,8 @@ import { hostFileSystem } from './runtime-host-fs.ts';
 import { assertStagingReadable, hostOps, type HostState } from './runtime-host-state.ts';
 
 /**
- * A no-DAC filesystem for controller tests. The local controller runs as uid 0
- * with gid 2000 and no `CAP_DAC_OVERRIDE`, so a `2000:2000 0700` directory is
- * opaque to it; children run as uid 2000. Every operation checks the same
- * permission bits the kernel would, so a child that cannot enter its directory,
- * or a controller that enters a directory it handed away, fails with `EACCES`.
+ * Local controller is uid 0, gid 2000, no `CAP_DAC_OVERRIDE`; children run as uid 2000. Checks
+ * kernel permission bits so a wrong hand-off fails with `EACCES`.
  */
 
 export { assertRuntimeAccess } from './runtime-host-access.ts';
@@ -31,9 +28,8 @@ export type RuntimeHost = {
     mkdir(path: string, mode?: number): void;
   };
   /**
-   * Every read `tar -C source -cf - .` performs, checked as the controller.
-   * Staging is a controller read, so a directory handed to uid 2000 fails here
-   * exactly as the real transfer would.
+   * Staging is a controller read, so a directory handed to uid 2000 fails here exactly as the
+   * real transfer would.
    */
   assertStagingReadable(source: string): void;
   fileSystem(): Record<string, unknown>;

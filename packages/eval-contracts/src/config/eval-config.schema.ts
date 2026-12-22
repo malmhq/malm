@@ -61,9 +61,8 @@ export const authoringSecretPinError =
 export const authoringEvaluationIdError =
   'Remove evaluation_id from eval.json; Malm keeps it in .malm/eval.lock.json.';
 /**
- * Authored secret reference: `id` and `version` are server-owned pins that
- * `malm eval setup` records in `.malm/eval.lock.json`, so an authored file must
- * not carry them. The stored and request schemas keep them.
+ * Authored secret reference: `id` and `version` are server pins that `malm eval setup` records
+ * in `.malm/eval.lock.json`, so authored files must not carry them.
  */
 export const authoringSecretReferenceSchema = z.strictObject({
   secret: evalSecretReferenceSchema.shape.secret,
