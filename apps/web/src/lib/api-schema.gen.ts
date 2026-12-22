@@ -8,7 +8,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read which sign-in methods this server offers. */
+        /** Read which sign-in methods and web app pages this server offers. */
         get: {
             parameters: {
                 query?: never;
@@ -1213,6 +1213,82 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization logo. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Upload the organization logo: PNG or SVG, up to 2 MB. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -2515,6 +2591,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization's usage this month. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["usage"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/executions/{executionId}": {
         parameters: {
             query?: never;
@@ -2838,6 +2961,7 @@ export interface components {
         authOptionsInput: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponseInput: {
             error: {
@@ -2912,6 +3036,8 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -2991,6 +3117,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelectInput: {
             provider: string;
@@ -6350,6 +6477,9 @@ export interface components {
             }[];
             next_cursor: string | null;
         };
+        usageInput: {
+            trials_this_month: number;
+        };
         executionGradeRequestInput: {
             /** Format: uuid */
             request_id: string;
@@ -6375,6 +6505,7 @@ export interface components {
         authOptions: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponse: {
             error: {
@@ -6449,6 +6580,8 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
         };
         secretCreate: {
             destinations: string[];
@@ -6528,6 +6661,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelect: {
             provider: string;
@@ -8845,6 +8979,9 @@ export interface components {
                 duration_ms: number | null;
             }[];
             next_cursor: string | null;
+        };
+        usage: {
+            trials_this_month: number;
         };
         executionGradeRequest: {
             /** Format: uuid */

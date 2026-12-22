@@ -152,6 +152,10 @@ test.skipIf(!dbUrl)(
   async () => {
     const { db, runtime, servers } = fixture();
     const path = `/v1/orgs/${orgA}/secrets`;
+    const savedAt = async () => {
+      const [row] = await db.select().from(secrets).where(eq(secrets.id, id));
+      return row?.updated_at.toISOString();
+    };
     const input = {
       id,
       name: 'example-staging',
@@ -178,6 +182,7 @@ test.skipIf(!dbUrl)(
       status: 'active',
       check_status: 'not_checked',
       checked_at: null,
+      updated_at: await savedAt(),
     });
     expect(
       (
@@ -219,7 +224,9 @@ test.skipIf(!dbUrl)(
     expect(secretMetadataSchema.parse(changed.json())).toStrictEqual({
       ...secretMetadataSchema.parse(created.json()),
       revision: 2,
+      updated_at: await savedAt(),
     });
+    expect(await savedAt()).not.toBe(secretMetadataSchema.parse(created.json()).updated_at);
     const stale = await servers.publicApi.inject({
       method: 'DELETE',
       url: `${path}/${id}`,

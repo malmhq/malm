@@ -20,6 +20,7 @@ import { sandboxSelections } from '../evals/database/tables/sandbox-selections.t
 import { secrets } from '../evals/database/tables/secrets.ts';
 import { readCredentialsPayload, type SecretCipher } from '../secrets/encryption.ts';
 import { secretNotFound } from '../secrets/oauth-errors.ts';
+import { keyRejected } from './key-rejected.ts';
 import { invalidVariables, missingVariables, secretHolders } from './holders.ts';
 
 /**
@@ -117,7 +118,8 @@ export const sandboxSettings = async (
             : 'variables_missing',
     };
   });
-  return sandboxSettingsSchema.parse({ selection, providers });
+  const rejected = await keyRejected(db, orgId);
+  return sandboxSettingsSchema.parse({ selection, providers, rejected });
 };
 
 /**

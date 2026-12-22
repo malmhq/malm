@@ -97,3 +97,23 @@ export const deleteStaging = async (
     throw normalizeObjectError(error instanceof Error ? error : new Error(), signal);
   }
 };
+
+/** Removes one replaced organization logo; no release or evidence key matches. */
+export const deleteLogo = async (
+  context: ObjectContext,
+  input: z.input<typeof objectReferenceSchema>,
+  caller?: AbortSignal,
+) => {
+  const { bucket, key } = objectReferenceSchema.parse(input);
+  if (!/^organization-logos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-z.-]+$/u.test(key)) {
+    throw new ObjectStoreError('object_metadata_corrupt');
+  }
+  const signal = scope(context, caller);
+  try {
+    await context.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
+      abortSignal: signal,
+    });
+  } catch (error) {
+    throw normalizeObjectError(error instanceof Error ? error : new Error(), signal);
+  }
+};

@@ -111,6 +111,8 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   status: z.enum(['active', 'disabled']),
   check_status: secretCheckSchema,
   checked_at: z.iso.datetime().nullable(),
+  /** When the current value was saved; authorization checks and token refreshes leave it. */
+  updated_at: z.iso.datetime(),
 });
 /**
  * Create-secret request body. `value` is the secret's one value: required for a

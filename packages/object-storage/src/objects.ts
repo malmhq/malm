@@ -12,7 +12,7 @@ import { readVerified, verify } from './object-reads.ts';
 import { replace, seal, writeStaging } from './object-writes.ts';
 import { putJson, readJson, type JsonOptions } from './object-json.ts';
 export type { JsonOptions } from './object-json.ts';
-import { deleteObjects, deleteStaging, listPrefix } from './staged-objects.ts';
+import { deleteLogo, deleteObjects, deleteStaging, listPrefix } from './staged-objects.ts';
 
 type Reference = z.infer<typeof objectReferenceSchema>;
 type Verified = z.infer<typeof verifiedObjectSchema>;
@@ -48,6 +48,8 @@ export const createObjectStore = (
       deleteObjects(context, input, caller),
     deleteStaging: (input: z.input<typeof objectReferenceSchema>, caller?: AbortSignal) =>
       deleteStaging(context, input, caller),
+    deleteLogo: (input: z.input<typeof objectReferenceSchema>, caller?: AbortSignal) =>
+      deleteLogo(context, input, caller),
     writeStaging: (input: Verified, source: Readable, signal?: AbortSignal) =>
       writeStaging(context, input, { source, signal }),
     replace: (input: Verified, source: Readable, signal?: AbortSignal) =>

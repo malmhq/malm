@@ -16,11 +16,15 @@
           },
           "emailCode": {
             "type": "boolean"
+          },
+          "billing": {
+            "type": "boolean"
           }
         },
         "required": [
           "providers",
-          "emailCode"
+          "emailCode",
+          "billing"
         ],
         "additionalProperties": false
       },
@@ -312,6 +316,11 @@
                 "type": "null"
               }
             ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -324,7 +333,8 @@
           "revision",
           "status",
           "check_status",
-          "checked_at"
+          "checked_at",
+          "updated_at"
         ],
         "additionalProperties": false
       },
@@ -674,11 +684,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "rejected": {
+            "type": "boolean"
           }
         },
         "required": [
           "selection",
-          "providers"
+          "providers",
+          "rejected"
         ],
         "additionalProperties": false
       },
@@ -14576,6 +14590,20 @@
         ],
         "additionalProperties": false
       },
+      "usageInput": {
+        "type": "object",
+        "properties": {
+          "trials_this_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "trials_this_month"
+        ],
+        "additionalProperties": false
+      },
       "executionGradeRequestInput": {
         "type": "object",
         "properties": {
@@ -14688,11 +14716,15 @@
           },
           "emailCode": {
             "type": "boolean"
+          },
+          "billing": {
+            "type": "boolean"
           }
         },
         "required": [
           "providers",
-          "emailCode"
+          "emailCode",
+          "billing"
         ],
         "additionalProperties": false
       },
@@ -14987,6 +15019,11 @@
                 "type": "null"
               }
             ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -14999,7 +15036,8 @@
           "revision",
           "status",
           "check_status",
-          "checked_at"
+          "checked_at",
+          "updated_at"
         ],
         "additionalProperties": false
       },
@@ -15351,11 +15389,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "rejected": {
+            "type": "boolean"
           }
         },
         "required": [
           "selection",
-          "providers"
+          "providers",
+          "rejected"
         ],
         "additionalProperties": false
       },
@@ -25458,6 +25500,20 @@
         ],
         "additionalProperties": false
       },
+      "usage": {
+        "type": "object",
+        "properties": {
+          "trials_this_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "trials_this_month"
+        ],
+        "additionalProperties": false
+      },
       "executionGradeRequest": {
         "type": "object",
         "properties": {
@@ -25642,7 +25698,7 @@
   "paths": {
     "/v1/public/auth-options": {
       "get": {
-        "summary": "Read which sign-in methods this server offers.",
+        "summary": "Read which sign-in methods and web app pages this server offers.",
         "security": [],
         "x-malm-access": "public",
         "responses": {
@@ -27155,6 +27211,89 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{orgId}/logo": {
+      "get": {
+        "summary": "Read the organization logo.",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Success."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Upload the organization logo: PNG or SVG, up to 2 MB.",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization_admin",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
           },
           "default": {
             "description": "Default Response",
@@ -28906,6 +29045,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/executionList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{orgId}/usage": {
+      "get": {
+        "summary": "Read the organization's usage this month.",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/usage"
                 }
               }
             }
