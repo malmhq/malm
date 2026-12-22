@@ -1,4 +1,4 @@
-import { Button, MalmLogo } from '@malmhq/design-system';
+import { Button } from '@malmhq/design-system';
 import {
   CopyIcon,
   CreditCardIcon,
@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 
 import { PageContainer } from '#/components/page-container';
 import { RouteTabs } from '#/components/route-tabs';
+import { OrganizationLogo } from '#/components/settings/organization-logo';
 
 const tabs = [
   { to: '/settings', exact: true, label: 'General', icon: <GearSixIcon aria-hidden /> },
@@ -29,10 +30,12 @@ const tabs = [
 export const SettingsShell = ({
   organizationId,
   organizationName,
+  logoUrl,
   children,
 }: {
   organizationId: string;
   organizationName: string;
+  logoUrl: string | undefined;
   children: ReactNode;
 }) => {
   const copy = useCallback(() => {
@@ -42,7 +45,7 @@ export const SettingsShell = ({
     <PageContainer className="gap-5 pt-4 pb-8 md:gap-6">
       <header className="flex items-center gap-4">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-inset bg-muted">
-          <MalmLogo variant="symbol" size={24} />
+          <OrganizationLogo url={logoUrl} />
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="truncate text-xl font-medium text-foreground-strong">

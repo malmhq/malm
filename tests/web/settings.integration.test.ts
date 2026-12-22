@@ -60,3 +60,38 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
     .toBe(true);
   await page.context().close();
 });
+
+test.skipIf(!dbUrl)('General renames and takes a logo; a member only reads it', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const owner = await stack.createMember();
+  const page = await stack.signedInPage(browser, owner.email);
+  await page.goto(`${appOrigin}/settings`);
+  await page.getByLabel('Name').fill(' ');
+  await expect
+    .poll(() => page.getByRole('alert').textContent())
+    .toBe('Enter an organization name.');
+  expect(await page.getByRole('button', { name: 'Save changes' }).isDisabled()).toBe(true);
+  await page.getByLabel('Name').fill('Renamed');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => page.getByRole('heading', { name: 'Renamed' }).count()).toBe(1);
+  await page.getByLabel('Logo file').setInputFiles({
+    name: 'logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
+  });
+  // The identity tile and the logo row.
+  await expect.poll(() => page.locator('img[crossorigin]').count()).toBe(2);
+  await page.context().close();
+  const member = await stack.signedInPage(browser, await stack.addMember(owner.organizationId));
+  await member.goto(`${appOrigin}/settings`);
+  await expect.poll(() => member.getByText('View only').count()).toBe(1);
+  await expect.poll(() => member.locator('img[crossorigin]').count()).toBe(2);
+  expect({
+    inputs: await member.getByRole('textbox').count(),
+    upload: await member.getByRole('button', { name: 'Upload' }).count(),
+    save: await member.getByRole('button', { name: 'Save changes' }).count(),
+    copy: await member.getByRole('button', { name: 'Copy', exact: true }).count(),
+  }).toStrictEqual({ inputs: 0, upload: 0, save: 0, copy: 1 });
+  await member.context().close();
+});

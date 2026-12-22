@@ -57,6 +57,8 @@ export const Route = createFileRoute('/_authenticated')({
     return {
       organizationId: organization.id,
       organizationName: organization.name,
+      // The server's object key: only its presence and changes matter here.
+      organizationLogo: organization.logo ?? undefined,
       userName: session.user.name,
       userEmail: session.user.email,
     };

@@ -1,13 +1,19 @@
 import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
+import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import { SettingsShell } from '#/components/settings/settings-shell';
 
 const routeApi = getRouteApi('/_authenticated/settings');
 
 const SettingsLayout = () => {
-  const { organizationId, organizationName } = routeApi.useRouteContext();
+  const { organizationId, organizationName, organizationLogo, apiAddress } =
+    routeApi.useRouteContext();
   return (
-    <SettingsShell organizationId={organizationId} organizationName={organizationName}>
+    <SettingsShell
+      organizationId={organizationId}
+      organizationName={organizationName}
+      logoUrl={organizationLogoUrl(apiAddress, organizationId, organizationLogo)}
+    >
       <Outlet />
     </SettingsShell>
   );
