@@ -1,6 +1,7 @@
 import type { EvalRequirement } from '@malm/eval-contracts';
 import type { GradingObservations } from '../../evidence/observations.schema.ts';
 import { createCheckFinding, type Comparison } from './create-check-finding.ts';
+import { assertionsOf } from './attempt-trace.ts';
 
 /** An absent file has no content, so it fails nonempty and sha256 too; uncollected stays unknown. */
 const unknownValue = (
@@ -47,7 +48,15 @@ export const checkOutputFile = (
   compare('sha256', requirement.expect.sha256, file?.sha256 ?? null);
   return createCheckFinding(
     requirement.id,
-    file ? { path: file.path, exists: file.exists, bytes: file.bytes, sha256: file.sha256 } : null,
+    file
+      ? {
+          path: file.path,
+          exists: file.exists,
+          bytes: file.bytes,
+          sha256: file.sha256,
+          assertions: assertionsOf(comparisons),
+        }
+      : null,
     comparisons,
   );
 };

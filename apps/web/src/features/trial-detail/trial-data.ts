@@ -8,17 +8,9 @@ import { executionQueries } from '#/lib/execution-queries';
 import type { createApiClient } from '#/lib/api-client';
 import type { components } from '#/lib/api-schema.gen';
 
-type Verdict = 'failed' | 'ungradable' | 'pending' | 'passed';
+export type Check = NonNullable<ResultTrial['checks']>[number];
+type Verdict = Check['verdict'];
 export const verdictOrder: Verdict[] = ['failed', 'ungradable', 'pending', 'passed'];
-
-export interface Check {
-  id: string;
-  kind: 'Requirement' | 'Expectation';
-  /** What the check asks for: the requirement description or the expectation text. */
-  description: string | null;
-  verdict: Verdict;
-  explanation: string | null;
-}
 
 type Results = components['schemas']['executionResultsResponse']['execution'];
 export type ExecutionConfig = components['schemas']['execution']['config_snapshot'];
@@ -43,63 +35,6 @@ export const useTrialData = (api: ReturnType<typeof createApiClient>, params: Ex
     results: useSuspenseQuery(queries.results).data,
     execution: useSuspenseQuery(queries.execution).data,
   };
-};
-
-const verdicts: Record<'pass' | 'fail' | 'ungradable' | 'error', Verdict> = {
-  pass: 'passed',
-  fail: 'failed',
-  ungradable: 'ungradable',
-  error: 'ungradable',
-};
-
-type Scenarios = components['schemas']['execution']['config_snapshot']['scenarios'];
-
-const reviewVerdicts: Record<ResultTrial['reviews'][number]['grade'], Verdict> = {
-  passed: 'passed',
-  failed: 'failed',
-  ungradable: 'ungradable',
-  pending: 'pending',
-  error: 'ungradable',
-};
-
-/** The trial scenario's requirements joined with its findings, then its expectations joined with its reviews. */
-export const checksOf = (trial: ResultTrial, scenarios: Scenarios): Check[] => {
-  const scenario = scenarios.find(({ id }) => id === trial.scenario_id);
-  const requirements = scenario?.requirements ?? [];
-  const known = new Set(requirements.map(({ id }) => id));
-  const requirementIds = [
-    ...requirements.map(({ id }) => id),
-    ...trial.findings.map(({ requirement_id }) => requirement_id).filter((id) => !known.has(id)),
-  ];
-  const expectations = scenario?.expectations ?? [];
-  const expectationIds = [
-    ...expectations.map(({ id }) => id),
-    ...trial.reviews
-      .map(({ expectation_id }) => expectation_id)
-      .filter((id) => !expectations.some((expectation) => expectation.id === id)),
-  ];
-  return [
-    ...requirementIds.map((id): Check => {
-      const finding = trial.findings.find(({ requirement_id }) => requirement_id === id);
-      return {
-        id,
-        kind: 'Requirement',
-        description: requirements.find((requirement) => requirement.id === id)?.description ?? null,
-        verdict: finding === undefined ? 'pending' : verdicts[finding.verdict],
-        explanation: finding?.explanation ?? null,
-      };
-    }),
-    ...expectationIds.map((id): Check => {
-      const review = trial.reviews.find(({ expectation_id }) => expectation_id === id);
-      return {
-        id,
-        kind: 'Expectation',
-        description: expectations.find((expectation) => expectation.id === id)?.text ?? null,
-        verdict: review === undefined ? 'pending' : reviewVerdicts[review.grade],
-        explanation: review?.explanation ?? null,
-      };
-    }),
-  ];
 };
 
 export const trialDuration = (trial: ResultTrial) =>

@@ -5454,6 +5454,24 @@ export interface components {
                         /** @enum {string} */
                         verdict: "pass" | "fail" | "ungradable" | "error";
                         explanation: string;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
                     }[];
                     reviews: {
                         expectation_id: string;
@@ -5515,6 +5533,7 @@ export interface components {
                                 verdict: "passed" | "failed" | "ungradable";
                             }[];
                             trace_step_id?: number;
+                            repetitions?: number[];
                         };
                     }[];
                     facts?: {
@@ -8041,6 +8060,24 @@ export interface components {
                         /** @enum {string} */
                         verdict: "pass" | "fail" | "ungradable" | "error";
                         explanation: string;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
                     }[];
                     reviews: {
                         expectation_id: string;
@@ -8102,6 +8139,7 @@ export interface components {
                                 verdict: "passed" | "failed" | "ungradable";
                             }[];
                             trace_step_id?: number;
+                            repetitions?: number[];
                         };
                     }[];
                     facts?: {

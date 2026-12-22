@@ -1,6 +1,7 @@
 import type { EvalRequirement } from '@malm/eval-contracts';
 import type { GradingObservations } from '../../evidence/observations.schema.ts';
 import { createCheckFinding, type Comparison } from '../shared/create-check-finding.ts';
+import { attemptTrace } from '../shared/attempt-trace.ts';
 import { compareCallJsonFields } from '../shared/compare-json-fields.ts';
 import { compareCommandMatch } from './match-command.ts';
 
@@ -42,20 +43,22 @@ const exitCodeComparison = (requirement: CliRequirement, call: CliCall): Compari
   };
 };
 
-const outputComparison = (expectedOutput: string[], call: CliCall): Comparison => {
+const outputComparisons = (expectedOutput: string[], call: CliCall): Comparison[] => {
   const textOutput = call.text_output;
   if (!call.output_complete || textOutput === undefined || textOutput === null) {
-    return {
-      verdict: 'ungradable',
-      explanation: 'Complete CLI text output was not retained for this invocation.',
-      evidence: call.evidence,
-    };
+    return [
+      {
+        verdict: 'ungradable',
+        explanation: 'Complete CLI text output was not retained for this invocation.',
+        evidence: call.evidence,
+      },
+    ];
   }
-  return {
-    verdict: expectedOutput.every((text) => textOutput.includes(text)) ? 'pass' : 'fail',
-    explanation: `Expected output to contain ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}.`,
+  return expectedOutput.map((text) => ({
+    verdict: textOutput.includes(text) ? 'pass' : 'fail',
+    explanation: `Expected output to contain ${JSON.stringify(text)}.`,
     evidence: call.evidence,
-  };
+  }));
 };
 
 const gradeAttempt = (
@@ -76,9 +79,9 @@ const gradeAttempt = (
   }
   const expectedOutput = requirement.expect.output_contains;
   if (expectedOutput) {
-    comparisons.push(outputComparison(expectedOutput, call));
+    comparisons.push(...outputComparisons(expectedOutput, call));
   }
-  return createCheckFinding(
+  const finding = createCheckFinding(
     requirement.id,
     {
       command: call.command,
@@ -91,6 +94,7 @@ const gradeAttempt = (
     },
     comparisons,
   );
+  return { ...finding, ...attemptTrace(comparisons, call.shell_call_id) };
 };
 
 const isCallEvidenceComplete = (observations: GradingObservations) =>
@@ -145,6 +149,8 @@ export const checkCommandResult = (
         verdict: attempt.verdict,
         observation: attempt.observation,
         explanation: attempt.explanation,
+        assertions: attempt.assertions,
+        trace_call_id: attempt.trace_call_id,
       })),
       observed_commands:
         attempts.length === 0

@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodApp } from '../../../openapi/openapi.ts';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { ApiError, ObjectStoreError, objectChunkSchema } from '@malm/contracts';
+import { ApiError, ObjectStoreError, objectChunkSchema, parseJson } from '@malm/contracts';
 import {
   evaluationResultsArtifactSchema,
   evaluationTraceArtifactSchema,
@@ -17,6 +17,7 @@ import { publicExecutionCopyRowSchema } from './run-results.schema.ts';
 import type { Database } from '../../../database/connection.ts';
 import type { evaluationRoutes } from '../../definitions/routes.ts';
 import { requestTransferSignal } from '../../transfer.ts';
+import { withChecks } from './trial-checks.ts';
 import { readExecutionEvaluationId } from '../../executions/records.ts';
 import {
   readControllerExecutionCheckpoint,
@@ -93,19 +94,32 @@ const memberDocument = async ({ options, request, signal, target }: Read) => {
   if (!file) {
     throw notFound(document);
   }
+  const stored = async () => {
+    const stream = await options.store.readVerified(
+      { bucket: options.bucket, key: `${found.prefix}/objects/${file.sha256}`, ...file },
+      signal,
+    );
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(objectChunkSchema.parse(chunk)));
+    }
+    return Buffer.concat(chunks);
+  };
+  if (document.path !== 'results.json') {
+    return { etag: etagOf(file.sha256), body: stored };
+  }
+  const results = evaluationResultsArtifactSchema.parse(
+    parseJson((await stored()).toString('utf8')),
+  );
+  return builtDocument(withChecks(results, found.scenarios));
+};
+
+/** A body the API builds is tagged by its own bytes, so a change in how it is built is seen. */
+const builtDocument = (value: unknown) => {
+  const body = Buffer.from(JSON.stringify(value));
   return {
-    etag: etagOf(file.sha256),
-    body: async () => {
-      const stream = await options.store.readVerified(
-        { bucket: options.bucket, key: `${found.prefix}/objects/${file.sha256}`, ...file },
-        signal,
-      );
-      const chunks: Buffer[] = [];
-      for await (const chunk of stream) {
-        chunks.push(Buffer.from(objectChunkSchema.parse(chunk)));
-      }
-      return Buffer.concat(chunks);
-    },
+    etag: etagOf(createHash('sha256').update(body).digest('hex')),
+    body: () => Promise.resolve(body),
   };
 };
 
@@ -135,11 +149,7 @@ const publicDocument = async ({ options, signal, target }: Read) => {
         ? notFound(document)
         : error;
     });
-  const body = Buffer.from(JSON.stringify(value));
-  return {
-    etag: etagOf(createHash('sha256').update(body).digest('hex')),
-    body: () => Promise.resolve(body),
-  };
+  return builtDocument(value);
 };
 
 const route = (

@@ -9568,6 +9568,96 @@
                           "explanation": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "details": {
+                            "type": "object",
+                            "properties": {
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "evidence": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 2000
+                                  },
+                                  "truncated": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "truncated"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "attempt": {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "total": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "total"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "assertions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "description": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "verdict": {
+                                      "type": "string",
+                                      "enum": [
+                                        "passed",
+                                        "failed",
+                                        "ungradable"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "description",
+                                    "verdict"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "trace_step_id": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "repetitions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              }
+                            },
+                            "required": [
+                              "assertions"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -9813,7 +9903,8 @@
                             "properties": {
                               "command": {
                                 "type": "string",
-                                "minLength": 1
+                                "minLength": 1,
+                                "maxLength": 2000
                               },
                               "evidence": {
                                 "type": "object",
@@ -9859,7 +9950,8 @@
                                   "properties": {
                                     "description": {
                                       "type": "string",
-                                      "minLength": 1
+                                      "minLength": 1,
+                                      "maxLength": 2000
                                     },
                                     "verdict": {
                                       "type": "string",
@@ -9881,6 +9973,14 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "repetitions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
                               }
                             },
                             "required": [
@@ -21004,6 +21104,96 @@
                           "explanation": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "details": {
+                            "type": "object",
+                            "properties": {
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "evidence": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 2000
+                                  },
+                                  "truncated": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "truncated"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "attempt": {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "total": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "total"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "assertions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "description": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "verdict": {
+                                      "type": "string",
+                                      "enum": [
+                                        "passed",
+                                        "failed",
+                                        "ungradable"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "description",
+                                    "verdict"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "trace_step_id": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "repetitions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              }
+                            },
+                            "required": [
+                              "assertions"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -21249,7 +21439,8 @@
                             "properties": {
                               "command": {
                                 "type": "string",
-                                "minLength": 1
+                                "minLength": 1,
+                                "maxLength": 2000
                               },
                               "evidence": {
                                 "type": "object",
@@ -21295,7 +21486,8 @@
                                   "properties": {
                                     "description": {
                                       "type": "string",
-                                      "minLength": 1
+                                      "minLength": 1,
+                                      "maxLength": 2000
                                     },
                                     "verdict": {
                                       "type": "string",
@@ -21317,6 +21509,14 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "repetitions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
                               }
                             },
                             "required": [
