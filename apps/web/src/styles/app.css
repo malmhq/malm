@@ -42,6 +42,6 @@
 }
 
 /* The lighter fill in dark mode. A plain class: `dark:bg-muted-hover` is never built from the precompiled styles. */
-.dark .dark-raised {
+.dark .dark-raised:not(button:hover) {
   background-color: var(--muted-hover);
 }
