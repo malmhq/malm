@@ -110,7 +110,7 @@ const shapeRun = async (
     for (const [index, trialId] of run.trialIds.entries()) {
       await admin.execute(sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{outcome}',
           jsonb_build_object('manifest_sha256',checkpoint->>'sha256','trial_id',trial_id,'attempt',attempt,
-            'grade_sha256',null,'verdict',${index < passed ? 'passed' : 'failed'}::text))
+            'grade_sha256',repeat('a', 64),'verdict',${index < passed ? 'passed' : 'failed'}::text))
         WHERE execution_id=${id} AND trial_id=${trialId}`);
     }
   }
