@@ -45,6 +45,8 @@ import {
   organizationApiKeyRoutes,
   type OrganizationApiKeys,
 } from './auth/built-in/api-key-routes.ts';
+import { organizationLogoRoutes } from './auth/built-in/logo-routes.ts';
+import type { OrganizationLogos } from './auth/built-in/logo-store.ts';
 
 type ServerOptions = {
   pool: Database;
@@ -87,6 +89,8 @@ type ServerOptions = {
   };
   /** Built-in organization API-key management. */
   builtInApiKeys: OrganizationApiKeys;
+  /** Where each organization's logo key is kept; the logo routes need it and `storage`. */
+  organizationLogos?: OrganizationLogos;
   minimumCliVersion?: string;
   /** Sandbox providers this server does not offer; none when unset. */
   refusedSandboxProviders?: SandboxProvider[];
@@ -115,6 +119,14 @@ const storageRoutes = (
     return;
   }
   const { withTenant, traceparent } = routes;
+  if (options.organizationLogos) {
+    organizationLogoRoutes(publicApi, {
+      withTenant,
+      logos: options.organizationLogos,
+      ...storage,
+      principalOf: (request) => routes.principals.get(request),
+    });
+  }
   inputRoutes(publicApi, withTenant, storage);
   resultRoutes(publicApi, withTenant, storage);
   publicationRoutes(publicApi, { withTenant, ...storage });

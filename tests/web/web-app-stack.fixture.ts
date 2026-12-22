@@ -72,6 +72,12 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
       response.pipe(to);
     },
   );
+  // The API closes early on a body over its limit; the rest of that body then has nowhere to go.
+  upstream.on('error', () => {
+    if (!to.headersSent) {
+      to.destroy();
+    }
+  });
   from.pipe(upstream);
 };
 
@@ -179,6 +185,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       list: builtInAuth.listOrganizationApiKeys,
       revoke: builtInAuth.revokeOrganizationApiKey,
     },
+    organizationLogos: builtInAuth.organizationLogos,
     builtInCli: {
       verify: builtInAuth.verifyCliAccessToken,
       userIdentity: builtInAuth.cliIdentity,
@@ -324,6 +331,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       return run;
     },
     createInvitation,
+    objectKeys: s3.keys,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
     /** Mail the API sent, in order. */

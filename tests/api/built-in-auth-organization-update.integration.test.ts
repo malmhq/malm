@@ -22,6 +22,14 @@ test.skipIf(!dbUrl)(
       `Rename ${suffix}`,
       `rename-${suffix}`,
     );
+    // The server-side create the operator uses, which runs the same hook as the HTTP route.
+    for (const extra of [{ logo: 'organization-logos/chosen' }, { metadata: { plan: 'free' } }]) {
+      await expect(
+        builtInAuth.auth.api.createOrganization({
+          body: { name: 'Sneaky', slug: `sneaky-${suffix}`, userId: owner.user.id, ...extra },
+        }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    }
     const join = async (role: 'admin' | 'member') => {
       const person = await signUp(`rename-${role}`);
       await builtInAuth.auth.api.addMember({

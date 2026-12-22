@@ -81,6 +81,7 @@ const servers = await buildServers({
     list: builtInAuth.listOrganizationApiKeys,
     revoke: builtInAuth.revokeOrganizationApiKey,
   },
+  organizationLogos: builtInAuth.organizationLogos,
   builtInCli: {
     verify: builtInAuth.verifyCliAccessToken,
     userIdentity: builtInAuth.cliIdentity,
