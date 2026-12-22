@@ -12,8 +12,8 @@ const TraceRoute = () => {
     orgId: organizationId,
     executionId: execution,
   });
-  const agent = results.execution.trials.find((item) => item.trial_id === trial)?.coding_agent;
-  if (agent === undefined) {
+  const current = results.execution.trials.find((item) => item.trial_id === trial);
+  if (current === undefined) {
     return null;
   }
   return (
@@ -21,7 +21,8 @@ const TraceRoute = () => {
       organizationId={organizationId}
       executionId={execution}
       trialId={trial}
-      agent={agent}
+      agent={current.coding_agent}
+      trialNumber={current.repetition}
     />
   );
 };

@@ -29,6 +29,6 @@ test.skipIf(!dbUrl)("a finished trial's trace tab shows its trace", async () => 
   await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${trialId}/trace`);
   await expect.poll(() => page.getByText('I will inspect the inventory.').count()).toBe(1);
   expect(await page.getByText('inventory list').count()).toBeGreaterThan(0);
-  // The first tool step is the current one and shows its response.
+  // The last tool step with a response is the current one and shows it.
   await expect.poll(() => page.getByText('item-a').count()).toBe(1);
 });

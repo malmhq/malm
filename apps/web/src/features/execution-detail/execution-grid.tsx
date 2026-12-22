@@ -1,10 +1,10 @@
-import { InputGroup, InputGroupAddon, InputGroupInput, StatusMark } from '@malmhq/design-system';
-import { MagnifyingGlassIcon } from '@phosphor-icons/react';
+import { StatusMark } from '@malmhq/design-system';
 import { Link } from '@tanstack/react-router';
 import type { ChangeEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
+import { SearchInput } from '#/components/ui/search-input';
 
 import type { Grid } from '#/features/execution-detail/grid';
 
@@ -83,17 +83,7 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
   );
   return (
     <section className="flex flex-col gap-6">
-      <InputGroup>
-        <InputGroupAddon>
-          <MagnifyingGlassIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label="Search scenarios"
-          onChange={change}
-          placeholder="Search scenarios"
-          value={search}
-        />
-      </InputGroup>
+      <SearchInput label="Search scenarios" onChange={change} value={search} />
       <div className="flex flex-col gap-1 max-md:gap-6 md:overflow-x-auto">
         <GridHeader columns={grid.columns} />
         {rows.map(({ scenario, cells }) => (

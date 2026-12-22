@@ -1,3 +1,19 @@
+import type { components } from '#/lib/api-schema.gen';
+
+type Config = components['schemas']['execution']['config_snapshot'];
+
+const leadingV = /^v/u;
+
+/** The tested version without a leading "v", when the source pins one. */
+export const sourceVersion = ({ source }: Config) =>
+  source !== undefined && 'version' in source ? source.version.replace(leadingV, '') : undefined;
+
+/** The evaluation's name followed by the tested version, as the titles show it. */
+export const evaluationTitle = (config: Config) => {
+  const version = sourceVersion(config);
+  return version === undefined ? config.name : `${config.name} ${version}`;
+};
+
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
     month: 'short',

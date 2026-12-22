@@ -25,7 +25,10 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   const member = await stack.createMember();
   const run = await stack.createFinishedExecution(member.organizationId);
   const page = await stack.signedInPage(browser, member.email);
+  // The seeded run is old, outside the default past 7 days.
   await page.goto(`${appOrigin}/executions`);
+  await page.getByText('No executions match these filters.').waitFor();
+  await page.getByRole('link', { name: 'Clear filters' }).click();
   const row = page.getByRole('link', { name: /Inventory MCP/ });
   await expect.poll(() => row.count()).toBe(1);
   expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);

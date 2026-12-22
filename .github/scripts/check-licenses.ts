@@ -70,10 +70,10 @@ const exceptions = new Map<string, string>([
     `${source}:nodemailer@10.6.7`,
     'Maintainer decision, pull request #592: MIT-0 is MIT without the attribution notice; Nodemailer sends the optional invitation email.',
   ]),
-  [
-    'pnpm workspace:@fontsource-variable/geist-mono@5.3.1',
-    'Owner decision, 21 Dec 2026: OFL-1.1 font, bundled unmodified in the web app.',
-  ],
+  ...['geist-mono@5.3.1', 'inter@5.3.2'].map((font): [string, string] => [
+    `pnpm workspace:@fontsource-variable/${font}`,
+    'Owner decision, 22 Dec 2026: OFL-1.1 font, bundled unmodified in the web app.',
+  ]),
 ]);
 
 const isAllowed = (expression: string): boolean => {
