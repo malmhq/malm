@@ -57,18 +57,11 @@ const ExpectationsCanvasNode = ({ data }: NodeProps<CanvasNode>) =>
   ) : null;
 
 const RegionNode = () => (
-  <div className="size-full rounded-md bg-muted/50">
+  <div className="size-full rounded-md bg-muted/50 dark:bg-muted">
     <span className="absolute top-3 left-4 text-xs leading-4 font-medium text-muted-foreground">
       Every trial
     </span>
   </div>
-);
-
-/** An empty cell of the grid, there so that the edges run through it. */
-const SpacerNode = () => (
-  <Connected>
-    <div className="h-px w-72" />
-  </Connected>
 );
 
 const nodeTypes = {
@@ -76,7 +69,6 @@ const nodeTypes = {
   requirement: RequirementCanvasNode,
   expectations: ExpectationsCanvasNode,
   region: RegionNode,
-  spacer: SpacerNode,
 };
 
 const ZoomControls = ({ extra, className }: { extra?: ReactNode; className: string }) => {

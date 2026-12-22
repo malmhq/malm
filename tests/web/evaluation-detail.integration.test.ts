@@ -95,6 +95,11 @@ test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', asy
   await page.getByText('List the items in stock.').waitFor();
   expect(await page.getByText('Gives the list of items.').count()).toBe(1);
 
+  // Every line on the canvas ends on a node, also across the empty step column.
+  const edges = await page.locator('.react-flow__edge').all();
+  const edgeIds = await Promise.all(edges.map((edge) => edge.getAttribute('data-id')));
+  expect(edgeIds.toSorted()).toStrictEqual(['bottom:1>top:2', 'top:0>bottom:1', 'top:0>top:2']);
+
   // A long value is cut short on the canvas and shown whole in a dialog.
   await page.getByRole('button', { name: 'Show the full output value' }).click();
   expect(await page.getByRole('dialog').getByText('Rotate them every 90 days.').count()).toBe(1);

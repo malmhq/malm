@@ -1,17 +1,11 @@
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@malmhq/design-system';
+import { Button } from '@malmhq/design-system';
 import { CornersInIcon, CornersOutIcon, XIcon } from '@phosphor-icons/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import { ExecutionStatus } from '#/components/executions/execution-status';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { FilledSelect } from '#/components/ui/filled-select';
 import { ScenarioCanvas } from '#/features/evaluation-detail/canvas/scenario-canvas';
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
 import type { ScenarioStatuses } from '#/features/evaluation-detail/scenario-statuses';
@@ -27,25 +21,15 @@ const ScenarioSelect = ({
   onChange: (id: string) => void;
   className: string;
 }) => {
-  const change = useCallback(
-    (id: string | null) => {
-      onChange(String(id));
-    },
-    [onChange],
-  );
+  const options = useMemo(() => scenarios.map(({ id }) => ({ value: id, label: id })), [scenarios]);
   return (
-    <Select onValueChange={change} value={value}>
-      <SelectTrigger aria-label="Scenario" className={className} size="sm">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {scenarios.map((scenario) => (
-          <SelectItem key={scenario.id} value={scenario.id}>
-            {scenario.id}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <FilledSelect
+      ariaLabel="Scenario"
+      className={className}
+      onValueChange={onChange}
+      options={options}
+      value={value}
+    />
   );
 };
 
