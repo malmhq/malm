@@ -101,6 +101,7 @@
   --radius-inset: 10px;
   --leading-price: normal;
   --color-sheet-handle: oklch(60% 0 0 / 40%);
+  --tracking-tight: -0.15px;
 }
 
 @theme {
