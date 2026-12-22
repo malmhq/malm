@@ -1,5 +1,5 @@
 import { Button } from '@malmhq/design-system';
-import { KeyIcon } from '@phosphor-icons/react';
+import { ClockIcon, KeyIcon } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
@@ -31,32 +31,91 @@ const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
   ];
 };
 
-const connectedDate = (iso: string) =>
+const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => (
-  <span className="flex flex-wrap gap-1.5">
-    <HeaderChip
-      className="bg-background"
-      icon={
-        <span aria-hidden className="flex size-3.5 items-center justify-center">
-          <span className="size-2 rounded-full bg-status-success-icon" />
-        </span>
-      }
-    >
-      Connected {connectedDate(secret.updated_at)}
+const MethodChip = ({ provider, secret }: { provider: Provider; secret: Secret }) =>
+  secret.use === 'plan' && provider.plan !== undefined ? (
+    <HeaderChip className="bg-background" icon={provider.plan.icon}>
+      {provider.plan.label}
     </HeaderChip>
-    {secret.use === 'plan' && provider.plan !== undefined ? (
-      <HeaderChip className="bg-background" icon={provider.plan.icon}>
-        {provider.plan.label}
-      </HeaderChip>
-    ) : (
-      <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
-        API key
-      </HeaderChip>
-    )}
-  </span>
+  ) : (
+    <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
+      API key
+    </HeaderChip>
+  );
+
+const hasPassed = (iso: string) => Date.parse(iso) <= Date.now();
+
+const ExpiryChip = ({ label, date }: { label: string; date: string }) => (
+  <HeaderChip className="bg-background" icon={<ClockIcon aria-hidden />}>
+    {label} {shortDate(date)}
+  </HeaderChip>
 );
+
+const ConnectedChip = ({ date }: { date: string }) => (
+  <HeaderChip
+    className="bg-background"
+    icon={
+      <span aria-hidden className="flex size-3.5 items-center justify-center">
+        <span className="size-2 rounded-full bg-status-success-icon" />
+      </span>
+    }
+  >
+    Connected {shortDate(date)}
+  </HeaderChip>
+);
+
+/** A login past its expiry shows that in place of when it was connected. */
+const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => {
+  const { expires_at: expiresAt } = secret;
+  if (expiresAt !== undefined && hasPassed(expiresAt)) {
+    return (
+      <span className="flex flex-wrap gap-1.5">
+        <ExpiryChip label="Login expired" date={expiresAt} />
+        <MethodChip provider={provider} secret={secret} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      <ConnectedChip date={secret.updated_at} />
+      <MethodChip provider={provider} secret={secret} />
+      {expiresAt === undefined ? null : <ExpiryChip label="Login expires" date={expiresAt} />}
+    </span>
+  );
+};
+
+const RowAction = ({
+  connected,
+  expired,
+  onConnect,
+  onReconnect,
+  onDisconnect,
+}: {
+  connected: boolean;
+  expired: boolean;
+  onConnect: () => void;
+  onReconnect: () => void;
+  onDisconnect: () => void;
+}) => {
+  if (!connected) {
+    return (
+      <Button size="sm" onClick={onConnect}>
+        Connect
+      </Button>
+    );
+  }
+  return expired ? (
+    <Button size="sm" onClick={onReconnect}>
+      Reconnect
+    </Button>
+  ) : (
+    <Button variant="surface" size="sm" onClick={onDisconnect}>
+      Disconnect
+    </Button>
+  );
+};
 
 const ProviderRow = ({
   provider,
@@ -68,16 +127,21 @@ const ProviderRow = ({
   provider: Provider;
   secrets: Secret[];
   canManage: boolean;
-  onConnect: (provider: Provider) => void;
+  onConnect: (connecting: { provider: Provider; reconnect: boolean }) => void;
   onDisconnect: (provider: Provider) => void;
 }) => {
   const [secret] = credentialsOf(provider, secrets);
   const connect = useCallback(() => {
-    onConnect(provider);
+    onConnect({ provider, reconnect: false });
+  }, [onConnect, provider]);
+  const reconnect = useCallback(() => {
+    onConnect({ provider, reconnect: true });
   }, [onConnect, provider]);
   const disconnect = useCallback(() => {
     onDisconnect(provider);
   }, [onDisconnect, provider]);
+  // Only a sign-in made here records an expiry, so only such a login is renewed here.
+  const expired = secret?.expires_at !== undefined && hasPassed(secret.expires_at);
   return (
     <SettingsItemRow
       title={provider.name}
@@ -88,15 +152,14 @@ const ProviderRow = ({
         </span>
       }
     >
-      {canManage && secret === undefined ? (
-        <Button size="sm" onClick={connect}>
-          Connect
-        </Button>
-      ) : null}
-      {canManage && secret !== undefined ? (
-        <Button variant="surface" size="sm" onClick={disconnect}>
-          Disconnect
-        </Button>
+      {canManage ? (
+        <RowAction
+          connected={secret !== undefined}
+          expired={expired}
+          onConnect={connect}
+          onReconnect={reconnect}
+          onDisconnect={disconnect}
+        />
       ) : null}
     </SettingsItemRow>
   );
@@ -179,10 +242,10 @@ export const AiProvidersTab = () => {
   });
   const list = useQuery(
     api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-      params: { path: { orgId: organizationId } },
+      params: { path: { orgId: organizationId }, query: { include: 'expires_at' } },
     }),
   );
-  const [connecting, setConnecting] = useState<Provider>();
+  const [connecting, setConnecting] = useState<{ provider: Provider; reconnect: boolean }>();
   const closeConnect = useCallback(() => {
     setConnecting(undefined);
   }, []);
@@ -214,9 +277,7 @@ export const AiProvidersTab = () => {
           {disconnect.error.message}
         </p>
       )}
-      {connecting === undefined ? null : (
-        <ConnectDialog provider={connecting} onClose={closeConnect} />
-      )}
+      {connecting === undefined ? null : <ConnectDialog {...connecting} onClose={closeConnect} />}
       <ConfirmDialog {...disconnect.dialog} />
     </SettingsGroup>
   );

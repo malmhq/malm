@@ -15,6 +15,8 @@ export interface Provider {
   name: string;
   logo: ReactNode;
   keyPage: { label: string; href: string };
+  /** Its plan can be signed in to here, so Connect first asks which to use. */
+  signIn?: { label: string; title: string; planNote: string; keyNote: string };
   /** A login the CLI saves; `secret` is the name of its `plan` secret. */
   plan?: { secret: string; label: string; icon: ReactNode };
 }
@@ -49,6 +51,12 @@ export const providers: Provider[] = [
     name: 'OpenCode Go',
     logo: openCodeLogo,
     keyPage: { label: 'opencode.ai', href: 'https://opencode.ai' },
+    signIn: {
+      label: 'OpenCode Go',
+      title: 'Sign in with OpenCode',
+      planNote: 'Sign in. No API bill.',
+      keyNote: 'Uses your Go plan.',
+    },
     plan: {
       secret: 'opencode-go-plan',
       label: 'OpenCode Go',

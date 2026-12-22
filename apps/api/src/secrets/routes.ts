@@ -4,6 +4,7 @@ import type { Transaction } from '../database/connection.ts';
 import {
   ApiError,
   secretCreateSchema,
+  secretListQuerySchema,
   secretListSchema,
   secretMetadataSchema,
   secretOAuthStartReceiptSchema,
@@ -14,10 +15,12 @@ import {
 } from '@malm/contracts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
-import { createSecret, changeSecret, readSecret, listSecrets, secretMetadata } from './service.ts';
+import { createSecret, changeSecret, readSecret, secretMetadata } from './service.ts';
+import { listSecrets } from './list.ts';
 import { secretOAuth } from './oauth.ts';
 import type { OAuthActor } from './oauth-consent.ts';
 import { secretChanged } from './oauth-errors.ts';
+import { opencodeGoSignInRoutes } from './opencode-go-sign-in-routes.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type SecretRouteOptions = {
@@ -132,9 +135,16 @@ export const secretRoutes = (
     root,
     {
       config: { access: 'organization' },
-      schema: { summary: 'List secrets.', response: { 200: secretListSchema } },
+      schema: {
+        summary: 'List secrets.',
+        querystring: secretListQuerySchema,
+        response: { 200: secretListSchema },
+      },
     },
-    (request) => tenant(request, (db, org) => listSecrets(db, org.id)),
+    (request) =>
+      tenant(request, (db, org) =>
+        listSecrets(db, org.id, secretListQuerySchema.parse(request.query).include),
+      ),
   );
   api.get(
     `${root}/:secretId`,
@@ -168,5 +178,6 @@ export const secretRoutes = (
     },
   );
   changeRoutes(api, tenant, requireCipher);
+  opencodeGoSignInRoutes(api, tenant, { cipher, actor });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

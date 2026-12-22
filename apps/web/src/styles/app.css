@@ -102,6 +102,8 @@
   --leading-price: normal;
   --color-sheet-handle: oklch(60% 0 0 / 40%);
   --tracking-tight: -0.15px;
+  --tracking-code: 2px;
+  --leading-code: normal;
 }
 
 @theme {

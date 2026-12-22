@@ -113,7 +113,23 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   checked_at: z.iso.datetime().nullable(),
   /** When the current value was saved; authorization checks and token refreshes leave it. */
   updated_at: z.iso.datetime(),
+  /** When a saved login stops working; absent when the server does not know. */
+  expires_at: z.iso.datetime().optional(),
 });
+/** A started OpenCode Go sign-in: what the person needs to approve it on OpenCode's own page. */
+export const opencodeGoSignInSchema = z.strictObject({
+  id: resourceIdSchema,
+  user_code: z.string().min(1).max(64),
+  verification_uri: z.url({ protocol: /^https$/u, hostname: /^opencode\.ai$/u }),
+  expires_at: z.iso.datetime(),
+  interval_seconds: z.number().int().positive(),
+});
+/** Where a sign-in stands; `interval_seconds` is how long to wait before asking again. */
+export const opencodeGoSignInStatusSchema = z.strictObject({
+  status: z.enum(['pending', 'approved', 'denied', 'expired']),
+  interval_seconds: z.number().int().positive(),
+});
+export const opencodeGoSignInParamsSchema = z.object({ signInId: resourceIdSchema });
 /**
  * Create-secret request body. `value` is the secret's one value: required for a
  * static secret, and the OAuth client secret when the client authenticates. It
@@ -139,6 +155,8 @@ export const secretListSchema = z.strictObject({
   items: z.array(secretMetadataSchema).max(64),
   next_cursor: z.string().nullable(),
 });
+/** Optional secret fields the list adds only when asked, so older clients can still parse it. */
+export const secretListQuerySchema = z.object({ include: z.literal('expires_at').optional() });
 /** Route parameter naming the secret for secret endpoints. */
 export const secretParamsSchema = z.object({ secretId: resourceIdSchema });
 /** Environment variables delivered to a run, keyed by shell-safe names. */
