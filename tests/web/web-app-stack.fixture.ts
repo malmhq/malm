@@ -356,9 +356,11 @@ export const startWebAppStack = async ({
         state?: 'done' | 'queued' | 'running' | 'settled';
         /** Verdicts for the trials: this many passed, the rest failed. */
         passed?: number;
+        /** Saved facts per trial, in `trialIds` order, over the fixture's own. */
+        facts?: Partial<Record<'turns' | 'actions' | 'cost_usd' | 'duration_ms', number>>[];
       },
     ) => {
-      const { state, passed, ...seed } = options ?? {};
+      const { state, passed, facts = [], ...seed } = options ?? {};
       const run = await createFinishedExecution({
         admin,
         controller,
@@ -368,6 +370,10 @@ export const startWebAppStack = async ({
         ...seed,
       });
       await shapeExecution(admin, { orgId, run, state, passed });
+      for (const [index, own] of facts.entries()) {
+        await admin.execute(sql`UPDATE malm.attempts SET facts=facts||${JSON.stringify(own)}::jsonb
+          WHERE execution_id=${run.executionId}::uuid AND trial_id=${run.trialIds[index]}`);
+      }
       return run;
     },
     createInvitation,
