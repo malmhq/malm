@@ -1,117 +1,86 @@
-import {
-  Button,
-  CodeBlock,
-  MarkdownRenderer,
-  Timeline,
-  TimelineEntry,
-} from '@malmhq/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
-import {
-  ArrowClockwiseIcon,
-  CaretDownIcon,
-  CaretUpIcon,
-  ChatTextIcon,
-  RobotIcon,
-  TreeStructureIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
-import { useCallback, useMemo, useState } from 'react';
+import { ChatTextIcon, TreeStructureIcon } from '@phosphor-icons/react';
+import { useCallback, useMemo } from 'react';
 
+import { AgentIcons } from '#/components/agent-icons';
 import { PageLoading } from '#/components/page-container';
-import { errorMessage } from '#/lib/error-message';
 import type { components } from '#/lib/api-schema.gen';
-import { formatTime } from '#/lib/format';
+
+import type { Entry } from '#/features/trial-trace/trace-steps';
+import { Steps, TraceError } from '#/features/trial-trace/trace-steps';
 
 type Trace = components['schemas']['executionTraceResponse'];
 type Step = Trace['steps'][number];
 type Text = NonNullable<Step['message']>;
+type CodingAgent =
+  components['schemas']['executionResultsResponse']['execution']['trials'][number]['coding_agent'];
 
-const sourceLabels: Record<string, string> = { user: 'User prompt', agent: 'Agent' };
+const sourceLabels: Record<string, string> = {
+  user: 'User prompt',
+  agent: 'Agent',
+};
 
-const TextBlock = ({ text }: { text: Text }) => (
-  <>
-    {text.kind === 'markdown' ? (
-      <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
-    ) : (
-      <CodeBlock code={text.value} language="text" appearance="surface" />
-    )}
-    {text.truncated ? <p className="text-muted-foreground text-xs">Truncated</p> : null}
-  </>
-);
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
 
-const timestamp = (step: Step) =>
-  step.timestamp === undefined ? {} : { timestamp: formatTime(step.timestamp) };
-
-const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step: Step }) => {
-  const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => {
-    setOpen((value) => !value);
-  }, []);
-  // One block per call: output values can repeat, so they have no stable key of their own.
-  const response = useMemo<Text | undefined>(() => {
-    const contents = call.outputs.flatMap((output) =>
-      output.content === null ? [] : [output.content],
-    );
-    return (
-      contents[0] && {
-        kind: contents[0].kind,
-        value: contents.map((content) => content.value).join('\n\n'),
-        truncated: contents.some((content) => content.truncated),
-      }
-    );
-  }, [call.outputs]);
+const toolResponse = (call: Step['tool_calls'][number]): Text | undefined => {
+  const contents = call.outputs.flatMap((output) =>
+    output.content === null ? [] : [output.content],
+  );
   return (
-    <TimelineEntry
-      label={call.label}
-      icon={<TreeStructureIcon aria-hidden className="text-muted-foreground size-4" />}
-      {...timestamp(step)}
-    >
-      <div className="flex flex-col items-start gap-2">
-        <TextBlock text={call.input} />
-        {response === undefined ? null : (
-          <Button variant="ghost" size="sm" onClick={toggle} aria-expanded={open}>
-            {open ? 'Hide response' : 'Show response'}
-            {open ? <CaretUpIcon aria-hidden /> : <CaretDownIcon aria-hidden />}
-          </Button>
-        )}
-        {open && response !== undefined ? <TextBlock text={response} /> : null}
-      </div>
-    </TimelineEntry>
+    contents[0] && {
+      kind: 'plain',
+      value: contents.map((content) => content.value).join('\n\n'),
+      truncated: contents.some((content) => content.truncated),
+    }
   );
 };
 
-const StepEntries = ({ step }: { step: Step }) => (
-  <>
-    {step.message === null ? null : (
-      <TimelineEntry
-        label={sourceLabels[step.source] ?? step.source}
-        icon={
-          step.source === 'user' ? (
-            <ChatTextIcon aria-hidden className="text-muted-foreground size-4" />
-          ) : (
-            <RobotIcon aria-hidden className="text-muted-foreground size-4" />
-          )
-        }
-        {...timestamp(step)}
-      >
-        <TextBlock text={step.message} />
-      </TimelineEntry>
-    )}
-    {step.tool_calls.map((call) => (
-      <ToolCallEntry key={`${step.step_id}-${call.id ?? call.name}`} call={call} step={step} />
-    ))}
-  </>
-);
+const entriesOf = (steps: Step[], kinds: CodingAgent[]): Entry[] =>
+  steps.flatMap((step) => {
+    const time = step.timestamp === undefined ? undefined : clock(step.timestamp);
+    const message: Entry[] =
+      step.message === null
+        ? []
+        : [
+            {
+              key: `${step.step_id}-message`,
+              time,
+              icon:
+                step.source === 'user' ? (
+                  <ChatTextIcon aria-hidden className="size-4" />
+                ) : (
+                  <AgentIcons decorative kinds={kinds} />
+                ),
+              title: sourceLabels[step.source] ?? step.source,
+              body: step.message,
+            },
+          ];
+    const calls = step.tool_calls.map((call): Entry => {
+      const response = toolResponse(call);
+      return {
+        key: `${step.step_id}-${call.id ?? call.name}`,
+        time,
+        icon: <TreeStructureIcon aria-hidden className="size-4" />,
+        title: <span className="font-mono">{call.label}</span>,
+        ...(response === undefined
+          ? {}
+          : { response, summary: response.value.split('\n')[0] ?? '' }),
+      };
+    });
+    return [...message, ...calls];
+  });
 
 export const TrialTrace = ({
   organizationId,
   executionId,
   trialId,
+  codingAgent,
 }: {
   organizationId: string;
   executionId: string;
   trialId: string;
+  codingAgent: CodingAgent;
 }) => {
   const { api } = useRouteContext({ from: '/_authenticated' });
   const trace = useQuery(
@@ -125,27 +94,14 @@ export const TrialTrace = ({
     void refetch();
   }, [refetch]);
 
+  const steps = trace.data?.steps;
+  const entries = useMemo(() => entriesOf(steps ?? [], [codingAgent]), [steps, codingAgent]);
+
   if (trace.isPending) {
     return <PageLoading />;
   }
   if (trace.isError) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-8 text-center">
-        <WarningCircleIcon aria-hidden className="text-muted-foreground size-6" />
-        <p className="text-sm font-medium">Trace didn&apos;t load</p>
-        <p className="text-muted-foreground text-sm">{errorMessage(trace.error)}</p>
-        <Button variant="secondary" size="sm" onClick={retry}>
-          <ArrowClockwiseIcon aria-hidden />
-          Try again
-        </Button>
-      </div>
-    );
+    return <TraceError onRetry={retry} />;
   }
-  return (
-    <Timeline label="Trace" entriesLabel="Steps">
-      {trace.data.steps.map((step) => (
-        <StepEntries key={step.step_id} step={step} />
-      ))}
-    </Timeline>
-  );
+  return <Steps entries={entries} />;
 };
