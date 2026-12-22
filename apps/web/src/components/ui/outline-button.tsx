@@ -6,7 +6,7 @@ export const OutlineButton = ({ className, ...props }: ComponentProps<'button'>)
   <button
     className={buttonVariants({
       variant: 'outline',
-      class: `dark:bg-muted-hover dark:border-input ${className ?? ''}`,
+      class: `dark-raised dark:border-input ${className ?? ''}`,
     })}
     type="button"
     {...props}

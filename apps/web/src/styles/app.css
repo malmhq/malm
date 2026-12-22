@@ -40,3 +40,8 @@
   --text-code: 32px;
   --text-code--line-height: 48px;
 }
+
+/* The lighter fill in dark mode. A plain class: `dark:bg-muted-hover` is never built from the precompiled styles. */
+.dark .dark-raised {
+  background-color: var(--muted-hover);
+}
