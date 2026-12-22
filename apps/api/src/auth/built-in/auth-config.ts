@@ -113,7 +113,17 @@ const organizationPlugin = (
       session: { fields: { activeOrganizationId: 'active_organization_id' } },
     },
     organizationHooks: {
-      beforeCreateOrganization: ({ organization: draft }: { organization: { name?: string } }) => {
+      beforeCreateOrganization: ({
+        organization: draft,
+      }: {
+        organization: { name?: string; logo?: unknown; metadata?: unknown };
+      }) => {
+        // Only the server writes the logo, and nothing here uses metadata.
+        if (draft.logo !== undefined || draft.metadata !== undefined) {
+          throw new APIError('BAD_REQUEST', {
+            message: 'An organization is created without a logo or metadata.',
+          });
+        }
         assertOrganizationName(draft.name ?? '');
         return Promise.resolve();
       },
