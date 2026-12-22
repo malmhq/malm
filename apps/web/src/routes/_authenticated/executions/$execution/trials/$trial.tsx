@@ -40,9 +40,7 @@ export const Route = createFileRoute('/_authenticated/executions/$execution/tria
       executionId: params.execution,
     }),
   errorComponent: () => (
-    <div className="p-8 text-sm text-muted-foreground">
-      This trial could not be loaded. Check the link and that your organization is selected.
-    </div>
+    <div className="p-8 text-sm text-muted-foreground">This trial could not be loaded.</div>
   ),
   component: TrialLayout,
 });
