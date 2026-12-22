@@ -34,3 +34,8 @@
 @theme {
   --radius-value-pill: 3px;
 }
+
+@theme {
+  --text-code: 32px;
+  --text-code--line-height: 48px;
+}

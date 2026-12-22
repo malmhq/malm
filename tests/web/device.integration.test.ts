@@ -75,7 +75,9 @@ test.skipIf(!dbUrl)(
     await page.goto(`${appOrigin}${redirect}`);
     await page.getByRole('heading', { name: 'Authorize Malm CLI' }).waitFor();
     await expect.poll(() => page.getByText(member.email).count()).toBe(1);
-    await expect.poll(() => page.getByText('It lasts 30 minutes.').count()).toBe(1);
+    await expect
+      .poll(() => page.getByText('Check that this code matches the one in your terminal.').count())
+      .toBe(1);
 
     await page.getByRole('button', { name: 'Approve' }).click();
     await page.getByRole('heading', { name: 'CLI authorized' }).waitFor();
