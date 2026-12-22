@@ -84,7 +84,11 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
           VALUES (${execution}::uuid,${request}::uuid,${trial.trial_id},${org}::uuid,1,'review',
             ${state},uuidv7(),'{"key":"k","sha256":"x","bytes":1}')
           ON CONFLICT (execution_id,request_id,trial_id) DO UPDATE SET state=EXCLUDED.state`);
-      return Object.assign(end, { review });
+      const cancel = () =>
+        suite.admin.execute(sql`UPDATE malm.executions SET cancel_requested_at=clock_timestamp(),
+          cancel_requested_by_kind='api-key',cancel_requested_by_id='key_test'
+          WHERE id=${execution}::uuid`);
+      return Object.assign(end, { review, cancel });
     };
     const end = await start(1);
 
@@ -166,6 +170,19 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
     await running.review('requested');
     expect(await key.pass()).toBe(false);
     await running.review(done.state);
+    expect(await key.pass()).toBe(true);
+    await key.close();
+  });
+
+  test('goes once a cancelled execution only has a queued review left', async () => {
+    const key = await setup(770);
+    const running = await key.start(2);
+    await key.end('completed');
+    await key.disconnect();
+    await running.review('queued');
+    await running('completed');
+    expect(await key.pass()).toBe(false);
+    await running.cancel();
     expect(await key.pass()).toBe(true);
     await key.close();
   });

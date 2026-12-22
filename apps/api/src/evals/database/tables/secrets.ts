@@ -87,7 +87,8 @@ export const secrets = malm
       // The controller reads the active static and OAuth credentials of its own tenant. A
       // disconnected model or plan secret opens only to the trial named in `malm.trial_claim`
       // (execution/request/trial/attempt), claimed before the disconnect, while it or its
-      // automatic review is unfinished. `updated_at` of a disabled row is the disconnect time.
+      // automatic review is unfinished. A secret created after that claim stays closed, and so does
+      // a queued review of a cancelled execution. `updated_at` of a disabled row is the disconnect time.
       // 50 hours is the ceiling above the largest configurable timeouts; the controller applies
       // the shorter limit of its own configuration.
       pgPolicy('secrets_controller', {
@@ -100,13 +101,14 @@ export const secrets = malm
             WHERE a.org_id = ${table.org_id}
               AND concat_ws('/', a.execution_id, a.request_id, a.trial_id, a.attempt) = current_setting('malm.trial_claim', true)
               AND a.claimed_at < ${table.updated_at}
+              AND ${table.created_at} < a.claimed_at
               AND (a.released_at IS NULL OR a.capture->>'release_receipt_pending' = 'true'
                 OR EXISTS (SELECT 1 FROM malm.trial_actions t
                   JOIN malm.executions e ON e.org_id = t.org_id AND e.id = t.execution_id
                   JOIN malm.execution_requests r ON r.org_id = e.org_id AND r.id = e.current_request_id
                   WHERE t.org_id = a.org_id AND t.execution_id = a.execution_id AND t.trial_id = a.trial_id
                     AND t.attempt = a.attempt AND t.request_id = a.request_id AND r.id = a.request_id
-                    AND r.kind IN ('submit', 'rerun') AND t.kind = 'review' AND t.state IN ('queued', 'requested'))))))`,
+                    AND e.cancel_requested_at IS NULL AND r.kind IN ('submit', 'rerun') AND t.kind = 'review' AND t.state IN ('queued', 'requested'))))))`,
       }),
       // It may only store a refreshed OAuth token (column grant in migration 0007).
       pgPolicy('secrets_controller_refresh', {

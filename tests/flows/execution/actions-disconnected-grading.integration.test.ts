@@ -202,6 +202,17 @@ describe.skipIf(!dbUrl)('grading after the model key or plan login is disconnect
     await rm(directory, { recursive: true });
   });
 
+  test('a key saved after the trial was claimed stays closed', async () => {
+    const { directory, read } = await setup();
+    const running = await claim(990);
+    const secretId = id(992);
+    await addSecret(secretId, 'anthropic', 'model');
+    await disconnect(secretId);
+    expect(await visible(secretId, running)).toBe(false);
+    await expect(read(running)).rejects.toMatchObject(refused);
+    await rm(directory, { recursive: true });
+  });
+
   test('time ends the access even when the trial never finishes', async () => {
     const { directory, read } = await setup();
     const secretId = id(960);
@@ -210,7 +221,8 @@ describe.skipIf(!dbUrl)('grading after the model key or plan login is disconnect
     await disconnect(secretId);
     const age = async (hours: number) => {
       await suite.admin.execute(sql`UPDATE malm.secrets
-        SET updated_at=clock_timestamp()-make_interval(hours=>${hours}) WHERE id=${secretId}::uuid`);
+        SET created_at=clock_timestamp()-make_interval(hours=>${hours + 2}),
+          updated_at=clock_timestamp()-make_interval(hours=>${hours}) WHERE id=${secretId}::uuid`);
       await suite.admin.execute(sql`UPDATE malm.attempts
         SET claimed_at=clock_timestamp()-make_interval(hours=>${hours + 1})
         WHERE execution_id=${stuck.execution_id}::uuid`);
