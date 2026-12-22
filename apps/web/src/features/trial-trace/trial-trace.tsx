@@ -74,11 +74,13 @@ export const TrialTrace = ({
   executionId,
   trialId,
   agent,
+  trialNumber,
 }: {
   organizationId: string;
   executionId: string;
   trialId: string;
   agent: string;
+  trialNumber: number;
 }) => {
   const { api } = useRouteContext({ from: '/_authenticated' });
   const trace = useQuery(
@@ -99,7 +101,7 @@ export const TrialTrace = ({
     return <PageLoading />;
   }
   if (trace.isError) {
-    return <TraceError onRetry={retry} />;
+    return <TraceError onRetry={retry} trialNumber={trialNumber} />;
   }
   return <Steps entries={entries} />;
 };

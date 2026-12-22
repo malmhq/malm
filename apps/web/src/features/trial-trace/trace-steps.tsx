@@ -1,4 +1,4 @@
-import { Button, CodeBlock, MarkdownRenderer } from '@malmhq/design-system';
+import { Button, MarkdownRenderer } from '@malmhq/design-system';
 import { ArrowClockwiseIcon, CaretDownIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
@@ -15,7 +15,9 @@ const Message = ({ text }: { text: Text }) => (
     {text.kind === 'markdown' ? (
       <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
     ) : (
-      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{text.value}</p>
+      <p className="text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+        {text.value}
+      </p>
     )}
     {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
   </>
@@ -24,7 +26,9 @@ const Message = ({ text }: { text: Text }) => (
 /** A tool response in a code block. */
 const TextBlock = ({ text }: { text: Text }) => (
   <>
-    <CodeBlock code={text.value} language="text" appearance="surface" />
+    <pre className="w-full rounded-md bg-muted-subtle p-4 font-mono text-sm leading-5 wrap-anywhere whitespace-pre-wrap">
+      <code>{text.value}</code>
+    </pre>
     {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
   </>
 );
@@ -76,13 +80,15 @@ const RowContent = ({
 }) => (
   <div className={`flex min-w-0 flex-1 flex-col items-start ${open ? 'gap-2' : 'gap-1'}`}>
     <div className="flex w-full items-center justify-between gap-3">
-      <p className="min-w-0 flex-1 text-sm font-medium">{entry.title}</p>
+      <p className="min-w-0 flex-1 text-sm font-medium wrap-anywhere wrap-anywhere">
+        {entry.title}
+      </p>
       <span className="md:hidden">{time}</span>
     </div>
     {entry.body === undefined ? null : <Message text={entry.body} />}
     {open && entry.response !== undefined ? <TextBlock text={entry.response} /> : null}
     {!open && entry.summary !== undefined ? (
-      <p className="font-mono text-xs break-words text-muted-foreground">{entry.summary}</p>
+      <p className="font-mono text-xs wrap-anywhere text-muted-foreground">{entry.summary}</p>
     ) : null}
     {!open && entry.response !== undefined ? (
       <Button variant="ghost" size="sm" onClick={onSelect}>
@@ -130,11 +136,11 @@ const Row = ({
 };
 
 export const Steps = ({ entries }: { entries: Entry[] }) => {
-  // The first step with a response starts as the current one, as in the design.
+  // The last step with a response starts as the current one, as in the design.
   const [current, setCurrent] = useState(() =>
     Math.max(
       0,
-      entries.findIndex((entry) => entry.response !== undefined),
+      entries.findLastIndex((entry) => entry.response !== undefined),
     ),
   );
   const select = useCallback((index: number) => {
@@ -170,13 +176,19 @@ export const Steps = ({ entries }: { entries: Entry[] }) => {
   );
 };
 
-export const TraceError = ({ onRetry }: { onRetry: () => void }) => (
+export const TraceError = ({
+  trialNumber,
+  onRetry,
+}: {
+  trialNumber: number;
+  onRetry: () => void;
+}) => (
   <div className="flex flex-col items-center gap-3 py-8 text-center">
     <WarningCircleIcon aria-hidden className="size-6" />
     <div className="flex flex-col gap-2 text-sm">
       <p className="font-medium">Trace didn&apos;t load</p>
       <p className="text-muted-foreground">
-        The trace for this trial is saved but couldn&apos;t be shown.
+        The trace for trial {trialNumber} is saved but couldn&apos;t be shown.
       </p>
     </div>
     <Button variant="secondary" size="sm" onClick={onRetry}>
