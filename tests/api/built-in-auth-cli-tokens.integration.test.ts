@@ -306,6 +306,7 @@ test.skipIf(!dbUrl)(
         id: created.id,
         name: 'continuous integration',
         start: created.start,
+        created_by: 'User api-key-owner',
         created_at: createdAt,
         expires_at: created.expires_at,
         last_used_at: lastUsedAt,
