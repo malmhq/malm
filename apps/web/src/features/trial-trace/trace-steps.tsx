@@ -57,13 +57,20 @@ const Tick = ({
     onSelect(index);
   }, [index, onSelect]);
   return (
-    <button
+    // The icon size carries no padding; the span draws the bar.
+    <Button
       type="button"
       aria-label={`Go to step ${String(index + 1)}`}
       aria-current={current}
       onClick={select}
-      className={`relative h-0.5 rounded-xs after:absolute after:-inset-y-1.5 after:-right-2 after:-left-2 ${current ? 'w-3.5 bg-foreground' : 'w-2.5 bg-muted-foreground/30'}`}
-    />
+      size="icon-xs"
+      variant="link"
+      className={`relative h-0.5 shrink after:absolute after:-inset-y-1.5 after:-right-2 after:-left-2 ${current ? 'w-3.5' : 'w-2.5'}`}
+    >
+      <span
+        className={`size-full rounded-xs ${current ? 'bg-foreground' : 'bg-muted-foreground/30'}`}
+      />
+    </Button>
   );
 };
 
