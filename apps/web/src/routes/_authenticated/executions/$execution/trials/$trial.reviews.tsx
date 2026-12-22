@@ -12,7 +12,7 @@ const Reviews = () => {
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
   // The parent layout already shows "Trial not found".
   return trial === undefined ? null : (
-    <TrialReviews judging={trial.judging?.status} reviews={trial.reviews} />
+    <TrialReviews status={trial.judging?.status} reviews={trial.reviews} />
   );
 };
 
