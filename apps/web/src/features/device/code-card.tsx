@@ -1,15 +1,9 @@
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  InputGroup,
-  InputGroupInput,
-} from '@malmhq/design-system';
+import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
 import { useRouter } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 
+import { AuthCard } from '#/components/auth/auth-page';
 import { formText } from '#/lib/format';
 import { normalizeCode } from '#/features/device/device-code';
 
@@ -27,28 +21,22 @@ export const CodeCard = () => {
     [router],
   );
   return (
-    <Card className="w-full max-w-100">
-      <CardHeader>
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-medium">Authorize Malm CLI</h1>
-          <p className="text-sm text-muted-foreground">Enter the code from your terminal.</p>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form className="flex flex-col gap-4" onSubmit={submit}>
-          <InputGroup>
-            <InputGroupInput
-              aria-label="Code"
-              autoCapitalize="characters"
-              autoComplete="one-time-code"
-              name="user_code"
-              required
-              spellCheck={false}
-            />
-          </InputGroup>
-          <Button type="submit">Continue</Button>
-        </form>
-      </CardContent>
-    </Card>
+    <AuthCard title="Authorize Malm CLI" description="Enter the code from your terminal." roomy>
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <InputGroup>
+          <InputGroupInput
+            aria-label="Code"
+            autoCapitalize="characters"
+            autoComplete="one-time-code"
+            name="user_code"
+            required
+            spellCheck={false}
+          />
+        </InputGroup>
+        <Button size="lg" type="submit">
+          Continue
+        </Button>
+      </form>
+    </AuthCard>
   );
 };

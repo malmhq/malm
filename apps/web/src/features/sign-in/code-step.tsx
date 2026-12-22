@@ -90,7 +90,7 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
   }
 
   return (
-    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}`}>
+    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}`} roomy>
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <CodeField code={code} onChange={setCode} problem={problem} />
         <Button disabled={pending || code.length !== 6} size="lg" type="submit">

@@ -80,9 +80,9 @@ const ProviderRow = ({
   names.length === 0 ? null : (
     <>
       <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
+        <div className="h-px flex-1 bg-border/50" />
         <p className="text-xs text-muted-foreground">or continue with</p>
-        <div className="h-px flex-1 bg-border" />
+        <div className="h-px flex-1 bg-border/50" />
       </div>
       <div className="grid grid-cols-2 gap-2">
         {names.map((provider) => (

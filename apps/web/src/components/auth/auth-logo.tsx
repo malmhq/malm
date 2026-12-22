@@ -11,7 +11,7 @@ export const AuthLogo = () => (
         d="M3 16.8H8.6C10.2 16.8 10.2 17.8 10.1 18.8C10 21.8 12.6 23.8 16 23.8C19.4 23.8 22 21.8 21.9 18.8C21.8 17.8 21.8 16.8 23.4 16.8H29V23C29 24.5913 28.3679 26.1174 27.2426 27.2426C26.1174 28.3679 24.5913 29 23 29H9C7.4087 29 5.88258 28.3679 4.75736 27.2426C3.63214 26.1174 3 24.5913 3 23V16.8Z"
       />
     </svg>
-    <p className="text-logo leading-logo font-semibold tracking-tight text-paper-foreground">
+    <p className="font-wordmark text-logo leading-logo font-logo tracking-tight text-paper-foreground">
       malm
     </p>
   </div>
