@@ -29,6 +29,10 @@ export const platformErrorCodes = {
   OBJECT_STORE_CANCELLED: { status: 503, meaning: 'The object storage operation was cancelled.' },
   OBJECT_STORE_TIMEOUT: { status: 503, meaning: 'Object storage did not respond in time.' },
   OBJECT_STORE_UNAVAILABLE: { status: 503, meaning: 'Object storage is temporarily unavailable.' },
+  OPENCODE_UNAVAILABLE: {
+    status: 502,
+    meaning: 'OpenCode did not answer the sign-in as expected.',
+  },
   ORG_ADMIN_REQUIRED: { status: 403, meaning: 'An organization admin must perform this action.' },
   ORG_API_KEY_INVALID: { status: 401, meaning: 'The organization API key is invalid.' },
   ORG_AUTH_REQUIRED: {

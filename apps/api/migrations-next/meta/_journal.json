@@ -211,6 +211,13 @@
       "when": 1797963985856,
       "tag": "0029_bored_speed_demon",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797972516243,
+      "tag": "0030_opencode_go_sign_in",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ export * from './auth.ts';
 export * from './auth-schema.ts';
 export * from './organizations.ts';
 export * from './secrets.ts';
+export * from './opencode-go-sign-ins.ts';
 export * from './sandbox-selections.ts';
 export * from './evaluations.ts';
 export * from './uploads.ts';

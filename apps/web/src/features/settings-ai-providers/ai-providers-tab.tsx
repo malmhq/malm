@@ -1,5 +1,5 @@
 import { Button } from '@malmhq/design-system';
-import { KeyIcon } from '@phosphor-icons/react';
+import { ClockIcon, KeyIcon } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
@@ -31,32 +31,60 @@ const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
   ];
 };
 
-const connectedDate = (iso: string) =>
+const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => (
-  <span className="flex flex-wrap gap-1.5">
-    <HeaderChip
-      className="bg-background"
-      icon={
-        <span aria-hidden className="flex size-3.5 items-center justify-center">
-          <span className="size-2 rounded-full bg-status-success-icon" />
-        </span>
-      }
-    >
-      Connected {connectedDate(secret.updated_at)}
+const MethodChip = ({ provider, secret }: { provider: Provider; secret: Secret }) =>
+  secret.use === 'plan' && provider.plan !== undefined ? (
+    <HeaderChip className="bg-background" icon={provider.plan.icon}>
+      {provider.plan.label}
     </HeaderChip>
-    {secret.use === 'plan' && provider.plan !== undefined ? (
-      <HeaderChip className="bg-background" icon={provider.plan.icon}>
-        {provider.plan.label}
-      </HeaderChip>
-    ) : (
-      <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
-        API key
-      </HeaderChip>
-    )}
-  </span>
+  ) : (
+    <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
+      API key
+    </HeaderChip>
+  );
+
+const hasPassed = (iso: string) => Date.parse(iso) <= Date.now();
+
+const ExpiryChip = ({ label, date }: { label: string; date: string }) => (
+  <HeaderChip className="bg-background" icon={<ClockIcon aria-hidden />}>
+    {label} {shortDate(date)}
+  </HeaderChip>
 );
+
+const ConnectedChip = ({ date }: { date: string }) => (
+  <HeaderChip
+    className="bg-background"
+    icon={
+      <span aria-hidden className="flex size-3.5 items-center justify-center">
+        <span className="size-2 rounded-full bg-status-success-icon" />
+      </span>
+    }
+  >
+    Connected {shortDate(date)}
+  </HeaderChip>
+);
+
+/** A login past its expiry shows that in place of when it was connected. */
+const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => {
+  const { expires_at: expiresAt } = secret;
+  if (expiresAt !== undefined && hasPassed(expiresAt)) {
+    return (
+      <span className="flex flex-wrap gap-1.5">
+        <ExpiryChip label="Login expired" date={expiresAt} />
+        <MethodChip provider={provider} secret={secret} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      <ConnectedChip date={secret.updated_at} />
+      <MethodChip provider={provider} secret={secret} />
+      {expiresAt === undefined ? null : <ExpiryChip label="Login expires" date={expiresAt} />}
+    </span>
+  );
+};
 
 const ProviderRow = ({
   provider,
@@ -78,6 +106,8 @@ const ProviderRow = ({
   const disconnect = useCallback(() => {
     onDisconnect(provider);
   }, [onDisconnect, provider]);
+  // Only a sign-in made here records an expiry; such a login is renewed by signing in again.
+  const renewable = secret?.expires_at !== undefined;
   return (
     <SettingsItemRow
       title={provider.name}
@@ -93,7 +123,12 @@ const ProviderRow = ({
           Connect
         </Button>
       ) : null}
-      {canManage && secret !== undefined ? (
+      {canManage && renewable ? (
+        <Button size="sm" onClick={connect}>
+          Reconnect
+        </Button>
+      ) : null}
+      {canManage && secret !== undefined && !renewable ? (
         <Button variant="surface" size="sm" onClick={disconnect}>
           Disconnect
         </Button>

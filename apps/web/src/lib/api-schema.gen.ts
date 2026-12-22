@@ -293,6 +293,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/opencode-go-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an OpenCode Go sign-in. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["opencodeGoSignIn"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/opencode-go-sign-ins/{signInId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check an OpenCode Go sign-in, and save it once OpenCode has approved it. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    signInId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["opencodeGoSignInStatus"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/secrets/{secretId}/oauth/authorize": {
         parameters: {
             query?: never;
@@ -3038,6 +3133,8 @@ export interface components {
             checked_at: string | null;
             /** Format: date-time */
             updated_at: string;
+            /** Format: date-time */
+            expires_at?: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -3075,6 +3172,21 @@ export interface components {
         };
         secretChangeInput: {
             expected_revision: number;
+        };
+        opencodeGoSignInInput: {
+            /** Format: uuid */
+            id: string;
+            user_code: string;
+            /** Format: uri */
+            verification_uri: string;
+            /** Format: date-time */
+            expires_at: string;
+            interval_seconds: number;
+        };
+        opencodeGoSignInStatusInput: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired";
+            interval_seconds: number;
         };
         secretOAuthStartInput: {
             expected_revision: number;
@@ -6582,6 +6694,8 @@ export interface components {
             checked_at: string | null;
             /** Format: date-time */
             updated_at: string;
+            /** Format: date-time */
+            expires_at?: string;
         };
         secretCreate: {
             destinations: string[];
@@ -6619,6 +6733,21 @@ export interface components {
         };
         secretChange: {
             expected_revision: number;
+        };
+        opencodeGoSignIn: {
+            /** Format: uuid */
+            id: string;
+            user_code: string;
+            /** Format: uri */
+            verification_uri: string;
+            /** Format: date-time */
+            expires_at: string;
+            interval_seconds: number;
+        };
+        opencodeGoSignInStatus: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired";
+            interval_seconds: number;
         };
         secretOAuthStart: {
             expected_revision: number;

@@ -42,6 +42,7 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     check_status: publicCheckStatus[row.check_status] ?? 'not_checked',
     checked_at: row.checked_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
+    ...(row.expires_at && { expires_at: row.expires_at.toISOString() }),
   });
 const conflict = () =>
   new ApiError({
@@ -287,6 +288,8 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
       ...replacedValue(change, current, revision),
       check_status: 'not-checked',
       checked_at: null,
+      // A new value's expiry is unknown; a sign-in records its own after this.
+      expires_at: null,
       // A disabled row's time is the disconnect, compared with trial claims on the database clock.
       updated_at: sql`clock_timestamp()`,
     })

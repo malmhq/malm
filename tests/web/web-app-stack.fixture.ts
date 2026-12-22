@@ -139,7 +139,11 @@ export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 export const startWebAppStack = async ({
   mail = true,
   ...server
-}: { mail?: boolean; billingTab?: boolean } = {}) => {
+}: {
+  mail?: boolean;
+  billingTab?: boolean;
+  logger?: Parameters<typeof buildServers>[0]['logger'];
+} = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {
     throw new Error('Build the web app first: pnpm --filter @malm/web build');
   }
@@ -245,11 +249,11 @@ export const startWebAppStack = async ({
     };
   };
 
-  /** A user with the `member` role in an existing organization. */
-  const addMember = async (organizationId: string) => {
+  /** A user with the `member` role, or the one asked for, in an existing organization. */
+  const addMember = async (organizationId: string, role: 'member' | 'admin' = 'member') => {
     const { user } = await createUser();
     await builtInAuth.auth.api.addMember({
-      body: { userId: user.id, organizationId, role: 'member' },
+      body: { userId: user.id, organizationId, role },
     });
     return user.email;
   };
@@ -309,6 +313,15 @@ export const startWebAppStack = async ({
     ],
     createMember,
     addMember,
+    /** The API without the HTTPS listener, for a caller with a bearer credential. */
+    apiAddress: `http://127.0.0.1:${String(apiPort)}`,
+    /** Every stored secret and pending sign-in row, as the database holds it. */
+    storedCredentials: async () => {
+      const { rows } = await admin.execute(
+        sql`SELECT to_jsonb(s)::text AS row FROM malm.secrets s UNION ALL SELECT to_jsonb(p)::text FROM malm.opencode_go_sign_ins p`,
+      );
+      return rows.map((row) => String(row['row']));
+    },
     signedInPage,
     /**
      * A finished run with its stored trace, made by the real report step. `state: 'done'` also

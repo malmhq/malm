@@ -16,3 +16,7 @@ export const errorMessage = (error: object) => {
   const { code, message, hint } = parsed.data.error;
   return [message, hint, `(${code})`].filter(Boolean).join(' ');
 };
+
+/** The server's own sentence alone, where there is room for one short line. */
+export const shortErrorMessage = (error: object) =>
+  apiErrorSchema.safeParse(error).data?.error.message ?? errorMessage(error);

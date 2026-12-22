@@ -18,6 +18,7 @@ import { createSecret, changeSecret, readSecret, listSecrets, secretMetadata } f
 import { secretOAuth } from './oauth.ts';
 import type { OAuthActor } from './oauth-consent.ts';
 import { secretChanged } from './oauth-errors.ts';
+import { opencodeGoSignInRoutes } from './opencode-go-sign-in-routes.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type SecretRouteOptions = {
@@ -168,5 +169,6 @@ export const secretRoutes = (
     },
   );
   changeRoutes(api, tenant, requireCipher);
+  opencodeGoSignInRoutes(api, tenant, { cipher, actor });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };
