@@ -61,7 +61,7 @@ export const TrialReviews = ({
         >
           <span className="w-55 shrink-0 text-sm font-medium">{review.expectation_id}</span>
           <span className="flex min-w-0 flex-1 items-start gap-2">
-            <span className="flex h-5 items-center">
+            <span className="flex h-5 shrink-0 items-center">
               <ReviewMark grade={review.grade} status={status} />
             </span>
             <span
