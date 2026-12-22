@@ -32,7 +32,8 @@ interface Paging {
 
 const root = getRouteApi('__root__');
 
-const noFilters = {};
+// The default range is itself a filter, so clearing means all time.
+const noFilters = { range: 'all' } as const;
 const dayMs = 86_400_000;
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 

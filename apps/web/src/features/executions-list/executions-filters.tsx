@@ -10,14 +10,12 @@ import { executionsSearchSchema } from '#/features/executions-list/executions-se
 type ExecutionsSearch = z.infer<typeof executionsSearchSchema>;
 
 const route = getRouteApi('/_authenticated/executions/');
-const dayMs = 86_400_000;
-const ranges = [
-  { value: 'all', label: 'All time', days: 0 },
-  { value: '1', label: 'Past 24 hours', days: 1 },
-  { value: '7', label: 'Past 7 days', days: 7 },
-  { value: '30', label: 'Past 30 days', days: 30 },
-] as const;
-const rangeOptions = ranges.map(({ value, label }) => ({ value, label }));
+const rangeOptions = [
+  { value: 'all', label: 'All time' },
+  { value: '24h', label: 'Past 24 hours' },
+  { value: '7d', label: 'Past 7 days' },
+  { value: '30d', label: 'Past 30 days' },
+];
 const whitespace = /\s+/u;
 const tokenPattern = /^(?<key>status|agent|scenario):(?<value>.{1,120})$/u;
 
@@ -46,22 +44,6 @@ const showQuery = ({ status, agent, scenario }: ExecutionsSearch) =>
     .filter((term) => term !== '')
     .join(' ');
 
-/** shortcut: only the nearest preset is shown for a bookmarked `created_after`, add a range param to show it exactly.
- * The option whose window is closest to how far back `created_after` reaches. */
-const rangeOf = (createdAfter: string | undefined) => {
-  if (createdAfter === undefined || Number.isNaN(Date.parse(createdAfter))) {
-    return 'all';
-  }
-  const days = (Date.now() - Date.parse(createdAfter)) / dayMs;
-  let nearest: (typeof ranges)[number] = ranges[1];
-  for (const range of ranges.slice(2)) {
-    if (Math.abs(range.days - days) < Math.abs(nearest.days - days)) {
-      nearest = range;
-    }
-  }
-  return nearest.value;
-};
-
 const useFilterActions = () => {
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -69,12 +51,11 @@ const useFilterActions = () => {
     (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
       const text = formText(new FormData(event.currentTarget), 'query');
-      const { created_after, created_before } = search;
+      const { range } = search;
       void navigate({
         search: executionsSearchSchema.parse({
           ...parseQuery(text),
-          ...(created_after === undefined ? {} : { created_after }),
-          ...(created_before === undefined ? {} : { created_before }),
+          ...(range === undefined ? {} : { range }),
         }),
         replace: true,
       });
@@ -83,17 +64,8 @@ const useFilterActions = () => {
   );
   const changeRange = useCallback(
     (value: string) => {
-      const { created_after: _dropped, ...rest } = search;
-      const days = ranges.find((range) => range.value === value)?.days ?? 0;
       void navigate({
-        search: executionsSearchSchema.parse(
-          days > 0
-            ? {
-                ...rest,
-                created_after: new Date(Date.now() - days * dayMs).toISOString(),
-              }
-            : rest,
-        ),
+        search: executionsSearchSchema.parse({ ...search, range: value }),
         replace: true,
       });
     },
@@ -107,7 +79,7 @@ const hints = ['agent:codex', 'scenario:login'];
 /** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
 const Hints = () => (
   <span className="-ml-3 hidden items-center gap-1 pr-3 md:flex">
-    <span className="pointer-events-none text-sm text-muted-foreground">, e.g.</span>
+    <span className="pointer-events-none mr-2 text-sm text-muted-foreground">, e.g.</span>
     {hints.map((hint) => (
       <Badge key={hint} variant="secondary">
         {hint}
@@ -131,7 +103,7 @@ export const ExecutionsFilters = () => {
         <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>
           <CommandInput
             aria-label="Search or filter"
-            className={empty ? 'w-full md:w-24.5' : 'w-full'}
+            className={empty ? 'w-full md:field-sizing-content md:w-auto' : 'w-full'}
             defaultValue={query}
             name="query"
             placeholder="Search or filter"
@@ -143,7 +115,7 @@ export const ExecutionsFilters = () => {
       </form>
       <FilledSelect
         ariaLabel="Time range"
-        value={rangeOf(search.created_after)}
+        value={search.range ?? '7d'}
         onValueChange={changeRange}
         options={rangeOptions}
       />
