@@ -2,6 +2,7 @@ name: Controller image
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - apps/api/controller.Dockerfile.dockerignore
       - .github/workflows/controller-image.yml
