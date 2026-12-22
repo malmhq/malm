@@ -12,21 +12,15 @@ const statuses = [
   'unknown',
 ] as const;
 
-// The API's date rule; a bad bookmark drops the value instead of failing the list.
-const isoDate = z.iso.datetime({ precision: 3 });
-const dropValue = (): string | undefined => globalThis.undefined;
+const dropValue = (): undefined => globalThis.undefined;
+// Not bare numbers: the router would quote those in the URL.
+const ranges = ['24h', '7d', '30d', 'all'] as const;
 
-/** The executions list filters, as URL search params. D7b adds the controls that set them. */
-export const executionsSearchSchema = z
-  .object({
-    status: z.exactOptional(z.enum(statuses)),
-    agent: z.exactOptional(z.string()),
-    scenario: z.exactOptional(z.string()),
-    created_after: isoDate.optional().catch(dropValue),
-    created_before: isoDate.optional().catch(dropValue),
-  })
-  .transform(({ created_after, created_before, ...rest }) => ({
-    ...rest,
-    ...(created_after === undefined ? {} : { created_after }),
-    ...(created_before === undefined ? {} : { created_before }),
-  }));
+/** The executions list filters, as URL search params. No `range` means the past 7 days. */
+export const executionsSearchSchema = z.object({
+  status: z.exactOptional(z.enum(statuses)),
+  agent: z.exactOptional(z.string()),
+  scenario: z.exactOptional(z.string()),
+  // A bad bookmark drops the value instead of failing the list.
+  range: z.enum(ranges).optional().catch(dropValue),
+});

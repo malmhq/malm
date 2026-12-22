@@ -25,7 +25,7 @@ test.skipIf(!dbUrl)('search tokens and the time range narrow the executions list
   const member = await stack.createMember();
   await stack.createFinishedExecution(member.organizationId);
   const page = await stack.signedInPage(browser, member.email);
-  await page.goto(`${appOrigin}/executions`);
+  await page.goto(`${appOrigin}/executions?range=all`);
   const row = page.getByRole('link', { name: /Inventory MCP/ });
   await expect.poll(() => row.count()).toBe(1);
 
@@ -48,7 +48,7 @@ test.skipIf(!dbUrl)('search tokens and the time range narrow the executions list
 
   await page.getByRole('combobox', { name: 'Time range' }).click();
   await page.getByRole('option', { name: 'Past 24 hours' }).click();
-  await expect.poll(() => new URL(page.url()).searchParams.has('created_after')).toBe(true);
+  await expect.poll(() => new URL(page.url()).searchParams.get('range')).toBe('24h');
   // The seeded run is older than a day.
   await expect.poll(() => row.count()).toBe(0);
 
