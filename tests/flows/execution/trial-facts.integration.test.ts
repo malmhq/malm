@@ -81,7 +81,7 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
   });
 
   /** A live attempt with a verified capture holding this trajectory, or none. */
-  const capture = async (trajectory: object | null) => {
+  const capture = async (trajectory: object | string | null) => {
     const orgId = randomUUID();
     const run = await createFinishedExecution({
       admin: database.admin,
@@ -101,7 +101,7 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
     const record = `trials/${trialId}/attempts/1/trial.json`;
     const recovery = `trials/${trialId}/attempts/1/recovery.json`;
     const snapshot = `reviews/${trialId}/evidence`;
-    const body = JSON.stringify(trajectory);
+    const body = typeof trajectory === 'string' ? trajectory : JSON.stringify(trajectory);
     const files: Record<string, string> = {
       'execution.json': '{}',
       [recovery]: '[]',
@@ -251,6 +251,26 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
     });
 
     expect(await apply()).toStrictEqual({ ...noUsage, turns: 1, actions: 1, duration_ms: 90_000 });
+  });
+
+  test('a trajectory over the 2 MiB metadata limit is still read', async () => {
+    const { apply } = await capture({
+      ...claude('claude-sonnet-5-5'),
+      notes: 'x'.repeat(3 * 1024 ** 2),
+    });
+
+    expect(await apply()).toMatchObject({ ...recorded, cost_usd: 0.0216 });
+  });
+
+  test('a corrupt trajectory is unknown and the capture still applies', async () => {
+    const { apply } = await capture('{"steps":[');
+
+    expect(await apply()).toStrictEqual({
+      ...noUsage,
+      turns: null,
+      actions: null,
+      duration_ms: 90_000,
+    });
   });
 
   test('a trial with no retained trajectory keeps only its duration', async () => {

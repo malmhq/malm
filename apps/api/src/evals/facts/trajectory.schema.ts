@@ -39,6 +39,3 @@ export const trajectorySchema = z.object({
     })
     .nullish(),
 });
-
-/** A retained trajectory before it is read; a shape the facts cannot use counts as none. */
-export const recordedSchema = z.json();
