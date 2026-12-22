@@ -46,7 +46,7 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
     roomy
     title="Set up Malm with your coding agent"
   >
-    <p className="bg-muted-subtle rounded-md p-4 font-mono text-sm font-normal break-words">
+    <p className="bg-muted-subtle rounded-md p-4 font-mono text-sm font-normal break-words dark:bg-transparent">
       {agentPrompt}
     </p>
     <div className="flex gap-2">

@@ -3,3 +3,8 @@
 @import '@malmhq/design-system/styles.css';
 
 @custom-variant dark (&:is(.dark *));
+
+@theme {
+  --text-logo: 26.37px;
+  --leading-logo: 1.213;
+}

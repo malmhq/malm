@@ -1,10 +1,10 @@
-import { MalmLogo } from '@malmhq/design-system';
+import { AuthLogo } from '#/components/auth/auth-logo';
 import type { ReactNode } from 'react';
 
 /** The centered page with the logo that every signed-out screen sits in. */
 export const AuthPage = ({ children }: { children: ReactNode }) => (
   <main className="bg-background flex min-h-screen flex-col items-center gap-6 px-4 pt-28">
-    <MalmLogo size={32} />
+    <AuthLogo />
     {children}
   </main>
 );
