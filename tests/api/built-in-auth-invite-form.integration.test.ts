@@ -207,7 +207,18 @@ test.skipIf(!dbUrl)(
     expect(listed.status).toBe(200);
     expect(ids).toHaveLength(148);
     expect(ids).toStrictEqual([...ids].sort().reverse());
-    expect((await pageRequest(path, { cookie: memberCookie })).status).toBe(403);
+    const asMember = await pageRequest(path, { cookie: memberCookie });
+    expect(asMember.status).toBe(200);
+    expect(asMember.body).toStrictEqual(
+      pagePendingInvitationListSchema.parse(listed.body).map(({ email, role, createdAt }) => ({
+        email,
+        role,
+        createdAt,
+      })),
+    );
+    const outsider = await team('list-outsider');
+    expect((await pageRequest(path, { cookie: outsider.ownerCookie })).status).toBe(403);
+    expect((await pageRequest(path)).status).toBe(401);
     expect(
       (
         await pageRequest('/api/auth/malm/organization/pending-invitations?organizationId=abc', {

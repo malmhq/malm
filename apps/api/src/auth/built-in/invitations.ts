@@ -53,7 +53,8 @@ export const assertCancelable = (current: { status: string }) => {
 
 /**
  * The page's list: pending, unexpired, newest first, with no row cap. Better
- * Auth's own list returns an unordered first 100 rows of every status.
+ * Auth's own list returns an unordered first 100 rows of every status, and
+ * refuses members.
  */
 export const pendingInvitations = ({ database }: { database: AuthDatabase }): BetterAuthPlugin => ({
   id: 'malm-pending-invitations',
@@ -89,8 +90,8 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
         const { organizationId } = ctx.query;
         const role = await membershipRole(database, ctx.context.session.user.id, organizationId);
         const roles = role?.split(',').map((part) => part.trim()) ?? [];
-        if (!roles.some((part) => ['owner', 'admin'].includes(part))) {
-          throw new APIError('FORBIDDEN', { message: 'Only owners and admins list invitations.' });
+        if (roles.length === 0) {
+          throw new APIError('FORBIDDEN', { message: 'Only members list invitations.' });
         }
         const rows = await database
           .select({
@@ -98,6 +99,7 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
             email: invitation.email,
             role: invitation.role,
             expiresAt: invitation.expires_at,
+            createdAt: invitation.created_at,
           })
           .from(invitation)
           .where(
@@ -110,12 +112,21 @@ export const pendingInvitations = ({ database }: { database: AuthDatabase }): Be
           .orderBy(desc(invitation.id));
         // An invitation id is its link: only an owner may see one that makes an owner, as in Better Auth's own list.
         const isOwner = roles.includes('owner');
+        const visible = isOwner
+          ? rows
+          : rows.filter(
+              (row) => !(row.role ?? '').split(',').some((part) => part.trim() === 'owner'),
+            );
+        if (isOwner || roles.includes('admin')) {
+          return ctx.json(visible);
+        }
+        // A member gets no id: with it they could open the link and join as the invited person.
         return ctx.json(
-          isOwner
-            ? rows
-            : rows.filter(
-                (row) => !(row.role ?? '').split(',').some((part) => part.trim() === 'owner'),
-              ),
+          visible.map(({ email, role: invited, createdAt }) => ({
+            email,
+            role: invited,
+            createdAt,
+          })),
         );
       },
     ),
