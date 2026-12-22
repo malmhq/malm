@@ -3180,7 +3180,7 @@ export interface components {
         };
         planSignInStartInput: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignInInput: {
             /** Format: uuid */
@@ -6746,7 +6746,7 @@ export interface components {
         };
         planSignInStart: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignIn: {
             /** Format: uuid */

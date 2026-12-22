@@ -118,9 +118,9 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   /** The subscription a saved login names, such as `plus`; absent when it names none. */
   plan_type: z.string().max(64).optional(),
 });
-/** The plan to sign in to. */
+/** The plan to sign in to; `claude-plan` answers that it cannot be yet. */
 export const planSignInStartSchema = z.strictObject({
-  plan: z.enum(['opencode-go-plan', 'chatgpt-plan']),
+  plan: z.enum(['opencode-go-plan', 'chatgpt-plan', 'claude-plan']),
 });
 /** A started plan sign-in: what the person needs to approve it on the provider's own page. */
 export const planSignInSchema = z.strictObject({

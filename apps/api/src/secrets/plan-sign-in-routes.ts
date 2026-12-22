@@ -55,8 +55,19 @@ export const planSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, actor }:
         response: { 201: planSignInSchema },
       },
     },
-    async (request, reply) =>
-      reply.code(201).send(await startSignIn(await signIn(request), request.body.plan)),
+    async (request, reply) => {
+      const person = await signIn(request);
+      const { plan } = request.body;
+      if (plan === 'claude-plan') {
+        throw new ApiError({
+          status: 501,
+          code: 'PLAN_SIGN_IN_UNAVAILABLE',
+          message: "Claude sign-in isn't available yet.",
+          hint: 'Use an Anthropic API key, or run malm ai-providers add claude-plan.',
+        });
+      }
+      return reply.code(201).send(await startSignIn(person, plan));
+    },
   );
   api.post(
     `${root}/:signInId/check`,
