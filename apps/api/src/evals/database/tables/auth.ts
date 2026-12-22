@@ -102,9 +102,8 @@ export const account = auth.table(
 export const verification = auth.table(
   'verification',
   {
-    id: uuid('id')
-      .default(sql`uuidv7()`)
-      .primaryKey(),
+    // Better Auth writes non-UUID ids here (single-use locks) unless `generateId` is "uuid".
+    id: text('id').primaryKey(),
     identifier: text('identifier').notNull(),
     value: text('value').notNull(),
     expires_at: timestamp('expires_at', { withTimezone: true, precision: 3 }).notNull(),
@@ -128,6 +127,8 @@ export const organization = auth.table('organization', {
   logo: text('logo'),
   created_at: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull(),
   metadata: text('metadata'),
+  /** Lowercased email domain that sends new sign-ups here; null for organizations without one. */
+  domain: text('domain').unique(),
   /** Set only when a person created the organization themselves; one per person. */
   created_by_user_id: uuid('created_by_user_id')
     .unique()

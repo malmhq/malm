@@ -33,7 +33,7 @@ afterAll(async () => {
 test('5.1 the server URL opens the web app, which sends a signed-out visitor to its sign-in route', async () => {
   const page = await browser.newPage();
   await page.goto(stack.account.origin);
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+  await page.getByRole('heading', { name: 'Log in to Malm' }).waitFor();
   expect(new URL(page.url()).pathname).toBe('/sign-in');
 });
 
@@ -45,6 +45,21 @@ test('5.2 a deep page route returns the app, not a 404', async () => {
   expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
   expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   expect(await response.text()).toContain('<div id="root"></div>');
+});
+
+test('5.2b the links already sent (`malm login`, an invitation, sign-in) open the web app, not an API page', async () => {
+  for (const path of ['/device?user_code=ABCD-EFGH', '/accept-invitation?id=any', '/sign-in']) {
+    const response = await fetch(`${stack.account.origin}${path}`);
+    expect({
+      path,
+      status: response.status,
+      app: (await response.text()).includes('<div id="root"></div>'),
+    }).toStrictEqual({
+      path,
+      status: 200,
+      app: true,
+    });
+  }
 });
 
 test('5.3 /config.json is served and names no other API address', async () => {

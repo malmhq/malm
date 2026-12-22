@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { blankIsUnset } from '../../env.schema.ts';
 import { checkSmtp, smtpShape } from './mail.schema.ts';
 
 /** The three settings the operator entrypoint requires, plus the optional mail settings. */
@@ -7,6 +8,8 @@ export const authAdminConfigSchema = z
     AUTH_DATABASE_URL: z.url(),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
+    /** Where invitation links open when the web app has its own origin. */
+    WEB_APP_ORIGIN: blankIsUnset(z.url()),
     ...smtpShape,
   })
   .superRefine(checkSmtp);

@@ -1,9 +1,15 @@
-import { expect, test } from 'vitest';
+import { afterAll, expect, test } from 'vitest';
 import { v4 as uuid } from 'uuid';
 import { accountIdentitySchema, apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
+import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
+import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
+import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
+import { adminInviteOutputSchema } from './built-in-auth.schema.ts';
+import { builtInDeviceCodeSchema } from '../../apps/cli/src/api-client/device-login.schema.ts';
 import {
   useBuiltInAuthServer,
+  fixture,
   baseUrl,
   webAppOrigin,
   origin,
@@ -13,9 +19,17 @@ import {
   resetRateLimits,
   signUpAs,
   createOrganizationFor,
+  adminEnv,
+  adminOutput,
+  CLI_CLIENT,
 } from './built-in-auth.fixture.ts';
 
-useBuiltInAuthServer({ webApp: true });
+const smtp = await startFakeSmtp();
+useBuiltInAuthServer({
+  webApp: true,
+  mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
+});
+afterAll(() => smtp.close());
 
 /** A user in their own organization, signed in the way the web app does: from its own origin. */
 const webAppUser = async (label: string) => {
@@ -83,44 +97,44 @@ test.skipIf(!dbUrl)(
       credentials: 'true',
       vary: 'Origin',
     });
-    const other = await request(path, { cookie, origin: 'https://evil.example' });
-    expect({
-      status: other.status,
-      allowOrigin: other.headers.get('access-control-allow-origin'),
-    }).toStrictEqual({ status: 200, allowOrigin: null });
+    // The API's own origin, where a same-origin read sends no Origin at all, and any other one.
+    for (const refused of [undefined, baseUrl, 'https://evil.example']) {
+      const other = await request(path, { cookie, ...(refused ? { origin: refused } : {}) });
+      expect({
+        status: other.status,
+        code: await errorCode(other),
+        allowOrigin: other.headers.get('access-control-allow-origin'),
+      }).toStrictEqual({ status: 403, code: 'ORIGIN_NOT_ALLOWED', allowOrigin: null });
+    }
   },
 );
 
-test.skipIf(!dbUrl)(
-  'a session request that changes data needs the web app or API origin',
-  async () => {
-    const { organization, cookie } = await webAppUser('csrf');
-    const cancel = `/v1/orgs/${organization.id}/executions/${uuid()}/cancel`;
-    for (const refused of [
-      undefined,
-      'https://evil.example',
-      'https://app.example.test.evil.example',
-    ]) {
-      const response = await request(cancel, {
-        method: 'POST',
-        cookie,
-        ...(refused ? { origin: refused } : {}),
-      });
-      expect({ status: response.status, code: await errorCode(response) }).toStrictEqual({
-        status: 403,
-        code: 'ORIGIN_NOT_ALLOWED',
-      });
-    }
-    // Trusted origins pass authentication and reach the route, which finds no such execution.
-    for (const trusted of [webAppOrigin, baseUrl]) {
-      const response = await request(cancel, { method: 'POST', cookie, origin: trusted });
-      expect({ status: response.status, code: await errorCode(response) }).toStrictEqual({
-        status: 404,
-        code: 'NOT_FOUND',
-      });
-    }
-  },
-);
+test.skipIf(!dbUrl)('a session request that changes data needs the web app origin', async () => {
+  const { organization, cookie } = await webAppUser('csrf');
+  const cancel = `/v1/orgs/${organization.id}/executions/${uuid()}/cancel`;
+  for (const refused of [
+    undefined,
+    'https://evil.example',
+    'https://app.example.test.evil.example',
+    baseUrl,
+  ]) {
+    const response = await request(cancel, {
+      method: 'POST',
+      cookie,
+      ...(refused ? { origin: refused } : {}),
+    });
+    expect({ status: response.status, code: await errorCode(response) }).toStrictEqual({
+      status: 403,
+      code: 'ORIGIN_NOT_ALLOWED',
+    });
+  }
+  // The web app passes authentication and reaches the route, which finds no such execution.
+  const response = await request(cancel, { method: 'POST', cookie, origin: webAppOrigin });
+  expect({ status: response.status, code: await errorCode(response) }).toStrictEqual({
+    status: 404,
+    code: 'NOT_FOUND',
+  });
+});
 
 test.skipIf(!dbUrl)('a session reaches only the organizations its user belongs to', async () => {
   const member = await webAppUser('member');
@@ -213,3 +227,80 @@ test.skipIf(!dbUrl)(
     expect(refused.headers.get('access-control-allow-origin')).toBeNull();
   },
 );
+
+test.skipIf(!dbUrl)('a report sign-in goes to the web app origin and returns to the report', () => {
+  const report = `${baseUrl}/v1/orgs/org_1/evaluations/e/executions/x/reports/r`;
+  const signIn = new URL(fixture().builtInAuth.browserSession().signInUrl(report));
+  expect({
+    origin: signIn.origin,
+    path: signIn.pathname,
+    redirect: signIn.searchParams.get('redirect'),
+  }).toStrictEqual({
+    origin: webAppOrigin,
+    path: '/sign-in',
+    redirect: report,
+  });
+});
+
+test.skipIf(!dbUrl)('the API does not serve the app, and its own pages link to it', async () => {
+  for (const path of ['/', '/evaluations', '/sign-in', '/device', '/config.json']) {
+    expect({ path, status: (await request(path)).status }).toStrictEqual({ path, status: 404 });
+  }
+  const members = await (await request('/members')).text();
+  expect(members).toContain(`<a href="${webAppOrigin}/sign-in">`);
+  for (const page of [members, await (await request('/reset-password')).text()]) {
+    expect(page).toContain(`var appOrigin = "${webAppOrigin}";`);
+  }
+});
+
+test.skipIf(!dbUrl)('`malm login` opens the device page of the web app', async () => {
+  const started = await post('device/code', { client_id: CLI_CLIENT }, { origin: baseUrl });
+  const code = builtInDeviceCodeSchema.parse(started.body);
+  expect({
+    uri: code.verification_uri,
+    complete: code.verification_uri_complete,
+  }).toStrictEqual({
+    uri: `${webAppOrigin}/device`,
+    complete: `${webAppOrigin}/device?user_code=${code.user_code}`,
+  });
+});
+
+test.skipIf(!dbUrl)('the web app signs out from its own origin', async () => {
+  const { organization, cookie } = await webAppUser('sign-out');
+  const signedOut = await fetch(`${origin}/api/auth/sign-out`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: webAppOrigin, cookie },
+    body: '{}',
+  });
+  expect({ status: signedOut.status }).toStrictEqual({ status: 200 });
+  const after = await request(`/v1/orgs/${organization.id}/executions`, {
+    cookie,
+    origin: webAppOrigin,
+  });
+  expect({ status: after.status }).toStrictEqual({ status: 401 });
+});
+
+test.skipIf(!dbUrl)('invitation links open the web app, emailed or from the operator', async () => {
+  const { organization, cookie } = await webAppUser('invite');
+  const invited = `web-app-invited-${suffix}@example.test`;
+  smtp.received.length = 0;
+  const response = await fetch(`${origin}/api/auth/organization/invite-member`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: webAppOrigin, cookie },
+    body: JSON.stringify({ email: invited, role: 'member', organizationId: organization.id }),
+  });
+  expect({ status: response.status }).toStrictEqual({ status: 200 });
+  expect(smtp.received[0]?.text).toContain(`${webAppOrigin}/accept-invitation?id=`);
+
+  const output = adminOutput(
+    adminInviteOutputSchema,
+    await runAuthAdmin(
+      ['invite', '--org', organization.id, '--email', invited, '--role', 'member'],
+      {
+        ...adminEnv(),
+        WEB_APP_ORIGIN: webAppOrigin,
+      },
+    ),
+  );
+  expect(output.acceptUrl.startsWith(`${webAppOrigin}/accept-invitation?id=`)).toBe(true);
+});

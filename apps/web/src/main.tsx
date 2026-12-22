@@ -3,8 +3,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { loadApiAddress } from '#/lib/api-address';
-import { createApiClient } from '#/lib/api-client';
+import { createApiClient, loadApiAddress } from '#/lib/api-client';
 import { createAuthClient } from '#/lib/auth-client';
 import { routeTree } from '#/routeTree.gen';
 import '#/styles/app.css';

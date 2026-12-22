@@ -1,0 +1,225 @@
+import { buttonVariants } from '@malmhq/design-system';
+import { XIcon } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { Fragment, useCallback, useState } from 'react';
+import { PageLoading } from '#/components/page-container';
+import { LoadOnScroll } from '#/components/ui/load-on-scroll';
+import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { errorMessage } from '#/lib/error-message';
+import type { paths } from '#/lib/api-schema.gen';
+import { DesktopRow, MobileRow } from '#/components/executions/executions-columns';
+
+type Item = ExecutionListItem;
+
+const pageSize = 25;
+
+type Query = NonNullable<paths['/v1/orgs/{orgId}/executions']['get']['parameters']['query']>;
+export type ExecutionFilters = Pick<
+  Query,
+  'status' | 'agent' | 'scenario' | 'created_after' | 'created_before'
+>;
+interface Props {
+  organizationId: string;
+  evaluationId?: string | undefined;
+  /** Date group headings; on by default. */
+  grouped?: boolean | undefined;
+  filters: ExecutionFilters;
+}
+interface Paging {
+  cursor?: string | undefined;
+  after?: string | undefined;
+}
+
+const root = getRouteApi('__root__');
+
+// The default range is itself a filter, so clearing means all time.
+const noFilters = { range: 'all' } as const;
+const dayMs = 86_400_000;
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+/** The Figma date groups: Today, Yesterday, Earlier this week, Last week, Earlier. */
+const dateGroup = (createdAt: string) => {
+  const today = startOfDay(new Date());
+  const day = startOfDay(new Date(createdAt));
+  const daysAgo = Math.round((today.getTime() - day.getTime()) / dayMs);
+  if (daysAgo <= 0) {
+    return 'Today';
+  }
+  if (daysAgo === 1) {
+    return 'Yesterday';
+  }
+  if (daysAgo <= today.getDay()) {
+    return 'Earlier this week';
+  }
+  return daysAgo <= today.getDay() + 7 ? 'Last week' : 'Earlier';
+};
+
+const groupByDate = (items: Item[], grouped: boolean) => {
+  const groups: { label: string; items: Item[] }[] = [];
+  for (const item of items) {
+    const label = grouped ? dateGroup(item.created_at) : '';
+    const last = groups.at(-1);
+    if (last?.label === label) {
+      last.items.push(item);
+    } else {
+      groups.push({ label, items: [item] });
+    }
+  }
+  return groups;
+};
+
+const NoResults = ({ filters }: { filters: ExecutionFilters }) => {
+  const { status, agent, scenario } = filters;
+  const query = [
+    status === undefined ? '' : `status:${status}`,
+    agent === undefined ? '' : `agent:${agent}`,
+    scenario === undefined ? '' : `scenario:${scenario}`,
+  ]
+    .filter((term) => term !== '')
+    .join(' ');
+  const filtered = Object.keys(filters).length > 0;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <p className="flex h-14 items-center text-sm">
+        {filtered
+          ? `No executions match ${query === '' ? 'these filters' : `“${query}”`}.`
+          : 'No executions found.'}
+      </p>
+      {filtered ? (
+        <Link
+          to="/executions"
+          search={noFilters}
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <XIcon />
+          Clear filters
+        </Link>
+      ) : null}
+    </div>
+  );
+};
+
+const ExecutionGroups = ({
+  groups,
+  after,
+}: {
+  groups: { label: string; items: Item[] }[];
+  after: string | undefined;
+}) => (
+  <div className="flex flex-col gap-1">
+    {groups.map(({ label, items: rows }, index) => (
+      <section key={label} className="flex flex-col gap-1">
+        {label === '' || (index === 0 && label === after) ? null : (
+          <h2
+            className={`pt-3 pb-1 pl-2 text-xs text-muted-foreground md:pl-4 md:font-medium ${index === 0 && after === undefined ? 'md:pt-1' : 'md:pt-4'}`}
+          >
+            {label}
+          </h2>
+        )}
+        {rows.map((item) => (
+          <Fragment key={item.id}>
+            <DesktopRow item={item} />
+            <MobileRow item={item} />
+          </Fragment>
+        ))}
+      </section>
+    ))}
+  </div>
+);
+
+const useExecutionsPage = ({
+  organizationId,
+  evaluationId,
+  filters,
+  cursor,
+}: Pick<Props & Paging, 'organizationId' | 'evaluationId' | 'filters' | 'cursor'>) => {
+  const { api } = root.useRouteContext();
+  return useQuery(
+    api.queryOptions('get', '/v1/orgs/{orgId}/executions', {
+      params: {
+        path: { orgId: organizationId },
+        query: {
+          ...filters,
+          limit: pageSize,
+          ...(evaluationId === undefined ? {} : { evaluation_id: evaluationId }),
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+      },
+    }),
+  );
+};
+
+/** A failed next page is asked for again when the user scrolls back to the end. */
+const PageError = ({
+  message,
+  refetch,
+  isNextPage,
+}: {
+  message: string;
+  refetch: () => Promise<object>;
+  isNextPage: boolean;
+}) => {
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+  return (
+    <>
+      <p role="alert">{message}</p>
+      {isNextPage ? <LoadOnScroll onReach={retry} retry /> : null}
+    </>
+  );
+};
+
+/** One page of rows. Scrolling to the end mounts the next page below, so the first request has no cursor. */
+const ExecutionsPage = ({
+  organizationId,
+  evaluationId,
+  grouped = true,
+  filters,
+  cursor,
+  after,
+}: Props & Paging) => {
+  const [showNext, setShowNext] = useState(false);
+  const showMore = useCallback(() => {
+    setShowNext(true);
+  }, []);
+  const query = useExecutionsPage({ organizationId, evaluationId, filters, cursor });
+
+  if (query.isPending) {
+    return <PageLoading />;
+  }
+  if (query.isError) {
+    return (
+      <PageError
+        message={errorMessage(query.error)}
+        refetch={query.refetch}
+        isNextPage={cursor !== undefined}
+      />
+    );
+  }
+  const { items, next_cursor: next } = query.data;
+  if (items.length === 0 && cursor === undefined) {
+    return <NoResults filters={filters} />;
+  }
+  const groups = groupByDate(items, grouped);
+  const lastLabel = groups.at(-1)?.label;
+  return (
+    <>
+      <ExecutionGroups groups={groups} after={after} />
+      {next !== null && showNext ? (
+        <ExecutionsPage
+          organizationId={organizationId}
+          evaluationId={evaluationId}
+          grouped={grouped}
+          filters={filters}
+          cursor={next}
+          after={lastLabel}
+        />
+      ) : null}
+      {next !== null && !showNext ? <LoadOnScroll onReach={showMore} /> : null}
+    </>
+  );
+};
+
+export const ExecutionsList = (props: Props) => <ExecutionsPage {...props} />;

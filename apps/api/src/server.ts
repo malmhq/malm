@@ -21,6 +21,7 @@ import { observeRequests } from './observability/request-telemetry.ts';
 import { authenticateRequests } from './auth/request-auth.ts';
 import { webAppCors, type WebApp } from './auth/web-app.ts';
 import { identityRoute } from './auth/identity-route.ts';
+import { authOptionsRoute } from './auth/built-in/auth-options-route.ts';
 import { builtInAuthRoutes } from './auth/built-in/auth-routes.ts';
 import type { PageSocial } from './auth/built-in/social-page.ts';
 import { serveWebApp } from './web-app/serve-web-app.ts';
@@ -65,16 +66,17 @@ type ServerOptions = {
   };
   builtInAuth: {
     handler: (request: Request) => Promise<Response>;
-    /** Origins `/sign-in` may return to after a successful sign-in. */
-    signInOrigins?: string[];
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
+    /** Set only when the server has a mail server, so it can send sign-in codes. */
+    emailCode?: boolean;
   };
-  /** Directory of the built web app to serve; unset serves none. */
+  /** Directory of the built web app to serve; unset, or with a web app origin, serves none. */
   webAppDirectory?: string;
   /**
-   * The session login on `/v1`, on only with a web app origin (also CORS for it) or a
-   * served web app (the API's own origin); otherwise a cookie is ignored there.
+   * The session login on `/v1`, on only with a web app origin (also CORS for it, and the only
+   * origin it is taken from) or a served web app (the API's own origin); otherwise a cookie
+   * is ignored there.
    */
   webApp?: Omit<WebApp, 'origin'> & {
     origin?: string;
@@ -224,7 +226,8 @@ export const buildServers = async (options: ServerOptions) => {
   const publicApi = await makeServer('public');
   const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
-  builtInAuthRoutes(publicApi, options.builtInAuth);
+  builtInAuthRoutes(publicApi, options.builtInAuth, options.webApp?.origin);
+  authOptionsRoute(publicApi, options.builtInAuth);
   const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {
     pool: options.pool,
@@ -266,7 +269,8 @@ export const buildServers = async (options: ServerOptions) => {
     principals,
     refusedSandboxProviders,
   });
-  await serveWebApp(publicApi, options.webAppDirectory);
+  // A web app with its own origin is the one address for the app.
+  await serveWebApp(publicApi, options.webApp?.origin ? undefined : options.webAppDirectory);
   internalRoutes(privateApi, options.pool);
   return { publicApi, privateApi, telemetry };
 };

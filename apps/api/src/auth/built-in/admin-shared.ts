@@ -27,6 +27,8 @@ export class AdminError extends Error {
 export type CommandContext = {
   instance: AuthInstance;
   baseUrl: string;
+  /** Where the web app's pages open: the API's own address unless the app has its own origin. */
+  appUrl: string;
   /** Set when the operator configured mail; the commands then send the email too. */
   mail: Mailer | undefined;
   takeResetToken: () => string | undefined;

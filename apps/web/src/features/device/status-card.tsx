@@ -1,0 +1,78 @@
+import { CheckCircleIcon, ClockIcon, XCircleIcon } from '@phosphor-icons/react';
+
+import { AuthCard } from '#/components/auth/auth-page';
+import type { DeviceScreen } from '#/features/device/device-api';
+
+interface Copy {
+  description: string;
+  icon: typeof ClockIcon;
+  iconClass: string;
+  title: string;
+}
+
+const CODE_LIFETIME_MINUTES = 30;
+
+const COPY: Record<DeviceScreen, Copy> = {
+  success: {
+    title: 'CLI authorized',
+    description: 'Return to your terminal. You can close this tab.',
+    icon: CheckCircleIcon,
+    iconClass: 'text-status-success-icon',
+  },
+  cancelled: {
+    title: 'Login cancelled',
+    description: 'Nothing was authorized. Return to your terminal.',
+    icon: XCircleIcon,
+    iconClass: 'text-destructive',
+  },
+  expired: {
+    title: 'Code expired',
+    description: `This code was not approved within ${String(CODE_LIFETIME_MINUTES)} minutes. Run malm login again in your terminal.`,
+    icon: ClockIcon,
+    iconClass: 'text-muted-foreground',
+  },
+  invalid: {
+    title: 'Code not valid',
+    description: 'Run malm login again in your terminal.',
+    icon: XCircleIcon,
+    iconClass: 'text-destructive',
+  },
+  rateLimited: {
+    title: 'Too many attempts',
+    description: 'Wait 30 minutes, then run malm login again.',
+    icon: ClockIcon,
+    iconClass: 'text-muted-foreground',
+  },
+  otherAccount: {
+    title: 'Different account',
+    description: 'Sign in with the account that ran malm login.',
+    icon: XCircleIcon,
+    iconClass: 'text-destructive',
+  },
+  noOrganization: {
+    title: 'No organization',
+    description: 'Ask your organization admin for an invitation.',
+    icon: XCircleIcon,
+    iconClass: 'text-destructive',
+  },
+  failed: {
+    title: 'Something went wrong',
+    description: 'Reload the page and try again.',
+    icon: XCircleIcon,
+    iconClass: 'text-destructive',
+  },
+};
+
+export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
+  const { title, description, icon: Icon, iconClass } = COPY[screen];
+  return (
+    <AuthCard
+      description={description}
+      icon={<Icon aria-hidden className={iconClass} size={20} />}
+      roomy
+      title={title}
+    >
+      {null}
+    </AuthCard>
+  );
+};

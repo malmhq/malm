@@ -61,8 +61,10 @@ const listExecutions = (page: Page, organizationId: string) =>
 
 test.skipIf(!dbUrl)('signed out, / redirects to /sign-in', async () => {
   const page = await open();
-  await page.waitForURL(`${appOrigin}/sign-in`);
-  await expect.poll(() => page.getByRole('heading', { name: 'Sign in' }).count()).toBe(1);
+  await page.waitForURL(`${appOrigin}/sign-in?redirect=%2F`);
+  await expect
+    .poll(() => page.getByRole('heading', { name: 'Log in or sign up to Malm' }).count())
+    .toBe(1);
 });
 
 // The session cookie is scoped to the API host, not the parent domain. The app's credentialed
@@ -75,7 +77,7 @@ test.skipIf(!dbUrl)(
     const page = await open();
     expect(await signIn(page, member.email)).toBe(200);
     await page.goto(`${appOrigin}/`);
-    await expect.poll(() => page.getByRole('heading', { name: 'Malm' }).count()).toBe(1);
+    await page.waitForURL(`${appOrigin}/evaluations`);
     expect(await listExecutions(page, member.organizationId)).toStrictEqual({ status: 200 });
     const cookies = await page.context().cookies(apiOrigin);
     expect(cookies.map((cookie) => cookie.domain)).toStrictEqual(['api.malm-web.test']);

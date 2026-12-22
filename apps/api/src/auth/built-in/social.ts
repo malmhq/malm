@@ -1,71 +1,34 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { BetterAuthOptions } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { revokeUser } from './cli-token.ts';
-import {
-  account,
-  type AuthDatabase,
-  invitation,
-  session,
-  user,
-  verification,
-} from './database/schema.ts';
+import { account, type AuthDatabase, session, user, verification } from './database/schema.ts';
 import { credentialExists, stillAuthorized } from './access-recheck.ts';
-import { normalizeAccountEmail } from './lockout.ts';
 
 type OAuthApp = { clientId: string; clientSecret: string };
 
-/** Optional Google and GitHub sign-in. Without a provider the server stays invite-only. */
-export type SocialOptions = { google?: OAuthApp; github?: OAuthApp; signUpOpen?: boolean };
+/** Optional Google and GitHub sign-in. Without a provider there is no provider sign-in. */
+export type SocialOptions = { google?: OAuthApp; github?: OAuthApp };
 
 export const socialProviderNames = (social: SocialOptions | undefined) =>
   (['google', 'github'] as const).filter((name) => social?.[name] !== undefined);
 
-const hasPendingInvitation = async (database: AuthDatabase, email: string) => {
-  const [pending] = await database
-    .select({ id: invitation.id })
-    .from(invitation)
-    .where(
-      and(
-        sql`lower(${invitation.email}) = ${normalizeAccountEmail(email)}`,
-        eq(invitation.status, 'pending'),
-        gt(invitation.expires_at, new Date()),
-      ),
-    )
-    .limit(1);
-  return pending !== undefined;
-};
-
 /** Browser sign-in and token sign-in through a provider; operator-made users are not checked. */
-const isProviderRequest = (path: string | undefined) =>
+export const isProviderRequest = (path: string | undefined) =>
   path === '/sign-in/social' || path?.startsWith('/callback/') === true;
 
-/**
- * Only an email the provider marks verified creates an account, and a new person
- * with no account needs an open sign-up or an invitation for that email.
- */
-const refuseUnwelcomeProviderUser =
-  (database: AuthDatabase, signUpOpen: boolean) =>
-  async (
-    incoming: { email?: string | null; emailVerified?: boolean | null },
-    context: { path?: string } | null,
-  ) => {
-    if (!isProviderRequest(context?.path)) {
-      return;
-    }
-    if (incoming.emailVerified !== true) {
-      throw new APIError('FORBIDDEN', {
-        message: 'Your provider has not verified this email address.',
-        code: 'PROVIDER_EMAIL_NOT_VERIFIED',
-      });
-    }
-    if (!signUpOpen && !(await hasPendingInvitation(database, incoming.email ?? ''))) {
-      throw new APIError('FORBIDDEN', {
-        message: 'Sign-up is closed on this server. Ask an organization admin for an invitation.',
-        code: 'SIGN_UP_CLOSED',
-      });
-    }
-  };
+/** Only an email the provider marks verified creates an account. */
+const refuseUnverifiedProviderUser = (
+  incoming: { emailVerified?: boolean | null },
+  context: { path?: string } | null,
+) => {
+  if (isProviderRequest(context?.path) && incoming.emailVerified !== true) {
+    throw new APIError('FORBIDDEN', {
+      message: 'Your provider has not verified this email address.',
+      code: 'PROVIDER_EMAIL_NOT_VERIFIED',
+    });
+  }
+};
 
 /**
  * An invitation creates its account with an unverified email and a password the
@@ -143,14 +106,14 @@ export const socialAuthOptions = (
   if (!social || providers.length === 0) {
     return {};
   }
-  const refuseUnwelcome = refuseUnwelcomeProviderUser(database, social.signUpOpen === true);
   return {
     socialProviders: Object.fromEntries(providers.map((name) => [name, { ...social[name] }])),
     databaseHooks: {
       user: {
         create: {
-          before: async (incoming, context) => {
-            await refuseUnwelcome(incoming, context);
+          before: (incoming, context) => {
+            refuseUnverifiedProviderUser(incoming, context);
+            return Promise.resolve();
           },
         },
       },

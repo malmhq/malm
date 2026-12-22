@@ -2,13 +2,16 @@ import { validateSecretPins } from '../secrets.ts';
 import type { Actor, Organization } from '@malm/contracts';
 import { ApiError } from '@malm/contracts';
 import type { evaluationUpdateSchema, evaluationWriteSchema } from '@malm/eval-contracts';
-import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import { v7 as randomUUID } from 'uuid';
 import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
 import { evaluations } from '../database/tables/evaluations.ts';
+import { executions } from '../database/tables/executions.ts';
 import type { cursorSchema } from './definitions.schema.ts';
 import { databaseEvaluationSchema, databaseEvaluationSummarySchema } from './definitions.schema.ts';
+import { readListedStatus } from '../executions/history/list.ts';
 import { evaluationRevisionConflict } from '../evaluation-errors.ts';
 
 const summaryColumns = {
@@ -43,39 +46,85 @@ export const createEval = async (
   return databaseEvaluationSchema.parse(row);
 };
 
+const pastCursor = (after: z.infer<typeof cursorSchema>, executedAt: SQL<Date | null>) => {
+  const executed = after.last_executed_at ? new Date(after.last_executed_at) : null;
+  const created = new Date(after.created_at);
+  return or(
+    executed ? lt(executedAt, executed) : undefined,
+    executed ? isNull(executedAt) : undefined,
+    and(
+      executed ? eq(executedAt, executed) : isNull(executedAt),
+      or(
+        lt(evaluations.created_at, created),
+        and(eq(evaluations.created_at, created), lt(evaluations.id, after.id)),
+      ),
+    ),
+  );
+};
+
+/**
+ * Evaluations run most recently first; never-executed ones follow, newest created first.
+ * The cursor carries the full sort key, so paging stays exact across both groups.
+ */
 export const listEvals = async (
   client: Transaction,
   orgId: string,
-  { limit, after }: { limit: number; after: z.infer<typeof cursorSchema> | null },
+  {
+    limit,
+    after,
+    q,
+  }: { limit: number; after: z.infer<typeof cursorSchema> | null; q: string | undefined },
 ) => {
+  const lastExecution = client
+    .select({ id: executions.id, status: executions.status, at: executions.created_at })
+    .from(executions)
+    .where(and(eq(executions.org_id, orgId), eq(executions.evaluation_id, evaluations.id)))
+    .orderBy(desc(executions.created_at), desc(executions.id))
+    .limit(1)
+    .as('last_execution');
+  const executedAt = sql<Date | null>`${lastExecution.at}`;
+  const afterCursor = after ? pastCursor(after, executedAt) : undefined;
   const rows = await client
-    .select(summaryColumns)
+    .select({
+      ...summaryColumns,
+      config: evaluations.config,
+      last_execution_id: lastExecution.id,
+      last_execution_status: lastExecution.status,
+      last_executed_at: lastExecution.at,
+    })
     .from(evaluations)
+    .leftJoinLateral(lastExecution, sql`true`)
     .where(
       and(
         eq(evaluations.org_id, orgId),
-        after
-          ? or(
-              gt(evaluations.created_at, new Date(after.created_at)),
-              and(
-                eq(evaluations.created_at, new Date(after.created_at)),
-                gt(evaluations.id, after.id),
-              ),
-            )
-          : undefined,
+        q ? ilike(evaluations.name, `%${q.replaceAll(/[\\%_]/gu, '\\$&')}%`) : undefined,
+        afterCursor,
       ),
     )
-    .orderBy(asc(evaluations.created_at), asc(evaluations.id))
+    .orderBy(sql`${executedAt} DESC NULLS LAST`, desc(evaluations.created_at), desc(evaluations.id))
     .limit(limit + 1);
-  const items = rows.slice(0, limit).map((row) => databaseEvaluationSummarySchema.parse(row));
+  const items = [];
+  for (const row of rows.slice(0, limit)) {
+    // The verdict comes from the same builder the executions list uses.
+    const { last_execution_id, ...summary } = row;
+    const last_execution_verdict = last_execution_id
+      ? (await readListedStatus(client, orgId, { evaluation_id: row.id, id: last_execution_id }))
+          .verdict
+      : null;
+    items.push(databaseEvaluationSummarySchema.parse({ ...summary, last_execution_verdict }));
+  }
   const last = items.at(-1);
   return {
     items,
     next_cursor:
       rows.length > limit && last
-        ? Buffer.from(JSON.stringify({ created_at: last.created_at, id: last.id })).toString(
-            'base64url',
-          )
+        ? Buffer.from(
+            JSON.stringify({
+              last_executed_at: last.last_executed_at,
+              created_at: last.created_at,
+              id: last.id,
+            }),
+          ).toString('base64url')
         : null,
   };
 };

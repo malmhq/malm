@@ -26,6 +26,7 @@ import {
   resourceIdSchema,
 } from '@malm/contracts';
 import { inputPathSchema } from './inputs.schema.ts';
+import { executionStatusSchema, executionVerdictSchema } from './execution-status.schema.ts';
 
 const operationalEnvironment =
   /^(?:MALM_|DOCKER_|PYTHON|LD_|DYLD_|NPM_CONFIG_|PNPM_|NODE_|GIT_|SSL_CERT_|CURL_CA_BUNDLE$|BASH_ENV$|ENV$|PATH$|HOME$|SHELL$|CDPATH$|ANTHROPIC_BASE_URL$|OPENAI_BASE_URL$)/u;
@@ -246,9 +247,16 @@ export const evaluationSchema = z
     updated_at: z.iso.datetime(),
   })
   .strict();
-export const evaluationListItemSchema = evaluationSchema.omit({ config: true });
+export const evaluationListItemSchema = evaluationSchema.omit({ config: true }).extend({
+  scenario_count: z.number().int().positive(),
+  agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()).min(1),
+  last_execution_status: executionStatusSchema.nullable(),
+  last_execution_verdict: executionVerdictSchema.nullable(),
+  last_executed_at: z.iso.datetime().nullable(),
+});
 export const evaluationListQuerySchema = z
   .object({
+    q: z.string().trim().max(120).optional().describe('Case-insensitive search in the name.'),
     limit: z.coerce.number().int().min(1).max(100).default(25),
     cursor: z
       .string()

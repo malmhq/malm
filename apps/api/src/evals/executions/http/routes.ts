@@ -109,8 +109,7 @@ const readRoutes = (api: ZodApp, withTenant: WithTenant) => {
     `${root}/executions/:executionId`,
     {
       config: { access: 'organization' },
-      // No response schema: the service's static type is looser than `executionSchema` (`stage`).
-      schema: { summary: 'Read an execution.' },
+      schema: { summary: 'Read an execution.', response: { 200: executionSchema } },
     },
     async (request) => {
       const params = await executionParams(request);

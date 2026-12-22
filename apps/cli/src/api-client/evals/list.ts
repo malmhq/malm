@@ -11,12 +11,18 @@ export const listEvaluations = async (
 ) => {
   const parsed = evaluationListQuerySchema.safeParse(query);
   if (!parsed.success) {
-    throw apiClientError('LIST_OPTIONS_INVALID', 'Use a limit from 1 to 100 and a valid cursor.');
+    throw apiClientError(
+      'LIST_OPTIONS_INVALID',
+      'Use a limit from 1 to 100, a valid cursor and a search of at most 120 characters.',
+    );
   }
   const { origin, key, identity } = await loadAccount(options);
   const parameters = new URLSearchParams({ limit: String(parsed.data.limit) });
   if (parsed.data.cursor) {
     parameters.set('cursor', parsed.data.cursor);
+  }
+  if (parsed.data.q) {
+    parameters.set('q', parsed.data.q);
   }
   try {
     const page = await readApiJson(

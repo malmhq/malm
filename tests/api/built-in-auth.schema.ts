@@ -115,6 +115,8 @@ export const pageMemberListSchema = z.object({
 export const pageInvitationListSchema = z.array(
   z.object({ id: z.string().min(1), email: z.string(), role: z.string(), status: z.string() }),
 );
+/** The invitation the join page loads, with the inviter's name. */
+export const pageInvitationInviterSchema = z.object({ inviterName: z.string() });
 /** The invitation `invite-member` answers with. */
 export const pageInvitationSchema = z.object({
   id: z.string().min(1),
@@ -146,3 +148,5 @@ export const invitedWithMailSchema = z.object({
 export const mailStatusSchema = z.object({ mail: z.string() });
 export const inviteMailOutputSchema = adminInviteOutputSchema.extend({ mail: z.string() });
 export const resetMailOutputSchema = adminResetOutputSchema.extend({ mail: z.string() });
+
+export const signedInSchema = z.object({ user: z.object({ email: z.string() }) });

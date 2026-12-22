@@ -10,11 +10,33 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedEvaluationsIndexRouteImport } from './routes/_authenticated/evaluations/index'
+import { Route as AuthenticatedEvaluationsEvaluationRouteImport } from './routes/_authenticated/evaluations/$evaluation'
+import { Route as AuthenticatedExecutionsIndexRouteImport } from './routes/_authenticated/executions/index'
+import { Route as AuthenticatedEvaluationsEvaluationIndexRouteImport } from './routes/_authenticated/evaluations/$evaluation/index'
+import { Route as AuthenticatedEvaluationsEvaluationExecutionsRouteImport } from './routes/_authenticated/evaluations/$evaluation/executions'
+import { Route as AuthenticatedExecutionsExecutionIndexRouteImport } from './routes/_authenticated/executions/$execution/index'
+import { Route as AuthenticatedExecutionsExecutionTrialsTrialRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial'
+import { Route as AuthenticatedExecutionsExecutionTrialsTrialIndexRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.index'
+import { Route as AuthenticatedExecutionsExecutionTrialsTrialReviewsRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.reviews'
+import { Route as AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport } from './routes/_authenticated/executions/$execution/trials/$trial.trace'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcceptInvitationRoute = AcceptInvitationRouteImport.update({
+  id: '/accept-invitation',
+  path: '/accept-invitation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -27,31 +49,169 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedEvaluationsIndexRoute =
+  AuthenticatedEvaluationsIndexRouteImport.update({
+    id: '/evaluations/',
+    path: '/evaluations/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedEvaluationsEvaluationRoute =
+  AuthenticatedEvaluationsEvaluationRouteImport.update({
+    id: '/evaluations/$evaluation',
+    path: '/evaluations/$evaluation',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedExecutionsIndexRoute =
+  AuthenticatedExecutionsIndexRouteImport.update({
+    id: '/executions/',
+    path: '/executions/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedEvaluationsEvaluationIndexRoute =
+  AuthenticatedEvaluationsEvaluationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedEvaluationsEvaluationRoute,
+  } as any)
+const AuthenticatedEvaluationsEvaluationExecutionsRoute =
+  AuthenticatedEvaluationsEvaluationExecutionsRouteImport.update({
+    id: '/executions',
+    path: '/executions',
+    getParentRoute: () => AuthenticatedEvaluationsEvaluationRoute,
+  } as any)
+const AuthenticatedExecutionsExecutionIndexRoute =
+  AuthenticatedExecutionsExecutionIndexRouteImport.update({
+    id: '/executions/$execution/',
+    path: '/executions/$execution/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedExecutionsExecutionTrialsTrialRoute =
+  AuthenticatedExecutionsExecutionTrialsTrialRouteImport.update({
+    id: '/executions/$execution/trials/$trial',
+    path: '/executions/$execution/trials/$trial',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedExecutionsExecutionTrialsTrialIndexRoute =
+  AuthenticatedExecutionsExecutionTrialsTrialIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedExecutionsExecutionTrialsTrialRoute,
+  } as any)
+const AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute =
+  AuthenticatedExecutionsExecutionTrialsTrialReviewsRouteImport.update({
+    id: '/reviews',
+    path: '/reviews',
+    getParentRoute: () => AuthenticatedExecutionsExecutionTrialsTrialRoute,
+  } as any)
+const AuthenticatedExecutionsExecutionTrialsTrialTraceRoute =
+  AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport.update({
+    id: '/trace',
+    path: '/trace',
+    getParentRoute: () => AuthenticatedExecutionsExecutionTrialsTrialRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/accept-invitation': typeof AcceptInvitationRoute
+  '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
+  '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
+  '/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
+  '/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
+  '/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
+  '/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
+  '/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
+  '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
+  '/executions/$execution/trials/$trial/': typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRoute
 }
 export interface FileRoutesByTo {
+  '/accept-invitation': typeof AcceptInvitationRoute
+  '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
   '/': typeof AuthenticatedIndexRoute
+  '/evaluations': typeof AuthenticatedEvaluationsIndexRoute
+  '/executions': typeof AuthenticatedExecutionsIndexRoute
+  '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
+  '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/executions/$execution': typeof AuthenticatedExecutionsExecutionIndexRoute
+  '/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
+  '/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
+  '/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/accept-invitation': typeof AcceptInvitationRoute
+  '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
+  '/_authenticated/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
+  '/_authenticated/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/_authenticated/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
+  '/_authenticated/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
+  '/_authenticated/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
+  '/_authenticated/executions/$execution/trials/$trial': typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
+  '/_authenticated/executions/$execution/trials/$trial/reviews': typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
+  '/_authenticated/executions/$execution/trials/$trial/trace': typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
+  '/_authenticated/executions/$execution/trials/$trial/': typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in'
+  fullPaths:
+    | '/'
+    | '/accept-invitation'
+    | '/device'
+    | '/sign-in'
+    | '/evaluations/$evaluation'
+    | '/evaluations/'
+    | '/executions/'
+    | '/evaluations/$evaluation/executions'
+    | '/evaluations/$evaluation/'
+    | '/executions/$execution/'
+    | '/executions/$execution/trials/$trial'
+    | '/executions/$execution/trials/$trial/reviews'
+    | '/executions/$execution/trials/$trial/trace'
+    | '/executions/$execution/trials/$trial/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/'
-  id: '__root__' | '/_authenticated' | '/sign-in' | '/_authenticated/'
+  to:
+    | '/accept-invitation'
+    | '/device'
+    | '/sign-in'
+    | '/'
+    | '/evaluations'
+    | '/executions'
+    | '/evaluations/$evaluation/executions'
+    | '/evaluations/$evaluation'
+    | '/executions/$execution'
+    | '/executions/$execution/trials/$trial/reviews'
+    | '/executions/$execution/trials/$trial/trace'
+    | '/executions/$execution/trials/$trial'
+  id:
+    | '__root__'
+    | '/_authenticated'
+    | '/accept-invitation'
+    | '/device'
+    | '/sign-in'
+    | '/_authenticated/'
+    | '/_authenticated/evaluations/$evaluation'
+    | '/_authenticated/evaluations/'
+    | '/_authenticated/executions/'
+    | '/_authenticated/evaluations/$evaluation/executions'
+    | '/_authenticated/evaluations/$evaluation/'
+    | '/_authenticated/executions/$execution/'
+    | '/_authenticated/executions/$execution/trials/$trial'
+    | '/_authenticated/executions/$execution/trials/$trial/reviews'
+    | '/_authenticated/executions/$execution/trials/$trial/trace'
+    | '/_authenticated/executions/$execution/trials/$trial/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AcceptInvitationRoute: typeof AcceptInvitationRoute
+  DeviceRoute: typeof DeviceRoute
   SignInRoute: typeof SignInRoute
 }
 
@@ -62,6 +222,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accept-invitation': {
+      id: '/accept-invitation'
+      path: '/accept-invitation'
+      fullPath: '/accept-invitation'
+      preLoaderRoute: typeof AcceptInvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -78,15 +252,137 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/evaluations/': {
+      id: '/_authenticated/evaluations/'
+      path: '/evaluations'
+      fullPath: '/evaluations/'
+      preLoaderRoute: typeof AuthenticatedEvaluationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/evaluations/$evaluation': {
+      id: '/_authenticated/evaluations/$evaluation'
+      path: '/evaluations/$evaluation'
+      fullPath: '/evaluations/$evaluation'
+      preLoaderRoute: typeof AuthenticatedEvaluationsEvaluationRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/executions/': {
+      id: '/_authenticated/executions/'
+      path: '/executions'
+      fullPath: '/executions/'
+      preLoaderRoute: typeof AuthenticatedExecutionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/evaluations/$evaluation/': {
+      id: '/_authenticated/evaluations/$evaluation/'
+      path: '/'
+      fullPath: '/evaluations/$evaluation/'
+      preLoaderRoute: typeof AuthenticatedEvaluationsEvaluationIndexRouteImport
+      parentRoute: typeof AuthenticatedEvaluationsEvaluationRoute
+    }
+    '/_authenticated/evaluations/$evaluation/executions': {
+      id: '/_authenticated/evaluations/$evaluation/executions'
+      path: '/executions'
+      fullPath: '/evaluations/$evaluation/executions'
+      preLoaderRoute: typeof AuthenticatedEvaluationsEvaluationExecutionsRouteImport
+      parentRoute: typeof AuthenticatedEvaluationsEvaluationRoute
+    }
+    '/_authenticated/executions/$execution/': {
+      id: '/_authenticated/executions/$execution/'
+      path: '/executions/$execution'
+      fullPath: '/executions/$execution/'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/executions/$execution/trials/$trial': {
+      id: '/_authenticated/executions/$execution/trials/$trial'
+      path: '/executions/$execution/trials/$trial'
+      fullPath: '/executions/$execution/trials/$trial'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/executions/$execution/trials/$trial/': {
+      id: '/_authenticated/executions/$execution/trials/$trial/'
+      path: '/'
+      fullPath: '/executions/$execution/trials/$trial/'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRouteImport
+      parentRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRoute
+    }
+    '/_authenticated/executions/$execution/trials/$trial/reviews': {
+      id: '/_authenticated/executions/$execution/trials/$trial/reviews'
+      path: '/reviews'
+      fullPath: '/executions/$execution/trials/$trial/reviews'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRouteImport
+      parentRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRoute
+    }
+    '/_authenticated/executions/$execution/trials/$trial/trace': {
+      id: '/_authenticated/executions/$execution/trials/$trial/trace'
+      path: '/trace'
+      fullPath: '/executions/$execution/trials/$trial/trace'
+      preLoaderRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRouteImport
+      parentRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRoute
+    }
   }
 }
 
+interface AuthenticatedEvaluationsEvaluationRouteChildren {
+  AuthenticatedEvaluationsEvaluationExecutionsRoute: typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
+  AuthenticatedEvaluationsEvaluationIndexRoute: typeof AuthenticatedEvaluationsEvaluationIndexRoute
+}
+
+const AuthenticatedEvaluationsEvaluationRouteChildren: AuthenticatedEvaluationsEvaluationRouteChildren =
+  {
+    AuthenticatedEvaluationsEvaluationExecutionsRoute:
+      AuthenticatedEvaluationsEvaluationExecutionsRoute,
+    AuthenticatedEvaluationsEvaluationIndexRoute:
+      AuthenticatedEvaluationsEvaluationIndexRoute,
+  }
+
+const AuthenticatedEvaluationsEvaluationRouteWithChildren =
+  AuthenticatedEvaluationsEvaluationRoute._addFileChildren(
+    AuthenticatedEvaluationsEvaluationRouteChildren,
+  )
+
+interface AuthenticatedExecutionsExecutionTrialsTrialRouteChildren {
+  AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute
+  AuthenticatedExecutionsExecutionTrialsTrialTraceRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialTraceRoute
+  AuthenticatedExecutionsExecutionTrialsTrialIndexRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialIndexRoute
+}
+
+const AuthenticatedExecutionsExecutionTrialsTrialRouteChildren: AuthenticatedExecutionsExecutionTrialsTrialRouteChildren =
+  {
+    AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute:
+      AuthenticatedExecutionsExecutionTrialsTrialReviewsRoute,
+    AuthenticatedExecutionsExecutionTrialsTrialTraceRoute:
+      AuthenticatedExecutionsExecutionTrialsTrialTraceRoute,
+    AuthenticatedExecutionsExecutionTrialsTrialIndexRoute:
+      AuthenticatedExecutionsExecutionTrialsTrialIndexRoute,
+  }
+
+const AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren =
+  AuthenticatedExecutionsExecutionTrialsTrialRoute._addFileChildren(
+    AuthenticatedExecutionsExecutionTrialsTrialRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedEvaluationsEvaluationRoute: typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
+  AuthenticatedEvaluationsIndexRoute: typeof AuthenticatedEvaluationsIndexRoute
+  AuthenticatedExecutionsIndexRoute: typeof AuthenticatedExecutionsIndexRoute
+  AuthenticatedExecutionsExecutionIndexRoute: typeof AuthenticatedExecutionsExecutionIndexRoute
+  AuthenticatedExecutionsExecutionTrialsTrialRoute: typeof AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedEvaluationsEvaluationRoute:
+    AuthenticatedEvaluationsEvaluationRouteWithChildren,
+  AuthenticatedEvaluationsIndexRoute: AuthenticatedEvaluationsIndexRoute,
+  AuthenticatedExecutionsIndexRoute: AuthenticatedExecutionsIndexRoute,
+  AuthenticatedExecutionsExecutionIndexRoute:
+    AuthenticatedExecutionsExecutionIndexRoute,
+  AuthenticatedExecutionsExecutionTrialsTrialRoute:
+    AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -95,6 +391,8 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AcceptInvitationRoute: AcceptInvitationRoute,
+  DeviceRoute: DeviceRoute,
   SignInRoute: SignInRoute,
 }
 export const routeTree = rootRouteImport

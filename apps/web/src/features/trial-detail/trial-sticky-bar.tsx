@@ -1,0 +1,59 @@
+import { useMatchRoute } from '@tanstack/react-router';
+import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
+
+import { StatusChip } from '#/components/executions/execution-status';
+import { TrialTabs } from '#/features/trial-detail/trial-tabs';
+import { titleKind } from '#/features/trial-detail/overview';
+import type { ResultTrial } from '#/features/trial-detail/trial-data';
+
+/**
+ * Wraps the page header. Once the header has scrolled out of view, a compact bar with the trial's
+ * title and tabs sticks to the top of the page.
+ */
+export const TrialStickyBar = ({
+  executionId,
+  trial,
+  trials,
+  children,
+}: {
+  executionId: string;
+  trial: ResultTrial;
+  trials: ResultTrial[];
+  children: ReactNode;
+}) => {
+  const [scrolledPast, setScrolledPast] = useState(false);
+  // Figma puts the tabs at the right edge on Overview, and right after the title on the other two.
+  const onOverview = useMatchRoute()({ to: '/executions/$execution/trials/$trial' }) !== false;
+  const watchHeader = useCallback((element: HTMLDivElement) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      setScrolledPast(entry !== undefined && !entry.isIntersecting);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <>
+      <div className="sticky top-0 z-10 -mb-6 h-0">
+        {scrolledPast ? (
+          <div className="absolute -inset-x-4 md:-inset-x-8">
+            <div className="shadow-sticky">
+              <div
+                className={`flex flex-wrap items-center gap-3 bg-background px-4 py-3 md:rounded-t-xl md:px-8 ${onOverview ? 'justify-between' : ''}`}
+              >
+                <span className="flex items-center gap-3 text-sm font-medium">
+                  <StatusChip kind={titleKind(trial, trials)} />
+                  {trial.scenario_id}
+                </span>
+                <TrialTabs executionId={executionId} trialId={trial.trial_id} />
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      <div ref={watchHeader}>{children}</div>
+    </>
+  );
+};

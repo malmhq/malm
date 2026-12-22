@@ -266,7 +266,7 @@ export const membersScript = `        var signedOutSection = document.getElement
           var result = await post('/api/auth/sign-out', {});
           button.disabled = false;
           if (result.ok) {
-            window.location.assign('/sign-in');
+            window.location.assign(appOrigin + '/sign-in');
             return;
           }
           setStatus(messages.generic, 'error');

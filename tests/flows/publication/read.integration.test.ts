@@ -9,6 +9,7 @@ import {
   controllerExecutionResultHeadSchema,
 } from '@malm/eval-contracts';
 import { buildServers } from '../../../apps/api/src/server.ts';
+import { orgAuthRequired } from '../../../apps/api/src/auth/auth-errors.ts';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/copy.ts';
 import { dbUrl, openDisposablePostgres } from '../../support/disposable-postgres.fixture.ts';
@@ -23,6 +24,13 @@ const memberKey = 'malm_member-key';
 const outsiderKey = 'malm_outsider-key';
 const orgId = randomUUID();
 const otherOrgId = randomUUID();
+const sessionCookie = 'session=member-session';
+const outsiderSessionCookie = 'session=outsider-session';
+// Signed-in users and the organization each belongs to.
+const sessions = new Map([
+  [sessionCookie, { id: 'user_member', org: orgId }],
+  [outsiderSessionCookie, { id: 'user_outsider', org: otherOrgId }],
+]);
 
 let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
 let s3: Awaited<ReturnType<typeof startFakeS3>>;
@@ -129,6 +137,23 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
       pool: apiPool,
       storage: { store: s3.store, bucket: privateBucket },
       publicationBucket,
+      // Stands in for Better Auth: the cookie names a user who belongs to the owner organization.
+      webApp: {
+        origin: 'https://app.example.test',
+        apiOrigin: 'http://127.0.0.1:3100',
+        verifySession: (headers, org) => {
+          const user = sessions.get(headers.get('cookie') ?? '');
+          // As the real check: a user who is not a member of the URL's organization is rejected.
+          return user !== undefined && user.org === org
+            ? Promise.resolve({
+                actor: { kind: 'user' as const, id: user.id },
+                org_id: user.org,
+                oauth_role: 'org:member',
+                member_role: 'member',
+              })
+            : Promise.reject(orgAuthRequired('Unknown fixture session.'));
+        },
+      },
       verifyBuiltInApiKey: (secret) => {
         const principal = principals.get(secret);
         return principal ? Promise.resolve(principal) : Promise.reject(new Error('Unknown key.'));
@@ -211,6 +236,24 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     }
   });
 
+  test('a signed-in member reads a private run results and trace with the session cookie alone', async () => {
+    const run = await finishedExecution();
+    const [trialId] = run.trialIds;
+    expect.assert(trialId);
+    const stored = await storedDocuments(run);
+    const cookie = { cookie: sessionCookie, origin: 'https://app.example.test' };
+
+    const results = await get(resultsPath(run), cookie);
+    expect(results.statusCode, results.body).toBe(200);
+    expect(results.json()).toStrictEqual(stored.results);
+    const trace = await get(tracePath(run, trialId), cookie);
+    expect(trace.statusCode, trace.body).toBe(200);
+    expect(trace.json()).toStrictEqual(stored.traces[0]);
+
+    expectNotFound(await get(resultsPath(run)), 'EXECUTION_RESULTS_NOT_FOUND');
+    expectNotFound(await get(tracePath(run, trialId)), 'EXECUTION_TRACE_NOT_FOUND');
+  });
+
   test('a private run is a 404 without sign-in, and another organization can neither read nor switch it', async () => {
     const run = await finishedExecution();
     const [trialId] = run.trialIds;
@@ -224,6 +267,17 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     expectNotFound(
       await get(tracePath(run, trialId), asKey(outsiderKey)),
       'EXECUTION_TRACE_NOT_FOUND',
+    );
+
+    // A cookie of a non-member, and one that does not verify (expired or invalid), read as public.
+    for (const cookie of [outsiderSessionCookie, 'session=expired-session']) {
+      expectNotFound(await get(resultsPath(run), { cookie }), 'EXECUTION_RESULTS_NOT_FOUND');
+      expectNotFound(await get(tracePath(run, trialId), { cookie }), 'EXECUTION_TRACE_NOT_FOUND');
+    }
+    // Without the web app's Origin even a member's cookie is not used: the read stays public.
+    expectNotFound(
+      await get(resultsPath(run), { cookie: sessionCookie }),
+      'EXECUTION_RESULTS_NOT_FOUND',
     );
 
     // The outsider cannot switch it, through their own organization or the owner's.

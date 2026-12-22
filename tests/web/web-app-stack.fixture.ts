@@ -5,15 +5,21 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
+import type { Browser } from 'playwright';
 import { v4 as uuid } from 'uuid';
-import { createObjectStore } from '@malm/object-storage';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
-import { createSuiteDatabase } from '../support/disposable-postgres.fixture.ts';
+import {
+  createSuiteDatabase,
+  enableRoleLogin,
+  rolePassword as sharedRolePassword,
+} from '../support/disposable-postgres.fixture.ts';
 import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
+import { createFinishedExecution } from '../support/finished-run.fixture.ts';
+import { startFakeS3 } from '../support/object-storage.fixture.ts';
 
 /** Production shape: the app and the API on two subdomains of one parent domain, over HTTPS. */
 export const parent = 'malm-web.test';
@@ -69,13 +75,61 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
   from.pipe(upstream);
 };
 
+type FinishedExecution = Awaited<ReturnType<typeof createFinishedExecution>>;
+
+/** Moves a finished run into the state and the verdicts a test asks for. */
+const shapeExecution = async (
+  admin: Parameters<typeof createFinishedExecution>[0]['admin'],
+  {
+    orgId,
+    run,
+    state,
+    passed,
+  }: {
+    orgId: string;
+    run: FinishedExecution;
+    state: 'done' | 'queued' | 'running' | 'settled' | undefined;
+    passed: number | undefined;
+  },
+) => {
+  const id = sql`${run.executionId}::uuid`;
+  if (state === 'done') {
+    await admin.execute(
+      sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,status)
+        VALUES (${orgId}::uuid,${id},${run.requestId}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'completed')`,
+    );
+  }
+  if (state === 'running' || state === 'queued') {
+    await admin.execute(sql`UPDATE malm.executions SET status=${state} WHERE id=${id}`);
+    await admin.execute(sql`UPDATE malm.attempts SET status=${state} WHERE execution_id=${id}`);
+    await admin.execute(
+      sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
+    );
+  }
+  if (passed !== undefined) {
+    for (const [index, trialId] of run.trialIds.entries()) {
+      await admin.execute(sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{outcome}',
+          jsonb_build_object('manifest_sha256',checkpoint->>'sha256','trial_id',trial_id,'attempt',attempt,
+            'grade_sha256',repeat('a', 64),'verdict',${index < passed ? 'passed' : 'failed'}::text))
+        WHERE execution_id=${id} AND trial_id=${trialId}`);
+    }
+  }
+  if (state === 'settled') {
+    await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
+    await admin.execute(
+      sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
+    );
+  }
+};
+
 /**
  * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
  * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
-export const startWebAppStack = async () => {
+/** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
+export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {
     throw new Error('Build the web app first: pnpm --filter @malm/web build');
   }
@@ -96,28 +150,29 @@ export const startWebAppStack = async () => {
     return value.href;
   };
   const runtime = openDatabase(roleUrl('malm_api'));
+  // The controller role is shared with other suites: take their lock and password.
+  await enableRoleLogin('malm_controller');
+  const controllerUrl = new URL(database.url);
+  controllerUrl.username = 'malm_controller';
+  controllerUrl.password = sharedRolePassword;
+  const controller = openDatabase(controllerUrl.href);
+  const bucket = 'web-app-fixture';
+  const s3 = await startFakeS3(bucket);
   const smtp = await startFakeSmtp();
   const builtInAuth = await createBuiltInAuth({
     databaseUrl: roleUrl('malm_auth'),
     secret,
     baseUrl: apiOrigin,
     webAppOrigin: appOrigin,
-    mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }),
+    ...(mail
+      ? { mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }) }
+      : {}),
   });
   const servers = await buildServers({
     pool: runtime,
-    builtInAuth: { handler: builtInAuth.handler, signInOrigins: [apiOrigin] },
+    builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
-    // Listing executions reads only the database; the store is never called.
-    storage: {
-      store: createObjectStore({
-        endpoint: 'http://127.0.0.1:9',
-        region: 'test',
-        accessKeyId: 'fixture',
-        secretAccessKey: 'fixture-only',
-      }),
-      bucket: 'web-app-fixture',
-    },
+    storage: { store: s3.store, bucket },
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,
@@ -147,12 +202,11 @@ export const startWebAppStack = async () => {
   }
   const edgePort = edgeAddress.port;
 
-  /** A user who owns an organization, made the operator way: public sign-up is off. */
-  const createMember = async () => {
+  const createUser = async (verified = false) => {
     const id = uuid().slice(0, 8);
     const context = await builtInAuth.auth.$context;
     const user = await context.internalAdapter.createUser(
-      { email: `web-${id}@example.test`, name: `Web ${id}`, emailVerified: false },
+      { email: `web-${id}@example.test`, name: `Web ${id}`, emailVerified: verified },
       { method: 'admin' },
     );
     await context.internalAdapter.linkAccount({
@@ -161,10 +215,69 @@ export const startWebAppStack = async () => {
       accountId: user.id,
       password: await context.password.hash(password),
     });
+    return { id, user };
+  };
+
+  /** A user who owns an organization. */
+  const createMember = async () => {
+    const { id, user } = await createUser();
     const organization = await builtInAuth.auth.api.createOrganization({
       body: { name: `Web ${id}`, slug: `web-${id}`, userId: user.id },
     });
-    return { email: user.email, organizationId: organization.id };
+    return {
+      email: user.email,
+      name: user.name,
+      organizationId: organization.id,
+      organizationName: organization.name,
+    };
+  };
+
+  const signInCookie = async (email: string) => {
+    const { headers } = await builtInAuth.auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
+    });
+    return headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+  };
+
+  /** A page on the app origin, signed in as the user: the session cookie is set for the API host. */
+  const signedInPage = async (browser: Browser, email: string) => {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const cookies = (await signInCookie(email)).split('; ').map((pair) => {
+      const split = pair.indexOf('=');
+      return { name: pair.slice(0, split), value: pair.slice(split + 1), url: apiOrigin };
+    });
+    await context.addCookies(cookies);
+    const page = await context.newPage();
+    // On the app's origin, so page.evaluate calls to the API are cross-origin with credentials, as in the app.
+    await page.goto(`${appOrigin}/`);
+    return page;
+  };
+
+  /** An existing user invited to another member's organization. */
+  const createInvitation = async ({ newPerson = false } = {}) => {
+    const owner = await createMember();
+    const invitee = newPerson
+      ? { email: `new-${uuid().slice(0, 8)}@example.test` }
+      : (await createUser(true)).user;
+    const invitation = await builtInAuth.auth.api.createInvitation({
+      body: {
+        email: invitee.email,
+        role: 'member',
+        organizationId: owner.organizationId,
+      },
+      headers: new Headers({ cookie: await signInCookie(owner.email) }),
+    });
+    return {
+      invitationId: invitation.id,
+      inviteeEmail: invitee.email,
+      inviterEmail: owner.email,
+      inviterName: owner.name,
+      organizationId: owner.organizationId,
+    };
   };
 
   return {
@@ -173,6 +286,38 @@ export const startWebAppStack = async () => {
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
+    signedInPage,
+    /**
+     * A finished run with its stored trace, made by the real report step. `state: 'done'` also
+     * finishes its analysis, which is what the API needs to call the run done; `state: 'running'`
+     * turns it into a run with no results yet.
+     */
+    createFinishedExecution: async (
+      orgId: string,
+      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews' | 'settings'> & {
+        /** `settled`: still running, with every trial over and no results yet. */
+        state?: 'done' | 'queued' | 'running' | 'settled';
+        /** Verdicts for the trials: this many passed, the rest failed. */
+        passed?: number;
+      },
+    ) => {
+      const { state, passed, ...seed } = options ?? {};
+      const run = await createFinishedExecution({
+        admin,
+        controller,
+        store: s3.store,
+        bucket,
+        orgId,
+        ...seed,
+      });
+      await shapeExecution(admin, { orgId, run, state, passed });
+      return run;
+    },
+    createInvitation,
+    /** A signed-up user with no organization. */
+    createUser: async () => (await createUser(true)).user,
+    /** Mail the API sent, in order. */
+    mail: smtp.received,
     close: async () => {
       edge.close();
       await servers.publicApi.close();
@@ -180,6 +325,8 @@ export const startWebAppStack = async () => {
       await servers.telemetry.shutdown();
       await builtInAuth.close();
       await runtime.$client.end();
+      await controller.$client.end();
+      await s3.close();
       await admin.$client.end();
       await smtp.close();
       await database.drop();

@@ -23,23 +23,29 @@ const registerEvaluationReads = (
   evaluations
     .command('list')
     .description('List the selected organization’s evaluations')
+    .option('--search <text>', 'Only evaluations whose name contains this text')
     .option('--limit <number>', 'Page size from 1 to 100 (default: 25)')
     .option('--cursor <cursor>', 'Continue from the previous page cursor')
-    .action(async (query: z.input<typeof evaluationListQuerySchema>) => {
-      const page = await listEvaluations(account(), query);
-      printResult(page, mode(), {
-        title: page.items.length ? 'Evaluations' : 'No evaluations',
-        fields: page.items.map((evaluation) => [
-          evaluation.id,
-          `${evaluation.name.replaceAll(/\p{Cc}/gu, ' ')} · revision ${String(evaluation.revision)}`,
-        ]),
-        next: page.next_cursor
-          ? `Continue with malm eval list --cursor ${page.next_cursor}.`
-          : page.items.length
-            ? 'Run malm eval show --evaluation <id> to read one evaluation.'
-            : 'Run malm eval setup --init in an evaluation project to create one.',
-      });
-    });
+    .action(
+      async ({
+        search,
+        ...rest
+      }: { search?: string } & z.input<typeof evaluationListQuerySchema>) => {
+        const page = await listEvaluations(account(), { ...rest, q: search });
+        printResult(page, mode(), {
+          title: page.items.length ? 'Evaluations' : 'No evaluations',
+          fields: page.items.map((evaluation) => [
+            evaluation.id,
+            `${evaluation.name.replaceAll(/\p{Cc}/gu, ' ')} · revision ${String(evaluation.revision)} · ${String(evaluation.scenario_count)} scenarios · ${evaluation.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', ')} · ${evaluation.last_execution_status ? `last run ${evaluation.last_execution_status}${evaluation.last_execution_verdict ? ` (${evaluation.last_execution_verdict})` : ''} ${evaluation.last_executed_at ?? ''}`.trim() : 'never run'}`,
+          ]),
+          next: page.next_cursor
+            ? `Continue with malm eval list${search ? ` --search ${JSON.stringify(search)}` : ''} --cursor ${page.next_cursor}.`
+            : page.items.length
+              ? 'Run malm eval show --evaluation <id> to read one evaluation.'
+              : 'Run malm eval setup --init in an evaluation project to create one.',
+        });
+      },
+    );
   evaluations
     .command('show')
     .description('Read one saved evaluation and its configuration summary')

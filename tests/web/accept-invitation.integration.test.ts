@@ -1,0 +1,69 @@
+import { chromium, type Browser } from 'playwright';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { dbUrl } from '../support/disposable-postgres.fixture.ts';
+import {
+  apiOrigin,
+  appOrigin,
+  startWebAppStack,
+  type WebAppStack,
+} from './web-app-stack.fixture.ts';
+
+let stack: WebAppStack | undefined;
+let browser: Browser | undefined;
+
+beforeAll(async () => {
+  if (!dbUrl) {
+    return;
+  }
+  stack = await startWebAppStack();
+  browser = await chromium.launch({ args: stack.browserArgs });
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await stack?.close();
+});
+
+const open = async () => {
+  expect.assert(browser);
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await page.goto(`${appOrigin}/`);
+  return page;
+};
+
+test.skipIf(!dbUrl)('an invited user accepts and lands in the organization', async () => {
+  expect.assert(stack && browser);
+  const invite = await stack.createInvitation();
+  const page = await stack.signedInPage(browser, invite.inviteeEmail);
+  await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
+  await expect
+    .poll(() => page.getByText(`${invite.inviterName} invited you as a Member.`).count())
+    .toBe(1);
+  await page.getByRole('button', { name: 'Accept invite' }).click();
+  await page.waitForURL(`${appOrigin}/evaluations`);
+  const session = await page.evaluate(
+    async (api) => (await fetch(`${api}/api/auth/get-session`, { credentials: 'include' })).text(),
+    apiOrigin,
+  );
+  expect(session).toContain(`"activeOrganizationId":"${invite.organizationId}"`);
+});
+
+test.skipIf(!dbUrl)('signed out, the invitation page offers the sign-in options', async () => {
+  expect.assert(stack);
+  const invite = await stack.createInvitation();
+  const page = await open();
+  await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
+  await expect.poll(() => page.getByRole('heading', { name: 'Sign in to join' }).count()).toBe(1);
+  await expect.poll(() => page.getByLabel('Email').count()).toBe(1);
+});
+
+test.skipIf(!dbUrl)('an unknown invitation shows that it was not found', async () => {
+  expect.assert(stack && browser);
+  const invite = await stack.createInvitation();
+  const page = await stack.signedInPage(browser, invite.inviteeEmail);
+  await page.goto(`${appOrigin}/accept-invitation?id=00000000-0000-4000-8000-000000000000`);
+  await expect
+    .poll(() => page.getByRole('heading', { name: 'Invitation not found' }).count())
+    .toBe(1);
+});

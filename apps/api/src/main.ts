@@ -28,7 +28,6 @@ const social = {
   ...(config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET
     ? { github: { clientId: config.GITHUB_CLIENT_ID, clientSecret: config.GITHUB_CLIENT_SECRET } }
     : {}),
-  signUpOpen: config.SIGN_UP_OPEN === '1',
 };
 const socialProviders = socialProviderNames(social);
 const smtp = mailSettings(config);
@@ -46,10 +45,6 @@ const browserReport = reportBrowserAccess({
   session: builtInAuth.browserSession(),
   hasOrganization: builtInAuth.hasOrganization,
 });
-const builtInSignInOrigins = [
-  new URL(config.BETTER_AUTH_URL).origin,
-  ...(config.WEB_APP_ORIGIN ? [config.WEB_APP_ORIGIN] : []),
-];
 const telemetry = createTelemetry({ serviceName: 'malm-api', logger: apiLogger });
 const store = createObjectStore(
   {
@@ -71,10 +66,8 @@ const servers = await buildServers({
   trustedProxy: config.TRUSTED_PROXY,
   builtInAuth: {
     handler: builtInAuth.handler,
-    signInOrigins: builtInSignInOrigins,
-    ...(socialProviders.length > 0
-      ? { social: { providers: socialProviders, signUpOpen: social.signUpOpen } }
-      : {}),
+    emailCode: smtp !== undefined,
+    ...(socialProviders.length > 0 ? { social: { providers: socialProviders } } : {}),
   },
   webApp: {
     ...(config.WEB_APP_ORIGIN ? { origin: config.WEB_APP_ORIGIN } : {}),

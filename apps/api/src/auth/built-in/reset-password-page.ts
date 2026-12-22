@@ -90,7 +90,7 @@ const resetPasswordPage: HtmlPage = {
           });
           resetButton.disabled = false;
           if (result.ok) {
-            window.location.assign('/sign-in');
+            window.location.assign(appOrigin + '/sign-in');
             return;
           }
           confirmPasswordInput.value = '';
@@ -115,4 +115,8 @@ const resetPasswordPage: HtmlPage = {
 };
 
 /** Sends the page with its per-response nonce and headers. */
-export const sendResetPasswordPage = (reply: FastifyReply) => sendPage(reply, resetPasswordPage);
+export const sendResetPasswordPage = (reply: FastifyReply, appOrigin: string) =>
+  sendPage(reply, {
+    ...resetPasswordPage,
+    script: `        var appOrigin = ${JSON.stringify(appOrigin)};\n${resetPasswordPage.script}`,
+  });

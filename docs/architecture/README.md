@@ -43,8 +43,7 @@ flowchart LR
    where the agent works on the scenario against the interface. The controller
    captures the evidence to object storage and records the outcome in Postgres.
    The CLI reads results back through the API.
-5. **Web app** (`apps/web`). A Vite single-page app that calls the API. Setup only for now; see
-   [the plan](../plans/web-app-setup.md).
+5. **Web app** (`apps/web`). A Vite single-page app that calls the API.
 
 Reviews and analysis run the same way: the controller runs the judge or analyst
 as a child of its own container, and that child runs in a sandbox of the
@@ -84,7 +83,7 @@ report publisher, controller, Postgres and an S3-compatible object store
 ## Auth and trust boundaries
 
 Auth is built in (`apps/api/src/auth/built-in`, on Better Auth). Sign-in is
-email and password, invite-only. `malm login`
+email and password (accounts from an admin or an invitation; with email settings anyone can sign up with a code). `malm login`
 uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 

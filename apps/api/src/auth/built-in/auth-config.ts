@@ -1,5 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth';
-import { bearer, organization } from 'better-auth/plugins';
+import { bearer, emailOTP, organization } from 'better-auth/plugins';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { newId } from '@malm/contracts';
@@ -30,7 +30,13 @@ import { organizationApiKeys } from './api-key.ts';
 import { authHooks } from './auth-hooks.ts';
 import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
-import { type SocialOptions, socialAuthOptions, socialProviderNames } from './social.ts';
+import { joinDomainOrganization } from './domain-organization.ts';
+import {
+  isProviderRequest,
+  type SocialOptions,
+  socialAuthOptions,
+  socialProviderNames,
+} from './social.ts';
 
 /** One reset token, as the operator CLI captures it instead of sending mail. */
 export type ResetPasswordDelivery = (data: {
@@ -51,7 +57,7 @@ export type BuiltInAuthOptions = {
    * browser reset endpoint is disabled, because it would let anyone trigger mail.
    */
   resetPassword?: ResetPasswordDelivery;
-  /** Optional Google and GitHub sign-in; unset keeps the server invite-only. */
+  /** Optional Google and GitHub sign-in. */
   social?: SocialOptions;
   /** Optional outgoing mail for invitations. The operator commands mail their own links. */
   mail?: Mailer;
@@ -133,11 +139,99 @@ const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
   trustedOrigins: [new URL(baseUrl).origin, ...(webAppOrigin ? [webAppOrigin] : [])],
 });
 
+/**
+ * Email one-time-code sign-in, only with a mail server. The plugin's other routes (verify email,
+ * reset password, change email) stay off. Defaults relied on, from the Better Auth email-otp docs
+ * and 1.7.29 types: `expiresIn` "Expiry time of the OTP in seconds, @default 300 (5 minutes)";
+ * `allowedAttempts` "Allowed attempts for the OTP code, @default 3"; `otpLength` 6; rate limit
+ * "window: 60, max: 3" on `/sign-in/email-otp` and `/email-otp/send-verification-otp`. The code is
+ * stored per email, so a code for one email cannot sign in another.
+ */
+const signInCodeLifetimeSeconds = 300;
+const signInCodePlugin = (mail: Mailer) =>
+  emailOTP({
+    expiresIn: signInCodeLifetimeSeconds,
+    sendVerificationOTP: async ({ email, otp, type }) => {
+      if (type === 'sign-in') {
+        await mail.signInCode({ to: email, code: otp, lifetimeSeconds: signInCodeLifetimeSeconds });
+      }
+    },
+  });
+
+const signInCodeDisabledPaths = [
+  '/email-otp/check-verification-otp',
+  '/email-otp/verify-email',
+  '/email-otp/request-password-reset',
+  '/email-otp/reset-password',
+  '/forget-password/email-otp',
+  '/email-otp/request-email-change',
+  '/email-otp/change-email',
+];
+
+// The plugin's own exchange and approval endpoints mint a session token and
+// take no organization; `cli.ts` replaces them with org-bound CLI tokens.
+// The api-key plugin's HTTP routes are off too: key management is CLI-only,
+// through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
+// list, get, delete or update a key over HTTP. The server-side
+// `auth.api.createApiKey` still runs for the product API.
+// Organization deletion is off too: every tenant row cascades from the
+// organization, so no session may delete one over HTTP.
+const authDisabledPaths = (mail: Mailer | undefined) => [
+  '/device/token',
+  '/device/approve',
+  '/device/deny',
+  '/organization/delete',
+  '/api-key/create',
+  '/api-key/list',
+  '/api-key/get',
+  '/api-key/delete',
+  '/api-key/update',
+  ...(mail ? signInCodeDisabledPaths : []),
+];
+
 const rateLimitRules = {
   '/sign-in/email': { window: 60, max: 30 },
   // Open sign-up lets any new user send mail from the server's address.
   '/organization/invite-member': { window: 86400, max: 50 },
 };
+
+/**
+ * Adds the domain rule to the user-create hooks. Only a code or a provider proves the email;
+ * password and operator-made users stay as made.
+ */
+const withDomainRule = (
+  hooks: BetterAuthOptions['databaseHooks'],
+  rules: {
+    joinOrganization: ReturnType<typeof joinDomainOrganization>;
+    cliTokens: ReturnType<typeof createCliTokens>;
+  },
+): BetterAuthOptions['databaseHooks'] => ({
+  ...hooks,
+  user: {
+    update: {
+      ...hooks?.user?.update,
+      // Better Auth 1.7.29 revokeUnprovenAccountAccess (db/revoke-unproven-account-access.mjs) calls
+      // updateUser(id, { emailVerified: true }) only after atomicVerifyOTP accepted the code and only
+      // for a user whose emailVerified was false. It deletes accounts and sessions but not CLI logins.
+      after: async (updated, context) => {
+        if (context?.path === '/sign-in/email-otp' && updated.emailVerified) {
+          await rules.cliTokens.revokeUser(updated.id);
+        }
+      },
+    },
+    create: {
+      ...hooks?.user?.create,
+      after: async (created, context) => {
+        if (
+          created.emailVerified &&
+          (context?.path === '/sign-in/email-otp' || isProviderRequest(context?.path))
+        ) {
+          await rules.joinOrganization(created);
+        }
+      },
+    },
+  },
+});
 
 /** The Better Auth options for the built-in identity instance. */
 export const builtInAuthConfig = ({
@@ -152,8 +246,9 @@ export const builtInAuthConfig = ({
   linkOrganization: (organization: { id: string }) => Promise<void>;
 }) => {
   const social = socialAuthOptions(database, options.social);
+  const joinOrganization = joinDomainOrganization({ database, linkOrganization });
   const hasProviders = socialProviderNames(options.social).length > 0;
-  const invitations = invitationMail(options.mail, options.baseUrl);
+  const invitations = invitationMail(options.mail, options.webAppOrigin ?? options.baseUrl);
   return {
     appName: 'Malm',
     baseURL: options.baseUrl,
@@ -161,25 +256,7 @@ export const builtInAuthConfig = ({
     telemetry: { enabled: false },
     ...errorHandling,
     ...webAppAuthOptions(options),
-    // The plugin's own exchange and approval endpoints mint a session token and
-    // take no organization; `cli.ts` replaces them with org-bound CLI tokens.
-    // The api-key plugin's HTTP routes are off too: key management is CLI-only,
-    // through `/v1/orgs/:org/api-keys`, so no Better Auth session may create,
-    // list, get, delete or update a key over HTTP. The server-side
-    // `auth.api.createApiKey` still runs for the product API.
-    // Organization deletion is off too: every tenant row cascades from the
-    // organization, so no session may delete one over HTTP.
-    disabledPaths: [
-      '/device/token',
-      '/device/approve',
-      '/device/deny',
-      '/organization/delete',
-      '/api-key/create',
-      '/api-key/list',
-      '/api-key/get',
-      '/api-key/delete',
-      '/api-key/update',
-    ],
+    disabledPaths: authDisabledPaths(options.mail),
     database: drizzleAdapter(database, { provider: 'pg', schema: authTables }),
     emailAndPassword: {
       enabled: true,
@@ -225,20 +302,22 @@ export const builtInAuthConfig = ({
       fields: { lastRequest: 'last_request' },
       customRules: rateLimitRules,
     },
-    ...(social.databaseHooks ? { databaseHooks: social.databaseHooks } : {}),
+    databaseHooks: withDomainRule(social.databaseHooks, {
+      joinOrganization,
+      cliTokens,
+    }),
     hooks: authHooks(database),
     plugins: [
       organizationPlugin(database, linkOrganization, invitations.send),
       invitations.plugin,
       pendingInvitations({ database }),
       bearer(),
-      deviceFlow(),
+      deviceFlow(options.webAppOrigin),
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
-      ...(options.social?.signUpOpen && hasProviders
-        ? [selfServeOrganization({ database, linkOrganization })]
-        : []),
+      ...(options.mail ? [signInCodePlugin(options.mail)] : []),
+      ...(hasProviders ? [selfServeOrganization({ database, linkOrganization })] : []),
     ],
   } satisfies BetterAuthOptions;
 };

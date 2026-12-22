@@ -1,8 +1,13 @@
+import { DesignSystemProvider } from '@malmhq/design-system';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
 import type { createApiClient } from '#/lib/api-client';
 import type { createAuthClient } from '#/lib/auth-client';
+
+// next-themes renders a pre-hydration script that this client-only app never runs; the data block
+// type keeps React 19 from warning about it.
+const themeScriptProps = { type: 'application/json' };
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -10,5 +15,14 @@ export const Route = createRootRouteWithContext<{
   api: ReturnType<typeof createApiClient>;
   authClient: ReturnType<typeof createAuthClient>;
 }>()({
-  component: Outlet,
+  component: () => (
+    <DesignSystemProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      scriptProps={themeScriptProps}
+    >
+      <Outlet />
+    </DesignSystemProvider>
+  ),
 });

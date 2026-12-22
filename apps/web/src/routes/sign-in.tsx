@@ -1,17 +1,22 @@
-import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
-import { createFileRoute } from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute, getRouteApi } from '@tanstack/react-router';
+import { z } from 'zod';
+
+import { SignInPage } from '#/features/sign-in/sign-in-page';
+import { authOptionsQuery } from '#/lib/auth-options-query';
+
+const routeApi = getRouteApi('/sign-in');
+
+const SignIn = () => {
+  const { api } = routeApi.useRouteContext();
+  const { data } = useSuspenseQuery(authOptionsQuery(api));
+  const { redirect } = routeApi.useSearch();
+  return <SignInPage options={data} redirect={redirect} />;
+};
 
 export const Route = createFileRoute('/sign-in')({
-  component: () => (
-    <main className="bg-background p-8">
-      <Card>
-        <CardHeader>
-          <h1 className="text-2xl">Sign in</h1>
-        </CardHeader>
-        <CardContent>
-          <Button>Continue</Button>
-        </CardContent>
-      </Card>
-    </main>
-  ),
+  validateSearch: z.object({ redirect: z.string().optional() }),
+  loader: async ({ context }) =>
+    await context.queryClient.query({ ...authOptionsQuery(context.api), staleTime: 'static' }),
+  component: SignIn,
 });
