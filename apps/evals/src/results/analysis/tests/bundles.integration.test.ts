@@ -8,6 +8,7 @@ import { toEvaluationResultsArtifact } from '../../artifacts/evaluation/evaluati
 import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-artifacts.ts';
 import { prepareBundleAnalysis } from '../bundles/prepare.ts';
 import { analyzeBundleEvidence } from '../bundles/analyze.ts';
+import { executeProviderReview } from '../../../execution/review/provider/execute.ts';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
 import { isJsonObject, type JsonValue } from '@malm/contracts';
 
@@ -88,6 +89,60 @@ const expectStrictCodexAnalysis = async (
   expect(saved.output?.patterns).toStrictEqual([
     { id: 'lookup', field: 'tool_name', match: 'invoices.list' },
   ]);
+};
+
+/** The helper's answer when the provider refuses a sandbox, as execute.py writes it. */
+const refusingHelper = `#!/bin/sh
+cat >/dev/null
+echo '{"error":"Your plan has no VM left.","code":"SANDBOX_PROVIDER_QUOTA_EXCEEDED"}' >&2
+exit 1
+`;
+
+/** A refused sandbox ends the analysis with the provider's reason, and nothing to recover. */
+const expectProviderRefusalShown = async (
+  prepared: Awaited<ReturnType<typeof prepareBundleAnalysis>>,
+  root: string,
+) => {
+  const python = join(root, 'refusing-helper');
+  await writeFile(python, refusingHelper, { mode: 0o700 });
+  const output = join(root, 'refused');
+  const result = await analyzeBundleEvidence(
+    prepared,
+    { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+    {
+      credential: 'fixture-secret',
+      outputDirectory: output,
+      prepareRuntime: () =>
+        Promise.resolve({
+          image_id: 'fixture',
+          client_version: 'fixture',
+          rewardkit_version: '0.2.3',
+        }),
+      execute: (job) =>
+        executeProviderReview(job, {
+          directory: join(root, 'provider'),
+          python,
+          provider: {
+            protocol: 'controller_provider_review_v1',
+            provider: 'e2b',
+            sandbox_timeout_sec: 60,
+            labels: {},
+            key_file: join(root, 'key'),
+            session_id: '00000000-0000-4000-8000-000000000001',
+          },
+        }),
+    },
+  );
+  expect({ status: result.status, recovery: result.recovery_required }).toStrictEqual({
+    status: 'error',
+    recovery: false,
+  });
+  const saved = savedAnalysisSchema.parse(
+    JSON.parse(await readFile(join(output, 'analysis.json'), 'utf8')),
+  );
+  expect(saved.message).toStrictEqual(
+    'The analyst did not finish. Cause: SANDBOX_PROVIDER_QUOTA_EXCEEDED: Your plan has no VM left. Free capacity or upgrade the sandbox provider plan, then run it again.',
+  );
 };
 
 test('comparison namespaces colliding trial IDs, preserves source bytes and original verdicts, and saves checked counts', async () => {
@@ -235,6 +290,7 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
       ),
     ).toStrictEqual(sources);
     await expectStrictCodexAnalysis(prepared, evidence.id, join(root, 'codex'));
+    await expectProviderRefusalShown(prepared, root);
     await expect(
       analyzeBundleEvidence(
         prepared,

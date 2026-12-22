@@ -6,9 +6,11 @@ shell wrapper is exercised, not only its HTTP calls.
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -385,6 +387,41 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         environment = self.environment()
         with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
             await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+
+    def test_a_refused_review_sandbox_answers_with_its_code_and_reason(self):
+        self.fake.full = True
+        self.fake.snapshots = {}
+        snapshot = self.tmp / 'snapshot'
+        snapshot.mkdir()
+        (snapshot / 'manifest.json').write_text('{"sources": []}')
+        key = self.tmp / 'key'
+        key.write_text(json.dumps(
+            {'SI_API_KEY': 'si_id.pw', 'SI_API_URL': self.fake.origin, 'SI_AUTH_URL': self.fake.origin}
+        ))
+        scratch = self.tmp / 'scratch'
+        scratch.mkdir()
+        request = {
+            'sandbox_provider': 'slashinfra',
+            'provider': {'sandbox_timeout_sec': 60, 'labels': {}, 'model_secret': None},
+            'key_file': str(key),
+            'session_id': 'review',
+            'directory': str(scratch.resolve()),
+            'snapshot': str(snapshot.resolve()),
+            'snapshot_sha256': hashlib.sha256((snapshot / 'manifest.json').read_bytes()).hexdigest(),
+            'dockerfile': 'FROM debian\n',
+            'files': {},
+            'request': {},
+            'model_environment': {},
+        }
+        helper = Path(__file__).parents[2] / 'review/provider/execute.py'
+        result = subprocess.run(
+            [sys.executable, str(helper)], input=json.dumps(request), capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads(result.stderr.splitlines()[-1]), {
+            'error': 'Your SlashInfra plan allows 5 VMs and all are in use.',
+            'code': 'SANDBOX_PROVIDER_QUOTA_EXCEEDED',
+        })
 
     async def test_directory_download_skips_links_and_special_files_and_lists_them(self):
         environment = self.environment()

@@ -13,6 +13,15 @@ export const reviewBackendResultSchema = z
   })
   .strict();
 
+/** A failed `execFile` of the provider review helper. */
+export const helperExitSchema = z.object({ stderr: z.string() });
+
+/** The helper's last line when the provider refused; only these reasons are safe to show. */
+export const providerRefusalSchema = z.object({
+  code: z.enum(['SANDBOX_PROVIDER_KEY_REJECTED', 'SANDBOX_PROVIDER_QUOTA_EXCEEDED']),
+  error: z.string(),
+});
+
 export const reviewRuntimeSchema = z
   .object({
     image_id: z.string(),
