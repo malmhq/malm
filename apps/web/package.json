@@ -13,7 +13,9 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "generate:api": "node scripts/generate-api.ts",
     "check:api": "node scripts/generate-api.ts --check",
-    "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives-severity=error . && biome lint --error-on-warnings ."
+    "lint": "pnpm lint:oxlint . && pnpm lint:biome .",
+    "lint:oxlint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives-severity=error --no-error-on-unmatched-pattern",
+    "lint:biome": "biome lint --error-on-warnings --no-errors-on-unmatched"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "5.3.1",
