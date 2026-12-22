@@ -9,6 +9,7 @@ import {
 } from '@malmhq/design-system';
 import { FlaskIcon, ListIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
+// eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
 import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 
@@ -69,10 +70,10 @@ const Account = ({ userName, userEmail, onSignOut }: AccountProps) => {
   // Accounts made with an emailed code have no name.
   const shownName = userName === undefined || userName.trim() === '' ? userEmail : userName;
   return (
-    <div className="mt-auto p-4">
+    <div className="mt-auto flex flex-col p-4">
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className="flex w-full items-center gap-2 rounded-md p-2 text-left">
+        <DropdownMenuTrigger>
+          <div className="flex items-center gap-2 p-2 text-left">
             <InitialsAvatar
               email={userEmail}
               name={userName}
@@ -81,7 +82,7 @@ const Account = ({ userName, userEmail, onSignOut }: AccountProps) => {
             <span className="min-w-0 flex-1 truncate text-sm text-sidebar-foreground">
               {shownName}
             </span>
-          </button>
+          </div>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start">
           <p className="px-2 py-1.5 text-sm text-muted-foreground">{userEmail}</p>

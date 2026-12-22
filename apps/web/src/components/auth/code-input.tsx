@@ -42,6 +42,7 @@ export const CodeInput = ({
       <div className="flex">{slots.slice(0, 3)}</div>
       <div className="w-6 flex-none border-t border-foreground" />
       <div className="flex">{slots.slice(3)}</div>
+      {/* eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no one-time-code input; remove with 0.5.0. */}
       <input
         aria-invalid={invalid}
         aria-label="Code"

@@ -93,27 +93,34 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
   await page.context().close();
 });
 
-test.skipIf(!dbUrl)('Load more shows the next page of evaluations', async () => {
-  expect.assert(stack && browser);
-  const member = await stack.createMember();
-  const page = await stack.signedInPage(browser, member.email);
-  // The API returns 25 evaluations per page by default.
-  for (let index = 0; index < 26; index += 1) {
-    expect(await createEvaluation(page, member.organizationId, `Evaluation ${String(index)}`)).toBe(
-      201,
-    );
-  }
-  await page.goto(`${appOrigin}/evaluations`);
-  await expect
-    .poll(() => page.getByRole('link', { name: /^Evaluation / }).count(), { timeout: 10_000 })
-    .toBe(25);
-  await page.getByRole('button', { name: 'Load more' }).click();
-  await expect
-    .poll(() => page.getByRole('link', { name: /^Evaluation / }).count(), { timeout: 10_000 })
-    .toBe(26);
-  expect(await page.getByRole('button', { name: 'Load more' }).count()).toBe(0);
-  await page.context().close();
-});
+test.skipIf(!dbUrl)(
+  'scrolling to the end of the list loads the next page of evaluations',
+  async () => {
+    expect.assert(stack && browser);
+    const member = await stack.createMember();
+    const page = await stack.signedInPage(browser, member.email);
+    // The API returns 25 evaluations per page by default.
+    for (let index = 0; index < 26; index += 1) {
+      expect(
+        await createEvaluation(page, member.organizationId, `Evaluation ${String(index)}`),
+      ).toBe(201);
+    }
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(`${appOrigin}/evaluations`);
+    const rows = page.getByRole('link', { name: /^Evaluation / });
+    await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(25);
+    // Keyboard scrolling: focusing a row and pressing End reaches the end of the list.
+    await rows.first().focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(26);
+
+    // A screen taller than the first page loads the next one without any scrolling.
+    await page.setViewportSize({ width: 1280, height: 3000 });
+    await page.reload();
+    await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(26);
+    await page.context().close();
+  },
+);
 
 test.skipIf(!dbUrl)('a row shows the same verdict mark as the evaluation header', async () => {
   expect.assert(stack && browser);
