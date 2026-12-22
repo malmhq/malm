@@ -1,9 +1,9 @@
-import { StatusMark } from '@malmhq/design-system';
 import { Link } from '@tanstack/react-router';
 import type { ChangeEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
+import { StatusChip } from '#/components/executions/execution-status';
 import { SearchInput } from '#/components/ui/search-input';
 
 import type { Grid } from '#/features/execution-detail/grid';
@@ -25,7 +25,7 @@ const CellContent = ({ cell, column }: { cell: Cell; column: Column | undefined 
       </span>
     </span>
     <span className="flex items-center gap-2">
-      {cell.status === undefined ? null : <StatusMark status={cell.status} />}
+      <StatusChip kind={cell.status} />
       <span className="text-sm">{cell.text}</span>
     </span>
   </>

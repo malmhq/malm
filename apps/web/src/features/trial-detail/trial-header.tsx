@@ -1,13 +1,12 @@
-import { Badge, BrandAsset, claudeColorAsset, StatusMark } from '@malmhq/design-system';
+import { Badge, BrandAsset, claudeColorAsset } from '@malmhq/design-system';
 import { ClockIcon, TerminalIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
-import { resultMarks } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
-import { agentKey } from '#/features/execution-detail/grid';
+import { repetitionsOf, titleKind, trialDuration } from '#/features/trial-detail/trial-data';
 import type { ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
-import { trialDuration } from '#/features/trial-detail/trial-data';
 import { evaluationTitle, sourceVersion } from '#/lib/format';
 
 const executionParams = (execution: string) => ({ execution });
@@ -45,16 +44,13 @@ export const TrialHeader = ({
   trials: ResultTrial[];
 }) => {
   const kinds = useMemo(() => [trial.coding_agent], [trial.coding_agent]);
-  // The repetitions of this trial: same scenario, same agent.
-  const repetitions = trials.filter(
-    (other) => other.scenario_id === trial.scenario_id && agentKey(other) === agentKey(trial),
-  );
+  const repetitions = repetitionsOf(trial, trials);
   return (
     <PageHeader
       backTo="/executions/$execution"
       backParams={executionParams(executionId)}
       backLabel={evaluationTitle(config)}
-      status={<StatusMark status={resultMarks[trial.result]} size={20} />}
+      status={<StatusChip kind={titleKind(trial, trials)} />}
       title={trial.scenario_id}
       badge={
         <Badge variant="secondary">

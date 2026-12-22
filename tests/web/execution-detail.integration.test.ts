@@ -27,6 +27,11 @@ test.skipIf(!dbUrl)('a finished execution shows its grid and downloads the resul
 
   await page.goto(`${appOrigin}/executions/${run.executionId}`);
   await expect.poll(() => page.getByText('0/2 passed').count()).toBe(1);
+  // The same mark the executions list gives this run.
+  const headerMark = page
+    .locator('header')
+    .getByRole('img', { name: /^(Passed|Failed|Incomplete)$/u });
+  const mark = await headerMark.getAttribute('aria-label');
   const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
   expect(await cells.count()).toBe(2);
   expect(await cells.first().innerText()).toContain('0/1');
@@ -37,6 +42,8 @@ test.skipIf(!dbUrl)('a finished execution shows its grid and downloads the resul
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download results' }).click();
   expect((await download).suggestedFilename()).toBe(`results-${run.executionId}.json`);
+  await page.goto(`${appOrigin}/executions`);
+  await page.getByRole('img', { name: mark ?? '', exact: true }).waitFor();
 });
 
 test.skipIf(!dbUrl)('a running execution shows its progress and a cell per trial', async () => {
@@ -50,5 +57,17 @@ test.skipIf(!dbUrl)('a running execution shows its progress and a cell per trial
   const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
   await expect.poll(() => cells.count()).toBe(2);
   expect(await cells.first().innerText()).toContain('0 of 1');
+  expect(await page.getByRole('img', { name: 'Running' }).count()).toBe(3);
   expect(await page.getByRole('button', { name: 'Download results' }).count()).toBe(0);
+});
+
+test.skipIf(!dbUrl)('a queued execution says it is queued, not running', async () => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const run = await stack.createFinishedExecution(member.organizationId, { state: 'queued' });
+  const page = await stack.signedInPage(browser, member.email);
+
+  await page.goto(`${appOrigin}/executions/${run.executionId}`);
+  await expect.poll(() => page.getByRole('img', { name: 'Queued' }).count()).toBe(3);
+  expect(await page.getByText(/^Running:/u).count()).toBe(0);
 });
