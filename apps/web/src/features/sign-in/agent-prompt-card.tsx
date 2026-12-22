@@ -1,39 +1,28 @@
-import type { BrandAssetData } from '@malmhq/design-system';
-import {
-  BrandAsset,
-  Button,
-  claudeColorAsset,
-  codexColorAsset,
-  cursorAsset,
-  opencodeAsset,
-} from '@malmhq/design-system';
+import { Button } from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 
+import { AgentMark } from '#/components/agent-icons';
 import { AuthCard } from '#/components/auth/auth-page';
 import { agentPrompt, CopyAgentPrompt } from '#/components/copy-agent-prompt';
 
-/** The agent brand marks, in the order Figma draws them in each place. */
-const AgentMarks = ({ assets }: { assets: BrandAssetData[] }) => (
-  <span className="flex items-center gap-1">
-    {assets.map((asset) => (
-      <BrandAsset
-        asset={asset}
-        className="h-4 w-auto"
-        decorative
-        key={asset.label}
-        size="compact"
-      />
-    ))}
-  </span>
-);
-
-const pillAssets = [claudeColorAsset, opencodeAsset, cursorAsset, codexColorAsset];
-const worksWithAssets = [claudeColorAsset, codexColorAsset, opencodeAsset, cursorAsset];
+// In the order Figma draws them in each place.
+const pillKinds = ['claude', 'opencode', 'cursor', 'codex'];
+const worksWithKinds = ['claude', 'codex', 'opencode', 'cursor'];
 
 /** Opens the agent prompt, under the sign-in card. */
 export const AgentSignUpButton = ({ onClick }: { onClick: () => void }) => (
   <Button onClick={onClick} size="lg" type="button" variant="outline">
-    <AgentMarks assets={pillAssets} />
+    <span className="flex items-center gap-1">
+      {pillKinds.map((kind) => (
+        <AgentMark
+          className={kind === 'opencode' ? 'h-4 w-3.25' : 'size-4'}
+          decorative
+          key={kind}
+          kind={kind}
+          tone="pill"
+        />
+      ))}
+    </span>
     Let your agent sign up
   </Button>
 );
@@ -46,7 +35,7 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
     roomy
     title="Set up Malm with your coding agent"
   >
-    <p className="bg-muted-subtle rounded-md p-4 font-mono text-sm font-normal break-words dark:bg-transparent">
+    <p className="rounded-md bg-muted-subtle p-4 font-mono text-sm font-normal break-words dark:bg-transparent">
       {agentPrompt}
     </p>
     <div className="flex gap-2">
@@ -56,8 +45,16 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
       </Button>
     </div>
     <div className="flex items-center gap-2">
-      <p className="text-muted-foreground text-xs">Works with</p>
-      <AgentMarks assets={worksWithAssets} />
+      <p className="text-xs text-muted-foreground">Works with</p>
+      {worksWithKinds.map((kind) => (
+        <AgentMark
+          className={kind === 'opencode' ? 'h-5 w-4' : 'size-4'}
+          decorative
+          key={kind}
+          kind={kind}
+          tone="works-with"
+        />
+      ))}
     </div>
   </AuthCard>
 );

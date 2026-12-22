@@ -83,7 +83,7 @@ const OrganizationSelect = ({
         ))}
       </SelectContent>
     </Select>
-    <p className="text-muted-foreground text-xs">The CLI gets your access in this organization.</p>
+    <p className="text-xs text-muted-foreground">The CLI gets your access in this organization.</p>
   </div>
 );
 
@@ -119,7 +119,7 @@ export const ApproveCard = (props: ApproveProps) => {
       roomy
       title="Authorize Malm CLI"
     >
-      <div className="bg-muted rounded-md p-4 text-center font-mono">
+      <div className="rounded-md bg-muted p-4 text-center font-mono">
         <p className="text-code">{displayCode(props.code)}</p>
       </div>
       <SignedInAs email={props.email} onSwitch={switchAccount} />
@@ -129,7 +129,7 @@ export const ApproveCard = (props: ApproveProps) => {
         organizations={props.organizations}
       />
       {decide.data === undefined && decide.isError ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           Something went wrong. Try again.
         </p>
       ) : null}

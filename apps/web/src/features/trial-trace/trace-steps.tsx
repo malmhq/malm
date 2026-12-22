@@ -15,9 +15,9 @@ const Message = ({ text }: { text: Text }) => (
     {text.kind === 'markdown' ? (
       <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
     ) : (
-      <p className="text-muted-foreground text-sm whitespace-pre-wrap">{text.value}</p>
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{text.value}</p>
     )}
-    {text.truncated ? <p className="text-muted-foreground text-xs">Truncated</p> : null}
+    {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
   </>
 );
 
@@ -25,7 +25,7 @@ const Message = ({ text }: { text: Text }) => (
 const TextBlock = ({ text }: { text: Text }) => (
   <>
     <CodeBlock code={text.value} language="text" appearance="surface" />
-    {text.truncated ? <p className="text-muted-foreground text-xs">Truncated</p> : null}
+    {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
   </>
 );
 
@@ -58,7 +58,7 @@ const Tick = ({
       aria-label={`Go to step ${String(index + 1)}`}
       aria-current={current}
       onClick={select}
-      className={`relative h-0.5 rounded-xs after:absolute after:-inset-y-1.5 after:-right-2 after:-left-2 ${current ? 'bg-foreground w-3.5' : 'bg-muted-foreground/30 w-2.5'}`}
+      className={`relative h-0.5 rounded-xs after:absolute after:-inset-y-1.5 after:-right-2 after:-left-2 ${current ? 'w-3.5 bg-foreground' : 'w-2.5 bg-muted-foreground/30'}`}
     />
   );
 };
@@ -82,7 +82,7 @@ const RowContent = ({
     {entry.body === undefined ? null : <Message text={entry.body} />}
     {open && entry.response !== undefined ? <TextBlock text={entry.response} /> : null}
     {!open && entry.summary !== undefined ? (
-      <p className="text-muted-foreground font-mono text-xs break-words">{entry.summary}</p>
+      <p className="font-mono text-xs break-words text-muted-foreground">{entry.summary}</p>
     ) : null}
     {!open && entry.response !== undefined ? (
       <Button variant="ghost" size="sm" onClick={onSelect}>
@@ -111,7 +111,7 @@ const Row = ({
   }, [index, onSelect]);
   const open = current && entry.response !== undefined;
   const time = (
-    <span className="text-muted-foreground font-mono text-xs whitespace-nowrap">{entry.time}</span>
+    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{entry.time}</span>
   );
   return (
     <li
@@ -120,9 +120,9 @@ const Row = ({
       className={`flex scroll-mt-24 items-start gap-3 rounded-lg py-3 pr-3 pl-2 ${current ? 'bg-muted/50' : ''}`}
     >
       <div className="hidden h-5 items-center md:flex">{time}</div>
-      <div className="text-muted-foreground flex w-4 flex-none flex-col items-center gap-1 self-stretch pt-0.5">
+      <div className="flex w-4 flex-none flex-col items-center gap-1 self-stretch pt-0.5 text-muted-foreground">
         {entry.icon}
-        {last ? null : <div className="bg-muted-foreground/30 w-px flex-1" />}
+        {last ? null : <div className="w-px flex-1 bg-muted-foreground/30" />}
       </div>
       <RowContent entry={entry} open={open} onSelect={select} time={time} />
     </li>

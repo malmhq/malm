@@ -40,7 +40,7 @@ const EvaluationLayout = () => {
 export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')({
   loader: async ({ context, params }) => await loadEvaluationDetail(context, params.evaluation),
   errorComponent: () => (
-    <div className="text-muted-foreground p-8 text-sm">
+    <div className="p-8 text-sm text-muted-foreground">
       This evaluation could not be loaded. Check the link and that your organization is selected.
     </div>
   ),

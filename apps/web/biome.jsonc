@@ -3,6 +3,8 @@
   // Oxlint lints the JavaScript and TypeScript (oxlint.config.ts). Biome keeps the CSS, HTML and JSON rules, which oxlint can't read.
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
   "vcs": { "root": "../.." },
+  // better-tailwindcss (oxlint) owns class order; Biome's sorter disagrees once colour tokens are declared.
+  "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "off" } } },
   "plugins": ["./biome-plugins/use-oklch-colors.grit"],
   "files": {
     "includes": ["**/*.css", "**/*.html", "**/*.json", "**/*.jsonc", "!**/*.gen.*", "!dist"],

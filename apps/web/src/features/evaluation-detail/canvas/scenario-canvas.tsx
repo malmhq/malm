@@ -57,8 +57,8 @@ const ExpectationsCanvasNode = ({ data }: NodeProps<CanvasNode>) =>
   ) : null;
 
 const RegionNode = () => (
-  <div className="bg-muted/50 size-full rounded-md">
-    <span className="text-muted-foreground absolute top-3 left-4 text-xs leading-4 font-medium">
+  <div className="size-full rounded-md bg-muted/50">
+    <span className="absolute top-3 left-4 text-xs leading-4 font-medium text-muted-foreground">
       Every trial
     </span>
   </div>
@@ -90,7 +90,7 @@ const ZoomControls = ({ extra, className }: { extra?: ReactNode; className: stri
   }, [zoomIn]);
   return (
     <div
-      className={`bg-background absolute z-10 flex items-center gap-1 rounded-md p-1 ${className}`}
+      className={`absolute z-10 flex items-center gap-1 rounded-md bg-background p-1 ${className}`}
     >
       <Button aria-label="Zoom out" onClick={out} size="icon-sm" variant="ghost">
         <MinusIcon />
@@ -136,7 +136,7 @@ export const ScenarioCanvas = ({
     setNodes((current) => applyChanges(changes, current));
   }, []);
   return (
-    <div className={`bg-muted-subtle relative overflow-hidden rounded-md ${className}`}>
+    <div className={`relative overflow-hidden rounded-md bg-muted-subtle ${className}`}>
       <ReactFlow
         className="bg-transparent"
         defaultViewport={defaultViewport}

@@ -121,7 +121,7 @@ export const CreateAccount = ({
         <form className="flex flex-col gap-6" onSubmit={submit}>
           <AccountFields />
           {error === undefined ? null : (
-            <p className="text-destructive text-sm" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}

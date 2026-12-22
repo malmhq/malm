@@ -127,7 +127,7 @@ const ScenarioFullscreen = ({ scenarios, selected, onSelect, onClose }: Fullscre
     <dialog
       aria-label="Scenario canvas"
       aria-modal="true"
-      className="bg-background fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col p-0"
+      className="fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col bg-background p-0"
       onKeyDown={closeOnEscape}
       open
     >
@@ -204,7 +204,7 @@ export const ScenariosTab = ({
   const [fullscreen, openFullscreen, closeFullscreen] = useFlag();
   const selected = scenarios.find((scenario) => scenario.id === selectedId) ?? scenarios[0];
   if (selected === undefined) {
-    return <p className="text-muted-foreground text-sm">This evaluation has no scenarios.</p>;
+    return <p className="text-sm text-muted-foreground">This evaluation has no scenarios.</p>;
   }
   return (
     <div className="flex flex-col gap-6 md:flex-row">
