@@ -116,6 +116,7 @@ export const ApproveCard = (props: ApproveProps) => {
   return (
     <AuthCard
       description="Check that this code matches the one in your terminal."
+      roomy
       title="Authorize Malm CLI"
     >
       <div className="rounded-md bg-muted p-4 text-center font-mono">
