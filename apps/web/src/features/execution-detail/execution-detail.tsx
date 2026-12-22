@@ -9,7 +9,7 @@ import { errorMessage } from '#/lib/error-message';
 import { ExecutionGrid } from '#/features/execution-detail/execution-grid';
 import { aggregate, finishedGrid, runningGrid } from '#/features/execution-detail/grid';
 import { useExecutionDetail } from '#/lib/execution-queries';
-import { formatDate, formatDuration } from '#/lib/format';
+import { evaluationTitle, formatDate, formatDuration } from '#/lib/format';
 import type { createApiClient } from '#/lib/api-client';
 
 const summaryOf = ({
@@ -41,11 +41,9 @@ const durationOf = ({
     Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
   );
 
-const FailureCard = ({ failure }: { failure: { message: string; next: string } }) => (
+const FailureCard = ({ failure }: { failure: { message: string } }) => (
   <Card>
-    <CardContent role="alert">
-      {failure.message} {failure.next}
-    </CardContent>
+    <CardContent role="alert">{failure.message}</CardContent>
   </Card>
 );
 
@@ -116,7 +114,7 @@ const ExecutionBody = ({
         backLabel="Executions"
         backTo="/executions"
         status={finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined}
-        title={config.name}
+        title={evaluationTitle(config)}
       >
         <HeaderMeta
           duration={results.data ? durationOf(results.data) : null}

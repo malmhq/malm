@@ -5,7 +5,7 @@ import type { MouseEvent, ReactNode } from 'react';
 const gap = 8;
 const edge = 8;
 
-/** Shows the popover and puts it beside the anchor of the button, centered on the button. */
+/** Shows the popover beside the anchor of the button, its top 8px above the anchor's top (Figma). */
 const placeBeside = (element: HTMLElement, trigger: HTMLElement) => {
   const button = trigger.getBoundingClientRect();
   const anchor = trigger.closest('[data-popover-anchor]')?.getBoundingClientRect() ?? button;
@@ -13,14 +13,14 @@ const placeBeside = (element: HTMLElement, trigger: HTMLElement) => {
   const { width, height } = element.getBoundingClientRect();
   const right = anchor.right + gap;
   const left = right + width > innerWidth ? anchor.left - gap - width : right;
-  const top = button.top + button.height / 2 - height / 2;
+  const top = anchor.top - gap;
   element.style.left = `${String(Math.max(edge, left))}px`;
   element.style.top = `${String(Math.min(Math.max(edge, top), innerHeight - height - edge))}px`;
 };
 
 /**
  * A panel in the top layer, opened by a button. It sits beside the nearest `data-popover-anchor`
- * ancestor of the button (the button when there is none), centered on the button, and flips to the
+ * ancestor of the button (the button when there is none), its top just above, and flips to the
  * other side or slides to stay on screen. The browser handles Escape and clicks outside; the
  * content closes it with a button that has `popoverTarget={id}` and `popoverTargetAction="hide"`.
  */
@@ -54,13 +54,14 @@ export const AnchoredPopover = ({
       >
         {trigger}
       </button>
-      <div
+      <dialog
+        aria-label={triggerLabel}
         className="fixed m-0 w-95 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
         id={id}
         popover="auto"
       >
         {children(id)}
-      </div>
+      </dialog>
     </>
   );
 };

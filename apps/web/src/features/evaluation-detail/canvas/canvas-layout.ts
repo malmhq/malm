@@ -22,8 +22,7 @@ export type CanvasNode = Node<
   | { kind: 'prompt'; prompt: string }
   | { kind: 'requirement'; requirement: RequirementNode }
   | { kind: 'expectations'; scenario: Scenario }
-  | { kind: 'region' }
-  | { kind: 'spacer' },
+  | { kind: 'region' },
   string
 >;
 
@@ -68,8 +67,6 @@ const link = (source: string, target: string, style: typeof solid | typeof dashe
 const requirementNode = (id: string, requirement: RequirementNode, width: number) =>
   makeNode(id, 'requirement', { kind: 'requirement', requirement }, width);
 
-const spacer = (id: string) => makeNode(id, 'spacer', { kind: 'spacer' }, requirementWidth);
-
 interface Parts {
   steps: RequirementNode[];
   checks: RequirementNode[];
@@ -81,37 +78,26 @@ const topNode = (scenario: Scenario, parts: Parts, column: number) => {
   const id = `top:${String(column)}`;
   const step = parts.steps[column - 1];
   if (column === 0) {
-    return makeNode(id, 'prompt', { kind: 'prompt', prompt: scenario.prompt }, promptWidth);
+    return [makeNode(id, 'prompt', { kind: 'prompt', prompt: scenario.prompt }, promptWidth)];
   }
   if (parts.hasExpectations && column === parts.count - 1) {
-    return makeNode(id, 'expectations', { kind: 'expectations', scenario }, expectationsWidth);
+    return [makeNode(id, 'expectations', { kind: 'expectations', scenario }, expectationsWidth)];
   }
-  return step ? requirementNode(id, step, requirementWidth) : spacer(id);
+  return step ? [requirementNode(id, step, requirementWidth)] : [];
 };
 
-const bottomNode = (parts: Parts, column: number) => {
-  const id = `bottom:${String(column)}`;
-  const isExpectations = parts.hasExpectations && column === parts.count - 1;
-  const check = isExpectations ? undefined : parts.checks[column - 1];
-  return check ? requirementNode(id, check, requirementWidth) : spacer(id);
-};
+/** Links each node to the next, so an empty column is crossed by one line. */
+const chain = (ids: string[], style: typeof solid | typeof dashed) =>
+  ids.slice(1).map((id, index) => link(ids[index] ?? id, id, style));
 
 /** The solid edges run along the top row; the dashed rail leaves the prompt, follows the checks and rises into the expectations. */
-const graphEdges = ({ checks, hasExpectations, count }: Parts) => {
-  const edges: Edge[] = [];
-  for (let column = 1; column < count; column += 1) {
-    edges.push(link(`top:${String(column - 1)}`, `top:${String(column)}`, solid));
+const graphEdges = (tops: CanvasNode[], bottoms: CanvasNode[], hasExpectations: boolean) => {
+  const topIds = tops.map((node) => node.id);
+  const rail = ['top:0', ...bottoms.map((node) => node.id)];
+  if (hasExpectations) {
+    rail.push(topIds.at(-1) ?? 'top:0');
   }
-  const railEnd = hasExpectations ? count : count - 1;
-  for (let column = 1; checks.length > 0 && column < railEnd; column += 1) {
-    const from = column === 1 ? 'top:0' : `bottom:${String(column - 1)}`;
-    const into =
-      hasExpectations && column === count - 1
-        ? `top:${String(column)}`
-        : `bottom:${String(column)}`;
-    edges.push(link(from, into, dashed));
-  }
-  return edges;
+  return [...chain(topIds, solid), ...(bottoms.length > 0 ? chain(rail, dashed) : [])];
 };
 
 /** The scenario as nodes and edges; positions come from `layout`, once the nodes have been measured. */
@@ -125,15 +111,19 @@ export const buildGraph = (scenario: Scenario) => {
   const count = 1 + Math.max(steps.length, checks.length) + (hasExpectations ? 1 : 0);
   const parts = { steps, checks, hasExpectations, count };
   const columns = Array.from({ length: count }, (_, column) => column);
+  const tops = columns.flatMap((column) => topNode(scenario, parts, column));
+  const bottoms = checks.map((check, index) =>
+    requirementNode(`bottom:${String(index + 1)}`, check, requirementWidth),
+  );
   const nodes: CanvasNode[] = [
     { ...makeNode('region', 'region', { kind: 'region' }), zIndex: -1 },
     ...requirements
       .filter((requirement) => requirement.scope === 'run')
       .map((requirement) => requirementNode(`run:${requirement.id}`, requirement, runWidth)),
-    ...columns.map((column) => topNode(scenario, parts, column)),
-    ...(checks.length > 0 ? columns.map((column) => bottomNode(parts, column)) : []),
+    ...tops,
+    ...bottoms,
   ];
-  return { nodes, edges: graphEdges(parts) };
+  return { nodes, edges: graphEdges(tops, bottoms, hasExpectations) };
 };
 
 const columnLeft = (column: number) =>
@@ -155,7 +145,11 @@ export const layout = (nodes: CanvasNode[]): CanvasNode[] => {
   if (bottoms.length > 0) {
     bottom = secondRowY + Math.max(...bottoms.map(heightOf));
   }
-  const right = (tops.at(-1)?.width ?? 0) + columnLeft(tops.length - 1);
+  const right = Math.max(
+    ...[...tops, ...bottoms].map(
+      (node) => columnLeft(Number(node.id.split(':')[1])) + (node.width ?? 0),
+    ),
+  );
   const runRight =
     runs.length === 0 ? 0 : originX + runs.length * runWidth + (runs.length - 1) * runGap;
   // The region starts at the inset and ends one inset past the content, so its size is the content's extent.

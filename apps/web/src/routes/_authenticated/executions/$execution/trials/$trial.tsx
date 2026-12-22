@@ -2,7 +2,7 @@ import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { PageContainer } from '#/components/page-container';
 import { loadTrialData, useTrialData } from '#/features/trial-detail/trial-data';
-import { TrialHeader } from '#/features/trial-detail/trial-header';
+import { TrialHeader, TrialMetrics } from '#/features/trial-detail/trial-header';
 import { TrialStickyBar } from '#/features/trial-detail/trial-sticky-bar';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 
@@ -26,6 +26,7 @@ const TrialLayout = () => {
           trials={results.execution.trials}
         />
       </TrialStickyBar>
+      <TrialMetrics trial={trial} />
       <TrialTabs executionId={executionId} trialId={trialId} />
       <Outlet />
     </PageContainer>
@@ -39,9 +40,7 @@ export const Route = createFileRoute('/_authenticated/executions/$execution/tria
       executionId: params.execution,
     }),
   errorComponent: () => (
-    <div className="p-8 text-sm text-muted-foreground">
-      This trial could not be loaded. Check the link and that your organization is selected.
-    </div>
+    <div className="p-8 text-sm text-muted-foreground">This trial could not be loaded.</div>
   ),
   component: TrialLayout,
 });

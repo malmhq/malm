@@ -39,7 +39,11 @@ const FullValue = ({
         </Button>
       </div>
       <div className="h-42 overflow-auto rounded-md bg-muted-subtle">
-        <CodeBlock code={value} language="markdown" />
+        <CodeBlock
+          className="[&_pre]:wrap-break-word [&_pre]:whitespace-pre-wrap"
+          code={value}
+          language="markdown"
+        />
       </div>
       <div className="flex items-center gap-2">
         <span className="flex-1 text-xs text-muted-foreground">

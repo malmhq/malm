@@ -39,5 +39,7 @@ test.skipIf(!dbUrl)(
     expect(await pending.getByText('output', { exact: true }).count()).toBe(1);
     await page.getByRole('tab', { name: 'Reviews' }).click();
     await page.waitForURL(`${appOrigin}/executions/${run.executionId}/trials/${trialId}/reviews`);
+    // The time card sits above the tabs, so every tab shows it.
+    await page.getByText('Time', { exact: true }).waitFor();
   },
 );

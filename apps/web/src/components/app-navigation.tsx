@@ -121,7 +121,7 @@ export const AppNavigation = (props: AppNavigationProps) => {
         <Items onNavigate={close} />
         <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
       </aside>
-      <header className="flex items-center justify-between border-b border-sidebar-border bg-background py-3 pr-2 pl-4 md:hidden">
+      <header className="flex items-center justify-between bg-background py-3 pr-2 pl-4 md:hidden">
         <Brand organizationName={props.organizationName} />
         {toggleButton}
       </header>
