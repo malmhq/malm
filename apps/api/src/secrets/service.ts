@@ -41,6 +41,7 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     status: row.status === 'active' ? 'active' : 'disabled',
     check_status: publicCheckStatus[row.check_status] ?? 'not_checked',
     checked_at: row.checked_at?.toISOString() ?? null,
+    updated_at: row.updated_at.toISOString(),
   });
 const conflict = () =>
   new ApiError({

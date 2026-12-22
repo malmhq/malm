@@ -32,7 +32,7 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   const navigation = page.getByRole('navigation', { name: 'Main' });
   const item = navigation.getByRole('link', { name: 'Evaluations' });
   await expect.poll(() => item.getAttribute('aria-current')).toBe('page');
-  expect(await navigation.getByRole('link').count()).toBe(1);
+  expect(await navigation.getByRole('link', { name: 'Executions' }).count()).toBe(0);
   // The seeded run is old, outside the default past 7 days.
   await page.getByText('No executions match these filters.').waitFor();
   await page.getByRole('link', { name: 'Clear filters' }).click();

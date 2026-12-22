@@ -1,7 +1,6 @@
+import { Input } from '@malmhq/design-system';
 import type { ComponentProps } from 'react';
 import { useId } from 'react';
-
-import { FormInput } from '#/components/ui/form-input';
 
 /** A labelled input of a settings dialog, with what is wrong with its value under it. */
 export const SettingsField = ({
@@ -15,11 +14,12 @@ export const SettingsField = ({
       <label className="text-sm font-medium text-foreground" htmlFor={id}>
         {label}
       </label>
-      <FormInput
+      <Input
         {...input}
         aria-describedby={error === undefined ? undefined : `${id}-error`}
         aria-invalid={error !== undefined}
         id={id}
+        variant="form"
       />
       {error === undefined ? null : (
         <p className="text-xs text-status-failure" id={`${id}-error`} role="alert">

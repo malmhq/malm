@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
   MalmLogo,
   cn,
+  useTheme,
 } from '@malmhq/design-system';
 import {
   FlaskIcon,
@@ -17,8 +18,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
-// eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
-import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
