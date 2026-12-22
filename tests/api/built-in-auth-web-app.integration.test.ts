@@ -5,7 +5,7 @@ import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { startFakeSmtp } from '../support/fake-smtp.fixture.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
-import { adminInviteOutputSchema } from './built-in-auth.schema.ts';
+import { adminInviteOutputSchema, invitationResponseSchema } from './built-in-auth.schema.ts';
 import { builtInDeviceCodeSchema } from '../../apps/cli/src/api-client/device-login.schema.ts';
 import {
   useBuiltInAuthServer,
@@ -303,4 +303,61 @@ test.skipIf(!dbUrl)('invitation links open the web app, emailed or from the oper
     ),
   );
   expect(output.acceptUrl.startsWith(`${webAppOrigin}/accept-invitation?id=`)).toBe(true);
+});
+
+test.skipIf(!dbUrl)('a member session lists secrets but cannot change them', async () => {
+  const { organization, cookie } = await webAppUser('secrets-owner');
+  const email = `web-app-secrets-member-${suffix}@example.test`;
+  const invited = await fetch(`${origin}/api/auth/organization/invite-member`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: webAppOrigin, cookie },
+    body: JSON.stringify({ email, role: 'member', organizationId: organization.id }),
+  });
+  const member = await signUpAs(email, 'secrets-member');
+  const accepted = await post(
+    'organization/accept-invitation',
+    { invitationId: invitationResponseSchema.parse(await invited.json()).id },
+    { token: member.token },
+  );
+  expect({ status: accepted.status }).toStrictEqual({ status: 200 });
+  await resetRateLimits();
+  const signedIn = await post(
+    'sign-in/email',
+    { email, password: 'correct horse battery staple' },
+    { origin: webAppOrigin },
+  );
+  const memberCookie = cookieHeader(signedIn.cookies);
+  const secrets = `/v1/orgs/${organization.id}/secrets`;
+  const listed = await request(secrets, { cookie: memberCookie, origin: webAppOrigin });
+  expect({ status: listed.status }).toStrictEqual({ status: 200 });
+  for (const [method, path, body] of [
+    [
+      'POST',
+      secrets,
+      {
+        name: 'member-token',
+        use: 'trial',
+        auth: { type: 'static' },
+        destinations: ['https://api.example.com'],
+        value: 'synthetic',
+      },
+    ],
+    ['PUT', `${secrets}/${uuid()}`, { expected_revision: 1, value: 'synthetic' }],
+    ['DELETE', `${secrets}/${uuid()}`, { expected_revision: 1 }],
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        origin: webAppOrigin,
+        cookie: memberCookie,
+      },
+      body: JSON.stringify(body),
+    });
+    expect({ method, status: response.status, code: await errorCode(response) }).toStrictEqual({
+      method,
+      status: 403,
+      code: 'ORG_ADMIN_REQUIRED',
+    });
+  }
 });
