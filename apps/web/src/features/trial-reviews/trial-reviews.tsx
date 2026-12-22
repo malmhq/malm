@@ -1,7 +1,7 @@
 import { StatusMark } from '@malmhq/design-system';
 import { GavelIcon, SparkleIcon } from '@phosphor-icons/react';
 
-import { gradeMarks } from '#/components/executions/execution-status';
+import { gradeMarks, StatusChip } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
 
 type Review =
@@ -51,7 +51,11 @@ export const TrialReviews = ({
           <span className="w-55 shrink-0 text-sm font-medium">{review.expectation_id}</span>
           <span className="flex min-w-0 flex-1 items-start gap-2">
             <span className="flex h-5 items-center">
-              <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]} />
+              {review.grade === 'pending' && review.explanation === '' ? (
+                <StatusChip kind={isRunning(judging) ? 'running' : 'queued'} size={16} />
+              ) : (
+                <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]} />
+              )}
             </span>
             <span
               className={`${review.grade === 'pending' ? 'text-muted-foreground' : 'text-foreground'} min-w-0 flex-1 text-sm`}
