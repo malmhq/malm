@@ -32,6 +32,22 @@ const agents: Record<string, { name: string; asset: BrandAssetData }> = {
 /** The display name of an agent kind, or the kind itself when it is not one the API returns. */
 export const agentName = (kind: string) => agents[kind]?.name ?? kind;
 
+/** One agent mark at 16px (or the size in `className`), or null when there is no mark for the kind. */
+export const AgentMark = ({
+  kind,
+  className = 'size-4',
+  decorative = false,
+}: {
+  kind: string;
+  className?: string;
+  decorative?: boolean;
+}) => {
+  const agent = agents[kind];
+  return agent === undefined ? null : (
+    <BrandAsset asset={agent.asset} className={className} decorative={decorative} size="compact" />
+  );
+};
+
 /** The brand icon of each agent kind, or the kind as text when there is no icon for it. */
 export const AgentIcons = ({
   kinds,
