@@ -91,11 +91,13 @@ const useInviteDialog = () => {
 
 const RemoveDialog = ({
   member,
+  open,
   onClose,
   onRemove,
   pending,
 }: {
   member: Member | undefined;
+  open: boolean;
   onClose: () => void;
   onRemove: (member: Member) => void;
   pending: boolean;
@@ -111,7 +113,7 @@ const RemoveDialog = ({
   }, [member, onRemove, onClose]);
   return (
     <ConfirmDialog
-      open={member !== undefined}
+      open={open}
       onOpenChange={onClose}
       title={`Remove ${name}?`}
       description={`${firstName} loses access to ${organizationName} right away. Their evaluations stay.`}
@@ -141,7 +143,13 @@ const PendingInvites = ({
 
 const useMemberActions = () => {
   const { mutate, error, isPending } = useChanges();
+  // The member stays after closing, so the dialog keeps its words while it animates out.
   const [leaving, setLeaving] = useState<Member>();
+  const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const handleAskRemove = useCallback((member: Member) => {
+    setLeaving(member);
+    setIsRemoveOpen(true);
+  }, []);
   const handleChangeRole = useCallback(
     (member: Member, role: Role) => {
       mutate({ kind: 'role', member, role });
@@ -161,13 +169,14 @@ const useMemberActions = () => {
     [mutate],
   );
   const handleCloseRemove = useCallback(() => {
-    setLeaving(undefined);
+    setIsRemoveOpen(false);
   }, []);
   return {
     error,
     isPending,
     leaving,
-    handleAskRemove: setLeaving,
+    isRemoveOpen,
+    handleAskRemove,
     handleCloseRemove,
     handleChangeRole,
     handleRemove,
@@ -220,6 +229,7 @@ const MembersGroups = ({
       ) : null}
       <RemoveDialog
         member={actions.leaving}
+        open={actions.isRemoveOpen}
         onClose={actions.handleCloseRemove}
         onRemove={actions.handleRemove}
         pending={actions.isPending}
