@@ -37,6 +37,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Web app signed in: `/` lands on evaluations and a `/v1` call with the session cookie (scoped to the API host only, app and API on two HTTPS subdomains) succeeds | `web/web-app.integration.test.ts` | CA |
 | Web app Settings: the menu item opens it, the header shows the organization, and each of the seven tabs has its own address | `web/settings.integration.test.ts` | CA |
 | Web app Secrets tab: add, edit and delete a secret, a member only reads the names, no response carries a value | `web/settings-secrets.integration.test.ts` | CA |
+| Web app Sandboxes tab: an admin adds provider keys and switches without ever seeing one again; a member sees View only | `web/settings-sandboxes.integration.test.ts` | CA |
 | Web app signed in: the navigation shows the organization name and the user, and sign out returns to `/sign-in` | `web/app-shell.integration.test.ts` | CA |
 | Web app trial reviews tab: a finished trial's reviews are listed with the reviewer's explanation | `web/trial-reviews.integration.test.ts` | CA |
 | Web app served by the API image, and its same-origin session cookie on `/v1` over http (app at the server URL, page routes return the app, `/config.json`, unknown `/v1` stays JSON) | `black-box/web-app.test.ts` | BB |

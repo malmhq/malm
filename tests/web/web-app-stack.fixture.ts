@@ -337,6 +337,21 @@ export const startWebAppStack = async ({
       return run;
     },
     createInvitation,
+    /** A run that just failed because the sandbox provider rejected the saved key. */
+    rejectKey: async (orgId: string) => {
+      const run = await createFinishedExecution({
+        admin,
+        controller,
+        store: s3.store,
+        bucket,
+        orgId,
+      });
+      const id = sql`${run.executionId}::uuid`;
+      await admin.execute(sql`UPDATE malm.executions SET created_at=now() WHERE id=${id}`);
+      await admin.execute(sql`UPDATE malm.attempts SET sandbox=NULL,
+        failure=${JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } })}::jsonb
+        WHERE execution_id=${id}`);
+    },
     objectKeys: s3.keys,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
