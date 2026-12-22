@@ -92,6 +92,8 @@ type ServerOptions = {
   /** Where each organization's logo key is kept; the logo routes need it and `storage`. */
   organizationLogos?: OrganizationLogos;
   minimumCliVersion?: string;
+  /** Cloud only: the web app shows the Billing tab. */
+  billingTab?: boolean;
   /** Sandbox providers this server does not offer; none when unset. */
   refusedSandboxProviders?: SandboxProvider[];
   logger?: FastifyServerOptions['logger'];
@@ -239,7 +241,7 @@ export const buildServers = async (options: ServerOptions) => {
   const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth, options.webApp?.origin);
-  authOptionsRoute(publicApi, options.builtInAuth);
+  authOptionsRoute(publicApi, options.builtInAuth, options.billingTab === true);
   const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {
     pool: options.pool,

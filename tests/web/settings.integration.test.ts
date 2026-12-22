@@ -10,7 +10,7 @@ beforeAll(async () => {
   if (!dbUrl) {
     return;
   }
-  stack = await startWebAppStack();
+  stack = await startWebAppStack({ billingTab: true });
   browser = await chromium.launch({ args: stack.browserArgs });
 });
 
@@ -59,4 +59,34 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
     })
     .toBe(true);
   await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a member on Cloud sees this month’s trials and the plans', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const owner = await stack.createMember();
+  await stack.createFinishedExecution(owner.organizationId);
+  const page = await stack.signedInPage(browser, await stack.addMember(owner.organizationId));
+  await page.goto(`${appOrigin}/settings/billing`);
+  await expect.poll(() => page.getByText('2 used', { exact: true }).count()).toBe(1);
+  await expect.poll(() => page.getByText('View only').count()).toBe(1);
+  await expect.poll(() => page.getByText('Unlimited trials').count()).toBe(1);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a self-hosted server has no Billing tab and no billing page', async () => {
+  expect.assert(browser);
+  const selfHosted = await startWebAppStack();
+  const selfHostedBrowser = await chromium.launch({ args: selfHosted.browserArgs });
+  try {
+    const member = await selfHosted.createMember();
+    const page = await selfHosted.signedInPage(selfHostedBrowser, member.email);
+    await page.goto(`${appOrigin}/settings/billing`);
+    await page.waitForURL(`${appOrigin}/settings`);
+    await expect.poll(() => page.getByRole('tab').count()).toBe(6);
+    expect(await page.getByRole('tab', { name: 'Billing' }).count()).toBe(0);
+  } finally {
+    await selfHostedBrowser.close();
+    await selfHosted.close();
+  }
 });
