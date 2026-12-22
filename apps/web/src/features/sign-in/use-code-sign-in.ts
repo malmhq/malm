@@ -1,9 +1,11 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
+export const CODE_EXPIRED = 'That code expired.';
+
 const problemText: Record<string, string> = {
-  INVALID_OTP: 'That code is not right. Check the email and try again.',
-  OTP_EXPIRED: 'This code has expired. Send a new code.',
+  INVALID_OTP: 'That code is not right. Try again.',
+  OTP_EXPIRED: CODE_EXPIRED,
   TOO_MANY_ATTEMPTS: 'Too many wrong tries. Send a new code.',
 };
 
@@ -13,7 +15,10 @@ export const useCodeSignIn = (codeEmail: string | undefined, done: () => void) =
 
   const sendCode = useCallback(
     async (email: string) => {
-      const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' });
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: 'sign-in',
+      });
       return error?.message;
     },
     [authClient.emailOtp],
@@ -21,7 +26,10 @@ export const useCodeSignIn = (codeEmail: string | undefined, done: () => void) =
 
   const submitCode = useCallback(
     async (code: string) => {
-      const { error } = await authClient.signIn.emailOtp({ email: codeEmail ?? '', otp: code });
+      const { error } = await authClient.signIn.emailOtp({
+        email: codeEmail ?? '',
+        otp: code,
+      });
       if (error === null) {
         done();
       }

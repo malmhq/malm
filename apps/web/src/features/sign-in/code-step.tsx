@@ -1,10 +1,11 @@
-import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
-import type { ChangeEvent, SubmitEvent } from 'react';
+import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
+import { WarningCircleIcon } from '@phosphor-icons/react';
+import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import { AuthCard } from '#/components/auth/auth-page';
-
-type CodeChange = (event: ChangeEvent<HTMLInputElement>) => void;
+import { CodeInput } from '#/components/auth/code-input';
+import { CODE_EXPIRED } from '#/features/sign-in/use-code-sign-in';
 
 interface CodeStepProps {
   email: string;
@@ -19,10 +20,6 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
   const [resent, setResent] = useState(false);
   const [resending, setResending] = useState(false);
   const [pending, setPending] = useState(false);
-
-  const change = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    setCode(event.target.value.replaceAll(/\D/gu, '').slice(0, 6));
-  }, []);
 
   const send = useCallback(async () => {
     setPending(true);
@@ -52,45 +49,58 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
     void sendAgain();
   }, [sendAgain]);
 
-  return { code, problem, resent, resending, pending, change, submit, resend };
+  return { code, problem, resent, resending, pending, setCode, submit, resend };
 };
 
-const CodeField = ({ code, onChange }: { code: string; onChange: CodeChange }) => (
+const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending: boolean }) => (
+  <Card className="w-full max-w-100">
+    <CardHeader>
+      <div className="flex items-center gap-2">
+        <WarningCircleIcon className="text-status-warning size-5 shrink-0" />
+        <h1 className="text-2xl font-medium">{CODE_EXPIRED}</h1>
+      </div>
+    </CardHeader>
+    <CardContent>
+      <Button className="w-full" disabled={resending} onClick={onResend} size="lg" type="button">
+        Send a new code
+      </Button>
+    </CardContent>
+  </Card>
+);
+
+const CodeField = ({
+  code,
+  onChange,
+  problem,
+}: {
+  code: string;
+  onChange: (code: string) => void;
+  problem: string | undefined;
+}) => (
   <div className="flex flex-col gap-2">
-    <label className="text-sm font-medium" htmlFor="code">
-      Code
-    </label>
-    <InputGroup>
-      <InputGroupInput
-        autoComplete="one-time-code"
-        autoFocus
-        id="code"
-        inputMode="numeric"
-        name="code"
-        onChange={onChange}
-        pattern="[0-9]{6}"
-        required
-        value={code}
-      />
-    </InputGroup>
+    <CodeInput autoFocus invalid={problem !== undefined} onChange={onChange} value={code} />
+    {problem === undefined ? null : (
+      <p className="text-destructive text-xs" role="alert">
+        {problem}
+      </p>
+    )}
   </div>
 );
 
 export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStepProps) => {
-  const { code, problem, resent, resending, pending, change, submit, resend } = useCodeStep({
+  const { code, problem, resent, resending, pending, setCode, submit, resend } = useCodeStep({
     onCode,
     onResend,
   });
 
+  if (problem === CODE_EXPIRED) {
+    return <ExpiredCard onResend={resend} resending={resending} />;
+  }
+
   return (
-    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}.`}>
+    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}`}>
       <form className="flex flex-col gap-6" onSubmit={submit}>
-        <CodeField code={code} onChange={change} />
-        {problem === undefined ? null : (
-          <p className="text-destructive text-sm" role="alert">
-            {problem}
-          </p>
-        )}
+        <CodeField code={code} onChange={setCode} problem={problem} />
         {resent ? (
           <output className="text-muted-foreground text-sm">A new code is on its way.</output>
         ) : null}
@@ -99,10 +109,10 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
         </Button>
       </form>
       <div className="flex justify-between">
-        <Button disabled={resending} onClick={resend} size="sm" type="button" variant="ghost">
+        <Button disabled={resending} onClick={resend} size="sm" type="button" variant="link">
           Resend code
         </Button>
-        <Button onClick={onDifferentEmail} size="sm" type="button" variant="ghost">
+        <Button onClick={onDifferentEmail} size="sm" type="button" variant="link">
           Use a different email
         </Button>
       </div>
