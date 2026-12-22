@@ -21,6 +21,8 @@ export type ResolvedField = z.infer<typeof resolvedFieldSchema>;
 export const comparisonSchema = z.object({
   verdict: z.enum(['pass', 'fail', 'ungradable']),
   explanation: z.string(),
+  /** The expectation in a few words, for a reader; `explanation` stays the graded sentence. */
+  description: z.string().optional(),
   evidence: z.custom<CheckFinding['evidence']>(),
 });
 export type Comparison = z.infer<typeof comparisonSchema>;

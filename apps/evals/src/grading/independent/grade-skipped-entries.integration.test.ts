@@ -112,6 +112,7 @@ const unknown = (path: string) => ({
       {
         verdict: 'ungradable',
         explanation: 'File exists is unknown; missing collection does not prove absence.',
+        description: `${path} exists`,
       },
     ],
   },
@@ -128,7 +129,11 @@ test('a path through a skipped symlink stays unknown while real paths still grad
         bytes: 5,
         sha256: '9c53c074d7ac6a2728b638ac1f376c5fa9eb8f71603017c3ea638c2fd40548df',
         assertions: [
-          { verdict: 'pass', explanation: 'File exists: expected true, recorded true.' },
+          {
+            verdict: 'pass',
+            explanation: 'File exists: expected true, recorded true.',
+            description: '.agents/skills/eval/SKILL.md exists',
+          },
         ],
       },
       verdict: 'pass',
@@ -140,7 +145,11 @@ test('a path through a skipped symlink stays unknown while real paths still grad
         bytes: null,
         sha256: null,
         assertions: [
-          { verdict: 'fail', explanation: 'File exists: expected true, recorded false.' },
+          {
+            verdict: 'fail',
+            explanation: 'File exists: expected true, recorded false.',
+            description: 'providers.md exists',
+          },
         ],
       },
       verdict: 'fail',
@@ -158,7 +167,11 @@ test('an unreadable skip record leaves every missing path unknown', async () => 
         bytes: 5,
         sha256: '9c53c074d7ac6a2728b638ac1f376c5fa9eb8f71603017c3ea638c2fd40548df',
         assertions: [
-          { verdict: 'pass', explanation: 'File exists: expected true, recorded true.' },
+          {
+            verdict: 'pass',
+            explanation: 'File exists: expected true, recorded true.',
+            description: '.agents/skills/eval/SKILL.md exists',
+          },
         ],
       },
       verdict: 'pass',

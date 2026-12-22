@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const assertionSchema = z.object({
   verdict: z.enum(['pass', 'fail', 'ungradable']),
   explanation: z.string().min(1),
+  /** Absent where no short form exists, as for an unattributable call. */
+  description: z.string().min(1).optional(),
 });
 export const attemptSchema = z.object({
   verdict: z.string(),

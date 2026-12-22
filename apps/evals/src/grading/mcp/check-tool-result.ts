@@ -103,16 +103,19 @@ type SelectedCall = ReturnType<typeof selectCallObservation>['calls'][number];
 type ToolCall = Extract<SelectedCall, { success: boolean | null }>;
 
 const successComparison = (expected: boolean, call: ToolCall): Comparison => {
+  const description = `tool call ${expected ? 'succeeds' : 'fails'}`;
   if (call.success === null) {
     return {
       verdict: 'ungradable',
       explanation: 'Tool success/error status was not captured.',
+      description,
       evidence: call.evidence,
     };
   }
   return {
     verdict: call.success === expected ? 'pass' : 'fail',
     explanation: `Expected tool success ${String(expected)}; recorded ${String(call.success)}.`,
+    description,
     evidence: call.evidence,
   };
 };
@@ -124,6 +127,7 @@ const outputComparisons = (expectedOutput: string[], call: ToolCall): Comparison
       {
         verdict: 'ungradable',
         explanation: 'Complete tool text output was not retained.',
+        description: `output contains ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}`,
         evidence: call.evidence,
       },
     ];
@@ -131,6 +135,7 @@ const outputComparisons = (expectedOutput: string[], call: ToolCall): Comparison
   return expectedOutput.map((text) => ({
     verdict: textOutput.includes(text) ? 'pass' : 'fail',
     explanation: `Expected text output to contain ${JSON.stringify(text)}.`,
+    description: `output contains ${JSON.stringify(text)}`,
     evidence: call.evidence,
   }));
 };
@@ -141,12 +146,15 @@ const gradeToolCall = (
   context: { requirements: EvalRequirement[]; observations: GradingObservations },
 ) => {
   const comparisons: Comparison[] = compareCallJsonFields(requirement, call, context);
-  if (requirement.expect.success !== undefined) {
-    comparisons.push(successComparison(requirement.expect.success, call));
-  }
-  if (requirement.expect.output_contains) {
-    comparisons.push(...outputComparisons(requirement.expect.output_contains, call));
-  }
+  const success =
+    requirement.expect.success === undefined
+      ? []
+      : [successComparison(requirement.expect.success, call)];
+  const expectedOutput = requirement.expect.output_contains;
+  const output = expectedOutput ? outputComparisons(expectedOutput, call) : [];
+  // Readers see the output assertions first; the graded explanation keeps success first.
+  const shown = [...comparisons, ...output, ...success];
+  comparisons.push(...success, ...output);
   const finding = createCheckFinding(
     requirement.id,
     {
@@ -163,5 +171,5 @@ const gradeToolCall = (
     requirement.kind === 'tool'
       ? (context.observations.native_tools ?? [])
       : context.observations.mcp;
-  return { ...finding, ...attemptTrace(comparisons, traceCallId(call.id, peers)) };
+  return { ...finding, ...attemptTrace(shown, traceCallId(call.id, peers)) };
 };

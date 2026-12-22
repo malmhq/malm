@@ -29,16 +29,19 @@ export const commandAttempts = (
 
 const exitCodeComparison = (requirement: CliRequirement, call: CliCall): Comparison => {
   const expected = requirement.expect.exit_code;
+  const description = `exit code ${String(expected)}`;
   if (call.exit_code === null) {
     return {
       verdict: 'ungradable',
       explanation: 'The CLI exit code cannot be attributed to this invocation.',
+      description,
       evidence: call.evidence,
     };
   }
   return {
     verdict: call.exit_code === expected ? 'pass' : 'fail',
     explanation: `Expected exit ${String(expected)}; recorded ${String(call.exit_code)}.`,
+    description,
     evidence: call.evidence,
   };
 };
@@ -50,6 +53,7 @@ const outputComparisons = (expectedOutput: string[], call: CliCall): Comparison[
       {
         verdict: 'ungradable',
         explanation: 'Complete CLI text output was not retained for this invocation.',
+        description: `output contains ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}`,
         evidence: call.evidence,
       },
     ];
@@ -57,6 +61,7 @@ const outputComparisons = (expectedOutput: string[], call: CliCall): Comparison[
   return expectedOutput.map((text) => ({
     verdict: textOutput.includes(text) ? 'pass' : 'fail',
     explanation: `Expected output to contain ${JSON.stringify(text)}.`,
+    description: `output contains ${JSON.stringify(text)}`,
     evidence: call.evidence,
   }));
 };
@@ -74,13 +79,13 @@ const gradeAttempt = (
       evidence: call.evidence,
     });
   }
-  if (requirement.expect.exit_code !== undefined) {
-    comparisons.push(exitCodeComparison(requirement, call));
-  }
+  const exit =
+    requirement.expect.exit_code === undefined ? [] : [exitCodeComparison(requirement, call)];
   const expectedOutput = requirement.expect.output_contains;
-  if (expectedOutput) {
-    comparisons.push(...outputComparisons(expectedOutput, call));
-  }
+  const output = expectedOutput ? outputComparisons(expectedOutput, call) : [];
+  // Readers see the output assertions first; the graded explanation keeps exit code first.
+  const shown = [...comparisons, ...output, ...exit];
+  comparisons.push(...exit, ...output);
   const finding = createCheckFinding(
     requirement.id,
     {
@@ -94,7 +99,7 @@ const gradeAttempt = (
     },
     comparisons,
   );
-  return { ...finding, ...attemptTrace(comparisons, call.shell_call_id) };
+  return { ...finding, ...attemptTrace(shown, call.shell_call_id) };
 };
 
 const isCallEvidenceComplete = (observations: GradingObservations) =>

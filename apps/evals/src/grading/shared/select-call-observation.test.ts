@@ -186,11 +186,13 @@ test('expect.output equals and same-as from output compare each field', () => {
     {
       verdict: 'pass',
       explanation: 'JSON field ["state"] matches the configured expectation.',
+      description: 'state equals "READY"',
       evidence: [{ path: 'calls/c2.json', pointer: '/' }],
     },
     {
       verdict: 'fail',
       explanation: 'JSON field ["id"] does not match the configured expectation.',
+      description: 'id matches create output.id',
       evidence: [
         { path: 'calls/c2.json', pointer: '/' },
         { path: 'calls/c1.json', pointer: '/' },
