@@ -29,3 +29,8 @@
   --text-logo: 26.37px;
   --leading-logo: 1.213;
 }
+
+/* Figma values the Tailwind scale lacks, named after their role. */
+@theme {
+  --radius-value-pill: 3px;
+}
