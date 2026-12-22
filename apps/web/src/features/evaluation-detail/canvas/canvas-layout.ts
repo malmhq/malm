@@ -17,8 +17,6 @@ const promptWidth = 272;
 const requirementWidth = 288;
 const runWidth = 272;
 const expectationsWidth = 320;
-/** Edges leave a node at the middle of its header row. */
-export const handleTop = 26;
 
 export type CanvasNode = Node<
   | { kind: 'prompt'; prompt: string }

@@ -24,6 +24,7 @@ import { applyChanges, buildGraph } from '#/features/evaluation-detail/canvas/ca
 import type { CanvasNode } from '#/features/evaluation-detail/canvas/canvas-layout';
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
 
+/** Edges leave a node at the middle of its header row. */
 const handleClass = 'top-6.5! size-px! min-h-0! min-w-0! border-0! bg-transparent!';
 
 const Connected = ({ children }: { children: ReactNode }) => (
