@@ -15,7 +15,11 @@ const prologueEnd = (text: string) => {
   if (text.startsWith('<!--')) {
     return '-->';
   }
-  return text.startsWith('<!') ? '>' : undefined;
+  if (!text.startsWith('<!')) {
+    return undefined;
+  }
+  // A doctype's internal subset holds ">" of its own.
+  return text.slice(0, text.indexOf('>')).includes('[') ? ']>' : '>';
 };
 
 const isSvg = (bytes: Buffer) => {

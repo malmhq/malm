@@ -26,6 +26,11 @@ const svg = [
   ),
 ];
 
+// The internal subset holds a ">" before the doctype ends.
+const subsetSvg = [
+  ...Buffer.from('<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"/>'),
+];
+
 const upload = (page: Page, url: string, bytes: number[] | number) =>
   page.evaluate(
     async ([target, content]) => {
@@ -77,6 +82,7 @@ test.skipIf(!dbUrl)(
     expect(await upload(admin, url, png)).toBe(204);
     const [first] = logoKeys();
     expect(await read(member, url)).toStrictEqual({ status: 200, type: 'image/png' });
+    expect(await upload(admin, url, subsetSvg)).toBe(204);
     expect(await upload(admin, url, svg)).toBe(204);
     expect(logoKeys()).toHaveLength(1);
     expect(logoKeys()).not.toContain(first);
