@@ -138,7 +138,14 @@ export const pageRemovedMemberSchema = z.object({
 export const socialStartSchema = z.object({ url: z.string().min(1) });
 
 /** The rows the members page's pending-invitation list answers with. */
-export const pagePendingInvitationListSchema = z.array(z.object({ id: z.string().min(1) }));
+export const pagePendingInvitationListSchema = z.array(
+  z.object({
+    id: z.string().min(1),
+    email: z.string(),
+    role: z.string(),
+    createdAt: z.iso.datetime(),
+  }),
+);
 
 /** The invitation as `invite-member` answers when the server has mail. */
 export const invitedWithMailSchema = z.object({
