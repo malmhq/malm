@@ -2,7 +2,11 @@ import type { Comparison } from './types/grading-types.schema.ts';
 
 /** Each comparison keeps its own verdict next to the merged one. */
 export const assertionsOf = (comparisons: Comparison[]) =>
-  comparisons.map(({ verdict, explanation }) => ({ verdict, explanation }));
+  comparisons.map(({ verdict, explanation, description }) => ({
+    verdict,
+    explanation,
+    ...(description === undefined ? {} : { description }),
+  }));
 
 export const attemptTrace = (comparisons: Comparison[], callId: string | null) => ({
   assertions: assertionsOf(comparisons),

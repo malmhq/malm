@@ -10,6 +10,13 @@ type Expectation = NonNullable<ResponseRequirement['expect']['output']>[number];
 
 type Context = { requirements: EvalRequirement[]; observations: GradingObservations };
 
+const describeField = (expectation: Expectation) => {
+  const field = expectation.path.join('.') || 'output';
+  return expectation.kind === 'equals'
+    ? `${field} equals ${JSON.stringify(expectation.value)}`
+    : `${field} matches ${expectation.requirement_id} ${[expectation.from, ...expectation.from_path].join('.')}`;
+};
+
 const compareResolvedField = (
   expectation: Expectation,
   call: NonNullable<CallObservation>,
@@ -59,7 +66,10 @@ export const compareCallJsonFields = (
   call: CallObservation,
   context: Context,
 ): Comparison[] =>
-  (requirement.expect.output ?? []).map((expectation) => compareField(expectation, call, context));
+  (requirement.expect.output ?? []).map((expectation) => ({
+    ...compareField(expectation, call, context),
+    description: describeField(expectation),
+  }));
 
 export const compareJsonFields = (
   requirement: ResponseRequirement,

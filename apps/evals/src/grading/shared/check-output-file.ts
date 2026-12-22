@@ -25,6 +25,15 @@ export const checkOutputFile = (
 ) => {
   const file = observations.files.find((entry) => entry.path === requirement.path);
   const comparisons: Comparison[] = [];
+  const describe = (name: string, expected: boolean | string) => {
+    if (name === 'sha256') {
+      return `${requirement.path} sha256 is ${String(expected)}`;
+    }
+    if (name === 'exists') {
+      return `${requirement.path} ${expected === true ? 'exists' : 'is absent'}`;
+    }
+    return `${requirement.path} is ${expected === true ? 'nonempty' : 'empty'}`;
+  };
   const compare = (
     name: string,
     expected: boolean | string | undefined,
@@ -40,6 +49,7 @@ export const checkOutputFile = (
             verdict: actual === expected ? 'pass' : 'fail',
             explanation: `File ${name}: expected ${String(expected)}, recorded ${String(actual)}.`,
           }),
+      description: describe(name, expected),
       evidence: file?.evidence ?? [],
     });
   };

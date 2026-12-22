@@ -18,8 +18,8 @@ const verdicts = { pass: 'passed', fail: 'failed', ungradable: 'ungradable' } as
 const cut = (safe: string) => safe.slice(0, TRIAL_CHECK_TEXT_MAX_CHARS);
 
 const toAssertions = (assertions: z.infer<typeof assertionSchema>[], redact: Redact) =>
-  assertions.map(({ verdict, explanation }) => ({
-    description: cut(redact(explanation)),
+  assertions.map(({ verdict, explanation, description }) => ({
+    description: cut(redact(description ?? explanation)),
     verdict: verdicts[verdict],
   }));
 

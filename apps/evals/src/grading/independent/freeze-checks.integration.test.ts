@@ -302,8 +302,16 @@ test('a required file in a collected but empty workspace grades fail', async () 
       bytes: null,
       sha256: null,
       assertions: [
-        { verdict: 'fail', explanation: 'File exists: expected true, recorded false.' },
-        { verdict: 'fail', explanation: 'File nonempty: expected true, but the file is absent.' },
+        {
+          verdict: 'fail',
+          explanation: 'File exists: expected true, recorded false.',
+          description: 'providers.md exists',
+        },
+        {
+          verdict: 'fail',
+          explanation: 'File nonempty: expected true, but the file is absent.',
+          description: 'providers.md is nonempty',
+        },
       ],
     },
     verdict: 'fail',
@@ -325,10 +333,12 @@ test.each<[string, object[]]>([
         {
           verdict: 'ungradable',
           explanation: 'File exists is unknown; missing collection does not prove absence.',
+          description: 'providers.md exists',
         },
         {
           verdict: 'ungradable',
           explanation: 'File nonempty is unknown; missing collection does not prove absence.',
+          description: 'providers.md is nonempty',
         },
       ],
     },
