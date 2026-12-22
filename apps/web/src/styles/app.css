@@ -7,6 +7,7 @@
 
 @theme {
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --shadow-sticky: 0 4px 12px -4px oklch(0 0 0 / 6%);
 }
 
 /* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */

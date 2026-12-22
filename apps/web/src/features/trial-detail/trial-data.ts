@@ -12,13 +12,15 @@ export const verdictOrder: Verdict[] = ['failed', 'ungradable', 'pending', 'pass
 
 export interface Check {
   id: string;
-  name: string;
-  limit: string | null;
+  kind: 'Requirement' | 'Expectation';
+  /** What the check asks for: the requirement description or the expectation text. */
+  description: string | null;
   verdict: Verdict;
   explanation: string | null;
 }
 
 type Results = components['schemas']['executionResultsResponse']['execution'];
+export type ExecutionConfig = components['schemas']['execution']['config_snapshot'];
 export type ResultTrial = Results['trials'][number];
 
 /** Route loaders call this so the components below read ready data. */
@@ -49,31 +51,54 @@ const verdicts: Record<'pass' | 'fail' | 'ungradable' | 'error', Verdict> = {
   error: 'ungradable',
 };
 
-/** Each requirement in the evaluation config for the trial's scenario, joined with the trial's finding. */
-export const checksOf = (
-  trial: ResultTrial,
-  scenarios: components['schemas']['execution']['config_snapshot']['scenarios'],
-): Check[] => {
-  const requirements = scenarios.find(({ id }) => id === trial.scenario_id)?.requirements ?? [];
+type Scenarios = components['schemas']['execution']['config_snapshot']['scenarios'];
+
+const reviewVerdicts: Record<ResultTrial['reviews'][number]['grade'], Verdict> = {
+  passed: 'passed',
+  failed: 'failed',
+  ungradable: 'ungradable',
+  pending: 'pending',
+  error: 'ungradable',
+};
+
+/** The trial scenario's requirements joined with its findings, then its expectations joined with its reviews. */
+export const checksOf = (trial: ResultTrial, scenarios: Scenarios): Check[] => {
+  const scenario = scenarios.find(({ id }) => id === trial.scenario_id);
+  const requirements = scenario?.requirements ?? [];
   const known = new Set(requirements.map(({ id }) => id));
-  const named = requirements.map((requirement): [string, string, string | null] => [
-    requirement.id,
-    requirement.description ?? requirement.id,
-    requirement.kind === 'call-limit' ? `Up to ${String(requirement.max_calls)} calls` : null,
-  ]);
-  const unknown = trial.findings
-    .filter(({ requirement_id }) => !known.has(requirement_id))
-    .map(({ requirement_id }): [string, string, null] => [requirement_id, requirement_id, null]);
-  return [...named, ...unknown].map(([id, name, limit]) => {
-    const finding = trial.findings.find(({ requirement_id }) => requirement_id === id);
-    return {
-      id,
-      name,
-      limit,
-      verdict: finding === undefined ? 'pending' : verdicts[finding.verdict],
-      explanation: finding?.explanation ?? null,
-    };
-  });
+  const requirementIds = [
+    ...requirements.map(({ id }) => id),
+    ...trial.findings.map(({ requirement_id }) => requirement_id).filter((id) => !known.has(id)),
+  ];
+  const expectations = scenario?.expectations ?? [];
+  const expectationIds = [
+    ...expectations.map(({ id }) => id),
+    ...trial.reviews
+      .map(({ expectation_id }) => expectation_id)
+      .filter((id) => !expectations.some((expectation) => expectation.id === id)),
+  ];
+  return [
+    ...requirementIds.map((id): Check => {
+      const finding = trial.findings.find(({ requirement_id }) => requirement_id === id);
+      return {
+        id,
+        kind: 'Requirement',
+        description: requirements.find((requirement) => requirement.id === id)?.description ?? null,
+        verdict: finding === undefined ? 'pending' : verdicts[finding.verdict],
+        explanation: finding?.explanation ?? null,
+      };
+    }),
+    ...expectationIds.map((id): Check => {
+      const review = trial.reviews.find(({ expectation_id }) => expectation_id === id);
+      return {
+        id,
+        kind: 'Expectation',
+        description: expectations.find((expectation) => expectation.id === id)?.text ?? null,
+        verdict: review === undefined ? 'pending' : reviewVerdicts[review.grade],
+        explanation: review?.explanation ?? null,
+      };
+    }),
+  ];
 };
 
 export const trialDuration = (trial: ResultTrial) =>
