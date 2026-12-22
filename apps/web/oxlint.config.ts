@@ -14,6 +14,28 @@ const enumMessage = 'Use a named constant for schema enum values.';
 const schemaCall = (method: string) =>
   `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='${method}']`;
 const iconMessage = 'Use Phosphor icons (@phosphor-icons/react) for every icon.';
+const designSystemMessage =
+  'Import UI components from @malmhq/design-system; it wraps this library with the Malm styles.';
+// The design system's own UI dependencies: screens go through its components instead.
+const designSystemLibraries = [
+  '@base-ui/react',
+  'radix-ui',
+  'cmdk',
+  'sonner',
+  'echarts',
+  'embla-carousel-react',
+  'embla-carousel-auto-scroll',
+  '@tanstack/react-table',
+  'streamdown',
+  'next-themes',
+];
+// Native elements the design system has a component for.
+const designSystemElements = {
+  button: 'Button',
+  input: 'InputGroupInput or Switch',
+  select: 'Select',
+  dialog: 'Dialog',
+} as const;
 
 // The web app's own bans, as ESLint's no-restricted-syntax selectors (were Biome GritQL plugins).
 const restrictedSyntax = [
@@ -75,6 +97,10 @@ const restrictedSyntax = [
     selector: 'TSEnumDeclaration:not([declare=true])',
     message: 'Use a union of string literals or an `as const` object instead of an enum.',
   },
+  ...Object.entries(designSystemElements).map(([element, component]) => ({
+    selector: `JSXOpeningElement > JSXIdentifier.name[name='${element}']`,
+    message: `Use ${component} from @malmhq/design-system instead of a native <${element}>.`,
+  })),
 ];
 
 const relativeImportMessage =
@@ -145,10 +171,17 @@ export default defineConfig({
       {
         patterns: [
           { group: ['./*', '../*', './**', '../**', '.', '..'], message: relativeImportMessage },
+          {
+            group: ['@base-ui/react/*', '@radix-ui/*', '!@radix-ui/react-icons', 'radix-ui/*'],
+            message: designSystemMessage,
+          },
         ],
-        paths: ['lucide-react', '@radix-ui/react-icons', 'react-icons', '@heroicons/react'].map(
-          (name) => ({ name, message: iconMessage }),
-        ),
+        paths: [
+          ...['lucide-react', '@radix-ui/react-icons', 'react-icons', '@heroicons/react'].map(
+            (name) => ({ name, message: iconMessage }),
+          ),
+          ...designSystemLibraries.map((name) => ({ name, message: designSystemMessage })),
+        ],
       },
     ],
     // Biome ignores unused names that start with an underscore.
