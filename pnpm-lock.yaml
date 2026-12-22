@@ -331,8 +331,8 @@ importers:
         specifier: 5.3.2
         version: 5.3.2
       '@malmhq/design-system':
-        specifier: 0.4.0
-        version: 0.4.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        specifier: 0.5.0
+        version: 0.5.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1642,8 +1642,8 @@ packages:
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
     engines: {node: '>=8'}
 
-  '@malmhq/design-system@0.4.0':
-    resolution: {integrity: sha512-Jv6joptPixjZWTfieAswpOqR851ZLprwwRuG179oZEATwhGGSREzDd7GGFUceqS6Y/qxfCPCEZzJrL+4/conpA==}
+  '@malmhq/design-system@0.5.0':
+    resolution: {integrity: sha512-6KN6AhwGohtDnxlFcy2nTRuSRzxh+6AWjN1WaVO9ZAgE+GRnwe79Wwh3hMMDqfxZzIdiBUGbqvTS0iVEnW8xCw==}
     peerDependencies:
       react: ^19.2.4
       react-dom: ^19.2.4
@@ -3748,9 +3748,6 @@ packages:
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
-  '@types/estree@1.0.9':
-    resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
-
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
@@ -5661,6 +5658,12 @@ packages:
 
   inline-style-parser@0.2.9:
     resolution: {integrity: sha512-IttN8BqKLxzUrnTqHI+/hwAJQItBAUjdoHERCDv+oOuX48VP6bzW8+QjOXSfoevzq3YrYAwX1uLHp8TqO9yIeg==}
+
+  input-otp@1.4.2:
+    resolution: {integrity: sha512-l3jWwYNvrEa6NTCt7BECfCm48GvwuZzkoeG3gBL2w4CHeOXW3eKFmf9UNYkNfYc3mxMrthMnxjIE07MT0zLBQA==}
+    peerDependencies:
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
 
   internal-slot@1.1.0:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
@@ -8753,7 +8756,7 @@ snapshots:
 
   '@lukeed/ms@2.0.2': {}
 
-  '@malmhq/design-system@0.4.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@malmhq/design-system@0.5.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@base-ui/react': 1.7.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8764,6 +8767,7 @@ snapshots:
       echarts: 6.0.0
       embla-carousel-auto-scroll: 8.6.0(embla-carousel@8.6.0)
       embla-carousel-react: 8.6.0(react@19.3.1)
+      input-otp: 1.4.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.577.0(react@19.3.1)
       next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       radix-ui: 1.6.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -10623,11 +10627,9 @@ snapshots:
 
   '@types/estree-jsx@1.0.5':
     dependencies:
-      '@types/estree': 1.0.9
+      '@types/estree': 1.0.11
 
   '@types/estree@1.0.11': {}
-
-  '@types/estree@1.0.9': {}
 
   '@types/hast@3.0.5':
     dependencies:
@@ -12560,7 +12562,7 @@ snapshots:
 
   hast-util-to-jsx-runtime@2.3.7(supports-color@10.2.2):
     dependencies:
-      '@types/estree': 1.0.9
+      '@types/estree': 1.0.11
       '@types/hast': 3.0.5
       '@types/unist': 3.0.3
       comma-separated-tokens: 2.0.3
@@ -12688,6 +12690,11 @@ snapshots:
   ini@4.1.1: {}
 
   inline-style-parser@0.2.9: {}
+
+  input-otp@1.4.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   internal-slot@1.1.0:
     dependencies:

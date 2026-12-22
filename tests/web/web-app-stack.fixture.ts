@@ -11,6 +11,7 @@ import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import {
   createSuiteDatabase,
@@ -182,6 +183,7 @@ export const startWebAppStack = async ({
     builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
+    secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
     ...server,
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
@@ -335,6 +337,21 @@ export const startWebAppStack = async ({
       return run;
     },
     createInvitation,
+    /** A run that just failed because the sandbox provider rejected the saved key. */
+    rejectKey: async (orgId: string) => {
+      const run = await createFinishedExecution({
+        admin,
+        controller,
+        store: s3.store,
+        bucket,
+        orgId,
+      });
+      const id = sql`${run.executionId}::uuid`;
+      await admin.execute(sql`UPDATE malm.executions SET created_at=now() WHERE id=${id}`);
+      await admin.execute(sql`UPDATE malm.attempts SET sandbox=NULL,
+        failure=${JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } })}::jsonb
+        WHERE execution_id=${id}`);
+    },
     objectKeys: s3.keys,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
