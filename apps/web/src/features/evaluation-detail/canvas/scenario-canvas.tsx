@@ -7,6 +7,7 @@ import {
   Handle,
   Position,
   ReactFlow,
+  useNodes,
   useReactFlow,
   useViewport,
 } from '@xyflow/react';
@@ -57,12 +58,28 @@ const ExpectationsCanvasNode = ({ data }: NodeProps<CanvasNode>) =>
   ) : null;
 
 const RegionNode = () => (
-  <div className="size-full rounded-md bg-muted/50 dark:bg-muted">
-    <span className="absolute top-3 left-4 text-xs leading-4 font-medium text-muted-foreground">
-      Every trial
-    </span>
-  </div>
+  <span className="absolute top-3 left-4 text-xs leading-4 font-medium text-muted-foreground">
+    Every trial
+  </span>
 );
+
+/** Figma draws the dot grid over the "Every trial" box, so the box's fill is outside the nodes, under the grid. */
+const RegionFill = () => {
+  const { x, y, zoom } = useViewport();
+  const region = useNodes<CanvasNode>().find((node) => node.id === 'region');
+  return (
+    <svg aria-hidden="true" className="absolute inset-0 -z-10 size-full">
+      <rect
+        className="fill-muted/50 dark:fill-muted"
+        height={(region?.height ?? 0) * zoom}
+        rx={6 * zoom}
+        width={(region?.width ?? 0) * zoom}
+        x={x + (region?.position.x ?? 0) * zoom}
+        y={y + (region?.position.y ?? 0) * zoom}
+      />
+    </svg>
+  );
+};
 
 const nodeTypes = {
   prompt: PromptCanvasNode,
@@ -144,6 +161,7 @@ export const ScenarioCanvas = ({
         proOptions={proOptions}
         zoomOnScroll={false}
       >
+        <RegionFill />
         <CanvasBackground />
         <CanvasMinimap />
         <ZoomControls className={controlsClassName} extra={controls} />

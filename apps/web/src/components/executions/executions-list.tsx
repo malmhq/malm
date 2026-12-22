@@ -43,17 +43,16 @@ const dateGroup = (createdAt: string) => {
   const today = startOfDay(new Date());
   const day = startOfDay(new Date(createdAt));
   const daysAgo = Math.round((today.getTime() - day.getTime()) / dayMs);
-  const sinceMonday = (today.getDay() + 6) % 7;
   if (daysAgo <= 0) {
     return 'Today';
   }
   if (daysAgo === 1) {
     return 'Yesterday';
   }
-  if (daysAgo <= sinceMonday) {
+  if (daysAgo <= today.getDay()) {
     return 'Earlier this week';
   }
-  return daysAgo <= sinceMonday + 7 ? 'Last week' : 'Earlier';
+  return daysAgo <= today.getDay() + 7 ? 'Last week' : 'Earlier';
 };
 
 const groupByDate = (items: Item[], grouped: boolean) => {
