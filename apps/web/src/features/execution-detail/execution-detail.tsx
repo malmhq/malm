@@ -1,13 +1,14 @@
-import { Card, CardContent, StatusMark } from '@malmhq/design-system';
+import { Card, CardContent } from '@malmhq/design-system';
 import { ClockIcon } from '@phosphor-icons/react';
 
+import { ExecutionStatus } from '#/components/executions/execution-status';
 import { PageContainer, PageLoading } from '#/components/page-container';
-import { HeaderChip, PageHeader } from '#/components/page-header';
+import { PageHeader } from '#/components/page-header';
 
 import { DownloadResults } from '#/features/execution-detail/download-results';
 import { errorMessage } from '#/lib/error-message';
 import { ExecutionGrid } from '#/features/execution-detail/execution-grid';
-import { aggregate, finishedGrid, runningGrid } from '#/features/execution-detail/grid';
+import { finishedGrid, runningGrid } from '#/features/execution-detail/grid';
 import { useExecutionDetail } from '#/lib/execution-queries';
 import { evaluationTitle, formatDate, formatDuration } from '#/lib/format';
 import type { createApiClient } from '#/lib/api-client';
@@ -58,7 +59,12 @@ const HeaderMeta = ({
 }) => (
   <>
     {summary === null ? null : <span className="text-sm text-muted-foreground">{summary}</span>}
-    {duration === null ? null : <HeaderChip icon={<ClockIcon />}>{duration}</HeaderChip>}
+    {duration === null ? null : (
+      <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
+        <ClockIcon className="size-3.5 text-muted-foreground" />
+        {duration}
+      </span>
+    )}
     {requestedAt === null || requestedAt === undefined ? null : (
       <span className="text-sm text-muted-foreground">{formatDate(requestedAt)}</span>
     )}
@@ -67,7 +73,7 @@ const HeaderMeta = ({
 
 type Detail = ReturnType<typeof useExecutionDetail>;
 
-/** The finished grid when results exist, else the running grid; with the pass count of its cells. */
+/** The finished grid when results exist, else the running grid; with the line under the title. */
 const viewOf = (
   execution: NonNullable<Detail['execution']['data']>,
   results: Detail['results']['data'],
@@ -78,7 +84,26 @@ const viewOf = (
   const live = running && trials ? runningGrid(execution, trials.items) : undefined;
   const cells = finished?.rows.flatMap((row) => row.cells) ?? [];
   const passedCells = cells.filter((cell) => cell.status === 'passed').length;
-  return { finished, grid: finished ?? live, cells, passedCells };
+  const summary = summaryOf({
+    finished: finished === undefined ? undefined : { passedCells, cells: cells.length },
+    running: running && execution.status !== 'queued',
+    stages: execution.stages,
+  });
+  return { grid: finished ?? live, summary };
+};
+
+/** The stored run's duration, else the elapsed time as of the last poll while it runs. */
+const durationFor = (
+  execution: NonNullable<Detail['execution']['data']>,
+  results: Detail['results']['data'],
+  updatedAt: number,
+) => {
+  if (results) {
+    return durationOf(results);
+  }
+  return execution.status === 'running'
+    ? formatDuration(updatedAt - Date.parse(execution.created_at))
+    : null;
 };
 
 const ExecutionBody = ({
@@ -87,22 +112,14 @@ const ExecutionBody = ({
   results,
   trials,
   running,
+  updatedAt,
 }: Pick<Detail, 'results' | 'trials' | 'running'> & {
+  updatedAt: number;
   executionId: string;
   execution: NonNullable<Detail['execution']['data']>;
 }) => {
-  const { config_snapshot: config, stages, failure, status_detail: detail } = execution;
-  const { finished, grid, cells, passedCells } = viewOf(
-    execution,
-    results.data,
-    trials.data,
-    running,
-  );
-  const summary = summaryOf({
-    finished: finished === undefined ? undefined : { passedCells, cells: cells.length },
-    running,
-    stages,
-  });
+  const { config_snapshot: config, failure, status_detail: detail } = execution;
+  const { grid, summary } = viewOf(execution, results.data, trials.data, running);
   const download = results.data ? (
     <DownloadResults executionId={executionId} results={results.data} />
   ) : null;
@@ -113,11 +130,11 @@ const ExecutionBody = ({
         action={download ? <div className="max-md:hidden">{download}</div> : undefined}
         backLabel="Executions"
         backTo="/executions"
-        status={finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined}
+        status={<ExecutionStatus status={execution.status} verdict={execution.verdict ?? null} />}
         title={evaluationTitle(config)}
       >
         <HeaderMeta
-          duration={results.data ? durationOf(results.data) : null}
+          duration={durationFor(execution, results.data, updatedAt)}
           requestedAt={detail?.timings.requested_at}
           summary={summary}
         />
@@ -167,6 +184,7 @@ export const ExecutionDetail = ({
       results={results}
       running={running}
       trials={trials}
+      updatedAt={execution.dataUpdatedAt}
     />
   );
 };
