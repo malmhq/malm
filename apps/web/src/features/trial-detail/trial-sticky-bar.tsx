@@ -37,7 +37,7 @@ export const TrialStickyBar = ({
         {scrolledPast ? (
           <div className="absolute -inset-x-4 md:-inset-x-8">
             <div className="shadow-sticky">
-              <div className="flex flex-wrap items-center gap-3 bg-background px-4 py-3 md:rounded-t-xl md:px-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-background px-4 py-3 md:rounded-t-xl md:px-8">
                 <span className="flex items-center gap-3 text-sm font-medium">
                   <StatusChip kind={titleKind(trial, trials)} />
                   {trial.scenario_id}
