@@ -393,7 +393,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @jridgewell/trace-mapping | 0.3.31 | MIT |
 | pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | pnpm workspace | @lukeed/ms | 2.0.2 | MIT |
-| pnpm workspace | @malmhq/design-system | 0.4.0 | Apache-2.0 |
+| pnpm workspace | @malmhq/design-system | 0.5.0 | Apache-2.0 |
 | pnpm workspace | @napi-rs/keyring | 2.1.2 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
@@ -542,7 +542,6 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @types/debug | 4.1.13 | MIT |
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.11 | MIT |
-| pnpm workspace | @types/estree | 1.0.9 | MIT |
 | pnpm workspace | @types/estree-jsx | 1.0.5 | MIT |
 | pnpm workspace | @types/hast | 3.0.5 | MIT |
 | pnpm workspace | @types/mdast | 4.0.4 | MIT |
@@ -705,6 +704,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | pnpm workspace | inherits | 2.0.4 | ISC |
 | pnpm workspace | inline-style-parser | 0.2.9 | MIT |
+| pnpm workspace | input-otp | 1.4.2 | MIT |
 | pnpm workspace | ipaddr.js | 2.5.0 | MIT |
 | pnpm workspace | is-alphabetical | 2.0.1 | MIT |
 | pnpm workspace | is-alphanumerical | 2.0.1 | MIT |
