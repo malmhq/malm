@@ -31,7 +31,8 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
   await expect
     .poll(() => page.getByRole('heading', { name: member.organizationName }).count())
     .toBe(1);
-  await expect.poll(() => page.getByText(member.organizationId, { exact: true }).count()).toBe(1);
+  // Under the name, and in General's ID row.
+  await expect.poll(() => page.getByText(member.organizationId, { exact: true }).count()).toBe(2);
   const tabs = page.getByRole('tab');
   expect(await tabs.allTextContents()).toStrictEqual([
     'General',
