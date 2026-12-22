@@ -28,14 +28,15 @@ const CancelButton = ({ onOpenChange }: Pick<SettingsDialogProps, 'onOpenChange'
   );
 };
 
-/** A form dialog: centred on desktop, a bottom sheet on mobile. `action` sits after Cancel. */
+/** A form dialog: centred on desktop, a bottom sheet on mobile. `action` sits after Cancel, if any. */
 export const SettingsDialog = ({
   open,
   onOpenChange,
   title,
   action,
+  cancel = true,
   children,
-}: SettingsDialogProps & { action: ReactNode; children: ReactNode }) => (
+}: SettingsDialogProps & { action: ReactNode; cancel?: boolean; children: ReactNode }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent
       aria-describedby={undefined}
@@ -49,7 +50,7 @@ export const SettingsDialog = ({
         </DialogTitle>
         {children}
         <DialogFooter className={footerClass}>
-          <CancelButton onOpenChange={onOpenChange} />
+          {cancel ? <CancelButton onOpenChange={onOpenChange} /> : null}
           {action}
         </DialogFooter>
       </div>
