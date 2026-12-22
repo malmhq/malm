@@ -6,9 +6,9 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 
-import { pendingKind, StatusChip } from '#/components/executions/execution-status';
+import { passedKind, pendingKind, StatusChip } from '#/components/executions/execution-status';
 import type { Check, ResultTrial } from '#/features/trial-detail/trial-data';
-import { verdictOrder } from '#/features/trial-detail/trial-data';
+import { repetitionsOf, verdictOrder } from '#/features/trial-detail/trial-data';
 
 const Line = ({
   icon,
@@ -24,6 +24,18 @@ const Line = ({
     <span className="min-w-0 flex-1">{children}</span>
   </p>
 );
+
+/** The mark beside the trial's title: a review still to come, else how many repetitions passed. */
+export const titleKind = (trial: ResultTrial, trials: ResultTrial[]) => {
+  if (trial.grade_status === 'pending') {
+    return pendingKind(trial.judging?.status);
+  }
+  const repetitions = repetitionsOf(trial, trials);
+  return passedKind(
+    repetitions.filter(({ result }) => result === 'passed').length,
+    repetitions.length,
+  );
+};
 
 /** What a not-yet-passed check says: its text, then the reviewer's or the grader's explanation. */
 const pendingText = (trial: ResultTrial) =>

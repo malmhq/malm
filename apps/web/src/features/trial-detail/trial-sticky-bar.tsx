@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { StatusChip } from '#/components/executions/execution-status';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
-import { titleKind } from '#/features/trial-detail/trial-data';
+import { titleKind } from '#/features/trial-detail/overview';
 import type { ResultTrial } from '#/features/trial-detail/trial-data';
 
 /**

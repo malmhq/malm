@@ -56,8 +56,8 @@ export const passedKind = (passed: number, total: number): StatusChipKind => {
 };
 
 /** A grade still to come: running once its review has started, queued before. */
-export const pendingKind = (judging: string | undefined) =>
-  judging === 'running' || judging === 'capturing' ? 'running' : 'queued';
+export const pendingKind = (reviewing: string | undefined) =>
+  reviewing === 'running' || reviewing === 'capturing' ? 'running' : 'queued';
 
 type Run = Pick<ExecutionListItem, 'status' | 'verdict'> & {
   stage?: ExecutionListItem['stage'] | undefined;
