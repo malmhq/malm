@@ -72,7 +72,7 @@ export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 1
     <span
       className={`flex shrink-0 items-center justify-center rounded-md ${tone} ${size === 22 ? 'size-5.5' : 'size-4'}`}
     >
-      <Glyph aria-hidden weight="bold" className={size === 22 ? 'size-3.5' : 'size-2.5'} />
+      <Glyph aria-hidden weight="bold" className="size-3.5" />
       <span className="sr-only">{label}</span>
     </span>
   );
