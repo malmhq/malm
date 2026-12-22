@@ -1,8 +1,9 @@
-import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, Outlet, useMatchRoute } from '@tanstack/react-router';
 
 import { PageContainer } from '#/components/page-container';
 import { loadTrialData, useTrialData } from '#/features/trial-detail/trial-data';
 import { TrialHeader, TrialMetrics } from '#/features/trial-detail/trial-header';
+import { TrialPager } from '#/features/trial-detail/trial-pager';
 import { TrialStickyBar } from '#/features/trial-detail/trial-sticky-bar';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 
@@ -13,6 +14,7 @@ const TrialLayout = () => {
   const { api, organizationId: orgId } = routeApi.useRouteContext();
   const { results, execution } = useTrialData(api, { orgId, executionId });
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
+  const onOverview = useMatchRoute()({ to: '/executions/$execution/trials/$trial' }) !== false;
   if (trial === undefined) {
     return <p className="p-8">Trial not found.</p>;
   }
@@ -27,7 +29,12 @@ const TrialLayout = () => {
         />
       </TrialStickyBar>
       <TrialMetrics trial={trial} />
-      <TrialTabs executionId={executionId} trialId={trialId} />
+      <div className="flex flex-wrap items-center gap-3">
+        <TrialTabs executionId={executionId} trialId={trialId} />
+        {onOverview ? null : (
+          <TrialPager executionId={executionId} trial={trial} trials={results.execution.trials} />
+        )}
+      </div>
       <Outlet />
     </PageContainer>
   );

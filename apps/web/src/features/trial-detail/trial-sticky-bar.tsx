@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { StatusChip } from '#/components/executions/execution-status';
+import { TrialPager } from '#/features/trial-detail/trial-pager';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 import { titleKind } from '#/features/trial-detail/overview';
 import type { Cells, ResultTrial } from '#/features/trial-detail/trial-data';
@@ -48,6 +49,9 @@ export const TrialStickyBar = ({
                   {trial.scenario_id}
                 </span>
                 <TrialTabs executionId={executionId} trialId={trial.trial_id} />
+                {onOverview ? null : (
+                  <TrialPager executionId={executionId} trial={trial} trials={trials} />
+                )}
               </div>
             </div>
           </div>

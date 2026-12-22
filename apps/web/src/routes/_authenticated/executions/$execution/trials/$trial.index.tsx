@@ -16,7 +16,7 @@ const TrialOverview = () => {
   if (trial === undefined) {
     return null;
   }
-  return <Overview trial={trial} checks={trial.checks ?? noChecks} />;
+  return <Overview executionId={executionId} trial={trial} checks={trial.checks ?? noChecks} />;
 };
 
 export const Route = createFileRoute('/_authenticated/executions/$execution/trials/$trial/')({
