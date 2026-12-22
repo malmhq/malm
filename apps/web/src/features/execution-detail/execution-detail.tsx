@@ -105,27 +105,27 @@ const ExecutionBody = ({
     running,
     stages,
   });
-  const duration = results.data ? durationOf(results.data) : null;
+  const download = results.data ? (
+    <DownloadResults executionId={executionId} results={results.data} />
+  ) : null;
 
   return (
     <PageContainer>
-      <div className="flex flex-col items-start gap-6 md:flex-row md:justify-between">
-        <PageHeader
-          backLabel="Executions"
-          backTo="/executions"
-          status={
-            finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined
-          }
-          title={evaluationTitle(config)}
-        >
-          <HeaderMeta
-            duration={duration}
-            requestedAt={detail?.timings.requested_at}
-            summary={summary}
-          />
-        </PageHeader>
-        {results.data ? <DownloadResults executionId={executionId} results={results.data} /> : null}
-      </div>
+      <PageHeader
+        action={download ? <div className="max-md:hidden">{download}</div> : undefined}
+        backLabel="Executions"
+        backTo="/executions"
+        status={finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined}
+        title={evaluationTitle(config)}
+      >
+        <HeaderMeta
+          duration={results.data ? durationOf(results.data) : null}
+          requestedAt={detail?.timings.requested_at}
+          summary={summary}
+        />
+      </PageHeader>
+      {/* Figma gives the phone its own row for the button, under the header. */}
+      {download ? <div className="md:hidden">{download}</div> : null}
       {failure ? <FailureCard failure={failure} /> : null}
       {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
       {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
