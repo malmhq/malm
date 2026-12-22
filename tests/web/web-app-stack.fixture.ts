@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Browser } from 'playwright';
 import { v4 as uuid } from 'uuid';
+import { adminResetOutputSchema } from '../api/built-in-auth.schema.ts';
+import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
@@ -306,7 +308,22 @@ export const startWebAppStack = async ({
     };
   };
 
+  /** The operator's `reset-link`, run as on the server. */
+  const resetLink = async (email: string) => {
+    const result = await runAuthAdmin(['reset-link', '--email', email], {
+      AUTH_DATABASE_URL: roleUrl('malm_auth'),
+      BETTER_AUTH_SECRET: secret,
+      BETTER_AUTH_URL: apiOrigin,
+      WEB_APP_ORIGIN: appOrigin,
+    });
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result));
+    }
+    return adminResetOutputSchema.parse(result.output).resetUrl;
+  };
+
   return {
+    resetLink,
     /** Chromium flags that send both hosts to the one HTTPS listener. */
     browserArgs: [
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,

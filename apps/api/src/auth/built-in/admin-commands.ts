@@ -109,7 +109,7 @@ export const invite = async (
 };
 
 export const resetLink = async (
-  { instance, baseUrl, mail, takeResetToken }: CommandContext,
+  { instance, appUrl, mail, takeResetToken }: CommandContext,
   { email }: Extract<AdminCommand, { command: 'reset-link' }>,
 ) => {
   const context = await instance.auth.$context;
@@ -121,7 +121,7 @@ export const resetLink = async (
   if (!token) {
     throw new AdminError('RESET_TOKEN_UNAVAILABLE', 'Better Auth did not issue a reset token.');
   }
-  const resetUrl = link(baseUrl, '/reset-password', token);
+  const resetUrl = link(appUrl, '/reset-password', token);
   return {
     command: 'reset-link',
     email,
