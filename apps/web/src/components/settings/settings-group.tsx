@@ -76,7 +76,27 @@ export const SettingsItemRow = ({
   </div>
 );
 
-/** Fills a button that sits on a card with the page colour: the design system has no such button. */
-export const OnCardFill = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-control shrink-0 bg-background">{children}</span>
+/** A card laid out as a table: `head` is its header row, the children its data rows. */
+export const SettingsTable = ({ head, children }: { head: ReactNode; children: ReactNode }) => (
+  <SettingsCard>
+    <table className="contents">
+      <thead className="contents">
+        <tr className="flex items-center gap-4 bg-muted px-5 py-2.5 text-xs text-muted-foreground">
+          {head}
+        </tr>
+      </thead>
+      <tbody className="contents">{children}</tbody>
+    </table>
+  </SettingsCard>
+);
+
+export const SettingsTableRow = ({ children }: { children: ReactNode }) => (
+  <tr className="flex items-center gap-4 bg-muted px-5 py-3.5 text-sm">{children}</tr>
+);
+
+/** A value that can be read and copied but not edited, such as an id. */
+export const ReadOnlyValue = ({ children }: { children: ReactNode }) => (
+  <span className="min-w-0 flex-1 truncate rounded-lg bg-background px-3 py-2 font-mono text-sm text-muted-foreground">
+    {children}
+  </span>
 );

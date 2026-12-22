@@ -73,6 +73,12 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
       response.pipe(to);
     },
   );
+  // The API closes early on a body over its limit; the rest of that body then has nowhere to go.
+  upstream.on('error', () => {
+    if (!to.headersSent) {
+      to.destroy();
+    }
+  });
   from.pipe(upstream);
 };
 
@@ -130,7 +136,10 @@ const shapeExecution = async (
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
 /** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
-export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
+export const startWebAppStack = async ({
+  mail = true,
+  ...server
+}: { mail?: boolean; billingTab?: boolean } = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {
     throw new Error('Build the web app first: pnpm --filter @malm/web build');
   }
@@ -175,12 +184,14 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
     secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
+    ...server,
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,
       list: builtInAuth.listOrganizationApiKeys,
       revoke: builtInAuth.revokeOrganizationApiKey,
     },
+    organizationLogos: builtInAuth.organizationLogos,
     builtInCli: {
       verify: builtInAuth.verifyCliAccessToken,
       userIdentity: builtInAuth.cliIdentity,
@@ -341,6 +352,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
         failure=${JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } })}::jsonb
         WHERE execution_id=${id}`);
     },
+    objectKeys: s3.keys,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
     /** Mail the API sent, in order. */
