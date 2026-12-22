@@ -31,6 +31,8 @@ interface AppNavigationProps {
 }
 
 const itemClass = 'flex h-8 items-center gap-2 rounded-md px-3 text-sm';
+// Figma sets menu text 1px above the icon's centre line.
+const itemTextClass = 'relative -top-px';
 
 const stateClass = (selected: boolean) =>
   cn(
@@ -63,10 +65,10 @@ const Items = ({ onNavigate }: { onNavigate: () => void }) => {
         className={stateClass(evaluations)}
       >
         <FlaskIcon size={16} />
-        Evaluations
+        <span className={itemTextClass}>Evaluations</span>
       </Link>
-      <p className="mt-4 flex h-8 items-center px-3 text-xs font-medium text-muted-foreground">
-        Organization
+      <p className="mt-4 flex h-8 items-center px-2 text-xs font-medium text-muted-foreground">
+        <span className="relative top-px">Organization</span>
       </p>
       <Link
         to="/settings"
@@ -76,7 +78,7 @@ const Items = ({ onNavigate }: { onNavigate: () => void }) => {
         className={cn(stateClass(settings), 'font-normal')}
       >
         <GearIcon size={16} />
-        Settings
+        <span className={itemTextClass}>Settings</span>
       </Link>
     </nav>
   );
