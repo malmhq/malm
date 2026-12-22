@@ -9,7 +9,7 @@ import { ClockIcon, DotsThreeIcon, EnvelopeSimpleIcon, UserIcon } from '@phospho
 import { useCallback } from 'react';
 
 import { HeaderChip } from '#/components/page-header';
-import { OnCardFill, SettingsItemRow } from '#/components/settings/settings-group';
+import { SettingsItemRow } from '#/components/settings/settings-group';
 import { roleLabels, shownRole } from '#/features/settings-members/members-data';
 import type { PendingInvite } from '#/features/settings-members/members-data';
 import { formatDay } from '#/lib/format';
@@ -26,14 +26,12 @@ const MoreMenu = ({
   }, [invitationId, onCancel]);
   return (
     <DropdownMenu>
-      <OnCardFill>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <DotsThreeIcon aria-hidden />
-            More
-          </Button>
-        </DropdownMenuTrigger>
-      </OnCardFill>
+      <DropdownMenuTrigger asChild>
+        <Button variant="surface" size="sm">
+          <DotsThreeIcon aria-hidden />
+          More
+        </Button>
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={cancel}>Cancel invite</DropdownMenuItem>
       </DropdownMenuContent>

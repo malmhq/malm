@@ -10,7 +10,7 @@ import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
-import { OnCardFill, SettingsItemRow } from '#/components/settings/settings-group';
+import { SettingsItemRow } from '#/components/settings/settings-group';
 import { displayName, roleLabels, shownRole } from '#/features/settings-members/members-data';
 import type { Member, Role } from '#/features/settings-members/members-data';
 
@@ -60,20 +60,18 @@ const RoleMenu = ({
   }, [member, onRemove]);
   return (
     <DropdownMenu>
-      <OnCardFill>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label={`Role of ${member.user.email}`}>
-            <span className="font-normal">{roleLabels[current]}</span>
-            <CaretDownIcon aria-hidden className="ml-2.5 text-muted-foreground" />
-          </Button>
-        </DropdownMenuTrigger>
-      </OnCardFill>
-      <DropdownMenuContent align="end" sideOffset={7} className="w-58">
+      <DropdownMenuTrigger asChild>
+        <Button variant="surface" size="field" aria-label={`Role of ${member.user.email}`}>
+          {roleLabels[current]}
+          <CaretDownIcon aria-hidden className="text-muted-foreground opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={7} variant="borderless" className="w-58">
         <RoleItem role="admin" current={current} onSelect={change} />
         <RoleItem role="member" current={current} onSelect={change} />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem inset onSelect={remove}>
-          <span className="text-status-failure">Remove from organization</span>
+        <DropdownMenuSeparator variant="subtle" />
+        <DropdownMenuItem inset variant="failure" onSelect={remove}>
+          Remove from organization
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

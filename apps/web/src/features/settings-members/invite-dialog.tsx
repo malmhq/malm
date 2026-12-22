@@ -78,7 +78,7 @@ const RoleField = ({ role, onChange }: { role: Role; onChange: (role: Role) => v
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-foreground">Role</span>
       <Select value={role} onValueChange={handleValueChange}>
-        <SelectTrigger aria-label="Role" className="w-full">
+        <SelectTrigger aria-label="Role" variant="form" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
