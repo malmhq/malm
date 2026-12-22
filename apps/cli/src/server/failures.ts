@@ -19,7 +19,7 @@ export const serverError = (code: CliErrorCode, message: string, hint: string): 
 /** Strip terminal escapes and secret-looking values, then keep a bounded tail. */
 export const redactToolOutput = (text: string): string =>
   text
-    .replace(ansiEscape, '')
+    .replaceAll(ansiEscape, '')
     .replaceAll(
       /((?:token|password|secret|api[_-]?key|authorization)\s*[=:]\s*)\S+/giu,
       '$1[redacted]',

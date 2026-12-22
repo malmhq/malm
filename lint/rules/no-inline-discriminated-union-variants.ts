@@ -1,5 +1,6 @@
-// Project-specific ESLint rule.
-export default {
+// Project-specific lint rule (ESLint rule API, run by oxlint as a JS plugin).
+import { defineRule, type ESTree } from '@oxlint/plugins';
+export default defineRule({
   meta: {
     type: 'problem',
     schema: [],
@@ -9,8 +10,8 @@ export default {
     },
   },
   create(context) {
-    const zodNamespaces = new Set();
-    const isDiscriminatedUnion = (node) =>
+    const zodNamespaces = new Set<string>();
+    const isDiscriminatedUnion = (node: ESTree.CallExpression) =>
       node.callee.type === 'MemberExpression' &&
       !node.callee.computed &&
       node.callee.object.type === 'Identifier' &&
@@ -26,7 +27,9 @@ export default {
         for (const specifier of node.specifiers) {
           if (
             (specifier.type === 'ImportNamespaceSpecifier' ||
-              (specifier.type === 'ImportSpecifier' && specifier.imported.name === 'z')) &&
+              (specifier.type === 'ImportSpecifier' &&
+                specifier.imported.type === 'Identifier' &&
+                specifier.imported.name === 'z')) &&
             specifier.local.name
           ) {
             zodNamespaces.add(specifier.local.name);
@@ -45,4 +48,4 @@ export default {
       },
     };
   },
-};
+});

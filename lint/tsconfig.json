@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "**/*.ts",
+    "../oxlint.config.ts",
+    "../oxlint.config.test.ts",
+    "../apps/web/oxlint.config.ts"
+  ]
+}

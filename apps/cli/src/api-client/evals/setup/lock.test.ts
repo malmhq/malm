@@ -160,7 +160,7 @@ test('the local-only ignore list covers the write guard', async () => {
     new RegExp(
       `^${pattern
         .split('*')
-        .map((part) => part.replace(/[.+?^${}()|[\]\\]/gu, '\\$&'))
+        .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/gu, '\\$&'))
         .join('.*')}$`,
       'u',
     ).test(name);
