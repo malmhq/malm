@@ -33,6 +33,10 @@ export const platformErrorCodes = {
     status: 502,
     meaning: 'OpenCode did not answer the sign-in as expected.',
   },
+  OPENAI_UNAVAILABLE: {
+    status: 502,
+    meaning: 'OpenAI did not answer the sign-in as expected.',
+  },
   ORG_ADMIN_REQUIRED: { status: 403, meaning: 'An organization admin must perform this action.' },
   ORG_API_KEY_INVALID: { status: 401, meaning: 'The organization API key is invalid.' },
   ORG_AUTH_REQUIRED: {

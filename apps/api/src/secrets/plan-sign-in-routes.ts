@@ -1,15 +1,16 @@
 import type { FastifyRequest } from 'fastify';
 import {
   ApiError,
-  opencodeGoSignInParamsSchema,
-  opencodeGoSignInSchema,
-  opencodeGoSignInStatusSchema,
+  planSignInParamsSchema,
+  planSignInSchema,
+  planSignInStartSchema,
+  planSignInStatusSchema,
 } from '@malm/contracts';
 import type { ZodApp } from '../openapi/openapi.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
 import type { OAuthActor } from './oauth-consent.ts';
-import { checkSignIn, startSignIn } from './opencode-go-sign-in.ts';
+import { checkSignIn, startSignIn } from './plan-sign-in.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type Options = {
@@ -17,17 +18,17 @@ type Options = {
   /** The signed-in person; an organization API key is none. */
   actor?: ((request: FastifyRequest) => OAuthActor | undefined) | undefined;
 };
-const root = '/v1/orgs/:orgId/opencode-go-sign-ins';
+const root = '/v1/orgs/:orgId/plan-sign-ins';
 
-export const opencodeGoSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, actor }: Options) => {
-  /** Refuses before any call to OpenCode: the role is checked inside the tenant transaction. */
+export const planSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, actor }: Options) => {
+  /** Refuses before any call to the provider: the role is checked inside the tenant transaction. */
   const signIn = async (request: FastifyRequest) => {
     const userId = await tenant(request, () => Promise.resolve(actor?.(request)?.id));
     if (userId === undefined) {
       throw new ApiError({
         status: 403,
         code: 'ORG_ADMIN_REQUIRED',
-        message: 'An organization admin must sign in to OpenCode, not an API key.',
+        message: 'An organization admin must sign in to a plan, not an API key.',
       });
     }
     if (!cipher) {
@@ -49,25 +50,24 @@ export const opencodeGoSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, ac
     {
       config: { access: 'organization_admin' },
       schema: {
-        summary: 'Start an OpenCode Go sign-in.',
-        response: { 201: opencodeGoSignInSchema },
+        summary: 'Start a plan sign-in.',
+        body: planSignInStartSchema,
+        response: { 201: planSignInSchema },
       },
     },
-    async (request, reply) => reply.code(201).send(await startSignIn(await signIn(request))),
+    async (request, reply) =>
+      reply.code(201).send(await startSignIn(await signIn(request), request.body.plan)),
   );
   api.post(
     `${root}/:signInId/check`,
     {
       config: { access: 'organization_admin' },
       schema: {
-        summary: 'Check an OpenCode Go sign-in, and save it once OpenCode has approved it.',
-        response: { 200: opencodeGoSignInStatusSchema },
+        summary: 'Check a plan sign-in, and save it once the provider has approved it.',
+        response: { 200: planSignInStatusSchema },
       },
     },
     async (request) =>
-      checkSignIn(
-        await signIn(request),
-        opencodeGoSignInParamsSchema.parse(request.params).signInId,
-      ),
+      checkSignIn(await signIn(request), planSignInParamsSchema.parse(request.params).signInId),
   );
 };

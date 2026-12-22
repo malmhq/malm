@@ -12,6 +12,8 @@ export const anthropicLogo = mark(
   'M14.4201 2.95083H11.3603L16.9403 17.0492H20L14.4201 2.95083ZM5.57992 2.95083L0 17.0492H3.12017L4.26125 14.0886H10.0989L11.24 17.0493H14.3602L8.78025 2.95075L5.57992 2.95083ZM5.27058 11.4702L7.18008 6.5155L9.08958 11.4702H5.27058Z',
 );
 export const openAiLogo = mark(openAi);
+/** The OpenAI mark at button size. */
+export const openAiButtonMark = mark(openAi, 'currentColor', 'size-4');
 /** The OpenAI mark at chip size. */
 export const chatGptMark = mark(openAi, 'currentColor', 'size-3.5');
 export const deepSeekLogo = mark(

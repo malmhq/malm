@@ -65,6 +65,7 @@ const fixture = (options?: { race?: 'state' | 'replacement' | 'database'; tenant
     check_status: 'not-checked',
     checked_at: null,
     expires_at: null,
+    plan_type: null,
     created_at: new Date(),
     updated_at: new Date(),
   };

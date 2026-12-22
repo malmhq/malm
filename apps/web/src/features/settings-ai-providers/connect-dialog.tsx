@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { KeyForm, useSaveKey } from '#/features/settings-ai-providers/key-form';
-import { PlanSignIn, useOpencodeGoSignIn } from '#/features/settings-ai-providers/plan-sign-in';
+import { PlanSignIn, usePlanSignIn } from '#/features/settings-ai-providers/plan-sign-in';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 
 type Method = 'plan' | 'key';
@@ -153,7 +153,7 @@ const Body = ({
 }: {
   provider: Provider;
   steps: ReturnType<typeof useSteps>;
-  signIn: ReturnType<typeof useOpencodeGoSignIn>;
+  signIn: ReturnType<typeof usePlanSignIn>;
   formId: string;
   save: ReturnType<typeof useSaveKey>;
 }) => {
@@ -161,7 +161,7 @@ const Body = ({
     return <KeyForm id={formId} provider={provider} save={save} />;
   }
   return steps.step === 'plan' ? (
-    <PlanSignIn {...signIn} />
+    <PlanSignIn {...signIn} service={provider.signIn} />
   ) : (
     <MethodChoice
       logo={provider.logo}
@@ -171,6 +171,9 @@ const Body = ({
     />
   );
 };
+
+const dialogTitle = ({ name, signIn }: Provider, step: 'choose' | Method) =>
+  step === 'plan' && signIn !== undefined ? `Sign in with ${signIn.service}` : `Connect ${name}`;
 
 /** Connects a provider by its plan or an API key. Mounted only while open. */
 export const ConnectDialog = ({
@@ -185,7 +188,7 @@ export const ConnectDialog = ({
   const formId = useId();
   const save = useSaveKey(provider, onClose);
   const steps = useSteps(provider, reconnect);
-  const signIn = useOpencodeGoSignIn(steps.step === 'plan');
+  const signIn = usePlanSignIn(steps.step === 'plan' ? provider.signIn?.plan : undefined);
   const openChange = useCallback(
     (open: boolean) => {
       if (!open) {
@@ -198,9 +201,7 @@ export const ConnectDialog = ({
     <SettingsDialog
       open
       onOpenChange={openChange}
-      title={
-        (steps.step === 'plan' ? provider.signIn?.title : undefined) ?? `Connect ${provider.name}`
-      }
+      title={dialogTitle(provider, steps.step)}
       cancel={steps.step === 'choose'}
       lead={
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">

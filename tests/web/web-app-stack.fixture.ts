@@ -318,7 +318,7 @@ export const startWebAppStack = async ({
     /** Every stored secret and pending sign-in row, as the database holds it. */
     storedCredentials: async () => {
       const { rows } = await admin.execute(
-        sql`SELECT to_jsonb(s)::text AS row FROM malm.secrets s UNION ALL SELECT to_jsonb(p)::text FROM malm.opencode_go_sign_ins p`,
+        sql`SELECT to_jsonb(s)::text AS row FROM malm.secrets s UNION ALL SELECT to_jsonb(p)::text FROM malm.plan_sign_ins p`,
       );
       return rows.map((row) => String(row['row']));
     },

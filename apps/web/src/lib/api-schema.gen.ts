@@ -101,9 +101,7 @@ export interface paths {
         /** List secrets. */
         get: {
             parameters: {
-                query?: {
-                    include?: "expires_at";
-                };
+                query?: never;
                 header?: never;
                 path: {
                     orgId: string;
@@ -295,7 +293,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/orgs/{orgId}/opencode-go-sign-ins": {
+    "/v1/orgs/{orgId}/plan-sign-ins": {
         parameters: {
             query?: never;
             header?: never;
@@ -304,7 +302,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start an OpenCode Go sign-in. */
+        /** Start a plan sign-in. */
         post: {
             parameters: {
                 query?: never;
@@ -314,7 +312,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["planSignInStartInput"];
+                };
+            };
             responses: {
                 /** @description Default Response */
                 201: {
@@ -322,7 +324,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["opencodeGoSignIn"];
+                        "application/json": components["schemas"]["planSignIn"];
                     };
                 };
                 /** @description Default Response */
@@ -342,7 +344,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/orgs/{orgId}/opencode-go-sign-ins/{signInId}/check": {
+    "/v1/orgs/{orgId}/plan-sign-ins/{signInId}/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -351,7 +353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check an OpenCode Go sign-in, and save it once OpenCode has approved it. */
+        /** Check a plan sign-in, and save it once the provider has approved it. */
         post: {
             parameters: {
                 query?: never;
@@ -370,7 +372,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["opencodeGoSignInStatus"];
+                        "application/json": components["schemas"]["planSignInStatus"];
                     };
                 };
                 /** @description Default Response */
@@ -3137,6 +3139,7 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             expires_at?: string;
+            plan_type?: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -3175,7 +3178,11 @@ export interface components {
         secretChangeInput: {
             expected_revision: number;
         };
-        opencodeGoSignInInput: {
+        planSignInStartInput: {
+            /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan";
+        };
+        planSignInInput: {
             /** Format: uuid */
             id: string;
             user_code: string;
@@ -3185,7 +3192,7 @@ export interface components {
             expires_at: string;
             interval_seconds: number;
         };
-        opencodeGoSignInStatusInput: {
+        planSignInStatusInput: {
             /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;
@@ -6698,6 +6705,7 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             expires_at?: string;
+            plan_type?: string;
         };
         secretCreate: {
             destinations: string[];
@@ -6736,7 +6744,11 @@ export interface components {
         secretChange: {
             expected_revision: number;
         };
-        opencodeGoSignIn: {
+        planSignInStart: {
+            /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan";
+        };
+        planSignIn: {
             /** Format: uuid */
             id: string;
             user_code: string;
@@ -6746,7 +6758,7 @@ export interface components {
             expires_at: string;
             interval_seconds: number;
         };
-        opencodeGoSignInStatus: {
+        planSignInStatus: {
             /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;

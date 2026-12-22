@@ -51,14 +51,12 @@ const withoutPublications = (sqlText: string) =>
     .filter((statement) => !/"malm"\."publications"/u.test(statement))
     .join('--> statement-breakpoint\n');
 
-/** Migration 0030 adds the pending sign-in table, its row-level security, a foreign key and a policy. */
+/** Migration 0032 adds the pending sign-in table, its row-level security, a foreign key and a policy. */
 const withoutSignIns = (sqlText: string) => {
   const statements = sqlText.split('--> statement-breakpoint\n');
-  const kept = statements.filter((statement) => !/"malm"\."opencode_go_sign_ins"/u.test(statement));
+  const kept = statements.filter((statement) => !/"malm"\."plan_sign_ins"/u.test(statement));
   if (statements.length - kept.length !== 4) {
-    throw new Error(
-      'The opencode_go_sign_ins back-transform matched an unexpected statement count.',
-    );
+    throw new Error('The plan_sign_ins back-transform matched an unexpected statement count.');
   }
   return kept.join('--> statement-breakpoint\n');
 };
@@ -111,7 +109,8 @@ describe('the baseline is generated from the next/ schemas', () => {
       // Migration 0023 adds organization.created_by_user_id and the unique account provider index. Migration 0027 makes auth.verification.id text. Migration 0028 adds organization.domain. Migration 0018 drops the reviewer columns the prepared_image column and the recovery_required analysis status.
       const baselineForm = withoutSandboxSelections(
         withoutSignIns(regenerated)
-          // Migration 0030 adds secrets.expires_at.
+          // Migration 0030 adds secrets.expires_at, and 0032 secrets.plan_type.
+          .replace('\t"plan_type" text,\n', '')
           .replace(
             /(\t"checked_at" timestamp \(3\) with time zone,\n)\t"expires_at" timestamp \(3\) with time zone,\n/u,
             '$1',

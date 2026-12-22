@@ -326,6 +326,10 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "plan_type": {
+            "type": "string",
+            "maxLength": 64
           }
         },
         "required": [
@@ -489,7 +493,23 @@
         ],
         "additionalProperties": false
       },
-      "opencodeGoSignInInput": {
+      "planSignInStartInput": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "opencode-go-plan",
+              "chatgpt-plan"
+            ]
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "planSignInInput": {
         "type": "object",
         "properties": {
           "id": {
@@ -526,7 +546,7 @@
         ],
         "additionalProperties": false
       },
-      "opencodeGoSignInStatusInput": {
+      "planSignInStatusInput": {
         "type": "object",
         "properties": {
           "status": {
@@ -15095,6 +15115,10 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "plan_type": {
+            "type": "string",
+            "maxLength": 64
           }
         },
         "required": [
@@ -15260,7 +15284,23 @@
         ],
         "additionalProperties": false
       },
-      "opencodeGoSignIn": {
+      "planSignInStart": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "opencode-go-plan",
+              "chatgpt-plan"
+            ]
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "planSignIn": {
         "type": "object",
         "properties": {
           "id": {
@@ -15297,7 +15337,7 @@
         ],
         "additionalProperties": false
       },
-      "opencodeGoSignInStatus": {
+      "planSignInStatus": {
         "type": "object",
         "properties": {
           "status": {
@@ -25896,27 +25936,6 @@
     "/v1/orgs/{orgId}/secrets": {
       "get": {
         "summary": "List secrets.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "expires_at"
-              ]
-            },
-            "in": "query",
-            "name": "include",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "orgId",
-            "required": true
-          }
-        ],
         "security": [
           {
             "bearer": []
@@ -25926,6 +25945,16 @@
           }
         ],
         "x-malm-access": "organization",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -26182,9 +26211,19 @@
         }
       }
     },
-    "/v1/orgs/{orgId}/opencode-go-sign-ins": {
+    "/v1/orgs/{orgId}/plan-sign-ins": {
       "post": {
-        "summary": "Start an OpenCode Go sign-in.",
+        "summary": "Start a plan sign-in.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/planSignInStartInput"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearer": []
@@ -26210,7 +26249,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/opencodeGoSignIn"
+                  "$ref": "#/components/schemas/planSignIn"
                 }
               }
             }
@@ -26228,9 +26267,9 @@
         }
       }
     },
-    "/v1/orgs/{orgId}/opencode-go-sign-ins/{signInId}/check": {
+    "/v1/orgs/{orgId}/plan-sign-ins/{signInId}/check": {
       "post": {
-        "summary": "Check an OpenCode Go sign-in, and save it once OpenCode has approved it.",
+        "summary": "Check a plan sign-in, and save it once the provider has approved it.",
         "security": [
           {
             "bearer": []
@@ -26264,7 +26303,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/opencodeGoSignInStatus"
+                  "$ref": "#/components/schemas/planSignInStatus"
                 }
               }
             }
