@@ -1,3 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist-mono';
 @import '@malmhq/design-system/styles.css';
+
+@theme {
+  --text-code: 32px;
+  --text-code--line-height: 48px;
+}
