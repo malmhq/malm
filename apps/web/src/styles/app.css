@@ -6,6 +6,10 @@
 @import '@fontsource-variable/geist-mono';
 @import '@fontsource-variable/inter';
 
+/* The design system's classes are generated here too: one sorted set of utilities, so that an app
+   utility such as `pb-8` cannot land after, and beat, a component's `sm:pb-6`. */
+@source '../../node_modules/@malmhq/design-system/index.js';
+
 @theme {
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
   --shadow-sticky: 0 4px 12px -4px oklch(0 0 0 / 6%);

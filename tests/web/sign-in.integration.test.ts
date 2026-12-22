@@ -41,7 +41,9 @@ test.skipIf(!dbUrl)('a new person signs up with the code from their email', asyn
   const mail = stack.mail.find((message) => message.to.includes(email));
   const code = mail?.text?.match(/\b(\d{6})\b/u)?.[1];
   expect.assert(code);
-  await page.getByLabel('Code').fill(code);
+  // `fill` cannot replace a full code field: select the rejected code by key, then type over it.
+  await page.getByLabel('Code').press('ControlOrMeta+a');
+  await page.keyboard.insertText(code);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForURL(`${appOrigin}/evaluations`);
 });
