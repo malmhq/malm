@@ -15,51 +15,11 @@ import {
   startedSchema,
   storedSecretSchema,
 } from './plan-sign-in.schema.ts';
+import { chatgptAccess, expiry, idSentinel, openai, openaiAnswers } from './openai-fake.fixture.ts';
 
 const deviceCode = 'device-code-sentinel';
 const refreshToken = 'refresh-token-sentinel';
 const accessToken = 'access-token-sentinel';
-
-const idSentinel = 'id-signature-sentinel';
-const jwt = (claims: object, signature: string) =>
-  `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.${signature}`;
-const expiry = Math.floor(Date.now() / 1000) + 10 * 86_400;
-const chatgptAccess = jwt({ exp: expiry }, 'chatgpt-access-sentinel');
-
-/** What the fake OpenAI answers to the next poll, and what it was sent. */
-const openai: { status: number; planType: string | undefined; agents: string[] } = {
-  status: 403,
-  planType: 'plus',
-  agents: [],
-};
-
-const openaiAnswers: Record<string, () => Response> = {
-  '/api/accounts/deviceauth/usercode': () =>
-    Response.json({
-      device_auth_id: deviceCode,
-      user_code: 'GPT4-CODE',
-      interval: '1',
-      expires_at: new Date(Date.now() + 900_000).toISOString(),
-    }),
-  '/api/accounts/deviceauth/token': () =>
-    openai.status === 200
-      ? Response.json({ authorization_code: 'auth-code', code_verifier: 'verifier' })
-      : Response.json({ error: { code: 'whatever' } }, { status: openai.status }),
-  '/oauth/token': () =>
-    Response.json({
-      id_token: jwt(
-        {
-          'https://api.openai.com/auth': {
-            chatgpt_account_id: 'account_1',
-            chatgpt_plan_type: openai.planType,
-          },
-        },
-        idSentinel,
-      ),
-      access_token: chatgptAccess,
-      refresh_token: refreshToken,
-    }),
-};
 
 /** What the fake OpenCode answers to the next token request, and every request it got. */
 const opencode: {
@@ -532,5 +492,49 @@ test.skipIf(!dbUrl)('an admin signs in to ChatGPT in the app', async () => {
   await page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).waitFor();
   // The token named no plan, so the chip names none.
   await page.getByText('ChatGPT', { exact: true }).waitFor();
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('Claude has its screens, and no sign-in behind them', async () => {
+  reset();
+  const { page, organizationId } = await owner();
+  expect(
+    (await api(page, signInsPath(organizationId), { body: { plan: 'claude-plan' } })).status,
+  ).toBe(501);
+  await page.goto(`${appOrigin}/settings/ai-providers`);
+  await page.getByRole('button', { name: 'Connect', exact: true }).first().click();
+  await page.getByText('Pro or Max. No API bill.').waitFor();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in with Claude' });
+  await dialog.getByText("Claude sign-in isn't available yet.").waitFor();
+  expect(await dialog.getByRole('link').count()).toBe(0);
+  expect(await dialog.getByRole('button', { name: 'Done' }).isDisabled()).toBe(true);
+  await dialog.getByRole('button', { name: 'Back' }).click();
+
+  // The drawn code screen, from answers only this browser is given.
+  const headers = {
+    'access-control-allow-origin': appOrigin,
+    'access-control-allow-credentials': 'true',
+  };
+  await page.route('**/plan-sign-ins', (route) =>
+    route.fulfill({
+      status: 201,
+      headers,
+      json: {
+        id: '00000000-0000-4000-8000-000000000001',
+        user_code: 'WDJB-MJHT',
+        verification_uri: 'https://claude.ai/device',
+        expires_at: new Date(Date.now() + 600_000).toISOString(),
+        interval_seconds: 60,
+      },
+    }),
+  );
+  await page.route('**/plan-sign-ins/*/check', (route) =>
+    route.fulfill({ headers, json: { status: 'pending', interval_seconds: 60 } }),
+  );
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await dialog.getByText('WDJB-MJHT').waitFor();
+  expect(await dialog.getByRole('link', { name: 'Open claude.ai/device' }).count()).toBe(1);
+  expect(opencode.requests).toStrictEqual([]);
   await page.context().close();
 });

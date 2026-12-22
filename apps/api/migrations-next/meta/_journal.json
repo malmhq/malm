@@ -215,22 +215,8 @@
     {
       "idx": 30,
       "version": "7",
-      "when": 1797972516243,
-      "tag": "0030_opencode_go_sign_in",
-      "breakpoints": true
-    },
-    {
-      "idx": 31,
-      "version": "7",
-      "when": 1797975694927,
-      "tag": "0031_drop_opencode_go_sign_ins",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1797975696076,
-      "tag": "0032_plan_sign_ins",
+      "when": 1797976643517,
+      "tag": "0030_plan_sign_ins",
       "breakpoints": true
     }
   ]
