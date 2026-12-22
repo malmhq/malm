@@ -1,10 +1,9 @@
-import { Button } from '@malmhq/design-system';
+import { Button, CodeInput } from '@malmhq/design-system';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import { AuthCard } from '#/components/auth/auth-page';
-import { CodeInput } from '#/components/auth/code-input';
 import { CODE_EXPIRED } from '#/features/sign-in/use-code-sign-in';
 
 interface CodeStepProps {

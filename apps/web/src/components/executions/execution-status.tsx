@@ -1,5 +1,5 @@
+import { StatusMark } from '@malmhq/design-system';
 import type { AggregateStatus } from '@malmhq/design-system';
-import { CircleNotchIcon, ClockIcon, WarningCircleIcon } from '@phosphor-icons/react';
 
 import type { components } from '#/lib/api-schema.gen';
 
@@ -17,30 +17,15 @@ export const gradeMarks: Record<
   error: 'unavailable',
 };
 
-// Figma's small heavy strokes, drawn on its 22px tile, so no icon library matches them.
-const minus = 'M8.083 11H13.916';
-
 const chips = {
-  passed: {
-    path: 'M7.792 11.292L9.834 13.333L14.209 8.667',
-    label: 'Passed',
-    tone: 'chip-success',
-  },
-  failed: {
-    path: 'M8.667 8.667L13.333 13.333M13.333 8.667L8.667 13.333',
-    label: 'Failed',
-    tone: 'chip-failure',
-  },
-  mixed: { path: minus, label: 'Incomplete', tone: 'chip-warning' },
-  queued: { Glyph: ClockIcon, label: 'Queued', tone: 'bg-muted text-muted-foreground' },
-  running: { Glyph: CircleNotchIcon, label: 'Running', tone: 'bg-muted text-foreground' },
-  ungradable: {
-    Glyph: WarningCircleIcon,
-    label: 'Ungradable',
-    tone: 'bg-muted text-muted-foreground',
-  },
-  unavailable: { path: minus, label: 'No verdict', tone: 'bg-muted text-muted-foreground' },
-};
+  passed: { status: 'passed', label: 'Passed' },
+  failed: { status: 'failed', label: 'Failed' },
+  mixed: { status: 'mixed', label: 'Incomplete' },
+  queued: { status: 'queued', label: 'Queued' },
+  running: { status: 'running', label: 'Running' },
+  ungradable: { status: 'unassessable', label: 'Ungradable' },
+  unavailable: { status: 'unavailable', label: 'No verdict' },
+} as const;
 
 export type StatusChipKind = keyof typeof chips;
 
@@ -80,29 +65,9 @@ const kindFor = ({ status, stage, verdict, trials_passed: passed }: Run): Status
 };
 
 /** The tinted status chip (Figma: 22px; 16px for review rows). */
-export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 16 | 22 }) => {
-  const chip = chips[kind];
-  const { label, tone } = chip;
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-md ${tone} ${size === 22 ? 'size-5.5' : 'size-4'}`}
-    >
-      {'path' in chip ? (
-        <svg aria-label={label} className="size-3.5" role="img" viewBox="4 4 14 14" fill="none">
-          <path
-            d={chip.path}
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ) : (
-        <chip.Glyph aria-label={label} className="size-3.5" />
-      )}
-    </span>
-  );
-};
+export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 16 | 22 }) => (
+  <StatusMark size={size} variant="chip" {...chips[kind]} />
+);
 
 /** The chip of an execution: queued and running show a clock and a ring until there is a verdict. */
 export const ExecutionStatus = (props: Run) => <StatusChip kind={kindFor(props)} />;

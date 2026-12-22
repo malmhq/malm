@@ -10,7 +10,6 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { OutlineButton } from '#/components/ui/outline-button';
 import { AuthCard } from '#/components/auth/auth-page';
 import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
@@ -97,9 +96,15 @@ const DecisionButtons = ({
   pending: boolean;
 }) => (
   <div className="flex gap-2">
-    <OutlineButton className="h-11 flex-1" disabled={pending} onClick={onDeny}>
+    <Button
+      className="h-11 flex-1"
+      disabled={pending}
+      onClick={onDeny}
+      type="button"
+      variant="outline-filled"
+    >
       Deny
-    </OutlineButton>
+    </Button>
     <Button className="h-11 flex-1" disabled={pending} onClick={onApprove}>
       Approve
     </Button>

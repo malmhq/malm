@@ -8,10 +8,11 @@ const unused = (): never => {
 /** The built-in identity `buildServers` requires, for tests that never authenticate through it. */
 export const unusedBuiltIn: Pick<
   Parameters<typeof buildServers>[0],
-  'builtInAuth' | 'verifyBuiltInApiKey' | 'builtInApiKeys' | 'builtInCli'
+  'builtInAuth' | 'verifyBuiltInApiKey' | 'builtInApiKeys' | 'builtInCli' | 'organizationLogos'
 > = {
   builtInAuth: { handler: () => Promise.resolve(new Response(null, { status: 404 })) },
   verifyBuiltInApiKey: (): Promise<ActorPrincipal> => unused(),
   builtInApiKeys: { create: unused, list: unused, revoke: unused },
+  organizationLogos: { read: unused, replace: unused },
   builtInCli: { verify: unused, userIdentity: () => Promise.resolve({}), requireAdmin: unused },
 };
