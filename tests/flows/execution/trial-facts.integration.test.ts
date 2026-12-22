@@ -177,7 +177,7 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
       sha256: sealed.hash,
     };
     await database.admin.execute(sql`UPDATE malm.attempts SET released_at=NULL,status='running',
-      retention_state='held',checkpoint=NULL,
+      retention_state='held',checkpoint=NULL,facts=NULL,
       capture=${JSON.stringify({
         protocol: 'trial_capture_state_v1',
         state: 'verified',

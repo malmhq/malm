@@ -55,3 +55,22 @@ test('OpenCode adds cache writes and reasoning that its totals leave out', () =>
   ]).toStrictEqual([100, 200, 40, 60]);
   expect(facts.cost_usd).toBeCloseTo((100 * 2 + 200 * 0.1 + 40 * 2.5 + 60 * 10) / 1e6, 12);
 });
+
+test('one-hour cache writes beyond all cache writes are not charged', () => {
+  const facts = run(
+    { name: 'claude-code', model: 'claude-sonnet-5-6' },
+    [
+      {
+        prompt_tokens: 10,
+        completion_tokens: 0,
+        extra: {
+          cache_creation_input_tokens: null,
+          cache_creation: { ephemeral_1h_input_tokens: 1_000_000 },
+        },
+      },
+    ],
+    { total_prompt_tokens: 10, total_completion_tokens: 0 },
+  );
+
+  expect(facts.cost_usd).toBeCloseTo((10 * 2) / 1e6, 12);
+});

@@ -20,10 +20,11 @@ const cacheWriteField = {
   opencode: 'cache_write_tokens',
 } as const;
 
-const cacheWrites = (agent: Agent, extra: z.infer<typeof metricsSchema>['extra']) => ({
-  write: extra?.[cacheWriteField[agent]] ?? 0,
-  write1h: extra?.cache_creation?.ephemeral_1h_input_tokens ?? 0,
-});
+const cacheWrites = (agent: Agent, extra: z.infer<typeof metricsSchema>['extra']) => {
+  const write = extra?.[cacheWriteField[agent]] ?? 0;
+  // The one-hour share of the writes, so never more than all of them.
+  return { write, write1h: Math.min(write, extra?.cache_creation?.ephemeral_1h_input_tokens ?? 0) };
+};
 
 const usageOf = (agent: Agent, metrics: z.infer<typeof metricsSchema>): Usage => {
   const { write, write1h } = cacheWrites(agent, metrics.extra);
