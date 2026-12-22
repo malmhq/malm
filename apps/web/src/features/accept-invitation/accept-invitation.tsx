@@ -23,7 +23,7 @@ const Shell = ({
   children: React.ReactNode;
 }) => (
   <AuthPage>
-    <AuthCard title={title} description={description}>
+    <AuthCard roomy title={title} description={description}>
       {children}
     </AuthCard>
   </AuthPage>
@@ -122,14 +122,12 @@ const Invitation = ({ authClient, state }: InvitationProps) => {
         switching={signingOut}
       />
       {failure === undefined ? null : <p role="alert">{failure}</p>}
-      <div className="flex flex-col gap-2">
-        <Button size="lg" disabled={pending} onClick={accept}>
-          Accept invite
-        </Button>
-        <Button variant="ghost" size="lg" disabled={pending} onClick={decline}>
-          Decline invite
-        </Button>
-      </div>
+      <Button size="lg" disabled={pending} onClick={accept}>
+        Accept invite
+      </Button>
+      <Button variant="ghost" size="lg" disabled={pending} onClick={decline}>
+        Decline invite
+      </Button>
     </Shell>
   );
 };
