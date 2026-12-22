@@ -21,7 +21,11 @@ let auth: Awaited<ReturnType<typeof createBuiltInAuth>>;
 let servers: Awaited<ReturnType<typeof buildServers>>;
 
 const get = (url: string, cookie?: string) =>
-  servers.publicApi.inject({ method: 'GET', url, headers: cookie ? { cookie } : {} });
+  servers.publicApi.inject({
+    method: 'GET',
+    url,
+    headers: cookie ? { cookie, origin: 'https://app.example.test' } : {},
+  });
 
 describe.skipIf(!dbUrl)('reading a private run with a web app session', () => {
   beforeAll(async () => {

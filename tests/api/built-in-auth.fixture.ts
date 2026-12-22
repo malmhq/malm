@@ -398,6 +398,13 @@ const executionsStorage = {
   bucket: 'web-app-fixture',
 };
 
+/** A built web app with only its page, as the served and the unserved cases need. */
+const builtWebApp = async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'web-app-'));
+  await writeFile(join(directory, 'index.html'), '<div id="root"></div>');
+  return directory;
+};
+
 const ownOriginOptions = async (
   mode: 'served' | 'unserved' | undefined,
   auth: {
@@ -407,8 +414,7 @@ const ownOriginOptions = async (
   if (!mode) {
     return {};
   }
-  const directory = await mkdtemp(join(tmpdir(), 'web-app-'));
-  await writeFile(join(directory, 'index.html'), '<div id="root"></div>');
+  const directory = await builtWebApp();
   return {
     webApp: { apiOrigin: baseUrl, verifySession: auth.verifySession },
     ...(mode === 'served' ? { webAppDirectory: directory } : {}),
@@ -465,6 +471,8 @@ export const useBuiltInAuthServer = (
               apiOrigin: baseUrl,
               verifySession: builtInAuth.verifySession,
             },
+            // As `main.ts` passes it whenever the files exist: a web app origin must not serve them.
+            webAppDirectory: await builtWebApp(),
             storage: executionsStorage,
           }
         : {}),

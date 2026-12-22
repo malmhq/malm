@@ -62,7 +62,7 @@ const presentedCredential = (headers: IncomingHttpHeaders) => {
 };
 
 /** The principal for a browser session cookie, after the Origin check for a request that changes data. */
-const sessionPrincipal = (
+const sessionPrincipal = async (
   request: FastifyRequest,
   session: NonNullable<Parameters<typeof authenticateRequests>[1]['session']>,
 ) => {

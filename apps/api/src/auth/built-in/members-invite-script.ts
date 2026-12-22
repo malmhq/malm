@@ -125,7 +125,7 @@ export const inviteScript = `        var inviteWrap = document.getElementById('i
           });
           if (result.ok && result.body && typeof result.body.id === 'string') {
             var link =
-              window.location.origin + '/accept-invitation?id=' + encodeURIComponent(result.body.id);
+              (appOrigin || window.location.origin) + '/accept-invitation?id=' + encodeURIComponent(result.body.id);
             if (result.body.mail === 'sent') return { text: 'Invitation sent to ' + email + '.', link: link };
             var why = result.body.mail === 'failed'
               ? 'The email did not go out. Copy the link and send it yourself.'
