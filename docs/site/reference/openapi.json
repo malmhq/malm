@@ -16,11 +16,15 @@
           },
           "emailCode": {
             "type": "boolean"
+          },
+          "billing": {
+            "type": "boolean"
           }
         },
         "required": [
           "providers",
-          "emailCode"
+          "emailCode",
+          "billing"
         ],
         "additionalProperties": false
       },
@@ -14712,11 +14716,15 @@
           },
           "emailCode": {
             "type": "boolean"
+          },
+          "billing": {
+            "type": "boolean"
           }
         },
         "required": [
           "providers",
-          "emailCode"
+          "emailCode",
+          "billing"
         ],
         "additionalProperties": false
       },
@@ -25690,7 +25698,7 @@
   "paths": {
     "/v1/public/auth-options": {
       "get": {
-        "summary": "Read which sign-in methods this server offers.",
+        "summary": "Read which sign-in methods and web app pages this server offers.",
         "security": [],
         "x-malm-access": "public",
         "responses": {

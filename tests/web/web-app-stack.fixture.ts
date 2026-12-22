@@ -129,7 +129,10 @@ const shapeExecution = async (
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
 /** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
-export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
+export const startWebAppStack = async ({
+  mail = true,
+  ...server
+}: { mail?: boolean; billingTab?: boolean } = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {
     throw new Error('Build the web app first: pnpm --filter @malm/web build');
   }
@@ -173,6 +176,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
+    ...server,
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,

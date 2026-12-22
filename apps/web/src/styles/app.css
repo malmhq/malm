@@ -109,6 +109,7 @@
   --radius-value-pill: 3px;
   --container-empty-state: 501px;
   --radius-inset: 10px;
+  --leading-price: normal;
   --color-sheet-handle: oklch(60% 0 0 / 40%);
 }
 

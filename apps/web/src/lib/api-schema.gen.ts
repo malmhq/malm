@@ -8,7 +8,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read which sign-in methods this server offers. */
+        /** Read which sign-in methods and web app pages this server offers. */
         get: {
             parameters: {
                 query?: never;
@@ -2885,6 +2885,7 @@ export interface components {
         authOptionsInput: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponseInput: {
             error: {
@@ -6428,6 +6429,7 @@ export interface components {
         authOptions: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponse: {
             error: {

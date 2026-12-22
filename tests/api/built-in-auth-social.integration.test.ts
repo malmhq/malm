@@ -412,5 +412,6 @@ test.skipIf(!dbUrl)('the sign-in options list the configured providers', async (
   expect(await response.json()).toStrictEqual({
     providers: ['google', 'github'],
     emailCode: false,
+    billing: false,
   });
 });
