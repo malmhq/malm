@@ -3,12 +3,27 @@ import { resourceIdSchema } from '@malm/contracts';
 import { trialAttemptHistorySchema } from '../history/attempts.schema.ts';
 import { evaluationResultsArtifactSchema } from '../../results/evaluation-results-artifact.schema.ts';
 import { evaluationTraceArtifactSchema } from '../../results/evaluation-trace-artifact.schema.ts';
+import {
+  trialCheckSchema,
+  trialFactsSchema,
+  trialMediansSchema,
+} from '../../results/trial-details.schema.ts';
 
 export const executionVisibilitySchema = z.enum(['private', 'public']);
 export const publicationCopyStateSchema = z.enum(['pending', 'copied', 'failed']);
 
-/** `GET /v1/orgs/{org}/executions/{execution}/results`: the stored whole-run results document. */
-export const executionResultsResponseSchema = evaluationResultsArtifactSchema;
+const storedExecution = evaluationResultsArtifactSchema.shape.execution;
+const responseTrial = storedExecution.shape.trials.element.extend({
+  /** Requirements, then expectations, in the scenario's order. */
+  checks: z.array(trialCheckSchema).optional(),
+  facts: trialFactsSchema.optional(),
+  medians: trialMediansSchema.optional(),
+});
+
+/** `GET /v1/orgs/{org}/executions/{execution}/results`: the stored results document plus what the server adds. */
+export const executionResultsResponseSchema = evaluationResultsArtifactSchema.extend({
+  execution: storedExecution.extend({ trials: z.array(responseTrial) }),
+});
 
 /** `GET /v1/orgs/{org}/executions/{execution}/traces/{trial}`: one trial's trace. */
 export const executionTraceResponseSchema = evaluationTraceArtifactSchema;

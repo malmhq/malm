@@ -116,6 +116,14 @@ export const listExecutions = async (
   org: string,
   query: z.infer<typeof executionListQuerySchema>,
 ) => {
+  // Contract only so far: refuse the filter rather than answer with unfiltered runs.
+  if (query.passRate) {
+    throw new ApiError({
+      status: 400,
+      code: 'INVALID_REQUEST',
+      message: 'The passRate filter is not available yet. Remove it and list again.',
+    });
+  }
   if (query.evaluation_id) {
     await requireEvaluation(client, org, query.evaluation_id);
   }
