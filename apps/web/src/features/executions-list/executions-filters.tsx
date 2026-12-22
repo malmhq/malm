@@ -1,8 +1,9 @@
-import { Badge, CommandInput, OptionSelect } from '@malmhq/design-system';
+import { Badge, CommandInput } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 import type { z } from 'zod';
+import { TimeRangeSelect } from '#/components/executions/time-range-select';
 import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
@@ -140,12 +141,11 @@ export const ExecutionsFilters = () => {
         </div>
         {empty ? <Hints /> : null}
       </form>
-      <OptionSelect
+      <TimeRangeSelect
         ariaLabel="Time range"
         value={rangeOf(search.created_after)}
         onValueChange={changeRange}
         options={rangeOptions}
-        variant="subtle"
       />
     </search>
   );
