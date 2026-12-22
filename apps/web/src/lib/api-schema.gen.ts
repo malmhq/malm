@@ -3019,6 +3019,7 @@ export interface components {
                 /** Format: date-time */
                 expires_at: string;
                 last_used_at: string | null;
+                created_by: string | null;
             }[];
             next_cursor: string | null;
         };
@@ -6555,6 +6556,7 @@ export interface components {
                 /** Format: date-time */
                 expires_at: string;
                 last_used_at: string | null;
+                created_by: string | null;
             }[];
             next_cursor: string | null;
         };

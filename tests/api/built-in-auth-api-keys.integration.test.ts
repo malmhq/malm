@@ -96,7 +96,7 @@ test.skipIf(!dbUrl)(
       name: 'continuous integration',
       lifetimeDays: 90,
     });
-    expect(key.start).toMatch(/^malm_[A-Za-z]$/u);
+    expect(key.start).toBe(key.key.slice(0, 'malm_'.length + 4));
 
     // Only the hash reaches the database, never the secret.
     const stored = await db.execute<{ key: string }>(
@@ -136,6 +136,7 @@ test.skipIf(!dbUrl)(
         created_at: createdAt,
         expires_at: expiresAt,
         last_used_at: lastUsedAt,
+        created_by: 'User api-key-product-owner',
       },
     ]);
     expect(JSON.stringify(listed.body)).not.toContain(key.key);
@@ -331,54 +332,76 @@ test.skipIf(!dbUrl)(
   },
 );
 
-test.skipIf(!dbUrl)('a member cannot list or revoke organization API keys', async () => {
-  const owner = await signUp('api-key-product-member-list');
-  const organization = await createOrganizationFor(
-    owner.user.id,
-    `Found230f Member List ${suffix}`,
-    `found230f-member-list-${suffix}`,
-  );
-  await setActiveOrganization(owner.token, organization.id);
-  const memberEmail = `found230f-member-list-user-${suffix}@example.test`;
-  const invited = await post(
-    'organization/invite-member',
-    { organizationId: organization.id, email: memberEmail, role: 'member' },
-    { token: owner.token },
-  );
-  expect({ status: invited.status }).toStrictEqual({ status: 200 });
-  const member = await signUpAs(memberEmail, 'member-list-user');
-  const accepted = await post(
-    'organization/accept-invitation',
-    { invitationId: invitationResponseSchema.parse(invited.body).id },
-    { token: member.token },
-  );
-  expect({ status: accepted.status }).toStrictEqual({ status: 200 });
-  const memberPair = await cliPairFor(member.token, organization.id);
-  const productId = await productOrganizationId(organization.id);
-  expect.assert(productId);
+test.skipIf(!dbUrl)(
+  'a member lists organization API keys without secrets and cannot revoke',
+  async () => {
+    const owner = await signUp('api-key-product-member-list');
+    const organization = await createOrganizationFor(
+      owner.user.id,
+      `Found230f Member List ${suffix}`,
+      `found230f-member-list-${suffix}`,
+    );
+    await setActiveOrganization(owner.token, organization.id);
+    const memberEmail = `found230f-member-list-user-${suffix}@example.test`;
+    const invited = await post(
+      'organization/invite-member',
+      { organizationId: organization.id, email: memberEmail, role: 'member' },
+      { token: owner.token },
+    );
+    expect({ status: invited.status }).toStrictEqual({ status: 200 });
+    const member = await signUpAs(memberEmail, 'member-list-user');
+    const accepted = await post(
+      'organization/accept-invitation',
+      { invitationId: invitationResponseSchema.parse(invited.body).id },
+      { token: member.token },
+    );
+    expect({ status: accepted.status }).toStrictEqual({ status: 200 });
+    const memberPair = await cliPairFor(member.token, organization.id);
+    const productId = await productOrganizationId(organization.id);
+    expect.assert(productId);
 
-  const list = await apiKeysRequest(memberPair.access_token, productId);
-  expect({
-    status: list.status,
-    ...apiErrorBodySchema.parse(list.body).error,
-  }).toStrictEqual({
-    status: 403,
-    code: 'ORG_ADMIN_REQUIRED',
-    message: 'An organization admin must perform this action.',
-  });
-  const revoke = await apiKeysRequest(memberPair.access_token, productId, {
-    method: 'DELETE',
-    suffix: `/missing-${suffix}`,
-  });
-  expect({
-    status: revoke.status,
-    ...apiErrorBodySchema.parse(revoke.body).error,
-  }).toStrictEqual({
-    status: 403,
-    code: 'ORG_ADMIN_REQUIRED',
-    message: 'An organization admin must perform this action.',
-  });
-});
+    const ownerPair = await cliPairFor(owner.token, organization.id);
+    const created = await apiKeysRequest(ownerPair.access_token, productId, {
+      method: 'POST',
+      body: { name: 'ci' },
+    });
+    const key = apiKeyCreatedSchema.parse(created.body);
+    // A key made before the creator was recorded.
+    const old = await apiKeysRequest(ownerPair.access_token, productId, {
+      method: 'POST',
+      body: { name: 'old' },
+    });
+    await fixture().db.execute(
+      sql`UPDATE auth.apikey SET metadata = NULL WHERE id = ${apiKeyCreatedSchema.parse(old.body).id}`,
+    );
+
+    const startText: unknown = expect.any(String);
+    const list = await apiKeysRequest(memberPair.access_token, productId);
+    expect({ status: list.status }).toStrictEqual({ status: 200 });
+    expect(
+      apiKeyListSchema
+        .parse(list.body)
+        .items.map(({ name, start, created_by }) => ({ name, start, created_by })),
+    ).toStrictEqual([
+      { name: 'old', start: startText, created_by: null },
+      { name: 'ci', start: key.start, created_by: 'User api-key-product-member-list' },
+    ]);
+    expect(JSON.stringify(list.body)).not.toContain(key.key);
+    const revoke = await apiKeysRequest(memberPair.access_token, productId, {
+      method: 'DELETE',
+      suffix: `/${key.id}`,
+    });
+    expect({
+      status: revoke.status,
+      ...apiErrorBodySchema.parse(revoke.body).error,
+    }).toStrictEqual({
+      status: 403,
+      code: 'ORG_ADMIN_REQUIRED',
+      message: 'An organization admin must perform this action.',
+    });
+    expect((await meWithKey(key.key)).status).toBe(200);
+  },
+);
 
 test.skipIf(!dbUrl)(
   'an admin using another organization URL cannot list or revoke its keys',
@@ -429,7 +452,7 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'an admin demoted to member is refused list and revoke on the next request',
+  'an admin demoted to member lists but cannot revoke on the next request',
   async () => {
     const { db } = fixture();
     const owner = await signUp('api-key-product-demote');
@@ -468,14 +491,7 @@ test.skipIf(!dbUrl)(
       sql`UPDATE auth.member SET role = 'member' WHERE user_id = ${admin.user.id} AND organization_id = ${organization.id}`,
     );
     const list = await apiKeysRequest(adminPair.access_token, productId);
-    expect({
-      status: list.status,
-      ...apiErrorBodySchema.parse(list.body).error,
-    }).toStrictEqual({
-      status: 403,
-      code: 'ORG_ADMIN_REQUIRED',
-      message: 'An organization admin must perform this action.',
-    });
+    expect({ status: list.status }).toStrictEqual({ status: 200 });
     const revoke = await apiKeysRequest(adminPair.access_token, productId, {
       method: 'DELETE',
       suffix: `/${key.id}`,
@@ -512,6 +528,7 @@ test.skipIf(!dbUrl)('a legacy key with no name still lists without failing', asy
       created_at: createdAt,
       expires_at: created.expires_at,
       last_used_at: null,
+      created_by: 'User api-key-null-name',
     },
   ]);
 });

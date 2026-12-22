@@ -34,6 +34,8 @@ export const apiKeyMetadataSchema = z.strictObject({
   created_at: z.iso.datetime(),
   expires_at: z.iso.datetime(),
   last_used_at: z.iso.datetime().nullable(),
+  /** The creator's name; null for a key made before it was recorded. */
+  created_by: z.string().nullable(),
 });
 
 /** `GET /v1/orgs/:org/api-keys` response. */
