@@ -7,7 +7,8 @@ import { resolveActiveOrganization } from '#/lib/active-organization';
 const routeApi = getRouteApi('/_authenticated');
 
 const AuthenticatedLayout = () => {
-  const { authClient, queryClient, organizationName, userEmail } = routeApi.useRouteContext();
+  const { authClient, queryClient, organizationName, userName, userEmail } =
+    routeApi.useRouteContext();
   const navigate = routeApi.useNavigate();
   const [signOutError, setSignOutError] = useState<string>();
   const runSignOut = useCallback(async () => {
@@ -26,6 +27,7 @@ const AuthenticatedLayout = () => {
     <div className="flex min-h-screen flex-col bg-muted-subtle md:h-screen md:flex-row">
       <AppNavigation
         organizationName={organizationName}
+        userName={userName}
         userEmail={userEmail}
         onSignOut={signOut}
       />
@@ -55,6 +57,7 @@ export const Route = createFileRoute('/_authenticated')({
     return {
       organizationId: organization.id,
       organizationName: organization.name,
+      userName: session.user.name,
       userEmail: session.user.email,
     };
   },
