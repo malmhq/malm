@@ -24,14 +24,14 @@ const AuthenticatedLayout = () => {
     void runSignOut();
   }, [runSignOut]);
   return (
-    <div className="flex min-h-screen flex-col bg-muted-subtle md:h-screen md:flex-row">
+    <div className="flex min-h-screen flex-col bg-muted-subtle md:h-screen md:flex-row dark:bg-muted">
       <AppNavigation
         organizationName={organizationName}
         userName={userName}
         userEmail={userEmail}
         onSignOut={signOut}
       />
-      <main className="relative min-w-0 flex-1 bg-background md:m-2 md:ml-0 md:overflow-y-auto md:rounded-xl">
+      <main className="app-panel relative min-w-0 flex-1 bg-background md:m-2 md:ml-0 md:overflow-y-auto md:rounded-inset">
         {signOutError === undefined ? null : <p role="alert">{signOutError}</p>}
         <Outlet />
       </main>

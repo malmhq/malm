@@ -99,17 +99,34 @@
 @theme {
   --text-logo: 26.37px;
   --leading-logo: 1.213;
+  /* The wordmark is SF Pro in Figma, not the app's Inter. */
+  --font-wordmark: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;
+  --font-weight-logo: 590;
 }
 
 /* Figma values the Tailwind scale lacks, named after their role. */
 @theme {
   --radius-value-pill: 3px;
   --container-empty-state: 501px;
+  --radius-inset: 10px;
 }
 
 @theme {
   --text-code: 32px;
   --text-code--line-height: 48px;
+}
+
+/* Figma's text is grayscale smoothed; without this every weight reads one step heavier on macOS. */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Figma draws the light desktop panel #fafaf5; the sticky bars inside it follow. */
+@media (min-width: 48rem) {
+  :root:not(.dark) .app-panel {
+    --background: oklch(98.372% 0.0066 106.52);
+  }
 }
 
 /* Figma has no scrollbar strip; the design system reserves one. */
