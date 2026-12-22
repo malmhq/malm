@@ -115,6 +115,8 @@ describe('the baseline is generated from the next/ schemas', () => {
             '',
           )
           .replace(/CREATE UNIQUE INDEX "account_provider_account_unique"[^\n]*\n/u, '')
+          // Migration 0029 lets a running trial read its disconnected model or plan secret.
+          .replace(/AND \(status = 'active' OR \([^;]*\);/u, "AND status = 'active');")
           .replace("AND kind IN ('static', 'oauth2') AND status", "AND kind = 'static' AND status")
           .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
           .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")

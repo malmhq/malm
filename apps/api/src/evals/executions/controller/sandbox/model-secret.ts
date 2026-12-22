@@ -6,7 +6,7 @@ import type { SandboxSelection } from '@malm/contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { forgetDisconnect, type ControllerModelSecret } from '../model-secret.ts';
+import type { ControllerModelSecret } from '../model-secret.ts';
 import { heldProviderSecretsSchema, providerSecretAnswerSchema } from './model-secret.schema.ts';
 import type { HeldProviderSecret, ProviderSecretAnswer } from './model-secret.schema.ts';
 import { providerModelSecretName, sandboxProviderProfile } from './provider-profile.ts';
@@ -226,8 +226,6 @@ export const ensureProviderModelSecret = async ({
   const { provider } = sandbox;
   requireProvider(provider);
   requireProviderCredentials(provider, sandbox.secret, providerCredentials);
-  // A push means the secret was just read as active, even if no cleanup pass saw it reconnect.
-  forgetDisconnect(secret.id);
   // Recorded before the push, so a crash after it never leaves a key nothing remembers.
   await holdProviderSecret(config, {
     name: providerModelSecretName(orgId, provider, secret.name),

@@ -7,7 +7,7 @@ import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
 import { evalAgentDelivery, providerReviewSandboxSchema } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
-import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
+import { controllerModelSecret, modelProxyRule, type TrialClaim } from '../model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { providerControl } from '../sandbox/provider-control.ts';
@@ -97,6 +97,7 @@ export const prepareProviderReview = async ({
   pool,
   scope,
   agent,
+  trial,
   provider,
   directory,
   sessionId,
@@ -107,6 +108,8 @@ export const prepareProviderReview = async ({
   /** The tenant and execution owning the review. */
   scope: { org_id: string; execution_id: string };
   agent: EvalAgent;
+  /** The reviewed trial; an analysis has none. */
+  trial?: TrialClaim;
   /** The provider captured when the action started; a change is a different run. */
   provider: string;
   /** The attempt's private directory; the key file lives inside it. */
@@ -136,6 +139,7 @@ export const prepareProviderReview = async ({
         keysFile: config.SECRET_KEYS_FILE,
         orgId: scope.org_id,
         agent,
+        running: trial && { config, trial },
       })
     : undefined;
   const name = secret

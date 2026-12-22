@@ -6,6 +6,14 @@ import { InvariantError } from '@malm/contracts';
 
 type SavedAgent = SavedTrialSite['work']['config']['agents']['trials'][number];
 
+/** The reviewed trial's claim; a user-started review has its own request, which opens nothing. */
+export const savedTrialClaim = ({ run, trial }: SavedTrialSite) => ({
+  execution_id: run.scope.execution_id,
+  request_id: run.scope.request_id,
+  trial_id: trial.trial_id,
+  attempt: trial.attempt,
+});
+
 const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
   const { run, trial, directory } = site;
   return controllerModelCredential({
@@ -60,6 +68,7 @@ const localPlanLogin = async (site: SavedTrialSite, agent: SavedAgent) => {
         pool: site.run.pool,
         keysFile: site.run.runtime.SECRET_KEYS_FILE,
         orgId: site.run.scope.org_id,
+        running: { config: site.run.runtime, trial: savedTrialClaim(site) },
         directory: planLoginDirectory(site.directory),
       })
     : undefined;
