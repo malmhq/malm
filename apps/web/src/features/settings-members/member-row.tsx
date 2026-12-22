@@ -64,7 +64,7 @@ const RoleMenu = ({
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" aria-label={`Role of ${member.user.email}`}>
             <span className="font-normal">{roleLabels[current]}</span>
-            <CaretDownIcon aria-hidden className="ml-2.5" />
+            <CaretDownIcon aria-hidden className="ml-2.5 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
       </OnCardFill>
