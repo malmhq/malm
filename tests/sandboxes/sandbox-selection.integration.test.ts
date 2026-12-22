@@ -272,7 +272,7 @@ test.skipIf(!dbUrl)('the one ready secret is used without --secret', async () =>
 const rejection = JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } });
 
 /** A run as the controller leaves it: its trial's failure and sandbox, or a preparation refusal. */
-const seedRun = async (
+const seedExecution = async (
   org: string,
   run: { status?: string; failure?: string; sandboxed?: boolean; preparation?: boolean },
 ) => {
@@ -298,24 +298,24 @@ const rejected = async () =>
   sandboxSettingsSchema.parse((await malm(['sandboxes', 'list'])).cli['data']).rejected;
 
 test.skipIf(!dbUrl)('rejected follows the newest run since the key was saved', async () => {
-  await seedRun(orgA, { failure: rejection });
+  await seedExecution(orgA, { failure: rejection });
   const secretId = await createSecret(orgA, 'e2b-rejected', 'sandbox');
   await malm(['sandboxes', 'use', 'e2b', '--secret', 'e2b-rejected']);
   expect(await rejected()).toBe(false);
 
-  await seedRun(orgB, { failure: rejection });
+  await seedExecution(orgB, { failure: rejection });
   expect(await rejected()).toBe(false);
 
-  await seedRun(orgA, { failure: rejection });
+  await seedExecution(orgA, { failure: rejection });
   expect(await rejected()).toBe(true);
-  await seedRun(orgA, { status: 'cancelled' });
-  await seedRun(orgA, { status: 'queued' });
+  await seedExecution(orgA, { status: 'cancelled' });
+  await seedExecution(orgA, { status: 'queued' });
   expect(await rejected()).toBe(true);
 
-  await seedRun(orgA, { status: 'running', sandboxed: true, failure: rejection });
+  await seedExecution(orgA, { status: 'running', sandboxed: true, failure: rejection });
   expect(await rejected()).toBe(false);
 
-  await seedRun(orgA, { preparation: true });
+  await seedExecution(orgA, { preparation: true });
   expect(await rejected()).toBe(true);
 
   const { origin } = fixture();

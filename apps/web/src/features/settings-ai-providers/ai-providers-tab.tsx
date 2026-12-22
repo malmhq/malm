@@ -1,2 +1,223 @@
-/** The ai-providers tab of Settings. Its content is not built yet. */
-export const AiProvidersTab = () => null;
+import { Button } from '@malmhq/design-system';
+import { KeyIcon } from '@phosphor-icons/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouteContext } from '@tanstack/react-router';
+import { useCallback, useState } from 'react';
+
+import { PageLoading } from '#/components/page-container';
+import { HeaderChip } from '#/components/page-header';
+import { ConfirmDialog } from '#/components/settings/settings-dialog';
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsItemRow,
+  ViewOnlyChip,
+} from '#/components/settings/settings-group';
+import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
+import { providers } from '#/features/settings-ai-providers/providers';
+import type { Provider } from '#/features/settings-ai-providers/providers';
+import { createFetchApiClient } from '#/lib/api-client';
+import type { components } from '#/lib/api-schema.gen';
+import { errorMessage } from '#/lib/error-message';
+
+type Secret = components['schemas']['secretMetadata'];
+
+/** The provider's saved credentials, a plan login first: it is the one its row describes. */
+const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
+  const active = secrets.filter(({ status }) => status === 'active');
+  return [
+    ...active.filter(({ use, name }) => use === 'plan' && name === plan?.secret),
+    ...active.filter(({ use, name }) => use === 'model' && name === id),
+  ];
+};
+
+const connectedDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => (
+  <span className="flex flex-wrap gap-1.5">
+    <HeaderChip
+      className="bg-background"
+      icon={
+        <span aria-hidden className="flex size-3.5 items-center justify-center">
+          <span className="size-2 rounded-full bg-status-success-icon" />
+        </span>
+      }
+    >
+      Connected {connectedDate(secret.updated_at)}
+    </HeaderChip>
+    {secret.use === 'plan' && provider.plan !== undefined ? (
+      <HeaderChip className="bg-background" icon={provider.plan.icon}>
+        {provider.plan.label}
+      </HeaderChip>
+    ) : (
+      <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
+        API key
+      </HeaderChip>
+    )}
+  </span>
+);
+
+const ProviderRow = ({
+  provider,
+  secrets,
+  canManage,
+  onConnect,
+  onDisconnect,
+}: {
+  provider: Provider;
+  secrets: Secret[];
+  canManage: boolean;
+  onConnect: (provider: Provider) => void;
+  onDisconnect: (provider: Provider) => void;
+}) => {
+  const [secret] = credentialsOf(provider, secrets);
+  const connect = useCallback(() => {
+    onConnect(provider);
+  }, [onConnect, provider]);
+  const disconnect = useCallback(() => {
+    onDisconnect(provider);
+  }, [onDisconnect, provider]);
+  return (
+    <SettingsItemRow
+      title={provider.name}
+      description={secret === undefined ? undefined : <Chips provider={provider} secret={secret} />}
+      lead={
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background text-foreground">
+          {provider.logo}
+        </span>
+      }
+    >
+      {canManage && secret === undefined ? (
+        <Button size="sm" onClick={connect}>
+          Connect
+        </Button>
+      ) : null}
+      {canManage && secret !== undefined ? (
+        <Button variant="surface" size="sm" onClick={disconnect}>
+          Disconnect
+        </Button>
+      ) : null}
+    </SettingsItemRow>
+  );
+};
+
+/** Disables every credential the provider has, so none is left for a new execution. */
+const useDisconnect = (onSettled: () => void) => {
+  const { api, apiAddress, organizationId } = useRouteContext({
+    from: '/_authenticated/settings',
+  });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (credentials: Secret[]) => {
+      const client = createFetchApiClient(apiAddress);
+      // Every removal ends before the list is read again, so the row shows what is left.
+      const results = await Promise.allSettled(
+        credentials.map(async ({ id, revision }) => {
+          const { error } = await client.DELETE('/v1/orgs/{orgId}/secrets/{secretId}', {
+            params: { path: { orgId: organizationId, secretId: id } },
+            body: { expected_revision: revision },
+          });
+          if (error !== undefined) {
+            throw new Error(errorMessage(error));
+          }
+        }),
+      );
+      const failed = results.find(({ status }) => status === 'rejected');
+      if (failed?.status === 'rejected') {
+        throw failed.reason;
+      }
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
+          params: { path: { orgId: organizationId } },
+        }).queryKey,
+      });
+      onSettled();
+    },
+  });
+};
+
+/** The confirmation before a disconnect, and the disconnect itself. */
+const useDisconnectDialog = (secrets: Secret[] | undefined) => {
+  // The provider stays after closing, so the dialog keeps its words while it animates out.
+  const [disconnecting, setDisconnecting] = useState<Provider>();
+  const [open, setOpen] = useState(false);
+  const closeDisconnect = useCallback(() => {
+    setOpen(false);
+  }, []);
+  const { mutate, reset, error, isPending } = useDisconnect(closeDisconnect);
+  const handleDisconnect = useCallback(
+    (provider: Provider) => {
+      reset();
+      setDisconnecting(provider);
+      setOpen(true);
+    },
+    [reset],
+  );
+  const confirm = useCallback(() => {
+    if (disconnecting !== undefined) {
+      mutate(credentialsOf(disconnecting, secrets ?? []));
+    }
+  }, [mutate, disconnecting, secrets]);
+  const dialog = {
+    open,
+    onOpenChange: closeDisconnect,
+    title: `Disconnect ${disconnecting?.name}?`,
+    description: `New executions on ${disconnecting?.name} stop. Running trials finish.`,
+    confirmLabel: 'Disconnect',
+    onConfirm: confirm,
+    pending: isPending,
+  };
+  return { handleDisconnect, error, dialog };
+};
+
+export const AiProvidersTab = () => {
+  const { api, organizationId, canManage } = useRouteContext({
+    from: '/_authenticated/settings',
+  });
+  const list = useQuery(
+    api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
+      params: { path: { orgId: organizationId } },
+    }),
+  );
+  const [connecting, setConnecting] = useState<Provider>();
+  const closeConnect = useCallback(() => {
+    setConnecting(undefined);
+  }, []);
+  const secrets = list.data?.items;
+  const disconnect = useDisconnectDialog(secrets);
+
+  if (list.isPending) {
+    return <PageLoading />;
+  }
+  if (secrets === undefined) {
+    return <p className="text-sm text-muted-foreground">AI providers could not be loaded.</p>;
+  }
+  return (
+    <SettingsGroup title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
+      <SettingsCard>
+        {providers.map((provider) => (
+          <ProviderRow
+            key={provider.id}
+            provider={provider}
+            secrets={secrets}
+            canManage={canManage}
+            onConnect={setConnecting}
+            onDisconnect={disconnect.handleDisconnect}
+          />
+        ))}
+      </SettingsCard>
+      {disconnect.error === null ? null : (
+        <p className="text-sm text-destructive" role="alert">
+          {disconnect.error.message}
+        </p>
+      )}
+      {connecting === undefined ? null : (
+        <ConnectDialog provider={connecting} onClose={closeConnect} />
+      )}
+      <ConfirmDialog {...disconnect.dialog} />
+    </SettingsGroup>
+  );
+};
