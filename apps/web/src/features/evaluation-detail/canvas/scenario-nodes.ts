@@ -11,7 +11,6 @@ export interface Condition {
 export interface RequirementNode {
   id: string;
   tag: string;
-  description?: string | undefined;
   subtitle?: string | undefined;
   step?: number;
   /** run: checked over the whole trial; step: one of the ordered steps; check: any time. */
@@ -19,7 +18,7 @@ export interface RequirementNode {
   conditions: Condition[];
 }
 
-type Description = Omit<RequirementNode, 'id' | 'step' | 'scope' | 'description'>;
+type Description = Omit<RequirementNode, 'id' | 'step' | 'scope'>;
 type Requirement = NonNullable<Scenario['requirements']>[number];
 interface Check {
   kind: 'equals' | 'same-as';
@@ -142,7 +141,6 @@ export const requirementNodes = (scenario: Scenario): RequirementNode[] => {
     return {
       scope,
       id: requirement.id,
-      description: requirement.description,
       ...describe(requirement),
       ...(index === -1 ? {} : { step: index + 1 }),
     };
