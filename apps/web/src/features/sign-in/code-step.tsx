@@ -80,7 +80,7 @@ const CodeField = ({
   <div className="flex flex-col gap-2">
     <CodeInput autoFocus invalid={problem !== undefined} onChange={onChange} value={code} />
     {problem === undefined ? null : (
-      <p className="text-xs text-[#e7000b] dark:text-[#d30817]" role="alert">
+      <p className="text-destructive text-xs" role="alert">
         {problem}
       </p>
     )}
