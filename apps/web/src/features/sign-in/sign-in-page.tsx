@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { AuthPage } from '#/components/auth/auth-page';
-import { AgentPromptCard } from '#/features/sign-in/agent-prompt-card';
+import { AgentPromptCard, AgentSignUpButton } from '#/features/sign-in/agent-prompt-card';
 import { CodeStep } from '#/features/sign-in/code-step';
 import { EmailStep } from '#/features/sign-in/email-step';
 import { followTarget, redirectTarget } from '#/features/sign-in/redirect-target';
@@ -16,8 +16,12 @@ interface SignInPageProps {
   heading?: { title: string; description: string } | undefined;
 }
 
-/** Sign up and log in in one flow. The agent prompt card (D2b) goes below the card in this column. */
-export const SignInPage = ({ options, redirect, heading }: SignInPageProps) => {
+const SignInSteps = ({
+  options,
+  redirect,
+  heading,
+  onAgent,
+}: SignInPageProps & { onAgent: () => void }) => {
   const router = useRouter();
   const { apiAddress } = router.options.context;
   const [codeEmail, setCodeEmail] = useState<string>();
@@ -41,24 +45,43 @@ export const SignInPage = ({ options, redirect, heading }: SignInPageProps) => {
     setCodeEmail(undefined);
   }, []);
 
+  return codeEmail === undefined ? (
+    <>
+      <EmailStep
+        heading={heading}
+        onEmail={submitEmail}
+        onProvider={chooseProvider}
+        options={options}
+      />
+      {heading === undefined ? <AgentSignUpButton onClick={onAgent} /> : null}
+    </>
+  ) : (
+    <CodeStep
+      email={codeEmail}
+      onCode={submitCode}
+      onDifferentEmail={differentEmail}
+      onResend={resend}
+    />
+  );
+};
+
+/** Sign up and log in in one flow; "Let your agent sign up" swaps the card for the agent prompt. */
+export const SignInPage = (props: SignInPageProps) => {
+  const [agentOpen, setAgentOpen] = useState(false);
+  const openAgent = useCallback(() => {
+    setAgentOpen(true);
+  }, []);
+  const closeAgent = useCallback(() => {
+    setAgentOpen(false);
+  }, []);
+
   return (
     <AuthPage>
-      {codeEmail === undefined ? (
-        <EmailStep
-          heading={heading}
-          onEmail={submitEmail}
-          onProvider={chooseProvider}
-          options={options}
-        />
+      {agentOpen ? (
+        <AgentPromptCard onSkip={closeAgent} />
       ) : (
-        <CodeStep
-          email={codeEmail}
-          onCode={submitCode}
-          onDifferentEmail={differentEmail}
-          onResend={resend}
-        />
+        <SignInSteps {...props} onAgent={openAgent} />
       )}
-      {heading === undefined ? <AgentPromptCard /> : null}
     </AuthPage>
   );
 };

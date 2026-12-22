@@ -1,11 +1,12 @@
-import { Button, InputGroup, InputGroupAddon, InputGroupInput } from '@malmhq/design-system';
-import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
+import { Button } from '@malmhq/design-system';
+import { XIcon } from '@phosphor-icons/react';
 import { useNavigate } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 
-import { PageContainer, PageLoading } from '#/components/page-container';
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
+import { PageContainer, PageLoading } from '#/components/page-container';
+import { SearchInput } from '#/components/ui/search-input';
 import { EmptyState } from '#/features/evaluations-list/empty-state';
 import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';
@@ -25,18 +26,7 @@ const SearchForm = ({ query }: { query: string }) => {
   return (
     <search className="flex-1">
       <form key={query} onSubmit={submit}>
-        <InputGroup>
-          <InputGroupAddon>
-            <MagnifyingGlassIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Search evaluations"
-            defaultValue={query}
-            name="q"
-            placeholder="Search evaluations"
-            type="search"
-          />
-        </InputGroup>
+        <SearchInput defaultValue={query} label="Search evaluations" name="q" />
       </form>
     </search>
   );
@@ -48,9 +38,9 @@ const NoMatches = ({ query }: { query: string }) => {
     void navigate({ search: {} });
   }, [navigate]);
   return (
-    <div className="flex flex-col items-center gap-3 py-6 text-sm">
-      <p>No evaluations match “{query}”.</p>
-      <Button onClick={clearSearch} variant="secondary">
+    <div className="flex flex-col items-center gap-1 text-sm">
+      <p className="flex h-14 items-center">No evaluations match “{query}”.</p>
+      <Button onClick={clearSearch} size="sm" variant="secondary">
         <XIcon aria-hidden /> Clear search
       </Button>
     </div>

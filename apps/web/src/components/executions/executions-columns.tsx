@@ -1,7 +1,5 @@
-import type { DataTableColumn } from '@malmhq/design-system';
 import { ClockIcon } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 
 import { AgentIcons } from '#/components/agent-icons';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
@@ -10,10 +8,10 @@ import { formatDate, formatDuration } from '#/lib/format';
 
 type Item = ExecutionListItem;
 
-export const executionParams = (execution: string) => ({ execution });
+const executionParams = (execution: string) => ({ execution });
 
-export const agentKinds = (item: Item) => item.agents.map((agent) => agent.kind);
-export const result = (item: Item, suffix = '') => {
+const agentKinds = (item: Item) => item.agents.map((agent) => agent.kind);
+const result = (item: Item, suffix = '') => {
   if (item.status === 'queued') {
     return 'Queued';
   }
@@ -23,95 +21,62 @@ export const result = (item: Item, suffix = '') => {
   return `${item.trials_passed}/${item.trials_total}${suffix}`;
 };
 
-export const DurationChip = ({ time }: { time: string }) => (
+const nameOf = (item: Item) =>
+  `${item.evaluation_name}${item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}`;
+
+const DurationChip = ({ time }: { time: string }) => (
   <span className="bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
-    <ClockIcon className="size-3.5" />
+    <ClockIcon aria-hidden className="size-3.5" />
     {time}
   </span>
 );
 
-/** A desktop cell: the whole row is a link, so every cell links; only the name is focusable. */
-const CellLink = ({
-  item,
-  name,
-  children,
-}: {
-  item: Item;
-  name?: boolean;
-  children: ReactNode;
-}) => (
-  <Link
-    to="/executions/$execution"
-    params={executionParams(item.id)}
-    className="flex h-full items-center"
-    {...(name === true ? {} : { tabIndex: -1, 'aria-hidden': true })}
-  >
-    {children}
-  </Link>
-);
+/** Desktop row (Figma: 64px, cells 40, flex, 96, 104, 132, 168 wide). */
+export const DesktopRow = ({ item }: { item: Item }) => {
+  const time = formatDuration(item.duration_ms);
+  return (
+    <Link
+      to="/executions/$execution"
+      params={executionParams(item.id)}
+      className="hover:bg-muted-subtle focus-visible:bg-muted-subtle hidden h-16 items-center rounded-md px-2 text-sm md:flex"
+    >
+      <span className="w-10 px-2">
+        <ExecutionStatus status={item.status} verdict={item.verdict} />
+      </span>
+      <span className="min-w-0 flex-1 truncate p-2">{nameOf(item)}</span>
+      <span className="w-24 p-2">{result(item)}</span>
+      <span className="w-26 px-2">
+        <AgentIcons kinds={agentKinds(item)} />
+      </span>
+      <span className="w-33 pl-2">{time === null ? null : <DurationChip time={time} />}</span>
+      <span className="w-42 p-2">{formatDate(item.created_at)}</span>
+    </Link>
+  );
+};
 
-export const columns: DataTableColumn<Item, never>[] = [
-  {
-    id: 'status',
-    header: 'Status',
-    cell: ({ row }) => (
-      <CellLink item={row.original}>
-        <ExecutionStatus status={row.original.status} verdict={row.original.verdict} />
-      </CellLink>
-    ),
-    meta: { headerClassName: 'sr-only', cellClassName: 'w-10' },
-  },
-  {
-    id: 'name',
-    header: 'Evaluation',
-    cell: ({ row: { original: item } }) => (
-      <CellLink item={item} name>
-        {item.evaluation_name}
-        {item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}
-      </CellLink>
-    ),
-    meta: { headerClassName: 'sr-only', cellClassName: 'text-sm' },
-  },
-  {
-    id: 'result',
-    header: 'Result',
-    cell: ({ row }) => <CellLink item={row.original}>{result(row.original)}</CellLink>,
-    meta: { headerClassName: 'sr-only', cellClassName: 'w-24 text-sm' },
-  },
-  {
-    id: 'agents',
-    header: 'Agents',
-    cell: ({ row }) => (
-      <CellLink item={row.original}>
-        <AgentIcons kinds={agentKinds(row.original)} />
-      </CellLink>
-    ),
-    meta: {
-      headerClassName: 'sr-only',
-      cellClassName: 'w-26 truncate text-sm',
-    },
-  },
-  {
-    id: 'duration',
-    header: 'Duration',
-    cell: ({ row }) => {
-      const time = formatDuration(row.original.duration_ms);
-      return (
-        <CellLink item={row.original}>
-          {time === null ? null : <DurationChip time={time} />}
-        </CellLink>
-      );
-    },
-    meta: { headerClassName: 'sr-only', cellClassName: 'w-33' },
-  },
-  {
-    id: 'date',
-    header: 'Date',
-    cell: ({ row }) => (
-      <CellLink item={row.original}>{formatDate(row.original.created_at)}</CellLink>
-    ),
-    meta: { headerClassName: 'sr-only', cellClassName: 'w-42 text-sm' },
-  },
-];
-
-export const rowId = (item: Item) => item.id;
+/** Mobile row: status chip, bold name and a wrapping meta line. */
+export const MobileRow = ({ item }: { item: Item }) => {
+  const time = formatDuration(item.duration_ms);
+  return (
+    <Link
+      to="/executions/$execution"
+      params={executionParams(item.id)}
+      className="flex items-center gap-3 rounded-md px-2 py-3 md:hidden"
+    >
+      <ExecutionStatus status={item.status} verdict={item.verdict} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="min-w-0 truncate text-sm font-medium">{nameOf(item)}</div>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span>{result(item, ' passed')}</span>
+          <AgentIcons kinds={agentKinds(item)} />
+          {time === null ? null : (
+            <span className="text-foreground">
+              <DurationChip time={time} />
+            </span>
+          )}
+          <span>{formatDate(item.created_at)}</span>
+        </div>
+      </div>
+    </Link>
+  );
+};
