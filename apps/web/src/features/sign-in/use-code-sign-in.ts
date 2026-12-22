@@ -1,10 +1,10 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-export const CODE_EXPIRED = 'That code expired.';
+export const CODE_EXPIRED = 'This code expired';
 
 const problemText: Record<string, string> = {
-  INVALID_OTP: 'That code is not right. Try again.',
+  INVALID_OTP: 'That code does not match.',
   OTP_EXPIRED: CODE_EXPIRED,
   TOO_MANY_ATTEMPTS: 'Too many wrong tries. Send a new code.',
 };

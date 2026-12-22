@@ -107,7 +107,7 @@ const Invitation = ({ authClient, state }: InvitationProps) => {
   if (declined) {
     return (
       <Shell title="Invitation declined">
-        <p>You declined the invitation to {state.organizationName}. You can close this page.</p>
+        <p>You can close this page.</p>
       </Shell>
     );
   }
@@ -166,10 +166,7 @@ const InvitationNotice = ({ authClient, state }: { authClient: AuthClient; state
   if (state.kind === 'invalid') {
     return (
       <Shell title="Invitation not found">
-        <p>
-          This invitation has expired or was cancelled. Ask your organization admin for a new
-          invitation.
-        </p>
+        <p>Ask your organization admin for a new invitation.</p>
       </Shell>
     );
   }
@@ -192,10 +189,7 @@ const InvitationNotice = ({ authClient, state }: { authClient: AuthClient; state
   }
   return (
     <Shell title="Wrong account">
-      <p>
-        This invitation belongs to another account. You are signed in as {state.email}. Sign out and
-        sign in with the invited email address.
-      </p>
+      <p>You are signed in as {state.email}, not the invited address.</p>
       <WrongAccountSignOut authClient={authClient} />
     </Shell>
   );

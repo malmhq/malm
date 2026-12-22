@@ -10,7 +10,7 @@ interface Copy {
   title: string;
 }
 
-export const CODE_LIFETIME_MINUTES = 30;
+const CODE_LIFETIME_MINUTES = 30;
 
 const COPY: Record<DeviceScreen, Copy> = {
   success: {
@@ -33,33 +33,31 @@ const COPY: Record<DeviceScreen, Copy> = {
   },
   invalid: {
     title: 'Code not valid',
-    description: 'This code is wrong or was already used. Run malm login again in your terminal.',
+    description: 'Run malm login again in your terminal.',
     icon: XCircleIcon,
     iconClass: 'text-destructive',
   },
   rateLimited: {
     title: 'Too many attempts',
-    description: 'Wait up to 30 minutes, then run malm login again in your terminal.',
+    description: 'Wait 30 minutes, then run malm login again.',
     icon: ClockIcon,
     iconClass: 'text-muted-foreground',
   },
   otherAccount: {
     title: 'Different account',
-    description:
-      'This code belongs to a different account. Sign in with the account that ran malm login.',
+    description: 'Sign in with the account that ran malm login.',
     icon: XCircleIcon,
     iconClass: 'text-destructive',
   },
   noOrganization: {
     title: 'No organization',
-    description:
-      'You are not a member of any organization. Ask your organization admin for an invitation.',
+    description: 'Ask your organization admin for an invitation.',
     icon: XCircleIcon,
     iconClass: 'text-destructive',
   },
   failed: {
     title: 'Something went wrong',
-    description: 'Reload the page and try again, or run malm login again in your terminal.',
+    description: 'Reload the page and try again.',
     icon: XCircleIcon,
     iconClass: 'text-destructive',
   },
