@@ -1,3 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist-mono';
 @import '@malmhq/design-system/styles.css';
+
+/* Figma values the Tailwind scale lacks, named after their role. */
+@theme {
+  --radius-value-pill: 3px;
+}

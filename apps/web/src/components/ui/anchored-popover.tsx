@@ -1,0 +1,65 @@
+import { useCallback, useId } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+
+const gap = 8;
+const edge = 8;
+
+/** Shows the popover and puts it beside the anchor of the button, centered on the button. */
+const placeBeside = (element: HTMLElement, trigger: HTMLElement) => {
+  const button = trigger.getBoundingClientRect();
+  const anchor = trigger.closest('[data-popover-anchor]')?.getBoundingClientRect() ?? button;
+  element.showPopover();
+  const { width, height } = element.getBoundingClientRect();
+  const right = anchor.right + gap;
+  const left = right + width > innerWidth ? anchor.left - gap - width : right;
+  const top = button.top + button.height / 2 - height / 2;
+  element.style.left = `${String(Math.max(edge, left))}px`;
+  element.style.top = `${String(Math.min(Math.max(edge, top), innerHeight - height - edge))}px`;
+};
+
+/**
+ * A panel in the top layer, opened by a button. It sits beside the nearest `data-popover-anchor`
+ * ancestor of the button (the button when there is none), centered on the button, and flips to the
+ * other side or slides to stay on screen. The browser handles Escape and clicks outside; the
+ * content closes it with a button that has `popoverTarget={id}` and `popoverTargetAction="hide"`.
+ */
+export const AnchoredPopover = ({
+  trigger,
+  triggerLabel,
+  children,
+}: {
+  trigger: ReactNode;
+  triggerLabel: string;
+  children: (id: string) => ReactNode;
+}) => {
+  const id = useId();
+  const open = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const element = document.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+      if (element === null) {
+        return;
+      }
+      placeBeside(element, event.currentTarget);
+    },
+    [id],
+  );
+  return (
+    <>
+      <button
+        aria-label={triggerLabel}
+        className="flex min-w-0 flex-1 items-center gap-1 text-left"
+        onClick={open}
+        type="button"
+      >
+        {trigger}
+      </button>
+      <div
+        className="bg-popover text-popover-foreground border-border fixed m-0 w-95 rounded-md border p-3 shadow-md"
+        id={id}
+        popover="auto"
+      >
+        {children(id)}
+      </div>
+    </>
+  );
+};
