@@ -38,7 +38,7 @@ export const CanvasMinimap = () => {
         y={insetY + (-y / zoom) * scale}
       />
       {nodes
-        .filter((node) => node.data.kind !== 'region' && node.data.kind !== 'spacer')
+        .filter((node) => node.data.kind !== 'region')
         .map((node) => (
           <rect
             className="fill-muted-foreground"
