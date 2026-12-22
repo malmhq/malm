@@ -113,7 +113,7 @@ const ScenarioFullscreen = ({ scenarios, selected, onSelect, onClose }: Fullscre
     <dialog
       aria-label="Scenario canvas"
       aria-modal="true"
-      className="fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col bg-background p-0"
+      className="fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col bg-background p-0 text-foreground"
       onKeyDown={closeOnEscape}
       open
     >

@@ -48,7 +48,7 @@ export const AnchoredPopover = ({
     <>
       <button
         aria-label={triggerLabel}
-        className="flex min-w-0 flex-1 items-center gap-1 text-left"
+        className="flex min-w-24 flex-1 items-center gap-1 text-left"
         onClick={open}
         type="button"
       >
