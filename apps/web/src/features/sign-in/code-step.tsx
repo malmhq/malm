@@ -17,13 +17,11 @@ interface CodeStepProps {
 const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onResend'>) => {
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<string>();
-  const [resent, setResent] = useState(false);
   const [resending, setResending] = useState(false);
   const [pending, setPending] = useState(false);
 
   const send = useCallback(async () => {
     setPending(true);
-    setResent(false);
     setProblem(await onCode(code));
     setPending(false);
   }, [code, onCode]);
@@ -39,9 +37,7 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
   const sendAgain = useCallback(async () => {
     setResending(true);
     setCode('');
-    const message = await onResend();
-    setProblem(message);
-    setResent(message === undefined);
+    setProblem(await onResend());
     setResending(false);
   }, [onResend]);
 
@@ -49,7 +45,7 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
     void sendAgain();
   }, [sendAgain]);
 
-  return { code, problem, resent, resending, pending, setCode, submit, resend };
+  return { code, problem, resending, pending, setCode, submit, resend };
 };
 
 const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending: boolean }) => (
@@ -88,7 +84,7 @@ const CodeField = ({
 );
 
 export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStepProps) => {
-  const { code, problem, resent, resending, pending, setCode, submit, resend } = useCodeStep({
+  const { code, problem, resending, pending, setCode, submit, resend } = useCodeStep({
     onCode,
     onResend,
   });
@@ -101,9 +97,6 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
     <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}`}>
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <CodeField code={code} onChange={setCode} problem={problem} />
-        {resent ? (
-          <output className="text-sm text-muted-foreground">A new code is on its way.</output>
-        ) : null}
         <Button disabled={pending || code.length !== 6} size="lg" type="submit">
           Continue
         </Button>

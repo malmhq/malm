@@ -36,7 +36,7 @@ test.skipIf(!dbUrl)('a new person signs up with the code from their email', asyn
   await page.getByLabel('Code').fill('000000');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('alert').waitFor();
-  expect(await page.getByRole('alert').textContent()).toBe('That code is not right. Try again.');
+  expect(await page.getByRole('alert').textContent()).toBe('That code does not match.');
 
   const mail = stack.mail.find((message) => message.to.includes(email));
   const code = mail?.text?.match(/\b(\d{6})\b/u)?.[1];

@@ -18,9 +18,7 @@ export const SignedInAs = ({
     <InitialsAvatar email={email} name={name} className="bg-card" />
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">Signed in as</span>
-      <span className="truncate text-sm font-medium" title={email}>
-        {email}
-      </span>
+      <span className="truncate text-sm font-medium">{email}</span>
     </div>
     <Button disabled={switching} onClick={onSwitch} size="sm" variant="link">
       Switch

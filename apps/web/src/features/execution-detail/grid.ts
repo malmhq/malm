@@ -36,13 +36,14 @@ export const aggregate = (passed: number, total: number): AggregateStatus => {
   return passed === 0 ? 'failed' : 'mixed';
 };
 
-const key = (agent: { coding_agent: string; model: string; auth_method: string }) =>
+/** What makes two trials the same agent: one grid column, one set of repetitions. */
+export const agentKey = (agent: { coding_agent: string; model: string; auth_method: string }) =>
   `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
 
 /** A finished run: every cell counts its passed trials; the cell is passed, failed or mixed. */
 export const finishedGrid = (results: Results): Grid => ({
   columns: results.coding_agents.map((agent) => ({
-    key: key(agent),
+    key: agentKey(agent),
     kind: agent.coding_agent,
     kinds: [agent.coding_agent],
     model: agent.model,
@@ -51,7 +52,7 @@ export const finishedGrid = (results: Results): Grid => ({
     scenario: id,
     cells: results.coding_agents.map((agent) => {
       const trials = results.trials.filter(
-        (trial) => trial.scenario_id === id && key(trial) === key(agent),
+        (trial) => trial.scenario_id === id && agentKey(trial) === agentKey(agent),
       );
       const passed = trials.filter((trial) => trial.result === 'passed').length;
       return {
