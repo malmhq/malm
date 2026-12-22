@@ -4,10 +4,21 @@
 @import '@malmhq/design-system/styles.css';
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/inter';
 
 @theme {
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
   --shadow-sticky: 0 4px 12px -4px oklch(0 0 0 / 6%);
+}
+
+/* Unlayered: the design system ships compiled CSS whose system font stack beats @theme. */
+:root {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --default-font-family: var(--font-sans);
+}
+.font-sans,
+.group\/quote[data-size='lg'] [class~='group-data-[size=lg]/quote:font-sans'] {
+  font-family: var(--font-sans);
 }
 
 /* The design-system colour tokens: once app.css declares any colour, shadcn/no-raw-colors accepts only declared ones. */
