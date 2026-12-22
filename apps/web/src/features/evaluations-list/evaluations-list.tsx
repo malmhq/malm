@@ -81,8 +81,8 @@ export const EvaluationsList = ({
           ))}
         </ul>
       )}
-      {evaluations.hasNextPage && !evaluations.isFetchingNextPage && !evaluations.isError ? (
-        <LoadOnScroll onReach={loadMore} />
+      {evaluations.hasNextPage && !evaluations.isFetchingNextPage ? (
+        <LoadOnScroll onReach={loadMore} retry={evaluations.isFetchNextPageError} />
       ) : null}
     </PageContainer>
   );
