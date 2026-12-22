@@ -6,6 +6,10 @@
 @import '@fontsource-variable/geist-mono';
 @import '@fontsource-variable/inter';
 
+/* The design system's classes are generated here too: one sorted set of utilities, so that an app
+   utility such as `pb-8` cannot land after, and beat, a component's `sm:pb-6`. */
+@source '../../node_modules/@malmhq/design-system/index.js';
+
 @theme {
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
   --shadow-sticky: 0 4px 12px -4px oklch(0 0 0 / 6%);
@@ -78,20 +82,6 @@
 @theme {
   /* Figma red/625: error text in dark, which --destructive does not reach. */
   --color-error-strong: oklch(54.712% 0.2204 27.277);
-}
-
-/* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */
-@utility chip-success {
-  background-color: color-mix(in oklab, var(--status-success-icon) 16%, transparent);
-  color: var(--status-success-icon);
-}
-@utility chip-failure {
-  background-color: color-mix(in oklab, var(--status-failure) 16%, transparent);
-  color: var(--status-failure);
-}
-@utility chip-warning {
-  background-color: color-mix(in oklab, var(--status-warning) 16%, transparent);
-  color: var(--status-warning);
 }
 
 @custom-variant dark (&:is(.dark *));

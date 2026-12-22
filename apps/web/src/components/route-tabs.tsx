@@ -52,8 +52,11 @@ export const RouteTabs = ({
           <Link
             aria-selected={selected}
             className={cn(
-              buttonVariants({ variant: selected ? 'secondary' : 'ghost', size: 'sm' }),
-              side && 'justify-start font-normal tracking-normal',
+              buttonVariants({
+                variant: selected ? 'secondary' : 'ghost',
+                size: side ? 'nav' : 'sm',
+              }),
+              side && 'justify-start',
             )}
             key={label}
             params={params}
