@@ -5,3 +5,8 @@ set -eu
 git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r pnpm exec prettier --check --ignore-unknown
 git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.mts' '*.cts' '*.jsx' ':(exclude)apps/web' |
   xargs -0 -r pnpm --silent lint:oxlint
+# apps/web has its own oxlint config and Biome for CSS, HTML and JSON; the root run above ignores it.
+git diff --cached --name-only --diff-filter=ACMR -z --relative=apps/web -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.mts' '*.cts' '*.jsx' |
+  xargs -0 -r pnpm --silent --filter @malm/web lint:oxlint
+git diff --cached --name-only --diff-filter=ACMR -z --relative=apps/web |
+  xargs -0 -r pnpm --silent --filter @malm/web lint:biome
