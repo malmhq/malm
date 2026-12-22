@@ -1,8 +1,6 @@
-import { Button, CodeBlock } from '@malmhq/design-system';
+import { AnchoredPopover, Button, CodeBlock, PopoverClose } from '@malmhq/design-system';
 import { CornersOutIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
-
-import { AnchoredPopover } from '#/components/ui/anchored-popover';
 
 // The longest monospace value that fits one line of the narrowest node; longer ones are truncated.
 const shortLength = 30;
@@ -13,12 +11,10 @@ const FullValue = ({
   name,
   operator,
   value,
-  popoverId,
 }: {
   name: string;
   operator: string;
   value: string;
-  popoverId: string;
 }) => {
   const copy = useCallback(() => {
     void navigator.clipboard.writeText(value);
@@ -29,15 +25,11 @@ const FullValue = ({
         <span className="font-mono text-foreground">{name}</span>
         <span className="text-muted-foreground">{operator}</span>
         <span className="flex-1" />
-        <Button
-          aria-label="Close"
-          popoverTarget={popoverId}
-          popoverTargetAction="hide"
-          size="icon-sm"
-          variant="ghost"
-        >
-          <XIcon />
-        </Button>
+        <PopoverClose asChild>
+          <Button aria-label="Close" size="icon-sm" variant="ghost">
+            <XIcon />
+          </Button>
+        </PopoverClose>
       </div>
       <div className="h-42 overflow-auto rounded-md bg-muted-subtle">
         <CodeBlock
@@ -81,7 +73,7 @@ export const ConditionValue = ({
       }
       triggerLabel={`Show the full ${name} value`}
     >
-      {(id) => <FullValue name={name} operator={operator} popoverId={id} value={value} />}
+      <FullValue name={name} operator={operator} value={value} />
     </AnchoredPopover>
   );
 };
