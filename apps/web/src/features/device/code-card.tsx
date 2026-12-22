@@ -12,7 +12,6 @@ import { useCallback } from 'react';
 
 import { formText } from '#/lib/format';
 import { normalizeCode } from '#/features/device/device-code';
-import { CODE_LIFETIME_MINUTES } from '#/features/device/status-card';
 
 /** Shown when the page opens without a code: the user types the one the terminal printed. */
 export const CodeCard = () => {
@@ -32,9 +31,7 @@ export const CodeCard = () => {
       <CardHeader>
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-medium">Authorize Malm CLI</h1>
-          <p className="text-sm text-muted-foreground">
-            Enter the code from your terminal. It lasts {CODE_LIFETIME_MINUTES} minutes.
-          </p>
+          <p className="text-sm text-muted-foreground">Enter the code from your terminal.</p>
         </div>
       </CardHeader>
       <CardContent>

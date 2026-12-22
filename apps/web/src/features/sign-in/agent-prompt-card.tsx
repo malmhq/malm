@@ -31,7 +31,7 @@ export const AgentSignUpButton = ({ onClick }: { onClick: () => void }) => (
 export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
   <AuthCard
     className="max-w-140"
-    description="Paste this into your coding agent. It fetches the onboarding guide and walks you through setup."
+    description="Paste this into your coding agent."
     roomy
     title="Set up Malm with your coding agent"
   >
