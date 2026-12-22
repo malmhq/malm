@@ -30,9 +30,9 @@ test.skipIf(!dbUrl)('a finished execution shows its grid and downloads the resul
   const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
   expect(await cells.count()).toBe(2);
   expect(await cells.first().innerText()).toContain('0/1');
-  await page.getByRole('textbox', { name: 'Search scenarios' }).fill('nothing-matches');
+  await page.getByRole('searchbox', { name: 'Search scenarios' }).fill('nothing-matches');
   await expect.poll(() => cells.count()).toBe(0);
-  await page.getByRole('textbox', { name: 'Search scenarios' }).fill('scenario');
+  await page.getByRole('searchbox', { name: 'Search scenarios' }).fill('scenario');
   await expect.poll(() => cells.count()).toBe(2);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download results' }).click();
