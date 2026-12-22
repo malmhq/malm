@@ -6,8 +6,9 @@ import { useMemo } from 'react';
 import { StatusChip } from '#/components/executions/execution-status';
 import type { StatusChipKind } from '#/components/executions/execution-status';
 import { titleKind } from '#/features/trial-detail/overview';
-import { repetitionsOf } from '#/features/trial-detail/trial-data';
-import type { ResultTrial } from '#/features/trial-detail/trial-data';
+import { agentKey } from '#/features/execution-detail/grid';
+import { cellOf } from '#/features/trial-detail/trial-data';
+import type { Cells, ResultTrial } from '#/features/trial-detail/trial-data';
 
 const resultKinds: Record<ResultTrial['result'], StatusChipKind> = {
   passed: 'passed',
@@ -65,12 +66,18 @@ export const TrialPager = ({
   executionId,
   trial,
   trials,
+  cells,
 }: {
   executionId: string;
   trial: ResultTrial;
   trials: ResultTrial[];
+  cells: Cells;
 }) => {
-  const repetitions = repetitionsOf(trial, trials).toSorted((a, b) => a.repetition - b.repetition);
+  const repetitions = trials
+    .filter(
+      (other) => other.scenario_id === trial.scenario_id && agentKey(other) === agentKey(trial),
+    )
+    .toSorted((a, b) => a.repetition - b.repetition);
   const index = repetitions.findIndex(({ trial_id: id }) => id === trial.trial_id);
   return (
     <nav
@@ -87,10 +94,10 @@ export const TrialPager = ({
         <StatusChip
           size={16}
           kind={
-            trial.grade_status === 'pending' ? titleKind(trial, trials) : resultKinds[trial.result]
+            trial.grade_status === 'pending' ? titleKind(trial, cells) : resultKinds[trial.result]
           }
         />
-        Trial {trial.repetition} of {repetitions.length}
+        Trial {trial.repetition} of {cellOf(trial, cells)?.trials_total}
       </span>
       <Step
         label="Next trial"

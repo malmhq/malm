@@ -20,7 +20,12 @@ const TrialLayout = () => {
   }
   return (
     <PageContainer>
-      <TrialStickyBar executionId={executionId} trial={trial} cells={results.execution.cells}>
+      <TrialStickyBar
+        executionId={executionId}
+        trial={trial}
+        trials={results.execution.trials}
+        cells={results.execution.cells}
+      >
         <TrialHeader
           executionId={executionId}
           config={execution.config_snapshot}
@@ -32,7 +37,12 @@ const TrialLayout = () => {
       <div className="flex flex-wrap items-center gap-3">
         <TrialTabs executionId={executionId} trialId={trialId} />
         {onOverview ? null : (
-          <TrialPager executionId={executionId} trial={trial} trials={results.execution.trials} />
+          <TrialPager
+            executionId={executionId}
+            trial={trial}
+            trials={results.execution.trials}
+            cells={results.execution.cells}
+          />
         )}
       </div>
       <Outlet />
