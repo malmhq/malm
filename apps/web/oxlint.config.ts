@@ -1,6 +1,9 @@
 import { defineConfig } from 'oxlint';
+import { z } from 'zod';
 import core from 'ultracite/oxlint/core';
 import react from 'ultracite/oxlint/react';
+// The package's exports hide its package.json, so read it through the node_modules link.
+import designSystemManifest from './node_modules/@malmhq/design-system/package.json' with { type: 'json' };
 import { biomeRules } from '../../lint/web/biome-equivalents.ts';
 
 const separatorMessage =
@@ -13,7 +16,24 @@ const literalMessage = 'Use a named constant for schema literal values.';
 const enumMessage = 'Use a named constant for schema enum values.';
 const schemaCall = (method: string) =>
   `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='${method}']`;
+const designSystemManifestSchema = z.object({ dependencies: z.record(z.string(), z.string()) });
 const iconMessage = 'Use Phosphor icons (@phosphor-icons/react) for every icon.';
+const missingComponentHint =
+  'Missing a component or variant? Open an issue in malmhq/product-applications to add it to the design system.';
+const designSystemMessage = `Import UI components from @malmhq/design-system; it wraps this library with the Malm styles. ${missingComponentHint}`;
+const iconLibraries = ['lucide-react', '@radix-ui/react-icons', 'react-icons', '@heroicons/react'];
+const iconPackages = new Set(['@phosphor-icons/react', ...iconLibraries]);
+// Screens use the design system's components, not the libraries it is built on; read from its package.json so the list follows upgrades.
+const designSystemLibraries = Object.keys(
+  designSystemManifestSchema.parse(designSystemManifest).dependencies,
+).filter((name) => !iconPackages.has(name));
+// Native elements the design system has a component for.
+const designSystemElements = {
+  button: 'Button',
+  input: 'InputGroupInput or Switch',
+  select: 'Select',
+  dialog: 'Dialog',
+} as const;
 
 // The web app's own bans, as ESLint's no-restricted-syntax selectors (were Biome GritQL plugins).
 const restrictedSyntax = [
@@ -75,6 +95,10 @@ const restrictedSyntax = [
     selector: 'TSEnumDeclaration:not([declare=true])',
     message: 'Use a union of string literals or an `as const` object instead of an enum.',
   },
+  ...Object.entries(designSystemElements).map(([element, component]) => ({
+    selector: `JSXOpeningElement > JSXIdentifier.name[name='${element}']`,
+    message: `Use ${component} from @malmhq/design-system instead of a native <${element}>. ${missingComponentHint}`,
+  })),
 ];
 
 const relativeImportMessage =
@@ -145,10 +169,19 @@ export default defineConfig({
       {
         patterns: [
           { group: ['./*', '../*', './**', '../**', '.', '..'], message: relativeImportMessage },
+          {
+            group: [
+              ...designSystemLibraries.map((name) => `${name}/*`),
+              '@radix-ui/*',
+              '!@radix-ui/react-icons',
+            ],
+            message: designSystemMessage,
+          },
         ],
-        paths: ['lucide-react', '@radix-ui/react-icons', 'react-icons', '@heroicons/react'].map(
-          (name) => ({ name, message: iconMessage }),
-        ),
+        paths: [
+          ...iconLibraries.map((name) => ({ name, message: iconMessage })),
+          ...designSystemLibraries.map((name) => ({ name, message: designSystemMessage })),
+        ],
       },
     ],
     // Biome ignores unused names that start with an underscore.

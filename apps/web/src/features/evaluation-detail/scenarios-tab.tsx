@@ -48,6 +48,7 @@ const ScenarioRow = ({
     onSelect(id);
   }, [id, onSelect]);
   return (
+    // eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no list row button; remove with 0.5.0.
     <button
       aria-current={selected}
       className={`flex w-full items-center gap-2 rounded-md p-2 text-left text-sm leading-5 ${selected ? 'bg-muted-subtle font-medium' : ''}`}
@@ -108,6 +109,7 @@ const ScenarioFullscreen = ({ scenarios, selected, onSelect, onClose }: Fullscre
   );
   return (
     // Escape bubbles up from the focused controls inside this modal.
+    // eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no fullscreen dialog; remove with 0.5.0.
     <dialog
       aria-label="Scenario canvas"
       aria-modal="true"

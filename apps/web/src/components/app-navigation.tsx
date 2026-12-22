@@ -9,6 +9,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
+// eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
 import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 

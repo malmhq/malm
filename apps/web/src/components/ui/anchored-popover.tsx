@@ -1,3 +1,4 @@
+/* eslint-disable eslint-js/no-restricted-syntax -- design system 0.4.0 has no anchored popover; remove with 0.5.0. */
 import { useCallback, useId } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 
