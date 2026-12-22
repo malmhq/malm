@@ -1,13 +1,13 @@
-import { Badge, StatusMark } from '@malmhq/design-system';
-import { TerminalIcon } from '@phosphor-icons/react';
+import { Badge, BrandAsset, claudeColorAsset, StatusMark } from '@malmhq/design-system';
+import { ClockIcon, TerminalIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { resultMarks } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
-
-const leadingV = /^v/u;
+import { trialDuration } from '#/features/trial-detail/trial-data';
+import { evaluationTitle, sourceVersion } from '#/lib/format';
 
 const executionParams = (execution: string) => ({ execution });
 
@@ -19,12 +19,18 @@ const interfaceName = ({ interface: surface, company }: ExecutionConfig) => {
 };
 
 const interfaceLabel = (config: ExecutionConfig) => {
-  const { source } = config;
-  const name = interfaceName(config);
-  return source !== undefined && 'version' in source
-    ? `${name} v${source.version.replace(leadingV, '')}`
-    : name;
+  const version = sourceVersion(config);
+  return version === undefined ? interfaceName(config) : `${interfaceName(config)} v${version}`;
 };
+
+// Model ids may carry their provider, as in "anthropic/claude-...".
+const anthropicModel = /^(?:anthropic\/)?claude/u;
+
+/** The model provider's mark. The design system has one for Anthropic models only. */
+const modelMark = (model: string) =>
+  anthropicModel.test(model) ? (
+    <BrandAsset asset={claudeColorAsset} className="size-3.5" decorative size="compact" />
+  ) : undefined;
 
 export const TrialHeader = ({
   executionId,
@@ -42,7 +48,7 @@ export const TrialHeader = ({
     <PageHeader
       backTo="/executions/$execution"
       backParams={executionParams(executionId)}
-      backLabel={config.name}
+      backLabel={evaluationTitle(config)}
       status={<StatusMark status={resultMarks[trial.result]} size={20} />}
       title={trial.scenario_id}
       badge={
@@ -57,10 +63,22 @@ export const TrialHeader = ({
         <span className="flex items-center gap-2 text-sm font-medium">
           <AgentIcons decorative kinds={kinds} />
           {agentName(trial.coding_agent)}
-          <HeaderChip icon={<AgentIcons decorative kinds={kinds} />}>{trial.model}</HeaderChip>
+          <HeaderChip icon={modelMark(trial.model)}>{trial.model}</HeaderChip>
         </span>
         <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(config)}</HeaderChip>
       </div>
     </PageHeader>
   );
 };
+
+export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => (
+  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="flex flex-col gap-2 rounded-md bg-muted-subtle px-4 py-3">
+      <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+        <ClockIcon className="size-4" />
+        Time
+      </span>
+      <span className="text-lg font-medium">{trialDuration(trial) ?? 'Not finished'}</span>
+    </div>
+  </div>
+);

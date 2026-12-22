@@ -9,7 +9,7 @@ import { errorMessage } from '#/lib/error-message';
 import { ExecutionGrid } from '#/features/execution-detail/execution-grid';
 import { aggregate, finishedGrid, runningGrid } from '#/features/execution-detail/grid';
 import { useExecutionDetail } from '#/lib/execution-queries';
-import { formatDate, formatDuration } from '#/lib/format';
+import { evaluationTitle, formatDate, formatDuration } from '#/lib/format';
 import type { createApiClient } from '#/lib/api-client';
 
 const summaryOf = ({
@@ -116,7 +116,7 @@ const ExecutionBody = ({
         backLabel="Executions"
         backTo="/executions"
         status={finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined}
-        title={config.name}
+        title={evaluationTitle(config)}
       >
         <HeaderMeta
           duration={results.data ? durationOf(results.data) : null}
