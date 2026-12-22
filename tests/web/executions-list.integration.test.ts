@@ -33,3 +33,26 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   await expect.poll(() => row.count()).toBe(1);
   expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);
 });
+
+test.skipIf(!dbUrl)(
+  'executions past the first page load on scroll',
+  async () => {
+    expect.assert(stack);
+    expect.assert(browser);
+    const member = await stack.createMember();
+    // The API returns 25 executions per page to the list.
+    for (let index = 0; index < 26; index += 1) {
+      await stack.createFinishedExecution(member.organizationId);
+    }
+    const page = await stack.signedInPage(browser, member.email);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(`${appOrigin}/executions?range=all`);
+    const rows = page.getByRole('link', { name: /Inventory MCP/ });
+    await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(25);
+    await rows.first().focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(26);
+    await page.context().close();
+  },
+  120_000,
+);

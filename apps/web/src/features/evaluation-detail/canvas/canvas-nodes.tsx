@@ -33,9 +33,7 @@ const Node = ({
   >
     <div className="flex w-full items-center gap-2 text-sm leading-5 font-medium">
       <span className="flex text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1 truncate" title={title}>
-        {title}
-      </span>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
       {step === undefined ? null : (
         <span className="flex size-5 items-center justify-center rounded-full bg-muted-subtle text-xs leading-4">
           {step}
@@ -82,9 +80,6 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
     title={node.id}
   >
     <Tags icon={<BracketsCurlyIcon className="size-3.5" />} kind="Requirement" tag={node.tag} />
-    {node.description === undefined ? null : (
-      <p className="w-full text-xs leading-4 text-muted-foreground">{node.description}</p>
-    )}
     {node.subtitle === undefined ? null : (
       <p className="w-full font-mono text-sm leading-5 wrap-break-word">{node.subtitle}</p>
     )}
@@ -95,9 +90,7 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
             className={`flex max-w-full min-w-0 items-center gap-1 rounded-sm bg-muted py-0.75 pr-0.75 pl-1.5 text-xs leading-4 text-muted-foreground ${isLongValue(condition.value) ? 'w-full' : ''}`}
             key={`${condition.key}\u0000${condition.operator}\u0000${condition.value}`}
           >
-            <span className="font-mono whitespace-nowrap" title={condition.key}>
-              {condition.key}
-            </span>
+            <span className="font-mono whitespace-nowrap">{condition.key}</span>
             <span className="shrink-0 whitespace-nowrap">{condition.operator}</span>
             <ConditionValue
               name={condition.key}
