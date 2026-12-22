@@ -69,6 +69,27 @@ test.skipIf(!dbUrl)('an admin adds provider keys and switches, never seeing a ke
   await page.context().close();
 });
 
+test.skipIf(!dbUrl)('a rejected key is marked, and Update key replaces it', async () => {
+  expect.assert(stack);
+  const owner = await stack.createMember();
+  const page = await openSandboxes(owner.email);
+  const dialog = page.getByRole('dialog');
+  await useButtons(page).first().click();
+  await dialog.getByLabel('API key').fill('hidden-old-key');
+  await dialog.getByRole('button', { name: 'Use E2B' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await stack.rejectKey(owner.organizationId);
+  await page.reload();
+  await page.getByText('Key rejected', { exact: true }).waitFor();
+
+  await page.getByRole('button', { name: 'Update key' }).click();
+  await dialog.getByLabel('API key').fill('hidden-new-key');
+  await dialog.getByRole('button', { name: 'Update key' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await expect.poll(() => page.getByText('Key rejected', { exact: true }).count()).toBe(0);
+  await page.context().close();
+});
+
 test.skipIf(!dbUrl)('a member sees the sandboxes as View only', async () => {
   expect.assert(stack);
   const owner = await stack.createMember();
