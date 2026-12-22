@@ -88,6 +88,7 @@ const servers = await buildServers({
     requireAdmin: builtInAuth.requireCliAdmin,
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
+  billingTab: config.BILLING_TAB === '1',
   refusedSandboxProviders: config.REFUSED_SANDBOX_PROVIDERS,
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },

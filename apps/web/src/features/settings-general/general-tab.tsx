@@ -1,4 +1,4 @@
-import { Button } from '@malmhq/design-system';
+import { Button, Input } from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
@@ -7,13 +7,12 @@ import { useCallback, useId, useState } from 'react';
 
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import {
-  OnCardFill,
+  ReadOnlyValue,
   SettingsCard,
   SettingsFieldRow,
   SettingsGroup,
   ViewOnlyChip,
 } from '#/components/settings/settings-group';
-import { FormInput } from '#/components/ui/form-input';
 import { LogoRow } from '#/features/settings-general/logo-row';
 
 const routeApi = getRouteApi('/_authenticated/settings');
@@ -25,15 +24,11 @@ const IdRow = ({ organizationId }: { organizationId: string }) => {
   return (
     <SettingsFieldRow label="Organization ID">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate rounded-lg bg-background px-3 py-2 font-mono text-sm text-muted-foreground">
-          {organizationId}
-        </span>
-        <OnCardFill>
-          <Button type="button" variant="ghost" size="sm" onClick={copy}>
-            <CopyIcon aria-hidden />
-            Copy
-          </Button>
-        </OnCardFill>
+        <ReadOnlyValue>{organizationId}</ReadOnlyValue>
+        <Button type="button" variant="surface" size="sm" onClick={copy}>
+          <CopyIcon aria-hidden />
+          Copy
+        </Button>
       </div>
     </SettingsFieldRow>
   );
@@ -57,7 +52,8 @@ const NameInputRow = ({
   return (
     <SettingsFieldRow label="Name" htmlFor={id}>
       <div className="flex flex-col gap-1.5">
-        <FormInput
+        <Input
+          variant="form"
           id={id}
           value={name}
           maxLength={120}
@@ -141,7 +137,9 @@ export const GeneralTab = () => {
         {logo}
         <div className="flex h-18 items-center gap-6 bg-muted px-5 text-sm md:h-13">
           <span className="flex-1 font-medium text-foreground">Name</span>
-          <span className="min-w-0 flex-1 truncate text-foreground">{organizationName}</span>
+          <span className="min-w-0 flex-1 truncate text-foreground max-md:text-right">
+            {organizationName}
+          </span>
         </div>
         <IdRow organizationId={organizationId} />
       </SettingsCard>

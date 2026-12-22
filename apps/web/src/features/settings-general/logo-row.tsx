@@ -1,5 +1,6 @@
 import {
   Button,
+  Input,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -13,9 +14,22 @@ import { useCallback, useRef } from 'react';
 import { z } from 'zod';
 
 import { OrganizationLogo } from '#/components/settings/organization-logo';
-import { OnCardFill, SettingsItemRow } from '#/components/settings/settings-group';
-import { FormInput } from '#/components/ui/form-input';
+import { SettingsItemRow } from '#/components/settings/settings-group';
 import { errorMessage } from '#/lib/error-message';
+
+/** Figma: 6px above the button, past its right edge, kept 12px inside a phone. */
+const UploadHint = () => (
+  <TooltipContent
+    side="top"
+    sideOffset={6}
+    align="end"
+    alignOffset={-45}
+    collisionPadding={12}
+    showArrow={false}
+  >
+    PNG or SVG, up to 2 MB
+  </TooltipContent>
+);
 
 const UploadButton = ({
   disabled,
@@ -41,7 +55,7 @@ const UploadButton = ({
   );
   return (
     <>
-      <FormInput
+      <Input
         ref={input}
         type="file"
         accept="image/png,image/svg+xml"
@@ -51,17 +65,13 @@ const UploadButton = ({
       />
       <TooltipProvider>
         <Tooltip>
-          <OnCardFill>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" disabled={disabled} onClick={open}>
-                <UploadSimpleIcon aria-hidden />
-                Upload
-              </Button>
-            </TooltipTrigger>
-          </OnCardFill>
-          <TooltipContent side="top" collisionPadding={12}>
-            PNG or SVG, up to 2 MB
-          </TooltipContent>
+          <TooltipTrigger asChild>
+            <Button variant="surface" size="sm" disabled={disabled} onClick={open}>
+              <UploadSimpleIcon aria-hidden />
+              Upload
+            </Button>
+          </TooltipTrigger>
+          <UploadHint />
         </Tooltip>
       </TooltipProvider>
     </>
