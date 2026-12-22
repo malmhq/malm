@@ -18,7 +18,7 @@ export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {
   return (
     <li>
       <Link
-        className="hover:bg-muted-subtle flex items-center gap-3 rounded-md px-2 py-3 md:h-16 md:gap-0 md:py-0"
+        className="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-muted-subtle md:h-16 md:gap-0 md:py-0"
         params={evaluationParams(evaluation.id)}
         to="/evaluations/$evaluation"
       >
@@ -31,7 +31,7 @@ export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {
           <span className="text-sm font-medium md:order-1 md:flex-1 md:p-2 md:font-normal">
             {evaluation.name}
           </span>
-          <span className="text-muted-foreground md:text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:contents md:text-sm">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground md:contents md:text-sm md:text-foreground">
             <span className="md:order-2 md:w-30 md:p-2">
               {evaluation.scenario_count}{' '}
               {evaluation.scenario_count === 1 ? 'scenario' : 'scenarios'}

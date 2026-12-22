@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 /** The centered page with the logo that every signed-out screen sits in. */
 export const AuthPage = ({ children }: { children: ReactNode }) => (
-  <main className="bg-background flex min-h-screen flex-col items-center gap-6 px-4 pt-28">
+  <main className="flex min-h-screen flex-col items-center gap-6 bg-background px-4 pt-28">
     <AuthLogo />
     {children}
   </main>
@@ -30,7 +30,7 @@ export const AuthCard = ({
   children: ReactNode;
 }) => (
   <div
-    className={`dark:bg-muted border-border rounded-container text-card-foreground flex w-full flex-col gap-6 overflow-clip border bg-white p-8 shadow-xs ${className}`}
+    className={`rounded-container flex w-full flex-col gap-6 overflow-clip border border-border bg-white p-8 text-card-foreground shadow-xs dark:bg-muted ${className}`}
   >
     <div className={`flex flex-col ${roomy ? 'gap-1.5' : 'gap-1'}`}>
       <div className="flex items-center gap-2">
@@ -38,7 +38,7 @@ export const AuthCard = ({
         <h1 className="text-2xl font-medium">{title}</h1>
       </div>
       {description === undefined ? null : (
-        <p className="text-muted-foreground text-sm">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       )}
     </div>
     {children}

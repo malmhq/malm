@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 export const FilledSelect = (
   props: Omit<ComponentProps<typeof OptionSelect>, 'size' | 'variant'>,
 ) => (
-  <div className="bg-muted text-muted-foreground rounded-md">
+  <div className="rounded-md bg-muted text-muted-foreground">
     <OptionSelect {...props} size="sm" />
   </div>
 );

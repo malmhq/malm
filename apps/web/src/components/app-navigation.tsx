@@ -33,7 +33,7 @@ const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'
     <span className="flex size-8 items-center justify-center">
       <MalmLogo variant="symbol" size={24} />
     </span>
-    <span className="text-sidebar-foreground text-sm font-medium">{organizationName}</span>
+    <span className="text-sm font-medium text-sidebar-foreground">{organizationName}</span>
   </div>
 );
 
@@ -72,9 +72,9 @@ const Account = ({ userEmail, onSignOut }: Pick<AppNavigationProps, 'userEmail' 
       <div className="flex items-center gap-2 p-2">
         <InitialsAvatar
           email={userEmail}
-          className="bg-muted text-muted-foreground text-sm! font-normal!"
+          className="bg-muted text-sm! font-normal! text-muted-foreground"
         />
-        <span className="text-sidebar-foreground min-w-0 flex-1 truncate text-sm">{userEmail}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-sidebar-foreground">{userEmail}</span>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -120,12 +120,12 @@ export const AppNavigation = (props: AppNavigationProps) => {
         <Items onNavigate={close} />
         <Account userEmail={props.userEmail} onSignOut={props.onSignOut} />
       </aside>
-      <header className="border-sidebar-border bg-background flex items-center justify-between border-b py-3 pr-2 pl-4 md:hidden">
+      <header className="flex items-center justify-between border-b border-sidebar-border bg-background py-3 pr-2 pl-4 md:hidden">
         <Brand organizationName={props.organizationName} />
         {toggleButton}
       </header>
       {isOpen ? (
-        <div className="bg-background fixed inset-0 z-50 flex flex-col md:hidden">
+        <div className="fixed inset-0 z-50 flex flex-col bg-background md:hidden">
           <div className="flex h-14 items-center justify-between pr-2 pl-4">
             <Brand organizationName={props.organizationName} />
             {toggleButton}

@@ -46,7 +46,7 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
     roomy
     title="Set up Malm with your coding agent"
   >
-    <p className="bg-muted-subtle rounded-md p-4 font-mono text-sm font-normal break-words dark:bg-transparent">
+    <p className="rounded-md bg-muted-subtle p-4 font-mono text-sm font-normal break-words dark:bg-transparent">
       {agentPrompt}
     </p>
     <div className="flex gap-2">
@@ -56,7 +56,7 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
       </Button>
     </div>
     <div className="flex items-center gap-2">
-      <p className="text-muted-foreground text-xs">Works with</p>
+      <p className="text-xs text-muted-foreground">Works with</p>
       <AgentMarks assets={worksWithAssets} />
     </div>
   </AuthCard>

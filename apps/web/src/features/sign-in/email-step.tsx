@@ -80,9 +80,9 @@ const ProviderRow = ({
   names.length === 0 ? null : (
     <>
       <div className="flex items-center gap-3">
-        <div className="bg-border h-px flex-1" />
-        <p className="text-muted-foreground text-xs">or continue with</p>
-        <div className="bg-border h-px flex-1" />
+        <div className="h-px flex-1 bg-border" />
+        <p className="text-xs text-muted-foreground">or continue with</p>
+        <div className="h-px flex-1 bg-border" />
       </div>
       <div className="grid grid-cols-2 gap-2">
         {names.map((provider) => (
@@ -93,7 +93,7 @@ const ProviderRow = ({
   );
 
 const Terms = () => (
-  <p className="text-muted-foreground text-xs">
+  <p className="text-xs text-muted-foreground">
     By continuing you agree to the <a href="https://malmhq.com/terms">Terms</a> and{' '}
     <a href="https://malmhq.com/privacy">Privacy Policy</a>.
   </p>
@@ -136,7 +136,7 @@ export const EmailStep = ({ options, heading, onEmail, onProvider }: EmailStepPr
         <EmailField />
         {options.emailCode ? null : <PasswordField />}
         {error === undefined ? null : (
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         )}

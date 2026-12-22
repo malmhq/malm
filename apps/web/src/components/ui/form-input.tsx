@@ -4,6 +4,6 @@ import type { ComponentProps } from 'react';
 export const FormInput = (props: ComponentProps<'input'>) => (
   <input
     {...props}
-    className="bg-background border-border text-foreground placeholder:text-muted-foreground h-9 w-full rounded-md border px-3 py-1 text-base"
+    className="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-base text-foreground placeholder:text-muted-foreground"
   />
 );

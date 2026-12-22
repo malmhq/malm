@@ -28,16 +28,16 @@ const Node = ({
   children: ReactNode;
 }) => (
   <div
-    className={`bg-background flex flex-col items-start gap-2 rounded-md p-4 ${className}`}
+    className={`flex flex-col items-start gap-2 rounded-md bg-background p-4 ${className}`}
     data-popover-anchor
   >
     <div className="flex w-full items-center gap-2 text-sm leading-5 font-medium">
-      <span className="text-muted-foreground flex">{icon}</span>
+      <span className="flex text-muted-foreground">{icon}</span>
       <span className="min-w-0 flex-1 truncate" title={title}>
         {title}
       </span>
       {step === undefined ? null : (
-        <span className="bg-muted-subtle flex size-5 items-center justify-center rounded-full text-xs leading-4">
+        <span className="flex size-5 items-center justify-center rounded-full bg-muted-subtle text-xs leading-4">
           {step}
         </span>
       )}
@@ -58,12 +58,12 @@ const kindIcons: Record<string, ReactNode> = {
 
 const Tags = ({ icon, kind, tag }: { icon: ReactNode; kind: string; tag?: string | undefined }) => (
   <div className="flex items-center gap-2">
-    <span className="bg-muted flex items-center gap-1 rounded-md py-0.5 pr-2 pl-1.5 text-xs leading-4 font-medium">
+    <span className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-2 pl-1.5 text-xs leading-4 font-medium">
       {icon}
       {kind}
     </span>
     {tag === undefined ? null : (
-      <span className="text-muted-foreground text-xs leading-4">{tag}</span>
+      <span className="text-xs leading-4 text-muted-foreground">{tag}</span>
     )}
   </div>
 );
@@ -83,7 +83,7 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
   >
     <Tags icon={<BracketsCurlyIcon className="size-3.5" />} kind="Requirement" tag={node.tag} />
     {node.description === undefined ? null : (
-      <p className="text-muted-foreground w-full text-xs leading-4">{node.description}</p>
+      <p className="w-full text-xs leading-4 text-muted-foreground">{node.description}</p>
     )}
     {node.subtitle === undefined ? null : (
       <p className="w-full font-mono text-sm leading-5 wrap-break-word">{node.subtitle}</p>
@@ -92,7 +92,7 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
       <div className="flex w-full flex-col items-start gap-1">
         {node.conditions.map((condition) => (
           <div
-            className={`bg-muted text-muted-foreground flex max-w-full min-w-0 items-center gap-1 rounded-sm py-0.75 pr-0.75 pl-1.5 text-xs leading-4 ${isLongValue(condition.value) ? 'w-full' : ''}`}
+            className={`flex max-w-full min-w-0 items-center gap-1 rounded-sm bg-muted py-0.75 pr-0.75 pl-1.5 text-xs leading-4 text-muted-foreground ${isLongValue(condition.value) ? 'w-full' : ''}`}
             key={`${condition.key}\u0000${condition.operator}\u0000${condition.value}`}
           >
             <span className="font-mono whitespace-nowrap" title={condition.key}>
@@ -116,7 +116,7 @@ export const ExpectationsNode = ({ scenario }: { scenario: Scenario }) => (
     <Tags icon={<SparkleIcon className="size-3.5" />} kind="Expectation" />
     {scenario.expectations?.map((expectation) => (
       <div className="flex w-full flex-col gap-2" key={expectation.id}>
-        <span className="text-muted-foreground text-xs leading-4">{expectation.id}</span>
+        <span className="text-xs leading-4 text-muted-foreground">{expectation.id}</span>
         <span className="text-sm leading-5">{expectation.text}</span>
       </div>
     ))}

@@ -28,10 +28,10 @@ export const CodeInput = ({
     },
     [onChange],
   );
-  const border = invalid ? 'border-(--destructive)' : 'border-border';
+  const border = invalid ? 'border-destructive' : 'border-border';
   const slots = SLOT_IDS.map((id, index) => (
     <div
-      className={`bg-background text-foreground flex size-9 items-center justify-center font-mono text-base shadow-xs ${border} ${slotEdge(index)}`}
+      className={`flex size-9 items-center justify-center bg-background font-mono text-base text-foreground shadow-xs ${border} ${slotEdge(index)}`}
       key={id}
     >
       {value[index]}
@@ -40,7 +40,7 @@ export const CodeInput = ({
   return (
     <div className="relative flex w-64 items-center gap-2">
       <div className="flex">{slots.slice(0, 3)}</div>
-      <div className="border-foreground w-6 flex-none border-t" />
+      <div className="w-6 flex-none border-t border-foreground" />
       <div className="flex">{slots.slice(3)}</div>
       <input
         aria-invalid={invalid}

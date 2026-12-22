@@ -59,10 +59,10 @@ const HeaderMeta = ({
   requestedAt: string | null | undefined;
 }) => (
   <>
-    {summary === null ? null : <span className="text-muted-foreground text-sm">{summary}</span>}
+    {summary === null ? null : <span className="text-sm text-muted-foreground">{summary}</span>}
     {duration === null ? null : <HeaderChip icon={<ClockIcon />}>{duration}</HeaderChip>}
     {requestedAt === null || requestedAt === undefined ? null : (
-      <span className="text-muted-foreground text-sm">{formatDate(requestedAt)}</span>
+      <span className="text-sm text-muted-foreground">{formatDate(requestedAt)}</span>
     )}
   </>
 );

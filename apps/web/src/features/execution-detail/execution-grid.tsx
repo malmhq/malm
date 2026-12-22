@@ -21,7 +21,7 @@ const CellContent = ({ cell, column }: { cell: Cell; column: Column | undefined 
       <span className="flex items-center gap-2 pl-2">
         {column === undefined ? null : <AgentIcons decorative kinds={column.kinds} />}
         <span className="text-sm">{agentName(column?.kind ?? '')}</span>
-        <span className="text-muted-foreground text-xs">{column?.model}</span>
+        <span className="text-xs text-muted-foreground">{column?.model}</span>
       </span>
     </span>
     <span className="flex items-center gap-2">
@@ -46,7 +46,7 @@ const GridCell = ({
     </div>
   ) : (
     <Link
-      className="md:hover:bg-muted-subtle flex items-center gap-2 rounded-md md:w-60 md:shrink-0 md:pl-2"
+      className="flex items-center gap-2 rounded-md md:w-60 md:shrink-0 md:pl-2 md:hover:bg-muted-subtle"
       to="/executions/$execution/trials/$trial"
       params={trialParams(executionId, cell.trialId)}
     >
@@ -56,12 +56,12 @@ const GridCell = ({
 
 const GridHeader = ({ columns }: { columns: Column[] }) => (
   <div className="max-md:hidden">
-    <div className="text-muted-foreground flex gap-1 px-2 pb-1 text-xs font-medium">
+    <div className="flex gap-1 px-2 pb-1 text-xs font-medium text-muted-foreground">
       <span className="flex-1 pl-2">Scenario</span>
       {columns.map((column) => (
         <span className="flex w-60 shrink-0 items-center gap-2 pl-2" key={column.key}>
           <AgentIcons decorative kinds={column.kinds} />
-          <span className="text-foreground text-sm font-medium">{agentName(column.kind)}</span>
+          <span className="text-sm font-medium text-foreground">{agentName(column.kind)}</span>
           <span className="font-normal">{column.model}</span>
         </span>
       ))}
@@ -98,7 +98,7 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
         <GridHeader columns={grid.columns} />
         {rows.map(({ scenario, cells }) => (
           <div
-            className="hover:bg-muted-subtle grid gap-2 rounded-md px-2 md:flex md:items-center md:gap-1"
+            className="grid gap-2 rounded-md px-2 hover:bg-muted-subtle md:flex md:items-center md:gap-1"
             key={scenario}
           >
             <span className="content-center text-sm max-md:font-medium md:h-16 md:flex-1 md:p-2">
