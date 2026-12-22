@@ -59,14 +59,21 @@ export const passedKind = (passed: number, total: number): StatusChipKind => {
 export const pendingKind = (judging: string | undefined) =>
   judging === 'running' || judging === 'capturing' ? 'running' : 'queued';
 
-const kindFor = ({
-  status,
-  verdict,
-}: Pick<ExecutionListItem, 'status' | 'verdict'>): StatusChipKind => {
-  if (verdict === null && (status === 'queued' || status === 'running')) {
-    return status;
+type Run = Pick<ExecutionListItem, 'status' | 'verdict'> & {
+  stage?: ExecutionListItem['stage'] | undefined;
+  trials_passed?: number | null;
+};
+
+const kindFor = ({ status, stage, verdict, trials_passed: passed }: Run): StatusChipKind => {
+  if (verdict === null && status === 'queued') {
+    return 'queued';
   }
-  if (verdict === 'incomplete') {
+  // Trials can be over while their grades are still to come.
+  if (verdict === null && (status === 'running' || (stage !== undefined && stage !== 'done'))) {
+    return 'running';
+  }
+  // The API says failed when any trial failed; Figma keeps the x for runs where none passed.
+  if (verdict === 'incomplete' || (verdict === 'failed' && (passed ?? 0) > 0)) {
     return 'mixed';
   }
   return verdict ?? 'unavailable';
@@ -98,6 +105,4 @@ export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 1
 };
 
 /** The chip of an execution: queued and running show a clock and a ring until there is a verdict. */
-export const ExecutionStatus = (props: Pick<ExecutionListItem, 'status' | 'verdict'>) => (
-  <StatusChip kind={kindFor(props)} />
-);
+export const ExecutionStatus = (props: Run) => <StatusChip kind={kindFor(props)} />;

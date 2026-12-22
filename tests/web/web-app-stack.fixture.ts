@@ -75,6 +75,53 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
   from.pipe(upstream);
 };
 
+type FinishedRun = Awaited<ReturnType<typeof createFinishedExecution>>;
+
+/** Moves a finished run into the state and the verdicts a test asks for. */
+const shapeRun = async (
+  admin: Parameters<typeof createFinishedExecution>[0]['admin'],
+  {
+    orgId,
+    run,
+    state,
+    passed,
+  }: {
+    orgId: string;
+    run: FinishedRun;
+    state: 'done' | 'queued' | 'running' | 'settled' | undefined;
+    passed: number | undefined;
+  },
+) => {
+  const id = sql`${run.executionId}::uuid`;
+  if (state === 'done') {
+    await admin.execute(
+      sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,status)
+        VALUES (${orgId}::uuid,${id},${run.requestId}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'completed')`,
+    );
+  }
+  if (state === 'running' || state === 'queued') {
+    await admin.execute(sql`UPDATE malm.executions SET status=${state} WHERE id=${id}`);
+    await admin.execute(sql`UPDATE malm.attempts SET status=${state} WHERE execution_id=${id}`);
+    await admin.execute(
+      sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
+    );
+  }
+  if (passed !== undefined) {
+    for (const [index, trialId] of run.trialIds.entries()) {
+      await admin.execute(sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{outcome}',
+          jsonb_build_object('manifest_sha256',checkpoint->>'sha256','trial_id',trial_id,'attempt',attempt,
+            'grade_sha256',null,'verdict',${index < passed ? 'passed' : 'failed'}::text))
+        WHERE execution_id=${id} AND trial_id=${trialId}`);
+    }
+  }
+  if (state === 'settled') {
+    await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
+    await admin.execute(
+      sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
+    );
+  }
+};
+
 /**
  * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
  * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
@@ -247,11 +294,14 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
      */
     createFinishedExecution: async (
       orgId: string,
-      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews'> & {
-        state?: 'done' | 'queued' | 'running';
+      options?: Pick<Parameters<typeof createFinishedExecution>[0], 'reviews' | 'settings'> & {
+        /** `settled`: still running, with every trial over and no results yet. */
+        state?: 'done' | 'queued' | 'running' | 'settled';
+        /** Verdicts for the trials: this many passed, the rest failed. */
+        passed?: number;
       },
     ) => {
-      const { state, ...seed } = options ?? {};
+      const { state, passed, ...seed } = options ?? {};
       const run = await createFinishedExecution({
         admin,
         controller,
@@ -260,20 +310,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
         orgId,
         ...seed,
       });
-      const id = sql`${run.executionId}::uuid`;
-      if (state === 'done') {
-        await admin.execute(
-          sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,status)
-            VALUES (${orgId}::uuid,${id},${run.requestId}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'completed')`,
-        );
-      }
-      if (state === 'running' || state === 'queued') {
-        await admin.execute(sql`UPDATE malm.executions SET status=${state} WHERE id=${id}`);
-        await admin.execute(sql`UPDATE malm.attempts SET status=${state} WHERE execution_id=${id}`);
-        await admin.execute(
-          sql`UPDATE malm.execution_states SET result_head=NULL WHERE execution_id=${id}`,
-        );
-      }
+      await shapeRun(admin, { orgId, run, state, passed });
       return run;
     },
     createInvitation,

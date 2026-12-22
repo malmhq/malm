@@ -101,7 +101,7 @@ const durationFor = (
   if (results) {
     return durationOf(results);
   }
-  return execution.status === 'running'
+  return execution.status !== 'queued' && execution.stage !== 'done'
     ? formatDuration(updatedAt - Date.parse(execution.created_at))
     : null;
 };
@@ -130,7 +130,14 @@ const ExecutionBody = ({
         action={download ? <div className="max-md:hidden">{download}</div> : undefined}
         backLabel="Executions"
         backTo="/executions"
-        status={<ExecutionStatus status={execution.status} verdict={execution.verdict ?? null} />}
+        status={
+          <ExecutionStatus
+            stage={execution.stage}
+            status={execution.status}
+            trials_passed={detail?.verdicts.passed ?? null}
+            verdict={execution.verdict ?? null}
+          />
+        }
         title={evaluationTitle(config)}
       >
         <HeaderMeta

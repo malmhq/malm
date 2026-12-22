@@ -57,7 +57,7 @@ const settledStatuses = new Set(['completed', 'failed', 'cancelled']);
 
 /**
  * A running run: each cell counts its settled trials, or says Queued while none has started. A cell
- * whose trials all settled is marked by how many completed; grades arrive when the run is done.
+ * keeps the running mark until the results are in, so a check always means passed.
  */
 export const runningGrid = (execution: Execution, trials: TrialSummary[]): Grid => {
   const { agents, scenarios } = execution.config_snapshot;
@@ -79,18 +79,11 @@ export const runningGrid = (execution: Execution, trials: TrialSummary[]): Grid 
         if (own.every((trial) => trial.status === 'queued')) {
           return { trialId, status: 'queued', text: 'Queued' };
         }
-        if (settled < own.length) {
-          return {
-            trialId,
-            status: 'running',
-            text: `${String(settled)} of ${String(own.length)}`,
-          };
-        }
-        const completed = own.filter((trial) => trial.status === 'completed').length;
+        const separator = settled < own.length ? ' of ' : '/';
         return {
           trialId,
-          status: passedKind(completed, own.length),
-          text: `${String(completed)}/${String(own.length)}`,
+          status: 'running',
+          text: `${String(settled)}${separator}${String(own.length)}`,
         };
       }),
     })),

@@ -42,11 +42,7 @@ export const EvaluationHeader = ({
   <PageHeader
     backTo="/evaluations"
     backLabel="Evaluations"
-    status={
-      lastExecution === null ? null : (
-        <ExecutionStatus status={lastExecution.status} verdict={lastExecution.verdict} />
-      )
-    }
+    status={lastExecution === null ? null : <ExecutionStatus {...lastExecution} />}
     title={evaluation.name}
   >
     <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>

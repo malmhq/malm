@@ -34,6 +34,30 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);
 });
 
+test.skipIf(!dbUrl)('a run with 4 of 6 trials passed shows the dash on every screen', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const member = await stack.createMember();
+  const run = await stack.createFinishedExecution(member.organizationId, {
+    settings: { repetitions: 3 },
+    passed: 4,
+  });
+  const page = await stack.signedInPage(browser, member.email);
+  const dash = page.getByRole('img', { name: 'Incomplete', exact: true });
+  await page.goto(`${appOrigin}/executions?range=all`);
+  await page.getByText('4/6').first().waitFor();
+  await dash.waitFor();
+  for (const path of [
+    `/executions/${run.executionId}`,
+    '/evaluations',
+    `/evaluations/${run.evaluationId}`,
+  ]) {
+    await page.goto(`${appOrigin}${path}`);
+    await dash.first().waitFor();
+    expect(await page.getByRole('img', { name: 'Failed', exact: true }).count()).toBe(0);
+  }
+});
+
 test.skipIf(!dbUrl)(
   'executions past the first page load on scroll',
   async () => {
