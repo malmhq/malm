@@ -248,9 +248,19 @@ test.skipIf(!dbUrl)('the API does not serve the app, and its own pages link to i
   }
   const members = await (await request('/members')).text();
   expect(members).toContain(`<a href="${webAppOrigin}/sign-in">`);
-  for (const page of [members, await (await request('/reset-password')).text()]) {
-    expect(page).toContain(`var appOrigin = "${webAppOrigin}";`);
-  }
+  expect(members).toContain(`var appOrigin = "${webAppOrigin}";`);
+  const old = await fetch(`${origin}/reset-password?token=sent-before`, { redirect: 'manual' });
+  expect({
+    status: old.status,
+    location: old.headers.get('location'),
+    cacheControl: old.headers.get('cache-control'),
+    referrerPolicy: old.headers.get('referrer-policy'),
+  }).toStrictEqual({
+    status: 302,
+    location: `${webAppOrigin}/reset-password?token=sent-before`,
+    cacheControl: 'no-store',
+    referrerPolicy: 'no-referrer',
+  });
 });
 
 test.skipIf(!dbUrl)('`malm login` opens the device page of the web app', async () => {

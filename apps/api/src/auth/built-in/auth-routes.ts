@@ -1,9 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { sendResetPasswordPage } from './reset-password-page.ts';
 import { sendMembersPage } from './members-page.ts';
 import type { PageSocial } from './social-page.ts';
 
-/** The built-in HTML pages are GET-only and each is pinned to one path below. */
+/** The built-in HTML page, and the old reset page's redirect, are GET-only and pinned below. */
 export const htmlPagePaths = new Set(['/reset-password', '/members']);
 
 /** Copy the client headers, replacing any forwarded address with the peer's own. */
@@ -68,11 +67,17 @@ export const builtInAuthRoutes = (
       return sendAuthResponse(reply, response);
     },
   });
-  publicApi.get(
-    '/reset-password',
-    { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendResetPasswordPage(reply, appOrigin),
-  );
+  // Links already sent name the API. A web app served by the API takes this path itself.
+  if (appOrigin) {
+    publicApi.get(
+      '/reset-password',
+      { exposeHeadRoute: false, config: { access: 'html_page' } },
+      (request, reply) =>
+        reply
+          .headers({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
+          .redirect(`${appOrigin}${request.url}`),
+    );
+  }
   publicApi.get(
     '/members',
     { exposeHeadRoute: false, config: { access: 'html_page' } },

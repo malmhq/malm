@@ -50,9 +50,10 @@ User-facing steps are in
   default.
 - **CLI login.** `malm login` uses the RFC 8628 device grant. The user approves
   the code for one organization on the web app's `/device` screen (`cli.ts`).
-- **Browser pages.** `/reset-password` and `/members` share `page-shell.ts`.
-  `/sign-in`, `/device` and `/accept-invitation` belong to the web app
-  (`apps/web`). Browser reports use the same session (`browser-session.ts`),
+- **Browser pages.** `/members` uses `page-shell.ts`. `/sign-in`, `/device`,
+  `/accept-invitation` and `/reset-password` belong to the web app (`apps/web`);
+  with `WEB_APP_ORIGIN` set, the API redirects `/reset-password` there for old links.
+  Browser reports use the same session (`browser-session.ts`),
   and send a visitor without one to the web app's `/sign-in`.
 
 ## Organization API keys
