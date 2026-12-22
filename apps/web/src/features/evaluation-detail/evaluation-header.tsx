@@ -42,11 +42,7 @@ export const EvaluationHeader = ({
   <PageHeader
     backTo="/evaluations"
     backLabel="Evaluations"
-    status={
-      lastExecution === null ? null : (
-        <ExecutionStatus status={lastExecution.status} verdict={lastExecution.verdict} />
-      )
-    }
+    status={lastExecution === null ? null : <ExecutionStatus {...lastExecution} />}
     title={evaluation.name}
   >
     <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>
@@ -54,7 +50,8 @@ export const EvaluationHeader = ({
     </HeaderChip>
     <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation)}</HeaderChip>
     <HeaderChip icon={<TreeStructureIcon />}>
-      {evaluation.config.scenarios.length} scenarios
+      {evaluation.config.scenarios.length}{' '}
+      {evaluation.config.scenarios.length === 1 ? 'scenario' : 'scenarios'}
     </HeaderChip>
     {lastExecution === null ? null : (
       <HeaderChip icon={<ClockIcon />}>

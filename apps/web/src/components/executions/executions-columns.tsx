@@ -21,6 +21,10 @@ const result = (item: Item, suffix = '') => {
   return `${item.trials_passed}/${item.trials_total}${suffix}`;
 };
 
+// Figma leaves the duration of a running row empty.
+const durationOf = (item: Item) =>
+  item.status === 'running' ? null : formatDuration(item.duration_ms);
+
 const nameOf = (item: Item) =>
   `${item.evaluation_name}${item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}`;
 
@@ -33,7 +37,7 @@ const DurationChip = ({ time }: { time: string }) => (
 
 /** Desktop row (Figma: 64px, cells 40, flex, 96, 104, 132, 168 wide). */
 export const DesktopRow = ({ item }: { item: Item }) => {
-  const time = formatDuration(item.duration_ms);
+  const time = durationOf(item);
   return (
     <Link
       to="/executions/$execution"
@@ -41,7 +45,7 @@ export const DesktopRow = ({ item }: { item: Item }) => {
       className="hidden h-16 items-center rounded-md px-2 text-sm hover:bg-muted-subtle focus-visible:bg-muted-subtle md:flex"
     >
       <span className="w-10 px-2">
-        <ExecutionStatus status={item.status} verdict={item.verdict} />
+        <ExecutionStatus {...item} />
       </span>
       <span className="min-w-0 flex-1 truncate p-2">{nameOf(item)}</span>
       <span className="w-24 p-2">{result(item)}</span>
@@ -56,14 +60,14 @@ export const DesktopRow = ({ item }: { item: Item }) => {
 
 /** Mobile row: status chip, bold name and a wrapping meta line. */
 export const MobileRow = ({ item }: { item: Item }) => {
-  const time = formatDuration(item.duration_ms);
+  const time = durationOf(item);
   return (
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
       className="flex items-center gap-3 rounded-md px-2 py-3 md:hidden"
     >
-      <ExecutionStatus status={item.status} verdict={item.verdict} />
+      <ExecutionStatus {...item} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="min-w-0 truncate text-sm font-medium">{nameOf(item)}</div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

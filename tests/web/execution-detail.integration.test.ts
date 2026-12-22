@@ -72,3 +72,17 @@ test.skipIf(!dbUrl)('a queued execution says it is queued, not running', async (
   await expect.poll(() => page.getByRole('img', { name: 'Queued' }).count()).toBe(3);
   expect(await page.getByText(/^Running:/u).count()).toBe(0);
 });
+
+test.skipIf(!dbUrl)('finished trials keep the running mark until results are in', async () => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const run = await stack.createFinishedExecution(member.organizationId, { state: 'settled' });
+  const page = await stack.signedInPage(browser, member.email);
+
+  await page.goto(`${appOrigin}/executions/${run.executionId}`);
+  const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
+  await expect.poll(() => cells.count()).toBe(2);
+  expect(await cells.first().innerText()).toContain('1/1');
+  expect(await cells.getByRole('img', { name: 'Running' }).count()).toBe(2);
+  expect(await page.getByRole('img', { name: 'Passed' }).count()).toBe(0);
+});
