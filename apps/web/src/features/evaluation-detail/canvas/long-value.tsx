@@ -4,7 +4,8 @@ import { useCallback } from 'react';
 
 import { AnchoredPopover } from '#/components/ui/anchored-popover';
 
-const shortLength = 60;
+// The longest monospace value that fits one line of the narrowest node; longer ones are truncated.
+const shortLength = 30;
 export const isLongValue = (value: string) => value.length > shortLength;
 const pill = 'bg-background text-foreground-strong rounded-value-pill px-1 font-mono';
 

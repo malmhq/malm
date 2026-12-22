@@ -87,10 +87,10 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
       <div className="flex w-full flex-col items-start gap-1">
         {node.conditions.map((condition) => (
           <div
-            className={`flex max-w-full min-w-0 items-center gap-1 rounded-sm bg-muted py-0.75 pr-0.75 pl-1.5 text-xs leading-4 text-muted-foreground ${isLongValue(condition.value) ? 'w-full' : ''}`}
+            className={`flex max-w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 rounded-sm bg-muted py-0.75 pr-0.75 pl-1.5 text-xs leading-4 text-muted-foreground ${isLongValue(condition.value) ? 'w-full' : ''}`}
             key={`${condition.key}\u0000${condition.operator}\u0000${condition.value}`}
           >
-            <span className="font-mono whitespace-nowrap">{condition.key}</span>
+            <span className="truncate font-mono">{condition.key}</span>
             <span className="shrink-0 whitespace-nowrap">{condition.operator}</span>
             <ConditionValue
               name={condition.key}

@@ -26,7 +26,7 @@ const Message = ({ text }: { text: Text }) => (
 /** A tool response in a code block. */
 const TextBlock = ({ text }: { text: Text }) => (
   <>
-    <pre className="w-full rounded-md bg-muted-subtle p-4 font-mono text-sm leading-5 wrap-anywhere whitespace-pre-wrap">
+    <pre className="w-full rounded-md bg-muted-subtle p-4 font-mono text-sm leading-5 wrap-anywhere whitespace-pre-wrap dark:bg-muted/50">
       <code>{text.value}</code>
     </pre>
     {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
@@ -90,7 +90,7 @@ const RowContent = ({
       <p className="min-w-0 flex-1 text-sm font-medium wrap-anywhere wrap-anywhere">
         {entry.title}
       </p>
-      <span className="md:hidden">{time}</span>
+      <span className="flex md:hidden">{time}</span>
     </div>
     {entry.body === undefined ? null : <Message text={entry.body} />}
     {open && entry.response !== undefined ? <TextBlock text={entry.response} /> : null}

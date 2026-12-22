@@ -62,7 +62,7 @@ const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
         </span>
       </div>
       {verdict === 'passed' || (description === null && explanation === null) ? null : (
-        <div className="flex flex-col gap-2 pl-8.5">
+        <div className="flex flex-col gap-2 md:pl-8.5">
           {description === null || (kind === 'Requirement' && verdict !== 'ungradable') ? null : (
             <Line icon={<FileTextIcon />}>{description}</Line>
           )}
