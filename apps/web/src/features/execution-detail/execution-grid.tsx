@@ -41,12 +41,12 @@ const GridCell = ({
   executionId: string;
 }) =>
   cell.trialId === undefined ? (
-    <div className="flex items-center gap-2 md:pl-2">
+    <div className="flex items-center gap-2 md:w-60 md:shrink-0 md:pl-2">
       <CellContent cell={cell} column={column} />
     </div>
   ) : (
     <Link
-      className="md:hover:bg-muted flex items-center gap-2 rounded-md md:pl-2"
+      className="md:hover:bg-muted-subtle flex items-center gap-2 rounded-md md:w-60 md:shrink-0 md:pl-2"
       to="/executions/$execution/trials/$trial"
       params={trialParams(executionId, cell.trialId)}
     >
@@ -56,13 +56,13 @@ const GridCell = ({
 
 const GridHeader = ({ columns }: { columns: Column[] }) => (
   <div className="max-md:hidden">
-    <div className="text-muted-foreground grid auto-cols-fr grid-flow-col px-2 pb-1 text-xs font-medium">
-      <span className="pl-2">Scenario</span>
+    <div className="text-muted-foreground flex gap-1 px-2 pb-1 text-xs font-medium">
+      <span className="flex-1 pl-2">Scenario</span>
       {columns.map((column) => (
-        <span className="flex items-center gap-2 pl-2" key={column.key}>
+        <span className="flex w-60 shrink-0 items-center gap-2 pl-2" key={column.key}>
           <AgentIcons decorative kinds={column.kinds} />
-          <span className="text-foreground text-sm">{agentName(column.kind)}</span>
-          {column.model}
+          <span className="text-foreground text-sm font-medium">{agentName(column.kind)}</span>
+          <span className="font-normal">{column.model}</span>
         </span>
       ))}
     </div>
@@ -94,14 +94,14 @@ export const ExecutionGrid = ({ executionId, grid }: { executionId: string; grid
           value={search}
         />
       </InputGroup>
-      <div className="flex flex-col gap-4 md:gap-1 md:overflow-x-auto">
+      <div className="flex flex-col gap-1 max-md:gap-6 md:overflow-x-auto">
         <GridHeader columns={grid.columns} />
         {rows.map(({ scenario, cells }) => (
           <div
-            className="hover:bg-muted grid gap-2 rounded-md px-2 md:auto-cols-fr md:grid-flow-col md:items-center"
+            className="hover:bg-muted-subtle grid gap-2 rounded-md px-2 md:flex md:items-center md:gap-1"
             key={scenario}
           >
-            <span className="content-center text-sm max-md:font-medium md:h-16 md:pl-2">
+            <span className="content-center text-sm max-md:font-medium md:h-16 md:flex-1 md:p-2">
               {scenario}
             </span>
             {cells.map((cell, index) => (
