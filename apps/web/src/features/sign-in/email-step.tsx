@@ -1,10 +1,10 @@
 import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
-import { GithubLogoIcon, GoogleLogoIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 import { AuthCard } from '#/components/auth/auth-page';
+import { GithubIcon, GoogleIcon } from '#/components/auth/brand-icons';
 import { formText } from '#/lib/format';
 
 interface EmailStepProps {
@@ -14,8 +14,8 @@ interface EmailStepProps {
 }
 
 const providers = {
-  google: { label: 'Google', Icon: GoogleLogoIcon },
-  github: { label: 'GitHub', Icon: GithubLogoIcon },
+  google: { label: 'Google', Icon: GoogleIcon },
+  github: { label: 'GitHub', Icon: GithubIcon },
 } as const;
 
 const ProviderButton = ({
@@ -94,6 +94,13 @@ const ProviderRow = ({
     </>
   );
 
+const Terms = () => (
+  <p className="text-muted-foreground text-xs">
+    By continuing you agree to the <a href="https://malmhq.com/terms">Terms</a> and{' '}
+    <a href="https://malmhq.com/privacy">Privacy Policy</a>.
+  </p>
+);
+
 export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -140,6 +147,7 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
         </Button>
       </form>
       <ProviderRow onProvider={chooseProvider} providers={options.providers} />
+      <Terms />
     </AuthCard>
   );
 };

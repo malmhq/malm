@@ -1,3 +1,5 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist-mono';
 @import '@malmhq/design-system/styles.css';
+
+@custom-variant dark (&:is(.dark *));
