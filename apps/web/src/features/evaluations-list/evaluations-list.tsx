@@ -6,6 +6,7 @@ import { useCallback } from 'react';
 
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { PageContainer, PageLoading } from '#/components/page-container';
+import { LoadOnScroll } from '#/components/ui/load-on-scroll';
 import { SearchInput } from '#/components/ui/search-input';
 import { EmptyState } from '#/features/evaluations-list/empty-state';
 import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
@@ -80,10 +81,8 @@ export const EvaluationsList = ({
           ))}
         </ul>
       )}
-      {evaluations.hasNextPage ? (
-        <Button disabled={evaluations.isFetchingNextPage} onClick={loadMore} variant="outline">
-          Load more
-        </Button>
+      {evaluations.hasNextPage && !evaluations.isFetchingNextPage && !evaluations.isError ? (
+        <LoadOnScroll onReach={loadMore} />
       ) : null}
     </PageContainer>
   );

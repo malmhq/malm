@@ -1,9 +1,10 @@
-import { Button, buttonVariants } from '@malmhq/design-system';
+import { buttonVariants } from '@malmhq/design-system';
 import { XIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Fragment, useCallback, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
+import { LoadOnScroll } from '#/components/ui/load-on-scroll';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { errorMessage } from '#/lib/error-message';
 import type { paths } from '#/lib/api-schema.gen';
@@ -150,7 +151,7 @@ const useExecutionsPage = ({
   );
 };
 
-/** One page of rows. "Load more" mounts the next page below, so the first request has no cursor. */
+/** One page of rows. Scrolling to the end mounts the next page below, so the first request has no cursor. */
 const ExecutionsPage = ({
   organizationId,
   evaluationId,
@@ -190,11 +191,7 @@ const ExecutionsPage = ({
           after={lastLabel}
         />
       ) : null}
-      {next !== null && !showNext ? (
-        <Button variant="outline" className="mt-4" onClick={showMore}>
-          Load more
-        </Button>
-      ) : null}
+      {next !== null && !showNext ? <LoadOnScroll onReach={showMore} /> : null}
     </>
   );
 };
