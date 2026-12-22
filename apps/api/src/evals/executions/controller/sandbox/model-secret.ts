@@ -294,7 +294,7 @@ const holdEveryOrgModelSecret = async (names: (orgId: string) => Promise<string[
 
 /**
  * Delete the provider-side copies of model keys this controller pushed: the ones whose
- * model secret is no longer active (`stillActive` says so), or all of them on start and shutdown.
+ * model secret is no longer needed (`stillNeeded` says so), or all of them on start and shutdown.
  * The next run pushes the key again, so deleting too much is safe; leaking is not, as
  * the provider caps the live secrets per project. A failed delete is reported and stays
  * held for the next pass; it never stops the others.
@@ -303,14 +303,14 @@ export const deleteHeldProviderSecrets = async ({
   config,
   providerCredentialsOf,
   report,
-  stillActive,
+  stillNeeded,
   orgModelSecretNames,
 }: {
   config: ExecutionControllerConfig;
   /** The key of the sandbox the copy was pushed to, read when the copy is deleted. */
   providerCredentialsOf: (held: HeldProviderSecret) => Promise<Record<string, string>>;
   report: (error: unknown) => Promise<void>;
-  stillActive?: (held: { orgId: string; secretId: string }) => Promise<boolean>;
+  stillNeeded?: (held: { orgId: string; secretId: string }) => Promise<boolean>;
   /** On start and shutdown: the names of every model secret of an organization this controller pushed for, in case a name's own record was lost. */
   orgModelSecretNames?: (orgId: string) => Promise<string[]>;
 }) => {
@@ -319,7 +319,7 @@ export const deleteHeldProviderSecrets = async ({
   }
   for (const [key, held] of [...heldProviderSecrets]) {
     try {
-      if (stillActive && held.secretId && (await stillActive(held))) {
+      if (stillNeeded && held.secretId && (await stillNeeded(held))) {
         continue;
       }
       providerSecretAnswerSchema.parse(

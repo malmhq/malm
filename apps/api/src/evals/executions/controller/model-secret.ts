@@ -6,6 +6,7 @@ import type { EvalAgent, modelProviderSchema } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { loadSecretCipher, readCredentialsPayload } from '../../../secrets/encryption.ts';
 import { secrets } from '../../database/tables/secrets.ts';
+import type { ExecutionControllerConfig } from './config.schema.ts';
 
 type ModelProvider = z.infer<typeof modelProviderSchema>;
 
@@ -107,18 +108,55 @@ export const controllerModelSecret = async ({
   return { provider, id: row.id, revision: row.revision, name: row.name, value };
 };
 
-/** Whether the model secret a provider copy was made from is still active in its organization. */
-export const modelSecretActive = (pool: Database, orgId: string, secretId: string) =>
-  pool.transaction(async (client) => {
+/** When this process first saw each secret disconnected, by the database clock. */
+const disconnectedSince = new Map<string, string>();
+
+/**
+ * Whether the provider copy of a model secret must stay: the secret is active, or it was
+ * disconnected and a trial claimed before that is still unreleased. A trial claimed later is
+ * refused the key, and a sandbox cannot outlive its start and lifetime timeouts, so a stuck
+ * trial holds the copy no longer than their sum.
+ * shortcut: any running trial of the organization counts, not only those of this model
+ * provider; narrow it if copies stay too long.
+ */
+export const modelKeyNeeded = async ({
+  config,
+  pool,
+  orgId,
+  secretId,
+}: {
+  config: Pick<
+    ExecutionControllerConfig,
+    'CONTROLLER_PROVIDER_START_TIMEOUT_SEC' | 'CONTROLLER_SANDBOX_TIMEOUT_SEC'
+  >;
+  pool: Database;
+  orgId: string;
+  secretId: string;
+}) => {
+  const limit =
+    config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC + config.CONTROLLER_SANDBOX_TIMEOUT_SEC;
+  return pool.transaction(async (client) => {
     await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
-    const [found] = await client
+    const [active] = await client
       .select({ id: secrets.id })
       .from(secrets)
       .where(
         and(eq(secrets.org_id, orgId), eq(secrets.id, secretId), eq(secrets.status, 'active')),
       );
-    return found !== undefined;
+    if (active) {
+      return true;
+    }
+    const since =
+      disconnectedSince.get(secretId) ??
+      String((await client.execute(sql`SELECT clock_timestamp()::text AS now`)).rows[0]?.['now']);
+    disconnectedSince.set(secretId, since);
+    const found = await client.execute(sql`SELECT 1 FROM malm.attempts
+      WHERE org_id=${orgId}::uuid AND released_at IS NULL AND claimed_at<=${since}::timestamptz
+        AND clock_timestamp()<${since}::timestamptz+make_interval(secs=>${limit})
+      LIMIT 1`);
+    return found.rows.length > 0;
   });
+};
 
 /** The names of the organization's active `model` secrets. */
 export const activeModelSecretNames = (pool: Database, orgId: string) =>
