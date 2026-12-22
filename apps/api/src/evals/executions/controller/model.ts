@@ -77,6 +77,14 @@ type ModelCredentialRequest = {
   existingOnly?: boolean;
 };
 
+/** The owner as a trial claim; an owner that is not a trial reads active secrets only. */
+const runningOwner = ({ config, owner }: ModelCredentialRequest) => {
+  const { execution_id, request_id, trial_id, attempt } = owner;
+  return execution_id && request_id && trial_id && attempt
+    ? { config, trial: { execution_id, request_id, trial_id, attempt } }
+    : undefined;
+};
+
 const rehearsalModelCredential = (config: ExecutionControllerConfig) => {
   if (!config.CONTROLLER_REHEARSAL_MODEL_URL || !config.CONTROLLER_REHEARSAL_MODEL_KEY) {
     throw new InvariantError('Rehearsal model configuration is unavailable.');
@@ -138,6 +146,7 @@ export const controllerModelCredential = async (request: ModelCredentialRequest)
         keysFile: request.config.SECRET_KEYS_FILE,
         orgId: request.owner.org_id,
         agent: request.agent,
+        running: runningOwner(request),
       });
   const nonce = modelNonce(request.owner);
   await storedModelNonce(request, nonce);

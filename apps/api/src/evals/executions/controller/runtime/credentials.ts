@@ -42,7 +42,12 @@ export const prepareRuntimeCredentials = async ({
   });
   const planLogins = await deliverPlanLogins({
     plans,
-    source: { pool, keysFile: config.SECRET_KEYS_FILE, orgId: scope.org_id },
+    source: {
+      pool,
+      keysFile: config.SECRET_KEYS_FILE,
+      orgId: scope.org_id,
+      running: { config, trial: scope },
+    },
     root: member.root,
     launchSecretValues,
   });

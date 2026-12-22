@@ -15,8 +15,9 @@ import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { stageControllerObservation } from '../observation-grading.ts';
 import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
-import { planSavedReviewer } from './reviewer-plan.ts';
+import { planSavedReviewer, savedTrialClaim } from './reviewer-plan.ts';
 import { deliveredModelKey } from '../runtime/provider-runtime.ts';
+import type { TrialClaim } from '../model-secret.ts';
 import { startProviderReview } from '../reviewers/provider.ts';
 
 /** The sealed inputs one trial is graded from. */
@@ -164,6 +165,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
     pool: run.pool,
     scope: run.scope,
     agent,
+    trial: savedTrialClaim(site),
     provider: run.sandboxProvider,
     directory: site.directory,
     sessionId: trial.grade_id,
@@ -175,6 +177,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
 export const localModelKey = async (
   run: Pick<SavedTrialSite['run'], 'runtime' | 'pool' | 'scope' | 'sandboxHeaderProxy'>,
   agent: SavedLaunch['agent'],
+  trial?: TrialClaim,
 ) => {
   if (!agent) {
     return '';
@@ -184,6 +187,7 @@ export const localModelKey = async (
     pool: run.pool,
     scope: run.scope,
     agent,
+    trial,
     delivery: evalAgentDelivery(agent, { headerProxy: run.sandboxHeaderProxy }),
   });
 };
@@ -203,7 +207,7 @@ const reviewInvocationFor = async (
   const prepared = await providerReview(site, launch.agent);
   const cleanup = prepared?.cleanup ?? noCleanup;
   try {
-    const modelKey = await localModelKey(site.run, launch.agent);
+    const modelKey = await localModelKey(site.run, launch.agent, savedTrialClaim(site));
     const review = controllerSavedReviewInvocationSchema.parse({
       ...inputs.invocation,
       protocol: 'controller_saved_judge_v1',

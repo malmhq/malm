@@ -287,7 +287,8 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
       ...replacedValue(change, current, revision),
       check_status: 'not-checked',
       checked_at: null,
-      updated_at: new Date(),
+      // A disabled row's time is the disconnect, compared with trial claims on the database clock.
+      updated_at: sql`clock_timestamp()`,
     })
     .where(
       and(eq(secrets.org_id, orgId), eq(secrets.id, id), eq(secrets.revision, current.revision)),
