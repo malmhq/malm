@@ -4,12 +4,17 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
+import { sandboxProviderKeyRejectedCause } from '@malm/eval-contracts';
 import type { providerReviewSandboxSchema } from '@malm/eval-contracts';
 import { evidenceDigest } from '../../../evidence/review/package-evidence.ts';
 import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
 import { evaluationRuntimeFile } from '../../../runtime-file.ts';
 import { acquireReviewCredentials, readPlanLoginSecrets } from '../credentials.ts';
-import { reviewBackendResultSchema } from '../review-runtime.schema.ts';
+import {
+  helperExitSchema,
+  providerRefusalSchema,
+  reviewBackendResultSchema,
+} from '../review-runtime.schema.ts';
 import type { ReviewBackendResult, ReviewExecutionInput } from '../review-runtime.schema.ts';
 import { readReviewerLogs } from '../read-reviewer-logs.ts';
 import { providerReviewDefinition } from './definition.ts';
@@ -104,6 +109,39 @@ const publishSubmissions = async (
   }
 };
 
+const refusalSteps = {
+  SANDBOX_PROVIDER_KEY_REJECTED: sandboxProviderKeyRejectedCause.next,
+  SANDBOX_PROVIDER_QUOTA_EXCEEDED:
+    'Free capacity or upgrade the sandbox provider plan, then run it again.',
+};
+
+/** The provider's refusal as the helper reported it; any other failure stays unexplained. */
+const providerRefusal = (error: unknown) => {
+  const line = helperExitSchema.safeParse(error).data?.stderr.trim().split('\n').at(-1);
+  try {
+    return providerRefusalSchema.safeParse(parseJson(line ?? '')).data;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * A refusal the helper named has stopped its sandbox, so nothing needs recovery. Any other
+ * failure may have left one running.
+ */
+const failureOutcome = (error: unknown, redact: (value: string) => string) => {
+  const refusal = providerRefusal(error);
+  return refusal
+    ? {
+        error: `${refusal.code}: ${redact(refusal.error).slice(0, 200)} ${refusalSteps[refusal.code]}`,
+      }
+    : {
+        error:
+          'The provider review failed before a result; preserve its sandbox and private scratch.',
+        retryable: false,
+      };
+};
+
 /** A transport failure leaves its redacted detail beside the scratch for a later look. */
 const transportFailure = async ({
   scratch,
@@ -126,8 +164,7 @@ const transportFailure = async ({
     output: '',
     usage: {},
     logs: [],
-    error: 'The provider review failed before a result; preserve its sandbox and private scratch.',
-    retryable: false,
+    ...failureOutcome(error, redact),
   };
 };
 

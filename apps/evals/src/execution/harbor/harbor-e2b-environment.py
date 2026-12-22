@@ -36,7 +36,7 @@ def typed_errors(error):
     if isinstance(error, AuthenticationException):
         return shared.ProviderKeyRejected('E2B rejected the sandbox key.')
     if isinstance(error, RateLimitException):
-        return shared.ProviderQuotaExceeded(f'E2B refused the request: {error}')
+        return shared.ProviderQuotaExceeded('E2B refused the request: a rate or plan limit was reached.')
     return error
 
 

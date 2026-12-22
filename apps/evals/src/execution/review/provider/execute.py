@@ -260,5 +260,8 @@ if __name__ == '__main__':
         message = str(error)
         for value in credentials.values():
             message = message.replace(value, '[redacted]')
-        print(json.dumps({'error': message[-8192:]}), file=sys.stderr)
+        # A typed provider error's code lets the controller show the user its reason.
+        code = getattr(error, 'code', None)
+        typed = {'code': code} if isinstance(code, str) else {}
+        print(json.dumps({'error': message[-8192:], **typed}), file=sys.stderr)
         sys.exit(1)

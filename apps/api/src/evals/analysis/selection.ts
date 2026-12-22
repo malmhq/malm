@@ -6,6 +6,7 @@ import {
   analysisSourceIdentity,
   controllerActionClaimSchema,
   controllerResultPageSchema,
+  sandboxProviderKeyRejectedCause,
 } from '@malm/eval-contracts';
 import type {
   analysisInventorySchema,
@@ -44,11 +45,19 @@ const knownPreparationFailureCodes = new Set([
  * Known admission/staging failures keep their stable code and actionable message on the analysis
  * row. Unknown errors use the generic preparation message so internal details stay private.
  */
+/** Controller failures whose message is fixed text the user can act on. */
+const explainedControllerHints: Readonly<Record<string, string>> = {
+  TRIAL_PLAN_SECRET_MISSING: '',
+  SANDBOX_PROVIDER_SECRET_LIMIT: '',
+  SANDBOX_PROVIDER_KEY_REJECTED: sandboxProviderKeyRejectedCause.next,
+};
+
 export const analysisPreparationMessage = (error: unknown) =>
   error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
     ? `${error.code}: ${error.message}`
-    : error instanceof ControllerOperationError && error.code === 'TRIAL_PLAN_SECRET_MISSING'
-      ? `${error.code}: ${error.message} ${error.hint ?? ''}`.trim()
+    : error instanceof ControllerOperationError &&
+        Object.hasOwn(explainedControllerHints, error.code)
+      ? `${error.code}: ${error.message} ${error.hint ?? explainedControllerHints[error.code] ?? ''}`.trim()
       : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
 
 export const analysisInventoryDigest = (
