@@ -2,11 +2,16 @@
 @import '@fontsource-variable/geist-mono';
 @import '@malmhq/design-system/styles.css';
 
-@theme {
-  --color-status-success: var(--status-success-icon);
-  --color-status-failure: var(--status-failure);
-  --color-status-warning: var(--status-warning);
-  --color-status-success-tint: color-mix(in oklab, var(--status-success-icon) 16%, transparent);
-  --color-status-failure-tint: color-mix(in oklab, var(--status-failure) 16%, transparent);
-  --color-status-warning-tint: color-mix(in oklab, var(--status-warning) 16%, transparent);
+/* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */
+@utility chip-success {
+  background-color: color-mix(in oklab, var(--status-success-icon) 16%, transparent);
+  color: var(--status-success-icon);
+}
+@utility chip-failure {
+  background-color: color-mix(in oklab, var(--status-failure) 16%, transparent);
+  color: var(--status-failure);
+}
+@utility chip-warning {
+  background-color: color-mix(in oklab, var(--status-warning) 16%, transparent);
+  color: var(--status-warning);
 }

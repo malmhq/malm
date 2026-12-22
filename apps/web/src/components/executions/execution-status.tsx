@@ -33,17 +33,17 @@ const chips = {
   passed: {
     Glyph: CheckIcon,
     label: 'Passed',
-    tone: 'bg-status-success-tint text-status-success',
+    tone: 'chip-success',
   },
   failed: {
     Glyph: XIcon,
     label: 'Failed',
-    tone: 'bg-status-failure-tint text-status-failure',
+    tone: 'chip-failure',
   },
   mixed: {
     Glyph: MinusIcon,
     label: 'Incomplete',
-    tone: 'bg-status-warning-tint text-status-warning',
+    tone: 'chip-warning',
   },
   queued: { Glyph: ClockIcon, label: 'Queued', tone: 'bg-muted text-muted-foreground' },
   running: { Glyph: CircleNotchIcon, label: 'Running', tone: 'bg-muted text-muted-foreground' },

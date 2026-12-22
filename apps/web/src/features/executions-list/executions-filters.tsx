@@ -121,7 +121,7 @@ export const ExecutionsFilters = () => {
   const empty = query === '';
 
   return (
-    <search className="max-md:flex items-center gap-2 md:contents">
+    <search className="items-center gap-2 max-md:flex md:contents">
       <form
         key={query}
         className="bg-muted-subtle flex flex-1 items-center rounded-md"
