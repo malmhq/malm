@@ -7,9 +7,10 @@ import {
   InputGroupInput,
 } from '@malmhq/design-system';
 import { useRouter } from '@tanstack/react-router';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 
+import { formText } from '#/lib/format';
 import { normalizeCode } from '#/features/device/device-code';
 import { CODE_LIFETIME_MINUTES } from '#/features/device/status-card';
 
@@ -17,10 +18,10 @@ import { CODE_LIFETIME_MINUTES } from '#/features/device/status-card';
 export const CodeCard = () => {
   const router = useRouter();
   const submit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const code = normalizeCode(String(new FormData(event.currentTarget).get('user_code') ?? ''));
-      return router.navigate({
+      const code = normalizeCode(formText(new FormData(event.currentTarget), 'user_code'));
+      void router.navigate({
         href: `/device?${new URLSearchParams({ user_code: code })}`,
       });
     },

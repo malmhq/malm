@@ -41,16 +41,18 @@ export const loadInvitation = async (
     query: { id: invitationId },
   });
   if (invitation === null) {
-    if (error?.code !== undefined && wrongRecipientCodes.has(error.code)) {
+    if (error.code !== undefined && wrongRecipientCodes.has(error.code)) {
       return { kind: 'wrong-account', email: session.user.email };
     }
-    if (error?.code === 'INVITATION_NOT_FOUND') {
+    if (error.code === 'INVITATION_NOT_FOUND') {
       return { kind: 'invalid' };
     }
-    return { kind: 'error', message: error?.message ?? 'Something went wrong. Reload the page.' };
+    return { kind: 'error', message: error.message ?? 'Something went wrong. Reload the page.' };
   }
   const { data: organizations } = await authClient.organization.list();
-  if (organizations?.some((organization) => organization.id === invitation.organizationId)) {
+  if (
+    organizations?.some((organization) => organization.id === invitation.organizationId) === true
+  ) {
     return {
       kind: 'already-member',
       organizationName: invitation.organizationName,

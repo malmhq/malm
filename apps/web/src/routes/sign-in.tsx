@@ -16,6 +16,7 @@ const SignIn = () => {
 
 export const Route = createFileRoute('/sign-in')({
   validateSearch: z.object({ redirect: z.string().optional() }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(authOptionsQuery(context.api)),
+  loader: async ({ context }) =>
+    await context.queryClient.query({ ...authOptionsQuery(context.api), staleTime: 'static' }),
   component: SignIn,
 });

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router';
 
 import { AuthPage } from '#/components/auth/auth-page';
 import { ApproveCard } from '#/features/device/approve-card';
@@ -6,6 +6,23 @@ import { CodeCard } from '#/features/device/code-card';
 import { claimDeviceCode, listOrganizations, signInHref } from '#/features/device/device-api';
 import { normalizeCode } from '#/features/device/device-code';
 import { StatusCard } from '#/features/device/status-card';
+
+const routeApi = getRouteApi('/device');
+
+const DevicePage = () => {
+  const data = routeApi.useRouteContext();
+  return (
+    <AuthPage>
+      {data.screen === 'approve' ? (
+        <ApproveCard code={data.code} email={data.email} organizations={data.organizations} />
+      ) : null}
+      {data.screen === 'enterCode' ? <CodeCard /> : null}
+      {data.screen !== 'approve' && data.screen !== 'enterCode' ? (
+        <StatusCard screen={data.screen} />
+      ) : null}
+    </AuthPage>
+  );
+};
 
 export const Route = createFileRoute('/device')({
   // The code comes from the raw query string: the router's search parser would turn "2345E678" into a number.
@@ -41,20 +58,5 @@ export const Route = createFileRoute('/device')({
     return { code, email, screen: 'approve', organizations } as const;
   },
   errorComponent: () => <StatusCard screen="failed" />,
-  component: () => <DevicePage />,
+  component: DevicePage,
 });
-
-const DevicePage = () => {
-  const data = Route.useRouteContext();
-  return (
-    <AuthPage>
-      {data.screen === 'approve' ? (
-        <ApproveCard code={data.code} email={data.email} organizations={data.organizations} />
-      ) : null}
-      {data.screen === 'enterCode' ? <CodeCard /> : null}
-      {data.screen !== 'approve' && data.screen !== 'enterCode' ? (
-        <StatusCard screen={data.screen} />
-      ) : null}
-    </AuthPage>
-  );
-};

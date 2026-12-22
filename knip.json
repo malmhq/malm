@@ -10,7 +10,7 @@
         ".github/scripts/*.ts",
         "tests/acceptance/sandbox-suite/fake-model.ts"
       ],
-      "project": ["eslint/**/*.ts", "tests/**/*.ts", "infra/**/*.ts", ".github/**/*.ts"]
+      "project": ["lint/**/*.ts", "tests/**/*.ts", "infra/**/*.ts", ".github/**/*.ts"]
     },
     "apps/api": {
       "entry": [

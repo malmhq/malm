@@ -5,8 +5,8 @@ import { controllerActionClaimSchema } from '@malm/eval-contracts';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { controllerActionWorkRowSchema } from './actions.schema.ts';
-import { scopeControllerSecrets } from '../credential-gates.ts';
 import {
+  scopeControllerSecrets,
   controllerPreparationCredentialsLive,
   type ControllerPreparationCredentialPolicy,
 } from '../credential-gates.ts';

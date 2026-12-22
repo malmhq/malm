@@ -1,4 +1,5 @@
 import { Button } from '@malmhq/design-system';
+import { Link } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
 import { AuthCard, AuthPage } from '#/components/auth/auth-page';
@@ -29,10 +30,12 @@ const Shell = ({
 
 const useSignOut = (authClient: AuthClient) => {
   const [signingOut, setSigningOut] = useState(false);
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(() => {
     setSigningOut(true);
-    await authClient.signOut();
-    window.location.reload();
+    void authClient.signOut().then(() => {
+      window.location.reload();
+      return null;
+    });
   }, [authClient]);
   return { signOut, signingOut };
 };
@@ -46,17 +49,15 @@ const WrongAccountSignOut = ({ authClient }: { authClient: AuthClient }) => {
   );
 };
 
-const Invitation = ({
-  authClient,
-  state,
-}: {
+interface InvitationProps {
   authClient: AuthClient;
   state: Extract<InvitationState, { kind: 'invitation' }>;
-}) => {
+}
+
+const useRespond = ({ authClient, state }: InvitationProps) => {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [declined, setDeclined] = useState(false);
-  const { signOut, signingOut } = useSignOut(authClient);
 
   const respond = useCallback(
     async (approve: boolean) => {
@@ -87,8 +88,19 @@ const Invitation = ({
     },
     [authClient, state],
   );
-  const accept = useCallback(() => respond(true), [respond]);
-  const decline = useCallback(() => respond(false), [respond]);
+  const accept = useCallback(() => {
+    void respond(true);
+  }, [respond]);
+  const decline = useCallback(() => {
+    void respond(false);
+  }, [respond]);
+
+  return { pending, failure, declined, accept, decline };
+};
+
+const Invitation = ({ authClient, state }: InvitationProps) => {
+  const { pending, failure, declined, accept, decline } = useRespond({ authClient, state });
+  const { signOut, signingOut } = useSignOut(authClient);
 
   if (declined) {
     return (
@@ -116,6 +128,71 @@ const Invitation = ({
   );
 };
 
+const SignedOut = ({
+  apiAddress,
+  emailCode,
+  invitationId,
+}: {
+  apiAddress: string;
+  emailCode: boolean;
+  invitationId: string;
+}) =>
+  emailCode ? (
+    <Shell title="You were invited to join an organization">
+      <p>Sign in with the email address the invitation was sent to to join.</p>
+      <Button asChild>
+        <a
+          href={`/sign-in?redirect=${encodeURIComponent(`/accept-invitation?id=${invitationId}`)}`}
+        >
+          Sign in
+        </a>
+      </Button>
+    </Shell>
+  ) : (
+    <CreateAccount apiAddress={apiAddress} invitationId={invitationId} />
+  );
+
+type Notice = Exclude<InvitationState, { kind: 'invitation' | 'signed-out' }>;
+
+const InvitationNotice = ({ authClient, state }: { authClient: AuthClient; state: Notice }) => {
+  if (state.kind === 'invalid') {
+    return (
+      <Shell title="Invitation not found">
+        <p>
+          This invitation has expired or was cancelled. Ask your organization admin for a new
+          invitation.
+        </p>
+      </Shell>
+    );
+  }
+  if (state.kind === 'error') {
+    return (
+      <Shell title="Something went wrong">
+        <p>{state.message}</p>
+      </Shell>
+    );
+  }
+  if (state.kind === 'already-member') {
+    return (
+      <Shell title="You are already a member">
+        <p>You already belong to {state.organizationName}.</p>
+        <Button asChild>
+          <Link to="/evaluations">Go to evaluations</Link>
+        </Button>
+      </Shell>
+    );
+  }
+  return (
+    <Shell title="Wrong account">
+      <p>
+        This invitation belongs to another account. You are signed in as {state.email}. Sign out and
+        sign in with the invited email address.
+      </p>
+      <WrongAccountSignOut authClient={authClient} />
+    </Shell>
+  );
+};
+
 export const AcceptInvitation = ({
   authClient,
   apiAddress,
@@ -128,57 +205,13 @@ export const AcceptInvitation = ({
   emailCode: boolean;
   state: InvitationState;
 }) => {
-  switch (state.kind) {
-    case 'signed-out':
-      return emailCode ? (
-        <Shell title="You were invited to join an organization">
-          <p>Sign in with the email address the invitation was sent to to join.</p>
-          <Button asChild>
-            <a
-              href={`/sign-in?redirect=${encodeURIComponent(`/accept-invitation?id=${state.invitationId}`)}`}
-            >
-              Sign in
-            </a>
-          </Button>
-        </Shell>
-      ) : (
-        <CreateAccount apiAddress={apiAddress} invitationId={state.invitationId} />
-      );
-    case 'invalid':
-      return (
-        <Shell title="Invitation not found">
-          <p>
-            This invitation has expired or was cancelled. Ask your organization admin for a new
-            invitation.
-          </p>
-        </Shell>
-      );
-    case 'error':
-      return (
-        <Shell title="Something went wrong">
-          <p>{state.message}</p>
-        </Shell>
-      );
-    case 'already-member':
-      return (
-        <Shell title="You are already a member">
-          <p>You already belong to {state.organizationName}.</p>
-          <Button asChild>
-            <a href="/evaluations">Go to evaluations</a>
-          </Button>
-        </Shell>
-      );
-    case 'wrong-account':
-      return (
-        <Shell title="Wrong account">
-          <p>
-            This invitation belongs to another account. You are signed in as {state.email}. Sign out
-            and sign in with the invited email address.
-          </p>
-          <WrongAccountSignOut authClient={authClient} />
-        </Shell>
-      );
-    default:
-      return <Invitation authClient={authClient} state={state} />;
+  if (state.kind === 'signed-out') {
+    return (
+      <SignedOut apiAddress={apiAddress} emailCode={emailCode} invitationId={state.invitationId} />
+    );
   }
+  if (state.kind === 'invitation') {
+    return <Invitation authClient={authClient} state={state} />;
+  }
+  return <InvitationNotice authClient={authClient} state={state} />;
 };

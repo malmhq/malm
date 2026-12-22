@@ -1,7 +1,6 @@
 import { Button, PatternBackground } from '@malmhq/design-system';
-import { Minus, Plus } from '@phosphor-icons/react';
-import { useCallback, useState } from 'react';
-import { Fragment } from 'react';
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react';
+import { useCallback, useState, Fragment } from 'react';
 import type { ReactNode } from 'react';
 
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
@@ -128,6 +127,45 @@ const TrialGraph = ({ scenario }: { scenario: Scenario }) => {
   );
 };
 
+const ZoomButtons = ({
+  zoomIndex,
+  onChange,
+}: {
+  zoomIndex: number;
+  onChange: (index: number) => void;
+}) => {
+  const zoom = zoomSteps[zoomIndex] ?? zoomSteps[2];
+  const zoomOut = useCallback(() => {
+    onChange(zoomIndex - 1);
+  }, [onChange, zoomIndex]);
+  const zoomIn = useCallback(() => {
+    onChange(zoomIndex + 1);
+  }, [onChange, zoomIndex]);
+  return (
+    <>
+      <Button
+        aria-label="Zoom out"
+        disabled={zoomIndex === 0}
+        onClick={zoomOut}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <MinusIcon />
+      </Button>
+      <span className="w-12 text-center text-xs font-medium">{zoom.percent}%</span>
+      <Button
+        aria-label="Zoom in"
+        disabled={zoomIndex === zoomSteps.length - 1}
+        onClick={zoomIn}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <PlusIcon />
+      </Button>
+    </>
+  );
+};
+
 /** The scenario as left to right nodes: its prompt, what must happen, what a reviewer checks. */
 export const ScenarioCanvas = ({
   scenario,
@@ -138,8 +176,6 @@ export const ScenarioCanvas = ({
 }) => {
   const [zoomIndex, setZoomIndex] = useState(2);
   const zoom = zoomSteps[zoomIndex] ?? zoomSteps[2];
-  const zoomOut = useCallback(() => setZoomIndex((index) => index - 1), []);
-  const zoomIn = useCallback(() => setZoomIndex((index) => index + 1), []);
   const runLevel = requirementNodes(scenario).filter((node) => node.scope === 'run');
   return (
     <div className="bg-muted-subtle relative min-h-160 flex-1 overflow-hidden rounded-md">
@@ -160,25 +196,7 @@ export const ScenarioCanvas = ({
         </div>
       </div>
       <div className="bg-background absolute bottom-3 left-3 flex items-center gap-1 rounded-md p-1">
-        <Button
-          aria-label="Zoom out"
-          disabled={zoomIndex === 0}
-          onClick={zoomOut}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <Minus />
-        </Button>
-        <span className="w-12 text-center text-xs font-medium">{zoom.percent}%</span>
-        <Button
-          aria-label="Zoom in"
-          disabled={zoomIndex === zoomSteps.length - 1}
-          onClick={zoomIn}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <Plus />
-        </Button>
+        <ZoomButtons zoomIndex={zoomIndex} onChange={setZoomIndex} />
         {controls}
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { ChatText, ListBullets, TreeStructure } from '@phosphor-icons/react';
+import { ChatTextIcon, ListBulletsIcon, TreeStructureIcon } from '@phosphor-icons/react';
 import { RouteTabs } from '#/components/route-tabs';
 
 export const TrialTabs = ({ executionId, trialId }: { executionId: string; trialId: string }) => {
@@ -12,19 +12,19 @@ export const TrialTabs = ({ executionId, trialId }: { executionId: string; trial
         params,
         exact: true,
         label: 'Overview',
-        icon: <ListBullets />,
+        icon: <ListBulletsIcon />,
       },
       {
         to: '/executions/$execution/trials/$trial/reviews',
         params,
         label: 'Reviews',
-        icon: <ChatText />,
+        icon: <ChatTextIcon />,
       },
       {
         to: '/executions/$execution/trials/$trial/trace',
         params,
         label: 'Trace',
-        icon: <TreeStructure />,
+        icon: <TreeStructureIcon />,
       },
     ] as const;
   }, [executionId, trialId]);

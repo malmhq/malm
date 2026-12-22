@@ -1,13 +1,15 @@
-import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { PageContainer } from '#/components/page-container';
 import { loadTrialData, useTrialData } from '#/features/trial-detail/trial-data';
 import { TrialHeader, TrialSwitcher } from '#/features/trial-detail/trial-header';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 
+const routeApi = getRouteApi('/_authenticated/executions/$execution/trials/$trial');
+
 const TrialLayout = () => {
-  const { execution: executionId, trial: trialId } = Route.useParams();
-  const { api, organizationId: orgId } = Route.useRouteContext();
+  const { execution: executionId, trial: trialId } = routeApi.useParams();
+  const { api, organizationId: orgId } = routeApi.useRouteContext();
   const { results } = useTrialData(api, { orgId, executionId });
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
   if (trial === undefined) {
@@ -26,8 +28,8 @@ const TrialLayout = () => {
 };
 
 export const Route = createFileRoute('/_authenticated/executions/$execution/trials/$trial')({
-  loader: ({ context, params }) =>
-    loadTrialData(context.queryClient, context.api, {
+  loader: async ({ context, params }) =>
+    await loadTrialData(context.queryClient, context.api, {
       orgId: context.organizationId,
       executionId: params.execution,
     }),

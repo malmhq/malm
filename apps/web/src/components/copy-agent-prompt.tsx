@@ -13,10 +13,13 @@ export const CopyAgentPrompt = ({
   ...props
 }: Omit<ComponentProps<typeof Button>, 'onClick'> & { icon: ReactNode; label: string }) => {
   const [copied, setCopied] = useState(false);
-  const copy = useCallback(async () => {
+  const write = useCallback(async () => {
     await navigator.clipboard.writeText(agentPrompt);
     setCopied(true);
   }, []);
+  const copy = useCallback(() => {
+    void write();
+  }, [write]);
   const text = copied ? 'Copied' : label;
   return (
     <Button {...props} onClick={copy}>

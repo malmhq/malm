@@ -38,7 +38,7 @@ const ERROR_NO_ORGANIZATION = ['ORG_NOT_SELECTED', 'ORG_MEMBERSHIP_REQUIRED'];
 
 const readJson = async (response: Response) => {
   try {
-    return await response.json();
+    return z.json().parse(await response.json());
   } catch {
     return {};
   }
@@ -135,5 +135,5 @@ export const sendDecision = async (
   });
   return response.status === HTTP_UNAUTHORIZED
     ? 'signedOut'
-    : decisionScreen(response, input.decision);
+    : await decisionScreen(response, input.decision);
 };

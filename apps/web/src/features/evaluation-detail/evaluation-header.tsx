@@ -1,4 +1,4 @@
-import { Clock, Terminal, TreeStructure } from '@phosphor-icons/react';
+import { ClockIcon, TerminalIcon, TreeStructureIcon } from '@phosphor-icons/react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { ExecutionStatus } from '#/components/executions/execution-status';
@@ -52,10 +52,14 @@ export const EvaluationHeader = ({
     <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>
       {agentKinds(evaluation).map(agentName).join(', ')}
     </HeaderChip>
-    <HeaderChip icon={<Terminal />}>{interfaceLabel(evaluation)}</HeaderChip>
-    <HeaderChip icon={<TreeStructure />}>{evaluation.config.scenarios.length} scenarios</HeaderChip>
+    <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation)}</HeaderChip>
+    <HeaderChip icon={<TreeStructureIcon />}>
+      {evaluation.config.scenarios.length} scenarios
+    </HeaderChip>
     {lastExecution === null ? null : (
-      <HeaderChip icon={<Clock />}>Last executed {formatDate(lastExecution.created_at)}</HeaderChip>
+      <HeaderChip icon={<ClockIcon />}>
+        Last executed {formatDate(lastExecution.created_at)}
+      </HeaderChip>
     )}
   </PageHeader>
 );

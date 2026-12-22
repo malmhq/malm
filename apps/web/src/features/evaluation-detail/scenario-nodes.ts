@@ -1,4 +1,7 @@
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
+import type { components } from '#/lib/api-schema.gen';
+
+type JsonValue = components['schemas']['shared_schema1'];
 
 export interface Condition {
   key: string;
@@ -21,13 +24,13 @@ type Requirement = NonNullable<Scenario['requirements']>[number];
 interface Check {
   kind: 'equals' | 'same-as';
   path: string[];
-  value?: unknown;
+  value?: JsonValue;
   requirement_id?: string;
   from?: 'arguments' | 'output';
   from_path?: string[];
 }
 
-const condition = (key: string, operator: string, value: unknown): Condition => ({
+const condition = (key: string, operator: string, value: JsonValue | undefined): Condition => ({
   key,
   operator,
   value: typeof value === 'string' ? value : JSON.stringify(value),
@@ -83,38 +86,42 @@ const describeMcp = (requirement: Extract<Requirement, { kind: 'mcp' | 'tool' }>
   };
 };
 
+const describeFile = (requirement: Extract<Requirement, { kind: 'file' }>): Description => {
+  const { expect } = requirement;
+  return {
+    tag: 'File',
+    subtitle: requirement.path,
+    conditions: [
+      ...(expect.exists === undefined ? [] : [condition('exists', 'is', expect.exists)]),
+      ...(expect.nonempty === undefined ? [] : [condition('nonempty', 'is', expect.nonempty)]),
+      ...(expect.sha256 === undefined ? [] : [condition('sha256', 'equals', expect.sha256)]),
+    ],
+  };
+};
+
 const describe = (requirement: Requirement): Description => {
-  switch (requirement.kind) {
-    case 'cli':
-      return describeCli(requirement);
-    case 'mcp':
-    case 'tool':
-      return describeMcp(requirement);
-    case 'file': {
-      const { expect } = requirement;
-      return {
-        tag: 'File',
-        subtitle: requirement.path,
-        conditions: [
-          ...(expect.exists === undefined ? [] : [condition('exists', 'is', expect.exists)]),
-          ...(expect.nonempty === undefined ? [] : [condition('nonempty', 'is', expect.nonempty)]),
-          ...(expect.sha256 === undefined ? [] : [condition('sha256', 'equals', expect.sha256)]),
-        ],
-      };
-    }
-    case 'call-limit':
-      return {
-        tag: 'Call limit',
-        conditions: [condition('interface calls', 'at most', requirement.max_calls)],
-      };
-    case 'sequence':
-      return {
-        tag: 'Sequence',
-        conditions: requirement.steps.map((id, index) => condition(`step ${index + 1}`, 'is', id)),
-      };
-    default:
-      return { tag: requirement.kind, conditions: [] };
+  if (requirement.kind === 'cli') {
+    return describeCli(requirement);
   }
+  if (requirement.kind === 'mcp' || requirement.kind === 'tool') {
+    return describeMcp(requirement);
+  }
+  if (requirement.kind === 'file') {
+    return describeFile(requirement);
+  }
+  if (requirement.kind === 'call-limit') {
+    return {
+      tag: 'Call limit',
+      conditions: [condition('interface calls', 'at most', requirement.max_calls)],
+    };
+  }
+  if (requirement.kind === 'sequence') {
+    return {
+      tag: 'Sequence',
+      conditions: requirement.steps.map((id, index) => condition(`step ${index + 1}`, 'is', id)),
+    };
+  }
+  return { tag: requirement.kind, conditions: [] };
 };
 
 /** The requirements of a scenario, with the step number a sequence requirement gives each one. */

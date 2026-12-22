@@ -6,7 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@malmhq/design-system';
-import { CornersIn, CornersOut, X } from '@phosphor-icons/react';
+import { CornersInIcon, CornersOutIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
@@ -22,7 +22,12 @@ const ScenarioSelect = ({
   value: string;
   onChange: (id: string) => void;
 }) => {
-  const change = useCallback((id: string | null) => onChange(String(id)), [onChange]);
+  const change = useCallback(
+    (id: string | null) => {
+      onChange(String(id));
+    },
+    [onChange],
+  );
   return (
     <Select onValueChange={change} value={value}>
       <SelectTrigger aria-label="Scenario" className="w-full md:w-auto" size="sm">
@@ -48,7 +53,9 @@ const ScenarioButton = ({
   selected: boolean;
   onSelect: (id: string) => void;
 }) => {
-  const select = useCallback(() => onSelect(id), [id, onSelect]);
+  const select = useCallback(() => {
+    onSelect(id);
+  }, [id, onSelect]);
   return (
     <Button
       aria-current={selected}
@@ -61,23 +68,69 @@ const ScenarioButton = ({
   );
 };
 
+interface FullscreenProps {
+  scenarios: Scenario[];
+  selected: Scenario;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+}
+
+const ScenarioFullscreen = ({ scenarios, selected, onSelect, onClose }: FullscreenProps) => {
+  const closeOnEscape = useCallback(
+    (event: KeyboardEvent<HTMLDialogElement>) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    },
+    [onClose],
+  );
+  return (
+    // Escape bubbles up from the focused controls inside this modal.
+    <dialog
+      aria-label="Scenario canvas"
+      aria-modal="true"
+      className="bg-background fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col gap-2 p-2"
+      onKeyDown={closeOnEscape}
+      open
+    >
+      <div className="flex items-center gap-2">
+        <Button
+          autoFocus
+          aria-label="Close fullscreen"
+          onClick={onClose}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <XIcon />
+        </Button>
+        <ScenarioSelect onChange={onSelect} scenarios={scenarios} value={selected.id} />
+      </div>
+      <ScenarioCanvas
+        controls={
+          <Button aria-label="Exit fullscreen" onClick={onClose} size="icon-sm" variant="ghost">
+            <CornersInIcon />
+          </Button>
+        }
+        key={selected.id}
+        scenario={selected}
+      />
+    </dialog>
+  );
+};
+
 export const ScenariosTab = ({ scenarios }: { scenarios: Scenario[] }) => {
   const [selectedId, setSelectedId] = useState(scenarios[0]?.id ?? '');
   const [fullscreen, setFullscreen] = useState(false);
-  const openFullscreen = useCallback(() => setFullscreen(true), []);
-  const closeFullscreen = useCallback(() => setFullscreen(false), []);
-  const closeOnEscape = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      setFullscreen(false);
-    }
+  const openFullscreen = useCallback(() => {
+    setFullscreen(true);
+  }, []);
+  const closeFullscreen = useCallback(() => {
+    setFullscreen(false);
   }, []);
   const selected = scenarios.find((scenario) => scenario.id === selectedId) ?? scenarios[0];
   if (selected === undefined) {
     return <p className="text-muted-foreground text-sm">This evaluation has no scenarios.</p>;
   }
-  const canvas = (controls?: React.ReactNode) => (
-    <ScenarioCanvas controls={controls} key={selected.id} scenario={selected} />
-  );
   return (
     <div className="flex flex-col gap-3 md:flex-row md:gap-6">
       <div className="md:hidden">
@@ -93,43 +146,22 @@ export const ScenariosTab = ({ scenarios }: { scenarios: Scenario[] }) => {
           />
         ))}
       </nav>
-      {canvas(
-        <Button aria-label="Fullscreen" onClick={openFullscreen} size="icon-sm" variant="ghost">
-          <CornersOut />
-        </Button>,
-      )}
+      <ScenarioCanvas
+        controls={
+          <Button aria-label="Fullscreen" onClick={openFullscreen} size="icon-sm" variant="ghost">
+            <CornersOutIcon />
+          </Button>
+        }
+        key={selected.id}
+        scenario={selected}
+      />
       {fullscreen ? (
-        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape bubbles up from the focused controls inside this modal.
-        <div
-          aria-label="Scenario canvas"
-          aria-modal="true"
-          className="bg-background fixed inset-0 z-40 flex flex-col gap-2 p-2"
-          onKeyDown={closeOnEscape}
-          role="dialog"
-        >
-          <div className="flex items-center gap-2">
-            <Button
-              autoFocus
-              aria-label="Close fullscreen"
-              onClick={closeFullscreen}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <X />
-            </Button>
-            <ScenarioSelect onChange={setSelectedId} scenarios={scenarios} value={selected.id} />
-          </div>
-          {canvas(
-            <Button
-              aria-label="Exit fullscreen"
-              onClick={closeFullscreen}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <CornersIn />
-            </Button>,
-          )}
-        </div>
+        <ScenarioFullscreen
+          onClose={closeFullscreen}
+          onSelect={setSelectedId}
+          scenarios={scenarios}
+          selected={selected}
+        />
       ) : null}
     </div>
   );

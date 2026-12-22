@@ -16,12 +16,12 @@ interface LoaderContext {
 export const loadEvaluationDetail = async (context: LoaderContext, evaluationId: string) => {
   const { organizationId } = context;
   const [evaluation, executions] = await Promise.all([
-    context.queryClient.fetchQuery(
+    context.queryClient.query(
       context.api.queryOptions('get', '/v1/orgs/{orgId}/evaluations/{evaluationId}', {
         params: { path: { orgId: organizationId, evaluationId } },
       }),
     ),
-    context.queryClient.fetchQuery(
+    context.queryClient.query(
       context.api.queryOptions('get', '/v1/orgs/{orgId}/executions', {
         params: {
           path: { orgId: organizationId },

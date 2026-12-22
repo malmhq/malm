@@ -113,8 +113,9 @@ const fixture = (race?: 'state' | 'replacement' | 'database') => {
     .setSerializerCompiler(serializerCompiler)
     .withTypeProvider<ZodTypeProvider>();
   const errors: Error[] = [];
-  api.addHook('onError', async (_request, _reply, error) => {
+  api.addHook('onError', (_request, _reply, error) => {
     errors.push(error);
+    return Promise.resolve();
   });
   const tenant = async <T>(
     _request: FastifyRequest,

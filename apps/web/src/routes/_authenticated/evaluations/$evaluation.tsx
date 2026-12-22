@@ -1,5 +1,5 @@
-import { Play, TreeStructure } from '@phosphor-icons/react';
-import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { PlayIcon, TreeStructureIcon } from '@phosphor-icons/react';
+import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { PageContainer } from '#/components/page-container';
 import { RouteTabs } from '#/components/route-tabs';
@@ -7,38 +7,42 @@ import { RouteTabs } from '#/components/route-tabs';
 import { loadEvaluationDetail } from '#/features/evaluation-detail/evaluation-data';
 import { EvaluationHeader } from '#/features/evaluation-detail/evaluation-header';
 
+const routeApi = getRouteApi('/_authenticated/evaluations/$evaluation');
+
 const tabs = (evaluation: string) =>
   [
     {
       to: '/evaluations/$evaluation',
       params: { evaluation },
       exact: true,
-      icon: <TreeStructure />,
+      icon: <TreeStructureIcon />,
       label: 'Scenarios',
     },
     {
       to: '/evaluations/$evaluation/executions',
       params: { evaluation },
-      icon: <Play />,
+      icon: <PlayIcon />,
       label: 'Executions',
     },
   ] as const;
 
+const EvaluationLayout = () => {
+  const { evaluation, lastExecution } = routeApi.useLoaderData();
+  return (
+    <PageContainer>
+      <EvaluationHeader evaluation={evaluation} lastExecution={lastExecution} />
+      <RouteTabs tabs={tabs(evaluation.id)} />
+      <Outlet />
+    </PageContainer>
+  );
+};
+
 export const Route = createFileRoute('/_authenticated/evaluations/$evaluation')({
-  loader: ({ context, params }) => loadEvaluationDetail(context, params.evaluation),
+  loader: async ({ context, params }) => await loadEvaluationDetail(context, params.evaluation),
   errorComponent: () => (
     <div className="text-muted-foreground p-8 text-sm">
       This evaluation could not be loaded. Check the link and that your organization is selected.
     </div>
   ),
-  component: () => {
-    const { evaluation, lastExecution } = Route.useLoaderData();
-    return (
-      <PageContainer>
-        <EvaluationHeader evaluation={evaluation} lastExecution={lastExecution} />
-        <RouteTabs tabs={tabs(evaluation.id)} />
-        <Outlet />
-      </PageContainer>
-    );
-  },
+  component: EvaluationLayout,
 });

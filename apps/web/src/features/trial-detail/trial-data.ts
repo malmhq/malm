@@ -22,15 +22,15 @@ type Results = components['schemas']['executionResultsResponse']['execution'];
 export type ResultTrial = Results['trials'][number];
 
 /** Route loaders call this so the components below read ready data. */
-export const loadTrialData = (
+export const loadTrialData = async (
   queryClient: QueryClient,
   api: ReturnType<typeof createApiClient>,
   params: ExecutionParams,
 ) => {
   const queries = executionQueries(api, params);
-  return Promise.all([
-    queryClient.ensureQueryData(queries.results),
-    queryClient.ensureQueryData(queries.execution),
+  return await Promise.all([
+    queryClient.query({ ...queries.results, staleTime: 'static' }),
+    queryClient.query({ ...queries.execution, staleTime: 'static' }),
   ]);
 };
 

@@ -17,8 +17,9 @@ const noParams = {};
 /** Tabs whose triggers are router links. The tab whose route the URL is on or under is selected. */
 export const RouteTabs = ({ tabs }: { tabs: readonly RouteTab[] }) => {
   const matchRoute = useMatchRoute();
-  const active = tabs.find(({ to, params = noParams, exact }) =>
-    matchRoute({ to, params, fuzzy: exact !== true }),
+  const active = tabs.find(
+    ({ to, params = noParams, exact }) =>
+      matchRoute({ to, params, fuzzy: exact !== true }) !== false,
   );
   return (
     <Tabs value={active?.label ?? null}>

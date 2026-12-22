@@ -1,8 +1,0 @@
-language js
-
-`$target.includes($value)` where {
-    register_diagnostic(
-        span = $target,
-        message = "Do not classify content with includes(). Use structured domain fields instead."
-    )
-}
