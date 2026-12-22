@@ -132,3 +132,20 @@ test('WEB_APP_ORIGIN is unset, or an https origin on a subdomain of the API pare
     ]);
   }
 });
+
+test('WEB_APP_PREVIEW_DOMAIN needs a web app origin and a host under the API parent domain', () => {
+  const issues = (values: Record<string, string>) =>
+    apiConfigSchema.safeParse({ ...base, ...values }).error?.issues.map((issue) => issue.path);
+  const app = { WEB_APP_ORIGIN: 'https://app.example.test' };
+  expect(issues({ ...app, WEB_APP_PREVIEW_DOMAIN: 'preview.example.test' })).toBeUndefined();
+  expect(issues({ WEB_APP_PREVIEW_DOMAIN: '' })).toBeUndefined();
+  for (const values of [
+    { WEB_APP_PREVIEW_DOMAIN: 'preview.example.test' },
+    { ...app, WEB_APP_PREVIEW_DOMAIN: 'example.test' },
+    { ...app, WEB_APP_PREVIEW_DOMAIN: 'preview.other.test' },
+    { ...app, WEB_APP_PREVIEW_DOMAIN: '*.example.test' },
+    { ...app, WEB_APP_PREVIEW_DOMAIN: 'https://preview.example.test' },
+  ]) {
+    expect(issues(values)).toStrictEqual([['WEB_APP_PREVIEW_DOMAIN']]);
+  }
+});

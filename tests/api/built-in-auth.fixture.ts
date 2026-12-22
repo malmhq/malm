@@ -38,6 +38,7 @@ let suiteDatabase: SuiteDatabase | undefined;
 export const baseUrl = 'http://127.0.0.1:3100';
 
 export const webAppOrigin = 'https://app.example.test';
+export const webAppPreviewDomain = 'preview.example.test';
 
 export const secret = 'built-in-auth-integration-secret-32-chars';
 
@@ -451,7 +452,7 @@ export const useBuiltInAuthServer = (
       databaseUrl: roleUrl(url, 'malm_auth'),
       secret,
       baseUrl,
-      ...(options.webApp ? { webAppOrigin } : {}),
+      ...(options.webApp ? { webAppOrigin, webAppPreviewDomain } : {}),
       ...(options.social ? { social: options.social } : {}),
       ...(options.mail ? { mail: options.mail } : {}),
     });
@@ -468,6 +469,7 @@ export const useBuiltInAuthServer = (
         ? {
             webApp: {
               origin: webAppOrigin,
+              previewDomain: webAppPreviewDomain,
               apiOrigin: baseUrl,
               verifySession: builtInAuth.verifySession,
             },

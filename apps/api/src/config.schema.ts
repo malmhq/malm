@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { sandboxProviderSchema } from '@malm/contracts';
 import { cliVersionSchema } from './cli-version.schema.ts';
 import { blankIsUnset, databasePoolSize } from './env.schema.ts';
-import { checkWebAppOrigin } from './auth/built-in/web-app-origin.ts';
+import { checkWebAppOrigin, checkWebAppPreviewDomain } from './auth/built-in/web-app-origin.ts';
 import { checkSmtp, smtpShape } from './auth/built-in/mail.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
@@ -42,6 +42,8 @@ export const apiConfigShape = z.object({
   GITHUB_CLIENT_SECRET: blankIsUnset(z.string().min(1)),
   /** Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only. */
   WEB_APP_ORIGIN: blankIsUnset(z.url()),
+  /** Optional: also trust web app previews at `https://<name>.<this domain>`. They act with the visitor's session. */
+  WEB_APP_PREVIEW_DOMAIN: blankIsUnset(z.string()),
   /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */
   ...smtpShape,
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
@@ -87,6 +89,7 @@ export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
   }
   checkSmtp(config, context);
   checkWebAppOrigin(config, context);
+  checkWebAppPreviewDomain(config, context);
   for (const provider of ['GOOGLE', 'GITHUB'] as const) {
     const id = config[`${provider}_CLIENT_ID`];
     const secret = config[`${provider}_CLIENT_SECRET`];

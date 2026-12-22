@@ -2,13 +2,26 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError } from '@malm/contracts';
 
 /** `origin` is where the web app runs: the API's own origin when the API serves it. */
-export type WebApp = { origin: string; apiOrigin: string };
+export type WebApp = { origin: string; apiOrigin: string; previewDomain?: string | undefined };
+
+/** The web app itself, or one of its previews: `https://<name>.<previewDomain>`. */
+const isWebAppOrigin = (origin: string | undefined, webApp: WebApp): origin is string => {
+  if (origin === webApp.origin) {
+    return true;
+  }
+  const name = /^https:\/\/([a-z0-9-]+)\./u.exec(origin ?? '')?.[1];
+  return (
+    webApp.previewDomain !== undefined &&
+    name !== undefined &&
+    origin === `https://${name}.${webApp.previewDomain}`
+  );
+};
 
 const corsPath = /^\/(?:v1|api\/auth)\//u;
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * CORS for the configured web app origin only, with credentials, on `/v1` and the
+ * CORS for the configured web app and its previews only, with credentials, on `/v1` and the
  * Better Auth routes. Any other origin gets no CORS header, so a browser keeps
  * the response from its page. Runs before every other hook so a preflight, which
  * carries no credential, is answered before authentication.
@@ -19,10 +32,11 @@ export const webAppCors = (publicApi: FastifyInstance, webApp: WebApp) => {
       return;
     }
     reply.header('Vary', 'Origin');
-    if (request.headers.origin !== webApp.origin) {
+    const { origin } = request.headers;
+    if (!isWebAppOrigin(origin, webApp)) {
       return;
     }
-    reply.header('Access-Control-Allow-Origin', webApp.origin);
+    reply.header('Access-Control-Allow-Origin', origin);
     reply.header('Access-Control-Allow-Credentials', 'true');
     if (request.method === 'OPTIONS' && request.headers['access-control-request-method']) {
       reply
@@ -46,7 +60,7 @@ export const requireTrustedOrigin = (
   webApp: WebApp,
 ) => {
   const checked = webApp.origin !== webApp.apiOrigin || !safeMethods.has(method);
-  if (checked && origin !== webApp.origin) {
+  if (checked && !isWebAppOrigin(origin, webApp)) {
     throw new ApiError({
       status: 403,
       code: 'ORIGIN_NOT_ALLOWED',

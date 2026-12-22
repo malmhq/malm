@@ -52,6 +52,7 @@ export type BuiltInAuthOptions = {
   baseUrl: string;
   /** Optional web app origin: trusted by Better Auth, and the session cookie is shared with its parent domain. */
   webAppOrigin?: string;
+  webAppPreviewDomain?: string | undefined;
   /**
    * Receives password-reset tokens. Only the operator CLI sets it; without it the
    * browser reset endpoint is disabled, because it would let anyone trigger mail.
@@ -134,9 +135,13 @@ const organizationPlugin = (
   });
 
 /** Trusted origins: the web app origin, when set, may sign in. The session cookie stays on the API host. */
-const webAppAuthOptions = ({ baseUrl, webAppOrigin }: BuiltInAuthOptions) => ({
+const webAppAuthOptions = ({ baseUrl, webAppOrigin, webAppPreviewDomain }: BuiltInAuthOptions) => ({
   advanced: authAdvanced,
-  trustedOrigins: [new URL(baseUrl).origin, ...(webAppOrigin ? [webAppOrigin] : [])],
+  trustedOrigins: [
+    new URL(baseUrl).origin,
+    ...(webAppOrigin ? [webAppOrigin] : []),
+    ...(webAppPreviewDomain ? [`https://*.${webAppPreviewDomain}`] : []),
+  ],
 });
 
 /**

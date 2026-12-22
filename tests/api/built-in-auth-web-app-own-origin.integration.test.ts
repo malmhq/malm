@@ -36,12 +36,10 @@ test.skipIf(!dbUrl)(
     expect(signedIn.cookies.some((cookie) => /;\s*Secure/iu.test(cookie))).toBe(false);
     const cookie = cookieHeader(signedIn.cookies);
     const page = await fetch(`${origin}/evaluations`);
-    const config = await fetch(`${origin}/config.json`);
-    expect({
-      page: page.status,
-      html: await page.text(),
-      config: await config.json(),
-    }).toStrictEqual({ page: 200, html: '<div id="root"></div>', config: {} });
+    expect({ page: page.status, html: await page.text() }).toStrictEqual({
+      page: 200,
+      html: '<div id="root"></div>',
+    });
 
     const list = await fetch(`${origin}/v1/orgs/${organization.id}/executions`, {
       headers: { cookie, origin: baseUrl },

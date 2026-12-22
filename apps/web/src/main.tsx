@@ -3,13 +3,14 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { createApiClient, loadApiAddress } from '#/lib/api-client';
+import { createApiClient } from '#/lib/api-client';
 import { createAuthClient } from '#/lib/auth-client';
 import { routeTree } from '#/routeTree.gen';
 import '#/styles/app.css';
 
 const queryClient = new QueryClient();
-const apiAddress = await loadApiAddress();
+// Set when the app is built for its own address; a self-hosted app calls the server it came from.
+const apiAddress = import.meta.env.VITE_API_ADDRESS ?? window.location.origin;
 const router = createRouter({
   routeTree,
   context: {

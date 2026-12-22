@@ -1,0 +1,19 @@
+{
+  // Malm Cloud's web app: static files only. Self-hosted servers serve the same app from the API.
+  "$schema": "https://unpkg.com/wrangler@4.173.1/config-schema.json",
+  "name": "malm-app-production",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "app.malmhq.com", "custom_domain": true },
+    {
+      "pattern": "preview.malmhq.com",
+      "custom_domain": true,
+      "enabled": false,
+      "previews_enabled": true,
+    },
+  ],
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+  "previews": {},
+}

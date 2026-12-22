@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -52,11 +52,6 @@ const selfSignedCert = (directory: string) => {
 
 const serveApp = (url: string, response: ServerResponse) => {
   const { pathname } = new URL(url, appOrigin);
-  if (pathname === '/config.json') {
-    response.setHeader('content-type', 'application/json');
-    response.end(JSON.stringify({ apiAddress: apiOrigin }));
-    return;
-  }
   const file = join(dist, pathname);
   const found = file.startsWith(dist) && existsSync(file) && pathname !== '/';
   const path = found ? file : join(dist, 'index.html');
@@ -124,15 +119,30 @@ const shapeExecution = async (
 
 /**
  * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
- * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
+ * one HTTPS listener that answers for `app.` and `api.` hosts. Run
+ * `VITE_API_ADDRESS=https://api.malm-web.test pnpm --filter @malm/web build` first.
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
+/** The API address is part of the build, so a build for another API would call that one. */
+const requireBuildForApi = () => {
+  const assets = join(dist, 'assets');
+  if (
+    !existsSync(assets) ||
+    !readdirSync(assets).some(
+      (name) =>
+        name.endsWith('.js') && readFileSync(join(assets, name), 'utf8').includes(apiOrigin),
+    )
+  ) {
+    throw new Error(
+      `Build the web app for this API first: VITE_API_ADDRESS=${apiOrigin} pnpm --filter @malm/web build`,
+    );
+  }
+};
+
 /** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
 export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
-  if (!existsSync(join(dist, 'index.html'))) {
-    throw new Error('Build the web app first: pnpm --filter @malm/web build');
-  }
+  requireBuildForApi();
   const certDirectory = mkdtempSync(join(tmpdir(), 'malm-web-cert-'));
   const database = await createSuiteDatabase('web');
   const admin = openDatabase(database.url);

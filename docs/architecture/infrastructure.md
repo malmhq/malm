@@ -2,7 +2,18 @@
 
 Malm runs as one Docker Compose project, and `malm server up` is the only way
 to run it. Malm Cloud runs this same code; its hosts and deploy pipeline live in
-a private repo.
+a private repo. The exception is its web app, which deploys from this one.
+
+## Malm Cloud's web app
+
+`apps/web/wrangler.jsonc` is a static-files Worker, built by Cloudflare from this
+repository: `main` goes to `app.malmhq.com`, any other branch to
+`<branch>.preview.malmhq.com`. Self-hosted servers keep serving the copy inside
+the API image. The builds set `VITE_API_ADDRESS`; without it the app calls the
+address it was loaded from.
+
+The API is released separately, so a web change that needs a new API field or
+route merges after the API that has it is live. Previews call the production API.
 
 ## The Compose project
 
