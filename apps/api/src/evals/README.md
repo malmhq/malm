@@ -9,6 +9,9 @@ Shared request and response schemas live in
 - `definitions/`, `inputs/`, `executions/`, `results/`, `publication/`, `analysis/`: HTTP
   adapters for each feature.
 - `execution-workers/`: the private worker service for health, metrics and enrollment.
+- `facts/`: each trial's tokens, turns, actions, duration and cost, counted by the server from the
+  verified capture and saved once in `attempts.facts`. Cost is the agent under test only, at the
+  public list prices in [`facts/prices.ts`](facts/prices.ts); null means unknown, never zero.
 
 Authentication, tenant transactions, storage, secrets and telemetry are shared across the API.
 Routes delegate to them and keep the restricted database roles, limits, cancellation and

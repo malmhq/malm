@@ -59,7 +59,7 @@ export const requeueAttempt = async (
           AND status NOT IN ('completed','failed','cancelled') FOR UPDATE) r
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`);
     await client.execute(sql`UPDATE malm.attempts SET status='queued',controller_id=NULL,claimed_at=NULL,
-      started_at=NULL,launch_intent=NULL,sandbox=NULL,may_have_started=false,failure=NULL,capture=NULL,
+      started_at=NULL,launch_intent=NULL,sandbox=NULL,may_have_started=false,failure=NULL,capture=NULL,facts=NULL,
       checkpoint=NULL,retention_state='none',updated_at=clock_timestamp()
       WHERE ${key} AND controller_id IS NOT NULL AND released_at IS NULL
         AND status NOT IN ('completed','failed','cancelled')`);
