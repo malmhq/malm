@@ -2,7 +2,8 @@ import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { PageContainer } from '#/components/page-container';
 import { loadTrialData, useTrialData } from '#/features/trial-detail/trial-data';
-import { TrialHeader, TrialSwitcher } from '#/features/trial-detail/trial-header';
+import { TrialHeader } from '#/features/trial-detail/trial-header';
+import { TrialStickyBar } from '#/features/trial-detail/trial-sticky-bar';
 import { TrialTabs } from '#/features/trial-detail/trial-tabs';
 
 const routeApi = getRouteApi('/_authenticated/executions/$execution/trials/$trial');
@@ -10,18 +11,22 @@ const routeApi = getRouteApi('/_authenticated/executions/$execution/trials/$tria
 const TrialLayout = () => {
   const { execution: executionId, trial: trialId } = routeApi.useParams();
   const { api, organizationId: orgId } = routeApi.useRouteContext();
-  const { results } = useTrialData(api, { orgId, executionId });
+  const { results, execution } = useTrialData(api, { orgId, executionId });
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
   if (trial === undefined) {
     return <p className="p-8">Trial not found.</p>;
   }
   return (
     <PageContainer>
-      <TrialHeader executionId={executionId} trial={trial} />
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <TrialTabs executionId={executionId} trialId={trialId} />
-        <TrialSwitcher executionId={executionId} trial={trial} trials={results.execution.trials} />
-      </div>
+      <TrialStickyBar executionId={executionId} trial={trial}>
+        <TrialHeader
+          executionId={executionId}
+          config={execution.config_snapshot}
+          trial={trial}
+          trials={results.execution.trials}
+        />
+      </TrialStickyBar>
+      <TrialTabs executionId={executionId} trialId={trialId} />
       <Outlet />
     </PageContainer>
   );

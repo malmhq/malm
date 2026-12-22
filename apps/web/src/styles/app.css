@@ -7,4 +7,5 @@
 
 @theme {
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --shadow-sticky: 0 4px 12px -4px oklch(0 0 0 / 6%);
 }
