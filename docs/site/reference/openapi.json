@@ -799,6 +799,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -807,7 +813,8 @@
                 "start",
                 "created_at",
                 "expires_at",
-                "last_used_at"
+                "last_used_at",
+                "created_by"
               ],
               "additionalProperties": false
             }
@@ -15469,6 +15476,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -15477,7 +15490,8 @@
                 "start",
                 "created_at",
                 "expires_at",
-                "last_used_at"
+                "last_used_at",
+                "created_by"
               ],
               "additionalProperties": false
             }
@@ -26262,7 +26276,7 @@
             "sessionCookie": []
           }
         ],
-        "x-malm-access": "organization_admin",
+        "x-malm-access": "organization",
         "parameters": [
           {
             "schema": {
