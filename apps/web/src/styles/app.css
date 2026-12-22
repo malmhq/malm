@@ -1,6 +1,13 @@
-@import 'tailwindcss';
-@import '@fontsource-variable/geist-mono';
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import '@malmhq/design-system/styles.css';
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/geist-mono';
+
+@theme {
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+}
 
 /* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */
 @utility chip-success {
