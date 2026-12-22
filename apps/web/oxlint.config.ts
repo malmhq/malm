@@ -14,8 +14,9 @@ const enumMessage = 'Use a named constant for schema enum values.';
 const schemaCall = (method: string) =>
   `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='${method}']`;
 const iconMessage = 'Use Phosphor icons (@phosphor-icons/react) for every icon.';
-const designSystemMessage =
-  'Import UI components from @malmhq/design-system; it wraps this library with the Malm styles.';
+const missingComponentHint =
+  'Missing a component or variant? Open an issue in malmhq/product-applications to add it to the design system.';
+const designSystemMessage = `Import UI components from @malmhq/design-system; it wraps this library with the Malm styles. ${missingComponentHint}`;
 // The design system's own UI dependencies: screens go through its components instead.
 const designSystemLibraries = [
   '@base-ui/react',
@@ -99,7 +100,7 @@ const restrictedSyntax = [
   },
   ...Object.entries(designSystemElements).map(([element, component]) => ({
     selector: `JSXOpeningElement > JSXIdentifier.name[name='${element}']`,
-    message: `Use ${component} from @malmhq/design-system instead of a native <${element}>.`,
+    message: `Use ${component} from @malmhq/design-system instead of a native <${element}>. ${missingComponentHint}`,
   })),
 ];
 
