@@ -14,9 +14,17 @@ import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedEvaluationsIndexRouteImport } from './routes/_authenticated/evaluations/index'
 import { Route as AuthenticatedEvaluationsEvaluationRouteImport } from './routes/_authenticated/evaluations/$evaluation'
 import { Route as AuthenticatedExecutionsIndexRouteImport } from './routes/_authenticated/executions/index'
+import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
+import { Route as AuthenticatedSettingsAiProvidersRouteImport } from './routes/_authenticated/settings/ai-providers'
+import { Route as AuthenticatedSettingsApiKeysRouteImport } from './routes/_authenticated/settings/api-keys'
+import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated/settings/billing'
+import { Route as AuthenticatedSettingsMembersRouteImport } from './routes/_authenticated/settings/members'
+import { Route as AuthenticatedSettingsSandboxesRouteImport } from './routes/_authenticated/settings/sandboxes'
+import { Route as AuthenticatedSettingsSecretsRouteImport } from './routes/_authenticated/settings/secrets'
 import { Route as AuthenticatedEvaluationsEvaluationIndexRouteImport } from './routes/_authenticated/evaluations/$evaluation/index'
 import { Route as AuthenticatedEvaluationsEvaluationExecutionsRouteImport } from './routes/_authenticated/evaluations/$evaluation/executions'
 import { Route as AuthenticatedExecutionsExecutionIndexRouteImport } from './routes/_authenticated/executions/$execution/index'
@@ -49,6 +57,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedEvaluationsIndexRoute =
   AuthenticatedEvaluationsIndexRouteImport.update({
     id: '/evaluations/',
@@ -66,6 +79,48 @@ const AuthenticatedExecutionsIndexRoute =
     id: '/executions/',
     path: '/executions/',
     getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsIndexRoute =
+  AuthenticatedSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsAiProvidersRoute =
+  AuthenticatedSettingsAiProvidersRouteImport.update({
+    id: '/ai-providers',
+    path: '/ai-providers',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsApiKeysRoute =
+  AuthenticatedSettingsApiKeysRouteImport.update({
+    id: '/api-keys',
+    path: '/api-keys',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsBillingRoute =
+  AuthenticatedSettingsBillingRouteImport.update({
+    id: '/billing',
+    path: '/billing',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsMembersRoute =
+  AuthenticatedSettingsMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsSandboxesRoute =
+  AuthenticatedSettingsSandboxesRouteImport.update({
+    id: '/sandboxes',
+    path: '/sandboxes',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsSecretsRoute =
+  AuthenticatedSettingsSecretsRouteImport.update({
+    id: '/secrets',
+    path: '/secrets',
+    getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
 const AuthenticatedEvaluationsEvaluationIndexRoute =
   AuthenticatedEvaluationsEvaluationIndexRouteImport.update({
@@ -115,9 +170,17 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
+  '/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
+  '/settings/ai-providers': typeof AuthenticatedSettingsAiProvidersRoute
+  '/settings/api-keys': typeof AuthenticatedSettingsApiKeysRoute
+  '/settings/billing': typeof AuthenticatedSettingsBillingRoute
+  '/settings/members': typeof AuthenticatedSettingsMembersRoute
+  '/settings/sandboxes': typeof AuthenticatedSettingsSandboxesRoute
+  '/settings/secrets': typeof AuthenticatedSettingsSecretsRoute
   '/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
   '/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
   '/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
@@ -131,8 +194,15 @@ export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
   '/': typeof AuthenticatedIndexRoute
+  '/settings/ai-providers': typeof AuthenticatedSettingsAiProvidersRoute
+  '/settings/api-keys': typeof AuthenticatedSettingsApiKeysRoute
+  '/settings/billing': typeof AuthenticatedSettingsBillingRoute
+  '/settings/members': typeof AuthenticatedSettingsMembersRoute
+  '/settings/sandboxes': typeof AuthenticatedSettingsSandboxesRoute
+  '/settings/secrets': typeof AuthenticatedSettingsSecretsRoute
   '/evaluations': typeof AuthenticatedEvaluationsIndexRoute
   '/executions': typeof AuthenticatedExecutionsIndexRoute
+  '/settings': typeof AuthenticatedSettingsIndexRoute
   '/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationIndexRoute
   '/executions/$execution': typeof AuthenticatedExecutionsExecutionIndexRoute
@@ -146,10 +216,18 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/device': typeof DeviceRoute
   '/sign-in': typeof SignInRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
+  '/_authenticated/settings/ai-providers': typeof AuthenticatedSettingsAiProvidersRoute
+  '/_authenticated/settings/api-keys': typeof AuthenticatedSettingsApiKeysRoute
+  '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
+  '/_authenticated/settings/members': typeof AuthenticatedSettingsMembersRoute
+  '/_authenticated/settings/sandboxes': typeof AuthenticatedSettingsSandboxesRoute
+  '/_authenticated/settings/secrets': typeof AuthenticatedSettingsSecretsRoute
   '/_authenticated/evaluations/': typeof AuthenticatedEvaluationsIndexRoute
   '/_authenticated/executions/': typeof AuthenticatedExecutionsIndexRoute
+  '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/evaluations/$evaluation/executions': typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   '/_authenticated/evaluations/$evaluation/': typeof AuthenticatedEvaluationsEvaluationIndexRoute
   '/_authenticated/executions/$execution/': typeof AuthenticatedExecutionsExecutionIndexRoute
@@ -165,9 +243,17 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/device'
     | '/sign-in'
+    | '/settings'
     | '/evaluations/$evaluation'
+    | '/settings/ai-providers'
+    | '/settings/api-keys'
+    | '/settings/billing'
+    | '/settings/members'
+    | '/settings/sandboxes'
+    | '/settings/secrets'
     | '/evaluations/'
     | '/executions/'
+    | '/settings/'
     | '/evaluations/$evaluation/executions'
     | '/evaluations/$evaluation/'
     | '/executions/$execution/'
@@ -181,8 +267,15 @@ export interface FileRouteTypes {
     | '/device'
     | '/sign-in'
     | '/'
+    | '/settings/ai-providers'
+    | '/settings/api-keys'
+    | '/settings/billing'
+    | '/settings/members'
+    | '/settings/sandboxes'
+    | '/settings/secrets'
     | '/evaluations'
     | '/executions'
+    | '/settings'
     | '/evaluations/$evaluation/executions'
     | '/evaluations/$evaluation'
     | '/executions/$execution'
@@ -195,10 +288,18 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/device'
     | '/sign-in'
+    | '/_authenticated/settings'
     | '/_authenticated/'
     | '/_authenticated/evaluations/$evaluation'
+    | '/_authenticated/settings/ai-providers'
+    | '/_authenticated/settings/api-keys'
+    | '/_authenticated/settings/billing'
+    | '/_authenticated/settings/members'
+    | '/_authenticated/settings/sandboxes'
+    | '/_authenticated/settings/secrets'
     | '/_authenticated/evaluations/'
     | '/_authenticated/executions/'
+    | '/_authenticated/settings/'
     | '/_authenticated/evaluations/$evaluation/executions'
     | '/_authenticated/evaluations/$evaluation/'
     | '/_authenticated/executions/$execution/'
@@ -252,6 +353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/evaluations/': {
       id: '/_authenticated/evaluations/'
       path: '/evaluations'
@@ -272,6 +380,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/executions/'
       preLoaderRoute: typeof AuthenticatedExecutionsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings/': {
+      id: '/_authenticated/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/ai-providers': {
+      id: '/_authenticated/settings/ai-providers'
+      path: '/ai-providers'
+      fullPath: '/settings/ai-providers'
+      preLoaderRoute: typeof AuthenticatedSettingsAiProvidersRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/api-keys': {
+      id: '/_authenticated/settings/api-keys'
+      path: '/api-keys'
+      fullPath: '/settings/api-keys'
+      preLoaderRoute: typeof AuthenticatedSettingsApiKeysRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/billing': {
+      id: '/_authenticated/settings/billing'
+      path: '/billing'
+      fullPath: '/settings/billing'
+      preLoaderRoute: typeof AuthenticatedSettingsBillingRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/members': {
+      id: '/_authenticated/settings/members'
+      path: '/members'
+      fullPath: '/settings/members'
+      preLoaderRoute: typeof AuthenticatedSettingsMembersRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/sandboxes': {
+      id: '/_authenticated/settings/sandboxes'
+      path: '/sandboxes'
+      fullPath: '/settings/sandboxes'
+      preLoaderRoute: typeof AuthenticatedSettingsSandboxesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/secrets': {
+      id: '/_authenticated/settings/secrets'
+      path: '/secrets'
+      fullPath: '/settings/secrets'
+      preLoaderRoute: typeof AuthenticatedSettingsSecretsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
     }
     '/_authenticated/evaluations/$evaluation/': {
       id: '/_authenticated/evaluations/$evaluation/'
@@ -325,6 +482,31 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedSettingsRouteChildren {
+  AuthenticatedSettingsAiProvidersRoute: typeof AuthenticatedSettingsAiProvidersRoute
+  AuthenticatedSettingsApiKeysRoute: typeof AuthenticatedSettingsApiKeysRoute
+  AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
+  AuthenticatedSettingsMembersRoute: typeof AuthenticatedSettingsMembersRoute
+  AuthenticatedSettingsSandboxesRoute: typeof AuthenticatedSettingsSandboxesRoute
+  AuthenticatedSettingsSecretsRoute: typeof AuthenticatedSettingsSecretsRoute
+  AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+}
+
+const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
+  AuthenticatedSettingsAiProvidersRoute: AuthenticatedSettingsAiProvidersRoute,
+  AuthenticatedSettingsApiKeysRoute: AuthenticatedSettingsApiKeysRoute,
+  AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
+  AuthenticatedSettingsMembersRoute: AuthenticatedSettingsMembersRoute,
+  AuthenticatedSettingsSandboxesRoute: AuthenticatedSettingsSandboxesRoute,
+  AuthenticatedSettingsSecretsRoute: AuthenticatedSettingsSecretsRoute,
+  AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+}
+
+const AuthenticatedSettingsRouteWithChildren =
+  AuthenticatedSettingsRoute._addFileChildren(
+    AuthenticatedSettingsRouteChildren,
+  )
+
 interface AuthenticatedEvaluationsEvaluationRouteChildren {
   AuthenticatedEvaluationsEvaluationExecutionsRoute: typeof AuthenticatedEvaluationsEvaluationExecutionsRoute
   AuthenticatedEvaluationsEvaluationIndexRoute: typeof AuthenticatedEvaluationsEvaluationIndexRoute
@@ -365,6 +547,7 @@ const AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedEvaluationsEvaluationRoute: typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
   AuthenticatedEvaluationsIndexRoute: typeof AuthenticatedEvaluationsIndexRoute
@@ -374,6 +557,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedEvaluationsEvaluationRoute:
     AuthenticatedEvaluationsEvaluationRouteWithChildren,
