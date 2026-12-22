@@ -39,6 +39,10 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   const row = page.getByRole('link', { name: /Inventory MCP/ });
   await expect.poll(() => row.count()).toBe(1);
   expect(await row.getAttribute('href')).toBe(`/executions/${run.executionId}`);
+  // Weeks start on Sunday: the run of Sunday 1 November is in Tuesday's week.
+  await page.clock.setFixedTime('2026-11-03T12:00:00Z');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Earlier this week' }).waitFor();
   await row.click();
   await page.waitForURL(`${appOrigin}/executions/${run.executionId}`);
   await expect.poll(() => item.getAttribute('aria-current')).toBe('page');
