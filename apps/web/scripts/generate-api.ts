@@ -19,7 +19,7 @@ const nodes = await openapiTypescript(specification, {
 const generated = `${jsonValueAlias}\n\n${astToString(nodes)}`;
 if (!isCheck) {
   writeFileSync(outputFile, generated);
-} else if (readFileSync(outputFile, 'utf8') !== generated) {
+} else if (readFileSync(outputFile, 'utf-8') !== generated) {
   console.error(
     'apps/web/src/lib/api-schema.gen.ts is stale. Run `pnpm --filter @malm/web generate:api`.',
   );

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { expect, test } from 'vitest';
-import puppeteer from 'puppeteer-core';
+import { launch } from 'puppeteer-core';
 import { ensurePdfBrowser } from '../../pdf/ensure-pdf-browser.ts';
 import { renderHtmlReport } from '../render-html-report.ts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
@@ -88,7 +88,7 @@ test('report navigation, repetitions, tooltips, themes and print work in Chrome'
     { evaluation_id: 'browser', selection: {}, executions: [execution] },
     '2026-01-01T00:02:00Z',
   );
-  const browser = await puppeteer.launch({
+  const browser = await launch({
     executablePath: await ensurePdfBrowser(),
     headless: true,
   });

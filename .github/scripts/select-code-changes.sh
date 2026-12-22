@@ -11,7 +11,7 @@ all() { printf 'backend=true\nweb=true\n'; exit 0; }
 # Fail open: an unreadable or empty diff runs everything.
 files=$(git diff --name-only --no-renames "$base...$head") || all
 [ -n "$files" ] || all
-shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.alint.*|\.prettier.*|eslint/|eslint\.config.*|knip\.json|dependency-cruiser\.config\.json|tsconfig\.base\.json|vitest\..*|\.nvmrc|\.github/(workflows|scripts)/)'
+shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.alint.*|\.prettier.*|lint/|oxlint\.config.*|knip\.json|dependency-cruiser\.config\.json|tsconfig\.base\.json|vitest\..*|\.nvmrc|\.github/(workflows|scripts)/)'
 grep -q -E "$shared" <<<"$files" && all
 web=false backend=false
 grep -q -E '^(apps/web/|apps/api/|packages/contracts/|tests/web/|tests/support/|docs/site/reference/openapi\.json$)' <<<"$(grep -v -E '\.md$' <<<"$files")" && web=true

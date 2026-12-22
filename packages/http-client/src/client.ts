@@ -1,5 +1,5 @@
 import { InvariantError } from '@malm/contracts';
-import axios from 'axios';
+import { create } from 'axios';
 import { Agent } from 'node:https';
 import type { Readable } from 'node:stream';
 
@@ -77,7 +77,7 @@ const destroyOnAbort = (body: Readable, signal: AbortSignal): void => {
 /** One origin per client; no redirects, ambient proxies, credential defaults or implicit retries. */
 export const createHttpClient = (origin: string, ca?: string, destination?: Destination) => {
   assertExplicitOrigin(origin);
-  const client = axios.create({
+  const client = create({
     adapter: 'http',
     proxy: false,
     maxRedirects: 0,

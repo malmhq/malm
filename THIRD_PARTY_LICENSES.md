@@ -534,6 +534,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @types/chai | 5.2.3 | MIT |
 | pnpm workspace | @types/debug | 4.1.13 | MIT |
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
+| pnpm workspace | @types/estree | 1.0.11 | MIT |
 | pnpm workspace | @types/estree | 1.0.9 | MIT |
 | pnpm workspace | @types/estree-jsx | 1.0.5 | MIT |
 | pnpm workspace | @types/hast | 3.0.5 | MIT |

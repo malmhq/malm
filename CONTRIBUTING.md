@@ -40,18 +40,19 @@ of calling `JSON.parse`, and selected
 checks the files changed since the merge base with `origin/main` (CI uses the
 pull request's base), so a file you touch must pass every rule, including
 violations that predate the rule. CI also runs `pnpm lint:all`, which lints every file, so an older file cannot drift past the limits. Set `LINT_BASE` to compare with another ref, or
-run `pnpm lint:eslint <path>` to check any file.
+run `pnpm lint:oxlint <path>` to check any file. Oxlint lints the whole repo: the
+backend rules live in `oxlint.config.ts`, the web app's in `apps/web/oxlint.config.ts`,
+and the project's own rules in `lint/`.
 Read Node system error codes with `errorCode(error)` and child-process exit
 statuses with `exitCode(error)` from `@malm/os-compat`.
 
 Two TypeScript versions are installed side by side. `tsc` runs TypeScript 7
 (`@typescript/native`), so typecheck and build use 7. The `typescript` package
-name points at `@typescript/typescript6`, so typescript-eslint, dependency-cruiser
+name points at `@typescript/typescript6`, so dependency-cruiser
 and editors that load the workspace TypeScript use the 6.0 API (`tsc6` runs it).
 A TypeScript 7-only error can therefore show in `pnpm check` but not in the
-editor. Don't set typescript-eslint's `tsgo` backend: it needs TypeScript 7.1.
-Drop the alias once TypeScript 7.1 is stable and typescript-eslint and
-dependency-cruiser support it (typescript-eslint#10940).
+editor. Oxlint's type-aware rules run on `oxlint-tsgolint`, which bundles its own
+TypeScript 7. Drop the alias once dependency-cruiser supports TypeScript 7.
 
 CI fails when more direct dependencies than the `MAX_BEHIND` cap in `.github/workflows/dependencies.yml` are behind a newer version published at least 3 days ago; list them locally with `pnpm outdated:check`.
 
