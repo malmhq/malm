@@ -42,7 +42,8 @@ test.skipIf(!dbUrl)('a finished execution shows its grid and downloads the resul
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download results' }).click();
   expect((await download).suggestedFilename()).toBe(`results-${run.executionId}.json`);
-  await page.goto(`${appOrigin}/executions`);
+  // The seeded run is older than the list's default past 7 days.
+  await page.goto(`${appOrigin}/executions?range=all`);
   await page.getByRole('img', { name: mark ?? '', exact: true }).waitFor();
 });
 
