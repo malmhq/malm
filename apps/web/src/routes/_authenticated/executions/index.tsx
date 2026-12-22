@@ -13,8 +13,9 @@ const ExecutionsPage = () => {
   const filters = routeApi.useSearch();
   return (
     <PageContainer>
-      <EvaluationsPageHeader />
-      <ExecutionsFilters />
+      <EvaluationsPageHeader>
+        <ExecutionsFilters />
+      </EvaluationsPageHeader>
       <ExecutionsList organizationId={organizationId} filters={filters} />
     </PageContainer>
   );

@@ -1,23 +1,13 @@
-import { Button, buttonVariants, DataTable } from '@malmhq/design-system';
+import { Button, buttonVariants } from '@malmhq/design-system';
 import { XIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
-import { AgentIcons } from '#/components/agent-icons';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
-import { ExecutionStatus } from '#/components/executions/execution-status';
 import { errorMessage } from '#/lib/error-message';
 import type { paths } from '#/lib/api-schema.gen';
-import { formatDate, formatDuration } from '#/lib/format';
-import {
-  agentKinds,
-  columns,
-  DurationChip,
-  executionParams,
-  result,
-  rowId,
-} from '#/components/executions/executions-columns';
+import { DesktopRow, MobileRow } from '#/components/executions/executions-columns';
 
 type Item = ExecutionListItem;
 
@@ -64,34 +54,6 @@ const dateGroup = (createdAt: string) => {
   return daysAgo <= sinceMonday + 7 ? 'Last week' : 'Earlier';
 };
 
-/** Mobile row: a card with the status mark and a wrapping meta line. */
-const ExecutionRow = ({ item }: { item: Item }) => {
-  const time = formatDuration(item.duration_ms);
-  return (
-    <li className="md:hidden">
-      <Link
-        to="/executions/$execution"
-        params={executionParams(item.id)}
-        className="hover:bg-muted/50 flex items-center gap-3 rounded-md p-3"
-      >
-        <ExecutionStatus status={item.status} verdict={item.verdict} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="min-w-0 truncate text-sm font-medium">
-            {item.evaluation_name}
-            {item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}
-          </div>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span>{result(item, ' passed')}</span>
-            <AgentIcons kinds={agentKinds(item)} />
-            {time === null ? null : <DurationChip time={time} />}
-            <span>{formatDate(item.created_at)}</span>
-          </div>
-        </div>
-      </Link>
-    </li>
-  );
-};
-
 const groupByDate = (items: Item[], grouped: boolean) => {
   const groups: { label: string; items: Item[] }[] = [];
   for (const item of items) {
@@ -117,7 +79,7 @@ const NoResults = ({ filters }: { filters: ExecutionFilters }) => {
     .join(' ');
   const filtered = Object.keys(filters).length > 0;
   return (
-    <div className="flex flex-col items-center gap-1 py-4">
+    <div className="flex flex-col items-center gap-1">
       <p className="flex h-14 items-center text-sm">
         {filtered
           ? `No executions match ${query === '' ? 'these filters' : `“${query}”`}.`
@@ -127,7 +89,7 @@ const NoResults = ({ filters }: { filters: ExecutionFilters }) => {
         <Link
           to="/executions"
           search={noFilters}
-          className={buttonVariants({ variant: 'secondary' })}
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
         >
           <XIcon />
           Clear filters
@@ -144,29 +106,29 @@ const ExecutionGroups = ({
   groups: { label: string; items: Item[] }[];
   after: string | undefined;
 }) => (
-  <>
+  <div className="flex flex-col gap-1">
     {groups.map(({ label, items: rows }, index) => (
-      <section key={label}>
+      <section key={label} className="flex flex-col gap-1">
         {label === '' || (index === 0 && label === after) ? null : (
-          <h2 className="text-muted-foreground px-2 pt-4 pb-1 text-xs md:px-4 md:pt-0 md:font-medium">
+          <h2
+            className={`text-muted-foreground pb-1 text-xs max-md:pt-3 max-md:pl-2 md:pl-4 md:font-medium ${index === 0 && after === undefined ? 'md:pt-1' : 'md:pt-4'}`}
+          >
             {label}
           </h2>
         )}
-        <DataTable
-          className="max-md:hidden [&_thead]:sr-only"
-          layout="columns"
-          columns={columns}
-          data={rows}
-          getRowId={rowId}
-        />
-        <ul className="flex flex-col gap-1">
-          {rows.map((item) => (
-            <ExecutionRow key={item.id} item={item} />
-          ))}
-        </ul>
+        {rows.map((item) => (
+          <Fragment key={item.id}>
+            <div className="max-md:hidden">
+              <DesktopRow item={item} />
+            </div>
+            <div className="md:hidden">
+              <MobileRow item={item} />
+            </div>
+          </Fragment>
+        ))}
       </section>
     ))}
-  </>
+  </div>
 );
 
 const useExecutionsPage = ({
