@@ -1,8 +1,9 @@
-import { CommandInput, OptionSelect } from '@malmhq/design-system';
+import { Badge, CommandInput } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 import type { z } from 'zod';
+import { FilledSelect } from '#/components/ui/filled-select';
 import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
@@ -101,28 +102,50 @@ const useFilterActions = () => {
   return { search, submit, changeRange };
 };
 
+const hints = ['agent:codex', 'scenario:login'];
+
+/** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
+const Hints = () => (
+  <span className="-ml-3 hidden items-center gap-1 pr-3 md:flex">
+    <span className="text-muted-foreground pointer-events-none text-sm">, e.g.</span>
+    {hints.map((hint) => (
+      <Badge key={hint} variant="secondary">
+        {hint}
+      </Badge>
+    ))}
+  </span>
+);
+
 export const ExecutionsFilters = () => {
   const { search, submit, changeRange } = useFilterActions();
   const query = showQuery(search);
+  const empty = query === '';
 
   return (
-    <search className="flex items-center gap-2 md:gap-3">
-      <form key={query} className="bg-muted flex-1 rounded-md" onSubmit={submit}>
-        <CommandInput
-          aria-label="Search or filter"
-          defaultValue={query}
-          name="query"
-          placeholder="Search or filter"
-          mode="search"
-          variant="plain"
-        />
+    <search className="flex items-center gap-2 md:contents">
+      <form
+        key={query}
+        className="bg-muted-subtle flex flex-1 items-center rounded-md"
+        onSubmit={submit}
+      >
+        <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>
+          <CommandInput
+            aria-label="Search or filter"
+            className={empty ? 'w-full md:w-24.5' : 'w-full'}
+            defaultValue={query}
+            name="query"
+            placeholder="Search or filter"
+            mode="search"
+            variant="plain"
+          />
+        </div>
+        {empty ? <Hints /> : null}
       </form>
-      <OptionSelect
+      <FilledSelect
         ariaLabel="Time range"
         value={rangeOf(search.created_after)}
         onValueChange={changeRange}
         options={rangeOptions}
-        variant="subtle"
       />
     </search>
   );

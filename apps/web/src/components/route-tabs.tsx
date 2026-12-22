@@ -1,4 +1,4 @@
-import { Tabs, TabsList, TabsTrigger } from '@malmhq/design-system';
+import { buttonVariants } from '@malmhq/design-system';
 import type { LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
@@ -14,7 +14,7 @@ interface RouteTab {
 
 const noParams = {};
 
-/** Tabs whose triggers are router links. The tab whose route the URL is on or under is selected. */
+/** Tabs whose triggers are router links, drawn as Figma does: a secondary button for the selected tab, a ghost button for the others. The tab whose route the URL is on or under is selected. */
 export const RouteTabs = ({ tabs }: { tabs: readonly RouteTab[] }) => {
   const matchRoute = useMatchRoute();
   const active = tabs.find(
@@ -22,15 +22,26 @@ export const RouteTabs = ({ tabs }: { tabs: readonly RouteTab[] }) => {
       matchRoute({ to, params, fuzzy: exact !== true }) !== false,
   );
   return (
-    <Tabs value={active?.label ?? null}>
-      <TabsList>
-        {tabs.map(({ to, params = noParams, label, icon }) => (
-          <TabsTrigger key={label} value={label} render={<Link params={params} to={to} />}>
+    <div className="flex items-start gap-1" role="tablist">
+      {tabs.map(({ to, params = noParams, label, icon }) => {
+        const selected = label === active?.label;
+        return (
+          <Link
+            aria-selected={selected}
+            className={buttonVariants({
+              variant: selected ? 'secondary' : 'ghost',
+              size: 'sm',
+            })}
+            key={label}
+            params={params}
+            role="tab"
+            to={to}
+          >
             {icon}
             {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
+          </Link>
+        );
+      })}
+    </div>
   );
 };

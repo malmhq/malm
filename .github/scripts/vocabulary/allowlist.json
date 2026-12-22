@@ -576,6 +576,9 @@
   "apps/web/src/features/execution-detail/grid.ts": {
     "coding-agent": 7
   },
+  "apps/web/src/routes/_authenticated/executions/$execution/trials/$trial.trace.tsx": {
+    "coding-agent": 1
+  },
   "docs/site/docs.json": {
     "coding-agent": 1
   },

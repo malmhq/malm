@@ -1,10 +1,11 @@
-import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
-import { GithubLogoIcon, GoogleLogoIcon } from '@phosphor-icons/react';
+import { Button } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 import { AuthCard } from '#/components/auth/auth-page';
+import { GithubIcon, GoogleIcon } from '#/components/auth/brand-icons';
+import { FormInput } from '#/components/ui/form-input';
 import { formText } from '#/lib/format';
 
 interface EmailStepProps {
@@ -14,8 +15,8 @@ interface EmailStepProps {
 }
 
 const providers = {
-  google: { label: 'Google', Icon: GoogleLogoIcon },
-  github: { label: 'GitHub', Icon: GithubLogoIcon },
+  google: { label: 'Google', Icon: GoogleIcon },
+  github: { label: 'GitHub', Icon: GithubIcon },
 } as const;
 
 const ProviderButton = ({
@@ -42,16 +43,14 @@ const EmailField = () => (
     <label className="text-sm font-medium" htmlFor="email">
       Email
     </label>
-    <InputGroup>
-      <InputGroupInput
-        autoComplete="username"
-        id="email"
-        name="email"
-        placeholder="you@company.com"
-        required
-        type="email"
-      />
-    </InputGroup>
+    <FormInput
+      autoComplete="username"
+      id="email"
+      name="email"
+      placeholder="you@company.com"
+      required
+      type="email"
+    />
   </div>
 );
 
@@ -60,15 +59,13 @@ const PasswordField = () => (
     <label className="text-sm font-medium" htmlFor="password">
       Password
     </label>
-    <InputGroup>
-      <InputGroupInput
-        autoComplete="current-password"
-        id="password"
-        name="password"
-        required
-        type="password"
-      />
-    </InputGroup>
+    <FormInput
+      autoComplete="current-password"
+      id="password"
+      name="password"
+      required
+      type="password"
+    />
   </div>
 );
 
@@ -93,6 +90,13 @@ const ProviderRow = ({
       </div>
     </>
   );
+
+const Terms = () => (
+  <p className="text-muted-foreground text-xs">
+    By continuing you agree to the <a href="https://malmhq.com/terms">Terms</a> and{' '}
+    <a href="https://malmhq.com/privacy">Privacy Policy</a>.
+  </p>
+);
 
 export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
   const [error, setError] = useState<string>();
@@ -140,6 +144,7 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
         </Button>
       </form>
       <ProviderRow onProvider={chooseProvider} providers={options.providers} />
+      <Terms />
     </AuthCard>
   );
 };
