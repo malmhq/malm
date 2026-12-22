@@ -1,5 +1,4 @@
 import { Button } from '@malmhq/design-system';
-import { Link } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
 import { AuthCard, AuthPage } from '#/components/auth/auth-page';
@@ -181,9 +180,6 @@ const InvitationNotice = ({ authClient, state }: { authClient: AuthClient; state
     return (
       <Shell title="You are already a member">
         <p>You already belong to {state.organizationName}.</p>
-        <Button asChild>
-          <Link to="/evaluations">Go to evaluations</Link>
-        </Button>
       </Shell>
     );
   }
