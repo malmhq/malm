@@ -5,5 +5,17 @@ export const createAuthClient = (apiAddress: string) =>
   createBetterAuthClient({
     baseURL: apiAddress,
     fetchOptions: { credentials: 'include' },
-    plugins: [organizationClient(), emailOTPClient()],
+    plugins: [
+      organizationClient({
+        schema: {
+          organization: {
+            additionalFields: {
+              domain: { type: 'string', required: false, input: false },
+              domainJoin: { type: 'boolean', required: false },
+            },
+          },
+        },
+      }),
+      emailOTPClient(),
+    ],
   });

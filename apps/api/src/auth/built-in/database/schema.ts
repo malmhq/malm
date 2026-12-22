@@ -109,6 +109,8 @@ export const organization = auth.table('organization', {
   metadata: text('metadata'),
   /** Lowercased email domain that sends new sign-ups here; null for organizations without one. */
   domain: text('domain').unique(),
+  /** Off: a new sign-up with this domain gets a private organization instead of joining. */
+  domain_join: boolean('domain_join').default(true).notNull(),
   /** Set only when a person created the organization themselves; one per person. */
   created_by_user_id: text('created_by_user_id')
     .unique()

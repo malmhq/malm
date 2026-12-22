@@ -330,6 +330,10 @@ export const startWebAppStack = async ({
     ],
     createMember,
     addMember,
+    /** Gives the organization a company domain, as the sign-up rule does. */
+    setDomain: async (orgId: string, domain: string) => {
+      await admin.execute(sql`UPDATE auth.organization SET domain=${domain} WHERE id=${orgId}`);
+    },
     /** The API without the HTTPS listener, for a caller with a bearer credential. */
     apiAddress: `http://127.0.0.1:${String(apiPort)}`,
     /** Every stored secret and pending sign-in row, as the database holds it. */

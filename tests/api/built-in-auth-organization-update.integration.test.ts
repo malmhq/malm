@@ -13,7 +13,7 @@ import {
 useBuiltInAuthServer();
 
 test.skipIf(!dbUrl)(
-  'owners and admins change the organization name, nothing else, and members cannot',
+  'owners and admins change the name and company email joining, nothing else, and members cannot',
   async () => {
     const { db, builtInAuth } = fixture();
     const owner = await signUp('rename-owner');
@@ -47,6 +47,9 @@ test.skipIf(!dbUrl)(
       owner: await update(owner.token, { name: 'By owner' }),
       admin: await update(admin.token, { name: 'By admin' }),
       member: await update(member.token, { name: 'By member' }),
+      joinByAdmin: await update(admin.token, { domainJoin: false }),
+      joinByMember: await update(member.token, { domainJoin: true }),
+      domain: await update(owner.token, { domain: 'taken-over.test' }),
       empty: await update(owner.token, { name: '   ' }),
       long: await update(owner.token, { name: 'a'.repeat(121) }),
       slug: await update(owner.token, { slug: 'taken-over' }),
@@ -56,6 +59,9 @@ test.skipIf(!dbUrl)(
       owner: 200,
       admin: 200,
       member: 403,
+      joinByAdmin: 200,
+      joinByMember: 403,
+      domain: 400,
       empty: 400,
       long: 400,
       slug: 400,
@@ -63,10 +69,17 @@ test.skipIf(!dbUrl)(
       metadata: 400,
     });
     const stored = await db.execute(
-      sql`SELECT name, slug, logo, metadata FROM auth.organization WHERE id = ${organization.id}`,
+      sql`SELECT name, slug, logo, metadata, domain, domain_join FROM auth.organization WHERE id = ${organization.id}`,
     );
     expect(stored.rows).toStrictEqual([
-      { name: 'By admin', slug: `rename-${suffix}`, logo: null, metadata: null },
+      {
+        name: 'By admin',
+        slug: `rename-${suffix}`,
+        logo: null,
+        metadata: null,
+        domain: null,
+        domain_join: false,
+      },
     ]);
   },
 );

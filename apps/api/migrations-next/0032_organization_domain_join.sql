@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."organization" ADD COLUMN "domain_join" boolean DEFAULT true NOT NULL;
