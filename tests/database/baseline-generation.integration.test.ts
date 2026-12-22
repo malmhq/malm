@@ -137,6 +137,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace(/CREATE POLICY "connections_controller_refresh" [^\n]*\n/u, '')
           .replaceAll("current_setting('malm.org_id', true)", "current_setting('malm.org_id')")
           .replace('\t"capacity_wait" jsonb,\n', '')
+          // Migration 0031 adds attempts.facts.
+          .replace('\t"facts" jsonb,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(
