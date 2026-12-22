@@ -1,10 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 /**
  * Latest verified saved grade for one attempt at or below the current action
  * revision. Callers alias the attempt as `a`; the grade is exposed as `g`.
  */
-export const latestSavedGrade = (actionRevision: number) => sql`
+export const latestSavedGrade = (actionRevision: number | SQL) => sql`
   LEFT JOIN LATERAL (
     SELECT outcome,checkpoint
     FROM malm.trial_actions saved

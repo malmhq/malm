@@ -25,7 +25,8 @@ type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
 const stageNames = ['trials', 'review', 'analysis'] as const;
 const ended = new Set(['completed', 'failed', 'cancelled', 'not_run']);
-const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
+/** Execution statuses that no longer change, so the verdict is final. */
+export const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
 /** The latest analysis per reviewer, read with one query. */
 const readAnalyses = async (client: Transaction, org: string, execution: string) =>

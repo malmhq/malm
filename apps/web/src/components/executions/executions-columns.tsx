@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@malmhq/design-system';
 import { ClockIcon } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 
@@ -21,18 +22,29 @@ const result = (item: Item, suffix = '') => {
   return `${item.trials_passed}/${item.trials_total}${suffix}`;
 };
 
-// Figma leaves the duration of a running row empty.
-const durationOf = (item: Item) =>
-  item.status === 'running' ? null : formatDuration(item.duration_ms);
+// Figma leaves the duration of queued and running rows empty.
+const durationOf = ({ status, p50_duration_ms: p50 }: Item) =>
+  status === 'queued' || status === 'running' || p50 === null || p50 === undefined
+    ? null
+    : formatDuration(p50);
 
 const nameOf = (item: Item) =>
   `${item.evaluation_name}${item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}`;
 
 const DurationChip = ({ time }: { time: string }) => (
-  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
-    <ClockIcon aria-hidden className="size-3.5" />
-    {time}
-  </span>
+  <TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
+          <ClockIcon aria-hidden className="size-3.5" />
+          {time}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={0} showArrow={false}>
+        p50 time per scenario
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
 );
 
 /** Desktop row (Figma: 64px, cells 40, flex, 96, 104, 132, 168 wide). */

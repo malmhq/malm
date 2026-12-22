@@ -56,3 +56,24 @@ test.skipIf(!dbUrl)('search tokens and the time range narrow the executions list
   await page.getByRole('option', { name: 'All time' }).click();
   await expect.poll(() => row.count()).toBe(1);
 });
+
+test.skipIf(!dbUrl)('passRate narrows the list and the chip names the p50 time', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const member = await stack.createMember();
+  await stack.createFinishedExecution(member.organizationId, { passed: 1 });
+  const page = await stack.signedInPage(browser, member.email);
+  await page.goto(`${appOrigin}/executions?range=all`);
+  const row = page.getByRole('link', { name: /Inventory MCP/ });
+  await row.getByText('1m 54s').first().hover();
+  await page.getByRole('tooltip', { name: 'p50 time per scenario' }).waitFor();
+
+  const search = page.getByPlaceholder(/Search or filter/);
+  await search.fill('passRate:<0.5');
+  await search.press('Enter');
+  await page.getByText('No executions match “passRate:<0.5”.').waitFor();
+  expect(new URL(page.url()).searchParams.get('passRate')).toBe('<0.5');
+  await search.fill('passRate:<0.8');
+  await search.press('Enter');
+  await expect.poll(() => row.count()).toBe(1);
+});

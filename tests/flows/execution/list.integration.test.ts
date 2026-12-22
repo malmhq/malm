@@ -62,6 +62,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       trials_done: 0,
       trials_passed: null,
       duration_ms: null,
+      p50_duration_ms: null,
     });
   });
 
@@ -170,6 +171,72 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     const response = await suite.get(`/v1/orgs/${org}/executions/${queued}`);
     expect(response.statusCode, response.body).toBe(200);
     expect(executionSchema.parse(response.json()).id).toBe(queued);
+  });
+
+  /** A completed execution with one trial per verdict, each with its duration in seconds. */
+  const graded = async (number: number, trials: [verdict: string, seconds: number | null][]) => {
+    const execution = id(number);
+    await suite.insertExecution({
+      execution,
+      request: id(number + 100),
+      status: 'completed',
+      queuedAttempt: true,
+    });
+    await suite.admin.execute(
+      sql`UPDATE malm.executions SET created_at=${day(number - 30)}::timestamptz WHERE id=${execution}::uuid`,
+    );
+    for (const [index, [verdict, seconds]] of trials.entries()) {
+      const trial = `t-0-scenario-${String(index)}`;
+      if (index > 0) {
+        await suite.admin.execute(sql`INSERT INTO malm.attempts
+          SELECT (jsonb_populate_record(a,jsonb_build_object('trial_id',${trial}::text))).*
+          FROM malm.attempts a WHERE a.execution_id=${execution}::uuid LIMIT 1`);
+      }
+      await suite.admin.execute(sql`UPDATE malm.attempts SET
+          trial_id=CASE WHEN ${index}=0 THEN ${trial}::text ELSE trial_id END,
+          status='completed',checkpoint=jsonb_build_object('sha256',repeat('b',64),'bytes',1),
+          capture=jsonb_build_object('outcome',jsonb_build_object('manifest_sha256',repeat('b',64),
+            'trial_id',${trial}::text,'attempt',1,'grade_sha256',repeat('a',64),'verdict',${verdict}::text)),
+          released_at=now(),facts=jsonb_build_object('duration_ms',${seconds}::float8*1000)
+        WHERE execution_id=${execution}::uuid
+          AND (trial_id=${trial} OR (${index}=0 AND trial_id NOT LIKE 't-0-scenario-%'))`);
+    }
+    return execution;
+  };
+
+  test('passRate filters on passed out of all trials before the page limit', async () => {
+    const four = await graded(31, [
+      ['passed', 10],
+      ['passed', 20],
+      ['passed', 40],
+      ['passed', null],
+      ['failed', null],
+    ]);
+    const none = await graded(32, [['failed', 7]]);
+    const all = await graded(33, [['passed', null]]);
+    const open = await graded(34, [['failed', 1]]);
+    await suite.admin.execute(
+      sql`UPDATE malm.executions SET status='running' WHERE id=${open}::uuid`,
+    );
+    // The cancelled run has a verdict and no passed trial, so it counts.
+    expect(await ids('?passRate=<0.8')).toStrictEqual([cancelled, none]);
+    expect(await ids('?passRate=<=0.8')).toStrictEqual([cancelled, none, four]);
+    expect(await ids('?passRate=>0.8')).toStrictEqual([all]);
+    expect(await ids('?passRate=>=0.8')).toStrictEqual([all, four]);
+    const first = await list('?passRate=<=0.8&limit=2');
+    expect.assert(first.next_cursor);
+    const second = await list(`?passRate=<=0.8&limit=2&cursor=${first.next_cursor}`);
+    expect(second.items.map((item) => item.id)).toStrictEqual([four]);
+    expect(second.next_cursor).toBeNull();
+    const items = (await list()).items.filter(({ id: found }) =>
+      [four, none, all, open].includes(found),
+    );
+    expect(items.map((item) => [item.id, item.trials_passed, item.p50_duration_ms])).toStrictEqual([
+      [open, null, 1000],
+      [all, 1, null],
+      [none, 0, 7000],
+      [four, 4, 20_000],
+    ]);
   });
 
   test('a finished execution whose trial ended unknown counts it as done', async () => {

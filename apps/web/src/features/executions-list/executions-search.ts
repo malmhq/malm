@@ -21,6 +21,8 @@ export const executionsSearchSchema = z.object({
   status: z.exactOptional(z.enum(statuses)),
   agent: z.exactOptional(z.string()),
   scenario: z.exactOptional(z.string()),
+  // The API's pattern: an operator and a number from 0 to 1.
+  passRate: z.exactOptional(z.string().regex(/^(?:<|<=|>|>=)(?:0(?:\.\d+)?|1(?:\.0+)?)$/u)),
   // A bad bookmark drops the value instead of failing the list.
   range: z.enum(ranges).optional().catch(dropValue),
 });
