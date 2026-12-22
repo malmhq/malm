@@ -11,6 +11,7 @@ import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import {
   createSuiteDatabase,
@@ -173,6 +174,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
+    secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,
