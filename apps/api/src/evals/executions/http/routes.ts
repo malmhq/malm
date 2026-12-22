@@ -4,9 +4,11 @@ import {
   executionSchema,
   executionSelectionSchema,
   executionSubmissionSchema,
+  usageSchema,
 } from '@malm/eval-contracts';
 import { evaluationParamsSchema } from '../../definitions/definitions.schema.ts';
 import { listExecutions } from '../history/list.ts';
+import { readUsage } from '../history/usage.ts';
 import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records.ts';
 import { cancelExecution, previewExecution, readExecution } from '../service.ts';
 import { submitExecution } from '../submission.ts';
@@ -88,6 +90,17 @@ const collectionRoutes = (
     },
     async (request) =>
       withTenant(request, (client, org) => listExecutions(client, org.id, request.query)),
+  );
+  api.get(
+    `${root}/usage`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: "Read the organization's usage this month.",
+        response: { 200: usageSchema },
+      },
+    },
+    async (request) => withTenant(request, (client, org) => readUsage(client, org.id)),
   );
 };
 

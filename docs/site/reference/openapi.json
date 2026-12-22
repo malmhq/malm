@@ -14582,6 +14582,20 @@
         ],
         "additionalProperties": false
       },
+      "usageInput": {
+        "type": "object",
+        "properties": {
+          "trials_this_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "trials_this_month"
+        ],
+        "additionalProperties": false
+      },
       "executionGradeRequestInput": {
         "type": "object",
         "properties": {
@@ -25470,6 +25484,20 @@
         ],
         "additionalProperties": false
       },
+      "usage": {
+        "type": "object",
+        "properties": {
+          "trials_this_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "trials_this_month"
+        ],
+        "additionalProperties": false
+      },
       "executionGradeRequest": {
         "type": "object",
         "properties": {
@@ -28918,6 +28946,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/executionList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{orgId}/usage": {
+      "get": {
+        "summary": "Read the organization's usage this month.",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/usage"
                 }
               }
             }

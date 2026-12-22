@@ -2515,6 +2515,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization's usage this month. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["usage"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/executions/{executionId}": {
         parameters: {
             query?: never;
@@ -6352,6 +6399,9 @@ export interface components {
             }[];
             next_cursor: string | null;
         };
+        usageInput: {
+            trials_this_month: number;
+        };
         executionGradeRequestInput: {
             /** Format: uuid */
             request_id: string;
@@ -8849,6 +8899,9 @@ export interface components {
                 duration_ms: number | null;
             }[];
             next_cursor: string | null;
+        };
+        usage: {
+            trials_this_month: number;
         };
         executionGradeRequest: {
             /** Format: uuid */

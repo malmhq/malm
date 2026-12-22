@@ -55,6 +55,7 @@ export * from './platform/acceptance.schema.ts';
 export * from './platform/controller.schema.ts';
 export * from './platform/capture/manifest.schema.ts';
 export * from './platform/history/trials.schema.ts';
+export * from './platform/history/usage.schema.ts';
 export * from './platform/capture/limits.ts';
 export * from './platform/task-admission/binding.schema.ts';
 export * from './platform/task-admission/journal.schema.ts';
