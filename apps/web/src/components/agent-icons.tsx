@@ -65,13 +65,7 @@ export const AgentIcons = ({
           {kind}
         </span>
       ) : (
-        <BrandAsset
-          asset={agent.asset}
-          className="size-4"
-          decorative={decorative}
-          key={kind}
-          size="compact"
-        />
+        <AgentMark decorative={decorative} key={kind} kind={kind} />
       );
     })}
   </span>
