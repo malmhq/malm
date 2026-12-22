@@ -8,7 +8,6 @@ import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import { ConfirmDialog } from '#/components/settings/settings-dialog';
 import {
-  OnCardFill,
   SettingsCard,
   SettingsGroup,
   SettingsItemRow,
@@ -95,11 +94,9 @@ const ProviderRow = ({
         </Button>
       ) : null}
       {canManage && secret !== undefined ? (
-        <OnCardFill>
-          <Button variant="ghost" size="sm" onClick={disconnect}>
-            Disconnect
-          </Button>
-        </OnCardFill>
+        <Button variant="surface" size="sm" onClick={disconnect}>
+          Disconnect
+        </Button>
       ) : null}
     </SettingsItemRow>
   );
@@ -144,15 +141,18 @@ const useDisconnect = (onSettled: () => void) => {
 
 /** The confirmation before a disconnect, and the disconnect itself. */
 const useDisconnectDialog = (secrets: Secret[] | undefined) => {
+  // The provider stays after closing, so the dialog keeps its words while it animates out.
   const [disconnecting, setDisconnecting] = useState<Provider>();
+  const [open, setOpen] = useState(false);
   const closeDisconnect = useCallback(() => {
-    setDisconnecting(undefined);
+    setOpen(false);
   }, []);
   const { mutate, reset, error, isPending } = useDisconnect(closeDisconnect);
   const handleDisconnect = useCallback(
     (provider: Provider) => {
       reset();
       setDisconnecting(provider);
+      setOpen(true);
     },
     [reset],
   );
@@ -162,7 +162,7 @@ const useDisconnectDialog = (secrets: Secret[] | undefined) => {
     }
   }, [mutate, disconnecting, secrets]);
   const dialog = {
-    open: disconnecting !== undefined,
+    open,
     onOpenChange: closeDisconnect,
     title: `Disconnect ${disconnecting?.name}?`,
     description: `New executions on ${disconnecting?.name} stop. Running trials finish.`,

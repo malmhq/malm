@@ -67,6 +67,7 @@ const settings = (
         blocker: name === 'modal' ? blocker : null,
       };
     }),
+    rejected: false,
   });
 
 const collect = (target: string[]) => (chunk: string | Uint8Array) => {

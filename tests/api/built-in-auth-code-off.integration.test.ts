@@ -36,6 +36,10 @@ test.skipIf(!dbUrl)(
   'the sign-in options announce no email code without a mail server',
   async () => {
     const response = await fetch(`${origin}/v1/public/auth-options`);
-    expect(await response.json()).toStrictEqual({ providers: [], emailCode: false });
+    expect(await response.json()).toStrictEqual({
+      providers: [],
+      emailCode: false,
+      billing: false,
+    });
   },
 );

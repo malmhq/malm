@@ -74,6 +74,14 @@ export const authAdvanced = {
   database: { generateId: () => newId() },
 };
 
+const assertOrganizationName = (name: string) => {
+  if (name.trim() === '' || name.length > 120) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Organization names must be 1 to 120 characters.',
+    });
+  }
+};
+
 const organizationPlugin = (
   database: AuthDatabase,
   linkOrganization: (organization: { id: string }) => Promise<void>,
@@ -105,12 +113,33 @@ const organizationPlugin = (
       session: { fields: { activeOrganizationId: 'active_organization_id' } },
     },
     organizationHooks: {
-      beforeCreateOrganization: ({ organization: draft }: { organization: { name?: string } }) => {
-        const name = draft.name ?? '';
-        if (name.length < 1 || name.length > 120) {
+      beforeCreateOrganization: ({
+        organization: draft,
+      }: {
+        organization: { name?: string; logo?: unknown; metadata?: unknown };
+      }) => {
+        // Only the server writes the logo, and nothing here uses metadata.
+        if (draft.logo !== undefined || draft.metadata !== undefined) {
           throw new APIError('BAD_REQUEST', {
-            message: 'Organization names must be 1 to 120 characters.',
+            message: 'An organization is created without a logo or metadata.',
           });
+        }
+        assertOrganizationName(draft.name ?? '');
+        return Promise.resolve();
+      },
+      // Better Auth 1.7.29 takes any string for slug, logo and metadata here, so only the name may change.
+      beforeUpdateOrganization: ({
+        organization: changes,
+      }: {
+        organization: Record<string, unknown>;
+      }) => {
+        if (Object.keys(changes).some((field) => field !== 'name')) {
+          throw new APIError('BAD_REQUEST', {
+            message: 'Only the organization name can be changed.',
+          });
+        }
+        if (typeof changes['name'] === 'string') {
+          assertOrganizationName(changes['name']);
         }
         return Promise.resolve();
       },

@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from '@malmhq/design-system';
 import type { ReactNode } from 'react';
@@ -15,7 +16,16 @@ interface SettingsDialogProps {
   title: string;
 }
 
-const footerClass = 'flex-row justify-end';
+// Focus starts on a hidden spot inside the dialog, so it opens with no focus ring and Tab goes on
+// to the first control.
+const focusStart = (event: Event) => {
+  if (event.currentTarget instanceof HTMLElement) {
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLElement>('[data-focus-start]')?.focus();
+  }
+};
+
+const FocusStart = () => <span className="sr-only" data-focus-start tabIndex={-1} />;
 
 const CancelButton = ({ onOpenChange }: Pick<SettingsDialogProps, 'onOpenChange'>) => {
   const cancel = useCallback(() => {
@@ -36,36 +46,28 @@ export const SettingsDialog = ({
   open,
   onOpenChange,
   title,
-  action,
-  children,
   lead,
+  action,
   cancel = true,
+  children,
 }: SettingsDialogProps & {
-  action: ReactNode;
-  children: ReactNode;
   lead?: ReactNode;
+  action: ReactNode;
   cancel?: boolean;
+  children: ReactNode;
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent
-      aria-describedby={undefined}
-      showCloseButton={false}
-      className="max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-y-0 sm:max-w-120"
-    >
-      <div className="flex flex-col gap-6 max-md:pb-2">
-        <span aria-hidden className="mx-auto h-1 w-9 rounded-full bg-sheet-handle md:hidden" />
-        <div className="flex items-center gap-3">
-          {lead}
-          <DialogTitle>
-            <span className="block text-left text-sm leading-5 font-medium">{title}</span>
-          </DialogTitle>
-        </div>
-        {children}
-        <DialogFooter className={footerClass}>
-          {cancel ? <CancelButton onOpenChange={onOpenChange} /> : null}
-          {action}
-        </DialogFooter>
+    <DialogContent aria-describedby={undefined} onOpenAutoFocus={focusStart} variant="form">
+      <FocusStart />
+      <div className="flex items-center gap-3">
+        {lead}
+        <DialogTitle>{title}</DialogTitle>
       </div>
+      {children}
+      <DialogFooter>
+        {cancel ? <CancelButton onOpenChange={onOpenChange} /> : null}
+        {action}
+      </DialogFooter>
     </DialogContent>
   </Dialog>
 );
@@ -86,14 +88,13 @@ export const ConfirmDialog = ({
   pending?: boolean;
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="md:top-60 md:max-w-110 md:translate-y-0">
-      <div className="flex flex-col gap-4">
-        <DialogTitle>
-          <span className="block leading-7">{title}</span>
-        </DialogTitle>
+    <DialogContent onOpenAutoFocus={focusStart} variant="confirm">
+      <FocusStart />
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
-      </div>
-      <DialogFooter className={footerClass}>
+      </DialogHeader>
+      <DialogFooter>
         <CancelButton onOpenChange={onOpenChange} />
         <Button variant="destructive" size="sm" disabled={pending} onClick={onConfirm}>
           {confirmLabel}

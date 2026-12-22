@@ -1,8 +1,7 @@
-import googleLogo from '#/components/auth/google.svg';
+import { GOOGLE_ASSET } from '@malmhq/design-system';
 
-/** The coloured Google logo, as Figma draws it. */
 export const GoogleIcon = () => (
-  <img alt="" className="size-4" height={16} width={16} src={googleLogo} />
+  <img alt="" className="size-4" height={16} width={16} src={GOOGLE_ASSET.src} />
 );
 
 /** The GitHub mark, as Figma draws it; it takes the text colour. */

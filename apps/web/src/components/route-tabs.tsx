@@ -15,8 +15,14 @@ interface RouteTab {
 const noParams = {};
 
 // The side tabs are one scrolling row on mobile, where the selected one can start off screen.
+// The web font can arrive after the first scroll and widen the tabs, so scroll again once it has.
 const showTab = (tab: HTMLAnchorElement | null) => {
-  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const scroll = () => {
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  // Scrolling lays the row out, which is what starts the font load that `ready` then waits for.
+  scroll();
+  void document.fonts.ready.then(scroll);
 };
 
 /** Tabs whose triggers are router links, drawn as Figma does: a secondary button for the selected tab, a ghost button for the others. The tab whose route the URL is on or under is selected. With `side`, a column on desktop and a sideways-scrolling row on mobile, in regular weight. */
@@ -46,8 +52,11 @@ export const RouteTabs = ({
           <Link
             aria-selected={selected}
             className={cn(
-              buttonVariants({ variant: selected ? 'secondary' : 'ghost', size: 'sm' }),
-              side && 'justify-start font-normal tracking-normal',
+              buttonVariants({
+                variant: selected ? 'secondary' : 'ghost',
+                size: side ? 'nav' : 'sm',
+              }),
+              side && 'justify-start',
             )}
             key={label}
             params={params}

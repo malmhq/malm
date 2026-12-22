@@ -71,8 +71,6 @@ export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
       icon={<Icon aria-hidden className={iconClass} size={20} />}
       roomy
       title={title}
-    >
-      {null}
-    </AuthCard>
+    />
   );
 };

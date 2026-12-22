@@ -305,7 +305,7 @@ test.skipIf(!dbUrl)('invitation links open the web app, emailed or from the oper
   expect(output.acceptUrl.startsWith(`${webAppOrigin}/accept-invitation?id=`)).toBe(true);
 });
 
-test.skipIf(!dbUrl)('a member session lists secrets but cannot change them', async () => {
+test.skipIf(!dbUrl)('a member session reads but cannot change secrets or sandbox', async () => {
   const { organization, cookie } = await webAppUser('secrets-owner');
   const email = `web-app-secrets-member-${suffix}@example.test`;
   const invited = await fetch(`${origin}/api/auth/organization/invite-member`, {
@@ -330,7 +330,11 @@ test.skipIf(!dbUrl)('a member session lists secrets but cannot change them', asy
   const secrets = `/v1/orgs/${organization.id}/secrets`;
   const listed = await request(secrets, { cookie: memberCookie, origin: webAppOrigin });
   expect({ status: listed.status }).toStrictEqual({ status: 200 });
+  const sandbox = `/v1/orgs/${organization.id}/sandbox`;
+  const read = await request(sandbox, { cookie: memberCookie, origin: webAppOrigin });
+  expect({ status: read.status }).toStrictEqual({ status: 200 });
   for (const [method, path, body] of [
+    ['PUT', sandbox, { provider: 'docker' }],
     [
       'POST',
       secrets,
