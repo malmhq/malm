@@ -6,37 +6,59 @@ import type { components } from '#/lib/api-schema.gen';
 
 type Review =
   components['schemas']['executionResultsResponse']['execution']['trials'][number]['reviews'][number];
-const text = (review: Review) =>
-  review.grade === 'pending' && review.explanation === '' ? 'Review pending' : review.explanation;
+type Judging = NonNullable<
+  components['schemas']['executionResultsResponse']['execution']['trials'][number]['judging']
+>['status'];
+const isRunning = (judging: Judging | undefined) =>
+  judging === 'running' || judging === 'capturing';
+const text = (review: Review, judging: Judging | undefined) => {
+  if (review.grade !== 'pending' || review.explanation !== '') {
+    return review.explanation;
+  }
+  return isRunning(judging) ? 'Independent review running' : 'Review queued';
+};
 
-export const TrialReviews = ({ reviews }: { reviews: Review[] }) => {
+export const TrialReviews = ({
+  reviews,
+  judging,
+}: {
+  reviews: Review[];
+  judging: Judging | undefined;
+}) => {
   if (reviews.length === 0) {
     return <p className="text-muted-foreground p-2 text-sm">This trial has no reviews.</p>;
   }
   return (
-    <ul aria-label="Reviews" className="flex flex-col gap-1">
+    <ul aria-label="Reviews" className="flex flex-col gap-1 pl-2">
       <li
         aria-hidden="true"
-        className="text-muted-foreground hidden h-8 items-center gap-4 rounded-md px-3 text-xs font-medium md:flex"
+        className="text-muted-foreground hidden items-center gap-4 rounded-md px-3 py-2 text-xs font-medium md:flex"
       >
-        <span className="flex w-55 shrink-0 items-center gap-1">
-          <SparkleIcon />
+        <span className="flex w-55 shrink-0 items-center gap-2">
+          <SparkleIcon className="size-3.5" />
           Expectation
         </span>
-        <span className="flex items-center gap-1">
-          <GavelIcon />
+        <span className="flex items-center gap-2">
+          <GavelIcon className="size-3.5" />
           Independent reviewer
         </span>
       </li>
       {reviews.map((review) => (
         <li
-          className="flex flex-col gap-2 rounded-md px-3 py-2 md:flex-row md:gap-4"
+          className="flex flex-col gap-y-2 rounded-md px-3 py-2 md:flex-row md:gap-x-4"
           key={review.expectation_id}
         >
           <span className="w-55 shrink-0 text-sm font-medium">{review.expectation_id}</span>
-          <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]}>
-            <span className="text-foreground text-sm">{text(review)}</span>
-          </StatusMark>
+          <span className="flex min-w-0 flex-1 items-start gap-2">
+            <span className="flex h-5 items-center">
+              <StatusMark label={review.grade} size={16} status={gradeMarks[review.grade]} />
+            </span>
+            <span
+              className={`${review.grade === 'pending' ? 'text-muted-foreground' : 'text-foreground'} min-w-0 flex-1 text-sm`}
+            >
+              {text(review, judging)}
+            </span>
+          </span>
         </li>
       ))}
     </ul>
