@@ -36,9 +36,9 @@ const ERROR_ACCESS_DENIED = 'access_denied';
 const ERROR_INVALID_REQUEST = 'invalid_request';
 const ERROR_NO_ORGANIZATION = ['ORG_NOT_SELECTED', 'ORG_MEMBERSHIP_REQUIRED'];
 
-const readJson = async (response: Response) => {
+const readJson = async (response: Response): Promise<object> => {
   try {
-    return await response.json();
+    return z.looseObject({}).parse(await response.json());
   } catch {
     return {};
   }
@@ -135,5 +135,5 @@ export const sendDecision = async (
   });
   return response.status === HTTP_UNAUTHORIZED
     ? 'signedOut'
-    : decisionScreen(response, input.decision);
+    : await decisionScreen(response, input.decision);
 };

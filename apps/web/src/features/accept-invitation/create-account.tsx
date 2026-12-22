@@ -1,10 +1,14 @@
 import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
+import { z } from 'zod';
 
 import { AuthCard, AuthPage } from '#/components/auth/auth-page';
+import { formText } from '#/lib/format';
 
 const MIN_PASSWORD_LENGTH = 8;
+
+const errorBodySchema = z.object({ code: z.string() });
 
 const failureMessage = (status: number, code: string | undefined) => {
   if (code === 'ACCOUNT_ALREADY_EXISTS') {
@@ -30,17 +34,72 @@ const register = async (
     body: JSON.stringify(body),
   });
   if (response.ok) {
-    return;
+    return null;
   }
-  const result: unknown = await response.json().catch(() => undefined);
-  const code =
-    typeof result === 'object' &&
-    result !== null &&
-    'code' in result &&
-    typeof result.code === 'string'
-      ? result.code
-      : undefined;
+  const result = errorBodySchema.safeParse(await response.json().catch(() => null));
+  const code = result.success ? result.data.code : undefined;
   return failureMessage(response.status, code);
+};
+
+const AccountFields = () => (
+  <>
+    <div className="flex flex-col gap-2">
+      <label className="text-sm font-medium" htmlFor="name">
+        Name
+      </label>
+      <InputGroup>
+        <InputGroupInput autoComplete="name" id="name" maxLength={120} name="name" required />
+      </InputGroup>
+    </div>
+    <div className="flex flex-col gap-2">
+      <label className="text-sm font-medium" htmlFor="password">
+        Password
+      </label>
+      <InputGroup>
+        <InputGroupInput
+          autoComplete="new-password"
+          id="password"
+          minLength={MIN_PASSWORD_LENGTH}
+          name="password"
+          required
+          type="password"
+        />
+      </InputGroup>
+    </div>
+  </>
+);
+
+const useCreateAccount = (apiAddress: string, invitationId: string) => {
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  const send = useCallback(
+    async (form: FormData) => {
+      setPending(true);
+      const message = await register(apiAddress, {
+        invitationId,
+        name: formText(form, 'name').trim(),
+        password: formText(form, 'password'),
+      });
+      if (message === null) {
+        window.location.assign('/evaluations');
+        return;
+      }
+      setError(message);
+      setPending(false);
+    },
+    [apiAddress, invitationId],
+  );
+
+  const submit = useCallback(
+    (event: SubmitEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void send(new FormData(event.currentTarget));
+    },
+    [send],
+  );
+
+  return { error, pending, submit };
 };
 
 /** For a server with no mail: an invited new person makes a password account, which also accepts the invitation. */
@@ -51,28 +110,7 @@ export const CreateAccount = ({
   apiAddress: string;
   invitationId: string;
 }) => {
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
-
-  const submit = useCallback(
-    async (event: SubmitEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      setPending(true);
-      const message = await register(apiAddress, {
-        invitationId,
-        name: String(form.get('name')).trim(),
-        password: String(form.get('password')),
-      });
-      if (message === undefined) {
-        window.location.assign('/evaluations');
-        return;
-      }
-      setError(message);
-      setPending(false);
-    },
-    [apiAddress, invitationId],
-  );
+  const { error, pending, submit } = useCreateAccount(apiAddress, invitationId);
 
   return (
     <AuthPage>
@@ -81,29 +119,7 @@ export const CreateAccount = ({
         description="You were invited to join an organization. Your account uses the email address the invitation was sent to."
       >
         <form className="flex flex-col gap-6" onSubmit={submit}>
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium" htmlFor="name">
-              Name
-            </label>
-            <InputGroup>
-              <InputGroupInput autoComplete="name" id="name" maxLength={120} name="name" required />
-            </InputGroup>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium" htmlFor="password">
-              Password
-            </label>
-            <InputGroup>
-              <InputGroupInput
-                autoComplete="new-password"
-                id="password"
-                minLength={MIN_PASSWORD_LENGTH}
-                name="password"
-                required
-                type="password"
-              />
-            </InputGroup>
-          </div>
+          <AccountFields />
           {error === undefined ? null : (
             <p className="text-destructive text-sm" role="alert">
               {error}

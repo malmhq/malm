@@ -1,5 +1,5 @@
 import { Card, CardContent, StatusMark } from '@malmhq/design-system';
-import { Clock } from '@phosphor-icons/react';
+import { ClockIcon } from '@phosphor-icons/react';
 
 import { PageContainer, PageLoading } from '#/components/page-container';
 import { HeaderChip, PageHeader } from '#/components/page-header';
@@ -59,13 +59,80 @@ const HeaderMeta = ({
   requestedAt: string | null | undefined;
 }) => (
   <>
-    {summary ? <span className="text-muted-foreground text-sm">{summary}</span> : null}
-    {duration ? <HeaderChip icon={<Clock />}>{duration}</HeaderChip> : null}
-    {requestedAt ? (
+    {summary === null ? null : <span className="text-muted-foreground text-sm">{summary}</span>}
+    {duration === null ? null : <HeaderChip icon={<ClockIcon />}>{duration}</HeaderChip>}
+    {requestedAt === null || requestedAt === undefined ? null : (
       <span className="text-muted-foreground text-sm">{formatDate(requestedAt)}</span>
-    ) : null}
+    )}
   </>
 );
+
+type Detail = ReturnType<typeof useExecutionDetail>;
+
+/** The finished grid when results exist, else the running grid; with the pass count of its cells. */
+const viewOf = (
+  execution: NonNullable<Detail['execution']['data']>,
+  results: Detail['results']['data'],
+  trials: Detail['trials']['data'],
+  running: boolean,
+) => {
+  const finished = results ? finishedGrid(results.execution) : undefined;
+  const live = running && trials ? runningGrid(execution, trials.items) : undefined;
+  const cells = finished?.rows.flatMap((row) => row.cells) ?? [];
+  const passedCells = cells.filter((cell) => cell.status === 'passed').length;
+  return { finished, grid: finished ?? live, cells, passedCells };
+};
+
+const ExecutionBody = ({
+  executionId,
+  execution,
+  results,
+  trials,
+  running,
+}: Pick<Detail, 'results' | 'trials' | 'running'> & {
+  executionId: string;
+  execution: NonNullable<Detail['execution']['data']>;
+}) => {
+  const { config_snapshot: config, stages, failure, status_detail: detail } = execution;
+  const { finished, grid, cells, passedCells } = viewOf(
+    execution,
+    results.data,
+    trials.data,
+    running,
+  );
+  const summary = summaryOf({
+    finished: finished === undefined ? undefined : { passedCells, cells: cells.length },
+    running,
+    stages,
+  });
+  const duration = results.data ? durationOf(results.data) : null;
+
+  return (
+    <PageContainer>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <PageHeader
+          backLabel="Executions"
+          backTo="/executions"
+          status={
+            finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined
+          }
+          title={config.name}
+        >
+          <HeaderMeta
+            duration={duration}
+            requestedAt={detail?.timings.requested_at}
+            summary={summary}
+          />
+        </PageHeader>
+        {results.data ? <DownloadResults executionId={executionId} results={results.data} /> : null}
+      </div>
+      {failure ? <FailureCard failure={failure} /> : null}
+      {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
+      {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
+      {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
+    </PageContainer>
+  );
+};
 
 export const ExecutionDetail = ({
   api,
@@ -95,40 +162,13 @@ export const ExecutionDetail = ({
       </PageContainer>
     );
   }
-  const { config_snapshot: config, stages, failure, status_detail: detail } = execution.data;
-  const requestedAt = detail?.timings.requested_at;
-  const finished = results.data ? finishedGrid(results.data.execution) : undefined;
-  const live = running && trials.data ? runningGrid(execution.data, trials.data.items) : undefined;
-  const grid = finished ?? live;
-  const cells = finished?.rows.flatMap((row) => row.cells) ?? [];
-  const passedCells = cells.filter((cell) => cell.status === 'passed').length;
-
-  const summary = summaryOf({
-    finished: finished ? { passedCells, cells: cells.length } : undefined,
-    running,
-    stages,
-  });
-  const duration = results.data ? durationOf(results.data) : null;
-
   return (
-    <PageContainer>
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <PageHeader
-          backLabel="Executions"
-          backTo="/executions"
-          status={
-            finished ? <StatusMark status={aggregate(passedCells, cells.length)} /> : undefined
-          }
-          title={config.name}
-        >
-          <HeaderMeta duration={duration} requestedAt={requestedAt} summary={summary} />
-        </PageHeader>
-        {results.data ? <DownloadResults executionId={executionId} results={results.data} /> : null}
-      </div>
-      {failure ? <FailureCard failure={failure} /> : null}
-      {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
-      {trials.isError ? <p role="alert">{errorMessage(trials.error)}</p> : null}
-      {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
-    </PageContainer>
+    <ExecutionBody
+      execution={execution.data}
+      executionId={executionId}
+      results={results}
+      running={running}
+      trials={trials}
+    />
   );
 };

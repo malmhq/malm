@@ -15,3 +15,9 @@ export const formatDuration = (ms: number | null) => {
   const seconds = Math.round(ms / 1000);
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 };
+
+/** A text field from a submitted form; a missing or file field reads as empty. */
+export const formText = (form: FormData, name: string) => {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : '';
+};

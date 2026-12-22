@@ -36,33 +36,32 @@ export const aggregate = (passed: number, total: number): AggregateStatus => {
   return passed === 0 ? 'failed' : 'mixed';
 };
 
+const key = (agent: { coding_agent: string; model: string; auth_method: string }) =>
+  `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
+
 /** A finished run: every cell counts its passed trials; the cell is passed, failed or mixed. */
-export const finishedGrid = (results: Results): Grid => {
-  const key = (agent: { coding_agent: string; model: string; auth_method: string }) =>
-    `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
-  return {
-    columns: results.coding_agents.map((agent) => ({
-      key: key(agent),
-      kind: agent.coding_agent,
-      kinds: [agent.coding_agent],
-      model: agent.model,
-    })),
-    rows: results.scenarios.map(({ id }) => ({
-      scenario: id,
-      cells: results.coding_agents.map((agent) => {
-        const trials = results.trials.filter(
-          (trial) => trial.scenario_id === id && key(trial) === key(agent),
-        );
-        const passed = trials.filter((trial) => trial.result === 'passed').length;
-        return {
-          trialId: trials[0]?.trial_id,
-          status: aggregate(passed, trials.length),
-          text: `${String(passed)}/${String(trials.length)}`,
-        };
-      }),
-    })),
-  };
-};
+export const finishedGrid = (results: Results): Grid => ({
+  columns: results.coding_agents.map((agent) => ({
+    key: key(agent),
+    kind: agent.coding_agent,
+    kinds: [agent.coding_agent],
+    model: agent.model,
+  })),
+  rows: results.scenarios.map(({ id }) => ({
+    scenario: id,
+    cells: results.coding_agents.map((agent) => {
+      const trials = results.trials.filter(
+        (trial) => trial.scenario_id === id && key(trial) === key(agent),
+      );
+      const passed = trials.filter((trial) => trial.result === 'passed').length;
+      return {
+        trialId: trials[0]?.trial_id,
+        status: aggregate(passed, trials.length),
+        text: `${String(passed)}/${String(trials.length)}`,
+      };
+    }),
+  })),
+});
 
 const settledStatuses = new Set(['completed', 'failed', 'cancelled']);
 

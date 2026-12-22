@@ -1,5 +1,5 @@
 import { Badge, LinkButton } from '@malmhq/design-system';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 import type { LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -31,7 +31,7 @@ export const PageHeader = ({
     <div>
       <LinkButton asChild size="sm" variant="ghost">
         <Link to={backTo} {...(backParams ? { params: backParams } : {})}>
-          <ArrowLeft />
+          <ArrowLeftIcon />
           {backLabel}
         </Link>
       </LinkButton>

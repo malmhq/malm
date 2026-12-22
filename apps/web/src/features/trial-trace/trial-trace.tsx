@@ -5,6 +5,7 @@ import {
   Timeline,
   TimelineEntry,
 } from '@malmhq/design-system';
+import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import {
   ArrowClockwiseIcon,
@@ -44,7 +45,9 @@ const timestamp = (step: Step) =>
 
 const ToolCallEntry = ({ call, step }: { call: Step['tool_calls'][number]; step: Step }) => {
   const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const toggle = useCallback(() => {
+    setOpen((value) => !value);
+  }, []);
   // One block per call: output values can repeat, so they have no stable key of their own.
   const response = useMemo<Text | undefined>(() => {
     const contents = call.outputs.flatMap((output) =>
@@ -111,12 +114,16 @@ export const TrialTrace = ({
   trialId: string;
 }) => {
   const { api } = useRouteContext({ from: '/_authenticated' });
-  const trace = api.useQuery('get', '/v1/orgs/{orgId}/executions/{executionId}/traces/{trialId}', {
-    params: { path: { orgId: organizationId, executionId, trialId } },
-  });
+  const trace = useQuery(
+    api.queryOptions('get', '/v1/orgs/{orgId}/executions/{executionId}/traces/{trialId}', {
+      params: { path: { orgId: organizationId, executionId, trialId } },
+    }),
+  );
 
   const { refetch } = trace;
-  const retry = useCallback(() => refetch(), [refetch]);
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
 
   if (trace.isPending) {
     return <PageLoading />;

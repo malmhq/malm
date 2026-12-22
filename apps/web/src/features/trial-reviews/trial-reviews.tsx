@@ -1,5 +1,5 @@
 import { StatusMark } from '@malmhq/design-system';
-import { Gavel, Sparkle } from '@phosphor-icons/react';
+import { GavelIcon, SparkleIcon } from '@phosphor-icons/react';
 
 import { gradeMarks } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
@@ -20,11 +20,11 @@ export const TrialReviews = ({ reviews }: { reviews: Review[] }) => {
         className="text-muted-foreground hidden h-8 items-center gap-4 rounded-md px-3 text-xs font-medium md:flex"
       >
         <span className="flex w-55 shrink-0 items-center gap-1">
-          <Sparkle />
+          <SparkleIcon />
           Expectation
         </span>
         <span className="flex items-center gap-1">
-          <Gavel />
+          <GavelIcon />
           Independent reviewer
         </span>
       </li>

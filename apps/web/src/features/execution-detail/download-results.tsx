@@ -1,5 +1,5 @@
 import { Button } from '@malmhq/design-system';
-import { DownloadSimple } from '@phosphor-icons/react';
+import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
 /** The results are already loaded, so the file is built from them: no second request. */
@@ -8,7 +8,7 @@ export const DownloadResults = ({
   results,
 }: {
   executionId: string;
-  results: unknown;
+  results: object;
 }) => {
   const download = useCallback(() => {
     const url = URL.createObjectURL(
@@ -22,7 +22,7 @@ export const DownloadResults = ({
   }, [executionId, results]);
   return (
     <Button onClick={download} variant="secondary">
-      <DownloadSimple />
+      <DownloadSimpleIcon />
       Download results
     </Button>
   );

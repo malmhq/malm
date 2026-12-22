@@ -1,12 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 
 import { ExecutionsList } from '#/components/executions/executions-list';
+
+const routeApi = getRouteApi('/_authenticated/evaluations/$evaluation/executions');
 
 const noFilters = {};
 
 const EvaluationExecutions = () => {
-  const { organizationId } = Route.useRouteContext();
-  const { evaluation } = Route.useParams();
+  const { organizationId } = routeApi.useRouteContext();
+  const { evaluation } = routeApi.useParams();
   return (
     <ExecutionsList organizationId={organizationId} evaluationId={evaluation} filters={noFilters} />
   );

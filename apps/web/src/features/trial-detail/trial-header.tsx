@@ -1,5 +1,5 @@
 import { Button, StatusMark } from '@malmhq/design-system';
-import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
@@ -21,7 +21,7 @@ const StepButton = ({
   const navigate = useNavigate();
   const go = useCallback(() => {
     if (target !== undefined) {
-      navigate({
+      void navigate({
         to: '/executions/$execution/trials/$trial',
         params: { execution: executionId, trial: target.trial_id },
       });
@@ -75,13 +75,13 @@ export const TrialSwitcher = ({
   return (
     <div className="flex items-center justify-between gap-2">
       <StepButton executionId={executionId} target={trials[index - 1]} label="Previous trial">
-        <CaretLeft />
+        <CaretLeftIcon />
       </StepButton>
       <StatusMark status={resultMarks[trial.result]} size={16}>
         <span className="text-sm font-medium">{`Trial ${String(index + 1)} of ${String(trials.length)}`}</span>
       </StatusMark>
       <StepButton executionId={executionId} target={trials[index + 1]} label="Next trial">
-        <CaretRight />
+        <CaretRightIcon />
       </StepButton>
     </div>
   );

@@ -1,12 +1,12 @@
 import {
-  BracketsCurly,
-  ChatText,
-  FileText,
-  Lightning,
-  List,
-  Sparkle,
-  Terminal,
-  TreeStructure,
+  BracketsCurlyIcon,
+  ChatTextIcon,
+  FileTextIcon,
+  LightningIcon,
+  ListIcon,
+  SparkleIcon,
+  TerminalIcon,
+  TreeStructureIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
@@ -44,23 +44,23 @@ const Node = ({
 );
 
 const kindIcons: Record<string, ReactNode> = {
-  'CLI call': <Terminal />,
-  File: <FileText />,
-  'MCP tool': <TreeStructure />,
-  'Tool call': <TreeStructure />,
-  Sequence: <List />,
-  'Call limit': <Lightning />,
+  'CLI call': <TerminalIcon />,
+  File: <FileTextIcon />,
+  'MCP tool': <TreeStructureIcon />,
+  'Tool call': <TreeStructureIcon />,
+  Sequence: <ListIcon />,
+  'Call limit': <LightningIcon />,
 };
 
 const Chip = ({ children }: { children: ReactNode }) => (
   <span className="bg-muted inline-flex items-center gap-1 rounded-md py-0.5 pr-2 pl-1.5 text-xs font-medium">
-    <BracketsCurly className="size-3.5" />
+    <BracketsCurlyIcon className="size-3.5" />
     {children}
   </span>
 );
 
 export const PromptNode = ({ prompt }: { prompt: string }) => (
-  <Node className="w-68" icon={<ChatText />} title="Prompt">
+  <Node className="w-68" icon={<ChatTextIcon />} title="Prompt">
     <p className="text-sm whitespace-pre-wrap">{prompt}</p>
   </Node>
 );
@@ -68,7 +68,7 @@ export const PromptNode = ({ prompt }: { prompt: string }) => (
 export const RequirementCard = ({ node }: { node: RequirementNode }) => (
   <Node
     className={node.scope === 'run' ? 'w-68' : 'w-72'}
-    icon={kindIcons[node.tag] ?? <FileText />}
+    icon={kindIcons[node.tag] ?? <FileTextIcon />}
     step={node.step}
     title={node.id}
   >
@@ -104,7 +104,7 @@ export const RequirementCard = ({ node }: { node: RequirementNode }) => (
 );
 
 export const ExpectationsNode = ({ scenario }: { scenario: Scenario }) => (
-  <Node className="w-80" icon={<Sparkle />} title="Expectations">
+  <Node className="w-80" icon={<SparkleIcon />} title="Expectations">
     {scenario.expectations?.map((expectation) => (
       <div className="flex flex-col" key={expectation.id}>
         <span className="text-muted-foreground font-mono text-xs">{expectation.id}</span>

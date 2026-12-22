@@ -16,7 +16,7 @@ export const useCodeSignIn = (codeEmail: string | undefined, done: () => void) =
       const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' });
       return error?.message;
     },
-    [authClient.emailOtp.sendVerificationOtp],
+    [authClient.emailOtp],
   );
 
   const submitCode = useCallback(
@@ -24,14 +24,13 @@ export const useCodeSignIn = (codeEmail: string | undefined, done: () => void) =
       const { error } = await authClient.signIn.emailOtp({ email: codeEmail ?? '', otp: code });
       if (error === null) {
         done();
-        return;
       }
-      return problemText[error.code ?? ''] ?? error.message;
+      return error === null ? undefined : (problemText[error.code ?? ''] ?? error.message);
     },
-    [done, codeEmail, authClient.signIn.emailOtp],
+    [done, codeEmail, authClient.signIn],
   );
 
-  const resend = useCallback(() => sendCode(codeEmail ?? ''), [sendCode, codeEmail]);
+  const resend = useCallback(async () => await sendCode(codeEmail ?? ''), [sendCode, codeEmail]);
 
   return { sendCode, submitCode, resend };
 };

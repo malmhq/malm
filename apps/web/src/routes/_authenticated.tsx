@@ -10,15 +10,18 @@ const AuthenticatedLayout = () => {
   const { authClient, queryClient, organizationName, userEmail } = routeApi.useRouteContext();
   const navigate = routeApi.useNavigate();
   const [signOutError, setSignOutError] = useState<string>();
-  const signOut = useCallback(async () => {
+  const runSignOut = useCallback(async () => {
     const { error } = await authClient.signOut();
-    if (error) {
+    if (error !== null) {
       setSignOutError(error.message ?? 'Could not sign out.');
       return;
     }
     queryClient.clear();
     await navigate({ to: '/sign-in' });
   }, [authClient, queryClient, navigate]);
+  const signOut = useCallback(() => {
+    void runSignOut();
+  }, [runSignOut]);
   return (
     <div className="bg-muted-subtle flex min-h-screen flex-col md:flex-row">
       <AppNavigation

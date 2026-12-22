@@ -1,8 +1,9 @@
 import { CommandInput, OptionSelect } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 import type { z } from 'zod';
+import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
 type ExecutionsSearch = z.infer<typeof executionsSearchSchema>;
@@ -24,7 +25,11 @@ const parseQuery = (text: string): ExecutionsSearch => {
   const found: Record<string, string> = {};
   for (const word of text.split(whitespace)) {
     const { key, value } = tokenPattern.exec(word)?.groups ?? {};
-    if (key && value && executionsSearchSchema.safeParse({ [key]: value }).success) {
+    if (
+      key !== undefined &&
+      value !== undefined &&
+      executionsSearchSchema.safeParse({ [key]: value }).success
+    ) {
       found[key] = value;
     }
   }
@@ -32,35 +37,43 @@ const parseQuery = (text: string): ExecutionsSearch => {
 };
 
 const showQuery = ({ status, agent, scenario }: ExecutionsSearch) =>
-  [status && `status:${status}`, agent && `agent:${agent}`, scenario && `scenario:${scenario}`]
-    .filter(Boolean)
+  [
+    status === undefined ? '' : `status:${status}`,
+    agent === undefined ? '' : `agent:${agent}`,
+    scenario === undefined ? '' : `scenario:${scenario}`,
+  ]
+    .filter((term) => term !== '')
     .join(' ');
 
 /** shortcut: only the nearest preset is shown for a bookmarked `created_after`, add a range param to show it exactly.
  * The option whose window is closest to how far back `created_after` reaches. */
 const rangeOf = (createdAfter: string | undefined) => {
-  if (!createdAfter || Number.isNaN(Date.parse(createdAfter))) {
+  if (createdAfter === undefined || Number.isNaN(Date.parse(createdAfter))) {
     return 'all';
   }
   const days = (Date.now() - Date.parse(createdAfter)) / dayMs;
-  return ranges
-    .slice(1)
-    .reduce((a, b) => (Math.abs(b.days - days) < Math.abs(a.days - days) ? b : a)).value;
+  let nearest: (typeof ranges)[number] = ranges[1];
+  for (const range of ranges.slice(2)) {
+    if (Math.abs(range.days - days) < Math.abs(nearest.days - days)) {
+      nearest = range;
+    }
+  }
+  return nearest.value;
 };
 
-export const ExecutionsFilters = () => {
+const useFilterActions = () => {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const submit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const text = new FormData(event.currentTarget).get('query');
+      const text = formText(new FormData(event.currentTarget), 'query');
       const { created_after, created_before } = search;
-      navigate({
+      void navigate({
         search: executionsSearchSchema.parse({
-          ...parseQuery(typeof text === 'string' ? text : ''),
-          ...(created_after && { created_after }),
-          ...(created_before && { created_before }),
+          ...parseQuery(text),
+          ...(created_after === undefined ? {} : { created_after }),
+          ...(created_before === undefined ? {} : { created_before }),
         }),
         replace: true,
       });
@@ -71,7 +84,7 @@ export const ExecutionsFilters = () => {
     (value: string) => {
       const { created_after: _dropped, ...rest } = search;
       const days = ranges.find((range) => range.value === value)?.days ?? 0;
-      navigate({
+      void navigate({
         search: executionsSearchSchema.parse(
           days > 0
             ? {
@@ -85,6 +98,11 @@ export const ExecutionsFilters = () => {
     },
     [navigate, search],
   );
+  return { search, submit, changeRange };
+};
+
+export const ExecutionsFilters = () => {
+  const { search, submit, changeRange } = useFilterActions();
   const query = showQuery(search);
 
   return (
