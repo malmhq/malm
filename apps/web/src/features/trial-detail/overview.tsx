@@ -1,7 +1,6 @@
 import { StatusMark } from '@malmhq/design-system';
 import {
   BracketsCurlyIcon,
-  ClockIcon,
   FileTextIcon,
   GavelIcon,
   SparkleIcon,
@@ -10,7 +9,7 @@ import {
 
 import { ExecutionStatus, gradeMarks } from '#/components/executions/execution-status';
 import type { Check, ResultTrial } from '#/features/trial-detail/trial-data';
-import { trialDuration, verdictOrder } from '#/features/trial-detail/trial-data';
+import { verdictOrder } from '#/features/trial-detail/trial-data';
 
 const Line = ({
   icon,
@@ -84,34 +83,23 @@ const CheckRow = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
 };
 
 export const Overview = ({ trial, checks }: { trial: ResultTrial; checks: Check[] }) => (
-  <div className="flex flex-col gap-8">
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <div className="bg-muted-subtle flex flex-col gap-2 rounded-md px-4 py-3">
-        <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-          <ClockIcon className="size-4" />
-          Time
-        </span>
-        <span className="text-lg font-medium">{trialDuration(trial) ?? 'Not finished'}</span>
-      </div>
-    </div>
-    <div className="flex flex-col gap-8 pl-2">
-      {verdictOrder.map((verdict) => {
-        const group = checks.filter((check) => check.verdict === verdict);
-        return group.length === 0 ? null : (
-          <section
-            key={verdict}
-            aria-label={verdict}
-            className={`flex flex-col ${verdict === 'passed' ? 'gap-2' : 'gap-4'}`}
-          >
-            <h2 className="sr-only capitalize">
-              {verdict} ({group.length})
-            </h2>
-            {group.map((check) => (
-              <CheckRow key={`${check.kind}-${check.id}`} check={check} trial={trial} />
-            ))}
-          </section>
-        );
-      })}
-    </div>
+  <div className="flex flex-col gap-8 pl-2">
+    {verdictOrder.map((verdict) => {
+      const group = checks.filter((check) => check.verdict === verdict);
+      return group.length === 0 ? null : (
+        <section
+          key={verdict}
+          aria-label={verdict}
+          className={`flex flex-col ${verdict === 'passed' ? 'gap-2' : 'gap-4'}`}
+        >
+          <h2 className="sr-only capitalize">
+            {verdict} ({group.length})
+          </h2>
+          {group.map((check) => (
+            <CheckRow key={`${check.kind}-${check.id}`} check={check} trial={trial} />
+          ))}
+        </section>
+      );
+    })}
   </div>
 );
