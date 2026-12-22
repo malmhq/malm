@@ -104,6 +104,7 @@
 /* Figma values the Tailwind scale lacks, named after their role. */
 @theme {
   --radius-value-pill: 3px;
+  --container-empty-state: 501px;
 }
 
 @theme {

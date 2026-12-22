@@ -67,7 +67,7 @@ export const EvaluationsList = ({
 
   return (
     <PageContainer>
-      <EvaluationsPageHeader>
+      <EvaluationsPageHeader sticky>
         <SearchForm query={query} />
       </EvaluationsPageHeader>
       {evaluations.isError ? <p role="alert">{errorMessage(evaluations.error)}</p> : null}
