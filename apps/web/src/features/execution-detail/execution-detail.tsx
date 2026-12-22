@@ -41,11 +41,9 @@ const durationOf = ({
     Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
   );
 
-const FailureCard = ({ failure }: { failure: { message: string; next: string } }) => (
+const FailureCard = ({ failure }: { failure: { message: string } }) => (
   <Card>
-    <CardContent role="alert">
-      {failure.message} {failure.next}
-    </CardContent>
+    <CardContent role="alert">{failure.message}</CardContent>
   </Card>
 );
 
