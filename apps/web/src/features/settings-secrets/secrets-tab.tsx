@@ -13,7 +13,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import {
-  OnCardFill,
   SettingsCard,
   SettingsGroup,
   SettingsItemRow,
@@ -39,20 +38,18 @@ const RowMenu = ({ secret, onOpen }: { secret: Secret; onOpen: (open: Open) => v
   return (
     // Not modal: a modal menu that opens a dialog leaves the page unclickable after it closes.
     <DropdownMenu modal={false}>
-      <OnCardFill>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="ghost">
-            <DotsThreeIcon aria-hidden /> More
-          </Button>
-        </DropdownMenuTrigger>
-      </OnCardFill>
-      <DropdownMenuContent align="end" className="w-58">
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="surface">
+          <DotsThreeIcon aria-hidden /> More
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-58" variant="borderless">
         <DropdownMenuItem inset onSelect={edit}>
           Edit value
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="my-0" />
-        <DropdownMenuItem inset onSelect={remove}>
-          <span className="text-status-failure">Delete</span>
+        <DropdownMenuSeparator variant="subtle" />
+        <DropdownMenuItem inset onSelect={remove} variant="failure">
+          Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
