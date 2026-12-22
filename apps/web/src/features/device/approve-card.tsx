@@ -1,8 +1,5 @@
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -13,10 +10,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
+import { OutlineButton } from '#/components/ui/outline-button';
+import { AuthCard } from '#/components/auth/auth-page';
 import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
 import { sendDecision, signInHref } from '#/features/device/device-api';
-import { CODE_LIFETIME_MINUTES, StatusCard } from '#/features/device/status-card';
+import { StatusCard } from '#/features/device/status-card';
 
 export interface ApproveProps {
   code: string;
@@ -73,7 +72,7 @@ const OrganizationSelect = ({
       Organization
     </label>
     <Select onValueChange={onChange} value={organizationId}>
-      <SelectTrigger className="w-full" id="device-organization">
+      <SelectTrigger className="w-full justify-start" id="device-organization">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -98,9 +97,9 @@ const DecisionButtons = ({
   pending: boolean;
 }) => (
   <div className="flex gap-2">
-    <Button className="h-11 flex-1" disabled={pending} onClick={onDeny} variant="outline">
+    <OutlineButton className="h-11 flex-1" disabled={pending} onClick={onDeny}>
       Deny
-    </Button>
+    </OutlineButton>
     <Button className="h-11 flex-1" disabled={pending} onClick={onApprove}>
       Approve
     </Button>
@@ -115,35 +114,25 @@ export const ApproveCard = (props: ApproveProps) => {
     return <StatusCard screen={decide.data} />;
   }
   return (
-    <Card className="w-full max-w-100">
-      <CardHeader>
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-medium">Authorize Malm CLI</h1>
-          <p className="text-muted-foreground text-sm">
-            Check that this code matches the one in your terminal. It lasts {CODE_LIFETIME_MINUTES}{' '}
-            minutes.
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-6">
-          <p className="bg-muted rounded-md p-4 text-center font-mono text-3xl">
-            {displayCode(props.code)}
-          </p>
-          <SignedInAs email={props.email} onSwitch={switchAccount} />
-          <OrganizationSelect
-            onChange={setOrganizationId}
-            organizationId={organizationId}
-            organizations={props.organizations}
-          />
-          {decide.data === undefined && decide.isError ? (
-            <p className="text-destructive text-sm" role="alert">
-              Something went wrong. Try again.
-            </p>
-          ) : null}
-          <DecisionButtons onApprove={approve} onDeny={deny} pending={decide.isPending} />
-        </div>
-      </CardContent>
-    </Card>
+    <AuthCard
+      description="Check that this code matches the one in your terminal."
+      title="Authorize Malm CLI"
+    >
+      <div className="bg-muted rounded-md p-4 text-center font-mono">
+        <p className="text-code">{displayCode(props.code)}</p>
+      </div>
+      <SignedInAs email={props.email} onSwitch={switchAccount} />
+      <OrganizationSelect
+        onChange={setOrganizationId}
+        organizationId={organizationId}
+        organizations={props.organizations}
+      />
+      {decide.data === undefined && decide.isError ? (
+        <p className="text-destructive text-sm" role="alert">
+          Something went wrong. Try again.
+        </p>
+      ) : null}
+      <DecisionButtons onApprove={approve} onDeny={deny} pending={decide.isPending} />
+    </AuthCard>
   );
 };
