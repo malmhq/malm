@@ -1,8 +1,13 @@
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
-import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  sessionMiddleware,
+} from 'better-auth/api';
 import type { BetterAuthPlugin } from 'better-auth';
-import { type AuthDatabase, invitation } from './database/schema.ts';
-import { pendingInvitationsQuerySchema } from './invitations.schema.ts';
+import { type AuthDatabase, invitation, user } from './database/schema.ts';
+import { fetchedInvitationSchema, pendingInvitationsQuerySchema } from './invitations.schema.ts';
 import { membershipRole } from './membership.ts';
 
 /**
@@ -52,6 +57,26 @@ export const assertCancelable = (current: { status: string }) => {
  */
 export const pendingInvitations = ({ database }: { database: AuthDatabase }): BetterAuthPlugin => ({
   id: 'malm-pending-invitations',
+  hooks: {
+    after: [
+      {
+        matcher: (ctx) => ctx.path === '/organization/get-invitation',
+        // Better Auth returns only the inviter's email; the join page shows the name.
+        handler: createAuthMiddleware(async (ctx) => {
+          const returned = fetchedInvitationSchema.safeParse(ctx.context.returned);
+          if (!returned.success) {
+            return;
+          }
+          const [inviter] = await database
+            .select({ name: user.name })
+            .from(user)
+            .where(eq(user.id, returned.data.inviterId))
+            .limit(1);
+          return ctx.json({ ...returned.data, inviterName: inviter?.name ?? null });
+        }),
+      },
+    ],
+  },
   endpoints: {
     listPendingInvitations: createAuthEndpoint(
       '/malm/organization/pending-invitations',

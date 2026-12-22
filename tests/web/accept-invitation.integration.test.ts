@@ -37,8 +37,9 @@ test.skipIf(!dbUrl)('an invited user accepts and lands in the organization', asy
   const invite = await stack.createInvitation();
   const page = await stack.signedInPage(browser, invite.inviteeEmail);
   await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
-  await expect.poll(() => page.getByText(invite.inviterEmail).count()).toBeGreaterThan(0);
-  await expect.poll(() => page.getByText(/invited you as a Member\./).count()).toBe(1);
+  await expect
+    .poll(() => page.getByText(`${invite.inviterName} invited you as a Member.`).count())
+    .toBe(1);
   await page.getByRole('button', { name: 'Accept invite' }).click();
   await page.waitForURL(`${appOrigin}/evaluations`);
   const session = await page.evaluate(
@@ -48,15 +49,13 @@ test.skipIf(!dbUrl)('an invited user accepts and lands in the organization', asy
   expect(session).toContain(`"activeOrganizationId":"${invite.organizationId}"`);
 });
 
-test.skipIf(!dbUrl)('signed out, the invitation page sends the invitee to sign in', async () => {
+test.skipIf(!dbUrl)('signed out, the invitation page offers the sign-in options', async () => {
   expect.assert(stack);
   const invite = await stack.createInvitation();
   const page = await open();
   await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
-  await page.getByRole('link', { name: 'Sign in' }).click();
-  await page.waitForURL(
-    `${appOrigin}/sign-in?redirect=${encodeURIComponent(`/accept-invitation?id=${invite.invitationId}`)}`,
-  );
+  await expect.poll(() => page.getByRole('heading', { name: 'Sign in to join' }).count()).toBe(1);
+  await expect.poll(() => page.getByLabel('Email').count()).toBe(1);
 });
 
 test.skipIf(!dbUrl)('an unknown invitation shows that it was not found', async () => {

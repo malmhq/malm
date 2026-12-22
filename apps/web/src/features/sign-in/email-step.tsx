@@ -10,6 +10,7 @@ import { formText } from '#/lib/format';
 
 interface EmailStepProps {
   options: SignInOptions;
+  heading?: { title: string; description: string } | undefined;
   onEmail: (email: string, password: string) => Promise<string | undefined>;
   onProvider: (provider: 'google' | 'github') => Promise<string | undefined>;
 }
@@ -98,7 +99,7 @@ const Terms = () => (
   </p>
 );
 
-export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
+export const EmailStep = ({ options, heading, onEmail, onProvider }: EmailStepProps) => {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -128,8 +129,8 @@ export const EmailStep = ({ options, onEmail, onProvider }: EmailStepProps) => {
 
   return (
     <AuthCard
-      title={options.emailCode ? 'Log in or sign up to Malm' : 'Log in to Malm'}
-      description="See your product from an agent's perspective."
+      title={heading?.title ?? (options.emailCode ? 'Log in or sign up to Malm' : 'Log in to Malm')}
+      description={heading?.description ?? "See your product from an agent's perspective."}
     >
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <EmailField />

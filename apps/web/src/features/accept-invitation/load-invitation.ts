@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { createAuthClient } from '#/lib/auth-client';
 
 type AuthClient = ReturnType<typeof createAuthClient>;
@@ -14,9 +16,15 @@ export type InvitationState =
       organizationId: string;
       organizationName: string;
       inviterEmail: string;
+      /** The inviter's name; empty when they have none, so the page falls back to the email. */
+      inviterName: string;
       role: string;
       userEmail: string;
+      userName: string;
     };
+
+// The API adds the inviter's name to Better Auth's invitation; the client type does not know it.
+const inviterNameSchema = z.object({ inviterName: z.string().nullable() });
 
 const invitationIdPattern = /^[A-Za-z0-9_-]{8,128}$/u;
 const wrongRecipientCodes = new Set([
@@ -64,7 +72,9 @@ export const loadInvitation = async (
     organizationId: invitation.organizationId,
     organizationName: invitation.organizationName,
     inviterEmail: invitation.inviterEmail,
+    inviterName: inviterNameSchema.parse(invitation).inviterName ?? '',
     role: invitation.role,
     userEmail: session.user.email,
+    userName: session.user.name,
   };
 };

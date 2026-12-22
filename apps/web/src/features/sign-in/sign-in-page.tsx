@@ -12,9 +12,16 @@ import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 interface SignInPageProps {
   options: SignInOptions;
   redirect: string | undefined;
+  /** A page that sends people through sign in (an invitation) replaces the title and drops the agent prompt. */
+  heading?: { title: string; description: string } | undefined;
 }
 
-const SignInSteps = ({ options, redirect, onAgent }: SignInPageProps & { onAgent: () => void }) => {
+const SignInSteps = ({
+  options,
+  redirect,
+  heading,
+  onAgent,
+}: SignInPageProps & { onAgent: () => void }) => {
   const router = useRouter();
   const { apiAddress } = router.options.context;
   const [codeEmail, setCodeEmail] = useState<string>();
@@ -40,8 +47,13 @@ const SignInSteps = ({ options, redirect, onAgent }: SignInPageProps & { onAgent
 
   return codeEmail === undefined ? (
     <>
-      <EmailStep onEmail={submitEmail} onProvider={chooseProvider} options={options} />
-      <AgentSignUpButton onClick={onAgent} />
+      <EmailStep
+        heading={heading}
+        onEmail={submitEmail}
+        onProvider={chooseProvider}
+        options={options}
+      />
+      {heading === undefined ? <AgentSignUpButton onClick={onAgent} /> : null}
     </>
   ) : (
     <CodeStep
