@@ -11,6 +11,7 @@ import { unlockAccount as unlockAccountWith } from './lockout.ts';
 import { type BuiltInAuthOptions, builtInAuthConfig } from './auth-config.ts';
 import { answerLastOwner } from './last-owner.ts';
 import { cancelSupersededInvitations } from './invitations.ts';
+import { organizationLogos } from './logo-store.ts';
 import { productOrganizations } from './product-organization.ts';
 import { builtInPrincipals } from './principals.ts';
 import {
@@ -86,6 +87,7 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
     verifyCliAccessToken: principals.verifyCliAccessToken,
     cliIdentity: principals.cliIdentity,
     requireCliAdmin: principals.requireCliAdmin,
+    organizationLogos: organizationLogos(database),
     createOrganizationApiKey: apiKeyCreator(api),
     listOrganizationApiKeys: (organizationId: string) =>
       listOrganizationApiKeys(database, organizationId),

@@ -32,6 +32,12 @@ export const startFakeS3 = async (bucket: string) => {
         response.end(stored);
         return;
       }
+      if (request.method === 'DELETE') {
+        objects.delete(key);
+        response.writeHead(204);
+        response.end();
+        return;
+      }
       response.writeHead(405);
       response.end();
     });
@@ -51,6 +57,7 @@ export const startFakeS3 = async (bucket: string) => {
   return {
     config,
     store,
+    keys: () => [...objects.keys()],
     close: async () => {
       store.close();
       await new Promise<void>((resolve, reject) =>
