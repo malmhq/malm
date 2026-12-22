@@ -30,6 +30,8 @@ test.skipIf(!dbUrl)(
     expect.assert(trialId);
     await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${trialId}`);
     await page.getByText('Time', { exact: true }).waitFor();
+    // The run has one trial for each of two agents; the header counts this agent's only.
+    expect(await page.getByText('0/1 trials passed').count()).toBe(1);
     expect(await page.getByRole('tab', { name: 'Overview' }).count()).toBe(1);
     expect(await page.getByRole('tab', { name: 'Reviews' }).count()).toBe(1);
     expect(await page.getByRole('tab', { name: 'Trace' }).count()).toBe(1);
